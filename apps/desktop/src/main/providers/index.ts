@@ -8,7 +8,7 @@ import { readJson, writeJson } from "../store";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
 import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, type Connected, type Entry, type ProviderModel } from "./connections";
-import { LocalRuntimes } from "./local";
+import { localRuntimes } from "./local";
 
 export type { ProviderModel } from "./connections";
 
@@ -24,22 +24,8 @@ const POPULAR = ["anthropic", "openai", "google", "amazon-bedrock", "google-vert
 const FIRST = ["anthropic", "openai"];
 const rank = (list: string[], id: string) => (list.includes(id) ? list.indexOf(id) : list.length);
 
-const CUSTOM: ProviderChoice = {
-  id: "custom",
-  name: "Other (OpenAI-compatible)",
-  methods: [
-    {
-      method: "custom",
-      label: "OpenAI-compatible API",
-      fields: [
-        { name: "name", label: "Name" },
-        { name: "baseURL", label: "Base URL", placeholder: "http://localhost:8080/v1" },
-        { ...KEY, optional: true },
-        { name: "models", label: "Model IDs", placeholder: "Separated by commas" },
-      ],
-    },
-  ],
-};
+const CUSTOM_FIELDS = [{ name: "name", label: "Name" }, { name: "baseURL", label: "Base URL", placeholder: "http://localhost:8080/v1" }, { ...KEY, optional: true }, { name: "models", label: "Model IDs", placeholder: "Separated by commas" }];
+const CUSTOM: ProviderChoice = { id: "custom", name: "Other (OpenAI-compatible)", methods: [{ method: "custom", label: "OpenAI-compatible API", fields: CUSTOM_FIELDS }] };
 
 function customId(baseURL: string, name: string): string {
   if (!/^https?:\/\/\S+$/.test(baseURL)) throw new Error("The base URL should start with http:// or https://.");
@@ -50,12 +36,7 @@ function customId(baseURL: string, name: string): string {
 type Saved = { method: ConnectMethod; settings: Env } | { hidden: true };
 
 /** An agent's model: the agent's own ID for it ("" for its default), and its word for the model's fast mode, where it has one. */
-export interface AgentModelOf {
-  agent: Agent;
-  found: Found;
-  model: string;
-  fastMode: string | null;
-}
+export type AgentModelOf = { agent: Agent; found: Found; model: string; fastMode: string | null };
 
 /**
  * Model providers, as OpenCode has them: models.dev's catalog of providers and models, signed in with an API key (or, for
@@ -65,7 +46,7 @@ export interface AgentModelOf {
  */
 export class Providers {
   private readonly catalog: ModelCatalog;
-  private readonly local: LocalRuntimes;
+  private readonly local: ReturnType<typeof localRuntimes>;
   private readonly file: string;
   private envOnce: Promise<Env> | null = null;
   private azureCli: Promise<boolean> | null = null;
@@ -76,8 +57,8 @@ export class Providers {
     private readonly options: { mock: boolean; env: () => Promise<Record<string, string>>; catalogFixture?: string | undefined; agents: CliAgents },
   ) {
     this.file = path.join(dir, "providers.json");
-    this.catalog = new ModelCatalog(path.join(dir, "models.json"), PACKAGE_NAMES, { fixture: options.catalogFixture, offline: options.mock });
-    this.local = new LocalRuntimes(options.mock);
+    this.catalog = new ModelCatalog(path.join(dir, "models.json"), PACKAGE_NAMES, { fixture: options.catalogFixture, checks: options.mock });
+    this.local = localRuntimes(options.mock);
   }
 
   /** The user's environment, as their shell has it; its cloud variables copied to the process, where the cloud SDKs read them (apps opened from the Dock don't get them). */
@@ -206,7 +187,7 @@ export class Providers {
       const s = own(saved, id);
       add(this.fromSaved(id, s && "method" in s ? s : { method: "key", settings: {} }, { all, hints, env }));
     }
-    for (const runtime of await this.local.get(env)) add(fromLocal(runtime));
+    for (const runtime of await this.local(env)) add(fromLocal(runtime));
     for (const p of Object.values(all).sort((a, b) => first(a.id, b.id))) add(kindOf(p.id).env(p, env));
     const agents = await this.options.agents.here();
     for (const agent of AGENTS) {

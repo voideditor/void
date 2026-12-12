@@ -1,5 +1,5 @@
 import { Folder, FolderPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { NewProjectKind } from "../shared/types";
 import { useSuggestions } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
@@ -31,20 +31,4 @@ export function useNewProjectMenu(ask: (what: NewProjectAsk) => void): { entries
     if (!open) setPicking(false);
   };
   return { entries, onOpenChange };
-}
-
-/** Chosen elsewhere than the sidebar (the task box's project picker): the sidebar does it, as from its own menu. */
-const listeners = new Set<(what: NewProjectAsk) => void>();
-
-/** After the menu it's chosen in has closed and let the focus go, so a name's field it shows keeps it. */
-export const askNewProject = (what: NewProjectAsk): void =>
-  void window.setTimeout(() => {
-    for (const on of listeners) on(what);
-  });
-
-export function useNewProjectAsked(on: (what: NewProjectAsk) => void): void {
-  useEffect(() => {
-    listeners.add(on);
-    return () => void listeners.delete(on);
-  }, [on]);
 }

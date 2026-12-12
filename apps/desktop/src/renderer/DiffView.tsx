@@ -55,15 +55,19 @@ const startsOpen = (file: FileData) => (file.hunks.length > 0 || !!file.isBinary
 /** The last few diffs parsed (a worktree's changes, a commit's, a pull request's): one shown again has the same files, whose colors are worked out. */
 const parsed = new Map<string, FileData[]>();
 
-/** A unified diff's files. parseDiff calls an empty file added or deleted (no ---/+++ lines) changed: its all-zero blob says which. */
+/** parseDiff calls an empty file added or deleted (no ---/+++ lines) changed: its all-zero blob says which. */
+function typed(file: FileData): FileData {
+  const zero = (revision: string) => /^0+$/.test(revision);
+  const type = file.type === "modify" && (zero(file.newRevision) ? "delete" : zero(file.oldRevision) && "add");
+  return type ? { ...file, type } : file;
+}
+
+/** A unified diff's files. */
 export function diffFiles(diff: string): FileData[] {
   let files = parsed.get(diff);
   if (!files) {
-    const zero = (revision: string) => /^0+$/.test(revision);
     // parseDiff makes one nameless file of an empty diff.
-    files = diff.trim()
-      ? parseDiff(diff).map((file) => (file.type !== "modify" ? file : zero(file.newRevision) ? { ...file, type: "delete" } : zero(file.oldRevision) ? { ...file, type: "add" } : file))
-      : [];
+    files = diff.trim() ? parseDiff(diff).map(typed) : [];
     parsed.set(diff, files);
     for (const old of parsed.keys()) if (parsed.size > 8) parsed.delete(old);
   }
@@ -178,9 +182,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
           <Group orientation="vertical">
             <Panel id="review-files" minSize="40px" className="review-files">
               {files?.map((file) => (
-                <button key={keyOf(file)} type="button" className="review-file" data-type={file.type} onClick={() => goTo(keyOf(file))}>
-                  <FileLabel file={file} />
-                </button>
+                <button key={keyOf(file)} type="button" className="review-file" data-type={file.type} onClick={() => goTo(keyOf(file))}><FileLabel file={file} /></button>
               ))}
             </Panel>
             <Separator className="split-handle-row" />
@@ -194,18 +196,11 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
           {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
           {!!files?.length && (
             <div className="changes" ref={scroller}>
-              {files.map((file) => (
-                <FileChanges
-                  key={keyOf(file)}
-                  file={file}
-                  path={`${cwd}/${pathOf(file)}`}
-                  fileMenu={fileMenu}
-                  onEdit={onEdit}
-                  node={node(keyOf(file))}
-                  lines={drawn(keyOf(file))}
-                  control={{ open: opened[keyOf(file)] ?? startsOpen(file), onOpenChange: (open) => setOpen(keyOf(file), open) }}
-                />
-              ))}
+              {files.map((file) => {
+                const key = keyOf(file);
+                const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => setOpen(key, open) };
+                return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
+              })}
             </div>
           )}
         </Panel>
@@ -226,6 +221,14 @@ function FileChanges({ file, path, fileMenu, onEdit, node, ...shown }: FileChang
   const [clicked, setClicked] = useState<number | null>(null);
   const menu = (line: number | null): MenuEntry[] =>
     file.type === "delete" ? fileMenu(path, pathOf(file), true) : [{ label: "Edit file", key: "e", run: () => onEdit(path, line) }, ...fileMenu(path, pathOf(file))];
+  const actions = (
+    <>
+      <Tip label="Edit file">
+        <button type="button" className="row-button" aria-label="Edit file" disabled={file.type === "delete"} onClick={() => onEdit(path, null)}><ArrowUpRight size={14} /></button>
+      </Tip>
+      <MoreMenu entries={menu(null)} />
+    </>
+  );
   return (
     <RightClickMenu entries={menu(clicked)}>
       <div
@@ -236,20 +239,7 @@ function FileChanges({ file, path, fileMenu, onEdit, node, ...shown }: FileChang
           setClicked(Number(row?.querySelectorAll(".diff-gutter")[1]?.textContent.trim()) || null);
         }}
       >
-        <ChangedFile
-          file={file}
-          {...shown}
-          actions={
-            <>
-              <Tip label="Edit file">
-                <button type="button" className="row-button" aria-label="Edit file" disabled={file.type === "delete"} onClick={() => onEdit(path, null)}>
-                  <ArrowUpRight size={14} />
-                </button>
-              </Tip>
-              <MoreMenu entries={menu(null)} />
-            </>
-          }
-        />
+        <ChangedFile file={file} {...shown} actions={actions} />
       </div>
     </RightClickMenu>
   );
@@ -283,10 +273,7 @@ function History({ commits, prs, scope, onShow, onOpenPr }: { commits: CommitSum
         {prs.length === 0 && <p className="review-scope empty review-empty">No pull requests</p>}
         {prs.map((pr) => (
           <button key={pr.url} type="button" className="review-scope review-pr" onClick={() => onOpenPr(pr.url)}>
-            <span className="label">
-              <PullRequestIcon pr={pr} size={13} />
-              {pr.title}
-            </span>
+            <span className="label"><PullRequestIcon pr={pr} size={13} />{pr.title}</span>
             <span className="review-scope-detail">{`#${pr.number} · ${ago(pr.createdAt, true)}`}</span>
           </button>
         ))}
@@ -413,11 +400,7 @@ function FileLines({ file, widgets = NO_WIDGETS, onLineClick }: { file: FileData
   );
   if (statsOf(file).lines <= CHUNK) return table(file.hunks);
   // The tables' columns are as wide in each (fixed), so they line up as one.
-  return chunksOf(file.hunks).map((chunk, i) => (
-    <div key={i} className="diff-chunk" style={{ containIntrinsicSize: `auto ${chunk.height}px` }}>
-      {table(chunk.hunks)}
-    </div>
-  ));
+  return chunksOf(file.hunks).map((chunk, i) => <div key={i} className="diff-chunk" style={{ containIntrinsicSize: `auto ${chunk.height}px` }}>{table(chunk.hunks)}</div>);
 }
 
 /** Each file's lines' colors once worked out, by its hunks: the same while its diff is (see diffFiles). */

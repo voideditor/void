@@ -1,0 +1,176 @@
+import { existsSync, realpathSync } from "node:fs";
+import path from "node:path";
+import type { AppState, Project, Thread, Worktree } from "../shared/types";
+import { interrupt, replyingThreads, replyStarts, specSent } from "./ai";
+import { cloudState, remoteTasks } from "./cloud";
+import { repoOf } from "./cloudSync";
+import { store } from "./data";
+import { archivedFrom, worktreesOf } from "./git";
+import { forgetPullRequests } from "./github";
+import { emit, stateAnswer } from "./ipc";
+import { arrange, serialized } from "./layout";
+import { userMessage } from "./messages";
+import * as recurring from "./recurring";
+import * as repoReviewers from "./repoReviewers";
+import { pendingRequests } from "./requests";
+import { defaultBranchOf } from "./status";
+import type { Layout, StoredProject } from "./store";
+import { runningSubagents, stopTasksOf } from "./tasks";
+
+/**
+ * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it), and any a chat still
+ * points at after git forgot them. Archived: marked so (or its task is), or its folder moved into .archived beside where it
+ * was (the path it goes back to), unless another's there now.
+ */
+async function projectWorktrees(project: StoredProject, threads: Thread[], layout: Layout) {
+  const { git, worktrees } = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
+  const away = new Set<string>();
+  const taken = new Set<string>();
+  for (const w of worktrees) {
+    const from = archivedFrom(w.path);
+    if (!from) continue;
+    if (worktrees.some((other) => other.path === from)) taken.add(from);
+    else w.path = from;
+    away.add(w.path);
+  }
+  const chats = threads.filter((t) => t.projectId === project.id);
+  for (const t of chats) {
+    if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
+  }
+  const marked = new Set(layout.archivedWorktrees);
+  for (const [branch, task] of Object.entries(layout.branches)) if (marked.has(task)) marked.add(branch);
+  const listed = worktrees.filter((w) => !w.isMain || chats.some((t) => t.worktreePath === w.path));
+  // Each branch a task started marked as that task's, while the task's among them.
+  for (const w of listed) {
+    const task = layout.branches[w.path];
+    if (task && listed.some((t) => t.path === task)) w.task = task;
+  }
+  return { git, worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
+}
+
+/** A project's worktrees as the sidebar shows them, not archived. */
+export async function shownWorktrees(project: StoredProject): Promise<Worktree[]> {
+  const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
+  const { worktrees, archived } = await projectWorktrees(project, threads, layout);
+  return worktrees.filter((w) => !archived(w));
+}
+
+/** Void's own worktrees: in a folder it makes worktrees in (`Worktree.own`). */
+export async function ownWorktrees(): Promise<(worktreePath: string) => boolean> {
+  const roots = (await store.ownWorktreeFolders()).flatMap((folder) => {
+    const resolved = path.resolve(folder);
+    try {
+      return [resolved, realpathSync(resolved)];
+    } catch {
+      return [resolved];
+    }
+  });
+  return (worktreePath) => roots.some((root) => worktreePath.startsWith(root + path.sep));
+}
+
+/** A project as the page has it, its worktrees in their saved order (anything new on top) and that order kept in `layout`. */
+async function shownProject(project: StoredProject, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
+  const [{ git, worktrees, archived }, defaultBranch, repo] = await Promise.all([
+    projectWorktrees(project, threads, layout),
+    project.path ? defaultBranchOf(project.path) : null,
+    project.path ? repoOf(project.path) : null,
+  ]);
+  for (const w of worktrees) if (!w.isMain && own(w.path)) w.own = true;
+  worktrees.sort((a, b) => a.label.localeCompare(b.label));
+  const arranged = arrange(worktrees, (w) => w.path, layout.worktrees[project.id]);
+  layout.worktrees[project.id] = arranged.order;
+  // Archived ones keep their place in the order, for when they're back.
+  return { ...project, path: project.path ?? null, git, defaultBranch, repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+}
+
+/** Projects and worktrees in the order the user dragged them into, anything new placed and that order saved; chats oldest first. */
+export function loadState(): Promise<AppState> {
+  return serialized(async () => {
+    const [allProjects, allThreads, layout] = await Promise.all([store.projects(), store.threads(), store.layout()]);
+    // Removed projects stay on file, chats and all, in case they're added again.
+    const stored = allProjects.filter((p) => !p.removedAt);
+    const shown = new Set(stored.map((p) => p.id));
+    const inShown = <T extends { projectId: string }>(items: T[]) => items.filter((item) => shown.has(item.projectId));
+    const before = JSON.stringify([layout.projects, layout.worktrees]);
+    // New projects go under the others, in the order they were added.
+    const ordered = arrange(stored, (p) => p.id, layout.projects, true);
+    layout.projects = ordered.order;
+    const own = await ownWorktrees();
+    const threads = allThreads.filter((t) => t.projectId === null || shown.has(t.projectId)).sort((a, b) => a.createdAt - b.createdAt);
+    const projects = await Promise.all(ordered.items.map((project) => shownProject(project, threads, layout, own)));
+    if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
+    const [recurrings, reviewers] = await Promise.all([recurring.list(), repoReviewers.list()]);
+    return stateAnswer({
+      projects,
+      threads,
+      agentTabs: layout.agentTabs,
+      replying: replyingThreads(),
+      replyingSince: replyStarts(),
+      subagents: runningSubagents(),
+      requests: pendingRequests(),
+      cloud: cloudState(),
+      remoteTasks: remoteTasks(),
+      recurring: inShown(recurrings),
+      repoReviewers: inShown(reviewers),
+    });
+  });
+}
+
+/** What's done, then the state. */
+export async function stated(done: Promise<unknown>): Promise<AppState> {
+  await done;
+  return loadState();
+}
+
+/** Changes the layout, saved one change at a time with every other file of the app's. */
+export const editLayout = (change: (layout: Layout) => void): Promise<void> =>
+  serialized(async () => {
+    const layout = await store.layout();
+    change(layout);
+    await store.saveLayout(layout);
+  });
+
+export const projectOf = async (id: string | null): Promise<StoredProject | undefined> => (await store.projects()).find((p) => p.id === id && !p.removedAt);
+
+/** A project to make a chat in (null: none), its folder still there. */
+export async function liveProject(id: string | null): Promise<StoredProject | null> {
+  const project = id === null ? null : await projectOf(id);
+  if (project === undefined) throw new Error("Project not found.");
+  if (project?.path && !existsSync(project.path)) throw new Error(`${project.path} isn’t there any more.`);
+  return project;
+}
+
+export function stateChanged(): void {
+  // A reply that just ended may have opened or merged a pull request.
+  forgetPullRequests();
+  emit("state:changed");
+}
+
+/** A chat deleted or archived: its reply and what it had working in the background, stopped. */
+export function stopChat(threadId: string): void {
+  interrupt(threadId);
+  stopTasksOf(threadId);
+}
+
+/** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
+export async function say(threadId: string, text: string): Promise<void> {
+  const sent = await store
+    .update(threadId, (thread) => {
+      const now = Date.now();
+      const message = userMessage(text, [], now, thread.messages);
+      thread.messages.push(message);
+      thread.updatedAt = now;
+      return message;
+    })
+    .catch(() => null);
+  if (!sent) return;
+  stateChanged();
+  specSent(threadId, sent);
+}
+
+/** A name: one line, not empty. */
+export function oneLine(value: string): string {
+  const name = value.replace(/\s+/g, " ").trim().slice(0, 200);
+  if (!name) throw new Error("Name is empty.");
+  return name;
+}

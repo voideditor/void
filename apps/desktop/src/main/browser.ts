@@ -1,6 +1,7 @@
 import { WebContentsView, type BrowserWindow, type Rectangle, type WebContents } from "electron";
 import { once } from "node:events";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserState, SearchEngine } from "../shared/types";
 import { Cdp } from "./browserCdp";
 import { appWindow, emit, type Handlers } from "./ipc";
@@ -29,8 +30,6 @@ let opened = 0;
 const lastUsed = new Map<string, string>();
 /** Windows whose closing closes the tabs in them (a window's views aren't, with it). */
 const watched = new WeakSet<BrowserWindow>();
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function theWindow(): BrowserWindow {
   const win = appWindow();
@@ -108,6 +107,8 @@ const isEngine = (value: unknown): value is SearchEngine => typeof value === "st
 const HOST = /^(localhost|\[[0-9a-f:]+\]|\d{1,3}(\.\d{1,3}){3}|[^/?#:\s]+\.[a-z][a-z0-9-]*\.?)(:\d+)?([/?#]|$)|^[^/?#:\s]+:\d+([/?#]|$)/i;
 /** A scheme, not a host and its port, as in "localhost:3000". */
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
+/** This computer, which serves over plain http. */
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
 
 /** Where what's typed in the address bar goes: there if it's a web address, else a search for it. */
 function addressUrl(input: string): string {
@@ -118,7 +119,7 @@ function addressUrl(input: string): string {
 /** Adds http(s) when there's no scheme; only web pages and local files load. */
 export function normalizeUrl(input: string): string {
   const text = input.trim();
-  const url = SCHEME.test(text) ? text : /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(text) ? `http://${text}` : `https://${text}`;
+  const url = SCHEME.test(text) ? text : `${LOCAL.test(text) ? "http" : "https"}://${text}`;
   if (!/^(https?|file|about):/i.test(url)) throw new Error(`Can't open ${input}: only web pages and files load here.`);
   return url;
 }

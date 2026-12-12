@@ -1,34 +1,16 @@
 import clsx from "clsx";
 import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import type { HTMLAttributes, ReactElement, ReactNode, Ref } from "react";
-import type { AgentThread, Review, Thread } from "../shared/types";
+import { useRef, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import type { AgentThread, Review } from "../shared/types";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 
-/** One of a place's chats, open (a row in the sidebar) or closed (in Past chats): the app's, or another agent's, found in its worktree's files. */
-type Tab = { kind: "chat"; key: string; thread: Thread } | { kind: "agent"; key: string; thread: AgentThread };
-
-/** A new chat's tab, until its first message makes it a chat: the first's key is this, the rest numbered. */
+/** The boards' column's key (theirs, beside a box: it goes with the chat the box starts). */
 export const NEW_TAB = "new";
 
 export const agentKey = (thread: AgentThread) => `${thread.agent}:${thread.id}`;
-
-/**
- * A place's chats: its open ones, in the order they started, and the rest, newest first. The app's are open until closed;
- * other agents' (only in worktrees) are in its history, but for the one shown (`shown`), which stays open.
- */
-export function placeTabs(threads: Thread[], agentThreads: AgentThread[], place: { projectId: string | null; worktreePath: string | null }, shown: string | null): { tabs: Tab[]; closed: Tab[] } {
-  const all: Tab[] = [
-    ...threads.filter((t) => t.projectId === place.projectId && t.worktreePath === place.worktreePath).map((thread): Tab => ({ kind: "chat", key: thread.id, thread })),
-    ...agentThreads.filter((t) => t.worktreePath === place.worktreePath).map((thread): Tab => ({ kind: "agent", key: agentKey(thread), thread })),
-  ];
-  const isTab = (tab: Tab) => tab.key === shown || (tab.kind === "chat" && !tab.thread.archivedAt);
-  return {
-    tabs: all.filter(isTab).sort((a, b) => a.thread.createdAt - b.thread.createdAt),
-    closed: all.filter((tab) => !isTab(tab)).sort((a, b) => b.thread.updatedAt - a.thread.updatedAt),
-  };
-}
 
 /** The chat's mode, as its tab in the header shows it: a conversation (Chat), or a spec. */
 type MainView = "chat" | "spec";
@@ -40,9 +22,9 @@ export interface AgentTab {
   label: string;
   onPick: () => void;
   /** None on someone else's task, which is only read. */
-  onClose?: () => void;
+  onClose?: (() => void) | undefined;
   /** A reviewer's: its last verdict, and whether it reviews every pull request in the cloud too. */
-  reviewer?: { review?: Review | undefined; cloud: boolean };
+  reviewer?: { review?: Review | undefined; cloud: boolean } | undefined;
   menu?: MenuEntry[] | undefined;
 }
 
@@ -55,8 +37,6 @@ function reviewerIcon(review: Review | undefined) {
   const [Icon, label] = VERDICTS[verdict];
   return <Icon size={14} className={clsx(verdict === "running" && "spin", "reviewer-icon")} data-verdict={verdict} aria-label={label} />;
 }
-
-const withMenu = (key: string, menu: MenuEntry[] | undefined, tab: ReactElement) => (menu ? <RightClickMenu key={key} entries={menu}>{tab}</RightClickMenu> : tab);
 
 /**
  * Across the chat's header: the chat's tab, for its mode (Swarm manager, whatever its mode, over a chat of the app's: `manager`);
@@ -72,31 +52,30 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
   agents?: AgentTab[] | undefined;
   onAddAgent?: (() => void) | undefined;
 }) {
-  const pick = (value: string) => (agents.find((agent) => agentTabValue(agent.key) === value)?.onPick ?? (() => onChange(mode)))();
+  const list = useRef<HTMLDivElement>(null);
+  const scrollbar = useTabScrollbar(list);
+  const tabs: (AgentTab & { value: string })[] = [
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm manager", onPick: () => onChange(mode), menu },
+    ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
+  ];
   return (
-    <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={pick}>
-      <Tabs.List className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its tests">
-        {withMenu(
-          mode,
-          menu,
-          <TabItem key={mode} value={mode} label={mode === "chat" && !manager ? "Chat" : "Swarm manager"} selected={view === mode} onPick={() => onChange(mode)} />,
-        )}
-        {agents.map(({ key, label, onPick, onClose, reviewer, menu: entries }) =>
-          withMenu(
-            key,
-            entries,
+    <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its tests" {...scrollbar.events}>
+        {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries }) => {
+          const tab = (
             <TabItem
               key={key}
-              value={agentTabValue(key)}
+              value={value}
               label={label}
               icon={reviewer && reviewerIcon(reviewer.review)}
               after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Reviews every PR" />}
-              selected={agentTabValue(key) === view}
+              selected={value === view}
               onPick={onPick}
               onClose={onClose}
-            />,
-          ),
-        )}
+            />
+          );
+          return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
+        })}
         {onAddAgent && (
           <Tip label={<>New agent<span className="tip-keys">⌘T</span></>}>
             <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
@@ -104,6 +83,7 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
         )}
         <span className="main-header-space" />
       </Tabs.List>
+      {scrollbar.bar}
     </Tabs.Root>
   );
 }

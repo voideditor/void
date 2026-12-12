@@ -358,7 +358,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await taskRow("Plan the work").click({ button: "right" });
   const menu = await page.getByRole("menuitem").allInnerTexts();
   await page.keyboard.press("Escape");
-  check(!!menu[0]?.startsWith("Merge branches"), "the task's menu: Merge branches first of what it does", menu);
+  check(menu[0] === "Priority" && menu[1]?.startsWith("Merge branches"), "the task's menu: its Priority, then Merge branches first of what it does", menu);
   // The suggestion sends the skill to the task's chat.
   await showChat("Plan the work");
   await suggestion.waitFor({ timeout: 8000 });

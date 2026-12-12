@@ -1,0 +1,293 @@
+import { useQuery } from "@tanstack/react-query";
+import type { FileUIPart } from "ai";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { AgentThread, AppState, NewProjectKind, Project, Thread, Worktree } from "../shared/types";
+import { api } from "./api";
+import { agentKey, NEW_TAB } from "./ChatTabs";
+import { useConfirm } from "./ConfirmDialog";
+import type { Scope } from "./Kanban";
+import { draftKey } from "./newChatDrafts";
+import { queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
+import type { SettingsSection } from "./SettingsModal";
+import { closeSide, isLoneNewTab, noPanes, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
+import { chatsIn, isPlace, projectTarget, type Target } from "./target";
+import { report } from "./ui/ErrorPopups";
+
+/** A board's box: where it makes a task (a project's, or a chat in the worktree picked in it), its files, a message it sends as it opens. */
+export interface Box {
+  target: Target;
+  send: { id: number; text: string; worktreeName: string } | null;
+  files: FileUIPart[];
+}
+
+/** What the page shows. Being made (a chat, a project), a page shows at once, quiet until what's made takes its place. */
+export type View =
+  | ({ kind: "new" } & Box)
+  | { kind: "thread"; threadId: string }
+  | { kind: "agent"; projectId: string; thread: AgentThread }
+  | { kind: "remote"; taskId: string }
+  | { kind: "starting"; title: string; target: Target; spec: boolean }
+  | { kind: "making-project"; key: string }
+  // `pick`, the project its box's picker has (or no project); till one's picked, the one last written to.
+  | { kind: "all"; pick?: Target };
+
+export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPart[] = []): View => ({ kind: "new", target, send, files });
+
+interface Side {
+  open: boolean;
+  panes: Panes;
+}
+export const closedSide: Side = { open: false, panes: noPanes };
+
+/** A task (docs/design.md, A task): its worktree, and the branches its agents work on. */
+interface Task {
+  projectId: string;
+  worktreePath: string;
+  branches: Worktree[];
+}
+
+/** The task a place is in: for a task's branch, its task. */
+function taskAt(project: Project | undefined, place: Target | null): Task | null {
+  const worktreePath = place && (project?.worktrees.find((w) => w.path === place.worktreePath)?.task ?? place.worktreePath);
+  return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
+}
+
+/** A chat's task's own chat, whose column beside it is the task's: in a repository, its swarm manager (its first with no role). */
+export function taskRootOf(state: AppState, chat: Thread): Thread {
+  const project = state.projects.find((p) => p.id === chat.projectId);
+  const task = project?.git ? taskAt(project, chat) : null;
+  return (task && chatsIn(state.threads, task.worktreePath).find((t) => !t.role)) || chat;
+}
+
+function placeOf(state: AppState, view: View): Target | null {
+  switch (view.kind) {
+    case "new":
+    case "starting":
+      return view.target;
+    case "thread": {
+      const chat = state.threads.find((t) => t.id === view.threadId);
+      return chat ? { projectId: chat.projectId, worktreePath: chat.worktreePath } : null;
+    }
+    case "agent":
+      return { projectId: view.projectId, worktreePath: view.thread.worktreePath };
+    case "remote": {
+      const projectId = state.remoteTasks.find((t) => t.id === view.taskId)?.projectId;
+      return projectId ? projectTarget(projectId) : null;
+    }
+    case "making-project":
+    case "all":
+      return null;
+  }
+}
+
+/** Whether `view` is in the project, and at `worktreePath` (or in its task) if it's given. */
+export function showing(state: AppState, view: View | null, projectId: string, worktreePath?: string) {
+  const where = view && (view.kind === "new" || view.kind === "thread" || view.kind === "agent") ? placeOf(state, view) : null;
+  if (where?.projectId !== projectId) return false;
+  return worktreePath === undefined || where.worktreePath === worktreePath || taskAt(state.projects.find((p) => p.id === projectId), where)?.worktreePath === worktreePath;
+}
+
+export interface AgentChat {
+  key: string;
+  branch: Worktree | null;
+  chat: Thread;
+}
+
+/** A task's agents, oldest first: in its worktree, its chats but its own; on each of its branches, the first. */
+function agentsOf(threads: Thread[], task: Task, root: Thread): AgentChat[] {
+  return [
+    ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
+    ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
+  ].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
+}
+
+/** A box's board: its project's (with a worktree picked in the box, that's the box's), or No project's; or every project's. */
+function boardOf(view: View, project: Project | undefined): Scope | null {
+  if (view.kind === "all") return { kind: "all" };
+  if (view.kind !== "new") return null;
+  return project ? { kind: "project", project } : { kind: "none" };
+}
+
+/** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); none, none. */
+function lastProject({ threads, projects }: AppState): Target {
+  let last: { at: number; projectId: string | null } = { at: 0, projectId: null };
+  for (const thread of threads) {
+    const sent = thread.messages.reduce((at, m) => (m.role === "user" && m.createdAt > at ? m.createdAt : at), 0);
+    if (sent > last.at && (thread.projectId === null || projects.some((p) => p.id === thread.projectId))) last = { at: sent, projectId: thread.projectId };
+  }
+  return projectTarget(last.projectId);
+}
+
+/** A board's box: on every project's board, in the project picked in it, at first the one last written to. */
+function boxOf(state: AppState, view: View): Box | null {
+  if (view.kind === "new") return view;
+  return view.kind === "all" ? { target: view.pick ?? lastProject(state), send: null, files: [] } : null;
+}
+
+/** The board a page goes back to: its project's; a chat in no project's, No project's. Its name's before the page's title. */
+function backOf(view: View, project: Project | undefined, at: Target | null) {
+  if (view.kind === "new") return null;
+  if (project) return { name: project.name, target: projectTarget(project.id) };
+  return at?.projectId === null ? { name: "No project", target: projectTarget(null) } : null;
+}
+
+/**
+ * What a page shows, and where: its chat, its place and its task (docs/design.md, A task), the task's agents (null outside
+ * a task's chats); its board and box, and the board it goes back to.
+ */
+function locate(state: AppState, view: View) {
+  const at = placeOf(state, view);
+  const project = state.projects.find((p) => p.id === at?.projectId);
+  const task = taskAt(project, at);
+  const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
+  const taskRoot = thread && taskRootOf(state, thread);
+  return {
+    thread, at, task, taskRoot, board: boardOf(view, project), box: boxOf(state, view), back: backOf(view, project, at),
+    agentChats: taskRoot && project?.git && task ? agentsOf(state.threads, task, taskRoot) : null,
+    atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
+    // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder.
+    cwd: at?.worktreePath ?? project?.path ?? null,
+  };
+}
+
+/** The chat shown (an agent's as last found, so a new name or new messages show), its key, and its column's: its task's, or the boards'. */
+function shownOf(view: View, { thread, taskRoot }: ReturnType<typeof locate>, agentThreads: AgentThread[]) {
+  const agentThread = view.kind === "agent" ? (agentThreads.find((t) => t.agent === view.thread.agent && t.id === view.thread.id) ?? view.thread) : undefined;
+  const shownKey = thread?.id ?? (agentThread ? agentKey(agentThread) : null);
+  return { agentThread, shownKey, shownTab: shownKey ?? (view.kind === "new" ? NEW_TAB : null), sideKey: taskRoot?.id ?? shownKey ?? NEW_TAB };
+}
+
+function useShellState(state: AppState) {
+  const [chosenView, setView] = useState<View | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
+  // Invite people…'s dialog, open.
+  const [inviting, setInviting] = useState(false);
+  const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
+  const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
+  // A new project's kind, while its name's asked for in the sidebar's list.
+  const [naming, setNaming] = useState<NewProjectKind | null>(null);
+  /** Each task's column beside the chat, by sideKey; NEW_TAB's, the boards' (it goes with the chat a box starts). */
+  const [sides, setSides] = useState<Readonly<Record<string, Side>>>({});
+  /** The places a box was on (by draftKey), till its chat's sent or it's moved: ⌃Tab goes on from a place's chats to its box. */
+  const [boxPlaces, setBoxPlaces] = useState<ReadonlySet<string>>(() => new Set());
+  // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
+  // (its box's picker the way to one).
+  const firstProject = state.projects.at(0)?.id ?? null;
+  const view = useMemo((): View => chosenView ?? (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" }), [chosenView, firstProject]);
+  // What's shown, for what's made: it shows what it made only if what was shown as it was made still is.
+  const viewNow = useRef(view);
+  useLayoutEffect(() => {
+    viewNow.current = view;
+  });
+  const located = useMemo(() => locate(state, view), [state, view]);
+  const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
+  const side = sides[sideKey] ?? closedSide;
+  const panes = useMemo(() => (located.cwd === null ? withoutFolder(side.panes) : side.panes), [side.panes, located.cwd]);
+  /** Tabs' keys in the order they were shown, latest last (a box's too): where deleting the one shown goes back to. */
+  const shownBefore = useRef<string[]>([]);
+  useEffect(() => {
+    if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
+  }, [shownTab]);
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
+  const shown = { view, setView, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
+  return { state, ...dialogs, ...shown, sides, setSides, sideKey, panes, sideShown: side.open && panes.side.length > 0 };
+}
+
+type ShellState = ReturnType<typeof useShellState>;
+
+function sideColumn(s: ShellState) {
+  /** A column changed (the shown task's, unless `key`): its tabs (`change`), and shown or hidden (`open`); as it was, it's the same. */
+  const updatePanes = (change: (panes: Panes) => Panes, key = s.sideKey, open?: boolean) =>
+    s.setSides((all) => {
+      const was = all[key] ?? closedSide;
+      const next = { open: open ?? was.open, panes: change(was.panes) };
+      return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
+    });
+  const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(change, key, true);
+  const hideSide = () => updatePanes((p) => p, s.sideKey, false);
+  const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
+  const closeSideTab = (key: string) => {
+    if (isLoneNewTab(s.panes, key)) return hideSide();
+    const tab = s.panes.side.find((t) => t.key === key);
+    if (tab?.kind === "browser") void api.browserClose(tab.id);
+    updatePanes((p) => closeSide(p, key));
+  };
+  return { updatePanes, openBeside, hideSide, toggleSide, closeSideTab };
+}
+
+function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
+  const markBox = (target: Target, on: boolean) =>
+    s.setBoxPlaces((all) => {
+      const key = draftKey(target);
+      if (all.has(key) === on) return all;
+      return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
+    });
+  const startNew = (target: Target, send: Box["send"] = null, files: FileUIPart[] = [], panes = noPanes) => {
+    updatePanes(() => panes, NEW_TAB);
+    markBox(target, true);
+    s.setView(boxAt(target, send, files));
+  };
+  const openThread = (threadId: string) => s.setView({ kind: "thread", threadId });
+  const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
+  /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
+  const placeTabs = () => {
+    const { at, agentThread } = s;
+    if (!at || !s.atPlace) return [];
+    const chats = s.state.threads.filter((t) => t.projectId === at.projectId && t.worktreePath === at.worktreePath && (!t.archivedAt || t.id === s.shownKey));
+    const agent = agentThread ? [{ key: agentKey(agentThread), chat: null, at: agentThread.createdAt }] : [];
+    return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
+  };
+  return {
+    markBox, startNew, openThread, showBoard,
+    /**
+     * The board of the chat shown, its box's input focused: its project's, or No project's while it's in the sidebar (a chat in
+     * none, not archived); else the first project's; with no projects yet, every project's, as at the start.
+     */
+    newTask: () => {
+      const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
+      if (s.at?.projectId === null && s.state.threads.some((t) => t.projectId === null && !t.archivedAt)) showBoard(projectTarget(null));
+      else if (projectId) showBoard(projectTarget(projectId));
+      else s.setView({ kind: "all" });
+      requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
+    },
+    /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
+    leaveChat: (threadId: string) => {
+      if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
+      const tabs = placeTabs();
+      const i = tabs.findIndex((t) => t.key === threadId);
+      const rest = tabs.filter((t) => t.key !== threadId);
+      const before = [...s.shownBefore.current].reverse().find((key) => rest.some((t) => t.key === key));
+      const next = rest.find((t) => t.key === before) ?? rest.at(i) ?? rest.at(i - 1);
+      if (next?.chat) openThread(next.chat.id);
+      else startNew(projectTarget(s.at.projectId));
+    },
+    /** ⌃Tab and ⌃⇧Tab: the place's tab after or before the one shown, around; on a board, its box's too. */
+    openNeighbor: (step: 1 | -1) => {
+      if (!s.at) return;
+      const tabs = placeTabs();
+      const keys = [...tabs.map((t) => t.key), ...(s.view.kind === "new" || s.boxPlaces.has(draftKey(s.at)) ? [NEW_TAB] : [])];
+      const next = keys[(keys.indexOf(s.shownKey ?? NEW_TAB) + step + keys.length) % keys.length];
+      const tab = tabs.find((t) => t.key === next);
+      if (tab?.chat) openThread(tab.chat.id);
+      else if (next === NEW_TAB && s.view.kind !== "new") s.setView(boxAt(s.at));
+    },
+    addAgent: () => {
+      const { task } = s;
+      if (!task) return;
+      void api.createAgent(task.worktreePath).then(({ state: next, threadId }) => {
+        queryClient.setQueryData(stateKey, next);
+        openThread(threadId);
+      }, report);
+    },
+  };
+}
+
+export function useShell(state: AppState) {
+  const s = useShellState(state);
+  const side = sideColumn(s);
+  const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
+  return { ...s, ...side, ...pages(s, side), confirm: useConfirm(), aiSettings: useAiSettings(), skills };
+}
+
+export type Shell = ReturnType<typeof useShell>;

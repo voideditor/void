@@ -1,8 +1,8 @@
-// A board's header and its empty line (docs/design.md, The board; Empty): every board has its filters (Who sees them,
-// Filter by creator, Everyone's E at least), No project's too, as tall with a project's ⋯ as without, so every board's
-// tasks start as high; with no tasks, "Send a task to get started" in its middle; with none its filters leave, "No tasks
-// match" in its first heading's place, its words where that heading's name would be. A task is shared only in a project on GitHub: in one that isn't (or in no project), its row says nothing, its
-// board has no Just me, and its filters count it as only yours. The task box's New project (on every project's board)
+// A board's header and its empty line (docs/design.md, The board; Empty): every board has its filter (Filter by creator,
+// Everyone's E at least; none of who sees them), No project's too, as tall with a project's ⋯ as without, so every board's
+// tasks start as high; with no tasks, "Send a task to get started" in its middle. A task is shared only in a project on
+// GitHub: in one that isn't (or in no project), its row says nothing, its board has no Just me. The task box's New project
+// (on every project's board)
 // opens New project's menu beside it, as Projects' + has it, and what's chosen there is done as from the +.
 // Usage: node e2e/board-header.js
 const { _electron: electron } = require("playwright-core");
@@ -113,7 +113,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   check(empty.text === "Send a task to get started" && Math.abs(empty.across) <= 1 && Math.abs(empty.down) <= 1 && empty.tools === full.tools,
     "an empty board: Send a task to get started in its middle (across and down), its header as high", { full, empty });
   check(blogHead.tools && blogHead.e, "an empty board keeps its header: its filters, the E", blogHead);
-  check(JSON.stringify(shopHead.seen) === JSON.stringify(["Only shared with your team", "Only you"]) && shopHead.tip === "Filter by creator", "the filters' names", shopHead);
+  check(shopHead.seen.length === 0 && shopHead.tip === "Filter by creator", "its filter: Filter by creator alone (none of who sees them)", shopHead);
   // Shared only on GitHub: shop's rows say who sees them and its ⋯ has Just me; docs' say nothing, its ⋯ has none, and
   // its task's only yours; on All projects, each as on its own.
   const sharing = async (name) => {
@@ -129,10 +129,6 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   };
   const shop = await sharing("shop");
   const docs = await sharing("docs");
-  await page.locator('.kanban .segmented button[aria-label="Only you"]').click();
-  await sleep(200);
-  const docsMine = await page.locator(".kanban .task-row").count();
-  await page.locator('.kanban .segmented button[aria-label="Only you"]').click();
   const all = await sharing("All");
   check(
     Object.values(shop.icons).every((i) => i !== null) && JSON.stringify(shop.more) === JSON.stringify(["Settings…", "Just me"]),
@@ -140,34 +136,14 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     shop,
   );
   check(
-    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Settings…"]) && docsMine === 1,
-    "a project not on GitHub: its row says nothing (never shared), its ⋯ has no Just me, and Only you keeps its task",
-    { docs, docsMine },
+    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Settings…"]),
+    "a project not on GitHub: its row says nothing (never shared), its ⋯ has no Just me",
+    docs,
   );
   check(all.icons["Index the docs"] === null && typeof all.icons["Add checkout"] === "string", "on All projects, the same: only a GitHub project's rows say who sees them", all.icons);
   await open("No project");
   const noneHead = await header();
-  check(noneHead.tools && noneHead.e && noneHead.seen.length === 2, "No project's board has the filters", noneHead);
-  await page.locator('.kanban .segmented button[aria-label="Only you"]').click();
-  await sleep(200);
-  const mine = await page.locator(".kanban .task-row").count();
-  await page.locator('.kanban .segmented button[aria-label="Only shared with your team"]').click();
-  await sleep(200);
-  const sharedOnes = await page.evaluate(() => {
-    const e = document.querySelector(".kanban .kanban-empty");
-    const r = e?.getBoundingClientRect();
-    const range = document.createRange();
-    if (e) range.selectNodeContents(e);
-    const t = range.getBoundingClientRect();
-    return { rows: document.querySelectorAll(".kanban .task-row").length, text: e?.textContent ?? null, top: r?.top, height: r?.height, left: t.left, middle: r && t.top + t.height / 2 - (r.top + r.height / 2), states: document.querySelectorAll(".kanban .empty-state").length };
-  });
-  check(mine === 1 && sharedOnes.rows === 0 && sharedOnes.text === "No tasks match" && sharedOnes.states === 0, "on No project's: Only you, its task; Only shared, none (No tasks match)", { mine, sharedOnes });
-  check(
-    Math.abs(sharedOnes.top - full.top) < 0.5 && sharedOnes.height === full.height && Math.abs(sharedOnes.left - full.left) < 0.5 && Math.abs(sharedOnes.middle) <= 1,
-    "No tasks match in its first heading's place (as high, as tall, its words where that heading's name is)",
-    { full, sharedOnes },
-  );
-  await page.locator('.kanban .segmented button[aria-label="Only shared with your team"]').click();
+  check(noneHead.tools && noneHead.e && noneHead.seen.length === 0, "No project's board has the filter too (Filter by creator)", noneHead);
   await open("All");
   const pill = page.locator('.kanban .composer button[aria-label="Project"]');
   {

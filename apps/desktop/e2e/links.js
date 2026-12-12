@@ -175,7 +175,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check((await reply.locator("pre .file-link").count()) === 0, "nor anything in a code block");
   const looks = await links.first().evaluate((el) => ({ line: getComputedStyle(el).textDecorationLine, code: !!el.querySelector("code") }));
   check(looks.line === "underline" && looks.code, "underlined, still looking like code", looks);
-  check((await tooltip(links.first())) === `Open ${FEATURE}/src/app.ts`, "hovering says what it opens", await tooltip(links.first()));
+  check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
   // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, closed till then, with just that tab

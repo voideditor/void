@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { OAuthClientInformationFullSchema, OAuthClientInformationSchema, OAuthTokensSchema } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { shell } from "electron";
 import { z } from "zod";
 import type { PluginStore } from "./store";
 
@@ -12,17 +13,19 @@ const ClientSchema = z.union([OAuthClientInformationFullSchema, OAuthClientInfor
 
 export const cancelled = () => Object.assign(new Error("Signing in was cancelled."), { name: "AbortError" });
 
-export interface SignInSession {
+/** A sign-in going: its page opens in the browser, which comes back to `redirectUrl` with the `code` for its `state`. */
+export interface SignIn {
   redirectUrl: string;
   state: string;
   open: (url: URL) => Promise<void>;
+  code: () => Promise<string>;
 }
 
 /**
  * Its client_id is Void's Client ID Metadata Document's address where the authorization server takes one; else it registers
- * (DCR). Not signing in (no `session`), a server that wants the user to sign in is only noted: nothing opens on its own.
+ * (DCR). Not signing in (no `signIn`), a server that wants the user to sign in is only noted: nothing opens on its own.
  */
-export function pluginOAuth(id: string, store: PluginStore, session: SignInSession | undefined) {
+export function pluginOAuth(id: string, store: PluginStore, signIn: SignIn | undefined) {
   const read = async <T>(what: string, schema: z.ZodType<T>) => (await store.json(id, `oauth-${what}`, schema)) ?? undefined;
   const save = (what: string) => (value: unknown) => store.setJson(id, `oauth-${what}`, value);
   const oauth: OAuthClientProvider & { needsSignIn: boolean } = {
@@ -36,8 +39,8 @@ export function pluginOAuth(id: string, store: PluginStore, session: SignInSessi
       response_types: ["code"],
       token_endpoint_auth_method: "none",
     },
-    redirectUrl: session?.redirectUrl ?? callbackUrl(PORTS[0]),
-    state: () => session?.state ?? randomUUID(),
+    redirectUrl: signIn?.redirectUrl ?? callbackUrl(PORTS[0]),
+    state: () => signIn?.state ?? randomUUID(),
     clientInformation: () => read("client", ClientSchema),
     saveClientInformation: save("client"),
     tokens: () => read("tokens", OAuthTokensSchema),
@@ -50,8 +53,8 @@ export function pluginOAuth(id: string, store: PluginStore, session: SignInSessi
     },
     redirectToAuthorization: async (url: URL) => {
       oauth.needsSignIn = true;
-      if (!session) throw new Error("Sign in to use this plugin.");
-      await session.open(url);
+      if (!signIn) throw new Error("Sign in to use this plugin.");
+      await signIn.open(url);
     },
     invalidateCredentials: async (scope: "all" | "client" | "tokens" | "verifier" | "discovery") => {
       const gone = { all: ["client", "tokens", "verifier"], client: ["client"], tokens: ["tokens"], verifier: ["verifier"], discovery: [] }[scope];
@@ -61,8 +64,8 @@ export function pluginOAuth(id: string, store: PluginStore, session: SignInSessi
   return oauth;
 }
 
-/** `code`: the one the browser comes back with, for this sign-in's state; it rejects with the error it brings, or as `signal` aborts. */
-export async function listenForCallback() {
+/** A sign-in, the browser coming back to the first of PORTS that's free: its code rejects with the error it brings, or as `signal` aborts. */
+export async function listenForCallback(signal: AbortSignal): Promise<SignIn & { close: () => void }> {
   let arrived: (url: URL) => void = () => {};
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -79,22 +82,20 @@ export async function listenForCallback() {
   let port = 0;
   for (const candidate of PORTS) if (!port && (await listening(candidate))) port = candidate;
   if (!port) throw new Error(`Another app is using the ports Void signs in on (${PORTS.join(", ")}).`);
-  return {
-    redirectUrl: callbackUrl(port),
-    code: (state: string, signal: AbortSignal) =>
-      new Promise<string>((resolve, reject) => {
-        const stop = () => reject(cancelled());
-        if (signal.aborted) return stop();
-        signal.addEventListener("abort", stop, { once: true });
-        arrived = (url) => {
-          if (url.searchParams.get("state") !== state) return;
-          const [code, error] = [url.searchParams.get("code"), url.searchParams.get("error")];
-          if (code && !error) resolve(code);
-          else reject(new Error(url.searchParams.get("error_description") || error || "The sign-in brought back no code."));
-        };
-      }),
-    close: () => server.close(),
-  };
+  const state = randomUUID();
+  const code = () =>
+    new Promise<string>((resolve, reject) => {
+      const stop = () => reject(cancelled());
+      if (signal.aborted) return stop();
+      signal.addEventListener("abort", stop, { once: true });
+      arrived = (url) => {
+        if (url.searchParams.get("state") !== state) return;
+        const [given, error] = [url.searchParams.get("code"), url.searchParams.get("error")];
+        if (given && !error) resolve(given);
+        else reject(new Error(url.searchParams.get("error_description") || error || "The sign-in brought back no code."));
+      };
+    });
+  return { redirectUrl: callbackUrl(port), state, open: (url) => shell.openExternal(url.href), code, close: () => server.close() };
 }
 
 function page(title: string, line: string): string {

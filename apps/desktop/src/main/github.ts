@@ -5,6 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
 import { adopt, exec, release } from "./children";
+import { emit, type Handlers } from "./ipc";
 import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
@@ -19,12 +20,12 @@ let binary: Promise<string> | null = null;
 const ghBinary = () => (binary ??= (async () => onPath("gh", process.env.PATH) ?? onPath("gh", (await shellEnv()).PATH) ?? "gh")());
 const missing = (err: unknown) => err instanceof Error && "code" in err && err.code === "ENOENT";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const quiet = () => ({ ...process.env, GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" });
 
 async function gh(args: string[], { cwd, input, timeout = 30_000 }: { cwd?: string; input?: string; timeout?: number } = {}): Promise<string> {
   const file = await ghBinary();
-  const env = { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
   return new Promise((resolve, reject) => {
-    const child = execFile(file, args, { cwd, timeout, env, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
+    const child = execFile(file, args, { cwd, timeout, env: { ...quiet(), GH_PROMPT_DISABLED: "1" }, maxBuffer: 64 * 1024 * 1024, windowsHide: true }, (err, stdout, stderr) => {
       release(child.pid);
       if (!err) resolve(stdout);
       else reject(new Error(missing(err) ? NOT_INSTALLED : stderr.trim() || err.message));
@@ -37,19 +38,18 @@ const json = async <T>(schema: z.ZodType<T>, args: string[], options?: Parameter
 const ghUser = () => gh(["config", "get", "user", "--host", "github.com"]).then((out) => out.trim() || null, () => null);
 
 /** Nothing's asked of GitHub: quick, and right offline. */
-export async function gitHubAccount(): Promise<GitHubAccount> {
+async function gitHubAccount(): Promise<GitHubAccount> {
   if ((await ghBinary()) === "gh") return { gh: false, signedIn: false, login: null };
   const signedIn = await gh(["auth", "token", "--hostname", "github.com"]).then(() => true, () => false);
   return { gh: true, signedIn, login: signedIn ? await ghUser() : null };
 }
 
-/** GitHub's device sign-in: `onCode` gets the code and the page to enter it on. Then git signs in with it too (to push new projects). */
-export async function signInToGitHub(onCode: (code: string, url: string) => void, signal: AbortSignal): Promise<void> {
+/** GitHub's device sign-in, its code and the page to enter it on sent to the page ("github:code"). Then git signs in with it too (to push new projects). */
+async function signIn(signal: AbortSignal): Promise<void> {
   const file = await ghBinary();
-  // Not run in a terminal, it doesn't ask anything or open the browser itself: it prints the code and the page, and waits.
-  const env = { ...process.env, GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" };
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(file, ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"], { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    // Not run in a terminal, it doesn't ask anything or open the browser itself: it prints the code and the page, and waits.
+    const child = spawn(file, ["auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"], { env: quiet(), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     adopt(child.pid, false);
     let said = "";
     let shown = false;
@@ -58,7 +58,7 @@ export async function signInToGitHub(onCode: (code: string, url: string) => void
       const code = /one-time code:\s*([A-Z0-9]{4}-[A-Z0-9]{4})/.exec(said)?.[1];
       if (!code || shown) return;
       shown = true;
-      onCode(code, /https:\/\/\S+/.exec(said.slice(said.indexOf(code)))?.[0] ?? "https://github.com/login/device");
+      emit("github:code", code, /https:\/\/\S+/.exec(said.slice(said.indexOf(code)))?.[0] ?? "https://github.com/login/device");
     };
     child.stdout.on("data", read);
     child.stderr.on("data", read);
@@ -77,10 +77,28 @@ export async function signInToGitHub(onCode: (code: string, url: string) => void
   await gh(["auth", "setup-git", "--hostname", "github.com"]);
 }
 
-export async function signOutOfGitHub(): Promise<void> {
-  const login = await ghUser();
-  await gh(["auth", "logout", "--hostname", "github.com", ...(login ? ["--user", login] : [])]);
-}
+let signingIn: AbortController | null = null;
+
+/** The GitHub account new projects' repositories are made with: the GitHub CLI's. */
+export const gitHubHandlers = {
+  gitHubAccount,
+  signInToGitHub: async () => {
+    signingIn?.abort();
+    const controller = (signingIn = new AbortController());
+    try {
+      await signIn(controller.signal);
+    } finally {
+      if (signingIn === controller) signingIn = null;
+    }
+    return gitHubAccount();
+  },
+  cancelGitHubSignIn: () => signingIn?.abort(),
+  signOutOfGitHub: async () => {
+    const login = await ghUser();
+    await gh(["auth", "logout", "--hostname", "github.com", ...(login ? ["--user", login] : [])]);
+    return gitHubAccount();
+  },
+} satisfies Partial<Handlers>;
 
 /** The letters, digits, - _ and . GitHub allows, anything else a hyphen. */
 export function repoName(name: string): string {
@@ -166,7 +184,7 @@ const LineComment = z.object({
   in_reply_to_id: z.number().nullable(),
   user: z.string().nullable(),
 });
-const VERDICTS: Partial<Record<string, PullRequestComment["review"]>> = { APPROVED: "APPROVED", CHANGES_REQUESTED: "CHANGES_REQUESTED", COMMENTED: "COMMENTED", DISMISSED: "DISMISSED" };
+const Verdict = z.enum(["APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"]) satisfies z.ZodType<PullRequestComment["review"]>;
 
 const listed = new Map<string, { at: number; prs: Promise<PullRequestSummary[]> }>();
 
@@ -242,7 +260,7 @@ export async function pullRequest(input: string, cwd: string | null): Promise<Pu
   const conversation: PullRequestComment[] = [
     ...comments,
     ...said.map(({ state, submittedAt, ...r }) => {
-      const review = VERDICTS[state];
+      const review = Verdict.safeParse(state).data;
       return { ...r, createdAt: submittedAt, ...(review && { review }) };
     }),
   ].sort((a, b) => a.createdAt - b.createdAt);
@@ -252,14 +270,14 @@ export async function pullRequest(input: string, cwd: string | null): Promise<Pu
       side: side === "LEFT" ? "LEFT" : "RIGHT",
       author: user ?? "ghost",
       createdAt: created_at,
-      ...(in_reply_to_id === null ? {} : { inReplyTo: in_reply_to_id }),
+      ...(in_reply_to_id !== null && { inReplyTo: in_reply_to_id }),
     }))
     .sort((a, b) => a.createdAt - b.createdAt);
   return { ...view, conversation, reviewComments, ...changes };
 }
 
 /** One review that comments, neither approving nor asking for changes. */
-export async function submitReview(url: string, comments: PendingComment[]): Promise<void> {
+export async function postReview(url: string, comments: PendingComment[]): Promise<void> {
   const ref = parsePullRequestUrl(url);
   if (!ref) throw new Error("That isn’t a pull request’s URL.");
   const review = { event: "COMMENT", comments: comments.map(({ path, line, side, body }) => ({ path, line, side, body })) };

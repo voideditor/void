@@ -1,4 +1,5 @@
 import type { WebContents } from "electron";
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { parseKeys, type Combo, type Key } from "./browserKeys";
 
@@ -49,8 +50,6 @@ const Evaluated = z.object({
 const Body = z.object({ body: z.string(), base64Encoded: z.boolean() });
 const Any = z.unknown();
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 export class Cdp {
   /** The page's requests since it last loaded, oldest first. */
   readonly requests = new Map<string, Request>();
@@ -63,7 +62,7 @@ export class Cdp {
       if (details.isMainFrame && !details.isSameDocument) this.requests.clear();
     });
     // From the start, so the first page's requests are seen.
-    void this.ready().catch(() => undefined);
+    void this.ready().catch(() => {});
   }
 
   /** Attached (again, if something detached it), with the page's requests watched: 10 MB of their responses kept, at most. */
@@ -87,6 +86,15 @@ export class Cdp {
     }
   }
 
+  /** An event about a request that's been sent: `change` gives what it says of it. */
+  private readonly later =
+    <T extends { requestId: string }>(schema: z.ZodType<T>, change: (event: T) => Partial<Request>) =>
+    (params: unknown) => {
+      const event = schema.safeParse(params).data;
+      const request = event && this.requests.get(event.requestId);
+      if (event && request) Object.assign(request, change(event));
+    };
+
   /** What the page's events change: its requests, and a drag it started. */
   private readonly handlers: Record<string, (params: unknown) => void> = {
     "Network.requestWillBeSent": (params) => {
@@ -97,21 +105,9 @@ export class Cdp {
       this.requests.set(sent.requestId, { id: sent.requestId, method: sent.request.method, url: sent.request.url, type: sent.type ?? "Other", status: null, size: null, failed: null });
       if (this.requests.size > KEPT_REQUESTS) this.requests.delete(this.requests.keys().next().value ?? "");
     },
-    "Network.responseReceived": (params) => {
-      const got = Received.safeParse(params).data;
-      const request = got && this.requests.get(got.requestId);
-      if (got && request) request.status = got.response.status;
-    },
-    "Network.loadingFinished": (params) => {
-      const done = Finished.safeParse(params).data;
-      const request = done && this.requests.get(done.requestId);
-      if (done && request) request.size = done.encodedDataLength;
-    },
-    "Network.loadingFailed": (params) => {
-      const failed = Failed.safeParse(params).data;
-      const request = failed && this.requests.get(failed.requestId);
-      if (failed && request) request.failed = failed.errorText;
-    },
+    "Network.responseReceived": this.later(Received, (got) => ({ status: got.response.status })),
+    "Network.loadingFinished": this.later(Finished, (done) => ({ size: done.encodedDataLength })),
+    "Network.loadingFailed": this.later(Failed, (failed) => ({ failed: failed.errorText })),
     "Input.dragIntercepted": (params) => {
       this.dragged = Intercepted.safeParse(params).data?.data ?? null;
     },
@@ -159,7 +155,7 @@ export class Cdp {
       await this.mouse("mouseReleased", to, { button: "left", clickCount: 1 });
     } finally {
       this.dragged = null;
-      await this.send("Input.setInterceptDrags", { enabled: false }, Any).catch(() => undefined);
+      await this.send("Input.setInterceptDrags", { enabled: false }, Any).catch(() => {});
     }
   }
 
@@ -196,7 +192,7 @@ export class Cdp {
     try {
       await this.send("DOM.setFileInputFiles", { files, objectId: result.objectId }, Any);
     } finally {
-      await this.send("Runtime.releaseObject", { objectId: result.objectId }, Any).catch(() => undefined);
+      await this.send("Runtime.releaseObject", { objectId: result.objectId }, Any).catch(() => {});
     }
     return true;
   }

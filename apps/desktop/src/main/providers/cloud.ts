@@ -4,6 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { opt } from "../chats/shared";
 import { exec } from "../children";
+import { messageOf } from "../cli-agents/types";
 import { parseAs } from "../json";
 
 export type Env = Partial<Record<string, string>>;
@@ -17,7 +18,7 @@ export async function awsProfiles(env: Env): Promise<string[]> {
   const aws = path.join(homedir(), ".aws");
   const [config, credentials] = await Promise.all([readText(env.AWS_CONFIG_FILE || path.join(aws, "config")), readText(env.AWS_SHARED_CREDENTIALS_FILE || path.join(aws, "credentials"))]);
   // In config: "[default]" and "[profile name]", not "[sso-session name]" or "[services name]".
-  const profiles = sections(config).flatMap((s) => (s === "default" ? [s] : s.startsWith("profile ") ? [s.slice(8).trim()] : []));
+  const profiles = sections(config).flatMap((s) => (/^(?:default$|profile )/.test(s) ? [s.replace(/^profile /, "").trim()] : []));
   return [...new Set([...profiles, ...sections(credentials)])];
 }
 
@@ -49,7 +50,7 @@ export function bedrockModels(ids: string[], region: string): Set<string> {
   );
 }
 
-const Adc = z.object({ quota_project_id: z.string().optional().catch(undefined), project_id: z.string().optional().catch(undefined) });
+const Adc = z.object({ quota_project_id: opt(z.string()), project_id: opt(z.string()) });
 
 /** The Google Cloud project gcloud is set to, or the one its application default credentials bill. */
 async function gcloudProject(env: Env): Promise<string | undefined> {
@@ -81,10 +82,13 @@ export async function azureToken(env: Env): Promise<string> {
   try {
     const { stdout } = await exec("az", ["account", "get-access-token", "--scope", "https://cognitiveservices.azure.com/.default", "--output", "json"], { env, timeout: 30_000 });
     const got = Token.parse(JSON.parse(stdout));
-    token = { token: got.accessToken, expires: got.expires_on ? got.expires_on * 1000 : got.expiresOn ? Date.parse(got.expiresOn) : Date.now() + 30 * 60_000 };
+    // When it expires: as it says, in seconds or as a date; else in 30 minutes.
+    let expires = got.expiresOn ? Date.parse(got.expiresOn) : Date.now() + 30 * 60_000;
+    if (got.expires_on) expires = got.expires_on * 1000;
+    token = { token: got.accessToken, expires };
     return got.accessToken;
   } catch (err) {
-    const why = (err instanceof Error ? err.message : String(err)).replace(/\n[\s\S]*/, "");
+    const why = messageOf(err).replace(/\n[\s\S]*/, "");
     throw new Error(`Couldn't get a token from the Azure CLI: run \`az login\`, then try again. (${why})`);
   }
 }

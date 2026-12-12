@@ -5,6 +5,7 @@ import { glob } from "tinyglobby";
 import { z } from "zod";
 import type { Suggestion } from "../shared/types";
 import { readStart } from "./files";
+import { parseAs } from "./json";
 import { mainWorktreePath } from "./git";
 
 /** A folder some coding agent was used in, and when (0 if unknown). */
@@ -17,14 +18,6 @@ const mtime = (file: string) => stat(file).then((s) => s.mtimeMs, () => 0);
 const ClaudeConfig = z.object({ projects: z.record(z.string(), z.unknown()) });
 const CodexSession = z.object({ payload: z.object({ cwd: z.string() }) });
 const OpenCodeProjects = z.array(z.object({ worktree: z.string().catch(""), time_updated: z.coerce.number().catch(0) }));
-
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
 
 /** The git repositories the user has worked in with Claude Code, Codex or OpenCode, most recently used first, but `exclude`'s (projects already). */
 export async function suggestProjects(exclude: Iterable<string>): Promise<Suggestion[]> {
@@ -64,24 +57,24 @@ export async function suggestProjects(exclude: Iterable<string>): Promise<Sugges
 
 /** ~/.claude.json lists the folders Claude Code has opened; each one's sessions are in ~/.claude/projects/<its path, "-" for non-alphanumerics>, last used as that's modified. */
 async function claudeCode(home: string): Promise<Candidate[]> {
-  const config = ClaudeConfig.safeParse(parseJson(await readFile(path.join(home, ".claude.json"), "utf8").catch(() => "")));
-  const folders = Object.keys(config.data?.projects ?? {});
+  const config = parseAs(await readFile(path.join(home, ".claude.json"), "utf8").catch(() => ""), ClaudeConfig);
+  const folders = Object.keys(config?.projects ?? {});
   return Promise.all(folders.map(async (dir) => ({ path: dir, usedAt: await mtime(path.join(home, ".claude", "projects", dir.replace(/[^a-zA-Z0-9]/g, "-"))) })));
 }
 
 /** Codex: trusted folders in ~/.codex/config.toml ([projects."<path>"]), and its newest session logs (~/.codex/sessions/YYYY/MM/DD/*.jsonl), whose first line has the folder. */
 async function codex(home: string): Promise<Candidate[]> {
   const config = await readFile(path.join(home, ".codex", "config.toml"), "utf8").catch(() => "");
-  const found = [...config.matchAll(/^\[projects\.("(?:[^"\\]|\\.)*"|'[^']*')\]/gm)].map(([, key = ""]) => {
-    const folder = key.startsWith('"') ? parseJson(key) : key.slice(1, -1);
-    return { path: typeof folder === "string" ? folder : "", usedAt: 0 };
-  });
+  const found = [...config.matchAll(/^\[projects\.("(?:[^"\\]|\\.)*"|'[^']*')\]/gm)].map(([, key = ""]) => ({
+    path: (key.startsWith('"') ? parseAs(key, z.string()) : key.slice(1, -1)) ?? "",
+    usedAt: 0,
+  }));
   const sessions = path.join(home, ".codex", "sessions");
   for (const log of (await glob("*/*/*/*.jsonl", { cwd: sessions }).catch((): string[] => [])).sort().reverse().slice(0, 200)) {
     const file = path.join(sessions, log);
     const first = (await readStart(file, 512 * 1024).catch(() => Buffer.alloc(0))).toString("utf8").split("\n", 1)[0] ?? "";
-    const session = CodexSession.safeParse(parseJson(first));
-    if (session.success) found.push({ path: session.data.payload.cwd, usedAt: await mtime(file) });
+    const session = parseAs(first, CodexSession);
+    if (session) found.push({ path: session.payload.cwd, usedAt: await mtime(file) });
   }
   return found;
 }

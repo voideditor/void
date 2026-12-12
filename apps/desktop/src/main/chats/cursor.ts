@@ -2,20 +2,13 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import type { AgentThread } from "../../shared/types";
-import { each, editorUserDir, gone, logOnce, oneLine, opt, outputText, parseJson, Transcript, withDatabase, workspacesIn, type AgentSource } from "./shared";
+import { each, editorUserDir, gone, logOnce, oneLine, opt, outputText, parseJson, str, Transcript, withDatabase, workspacesIn, type AgentSource } from "./shared";
 
-const Composers = z.object({
-  allComposers: each(
-    z.object({ composerId: opt(z.string()), name: opt(z.string()), createdAt: opt(z.number()), lastUpdatedAt: opt(z.number()), isArchived: opt(z.boolean()), isDraft: opt(z.boolean()) }),
-  ),
-});
+const Head = z.object({ composerId: opt(z.string()), name: opt(z.string()), createdAt: opt(z.number()), lastUpdatedAt: opt(z.number()), isArchived: opt(z.boolean()), isDraft: opt(z.boolean()) });
+const Composers = z.object({ allComposers: each(Head) });
+const ToolData = z.object({ toolCallId: opt(z.string()), name: opt(z.string()), params: opt(z.string()), rawArgs: opt(z.string()), result: opt(z.string()), status: opt(z.string()) });
 /** A message: the user's (type 1) or a reply's text or tool call (type 2). */
-const Bubble = z.object({
-  bubbleId: opt(z.string()),
-  type: opt(z.number()),
-  text: z.string().catch(""),
-  toolFormerData: opt(z.object({ toolCallId: opt(z.string()), name: opt(z.string()), params: opt(z.string()), rawArgs: opt(z.string()), result: opt(z.string()), status: opt(z.string()) })),
-});
+const Bubble = z.object({ bubbleId: opt(z.string()), type: opt(z.number()), text: str, toolFormerData: opt(ToolData) });
 const Chat = z.object({ conversation: opt(z.array(z.unknown())), fullConversationHeadersOnly: each(z.object({ bubbleId: z.string() })), createdAt: opt(z.number()) });
 
 const userDir = () => editorUserDir("Cursor");

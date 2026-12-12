@@ -89,7 +89,8 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: ALPHA } }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
+// Spec mode, the app's: these passes are about specs as much as chats (chat mode is the default otherwise).
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "spec" }));
 const now = Date.now();
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 /** What the chats in no project go by: their row in the sidebar, their Kanban's title. */

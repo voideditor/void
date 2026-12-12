@@ -3,24 +3,10 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { each, gone, inWorktrees, list, oneLine, opt, outputText, owner, parseJson, readLog, withDatabase, type AgentSource, type Transcript } from "./shared";
+import { each, gone, inWorktrees, list, oneLine, opt, outputText, owner, parseJson, readLog, str, withDatabase, type AgentSource, type Transcript } from "./shared";
 
-const Line = z.object({
-  type: z.string().catch(""),
-  timestamp: z.string().catch(""),
-  payload: opt(
-    z.object({
-      type: z.string().catch(""),
-      role: z.string().catch(""),
-      content: each(z.object({ text: z.string().catch("") })),
-      name: opt(z.string()),
-      arguments: opt(z.string()),
-      input: opt(z.string()),
-      call_id: opt(z.string()),
-      output: opt(z.unknown()),
-    }),
-  ),
-});
+const Item = z.object({ type: str, role: str, content: each(z.object({ text: str })), name: opt(z.string()), arguments: opt(z.string()), input: opt(z.string()), call_id: opt(z.string()), output: opt(z.unknown()) });
+const Line = z.object({ type: str, timestamp: str, payload: opt(Item) });
 const time = z.coerce.number().catch(0);
 const Row = z.object({ id: z.string(), cwd: z.string(), name: z.string().nullable(), title: z.string().nullable(), rollout_path: z.string(), created: time, updated: time });
 
@@ -66,7 +52,7 @@ async function withNewestDatabase<T>(query: (db: DatabaseSync) => T): Promise<T 
   return newest ? withDatabase(path.join(home, newest), query) : null;
 }
 
-type Item = NonNullable<z.infer<typeof Line>["payload"]>;
+type Item = z.infer<typeof Item>;
 
 /** Each kind of tool call's input: a function's JSON arguments, or a custom tool's (apply_patch's) text. */
 const CALLS = new Map<string, (item: Item) => unknown>([

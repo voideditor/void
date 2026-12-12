@@ -50,7 +50,7 @@ export class RpcProcess {
   private stopping: Promise<void> | null = null;
   readonly exited: Promise<void>;
   failure: Error | null = null;
-  onNotification: (said: Said) => void = () => undefined;
+  onNotification: (said: Said) => void = () => {};
   /** Answers its requests: what's returned is the result; an RpcError thrown, the error. */
   onRequest: (said: Said) => Promise<Json> = (said) => Promise.reject(notHandled(said.method));
 
@@ -67,7 +67,7 @@ export class RpcProcess {
         resolve();
       });
     });
-    this.child.stdin?.on("error", () => undefined);
+    this.child.stdin?.on("error", () => {});
     this.child.stderr?.setEncoding("utf8");
     this.child.stderr?.on("data", (data: string) => (this.stderr = (this.stderr + data).slice(-STDERR_KEPT)));
     if (this.child.stdout) createInterface({ input: this.child.stdout }).on("line", (line) => void this.receive(line));
@@ -138,10 +138,7 @@ export class RpcProcess {
 }
 
 async function descendants(pid: number): Promise<number[]> {
-  const table = await exec("ps", ["-A", "-o", "pid=,ppid="], { timeout: PS_TIMEOUT_MS }).then(
-    (done) => done.stdout,
-    () => "",
-  );
+  const table = await exec("ps", ["-A", "-o", "pid=,ppid="], { timeout: PS_TIMEOUT_MS }).then((done) => done.stdout, () => "");
   const children = new Map<number, number[]>();
   for (const [child = 0, parent = 0] of table.split("\n").map((line) => line.trim().split(/\s+/).map(Number))) {
     if (child && parent) children.set(parent, [...(children.get(parent) ?? []), child]);
@@ -154,6 +151,21 @@ async function descendants(pid: number): Promise<number[]> {
     queue.push(...below);
   }
   return found;
+}
+
+/**
+ * A turn on its own server, `converse` its work: stopped, `cancel` asks the server to end the turn (true if one's under way),
+ * and the server's stopped once it's had `graceMs` to (at once, if none is); and stopped as the turn ends.
+ */
+export async function onServer(rpc: RpcProcess, signal: AbortSignal, stop: { cancel: () => boolean; graceMs: number }, converse: () => Promise<void>): Promise<void> {
+  const onAbort = () => setTimeout(() => void rpc.stop(), stop.cancel() ? stop.graceMs : 0).unref();
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    await converse();
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    await rpc.stop();
+  }
 }
 
 export function within<T>(promise: Promise<T>, ms: number): Promise<T> {

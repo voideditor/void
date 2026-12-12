@@ -45,7 +45,8 @@ const KINDS: Kind[] = [
     files: ["azure-pipelines.{yml,yaml}", ".azure-pipelines/*.{yml,yaml}", ".azuredevops/*.{yml,yaml}"],
     // https://dev.azure.com/org/project/_git/repo, or ssh.dev.azure.com:v3/org/project/repo
     runs: (r) => {
-      const [org, project] = r.host === "dev.azure.com" ? r.path.split("/") : r.host === "ssh.dev.azure.com" && r.path.startsWith("v3/") ? r.path.split("/").slice(1) : [];
+      const paths: Partial<Record<string, string[]>> = { "dev.azure.com": r.path.split("/"), "ssh.dev.azure.com": r.path.startsWith("v3/") ? r.path.split("/").slice(1) : [] };
+      const [org, project] = paths[r.host] ?? [];
       return org && project ? `https://dev.azure.com/${org}/${project}/_build` : undefined;
     },
   },

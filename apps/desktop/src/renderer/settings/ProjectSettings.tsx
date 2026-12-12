@@ -7,9 +7,30 @@ import type { Every, Project } from "../../shared/types";
 import { api, on } from "../api";
 import { useAppState, useUpdateState } from "../queries";
 import { showError } from "../ui/ErrorPopups";
-import { Tip } from "../Tip";
 import { folderName } from "../target";
 import "./Settings.css";
+
+/** A row of Settings: its label, then what it shows and its buttons. */
+export function Setting({ label, className, children }: { label: ReactNode; className?: string; children?: ReactNode }) {
+  return (
+    <div className={clsx("setting", className)}>
+      <span className="setting-label">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+/** A folder: its icon, its name, its path; then `children`. */
+export function FolderLabel({ path, className, children }: { path: string; className: string; children?: ReactNode }) {
+  return (
+    <span className={className}>
+      <Folder size={14} />
+      <span className="folder-name">{folderName(path)}</span>
+      <span className="folder-path">{path}</span>
+      {children}
+    </span>
+  );
+}
 
 interface ProjectSettingsProps {
   project: Project;
@@ -29,11 +50,7 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
         <Dialog.Content className="modal project-settings-modal" aria-describedby={undefined}>
           <div className="modal-header">
             <Dialog.Title className="modal-title">{project.name}</Dialog.Title>
-            <Dialog.Close asChild>
-              <button type="button" className="icon-button" aria-label="Close">
-                <X size={16} />
-              </button>
-            </Dialog.Close>
+            <Dialog.Close asChild><button type="button" className="icon-button" aria-label="Close"><X size={16} /></button></Dialog.Close>
           </div>
           <div className="modal-body">
             <ProjectSettings project={project} {...props} />
@@ -71,41 +88,21 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
       (why) => why && showError("Couldn’t use that folder", why),
       (err: unknown) => showError("Couldn’t use that folder", err),
     );
+  const removeEnvVar = (name: string) => removing(name, () => api.removeEnvVar(project.id, name).then((left) => client.setQueryData(["env-vars", project.id], left)));
   return (
     <>
       {/* Keyed to show a name changed elsewhere. */}
       <NameSetting key={project.name} name={project.name} onRename={onRename} />
-      <div className="setting">
-        <span className="setting-label">Folder</span>
+      <Setting label="Folder">
         {project.path ? (
-          <span className="project-folder-setting">
-            <Folder size={14} />
-            <span className="folder-name">{folderName(project.path)}</span>
-            <span className="folder-path">{project.path}</span>
-            <Tip label="Remove folder">
-              <button type="button" className="icon-button" aria-label="Remove folder" onClick={() => setFolder(null)}>
-                <X size={14} />
-              </button>
-            </Tip>
-          </span>
+          <FolderLabel path={project.path} className="project-folder-setting">
+            <button type="button" className="icon-button" aria-label="Remove folder" onClick={() => setFolder(null)}><X size={14} /></button>
+          </FolderLabel>
         ) : (
-          <button type="button" className="button" onClick={() => setFolder()}>
-            Add folder…
-          </button>
+          <button type="button" className="button" onClick={() => setFolder()}>Add folder…</button>
         )}
-      </div>
-      {envVars.length > 0 && (
-        <ListSetting
-          label="Env variables"
-          mono
-          items={envVars.map((name) => ({
-            id: name,
-            name,
-            icon: <KeyRound size={14} />,
-            onRemove: removing(name, () => api.removeEnvVar(project.id, name).then((left) => client.setQueryData(["env-vars", project.id], left))),
-          }))}
-        />
-      )}
+      </Setting>
+      {envVars.length > 0 && <ListSetting label="Env variables" mono items={envVars.map((name) => ({ id: name, name, icon: <KeyRound size={14} />, onRemove: removeEnvVar(name) }))} />}
     </>
   );
 }
@@ -165,11 +162,7 @@ function ListSetting({ label, items, empty = "None", mono = false }: { label: st
               {item.icon}
               <span className={clsx("setting-list-name", mono && "mono")}>{item.name}</span>
               {item.detail && <span className="setting-list-detail">{item.detail}</span>}
-              <Tip label="Remove">
-                <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={item.onRemove}>
-                  <X size={14} />
-                </button>
-              </Tip>
+              <button type="button" className="icon-button" aria-label={`Remove ${item.name}`} onClick={item.onRemove}><X size={14} /></button>
             </li>
           ))}
         </ul>

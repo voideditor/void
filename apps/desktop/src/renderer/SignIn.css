@@ -17,13 +17,6 @@
   -webkit-app-region: no-drag;
 }
 
-.sign-in-title {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-xl);
-}
-
 .sign-in-text {
   max-width: 400px;
   margin: 0 0 4px;

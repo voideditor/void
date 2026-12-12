@@ -45,13 +45,7 @@ export function SkillsSettings() {
           id={skill.id}
           name={skill.name}
           about={skill.description}
-          end={
-            skill.custom && (
-              <button type="button" className="button small" onClick={() => reset.mutate(skill.id)}>
-                Reset
-              </button>
-            )
-          }
+          end={skill.custom && <button type="button" className="button small" onClick={() => reset.mutate(skill.id)}>Reset</button>}
         >
           <textarea
             // Shown as saved, or as built in again once reset.

@@ -46,11 +46,7 @@ export class PluginStore {
   }
 
   setTool(id: string, tool: string, permission: ToolPermission): Promise<void> {
-    return serialized(async () => {
-      const plugins = await this.list();
-      for (const plugin of plugins) if (plugin.id === id) plugin.tools[tool] = permission;
-      await writeJson(this.file, plugins);
-    });
+    return serialized(async () => writeJson(this.file, (await this.list()).map((p) => (p.id === id ? { ...p, tools: { ...p.tools, [tool]: permission } } : p))));
   }
 
   remove(id: string): Promise<void> {
@@ -64,6 +60,7 @@ export class PluginStore {
     return parseAs((await this.secrets.get(`${id}:${what}`)) ?? "", schema);
   }
 
+  /** null forgets it. */
   setJson(id: string, what: string, value: unknown): Promise<void> {
     return serialized(() => (value === null ? this.secrets.clear(`${id}:${what}`) : this.secrets.save(`${id}:${what}`, JSON.stringify(value))));
   }

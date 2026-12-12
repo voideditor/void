@@ -113,19 +113,21 @@ const chat = (id) => saved().find((t) => t.id === id);
   const look = await page.evaluate(() => ({
     icon: document.querySelector('.main-header .main-tab-item.selected .reviewer-icon')?.getAttribute("class") ?? null,
     hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent ?? null,
-    note: document.querySelector(".messages:not([hidden]) textarea.spec-note")?.getAttribute("aria-label") ?? null,
-    placeholder: document.querySelector(".messages:not([hidden]) textarea.spec-note")?.getAttribute("placeholder") ?? null,
+    notes: document.querySelectorAll(".messages:not([hidden]) .spec-note").length,
   }));
   check(
-    /lucide-search/.test(look.icon ?? "") && look.hint === " Reviewer agents run after other agents finish" && look.note === "Instructions" && look.placeholder === "Check that …",
-    "Make reviewer: its tab Reviewer 1 with a magnifier; its chat says when reviewers run, over its instructions (Check that …)",
+    /lucide-search/.test(look.icon ?? "") && look.hint === " Reviewer agents run after other agents finish" && look.notes === 0,
+    "Make reviewer: its tab Reviewer 1 with a magnifier; its chat says when reviewers run; no note (its instructions are messages)",
     look,
   );
-  check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions (Chat mode's note)", chat(agent.id));
-  const note = page.locator(".messages:not([hidden]) textarea.spec-note");
-  await note.click();
-  await page.keyboard.type("Check that nothing says do not ship.");
-  await page.keyboard.press("Escape");
+  check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions", chat(agent.id));
+  // Its instructions, typed to it as a message: kept as what it checks (its spec file, which its reviews read).
+  await page.fill(".thread-composer textarea", "Check that nothing says do not ship.");
+  await page.press(".thread-composer textarea", "Enter");
+  const kept = await until(() => fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8").includes("Check that nothing says do not ship."));
+  await until(() => chat(agent.id)?.messages.some((m) => m.role === "assistant"), 15000);
+  await until(async () => !(await replying(agent.id)), 15000);
+  check(!!kept && (await page.locator(".messages:not([hidden]) .message", { hasText: "Check that nothing says do not ship." }).count()) === 1, "its instructions, typed as a message: shown as one, kept as what it checks", fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8"));
 
   // ---- its task's other chats done, and its work changed: Round 1, its diff; it fails what says "do not ship"; that goes
   // to the Swarm manager

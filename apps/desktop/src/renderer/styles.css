@@ -40,7 +40,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Controls in the words' font and color; a button bare, without the browser's box, padding or fill: each draws its own. */
 button,
+input,
 select,
 textarea {
   color: inherit;
@@ -48,6 +50,9 @@ textarea {
 }
 
 button {
+  padding: 0;
+  border: 0;
+  background: none;
   cursor: default;
 }
 
@@ -63,7 +68,7 @@ textarea,
 }
 
 /* Icons keep their size, however little room their row has. */
-.lucide {
+svg {
   flex-shrink: 0;
 }
 
@@ -131,16 +136,12 @@ textarea,
   scroll-padding-block: 24px;
 }
 
-/* With files' rows that stay at the top while their lines scroll under them: only at the end. */
+/* With files' rows that stay at the top while their lines scroll under them, or a search over it: only at the end. */
 .changes,
-.pr-tab-content:has(.changed-file-header) {
+.pr-tab-content:has(.changed-file-header),
+.command-list {
   animation-name: none, fade-end;
   scroll-padding-top: 0;
-}
-
-.app {
-  display: flex;
-  height: 100%;
 }
 
 /* Draggable strip along the top (the macOS traffic lights sit in the sidebar's). */
@@ -156,18 +157,31 @@ textarea,
 
 /* Sidebar */
 
-.sidebar {
+/*
+ * Its columns: at its top, the team picked (the team switcher, docs/design.md, Layouts: a row, the team's name, its chevron
+ * at the row's right), New project and Plugins; the projects; at its bottom, Settings, and over it, while a newer version's
+ * ready, the update button.
+ */
+.sidebar,
+.sidebar-top,
+.sidebar-bottom,
+.team-switcher,
+.tree-projects {
   display: flex;
   flex-direction: column;
+}
+
+.sidebar {
   height: 100%;
   background: var(--sidebar);
 }
 
-/* The team picked, New project and Plugins. */
 .sidebar-top {
-  display: flex;
-  flex-direction: column;
   padding: 0 8px;
+}
+
+.sidebar-bottom {
+  padding: 0 8px 5px;
 }
 
 /* The projects, under their heading; more than fit scroll. */
@@ -180,12 +194,39 @@ textarea,
 }
 
 /*
+ * The sidebar's rows and the board's: each 2 taller than its background (pointed at, chosen), which is 1 in from its top and
+ * bottom, so the rows, touching, seem 2 apart: no space between them that's no row's, and what's pointed at is the row whose
+ * background it's on.
+ */
+.sidebar-head,
+.row,
+.list-item.task-row,
+.kanban-heading {
+  position: relative;
+  isolation: isolate;
+}
+
+.sidebar-head::before,
+.row::before,
+.list-item.task-row::before,
+.kanban-heading::before {
+  content: "";
+  position: absolute;
+  inset: 1px 0;
+  z-index: -1;
+  border-radius: 7px;
+}
+
+.list-item.task-row::before,
+.kanban-heading::before {
+  border-radius: var(--radius-md);
+}
+
+/*
  * The projects' heading: a row of its own, as a project's is, all of it a button but New project's + at its right: clicked,
  * every project's tasks on one board. Pointed at, --hover behind the whole row; --selected while that board shows.
  */
 .sidebar-head {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex: none;
   align-items: center;
@@ -196,55 +237,25 @@ textarea,
   color: var(--faint);
 }
 
-.sidebar-head::before {
-  content: "";
-  position: absolute;
-  inset: 1px 0;
-  z-index: -1;
-  border-radius: 7px;
-}
-
-.sidebar-head:hover::before {
-  background: var(--hover);
-}
-
-.sidebar-head:has(.sidebar-head-label[aria-pressed="true"]) {
-  color: var(--text);
-}
-
-.sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before {
-  background: var(--selected);
-}
-
 /* Its name, small and quiet, where the projects' names start; the button's the row, all but its +. */
 .sidebar-head-label {
   flex: 1;
   align-self: stretch;
   min-width: 0;
   padding: 0 8px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-align: left;
   text-transform: uppercase;
 }
 
-/* A project's or a team's mark: its first letter on a square in the text's color. */
+/* A project's or a team's mark: its first letter on a square (20, as an avatar is) in the text's color. */
 .mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 20px;
-  height: 20px;
   border-radius: 5px;
   background: var(--text);
   color: var(--bg);
   font-size: var(--text-xs);
   font-weight: var(--weight-heavy);
-  line-height: 1;
 }
 
 /* A row's keys (New task's ⌘N): shown on hover, at its right. */
@@ -256,15 +267,6 @@ textarea,
   visibility: hidden;
 }
 
-.row:hover .row-keys {
-  visibility: visible;
-}
-
-.tree-projects {
-  display: flex;
-  flex-direction: column;
-}
-
 /* Lifted while being dragged. */
 .group.dragging {
   position: relative;
@@ -274,57 +276,29 @@ textarea,
   box-shadow: var(--shadow-sm);
 }
 
-/*
- * A sidebar row: 34 tall, its background (pointed at, chosen) 1 in from its top and bottom (32), so the rows, touching, seem
- * 2 apart: no space between them that's no row's, and what's pointed at is the row whose background it's on.
- */
+/* A sidebar row: 34 tall, its background 32. */
 .row {
   --row-bg: 32px;
-  position: relative;
-  isolation: isolate;
   display: flex;
   align-items: center;
   height: 34px;
 }
 
-.row::before {
-  content: "";
-  position: absolute;
-  inset: 1px 0;
-  z-index: -1;
-  border-radius: 7px;
-}
-
-/*
- * An open menu blocks hover elsewhere, so a row whose right-click menu is open keeps
- * looking hovered. :where() keeps this weaker than .selected.
- */
-.row:hover::before,
-.row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
-  background: var(--hover);
-}
-
-.row.selected::before {
-  background: var(--selected);
-}
-
-.row-main {
+/* Its icon and name; or, in their place, the name typed (a new project's, or a project's new one). */
+.row-main,
+.row-edit {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 9px;
   min-width: 0;
   height: 100%;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  text-align: left;
 }
 
-.row-main > svg {
-  flex: none;
-  color: var(--muted);
+.row-main {
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  text-align: left;
 }
 
 /* In the sidebar, a row's icon in the place a project's letter takes (20 wide), so every name starts at one edge. */
@@ -347,36 +321,32 @@ textarea,
 
 /* Doesn't grow, so the indicators follow the text; shrinks with an ellipsis before they do. */
 .label {
-  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /*
  * Words beside icons, a pixel up: centered in their line, their capitals are, so their lowercase
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
- * middle of the row's or item's background.
+ * middle of the row's or item's background. A task's other words with it, on its title's baseline;
+ * a dialog's title, on its close button's middle.
  */
-:is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li, .kanban-heading) > :is(.label, .menu-key, .menu-value, .where) {
+:is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li, .kanban-heading) > :is(.label, .menu-key, .menu-value, .where),
+:is(.list-item, .task-title) > :is(.label, .list-detail),
+.task-title > .tag,
+.task-time,
+.modal-title,
+.main-tab > .label,
+.side-tab-main > .label,
+.composer-footer .pill-label,
+:is(.review-file, .review-history-tab, .changed-file-toggle) > span:not(.file-icon),
+.file-node-name,
+.file-tab-main > .label {
   position: relative;
   top: -1px;
 }
 
-/* A name typed in place of a row's label: a new project's, or a project's new one. */
 .row-edit {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  height: 100%;
   padding: 0 4px 0 8px;
-}
-
-.row-edit > svg {
-  flex: none;
 }
 
 /*
@@ -389,16 +359,9 @@ textarea,
   height: 24px;
   padding: 0 0 3px;
   border: 0;
-  outline: 0;
   background: none;
   color: var(--text);
-  font: inherit;
-  cursor: auto;
   user-select: text;
-}
-
-.row-input::placeholder {
-  color: var(--faint);
 }
 
 /* A file's icon (FileIcon): its glyph half as big again as its box, centered over it, as VS Code draws them. */
@@ -410,7 +373,6 @@ textarea,
 }
 
 .file-icon > svg {
-  flex: none;
   width: 150%;
   height: 150%;
   fill: currentColor;
@@ -431,12 +393,15 @@ textarea,
   visibility: hidden;
 }
 
+/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at). */
+.row:hover .row-keys,
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
 .task-row:hover .row-buttons,
 .task-row[data-state="open"] .row-buttons,
-.task-row:has(.row-button[aria-expanded="true"]) .row-buttons {
+.task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
+.spec-line:hover .spec-buttons {
   visibility: visible;
 }
 
@@ -445,17 +410,8 @@ textarea,
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
-  padding: 0; /* buttons' default side padding pushes an icon this wide off center */
-  border: 0;
   border-radius: var(--radius-xs);
-  background: none;
   color: var(--muted);
-}
-
-/* Pointed at, a background behind it; its icon keeps its color (nothing pointed at darkens: docs/design.md, Icon button). */
-.row-button:hover,
-.row-button[aria-expanded="true"] {
-  background: var(--selected);
 }
 
 /* Lucide's merge icon points up; turned, its two branches join and head right. */
@@ -472,10 +428,6 @@ textarea,
 }
 
 /* A pull request's state, as GitHub colors it. */
-.pr-icon {
-  flex: none;
-}
-
 .pr-icon.open {
   color: var(--pr-open);
 }
@@ -492,31 +444,19 @@ textarea,
   color: var(--pr-closed);
 }
 
-/* Settings, and over it, while a newer version's ready, the update button. */
-.sidebar-bottom {
-  display: flex;
-  flex-direction: column;
-  padding: 0 8px 5px;
-}
-
-/* The team switcher (docs/design.md, Layouts): a row over Plugins, the team's name, its chevron at the row's right. */
-.team-switcher {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Its menu: as wide as its row, its choices as tall as the sidebar's rows, so one pointed at is a row's highlight, not a strip. */
+/* Its menu: as wide as what's in it (a menu's least, 200), its choices as tall as the sidebar's rows. */
 .menu.team-menu {
-  width: var(--radix-dropdown-menu-trigger-width);
-  max-width: none;
+  min-width: 200px;
 }
 
 .menu.team-menu .menu-item {
   height: 32px;
 }
 
-/* As big and as dark as the Projects heading's +, its middle on the same line (14 in from the row's end, as a row's ⋯). */
-/* As far in from its row's end as from its background's top and bottom (32 tall, it 14: 9), over the +'s and ⋯'s middles. */
+/*
+ * As big and as dark as the Projects heading's +; as far in from its row's end as from its background's top and bottom (32
+ * tall, it 14: 9), over the +'s and ⋯'s middles.
+ */
 .team-switcher-chevron {
   flex: none;
   margin-right: calc((var(--row-bg) - 14px) / 2);
@@ -535,8 +475,6 @@ textarea,
   width: 22px;
   height: 22px;
   margin: 6px calc((32px - var(--control-sm)) / 2 + 1px);
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-full);
   background: var(--text);
   color: var(--bg);
@@ -561,10 +499,6 @@ textarea,
   border-radius: var(--radius-sm);
 }
 
-.archived li:hover {
-  background: var(--hover);
-}
-
 .archived .label {
   flex: 1 1 auto;
 }
@@ -572,20 +506,31 @@ textarea,
 .archived .where {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--faint);
   font-size: var(--text-sm);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* Main area */
 
-.main {
+/*
+ * The main area, and what can be in it: a project's board; something being made (a chat being started, a project): its bars
+ * as it'll have them, then its page, quiet (.page-loading); someone else's task, shared with the team, to read (docs/design.md,
+ * A task): its bar and its chat, nothing beside it.
+ */
+.main,
+.kanban,
+.page-pending,
+.remote-task {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-width: 0;
+}
+
+.kanban,
+.page-pending,
+.remote-task {
+  background: var(--bg);
 }
 
 /*
@@ -602,7 +547,6 @@ textarea,
 .new-chat-box {
   display: flex;
   flex-direction: column;
-  width: 100%;
   max-width: var(--kanban-width);
 }
 
@@ -612,13 +556,7 @@ textarea,
  */
 .kanban {
   --kanban-width: 1100px;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  background: var(--bg);
 }
-
 
 .kanban-scroll {
   display: flex;
@@ -635,7 +573,6 @@ textarea,
 }
 
 .kanban-scroll > * {
-  width: 100%;
   max-width: var(--kanban-width);
 }
 
@@ -646,9 +583,6 @@ textarea,
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   -webkit-app-region: no-drag;
 }
 
@@ -658,20 +592,12 @@ textarea,
   height: 32px;
   padding: 0 0 0 4px;
   border: 0;
-  outline: none;
   background: none;
   color: var(--text);
-  font: inherit;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   field-sizing: content;
   user-select: text;
-}
-
-.board-ghost {
-  display: inline-flex;
-  flex: none;
-  color: var(--muted);
 }
 
 /*
@@ -736,7 +662,7 @@ textarea,
 
 /*
  * What's dragged, over the board (a drag's copy, with the pointer): the task held, as its row is (not picked out, nothing
- * pointed at), on a lifted card (--bg, a --border line, --shadow-sm); picked with others, how many go in all, a Count where
+ * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
  * its title's in from (as a heading's caret is, its row's middle). Its own box is the held task's, which is what's measured
  * for where they land; the card hangs from its top, over what's under it.
  */
@@ -752,8 +678,10 @@ textarea,
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-md);
-  background: var(--bg);
-  box-shadow: 0 0 0 1px var(--border), var(--shadow-sm);
+  /* Lifted, as design systems draw a dragged item (Material, Atlassian, NN/g): the surface it is, its lift its shadow, no
+     outline and no gray (a hover's, at rest). */
+  background: var(--input);
+  box-shadow: var(--shadow-md);
 }
 
 .drag-stack .list-item.task-row::before {
@@ -773,8 +701,6 @@ textarea,
  * before it, right on its rows. Clicked, it folds or opens.
  */
 .kanban-heading {
-  position: relative;
-  isolation: isolate;
   display: flex;
   flex: none;
   align-items: center;
@@ -782,25 +708,8 @@ textarea,
   height: 36px;
   margin-top: 16px;
   padding: 0 var(--inset-row);
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-md);
   font-weight: var(--weight-medium);
   text-align: left;
-}
-
-.kanban-heading::before {
-  content: "";
-  position: absolute;
-  inset: 1px 0;
-  z-index: -1;
-  border-radius: var(--radius-md);
-}
-
-.kanban-heading:hover::before {
-  background: var(--hover);
 }
 
 .kanban-group:first-child > .kanban-heading {
@@ -814,51 +723,30 @@ textarea,
   font-weight: normal;
 }
 
-
-/* A state's icon, a group's and its rows', in its color: what needs you in orange, what's working gray, Ready green, In PR and Done their pull requests'. */
-.kanban-group-icon {
-  flex: none;
-  color: var(--faint);
-}
-
-.kanban-group-icon[data-group="needs_you"] {
-  color: var(--busy);
-}
-
-/* Working: a stopwatch, gray and still (what's at work shows in its rows, not in a spinner). */
-.kanban-group-icon[data-group="working"] {
+/* A status's icon, a group's (and on a recurring task, the last task it made's), in Linear's colors: Backlog and Todo gray, In Progress yellow, In Review green, Done indigo. */
+.status-icon {
   color: var(--muted);
 }
 
-.kanban-group-icon[data-group="ready"] {
-  color: var(--added);
+.status-icon[data-status="backlog"] {
+  color: var(--faint);
 }
 
-.kanban-group-icon[data-group="in_pr"] {
-  color: var(--pr-open);
+.status-icon[data-status="in_progress"] {
+  color: var(--in-progress);
 }
 
-.kanban-group-icon[data-group="done"] {
-  color: var(--pr-merged);
+.status-icon[data-status="in_review"] {
+  color: var(--in-review);
 }
 
-/*
- * Something being made (a chat being started, a project): its bars as it'll have them, then its page, quiet (.page-loading).
- * Someone else's task, shared with the team, to read (docs/design.md, A task): its bar and its chat, nothing beside it.
- */
-.page-pending,
-.remote-task {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-width: 0;
-  background: var(--bg);
+.status-icon[data-status="done"] {
+  color: var(--done);
 }
 
 /* Under it, its pills' line on the sidebar's bottom row's (Settings') middle: 8 over the window's bottom, as Settings is 5
    over it and 3 more to its middle's (34 tall, the pills 28). */
 .new-chat-under {
-  width: 100%;
   max-width: var(--kanban-width);
   padding-bottom: 8px;
 }
@@ -887,10 +775,8 @@ textarea,
   color: var(--muted);
 }
 
-
 .composer {
   position: relative;
-  width: 100%;
 }
 
 /* Floating over the input box, centered, as a suggestion: the task's next step. Only the pill takes clicks, not the row it's centered in. */
@@ -917,7 +803,6 @@ textarea,
   gap: 6px;
   height: 28px;
   padding: 0 12px;
-  border: 0;
   border-radius: var(--radius-full);
   background: var(--banner-create);
   color: var(--on-banner);
@@ -925,14 +810,6 @@ textarea,
   font-weight: var(--weight-medium);
   white-space: nowrap;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
-}
-
-.pr-suggestion > svg {
-  flex: none;
-}
-
-.pr-suggestion:hover:not(:disabled) {
-  filter: brightness(1.08);
 }
 
 .pr-suggestion:disabled {
@@ -973,7 +850,6 @@ textarea,
 /* One line's lowercase letters' middle level with ↵'s. */
 /* As tall as its text, up to 240px (then it scrolls), however wide it is: as it's typed in, and as it's made wider or narrower. */
 .composer textarea {
-  display: block;
   flex: 1;
   min-width: 0;
   max-height: 240px;
@@ -983,28 +859,22 @@ textarea,
   /* The scrollbar's room kept, shown or not: as tall as its text at its most too, not taller as the bar takes room. */
   scrollbar-gutter: stable;
   border: 0;
-  outline: 0;
   background: none;
   font-size: var(--text-lg);
   line-height: 21px;
   resize: none;
-  cursor: auto;
   user-select: text;
 }
 
-.composer textarea::placeholder {
-  color: var(--faint);
-}
-
 .new-chat .composer textarea {
+  min-height: 32px;
   font-size: var(--text-md);
 }
 
 /*
- * The board's task box (NewChat): one grid, one line or opened out (⇧↩, its arrows), so opening it only grows it, up: its
- * title from nothing atop, its description to a few lines, its choices from nothing along its bottom, all at once; Send at
- * its bottom right throughout, the description as wide either way (nothing jumps, nothing rewraps). Folding back
- * (.closing), the same the other way.
+ * The board's task box (NewChat): one grid, one line or opened out (its arrows, or a second line), so opening it only grows
+ * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
+ * along its bottom, all at once; Send at its bottom right throughout (nothing jumps). Folded, it's one line again at once.
  */
 .new-chat .composer-box {
   display: grid;
@@ -1031,6 +901,11 @@ textarea,
   grid-column: 1;
 }
 
+/* Opened out, the description as wide as the title, its scrollbar at the box's right (Send's under it, by the choices). */
+.new-chat .composer-box.opened > textarea {
+  grid-column: 1 / -1;
+}
+
 /* What's beside it (Just me, while it's on), one line. */
 .new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-props, .send) {
   grid-row: 3;
@@ -1050,16 +925,11 @@ textarea,
   grid-column: 1 / 3;
 }
 
-/* What grows: from nothing as it's put in, to nothing folding back. */
+/* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
 .composer-head,
 .composer-props {
-  height: auto;
   min-height: 0;
   overflow: hidden;
-  transition:
-    height 0.2s ease,
-    opacity 0.2s ease;
-  interpolate-size: allow-keywords;
 }
 
 /* Its title as far under the box's top as the box's words are under it opened out; a gap, then the description. */
@@ -1079,40 +949,43 @@ textarea,
   margin-top: 8px;
 }
 
-/* Its height eased by NewChat (one animation, whatever moves it), not here: two at once would fight. */
-.new-chat .composer textarea {
-  min-height: 32px;
+/* What it makes, at the row's end: right by Send. */
+.composer-makes {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
 }
 
+/* Opened out, a few lines at least (NewChat eases it there as it opens). */
 .new-chat .composer-box.opened textarea {
   min-height: 63px;
 }
 
-.new-chat .composer-box.opened.closing textarea {
-  min-height: 32px;
+.composer-title {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-bold);
+  user-select: text;
 }
 
-.composer-box.closing :is(.composer-head, .composer-props) {
-  height: 0;
-  opacity: 0;
-}
-
-@starting-style {
-  .composer-head,
-  .composer-props {
-    height: 0;
-    opacity: 0;
-  }
-}
-
-/* The arrows at its bottom left: out, they open the box out; in, back. */
+/* The arrows at its bottom left: out, they open the box out; in, back (off while it's more than a line). */
 /* Its icon over the box's text, as the pills' icons are. */
 .icon-button.composer-more {
   margin-left: 1px;
 }
 
-.icon-button.composer-more[aria-expanded="true"] {
+/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
+.icon-button.composer-more[aria-expanded="true"]:not(:disabled) {
   background: none;
+  color: var(--muted);
+}
+
+.icon-button.composer-more:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 /* Under the bar; the pills' text lines up with the bar's. */
@@ -1141,28 +1014,13 @@ textarea,
   display: none;
 }
 
-/* A pixel up: the lowercase letters' middle on the icons' and the pill's, as in all of them across the bar. */
-.composer-footer .pill-label {
-  position: relative;
-  top: -1px;
-}
-
 .send {
   display: grid;
   flex: none;
   place-items: center;
   width: var(--control-lg);
   height: var(--control-lg);
-  padding: 0;
-  border: 0;
   border-radius: 50%;
-  background: none;
-  color: var(--text);
-  cursor: default;
-}
-
-.send:hover:not(:disabled) {
-  background: var(--hover);
 }
 
 .send:disabled {
@@ -1181,7 +1039,12 @@ textarea,
 
 /* Thread */
 
-.thread {
+/* A chat, a pull request, Changes, Files: a pane's body, the rest of its height. */
+.thread,
+.pr,
+.pr-tabs,
+.review,
+.files {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -1223,6 +1086,12 @@ textarea,
   gap: 12px;
   max-width: 720px;
   margin: 0 auto;
+}
+
+/* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
+.message-title {
+  display: block;
+  font-weight: var(--weight-bold);
 }
 
 .message {
@@ -1273,27 +1142,12 @@ textarea,
   cursor: default;
 }
 
-.file-chip > svg,
-.file-chip-open > svg {
-  flex: none;
-  color: var(--muted);
-}
-
 /* Clicked, it opens in the Files tab. */
 .file-chip-open {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-
-.file-chip:has(.file-chip-open:hover) {
-  background: var(--selected);
 }
 
 .file-attachment:has(.file-chip-open) > .file-preview {
@@ -1324,9 +1178,6 @@ textarea,
   position: relative;
   top: -1px;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* A file chip's ×; Just me's, in the task box while it's on (Share it with your team: it turns it off). */
@@ -1338,17 +1189,8 @@ textarea,
   width: 18px;
   height: 18px;
   margin-right: -4px;
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-xs);
-  background: none;
   color: var(--muted);
-}
-
-/* Pointed at, a background behind it; its icon keeps its color (nothing pointed at darkens: docs/design.md, Icon button). */
-.file-chip-remove:hover,
-.pill-remove:hover {
-  background: var(--selected);
 }
 
 .reply-pending {
@@ -1389,4 +1231,3 @@ textarea,
   overflow-y: auto;
   opacity: 0.6;
 }
-

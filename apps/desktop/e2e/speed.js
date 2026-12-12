@@ -541,10 +541,10 @@ function installTimer() {
     let [a, b] = await rounds(3, [[mode("Spec"), spec], [mode("Legacy"), chatWhole, whole(lightC)]]);
     within("Spec, in a short chat", a, SWITCH);
     within("Legacy, in a short chat", b, SWITCH);
-    // The first switch gives the other chats the app's mode, a while for this many: Legacy, picked meanwhile, isn't saved over.
+    // A chat's mode is its own: picking one doesn't change the app's (new chats start in chat mode); Legacy, picked meanwhile, isn't saved over.
     const modes = () => ({ chat: JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${lightC.id}.json`), "utf8")).mode, app: JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).mode });
-    await until(() => same(modes(), { chat: "legacy", app: "spec" }), 10000);
-    check(same(modes(), { chat: "legacy", app: "spec" }), "Spec, then Legacy at once: the chat's saved as Legacy; new chats start as specs, as Spec made them", modes());
+    await until(() => same(modes(), { chat: "legacy", app: "legacy" }), 10000);
+    check(same(modes(), { chat: "legacy", app: "legacy" }), "Spec, then Legacy at once: the chat's saved as Legacy; new chats still start in chat mode", modes());
     await show(heavyA);
     [a, b] = await rounds(3, [[mode("Spec"), spec], [mode("Legacy"), chatWhole, whole(heavyA)]]);
     within("Spec, in a chat of 500 messages", a, SWITCH);
@@ -801,15 +801,15 @@ function installTimer() {
       const text = `/tool bash {"command":"echo new ${i}"}`;
       await page.fill(".new-chat .composer textarea", text);
       await sleep(100);
-      // A spec, as new chats start: the message its first item. Beside task0's chats, it's the task's agent: its page the task's,
-      // and its tab over the chat an agent's.
+      // As new chats start (a conversation; a spec in spec mode): the message last. Beside task0's chats, it's the task's agent:
+      // its page the task's, and its tab over the chat an agent's.
       created.push(
         await timed(
           key("Enter"),
           ([task, text]) =>
             document.querySelector(".page-title .bar-title")?.textContent === task &&
             /^Agent \d+$/.test(document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? "") &&
-            [...document.querySelectorAll(".messages:not([hidden]) .spec-item .spec-text")].at(-1)?.textContent === text,
+            [...document.querySelectorAll(".messages:not([hidden]) :is(.spec-item .spec-text, .message)")].at(-1)?.textContent === text,
           [heavyA.title, text],
         ),
       );

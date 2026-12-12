@@ -1,0 +1,252 @@
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import type { FileUIPart } from "ai";
+import { itemIds } from "../shared/spec";
+import { hasSpec, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { defaultChatMode, isModel, nameTask, replyTo, specSent } from "./ai";
+import { messageKind, track } from "./analytics";
+import { setRanks } from "./cloud";
+import { store } from "./data";
+import { createWorktree, hasCommit, worktreesOf } from "./git";
+import type { Handlers } from "./ipc";
+import { branchName, userMessage } from "./messages";
+import { origin } from "./origin";
+import * as recurring from "./recurring";
+import * as repoReviewers from "./repoReviewers";
+import { userWrote } from "./reviewers";
+import { appendSpec, ensureSpec, readSpec } from "./specFiles";
+import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
+import type { StoredProject } from "./store";
+
+/** A message's text and files (data URLs only): with a file, the text can be empty. */
+function message(value: string, given: FileUIPart[] = []) {
+  if (given.some((file) => !file.url.startsWith("data:"))) throw new Error("Couldn’t attach that file.");
+  const files = given.map(({ mediaType, filename, url }): FileUIPart => ({ type: "file", mediaType, url, ...(filename !== undefined && { filename }) }));
+  const text = value.trim();
+  if (!text && files.length === 0) throw new Error("Message is empty.");
+  return { text, files };
+}
+
+/** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
+async function newWorktree(repo: string, name: string): Promise<Worktree> {
+  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder()) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
+  if (!worktree) throw new Error("Worktree not found.");
+  return worktree;
+}
+
+/** A new chat's worktree: the one it's in (`worktreePath`); else, in a project with a folder, a new one named after `name` (null: none yet). */
+async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string | null): Promise<Worktree | null> {
+  if (worktreePath === null) return project?.path && name !== null ? newWorktree(project.path, name) : null;
+  const worktree = (project?.path ? (await worktreesOf(project.path)).worktrees : []).find((w) => w.path === worktreePath);
+  if (!worktree) throw new Error("Worktree not found.");
+  return worktree;
+}
+
+const placeOf = (worktree: Worktree | null) => ({ worktreePath: worktree?.path ?? null, worktreeLabel: worktree?.label ?? "" });
+
+/** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
+function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
+  const given = input.title?.trim() ?? "";
+  const name = text || path.parse(files[0]?.filename ?? "").name;
+  return { given, title: (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80), branch: input.worktreeName?.trim() || given || name };
+}
+
+/** What a new chat has only if it's given it: its model, its place in the backlog, its team (a project's), priority and recurring task. */
+const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: boolean): Pick<Thread, "model" | "mode" | "unassigned" | "visibility" | "priority" | "recurringId"> => ({
+  ...(isModel(input.model) && { model: input.model }),
+  mode: input.spec ? "spec" : "legacy",
+  ...(backlog && { unassigned: true }),
+  ...(inProject && input.visibility && { visibility: input.visibility }),
+  ...(input.priority && { priority: input.priority }),
+  ...(input.recurringId ? { recurringId: input.recurringId } : {}),
+});
+
+/** A new chat (in a project with a folder, a task in a new worktree), saved; a spec's first reply asked for. Its id. */
+export async function createThread(input: CreateThreadInput): Promise<string> {
+  const { text, files } = message(input.text, input.files);
+  const names = namesOf(input, text, files);
+  const project = await liveProject(input.projectId);
+  const fresh = input.worktreePath === null;
+  // A backlog task: its worktree's made, and its agent starts, when it's started (startThread).
+  const backlog = fresh && input.start === false;
+  const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch);
+  const now = Date.now();
+  const thread: Thread = {
+    id: randomUUID(),
+    projectId: input.projectId,
+    ...placeOf(worktree),
+    title: names.title,
+    createdAt: now,
+    updatedAt: now,
+    ...givenOf(input, project !== null, backlog),
+    ...(await origin()),
+    messages: [{ ...userMessage(text, files, now, []), ...(names.given !== "" && { title: names.given }) }],
+  };
+  await store.saveThread(thread);
+  // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
+  if (fresh && names.given === "" && text) void nameByModel(thread.id, thread.title, text);
+  if (fresh && worktree) await repoReviewers.forNewSwarm(thread);
+  track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
+  // A chat's first reply is asked for by the window that made it.
+  if (input.spec && !backlog) replyTo(thread.id);
+  return thread.id;
+}
+
+/** A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
+async function nameByModel(threadId: string, was: string, text: string): Promise<void> {
+  const name = await nameTask(text);
+  if (!name || name === was) return;
+  const renamed = await store
+    .update(threadId, (thread) => {
+      if (thread.title !== was) return false;
+      thread.title = name;
+      return true;
+    })
+    .catch(() => false);
+  if (renamed) stateChanged();
+}
+
+/** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
+export async function makeRecurring(r: Recurring): Promise<void> {
+  const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
+  if (task) return say(task.id, r.text);
+  const spec = (await defaultChatMode()) === "spec";
+  const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
+  if (!spec) replyTo(threadId);
+  stateChanged();
+}
+
+/** The user's message, saved in the chat, and in a reviewer's spec file too: it, the spec's items before it, and the chat's mode. */
+async function send(threadId: string, value: string, attached: FileUIPart[] | undefined) {
+  const { text, files } = message(value, attached);
+  const sent = await store.update(threadId, (thread) => {
+    thread.updatedAt = Date.now();
+    const said = { message: userMessage(text, files, thread.updatedAt, thread.messages), items: itemIds(thread.messages), mode: thread.mode, toSpec: thread.mode === "legacy" && hasSpec(thread) };
+    thread.messages.push(said.message);
+    return said;
+  });
+  if (sent.toSpec && text) await appendSpec(threadId, text);
+  return { ...sent, withFiles: files.length > 0 };
+}
+
+const change = (threadId: string, edit: (thread: Thread) => void) => stated(store.update(threadId, edit));
+
+export const threadHandlers = {
+  createThread: async (input) => {
+    const threadId = await createThread(input);
+    return { state: await loadState(), threadId };
+  },
+  // A backlog task, started (Start, or a message sent to it): in a worktree of its own (in a repository), a task as any.
+  startThread: async (threadId) => {
+    const thread = await store.need(threadId);
+    if (!thread.unassigned) return loadState();
+    const project = await liveProject(thread.projectId);
+    const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
+    const started = await store.update(threadId, (t) => {
+      Object.assign(t, placeOf(worktree), { updatedAt: Date.now() });
+      delete t.unassigned;
+      return t;
+    });
+    if (worktree) await repoReviewers.forNewSwarm(started);
+    replyTo(threadId);
+    return loadState();
+  },
+  // A task's +: a plain chat in its worktree with its manager's model, there at once.
+  createAgent: async (task) => {
+    const inTask = (await store.threads()).filter((t) => t.worktreePath === task && !t.archivedAt);
+    const manager = inTask.find((t) => !t.role);
+    if (!manager) throw new Error("Task not found.");
+    const { projectId, worktreeLabel, model } = manager;
+    const now = Date.now();
+    const title = `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`;
+    const thread: Thread = { id: randomUUID(), projectId, worktreePath: task, worktreeLabel, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin()), messages: [] };
+    await store.saveThread(thread);
+    return { state: await loadState(), threadId: thread.id };
+  },
+  sendMessage: async (threadId, value, attached) => {
+    const { withFiles } = await send(threadId, value, attached);
+    // The user wrote in a task: its reviews have their rounds again.
+    await userWrote(threadId).catch(() => {});
+    track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
+    return loadState();
+  },
+  // Spec mode: an item, or an action on one or a reply to it, as typed; or a chat's message while its reply goes. The agent
+  // gets it between the reply's steps, or in a reply of its own.
+  sendSpec: async (threadId, value, attached) => {
+    const { message: sent, items, mode, withFiles } = await send(threadId, value, attached);
+    specSent(threadId, sent);
+    const spec = (mode ?? (await defaultChatMode())) === "spec";
+    track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
+    return loadState();
+  },
+  // This computer's chats keep theirs; the shared ones' (and the team's others') go to the cloud too.
+  setTaskRanks: async (ranks) => {
+    const here = new Set((await store.threads()).map((t) => t.id));
+    for (const { id, rank } of ranks) if (here.has(id)) await store.update(id, (thread) => void (thread.rank = rank));
+    return stated(setRanks(ranks));
+  },
+  setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
+  setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
+  renameThread: (threadId, value) => {
+    const title = oneLine(value);
+    return change(threadId, (thread) => void (thread.title = title));
+  },
+  setThreadModel: (threadId, model) => {
+    if (!isModel(model)) throw new Error("Unknown model.");
+    return change(threadId, (thread) => void (thread.model = model));
+  },
+  archiveThread: async (threadId, archived) => {
+    await store.update(threadId, (thread) => (archived ? void (thread.archivedAt = Date.now()) : delete thread.archivedAt));
+    if (archived) stopChat(threadId);
+    return loadState();
+  },
+  // The chat's own mode from now on. Those that went by the app's (from before chats had their own) keep showing as they did.
+  setThreadMode: async (threadId, mode) => {
+    const was = await defaultChatMode();
+    // Its own first: if it's picked again meanwhile, this mustn't be saved over that.
+    const thread = await store.update(threadId, (t) => Object.assign(t, { mode }));
+    if (mode === "legacy" && hasSpec(thread)) await ensureSpec(thread);
+    if (mode !== was) for (const t of await store.threads()) if (!t.mode) await store.update(t.id, (saved) => void (saved.mode ??= was));
+    return loadState();
+  },
+  deleteThread: async (threadId) => {
+    const thread = await store.need(threadId);
+    stopChat(thread.id);
+    await store.deleteThread(threadId);
+    return stated(recurring.stopRepeating([thread]));
+  },
+  // Made, its task made too: which it is, so it opens as any task does.
+  addRecurring: async (input) => {
+    const id = await recurring.add(input);
+    return { state: await loadState(), threadId: (await store.threads()).find((t) => t.recurringId === id)?.id ?? null };
+  },
+  deleteRecurring: (id) => stated(recurring.remove(id)),
+  // An agent made a reviewer (it works from its instructions, its chat's spec file), or an agent again.
+  setReviewer: async (threadId, on) => {
+    const thread = await store.update(threadId, (t) => {
+      if (on) return Object.assign(t, { role: "reviewer", mode: "legacy" } satisfies Partial<Thread>);
+      t.role = "agent";
+      delete t.review;
+      delete t.cloudBot;
+      delete t.repoReviewer;
+      return t;
+    });
+    if (on) await ensureSpec(thread);
+    return loadState();
+  },
+  // A swarm's reviewer saved to its project's repo (one of every swarm's there), or moved between here and every pull request.
+  saveReviewer: async (threadId, runs) => {
+    const thread = await store.need(threadId);
+    if (thread.role !== "reviewer" || !thread.projectId) throw new Error("Only a reviewer can be saved to its repo.");
+    const saved = thread.repoReviewer && (await repoReviewers.list()).find((r) => r.id === thread.repoReviewer);
+    if (saved) return stated(repoReviewers.setRuns(saved.id, runs));
+    const instructions = ((await readSpec(thread.id)) ?? "").trim();
+    if (!instructions) throw new Error("Say what it checks first: its instructions are empty.");
+    return stated(repoReviewers.add({ projectId: thread.projectId, name: "", instructions, runs }, thread));
+  },
+  addRepoReviewer: ({ projectId, name, instructions, runs }) => {
+    if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");
+    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim(), runs }));
+  },
+  deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
+} satisfies Partial<Handlers>;

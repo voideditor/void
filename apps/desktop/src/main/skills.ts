@@ -1,6 +1,8 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Skill, SkillId } from "../shared/types";
+import { store } from "./data";
+import type { Handlers } from "./ipc";
 
 /** What the app has an agent do for its buttons. */
 const BUILT_IN = [
@@ -26,33 +28,30 @@ const BUILT_IN = [
   },
 ] satisfies Omit<Skill, "custom">[];
 
-/** Each as built in unless the user changed it in Settings: theirs is kept as a Markdown file. */
-export class Skills {
-  constructor(private readonly dir: string) {}
+/** Each as built in unless the user changed it in Settings: theirs is kept as a Markdown file, skills/<id>.md. */
+const fileOf = (id: SkillId) => path.join(store.dir, "skills", `${id}.md`);
 
-  list(): Promise<Skill[]> {
-    return Promise.all(
-      BUILT_IN.map(async (skill) => {
-        const custom = await readFile(this.file(skill.id), "utf8").catch(() => null);
-        return { ...skill, content: custom ?? skill.content, custom: custom !== null };
-      }),
-    );
-  }
+const list = (): Promise<Skill[]> =>
+  Promise.all(
+    BUILT_IN.map(async (skill) => {
+      const custom = await readFile(fileOf(skill.id), "utf8").catch(() => null);
+      return { ...skill, content: custom ?? skill.content, custom: custom !== null };
+    }),
+  );
 
-  /** The built-in one again if it's the same. */
-  async save(id: SkillId, content: string): Promise<Skill[]> {
-    if (content.trim() === BUILT_IN.find((skill) => skill.id === id)?.content.trim()) return this.reset(id);
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(this.file(id), content.endsWith("\n") ? content : `${content}\n`);
-    return this.list();
-  }
-
-  async reset(id: SkillId): Promise<Skill[]> {
-    await rm(this.file(id), { force: true });
-    return this.list();
-  }
-
-  private file(id: SkillId): string {
-    return path.join(this.dir, `${id}.md`);
-  }
+async function reset(id: SkillId): Promise<Skill[]> {
+  await rm(fileOf(id), { force: true });
+  return list();
 }
+
+export const skillHandlers = {
+  skills: list,
+  // The built-in one again if it's the same.
+  saveSkill: async (id, content) => {
+    if (content.trim() === BUILT_IN.find((skill) => skill.id === id)?.content.trim()) return reset(id);
+    await mkdir(path.dirname(fileOf(id)), { recursive: true });
+    await writeFile(fileOf(id), content.endsWith("\n") ? content : `${content}\n`);
+    return list();
+  },
+  resetSkill: reset,
+} satisfies Partial<Handlers>;

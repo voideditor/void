@@ -13,7 +13,7 @@ export function emit<E extends keyof Events>(event: E, ...args: Events[E]): void
 }
 
 /** The states loadState made: an answer with one sends only the threads the page doesn't have. */
-const states = new WeakSet<object>();
+const states = new WeakSet();
 export function stateAnswer(state: AppState): AppState {
   states.add(state);
   return state;

@@ -1,8 +1,7 @@
 // A task's swarm (docs/design.md, A task): its Swarm manager's tab, and + for an agent, a plain chat in the task's worktree
 // (no spec, nothing made for it), there and gone at once, no page swapped in meanwhile and nothing frozen. A backlog task's
-// Start: into the swarm it belongs to, a subtask (an agent of that task's, its tab its title, a row of its own under the
-// task's with a branch to it), or a task of its own. The sidebar's Projects: every project's tasks on one board. A board's
-// name typed in place: no box, picked out to type over.
+// Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
+// project's tasks on one board. A board's name typed in place: no box, picked out to type over.
 // Usage: node e2e/swarm.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -145,26 +144,23 @@ const byId = (id) => saved().find((t) => t.id === id);
     { reviewer: reviewer && { role: reviewer.role, worktreePath: reviewer.worktreePath }, told, tabs: await tabs() },
   );
 
-  // ---- Start, on the board: a backlog task like the checkout's goes into its swarm, a subtask; one unlike any, a task of its own
+  // ---- Start, on the board: a task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's put in
+  // another's swarm, nor shown under another's row)
   await page.locator(".page-title .crumb").click();
   await row("Show a receipt on the checkout page").hover();
   await row("Show a receipt on the checkout page").getByRole("button", { name: "Start" }).click();
-  const subtask = await until(() => byId(RECEIPT.id)?.role === "subtask" && byId(RECEIPT.id), 15000);
-  check(!!subtask && subtask.worktreePath === TASK && !subtask.unassigned, "Start: the receipt goes into the checkout's swarm, a subtask in its worktree", subtask && { role: subtask.role, worktreePath: subtask.worktreePath });
-  await until(async () => (await page.locator(".kanban .task-row.sub").count()) === 1, 5000);
-  const order = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => `${r.classList.contains("sub") ? "└ " : ""}${r.dataset.title}`));
-  const under = order.indexOf("└ Show a receipt on the checkout page") === order.indexOf("Build the checkout page") + 1;
-  check(under, "on the board, a row of its own right under its task's, a branch to it", order);
-  const branch = await page.locator(".kanban .task-row.sub").first().evaluate((el) => getComputedStyle(el, "::after").borderLeftWidth);
-  check(branch === "1px", "its branch, drawn from under its task's title", branch);
+  const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
+  check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   await row("Write the privacy policy").hover();
   await row("Write the privacy policy").getByRole("button", { name: "Start" }).click();
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
-  check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "one like no swarm: a task of its own, its own worktree", own && { role: own.role, worktreePath: own.worktreePath });
-  // In its task: a tab, its title.
+  check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
+  const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
+  check(rowsLook.subs === 0 && rowsLook.branches === 0, "on the board, each a row of its own: none under another's, no branch", rowsLook);
+  // The checkout's own tabs: its Swarm manager and reviewer, nothing of the receipt's.
   await row("Build the checkout page").click();
-  await until(async () => (await tabs()).includes("Show a receipt on the checkout page"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Show a receipt on the checkout page", "Reviewer 1"]), "in its task, a tab of its own: its title (reviewers after)", await tabs());
+  await until(async () => (await tabs()).includes("Reviewer 1"), 5000);
+  check(same(await tabs(), ["Swarm manager", "Reviewer 1"]), "the checkout's tabs: its Swarm manager and its reviewer, no tab of the receipt's", await tabs());
 
   // ---- the Swarm manager runs its reviewers now, as often as it likes: their verdicts back to it
   fs.writeFileSync(path.join(TASK, "receipt.md"), "A receipt after paying.\n");
@@ -196,23 +192,23 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(async () => (await shownTab()) === "Agent 1", 3000);
   await page.locator(".messages:not([hidden]) .make-reviewer").click();
   await until(async () => (await tabs()).includes("Reviewer 2"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Reviewer 1", "Reviewer 2"]) && (await page.locator(".messages:not([hidden]) textarea.spec-note").count()) === 1, "Make it a reviewer agent: its tab Reviewer 2, its instructions to write", await tabs());
+  check(same(await tabs(), ["Swarm manager", "Reviewer 1", "Reviewer 2"]) && (await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "Make it a reviewer agent: its tab Reviewer 2, its instructions to type as messages (no note)", await tabs());
   await page.locator(".page-title .crumb").click();
 
   // ---- its tabs, each picked: that one shown, and its chat; then quickly, one after another: the last one's
   await row("Build the checkout page").click();
   await until(async () => (await tabs()).includes("Reviewer 1"));
   const showing = () => page.evaluate(() => document.querySelector(".chat-place .thread")?.getAttribute("data-chat") ?? null);
-  const ids = { "Swarm manager": MANAGER.id, "Show a receipt on the checkout page": RECEIPT.id, "Reviewer 1": saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK)?.id };
+  const ids = { "Swarm manager": MANAGER.id, "Reviewer 1": saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK)?.id };
   const picked = [];
-  for (const label of ["Show a receipt on the checkout page", "Reviewer 1", "Swarm manager", "Reviewer 1"]) {
+  for (const label of ["Reviewer 1", "Swarm manager", "Reviewer 1"]) {
     await page.locator(".main-header .main-tab", { hasText: label }).click();
     await until(async () => (await shownTab()) === label && (await showing()) === ids[label], 3000);
     picked.push([label, (await shownTab()) === label && (await showing()) === ids[label]]);
   }
-  for (const label of ["Swarm manager", "Show a receipt on the checkout page", "Swarm manager", "Show a receipt on the checkout page"]) await page.locator(".main-header .main-tab", { hasText: label }).click();
-  await until(async () => (await showing()) === RECEIPT.id, 3000);
-  check(picked.every(([, ok]) => ok) && (await shownTab()) === "Show a receipt on the checkout page" && (await showing()) === RECEIPT.id, "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
+  for (const label of ["Swarm manager", "Reviewer 1", "Swarm manager", "Reviewer 1"]) await page.locator(".main-header .main-tab", { hasText: label }).click();
+  await until(async () => (await showing()) === ids["Reviewer 1"], 3000);
+  check(picked.every(([, ok]) => ok) && (await shownTab()) === "Reviewer 1" && (await showing()) === ids["Reviewer 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
 
   // ---- the sidebar's Projects: every project's tasks, each with its project's name

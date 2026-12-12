@@ -11,7 +11,7 @@ import { aiSettingsKey as settingsKey } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import "./Settings.css";
 
-/** The AI settings, and the one way to change them: every change answers with the new settings. */
+/** The AI settings, and the one way to change them: every change answers with the new settings (why one failed shows in a popup). */
 function useAiSettingsChange() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: settingsKey, queryFn: api.getAiSettings });
@@ -21,7 +21,7 @@ function useAiSettingsChange() {
   });
   useErrorPopup(query.error, "Couldn’t load the AI settings", undefined, "ai-settings");
   useErrorPopup(change.error, "Couldn’t save the change");
-  return { settings: query.data, change };
+  return { settings: query.data, change: (request: () => Promise<Settings>) => change.mutateAsync(request) };
 }
 
 /** While a provider's being connected, what Escape does in Settings instead of closing it (stepping back out); null once there's none. */
@@ -49,23 +49,19 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
         <div key={p.id} className="setting">
           <span className="setting-label">{p.name}</span>
           <span className="provider-how">{p.how}</span>
-          <button type="button" className="button" aria-label={`Disconnect ${p.name}`} onClick={() => void change.mutateAsync(() => api.disconnectProvider(p.id)).catch(() => {})}>
-            Disconnect
-          </button>
+          <button type="button" className="button" aria-label={`Disconnect ${p.name}`} onClick={() => void change(() => api.disconnectProvider(p.id)).catch(() => {})}>Disconnect</button>
         </div>
       ))}
       {/* With none yet, straight to the list. */}
       {connecting || settings.providers.length === 0 ? (
         <ConnectProvider
-          onConnect={(id, method, values) => change.mutateAsync(() => api.connectProvider(id, method, values)).then(done)}
+          onConnect={(id, method, values) => change(() => api.connectProvider(id, method, values)).then(done)}
           onCancel={settings.providers.length > 0 ? done : undefined}
           onUnsavedChange={onUnsavedChange}
           onEscapeChange={onEscapeChange}
         />
       ) : (
-        <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
-          Connect a provider
-        </button>
+        <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>Connect a provider</button>
       )}
     </>
   );
@@ -89,19 +85,11 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
     return () => onEscapeChange(null);
   }, [chosen, onCancel, onEscapeChange]);
   if (chosen) {
-    return (
-      <ConnectForm
-        key={chosen.id}
-        choice={chosen}
-        onConnect={(method, values) => onConnect(chosen.id, method, values)}
-        onBack={() => {
-          setChosen(null);
-          onUnsavedChange(false);
-        }}
-        onUnsavedChange={onUnsavedChange}
-        onEscapeChange={onEscapeChange}
-      />
-    );
+    const back = () => {
+      setChosen(null);
+      onUnsavedChange(false);
+    };
+    return <ConnectForm key={chosen.id} choice={chosen} onConnect={(method, values) => onConnect(chosen.id, method, values)} onBack={back} onUnsavedChange={onUnsavedChange} onEscapeChange={onEscapeChange} />;
   }
   const group = (heading: string, shown: (c: ProviderChoice) => boolean) => (
     <Command.Group heading={heading}>
@@ -178,18 +166,14 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
       }}
     >
       <div className="connect-head">
-        <button type="button" className="icon-button" aria-label="Back to providers" onClick={onBack}>
-          <ChevronLeft size={16} />
-        </button>
+        <button type="button" className="icon-button" aria-label="Back to providers" onClick={onBack}><ChevronLeft size={16} /></button>
         <span className="connect-title">{choice.name}</span>
       </div>
       {choice.methods.length > 1 && (
         <RadioGroup.Root className="connect-methods" aria-label="Sign in with" value={option.method} onValueChange={(m) => setOption(choice.methods.find((o) => o.method === m) ?? option)}>
           {choice.methods.map((m) => (
             <label key={m.method} className="connect-method">
-              <RadioGroup.Item className="radio" value={m.method}>
-                <RadioGroup.Indicator className="radio-dot" />
-              </RadioGroup.Item>
+              <RadioGroup.Item className="radio" value={m.method}><RadioGroup.Indicator className="radio-dot" /></RadioGroup.Item>
               <span>{m.label}</span>
             </label>
           ))}
@@ -206,9 +190,7 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
         </div>
       ))}
       <div className="connect-buttons">
-        <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
-          Connect
-        </button>
+        <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>Connect</button>
       </div>
     </form>
   );
@@ -217,17 +199,7 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
 /** A field to type in, or (with options found, like AWS profiles) to pick in. */
 function FieldInput({ label, field, value, onChange }: { label: string; field: ConnectField; value: string; onChange: (value: string) => void }) {
   if (field.options?.length) return <Picker label={label} value={value} options={field.options.map((o) => ({ value: o, label: o }))} onChange={onChange} />;
-  return (
-    <input
-      type={field.secret ? "password" : "text"}
-      aria-label={label}
-      placeholder={field.placeholder ?? ""}
-      value={value}
-      autoComplete="off"
-      spellCheck={false}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
+  return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
 /** In Settings › Configurations: the default model, and whether to ask before commands and edits. */
@@ -244,17 +216,14 @@ export function ChatSettings() {
           <Picker
             label="Default model"
             value={settings.model ?? ""}
-            groups={settings.providers.map((p) => ({
-              label: p.name,
-              options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })),
-            }))}
-            onChange={(model) => void change.mutateAsync(() => api.setModel(model)).catch(() => {})}
+            groups={settings.providers.map((p) => ({ label: p.name, options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })) }))}
+            onChange={(model) => void change(() => api.setModel(model)).catch(() => {})}
           />
         </div>
       )}
       <label className="setting setting-switch">
         <span>Ask before running commands or changing files</span>
-        <Switch.Root className="switch" checked={!settings.autoApprove} onCheckedChange={(ask) => void change.mutateAsync(() => api.setAutoApprove(!ask)).catch(() => {})}>
+        <Switch.Root className="switch" checked={!settings.autoApprove} onCheckedChange={(ask) => void change(() => api.setAutoApprove(!ask)).catch(() => {})}>
           <Switch.Thumb className="switch-thumb" />
         </Switch.Root>
       </label>

@@ -80,17 +80,17 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
           await writeFile(full, text);
           return done;
         };
-        switch (input.command) {
-          case "view": {
+        const commands = {
+          view: async () => {
             if ((await stat(full)).isDirectory()) return (await listFolder(full)).join("\n") || "(empty)";
             const [from = 1, to = -1] = input.view_range ?? [];
             return (await readAsFile(full, file)) ?? numbered(await readFile(full, "utf8"), from, to);
-          }
-          case "create": {
+          },
+          create: async () => {
             const text = input.file_text ?? "";
             return write(text, `Write ${file} (${text.split("\n").length} lines)`, `File created successfully at: ${file}`);
-          }
-          case "str_replace": {
+          },
+          str_replace: async () => {
             const old = input.old_str ?? "";
             const text = await readFile(full, "utf8");
             const count = old ? text.split(old).length - 1 : 0;
@@ -98,15 +98,16 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
             if (count > 1) throw new Error(`Found ${count} matches for replacement text in ${file}. Give more context to make a unique match.`);
             // A function replacement, so "$" in new_str is taken literally.
             return write(text.replace(old, () => input.new_str ?? ""), `Edit ${file}`, "Successfully replaced text at exactly one location.");
-          }
-          case "insert": {
+          },
+          insert: async () => {
             const lines = (await readFile(full, "utf8")).split("\n");
             const at = input.insert_line ?? 0;
             if (at < 0 || at > lines.length) throw new Error(`Line ${at} is outside ${file} (0 to ${lines.length}).`);
             lines.splice(at, 0, ...(input.insert_text ?? input.new_str ?? "").split("\n"));
             return write(lines.join("\n"), `Edit ${file}`, `Text inserted at line ${at}.`);
-          }
-        }
+          },
+        };
+        return commands[input.command]();
       },
     }),
   };
@@ -181,7 +182,8 @@ export function searchTools(ctx: WorktreeContext) {
       execute: async ({ pattern, path: where, ignore_case }) => {
         // A plain folder, which git doesn't know: its files as they are, but node_modules.
         const plain = !(await isRepository(ctx.cwd));
-        const paths = [...(where ? [where] : plain ? ["."] : []), ...(plain ? [":(exclude,glob)**/node_modules/**"] : [])];
+        const scope = where || (plain ? "." : "");
+        const paths = [...(scope ? [scope] : []), ...(plain ? [":(exclude,glob)**/node_modules/**"] : [])];
         const args = ["grep", "-n", "-I", plain ? "--no-index" : "--untracked", "-E", ...(ignore_case ? ["-i"] : []), "-e", pattern, "--", ...paths];
         // git grep exits 1 when nothing matches.
         const { stdout } = await exec("git", args, { cwd: ctx.cwd, maxBuffer: 32 * MB }).catch((err: unknown) => {

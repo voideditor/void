@@ -2,12 +2,12 @@ import { getToolName, isToolUIPart, type UIMessage } from "ai";
 import clsx from "clsx";
 import { ArchiveRestore, Check, ChevronDown, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, Pencil, Shapes, Trash2, type LucideIcon } from "lucide-react";
-import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { callText } from "../shared/spec";
 import { logOf, shownState, specOf, type Followup, type Item } from "../shared/specState";
 import type { RequestAnswer, Thread, UserRequest } from "../shared/types";
 import { Markdown } from "./Markdown";
-import { Answer, describeCall, inputOf, isRecord, isTodo, PlanSteps, Questions, ReplyField, RequestCard, running, ToolCall, type OnAnswer, type Reply } from "./ToolCall";
+import { Answer, describeCall, inputOf, isRecord, isTodo, PlanSteps, Questions, ReplyField, RequestCard, running, ToolCall, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { Tip } from "./Tip";
 import { VoidBraille } from "./ui/VoidBraille";
 import { Widget } from "./Widget";
@@ -64,8 +64,7 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
       <ol className="spec">
         {items.map((item) => {
           const repliable = !readOnly && (item.id !== null || item.key === unnumbered);
-          const asked = asks.get(item.id) ?? none;
-          return <SpecRow key={item.key} item={item} replying={replying} asks={asked} repliable={repliable} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />;
+          return <SpecRow key={item.key} item={item} replying={replying} asks={asks.get(item.id) ?? none} repliable={repliable} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />;
         })}
       </ol>
       {rest.map((request) => {
@@ -83,6 +82,8 @@ const oneBreak = (text: string): ReactNode =>
 /** How far a press on an item's line moves, in pixels, before it's a drag (selecting some of its words) rather than a click. */
 const DRAG = 4;
 
+type Act = (name: "done" | "revoke" | "unrevoke") => void;
+
 interface SpecRowProps extends Pick<SpecViewProps, "replying" | "onAnswer" | "onSend"> {
   item: Item;
   /** A secret the agent's reply waits for about it. */
@@ -96,71 +97,30 @@ function SpecRow({ item, replying, asks, repliable, readOnly, onAnswer, onSend }
   const [open, setOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const { id, state } = item;
-  const revoked = state === "revoked";
-  const finished = state === "done";
-  // More about it: "[text n] …"; with no number, "[response] …". Not a revoked one's: it takes no replies until it's taken back.
-  const send = repliable && !revoked ? (text: string) => onSend(callText(id !== null ? { name: "text", id, text } : { name: "reply", text })) : undefined;
-  const act = id === null || readOnly ? undefined : (name: "done" | "revoke" | "unrevoke") => void onSend(callText({ name, id })).catch(() => {});
-  // Marked done, from its buttons or from under what it told them: it closes as it's pressed, its followups too, though it was
-  // done already (the agent marked it so, and only what it told them waited).
-  const done =
-    act &&
-    (() => {
-      setOpen(false);
-      setReplyOpen(false);
-      act("done");
-    });
-  const [revokeLabel, RevokeIcon, revoke] = revoked ? (["Unrevoke", ArchiveRestore, "unrevoke"] as const) : (["Revoke", Trash2, "revoke"] as const);
-  // Done, it closes: its words to a line, its followups and its bar to reply on gone.
-  useEffect(() => {
-    if (!finished) return;
+  const close = () => {
     setOpen(false);
     setReplyOpen(false);
-  }, [finished]);
-  // Where the press a click ends began, and whether some of the item was selected then (the press itself clears it).
-  const pressed = useRef({ x: 0, y: 0, selected: false });
-  // A click on its line opens or closes its words; a drag across them (selecting some), or a click while some are selected,
-  // only opens them, so what's selected stays put. Not a click on its buttons, or in its menu (whose clicks come here too).
-  const toggle = (event: MouseEvent<HTMLDivElement>) => {
-    const { target } = event;
-    if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest(".spec-buttons")) return;
-    const { x, y, selected } = pressed.current;
-    const dragged = Math.hypot(event.clientX - x, event.clientY - y) >= DRAG;
-    if (selected && !dragged) getSelection()?.removeAllRanges();
-    setOpen((was) => !was || dragged || selected);
   };
-  const press = (event: MouseEvent<HTMLDivElement>) => {
-    const selection = getSelection();
-    const li = event.currentTarget.closest(".spec-item");
-    pressed.current = { x: event.clientX, y: event.clientY, selected: !!selection && !selection.isCollapsed && !!li && selection.containsNode(li, true) };
-  };
-  const [Icon, label, className] = STATES[shownState(item, replying, asks.length > 0)];
+  // Done, it closes: its words to a line, its followups and its bar to reply on gone.
+  const [wasDone, setWasDone] = useState(state === "done");
+  if (wasDone !== (state === "done")) {
+    setWasDone(state === "done");
+    if (state === "done") close();
+  }
+  // More about it: "[text n] …"; with no number, "[response] …". Not a revoked one's: it takes no replies until it's taken back.
+  const send = repliable && state !== "revoked" ? (text: string) => onSend(callText(id !== null ? { name: "text", id, text } : { name: "reply", text })) : undefined;
+  const act: Act | undefined = id === null || readOnly ? undefined : (name) => void onSend(callText({ name, id })).catch(() => {});
+  // Marked done, from its buttons or from under what it told them: it closes as it's pressed, its followups too, though it was
+  // done already (the agent marked it so, and only what it told them waited).
+  const done = act && (() => {
+    close();
+    act("done");
+  });
   return (
     <li className="spec-item" data-state={state}>
-      <div className="spec-line" onMouseDown={press} onClick={toggle}>
-        {/* With no number, it keeps the number's room, so its state and words line up with the others'. */}
-        <span className="spec-id">{id}</span>
-        {Icon ? <Icon size={14} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />}
-        <div
-          className={clsx("spec-text", open && "expanded")}
-          role="button"
-          tabIndex={0}
-          aria-expanded={open}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            event.preventDefault();
-            setOpen(!open);
-          }}
-        >
-          {oneBreak(item.text)}
-        </div>
-        <span className="spec-buttons">
-          {act && !finished && !revoked && <ItemButton label="Mark as done" icon={Check} onClick={() => act("done")} />}
-          {act && <ItemButton label={revokeLabel} icon={RevokeIcon} onClick={() => act(revoke)} />}
-          {send && <ItemButton label="Reply" icon={Pencil} onClick={() => setReplyOpen(true)} />}
-        </span>
-        <ChevronDown size={12} className={clsx("spec-chevron", open && "open")} aria-hidden />
-      </div>
+      <ItemLine item={item} replying={replying} asking={asks.length > 0} open={open} onOpen={setOpen}>
+        <ItemButtons state={state} act={act} onReply={send && (() => setReplyOpen(true))} />
+      </ItemLine>
       {/* Shown while it's open; closed, there but taking no room. */}
       {item.followups.length > 0 && (
         <div className={clsx("spec-followups", open && "open")} inert={!open}>
@@ -175,6 +135,62 @@ function SpecRow({ item, replying, asks, repliable, readOnly, onAnswer, onSend }
   );
 }
 
+/** An item's line: its number, its state, its words, its buttons (`children`) and a chevron. */
+function ItemLine({ item, replying, asking, open, onOpen, children }: { item: Item; replying: boolean; asking: boolean; open: boolean; onOpen: Dispatch<SetStateAction<boolean>>; children: ReactNode }) {
+  // Where the press a click ends began, and whether some of the item was selected then (the press itself clears it).
+  const pressed = useRef({ x: 0, y: 0, selected: false });
+  // A click on its line opens or closes its words; a drag across them (selecting some), or a click while some are selected,
+  // only opens them, so what's selected stays put. Not a click on its buttons, or in its menu (whose clicks come here too).
+  const toggle = (event: MouseEvent<HTMLDivElement>) => {
+    const { target } = event;
+    if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest(".spec-buttons")) return;
+    const { x, y, selected } = pressed.current;
+    const dragged = Math.hypot(event.clientX - x, event.clientY - y) >= DRAG;
+    if (selected && !dragged) getSelection()?.removeAllRanges();
+    onOpen((was) => !was || dragged || selected);
+  };
+  const press = (event: MouseEvent<HTMLDivElement>) => {
+    const selection = getSelection();
+    const li = event.currentTarget.closest(".spec-item");
+    pressed.current = { x: event.clientX, y: event.clientY, selected: !!selection && !selection.isCollapsed && !!li && selection.containsNode(li, true) };
+  };
+  const [Icon, label, className] = STATES[shownState(item, replying, asking)];
+  return (
+    <div className="spec-line" onMouseDown={press} onClick={toggle}>
+      {/* With no number, it keeps the number's room, so its state and words line up with the others'. */}
+      <span className="spec-id">{item.id}</span>
+      {Icon ? <Icon size={14} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />}
+      <div
+        className={clsx("spec-text", open && "expanded")}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          event.preventDefault();
+          onOpen(!open);
+        }}
+      >
+        {oneBreak(item.text)}
+      </div>
+      <span className="spec-buttons">{children}</span>
+      <ChevronDown size={12} className={clsx("spec-chevron", open && "open")} aria-hidden />
+    </div>
+  );
+}
+
+/** Mark as done (till it's done or revoked) and Revoke, or Unrevoke, where it can be acted on; Reply, where it can be replied to. */
+function ItemButtons({ state, act, onReply }: { state: Item["state"]; act: Act | undefined; onReply: (() => void) | undefined }) {
+  const revoked = state === "revoked";
+  return (
+    <>
+      {act && state !== "done" && !revoked && <ItemButton label="Mark as done" icon={Check} onClick={() => act("done")} />}
+      {act && <ItemButton label={revoked ? "Unrevoke" : "Revoke"} icon={revoked ? ArchiveRestore : Trash2} onClick={() => act(revoked ? "unrevoke" : "revoke")} />}
+      {onReply && <ItemButton label="Reply" icon={Pencil} onClick={onReply} />}
+    </>
+  );
+}
+
 function ItemButton({ label, icon: Icon, onClick }: { label: string; icon: LucideIcon; onClick: () => void }) {
   return (
     <Tip label={label}>
@@ -186,17 +202,26 @@ function ItemButton({ label, icon: Icon, onClick }: { label: string; icon: Lucid
   );
 }
 
+/** A past followup's icon and words. */
+function pastLine(f: Exclude<Followup, { kind: "visual" }>): [LucideIcon, string] {
+  switch (f.kind) {
+    case "options":
+      return [MessageCircleQuestion, f.questions.map((q) => q.question).join("\n\n")];
+    case "ask":
+      return [Hourglass, f.message ? `**${f.what}**\n\n${f.message}` : f.what];
+    case "secret":
+      return [KeyRound, `Asked for ${f.name}`];
+    case "note":
+      return [Info, f.text];
+    case "reply":
+      return [CornerDownRight, f.text];
+  }
+}
+
 /** One of an item's followups, as it went: what the agent told them or drew, asked them or asked for, or what they said. */
 function Past({ followup: f }: { followup: Followup }) {
   if (f.kind === "visual") return <div className="spec-past visual"><Shapes size={13} className="spec-past-icon" /><Widget html={f.html} /></div>;
-  const [Icon, text]: [LucideIcon, string] =
-    f.kind === "options"
-      ? [MessageCircleQuestion, f.questions.map((q) => q.question).join("\n\n")]
-      : f.kind === "ask"
-        ? [Hourglass, f.message ? `**${f.what}**\n\n${f.message}` : f.what]
-        : f.kind === "secret"
-          ? [KeyRound, `Asked for ${f.name}`]
-          : [f.kind === "note" ? Info : CornerDownRight, f.text];
+  const [Icon, text] = pastLine(f);
   return <div className={clsx("spec-past", f.kind === "reply" && "theirs")}><Icon size={13} className="spec-past-icon" /><Markdown text={text} /></div>;
 }
 
@@ -240,41 +265,44 @@ function ReplyBar({ onSend, onDone, onClose }: { onSend: Reply; onDone?: (() => 
 
 export const subagentsRunning = (n: number) => (n === 1 ? "1 subagent running" : `${n} subagents running`);
 
-/** As a stopwatch says it: 14s, 11m 14s, 1h 2m. */
-function elapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
+/** How long it's been at it, as a stopwatch says it: 14s, 11m 14s, 1h 2m. Shown from when it began, it ticks each second. */
+function Stopwatch({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const s = Math.max(0, Math.floor((now - since) / 1000));
   const m = Math.floor(s / 60);
-  return s < 60 ? `${s}s` : m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+  if (s < 60) return <span className="working-time">{`${s}s`}</span>;
+  return <span className="working-time">{m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`}</span>;
+}
+
+/** What it's doing: the tool it's running, as its line says it; waiting on the user; or thinking. */
+function doing(going: Part[], requests: UserRequest[]): string {
+  if (going.some((call) => requests.some((r) => r.id === call.toolCallId))) return "Waiting on you";
+  const current = going.at(-1);
+  return current ? describeCall(current)[1] : "Thinking";
 }
 
 /**
  * Under a spec while its agent works (docs/design.md, Working): the plan it keeps for this reply; the Braille cube, what it's
- * doing (the tool it's running, as its line says it; waiting on the user; or thinking) and for how long; then how many
- * subagents work: its own, and a task's branches' agents, which go on showing once the reply's over.
+ * doing and for how long; then how many subagents work: its own, and a task's branches' agents, which go on showing once the
+ * reply's over.
  */
 export function Working({ replying, reply, since, requests, agents }: { replying: boolean; reply: UIMessage | undefined; since: number | undefined; requests: UserRequest[]; agents: number }) {
-  const [now, setNow] = useState(Date.now);
-  const timed = replying && since !== undefined;
-  useEffect(() => {
-    if (!timed) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [timed]);
   const calls = reply?.parts.filter(isToolUIPart) ?? [];
   const going = calls.filter(running);
   const subagents = agents + going.filter((call) => getToolName(call) === "agent" && !inputOf(call).run_in_background).length;
   const plan = [...calls].reverse().find(isTodo);
   if (!replying && subagents === 0) return null;
-  const current = going.at(-1);
-  const doing = going.some((call) => requests.some((r) => r.id === call.toolCallId)) ? "Waiting on you" : current ? describeCall(current)[1] : "Thinking";
   return (
     <div className="working">
       {plan && <PlanSteps part={plan} />}
       <p className="working-line">
         <VoidBraille small />
-        <span className="working-what">{replying ? doing : subagentsRunning(subagents)}</span>
-        {timed && <span className="working-time">{elapsed(now - since)}</span>}
+        <span className="working-what">{replying ? doing(going, requests) : subagentsRunning(subagents)}</span>
+        {replying && since !== undefined && <Stopwatch since={since} />}
       </p>
       {replying && subagents > 0 && <p className="working-agents">{subagentsRunning(subagents)}</p>}
     </div>

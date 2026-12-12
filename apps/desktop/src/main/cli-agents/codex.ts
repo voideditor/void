@@ -5,8 +5,8 @@ import { z } from "zod";
 import { exec } from "../children";
 import { asText } from "../json";
 import { conductorCopies, isProgram, pathDirs } from "../which";
-import { notHandled, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, messageOf, saidBy, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found } from "./types";
+import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
+import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found } from "./types";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
@@ -25,11 +25,12 @@ const ASK_MS = 20_000;
 const INTERRUPT_MS = 1500;
 const DAY_SECONDS = 86_400;
 const MODELS_LISTED = 100;
+const SIGNED_OUT = "Codex isn't signed in: run `codex login`.";
 
 const Started = z.object({ thread: z.object({ id: z.string() }) });
 const Begun = z.object({ turn: z.object({ id: z.string() }) });
 const Account = z.object({ account: z.unknown().optional(), requiresOpenaiAuth: z.boolean() });
-const Listed = z.object({
+const Model = z.object({
   model: z.string(),
   displayName: z.string(),
   hidden: z.boolean(),
@@ -40,26 +41,32 @@ const Listed = z.object({
   serviceTiers: z.array(z.object({ id: z.string(), name: z.string().nullish() })).nullish().catch(null),
   additionalSpeedTiers: z.array(z.string()).nullish().catch(null),
 });
-const Models = z.object({ data: z.array(Listed) });
+const Models = z.object({ data: z.array(Model) });
 const FileUpdate = z.object({ path: z.string() });
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
 const McpResult = z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })).default([]), structuredContent: z.unknown().optional(), isError: z.boolean().optional() });
-const Item = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
-  z.object({ type: z.literal("commandExecution"), id: z.string(), command: z.string(), status: z.string(), aggregatedOutput: z.string().nullish(), exitCode: z.number().nullish() }),
-  z.object({ type: z.literal("fileChange"), id: z.string(), status: z.string(), changes: z.array(FileUpdate).default([]) }),
-  z.object({ type: z.literal("mcpToolCall"), id: z.string(), server: z.string(), tool: z.string(), status: z.string(), arguments: z.unknown().optional(), result: McpResult.nullish(), error: z.object({ message: z.string() }).nullish() }),
+/** What a turn does: its words, its commands, its edits, its MCP tool calls, and its other tool calls (a web search, a subagent, an image), shown by their type. */
+const Item = z.union([
+  z.discriminatedUnion("type", [
+    z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
+    z.object({ type: z.literal("commandExecution"), id: z.string(), command: z.string(), status: z.string(), aggregatedOutput: z.string().nullish(), exitCode: z.number().nullish() }),
+    z.object({ type: z.literal("fileChange"), id: z.string(), status: z.string(), changes: z.array(FileUpdate).default([]) }),
+    z.object({ type: z.literal("mcpToolCall"), id: z.string(), server: z.string(), tool: z.string(), status: z.string(), arguments: z.unknown().optional(), result: McpResult.nullish(), error: z.object({ message: z.string() }).nullish() }),
+  ]),
+  z
+    .object({ type: z.enum(["dynamicToolCall", "webSearch", "collabAgentToolCall", "imageView", "imageGeneration"]), id: z.string(), status: z.string().optional() })
+    .transform(({ type, ...item }) => ({ ...item, type: "other" as const, tool: type })),
 ]);
 type Item = z.infer<typeof Item>;
-/** Its other tool calls (a web search, a subagent, an image): shown by their type. */
-const OtherItem = z.object({ type: z.enum(["dynamicToolCall", "webSearch", "collabAgentToolCall", "imageView", "imageGeneration"]), id: z.string(), status: z.string().optional() });
+/** An item, if it's one of those. */
+const SomeItem = Item.optional().catch((): undefined => {});
 const Thread = { threadId: z.string().optional() };
 const Notification = z.discriminatedUnion("method", [
   z.object({ method: z.literal("item/agentMessage/delta"), params: z.object({ ...Thread, itemId: z.string(), delta: z.string() }) }),
   z.object({ method: z.literal("item/fileChange/patchUpdated"), params: z.object({ ...Thread, itemId: z.string(), changes: z.array(FileUpdate) }) }),
-  z.object({ method: z.literal("item/started"), params: z.object({ ...Thread, item: z.unknown().optional() }) }),
-  z.object({ method: z.literal("item/completed"), params: z.object({ ...Thread, item: z.unknown().optional() }) }),
+  z.object({ method: z.literal("item/started"), params: z.object({ ...Thread, item: SomeItem }) }),
+  z.object({ method: z.literal("item/completed"), params: z.object({ ...Thread, item: SomeItem }) }),
   z.object({ method: z.literal("error"), params: z.object({ ...Thread, error: TurnError, willRetry: z.boolean().default(false) }) }),
   z.object({ method: z.literal("turn/completed"), params: z.object({ ...Thread, turn: z.object({ id: z.string(), status: z.string(), error: TurnError.nullish() }) }) }),
 ]);
@@ -77,29 +84,14 @@ type Params<M extends Asked["method"]> = Extract<Asked, { method: M }>["params"]
 /** Its own tools, off: what's left is the app's (its MCP server's). */
 const OWN_TOOLS_OFF: Record<string, Json> = {
   ...Object.fromEntries(
-    [
-      "shell_tool",
-      "unified_exec",
-      "code_mode_host",
-      "view_image",
-      "image_generation",
-      "computer_use",
-      "browser_use",
-      "browser_use_external",
-      "in_app_browser",
-      "apps",
-      "plugins",
-      "goals",
-      "multi_agent",
-      "sleep_tool",
-      "tool_suggest",
-      "hooks",
-    ].map((feature): [string, Json] => [`features.${feature}`, false]),
+    ["shell_tool", "unified_exec", "code_mode_host", "view_image", "image_generation", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "apps", "plugins", "goals", "multi_agent", "sleep_tool", "tool_suggest", "hooks"].map(
+      (feature): [string, Json] => [`features.${feature}`, false],
+    ),
   ),
   include_apply_patch_tool: false,
   web_search: "disabled",
 };
-const ERRORS: Record<string, string> = { unauthorized: "Codex isn't signed in: run `codex login`.", modelNotFound: "Codex can't use this model.", usageLimitExceeded: "You've hit your ChatGPT plan's Codex limit." };
+const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex can't use this model."], ["usageLimitExceeded", "You've hit your ChatGPT plan's Codex limit."]]);
 
 function codexEnv(env: Record<string, string>, extra: Record<string, string> = {}): Record<string, string> {
   return { ...agentEnv(env, DROP), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}), ...extra };
@@ -144,7 +136,7 @@ function codexError(cause: unknown): Error {
 
 function turnError(error: TurnError | null): Error {
   const message = error?.message.trim() ?? "Codex's turn failed.";
-  const info = typeof error?.codexErrorInfo === "string" ? ERRORS[error.codexErrorInfo] : undefined;
+  const info = typeof error?.codexErrorInfo === "string" ? ERRORS.get(error.codexErrorInfo) : undefined;
   return new Error(info ? `${info} (${message})` : `Codex: ${message}`);
 }
 
@@ -171,13 +163,13 @@ function mcpOutcome(item: Extract<Item, { type: "mcpToolCall" }>): { output: str
 class CodexTurn {
   private threadId: string | null = null;
   private turnId: string | null = null;
-  private readonly started = new Set<string>();
-  private readonly ended = new Set<string>();
+  private readonly calls = new Calls((event) => this.emit(event));
+  /** Each message's words as they've streamed, and each edit's files. */
   private readonly said = new Map<string, string>();
   private readonly files = new Map<string, string[]>();
   private lastError: TurnError | null = null;
-  private finish: () => void = () => undefined;
-  private fail: (error: Error) => void = () => undefined;
+  private finish: () => void = () => {};
+  private fail: (error: Error) => void = () => {};
   /** Settles as the turn ends. Failed before it's awaited, it isn't unhandled. */
   private readonly done = new Promise<void>((resolve, reject) => Object.assign(this, { finish: resolve, fail: reject }));
   private readonly codex: RpcProcess;
@@ -186,7 +178,7 @@ class CodexTurn {
     found: Found,
     private readonly turn: AgentTurn,
   ) {
-    this.done.catch(() => undefined);
+    this.done.catch(() => {});
     this.codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: turn.cwd, env: codexEnv(turn.env, turn.mcp ? { [TOKEN_VAR]: turn.mcp.token } : {}) });
     this.codex.onNotification = (said) => this.notified(said);
     this.codex.onRequest = (said) => this.requested(said);
@@ -196,20 +188,15 @@ class CodexTurn {
   async run(): Promise<void> {
     const { codex, turn } = this;
     // Interrupted, Codex ends its turn; if it doesn't soon, or none's started, it's stopped.
-    const onAbort = () => {
+    const cancel = () => {
       const { threadId, turnId } = this;
-      if (threadId && turnId) codex.request({ method: "turn/interrupt", params: { threadId, turnId }, schema: z.unknown() }).catch(() => undefined);
-      setTimeout(() => void codex.stop(), turnId ? INTERRUPT_MS : 0);
+      if (!threadId || !turnId) return false;
+      codex.request({ method: "turn/interrupt", params: { threadId, turnId }, schema: z.unknown() }).catch(() => {});
+      return true;
     };
-    turn.signal.addEventListener("abort", onAbort, { once: true });
-    try {
-      await this.converse();
-    } catch (error) {
+    await onServer(codex, turn.signal, { cancel, graceMs: INTERRUPT_MS }, () => this.converse()).catch((error: unknown) => {
       if (!turn.signal.aborted) throw codexError(error);
-    } finally {
-      turn.signal.removeEventListener("abort", onAbort);
-      await codex.stop();
-    }
+    });
   }
 
   /** Starts the turn on its thread, and waits for it to end. */
@@ -222,8 +209,8 @@ class CodexTurn {
     await initialize(codex);
     // Signed out, Codex would retry for a while before failing: it's told at once.
     codex.request({ method: "account/read", params: {}, schema: Account }).then((answer) => {
-      if (!answer.account && answer.requiresOpenaiAuth) this.fail(new Error("Codex isn't signed in: run `codex login`."));
-    }, () => undefined);
+      if (!answer.account && answer.requiresOpenaiAuth) this.fail(new Error(SIGNED_OUT));
+    }, () => {});
     this.threadId = await thread(codex, { ...turn, settings });
     turn.emit({ type: "session", id: this.threadId });
     const input = [{ type: "text", text: turn.prompt, text_elements: [] }];
@@ -240,46 +227,31 @@ class CodexTurn {
     this.turn.emit(event);
   }
 
-  private start(call: { id: string; name: string; server?: string; input: unknown }): void {
-    if (this.started.has(call.id)) return;
-    this.started.add(call.id);
-    this.emit({ type: "tool-start", id: call.id, name: call.name, server: call.server ?? null, input: call.input });
-  }
-
-  private end(id: string, outcome: { output: string; error: boolean }): void {
-    if (!this.started.has(id) || this.ended.has(id)) return;
-    this.ended.add(id);
-    this.emit({ type: "tool-end", id, ...outcome });
-  }
-
+  /** An edit's call, once its files are known. */
   private startEdit(id: string, changes: { path: string }[]): void {
     if (changes.length) this.files.set(id, changes.map((c) => shortPath(this.turn.cwd, c.path)));
     const files = this.files.get(id);
-    if (files) this.start({ id, name: "apply_patch", input: { files: files.join(", ") } });
+    if (files) this.calls.start(id, { name: "apply_patch", server: null, input: { files: files.join(", ") } });
   }
 
-  private startItem(raw: unknown): void {
-    const item = Item.safeParse(raw);
-    if (!item.success) {
-      const other = OtherItem.safeParse(raw);
-      if (other.success) this.start({ id: other.data.id, name: other.data.type, input: {} });
-      return;
+  private startItem(item: Item): void {
+    const start = (name: string, input: unknown, server: string | null = null) => void this.calls.start(item.id, { name, server, input });
+    switch (item.type) {
+      case "agentMessage":
+        return;
+      case "commandExecution":
+        return start("shell", { command: unwrapShell(item.command) });
+      case "fileChange":
+        return this.startEdit(item.id, item.changes);
+      case "mcpToolCall":
+        return start(item.tool, item.arguments ?? {}, item.server);
+      case "other":
+        return start(item.tool, {});
     }
-    const known = item.data;
-    if (known.type === "commandExecution") this.start({ id: known.id, name: "shell", input: { command: unwrapShell(known.command) } });
-    if (known.type === "fileChange") this.startEdit(known.id, known.changes);
-    if (known.type === "mcpToolCall") this.start({ id: known.id, name: known.tool, server: known.server, input: known.arguments ?? {} });
   }
 
-  private endItem(raw: unknown): void {
-    this.startItem(raw);
-    const item = Item.safeParse(raw);
-    if (item.success) return this.endKnown(item.data);
-    const other = OtherItem.safeParse(raw);
-    if (other.success) this.end(other.data.id, { output: other.data.status === "failed" ? "Failed." : "Done.", error: other.data.status === "failed" });
-  }
-
-  private endKnown(item: Item): void {
+  private endItem(item: Item): void {
+    this.startItem(item);
     switch (item.type) {
       case "agentMessage": {
         // What of it didn't come streamed.
@@ -288,11 +260,15 @@ class CodexTurn {
         return;
       }
       case "commandExecution":
-        return this.end(item.id, commandOutcome(item));
-      case "fileChange":
-        return this.end(item.id, { output: item.status === "completed" ? `Edited ${this.files.get(item.id)?.join(", ") ?? "files"}.` : `The edit was ${item.status}.`, error: item.status !== "completed" });
+        return this.calls.end(item.id, commandOutcome(item));
+      case "fileChange": {
+        const done = item.status === "completed";
+        return this.calls.end(item.id, { output: done ? `Edited ${this.files.get(item.id)?.join(", ") ?? "files"}.` : `The edit was ${item.status}.`, error: !done });
+      }
       case "mcpToolCall":
-        return this.end(item.id, mcpOutcome(item));
+        return this.calls.end(item.id, mcpOutcome(item));
+      case "other":
+        return this.calls.end(item.id, { output: item.status === "failed" ? "Failed." : "Done.", error: item.status === "failed" });
     }
   }
 
@@ -310,9 +286,11 @@ class CodexTurn {
       case "item/fileChange/patchUpdated":
         return this.startEdit(note.params.itemId, note.params.changes);
       case "item/started":
-        return this.startItem(note.params.item);
+        if (note.params.item) this.startItem(note.params.item);
+        return;
       case "item/completed":
-        return this.endItem(note.params.item);
+        if (note.params.item) this.endItem(note.params.item);
+        return;
       case "error":
         if (!note.params.willRetry) this.lastError = note.params.error;
         return;
@@ -348,7 +326,7 @@ class CodexTurn {
 
   private async approveCommand(asked: Params<"item/commandExecution/requestApproval">): Promise<Json> {
     const command = unwrapShell(asked.command ?? "");
-    this.start({ id: asked.itemId, name: "shell", input: { command } });
+    this.calls.start(asked.itemId, { name: "shell", server: null, input: { command } });
     return decision(await this.turn.approve({ id: asked.itemId, tool: "Run command", summary: command || (asked.reason ?? "A command") }));
   }
 
@@ -362,7 +340,7 @@ class CodexTurn {
 }
 
 /** The service tier that makes a model fast: the one Codex names Fast ("priority"); or, an older Codex's, its "fast" speed tier. */
-function fastTier(m: z.infer<typeof Listed>): string | undefined {
+function fastTier(m: z.infer<typeof Model>): string | undefined {
   const tiers = m.serviceTiers ?? [];
   const named = tiers.find((t) => t.name?.toLowerCase() === "fast") ?? tiers.find((t) => t.id === "priority" || t.id === "fast");
   if (named) return named.id;

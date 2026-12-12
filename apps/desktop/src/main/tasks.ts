@@ -49,6 +49,7 @@ async function spawn(command: string, cwd: string, env: Record<string, string>):
 }
 
 /** Runs a command to completion, or until it times out or `signal` stops it. */
+// oxlint-disable-next-line eslint/max-params -- agent/shell.ts (another's, being cut too) calls it so
 export async function run(command: string, cwd: string, timeoutMs: number, signal: AbortSignal, env: Record<string, string> = {}) {
   const proc = await spawn(command, cwd, env);
   let timedOut = false;

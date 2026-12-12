@@ -13,29 +13,21 @@ function token(name: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-/** For a window w×h (css px) at dpr, fading out toward words ending at `copyRight`. */
-export function drawHalftone(canvas: HTMLCanvasElement, { w, h, dpr, copyRight }: { w: number; h: number; dpr: number; copyRight: number }): void {
-  const W = Math.round(w * dpr);
-  const H = Math.round(h * dpr);
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  // Where the cube sits: its front corner and its edge. The whole right face shows (it carries the V and the asteroid); the
-  // cube bleeds off the top and bottom.
+const k = 4; // samples per cell side
+
+/**
+ * The cube, drawn in cell space at k samples per cell on a transparent ground (alpha is coverage), for a window w×h (css px) at
+ * dpr, its cells `pitch` device px across. Where it sits: its front corner and its edge. The whole right face shows (it carries
+ * the V and the asteroid); the cube bleeds off the top and bottom.
+ */
+function sampleCube(cols: number, rows: number, { w, h, dpr, pitch }: { w: number; h: number; dpr: number; pitch: number }) {
   const narrow = w < 860;
   const edge = narrow ? Math.min(h * 0.46, w * 0.6) : Math.min(h * 0.575, w * 0.37);
   const cx = narrow ? w - edge * 0.5 : w * 0.975 - edge * 0.866;
   const cy = h * (narrow ? 0.64 : 0.54);
-  const pitch = Math.max(4.5, w / 205) * dpr; // device px
-  const cols = Math.ceil(W / pitch) + 1;
-  const rows = Math.ceil(H / pitch) + 1;
-  const k = 4; // samples per cell side
-
-  // The cube, drawn in cell space at k samples per cell on a transparent ground: alpha is coverage.
   const sample = new OffscreenCanvas(cols * k, rows * k);
   const sctx = sample.getContext("2d", { willReadFrequently: true });
-  if (!sctx) return;
+  if (!sctx) return null;
   const s = (k * dpr) / pitch;
   drawThrough(sctx, {
     cx: cx * s,
@@ -50,8 +42,36 @@ export function drawHalftone(canvas: HTMLCanvasElement, { w, h, dpr, copyRight }
     stars: 1100,
     transmit: 1,
   });
-  const px = sctx.getImageData(0, 0, cols * k, rows * k).data;
+  return sctx.getImageData(0, 0, cols * k, rows * k).data;
+}
 
+/** For a window w×h (css px) at dpr, fading out toward words ending at `copyRight`. */
+export function drawHalftone(canvas: HTMLCanvasElement, { w, h, dpr, copyRight }: { w: number; h: number; dpr: number; copyRight: number }): void {
+  const W = Math.round(w * dpr);
+  const H = Math.round(h * dpr);
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const pitch = Math.max(4.5, w / 205) * dpr; // device px
+  const cols = Math.ceil(W / pitch) + 1;
+  const rows = Math.ceil(H / pitch) + 1;
+  const px = sampleCube(cols, rows, { w, h, dpr, pitch });
+  if (!px) return;
+  // A cell's k×k block's average: brightness (over what's covered) and coverage.
+  const block = (i: number, j: number) => {
+    let sum = 0;
+    let cov = 0;
+    for (let y = 0; y < k; y++) {
+      let o = ((j * k + y) * cols * k + i * k) * 4;
+      for (let x = 0; x < k; x++, o += 4) {
+        const a = (px[o + 3] ?? 0) / 255;
+        cov += a;
+        sum += (px[o] ?? 0) * a; // premultiplied
+      }
+    }
+    return { sum, cov: cov / (k * k) };
+  };
   ctx.clearRect(0, 0, W, H);
   const [r0, g0, b0] = token("--faint"); // the faintest dots
   const [r1, g1, b1] = token("--text"); // the brightest
@@ -62,18 +82,7 @@ export function drawHalftone(canvas: HTMLCanvasElement, { w, h, dpr, copyRight }
   const fade1 = (copyRight + 40 + w * 0.1) * dpr;
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
-      // the k×k block's average: brightness (over what's covered) and coverage
-      let sum = 0;
-      let cov = 0;
-      for (let y = 0; y < k; y++) {
-        let o = ((j * k + y) * cols * k + i * k) * 4;
-        for (let x = 0; x < k; x++, o += 4) {
-          const a = (px[o + 3] ?? 0) / 255;
-          cov += a;
-          sum += (px[o] ?? 0) * a; // premultiplied
-        }
-      }
-      cov /= k * k;
+      const { sum, cov } = block(i, j);
       const x = i * pitch + pitch / 2;
       const y = j * pitch + pitch / 2;
       const r = rand();

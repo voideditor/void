@@ -59,7 +59,10 @@ fs.writeFileSync(
       name: "Anthropic",
       npm: "@ai-sdk/anthropic",
       env: ["ANTHROPIC_API_KEY"],
-      models: { "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 40000, output: 8000 } } },
+      models: {
+        "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 40000, output: 8000 } },
+        "claude-sonnet-5-5": { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", tool_call: true, release_date: "2026-01-01" },
+      },
     },
   }),
 );

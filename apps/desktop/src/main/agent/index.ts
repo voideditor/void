@@ -22,6 +22,8 @@ export type { ToolContext } from "./context";
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
+/** What names a task on a board, by what it asks. */
+export const NAMING = "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, no quotes, no period at its end.";
 
 /**
  * Everything a reply can use; subagents get the same but starting more subagents and asking the user things. A chat without a
@@ -143,9 +145,12 @@ function chatLines(specFile: string | null): string[] {
   ];
 }
 
+/** A subagent's work, to its report: `signal` stops it, not the reply that started it, which one in the background outlives; `said` hears it as it goes. */
+export type SubagentWork = (prompt: string, signal: AbortSignal, said?: (text: string) => void) => Promise<string>;
+
+/** A subagent of the chat's model: its own loop, with the chat's tools but subagents and asking the user. */
 function agentTool(ctx: ToolContext, store: Store) {
-  /** A subagent's work, to its report: `signal` stops it, not the reply that started it, which one in the background outlives; `said` hears it as it goes. */
-  const work = async (prompt: string, signal: AbortSignal, said?: (text: string) => void) => {
+  return subagentTool(ctx, async (prompt, signal, said) => {
     const { streamText, stepCountIs } = await import("ai");
     const own: ToolContext = { ...ctx, signal };
     const result = streamText({
@@ -164,7 +169,11 @@ function agentTool(ctx: ToolContext, store: Store) {
       for await (const delta of result.textStream) said((text += delta));
     }
     return await result.text;
-  };
+  });
+}
+
+/** The `agent` tool: a subagent doing `work`, waited for, or working on in the background. */
+export function subagentTool(ctx: ToolContext, work: SubagentWork) {
   return tool({
     description:
       "Start a subagent for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start subagents), works where you do, and returns only its final report. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on: task_output gives its report once it's done, and task_stop stops it.",

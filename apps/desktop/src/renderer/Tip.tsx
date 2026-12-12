@@ -6,8 +6,9 @@ import { usePopupBounds } from "./popups";
 const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HTMLElement>(".label")].some((e) => e.scrollWidth > e.clientWidth);
 
 /**
- * A tooltip on `children` (which takes a ref). Its portal's there only while it's open: a long chat has hundreds. `cut`: only
- * while `children`' words are cut short, to say them whole (a menu's long model name).
+ * A tooltip on `children` (which takes a ref), while it's pointed at or focused from the keyboard: not when a menu it opened
+ * closes and gives it focus back. Its portal's there only while it's open: a long chat has hundreds. `cut`: only while
+ * `children`' words are cut short, to say them whole (a menu's long model name).
  */
 export function Tip({ label, side = "top", cut = false, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; cut?: boolean; children: ReactElement }) {
   const [open, setOpen] = useState(false);
@@ -16,7 +17,7 @@ export function Tip({ label, side = "top", cut = false, children }: { label: Rea
   const bounds = usePopupBounds();
   return (
     <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)))}>
-      <Tooltip.Trigger ref={trigger} asChild>
+      <Tooltip.Trigger ref={trigger} asChild onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}>
         {children}
       </Tooltip.Trigger>
       {open && (

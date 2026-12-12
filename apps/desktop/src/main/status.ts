@@ -87,8 +87,9 @@ async function mergeState(repo: string, branch: string | null, pr: PullRequestSu
     // Its oldest reflog entry is where it was created.
     git(repo, "reflog", "show", "--format=%H", ref, "--").then((out) => out.trim().split("\n").pop() || null, () => null),
   ]);
+  if (unique > 0) return { merge: "unmerged" };
   // Everything's in some other branch: merged, unless it never had commits of its own.
-  return { merge: unique > 0 ? "unmerged" : created && created === head ? "none" : "merged" };
+  return { merge: created && created === head ? "none" : "merged" };
 }
 
 /** The branch pull requests go into: origin's HEAD, else the branch of the repository's own checkout. */

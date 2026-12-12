@@ -15,6 +15,15 @@ type Connect = ComponentType<{ onDone: () => void }>;
 /** Step 3, AI connections: the Plugins page's ConnectStep, where the app's built with it. */
 const connectStep = Object.values(import.meta.glob<{ ConnectStep: Connect }>("../plugins/ConnectStep.tsx")).at(0);
 
+/** The first step not done; null while that's not known yet (GitHub's account, or step 3, loading). */
+function firstStep(state: SetupState, github: GitHubAccount | undefined, connect: Connect | null) {
+  if (!state.email) return "account";
+  if (!github) return null;
+  if (!github.signedIn) return "github";
+  if (!connectStep || state.connectionsDone) return "done";
+  return connect ? "connections" : null;
+}
+
 /** Getting started: 1, a Void account; 2, GitHub; 3, AI connections; each step done skipped. */
 export function Welcome({ state: first, onDone }: { state: SetupState; onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null);
@@ -31,8 +40,7 @@ export function Welcome({ state: first, onDone }: { state: SetupState; onDone: (
       () => setState((now) => ({ ...now, connectionsDone: true })),
     );
   }, [first.connectionsDone]);
-  // The first step not done; null while that's not known yet (GitHub's account, or step 3, loading).
-  const step = !state.email ? "account" : !github ? null : !github.signedIn ? "github" : !connectStep || state.connectionsDone ? "done" : Connect ? "connections" : null;
+  const step = firstStep(state, github, Connect);
   const [shown, setShown] = useState(step);
   useEffect(() => {
     if (step === "done") void api.finishSetup().finally(onDone);
@@ -95,7 +103,7 @@ function fade(change: () => void) {
   else document.startViewTransition(() => flushSync(change)).ready.catch(() => {});
 }
 
-function Step({ title, words, children }: { title: ReactNode; words?: string; children: ReactNode }) {
+function Step({ title, words, children }: { title: ReactNode; words?: string | undefined; children: ReactNode }) {
   return (
     <>
       <h1>{title}</h1>
@@ -105,21 +113,22 @@ function Step({ title, words, children }: { title: ReactNode; words?: string; ch
   );
 }
 
-function Field({ onSubmit, button, ready, links, ...input }: InputHTMLAttributes<HTMLInputElement> & { onSubmit: (event: FormEvent) => void; button: string; ready: boolean; links?: ReactNode }) {
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { onSubmit: (event: FormEvent) => void; button: string; ready: boolean; links?: ReactNode };
+
+function Field({ onSubmit, button, ready, links, ...input }: FieldProps) {
   return (
     <>
       <form className="welcome-form" onSubmit={onSubmit} noValidate>
         <input className="input large" aria-label={input.placeholder} autoFocus {...input} />
-        <button type="submit" className="button primary large" disabled={!ready}>
-          {button}
-        </button>
+        <button type="submit" className="button primary large" disabled={!ready}>{button}</button>
       </form>
       {links && <div className="welcome-links">{links}</div>}
     </>
   );
 }
 
-type AccountView = "log in" | "sign up" | "code" | "forgot" | "new password" | "google";
+type Form = "log in" | "sign up";
+type AccountView = Form | "code" | "forgot" | "new password" | "google";
 
 const FAILED: Record<AccountView, string> = {
   "log in": "Couldn’t log in",
@@ -135,20 +144,18 @@ const FORMS = {
   "sign up": { verb: "Sign up", submit: "Create account", password: "new-password", other: "log in", ask: "Already have an account? ", instead: "Log in" },
 } as const;
 
-/** A new account's email is confirmed with a code emailed to it, as is a new password once it's forgotten. */
-function AccountStep({ suggestedEmail, onSignedIn }: { suggestedEmail: string | null; onSignedIn: (state: SetupState) => void }) {
+/** The account step's fields, where it is, and what it does: each change of screen fades; what's sent waits while one's going. */
+function useAccount(suggestedEmail: string | null, onSignedIn: (state: SetupState) => void) {
   const [view, setView] = useState<AccountView>("log in");
   // Where Back and Google's Cancel go back to.
-  const [form, setForm] = useState<keyof typeof FORMS>("log in");
+  const [form, setForm] = useState<Form>("log in");
   const [email, setEmail] = useState(suggestedEmail ?? "");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [codeKind, setCodeKind] = useState<CodeKind>("signup");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const address = email.trim();
   useErrorPopup(error, FAILED[view]);
-
   const go = (next: AccountView) =>
     fade(() => {
       setError(null);
@@ -185,99 +192,34 @@ function AccountStep({ suggestedEmail, onSignedIn }: { suggestedEmail: string | 
         }),
     );
   };
-  const back = (to: AccountView) => (
-    <button type="button" className="button ghost" onClick={() => go(to)}>
-      Back
-    </button>
-  );
+  return { view, form, email, setEmail, address: email.trim(), password, setPassword, code, setCode, codeKind, busy, go, run, submit, askForCode, google, onSignedIn };
+}
+type Account = ReturnType<typeof useAccount>;
 
-  if (view === "google") {
-    return (
-      <Step title="Welcome to Void" words="Sign in with Google in your browser to continue.">
-        <p className="sign-in-waiting welcome-waiting">
-          <LoaderCircle size={14} className="spin" />
-          Waiting for Google
-        </p>
-        <div className="welcome-links">
-          <button type="button" className="button ghost" onClick={() => void api.cancelGoogle()}>
-            Cancel
-          </button>
-        </div>
-      </Step>
-    );
-  }
-  if (view === "code") {
-    const verify = async () => {
-      const state = await api.verifyCode(address, code, codeKind);
-      setPassword("");
-      if (codeKind === "recovery") go("new password");
-      else onSignedIn(state);
-    };
-    const links = (
-      <>
-        <button type="button" className="button ghost" disabled={busy} onClick={() => run(() => api.resendCode(address, codeKind))}>
-          Send it again
-        </button>
-        {back(codeKind === "recovery" ? "forgot" : form)}
-      </>
-    );
-    return (
-      <Step title="Check your email" words={`A code’s on its way to ${address}.`}>
-        <Field
-          onSubmit={submit(verify)}
-          button="Continue"
-          ready={code.trim().length >= 6 && !busy}
-          links={links}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          placeholder="Code"
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-        />
-      </Step>
-    );
-  }
-  if (view === "forgot") {
-    const send = async () => {
-      await api.forgotPassword(address);
-      askForCode("recovery");
-    };
-    return (
-      <Step title="Forgot your password?" words="We’ll email you a code to choose a new one with.">
-        <Field
-          onSubmit={submit(send)}
-          button="Send code"
-          ready={isEmail(address) && !busy}
-          links={back("log in")}
-          type="email"
-          placeholder="Email"
-          autoComplete="email"
-          spellCheck={false}
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-      </Step>
-    );
-  }
-  if (view === "new password") {
-    return (
-      <Step title="Choose a new password">
-        <Field
-          onSubmit={submit(async () => onSignedIn(await api.newPassword(password)))}
-          button="Continue"
-          ready={!!password && !busy}
-          type="password"
-          placeholder="New password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </Step>
-    );
-  }
-  const shape = FORMS[view];
+/** A new account's email is confirmed with a code emailed to it, as is a new password once it's forgotten. */
+function AccountStep({ suggestedEmail, onSignedIn }: { suggestedEmail: string | null; onSignedIn: (state: SetupState) => void }) {
+  const account = useAccount(suggestedEmail, onSignedIn);
+  const { view } = account;
+  if (view === "google") return <GoogleWaiting />;
+  if (view === "log in" || view === "sign up") return <Entry account={account} form={view} />;
+  return <OneField account={account} view={view} />;
+}
+
+function GoogleWaiting() {
+  return (
+    <Step title="Welcome to Void" words="Sign in with Google in your browser to continue.">
+      <p className="sign-in-waiting welcome-waiting"><LoaderCircle size={14} className="spin" />Waiting for Google</p>
+      <div className="welcome-links"><button type="button" className="button ghost" onClick={() => void api.cancelGoogle()}>Cancel</button></div>
+    </Step>
+  );
+}
+
+/** Log in, or Sign up: with Google, or an email and a password. */
+function Entry({ account, form }: { account: Account; form: Form }) {
+  const { email, setEmail, address, password, setPassword, busy, go, submit, askForCode, google, onSignedIn } = account;
+  const shape = FORMS[form];
   const enter = async () => {
-    const result = view === "sign up" ? await api.signUp(address, password) : await api.signIn(address, password);
+    const result = form === "sign up" ? await api.signUp(address, password) : await api.signIn(address, password);
     // Signed in; else a code's been emailed to confirm the email.
     if (result?.confirm === false) onSignedIn(result.state);
     else askForCode("signup");
@@ -285,42 +227,58 @@ function AccountStep({ suggestedEmail, onSignedIn }: { suggestedEmail: string | 
   return (
     <Step title="Welcome to Void" words={`${shape.verb} to start working with specs, swarms, and dispatch agents.`}>
       <div className="welcome-column">
-        <button type="button" className="button primary large" disabled={busy} onClick={google}>
-          <GoogleMark />
-          Continue with Google
-        </button>
+        <button type="button" className="button primary large" disabled={busy} onClick={google}><GoogleMark />Continue with Google</button>
         <div className="divider middle">or</div>
         <form className="welcome-column" onSubmit={submit(enter)} noValidate>
           <input className="input large" type="email" placeholder="Email" aria-label="Email" autoComplete="email" spellCheck={false} value={email} onChange={(event) => setEmail(event.target.value)} />
           <div className="welcome-row">
-            <input
-              className="input large"
-              type="password"
-              placeholder="Password"
-              aria-label="Password"
-              autoComplete={shape.password}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <button type="submit" className="button primary large" disabled={!isEmail(address) || !password || busy}>
-              {shape.submit}
-            </button>
+            <input className="input large" type="password" placeholder="Password" aria-label="Password" autoComplete={shape.password} value={password} onChange={(event) => setPassword(event.target.value)} />
+            <button type="submit" className="button primary large" disabled={!isEmail(address) || !password || busy}>{shape.submit}</button>
           </div>
-          {view === "log in" && (
-            <button type="button" className="link welcome-forgot" onClick={() => go("forgot")}>
-              Forgot password?
-            </button>
-          )}
+          {form === "log in" && <button type="button" className="link welcome-forgot" onClick={() => go("forgot")}>Forgot password?</button>}
         </form>
       </div>
       <p className="welcome-switch">
         {shape.ask}
-        <button type="button" className="link" onClick={() => go(shape.other)}>
-          {shape.instead}
-        </button>
+        <button type="button" className="link" onClick={() => go(shape.other)}>{shape.instead}</button>
       </p>
     </Step>
   );
+}
+
+/** A step with one field: the code emailed, the email to send one to, or a new password. */
+function OneField({ account, view }: { account: Account; view: "code" | "forgot" | "new password" }) {
+  const { form, email, setEmail, address, password, setPassword, code, setCode, codeKind, busy, go, run, submit, askForCode, onSignedIn } = account;
+  const back = (to: AccountView) => <button type="button" className="button ghost" onClick={() => go(to)}>Back</button>;
+  const verify = async () => {
+    const state = await api.verifyCode(address, code, codeKind);
+    setPassword("");
+    if (codeKind === "recovery") go("new password");
+    else onSignedIn(state);
+  };
+  const send = async () => {
+    await api.forgotPassword(address);
+    askForCode("recovery");
+  };
+  const resend = <button type="button" className="button ghost" disabled={busy} onClick={() => run(() => api.resendCode(address, codeKind))}>Send it again</button>;
+  const steps: Record<typeof view, { title: string; words?: string; field: FieldProps }> = {
+    code: {
+      title: "Check your email",
+      words: `A code’s on its way to ${address}.`,
+      field: { onSubmit: submit(verify), button: "Continue", ready: code.trim().length >= 6 && !busy, links: <>{resend}{back(codeKind === "recovery" ? "forgot" : form)}</>, inputMode: "numeric", autoComplete: "one-time-code", placeholder: "Code", value: code, onChange: (event) => setCode(event.target.value) },
+    },
+    forgot: {
+      title: "Forgot your password?",
+      words: "We’ll email you a code to choose a new one with.",
+      field: { onSubmit: submit(send), button: "Send code", ready: isEmail(address) && !busy, links: back("log in"), type: "email", placeholder: "Email", autoComplete: "email", spellCheck: false, value: email, onChange: (event) => setEmail(event.target.value) },
+    },
+    "new password": {
+      title: "Choose a new password",
+      field: { onSubmit: submit(async () => onSignedIn(await api.newPassword(password))), button: "Continue", ready: !!password && !busy, type: "password", placeholder: "New password", autoComplete: "new-password", value: password, onChange: (event) => setPassword(event.target.value) },
+    },
+  };
+  const { title, words, field } = steps[view];
+  return <Step title={title} words={words}><Field {...field} /></Step>;
 }
 
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -338,22 +296,12 @@ function GoogleMark() {
 
 function GitHubStep({ account }: { account: GitHubAccount }) {
   const { starting, code, signIn, cancel, copyAndOpen, retry } = useGitHubSignIn();
-  const yourGitHub = (
-    <>
-      Your
-      <br />
-      GitHub
-    </>
-  );
+  const yourGitHub = <>Your<br />GitHub</>;
   if (!account.gh) {
     return (
       <Step title={yourGitHub} words="Void signs in with the GitHub CLI, which isn’t installed. Install it, then try again.">
         <code className="sign-in-command welcome-command">brew install gh</code>
-        <div className="welcome-links">
-          <button type="button" className="button large" onClick={retry}>
-            Try again
-          </button>
-        </div>
+        <div className="welcome-links"><button type="button" className="button large" onClick={retry}>Try again</button></div>
       </Step>
     );
   }
@@ -362,27 +310,17 @@ function GitHubStep({ account }: { account: GitHubAccount }) {
       <Step title="Enter this code on GitHub">
         <p className="sign-in-code welcome-code">{code.code}</p>
         <div className="welcome-links">
-          <button type="button" className="button primary large" onClick={() => copyAndOpen(code)}>
-            Copy code and open GitHub
-          </button>
-          <button type="button" className="button ghost large" onClick={cancel}>
-            Cancel
-          </button>
+          <button type="button" className="button primary large" onClick={() => copyAndOpen(code)}>Copy code and open GitHub</button>
+          <button type="button" className="button ghost large" onClick={cancel}>Cancel</button>
         </div>
-        <p className="sign-in-waiting welcome-waiting">
-          <LoaderCircle size={14} className="spin" />
-          Waiting for you to approve it
-        </p>
+        <p className="sign-in-waiting welcome-waiting"><LoaderCircle size={14} className="spin" />Waiting for you to approve it</p>
       </Step>
     );
   }
   return (
     <Step title={yourGitHub} words="Void opens your pull requests, and makes new projects’ repositories, as you.">
       <div className="welcome-links welcome-actions">
-        <button type="button" className="button primary large" disabled={starting} onClick={signIn}>
-          {starting && <LoaderCircle size={14} className="spin" />}
-          Sign in with GitHub
-        </button>
+        <button type="button" className="button primary large" disabled={starting} onClick={signIn}>{starting && <LoaderCircle size={14} className="spin" />}Sign in with GitHub</button>
       </div>
     </Step>
   );

@@ -1,0 +1,133 @@
+import { randomUUID } from "node:crypto";
+import type { ModelOption } from "../../shared/types";
+import { NAMING } from "../agent";
+import { isImage, NO_IMAGE, type ToolResult } from "../agent/loop";
+import type { Prompt } from "../compaction";
+import type { ProviderModel } from "./connections";
+
+/**
+ * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
+ * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
+ * "/overflow" fail as a provider can; its commands answer in words.
+ */
+
+/** What it was sent. */
+type MockCall = { prompt: Prompt; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
+/** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call. */
+type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string };
+
+const failedOnce = new Set<string>();
+const promptText = (m: Prompt[number]) => (typeof m.content === "string" ? m.content : m.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
+const PROVIDER_NAMES: Partial<Record<string, string>> = { anthropic: "Anthropic", openai: "OpenAI" };
+const words = (say: string, delay = 50, gap = 1): Answer => ({ say, delay, gap });
+
+/** Its commands answered in words (a check's view of what the model's sent), and how many ms before they start. */
+const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
+  ["/messages", [50, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [] : [`${m.role}: ${promptText(m).replace(/\s+/g, " ").slice(0, 60)}`])).join("\n\n")]],
+  ["/system", [100, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n")]],
+  ["/no images", [50, ({ prompt }) => mockNoImages(prompt)]],
+  ["/options", [100, ({ providerOptions }) => JSON.stringify(providerOptions ?? {})]],
+  ["/reasoning", [100, ({ reasoning }) => JSON.stringify(reasoning ?? null)]],
+]);
+
+export async function mockModel(option: ModelOption): Promise<ProviderModel> {
+  const [{ simulateReadableStream }, { MockLanguageModelV4 }] = await Promise.all([import("ai"), import("ai/test")]);
+  return new MockLanguageModelV4({
+    provider: option.provider,
+    modelId: option.id,
+    doStream: async (call) => {
+      // Its tokens, as a model would count them: a token about four characters.
+      const input = Math.ceil(JSON.stringify(call.prompt).length / 4);
+      const finish = (reason: "stop" | "tool-calls", output: number) => ({
+        type: "finish" as const,
+        finishReason: { unified: reason, raw: undefined },
+        usage: { inputTokens: { total: input, noCache: input, cacheRead: undefined, cacheWrite: undefined }, outputTokens: { total: output, text: output, reasoning: undefined } },
+      });
+      const answer = answerTo(option, call);
+      if ("tool" in answer) {
+        const chunks = [{ type: "tool-call" as const, toolCallId: `call-${randomUUID().slice(0, 8)}`, toolName: answer.tool, input: answer.input }, finish("tool-calls", 0)];
+        return { stream: simulateReadableStream({ initialDelayInMs: 100, chunkDelayInMs: 10, chunks }) };
+      }
+      const deltas = answer.say.split(/(?<= )/).map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
+      const chunks = [{ type: "text-start" as const, id: "text" }, ...deltas, { type: "text-end" as const, id: "text" }, finish("stop", Math.ceil(answer.say.length / 4))];
+      return { stream: simulateReadableStream({ initialDelayInMs: answer.delay, chunkDelayInMs: answer.gap, chunks }) };
+    },
+  });
+}
+
+/** What it answers: a command's words, a tool's call, the last call's result, or the message quoted. Throws as a provider fails. */
+function answerTo(option: ModelOption, call: MockCall): Answer {
+  const { prompt } = call;
+  const compacted = prompt.some((m) => m.role === "user" && promptText(m).startsWith("<conversation-checkpoint>"));
+  // This turn: the user's message, then each tool call so far and its result.
+  const turn = prompt.slice(prompt.map((m) => m.role).lastIndexOf("user"));
+  const first = turn.at(0);
+  const said = first?.role === "user" ? promptText(first) : "";
+  // Its words, past a spec item's number (as earlier versions numbered them too).
+  const spoken = said.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
+  if (spoken.trim() === "fail") throw new Error("The mock request failed.");
+  if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
+  const asked = spoken.replace(/(?:^|\n)\/fail once\s*$/, "");
+  const answer = commandAnswer(option, { call, said, asked, compacted }) ?? toolAnswer(asked, turn);
+  if (answer) return answer;
+  // As a dropped connection would, after its tool calls; the first time only, so a retry goes on.
+  if (asked !== spoken && !failedOnce.has(said)) {
+    failedOnce.add(said);
+    throw new Error("Cannot connect to API: the mock's connection dropped.");
+  }
+  const last = turn.at(-1);
+  if (last?.role === "tool") {
+    const result = last.content.find((part) => part.type === "tool-result");
+    return words(`Tool result: ${JSON.stringify(result && "output" in result ? result.output : null).slice(0, 4000)}`, 100, 10);
+  }
+  return words(mockReply(option, asked, call.maxOutputTokens), 300, 40);
+}
+
+/** Its answers to compaction's requests, to a request too long ("/overflow"), to naming a task, and to its commands. */
+function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { call: MockCall; said: string; asked: string; compacted: boolean }): Answer | null {
+  if (/You MUST summarize the conversation above|Update the existing checkpoint in the conversation above/.test(said)) return words(mockSummary(call.prompt, said, compacted));
+  if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
+  if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
+  // Naming a task: what its line "AI title: …" says, else its first line.
+  if (call.prompt.some((m) => m.role === "system" && m.content === NAMING)) return words(/^AI title: (.+)$/m.exec(said)?.[1] ?? said.replace(/\n[\s\S]*/, ""));
+  const command = COMMANDS.get(asked.trim());
+  return command ? words(command[1](call), command[0]) : null;
+}
+
+/** The turn's next "/tool" call; or, a reviewer's round, its verdict: it fails work that says "do not ship". */
+function toolAnswer(asked: string, turn: Prompt): Answer | null {
+  const verdict = asked.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" };
+  const calls = (asked.includes("End with finish_review.") ? `/tool finish_review ${JSON.stringify(verdict)}` : asked).trim().split(/\n(?=\/tool\s)/).map((line) => /^\/tool\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
+  const call = calls[0] ? calls[turn.filter((m) => m.role === "tool").length] : null;
+  if (!call) return null;
+  const [, tool = "", input = ""] = call;
+  return { tool, input: input.trim() || "{}" };
+}
+
+/** A summary in compaction.ts's template, of the user's words it was sent, as messages or as text. */
+function mockSummary(prompt: Prompt, said: string, compacted: boolean): string {
+  const asks = prompt.flatMap((m) => {
+    const text = promptText(m);
+    if (m.role !== "user" || text.startsWith("<conversation-checkpoint>")) return [];
+    const before = text.replace(/\n\n(?:You MUST summarize|Update the existing checkpoint)[\s\S]*/, "");
+    if (before !== text) return [...before.matchAll(/^\[User\]: (.*)$/gm)].map((match) => match[1] ?? "");
+    return /^(?:You MUST summarize|Update the existing checkpoint|The previous response did not)/.test(text) ? [] : [text];
+  });
+  const notes = [...(compacted ? ["- Updated from the checkpoint before"] : []), ...(/\n\n(?:You MUST summarize|Update the existing checkpoint)/.test(said) ? ["- Sent as text"] : [])];
+  return ["## Objective", `- ${asks[0]?.slice(0, 60) ?? "(none)"}`, "", "## Important Context", `- Asked: ${asks.map((a) => a.replace(/^\[\w+(?: \d+)?\] /, "").slice(0, 40)).join(" | ")}`, ...notes].join("\n");
+}
+
+/** Refuses a request with images in it, as Bedrock does for a model that takes none; else says how many were left out. */
+function mockNoImages(prompt: Prompt): string {
+  type Part = Exclude<Prompt[number], { role: "system" }>["content"][number] | Extract<ToolResult["output"], { type: "content" }>["value"][number];
+  const parts = prompt.flatMap((m): Part[] => (m.role === "system" ? [] : m.content)).flatMap((p): Part[] => (p.type === "tool-result" && p.output.type === "content" ? p.output.value : [p]));
+  if (parts.some(isImage)) throw new Error("This model doesn't support the image field for user messages. Remove image and try again.");
+  return `No images here: ${parts.filter((p) => p.type === "text" && p.text === NO_IMAGE).length} left out.`;
+}
+
+function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): string {
+  const table = ["| Provider | Model |", "| --- | --- |", `| ${PROVIDER_NAMES[option.provider] ?? option.provider} | \`${option.id}\` |`];
+  const code = ["```ts", 'const reply = "done";', "```", "", "```bash", "echo mock-run-button", "```"];
+  const most = maxOutputTokens ? ["", `At most ${maxOutputTokens} tokens.`] : [];
+  return [`**${option.label}** (mock) got:`, "", asked.replace(/^/gm, "> "), "", "- Streamed over IPC", "- Rendered as *Markdown*", "", ...code, "", ...table, ...most].join("\n");
+}

@@ -1,5 +1,5 @@
 /** A kind of tab beside the chat that opens once: another of it shows that one instead. */
-export type SingleKind = "changes" | "ci" | "terminal";
+type SingleKind = "changes" | "ci" | "terminal";
 
 /** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };

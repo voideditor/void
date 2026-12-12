@@ -1,5 +1,5 @@
 import { safeStorage } from "electron";
-import { readJson, writeJson } from "./store";
+import { jsonFile } from "./store";
 
 /** Turns a key into bytes that are safe to keep on disk, and back. */
 export interface Encryptor {
@@ -34,39 +34,32 @@ interface SavedKey {
  * "<provider>:<field>". Only the main process ever holds them in plain text.
  */
 export class Secrets {
+  private readonly keys;
+
   constructor(
-    private readonly file: string,
+    file: string,
     private readonly encryptor: Encryptor,
-  ) {}
-
-  private async read(): Promise<Map<string, SavedKey>> {
-    return new Map(Object.entries((await readJson<Record<string, SavedKey>>(this.file)) ?? {}));
-  }
-
-  private write(keys: Map<string, SavedKey>): Promise<void> {
-    return writeJson(this.file, Object.fromEntries(keys));
+  ) {
+    this.keys = jsonFile<Record<string, SavedKey>>(() => file, () => ({}));
   }
 
   async hints(): Promise<Record<string, string>> {
-    return Object.fromEntries([...(await this.read())].map(([name, saved]) => [name, saved.hint]));
+    return Object.fromEntries(Object.entries(await this.keys.read()).map(([name, saved]) => [name, saved.hint]));
   }
 
   async save(name: string, value: string): Promise<void> {
     const encrypted = (await this.encryptor.encrypt(value)).toString("base64");
-    await this.write((await this.read()).set(name, { encrypted, hint: value.slice(-4) }));
+    await this.keys.change((keys) => ({ ...keys, [name]: { encrypted, hint: value.slice(-4) } }));
   }
 
-  /** Clears `name`, and any whose name starts with one of `prefixes`. */
+  /** Clears `name`, and any whose name starts with one of `prefixes`; with none of them, the file's left as it is (or not made). */
   async clear(name: string, prefixes: string[] = []): Promise<void> {
-    const keys = await this.read();
-    const gone = [...keys.keys()].filter((key) => key === name || prefixes.some((p) => key.startsWith(p)));
-    if (gone.length === 0) return;
-    for (const key of gone) keys.delete(key);
-    await this.write(keys);
+    const gone = (key: string) => key === name || prefixes.some((p) => key.startsWith(p));
+    if (Object.keys(await this.keys.read()).some(gone)) await this.keys.change((keys) => Object.fromEntries(Object.entries(keys).filter(([key]) => !gone(key))));
   }
 
   async get(name: string): Promise<string | null> {
-    const saved = (await this.read()).get(name);
+    const saved = (await this.keys.read())[name];
     if (!saved) return null;
     const { result, shouldReEncrypt } = await this.encryptor.decrypt(Buffer.from(saved.encrypted, "base64"));
     if (shouldReEncrypt) await this.save(name, result);

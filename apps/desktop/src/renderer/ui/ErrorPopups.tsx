@@ -59,6 +59,12 @@ export function showError(title: string, error: unknown) {
   put({ id: `${title}\n${message}`, title, message, retry: null, onClose: null });
 }
 
+/** What failed, logged, and shown unless it was called off (an abort). */
+export function report(err: unknown) {
+  console.error(err);
+  if (!(err instanceof Error && err.name === "AbortError")) showError("That didn’t work", err);
+}
+
 /**
  * An error that stands (a load that failed): its popup while it does, with Retry if `retry`. Closed, it stays closed till it
  * fails again (a new error), so what's polled stops polling while it fails. `shared`: one popup for the places that show it.
@@ -69,7 +75,9 @@ export function useErrorPopup(error: unknown, title: string, retry?: () => void,
   const message = error === null || error === undefined || error === "" ? null : errorMessage(error);
   const closed = useRef<unknown>(undefined);
   const retrying = useRef(retry);
-  retrying.current = retry;
+  useEffect(() => {
+    retrying.current = retry;
+  });
   const canRetry = !!retry;
   useEffect(() => {
     if (message === null) {

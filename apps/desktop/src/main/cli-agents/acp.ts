@@ -5,8 +5,8 @@ import { z } from "zod";
 import { asText, parseAs } from "../json";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { stdioServer } from "./bridge";
-import { notHandled, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, messageOf, saidBy, type Agent, type AgentModel, type AgentTurn, type Found, type Levels } from "./types";
+import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
+import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -34,7 +34,8 @@ interface AcpSpec {
 const OTHERS = ["CLAUDE", "ANTHROPIC_", "CODEX_"];
 const ASK_MS = 30_000;
 const CANCEL_MS = 3000;
-const EDITS = new Set(["edit", "delete", "move"]);
+/** What the user's asked to allow, by the kind of the agent's own call. */
+const ASKS = new Map([["execute", "Run command"], ["edit", "Edit files"], ["delete", "Edit files"], ["move", "Edit files"]]);
 
 const Capabilities = z.object({
   loadSession: z.boolean().optional(),
@@ -48,22 +49,13 @@ const ConfigOption = z.object({ id: z.string(), category: z.string().optional(),
 type ConfigOption = z.infer<typeof ConfigOption>;
 /** What setting a config option answers: the session's options as they are now, where it says them in a shape we read. */
 const ConfigSet = z.object({ configOptions: z.array(ConfigOption).optional() }).nullish().catch(null);
-const Session = z.object({
-  sessionId: z.string().optional(),
-  configOptions: z.array(ConfigOption).default([]),
-  models: z.object({ availableModels: z.array(z.object({ modelId: z.string(), name: z.string().optional() })).default([]), currentModelId: z.string().optional() }).nullish(),
-});
+const Models = z.object({ availableModels: z.array(z.object({ modelId: z.string(), name: z.string().optional() })).default([]), currentModelId: z.string().optional() });
+const Session = z.object({ sessionId: z.string().optional(), configOptions: z.array(ConfigOption).default([]), models: Models.nullish() });
 type Session = z.infer<typeof Session>;
 const Text = z.object({ type: z.string(), text: z.string().optional() });
 const ToolCall = z.object({
-  toolCallId: z.string(),
-  name: z.string().optional(),
-  title: z.string().optional(),
-  kind: z.string().optional(),
-  status: z.string().optional(),
-  rawInput: z.unknown().optional(),
-  args: z.unknown().optional(),
-  rawOutput: z.unknown().optional(),
+  toolCallId: z.string(), name: z.string().optional(), title: z.string().optional(), kind: z.string().optional(), status: z.string().optional(),
+  rawInput: z.unknown().optional(), args: z.unknown().optional(), rawOutput: z.unknown().optional(),
   content: z.array(z.object({ type: z.string(), content: Text.optional(), path: z.string().optional() })).nullish(),
 });
 type ToolCall = z.infer<typeof ToolCall>;
@@ -150,11 +142,7 @@ function userError(spec: AcpSpec, cause: unknown): Error {
   return new Error(saidBy(spec.name, message));
 }
 
-interface Described {
-  name: string;
-  server: string | null;
-  input: Fields;
-}
+type Described = Call & { input: Fields };
 
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 /** Antigravity names the tool; others' titles do ("Run mcp_void_run_tests"). */
@@ -182,8 +170,7 @@ function outputOf(call: ToolCall): string {
 
 function askFor(call: ToolCall, described: Described): { tool: string; summary: string } {
   if (described.server) return { tool: "Use tool", summary: `${described.server}: ${described.name}` };
-  const tool = call.kind === "execute" ? "Run command" : EDITS.has(call.kind ?? "") ? "Edit files" : described.name;
-  return { tool, summary: str(described.input.CommandLine) || (call.title ?? described.name) };
+  return { tool: ASKS.get(call.kind ?? "") ?? described.name, summary: str(described.input.CommandLine) || (call.title ?? described.name) };
 }
 
 const failed = (call: ToolCall) => {
@@ -196,8 +183,7 @@ class AcpTurn {
   private sessionId: string | null = null;
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
-  private readonly started = new Map<string, Described>();
-  private readonly ended = new Set<string>();
+  private readonly calls: Calls<Described>;
   private readonly acp: RpcProcess;
 
   constructor(
@@ -205,6 +191,7 @@ class AcpTurn {
     found: Found,
     private readonly turn: AgentTurn,
   ) {
+    this.calls = new Calls(turn.emit);
     this.acp = server(spec, { found, cwd: turn.cwd, env: turn.env });
     this.acp.onNotification = (said) => this.updated(said);
     this.acp.onRequest = (said) => this.permission(said);
@@ -213,21 +200,19 @@ class AcpTurn {
   async run(): Promise<void> {
     const { acp, turn } = this;
     // Cancelled, the agent ends the turn; if it doesn't soon, or it hasn't started, it's stopped.
-    const onAbort = () => {
+    const cancel = () => {
       if (this.sessionId && this.live) acp.notify({ method: "session/cancel", params: { sessionId: this.sessionId } });
-      setTimeout(() => void acp.stop(), this.live ? CANCEL_MS : 0).unref();
+      return this.live;
     };
-    turn.signal.addEventListener("abort", onAbort, { once: true });
-    try {
-      await this.converse();
-      this.endAll(turn.signal.aborted ? "Stopped." : "Done.");
-    } catch (error) {
-      this.endAll(turn.signal.aborted ? "Stopped." : "Failed.");
-      if (!turn.signal.aborted) throw userError(this.spec, error);
-    } finally {
-      turn.signal.removeEventListener("abort", onAbort);
-      await acp.stop();
-    }
+    await onServer(acp, turn.signal, { cancel, graceMs: CANCEL_MS }, async () => {
+      try {
+        await this.converse();
+        this.calls.endAll(turn.signal.aborted ? "Stopped." : "Done.");
+      } catch (error) {
+        this.calls.endAll(turn.signal.aborted ? "Stopped." : "Failed.");
+        if (!turn.signal.aborted) throw userError(this.spec, error);
+      }
+    });
   }
 
   /** Opens the session, picks the model, and sends the prompt: its answer ends the turn. */
@@ -252,29 +237,12 @@ class AcpTurn {
     const update = note.data.update;
     if (update.sessionUpdate === "agent_message_chunk") return this.turn.emit({ type: "text", delta: update.content.text ?? "" });
     this.start(update);
-    this.end(update);
+    if (update.status === "completed" || update.status === "failed") this.calls.end(update.toolCallId, { output: outputOf(update), error: failed(update) });
   }
 
   /** Reports a call's start, once; gives what it is. */
   private start(call: ToolCall): Described {
-    const known = this.started.get(call.toolCallId);
-    if (known) return known;
-    const described = describe(call, this.turn.mcp?.name ?? null);
-    this.started.set(call.toolCallId, described);
-    this.turn.emit({ type: "tool-start", id: call.toolCallId, ...described });
-    return described;
-  }
-
-  private end(call: ToolCall): void {
-    if (this.ended.has(call.toolCallId) || (call.status !== "completed" && call.status !== "failed")) return;
-    this.ended.add(call.toolCallId);
-    this.turn.emit({ type: "tool-end", id: call.toolCallId, output: outputOf(call), error: failed(call) });
-  }
-
-  /** Ends the calls still under way as the turn ends. */
-  private endAll(output: string): void {
-    for (const id of this.started.keys()) if (!this.ended.has(id)) this.turn.emit({ type: "tool-end", id, output, error: output !== "Done." });
-    this.started.clear();
+    return this.calls.start(call.toolCallId, describe(call, this.turn.mcp?.name ?? null));
   }
 
   private async permission(said: Said): Promise<Json> {

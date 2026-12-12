@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
 import type { ReactElement } from "react";
-import { Tip } from "../Tip";
 
 /**
  * A list's search (docs/design.md, Field): its field (`.command-input`, a cmdk list's or a plain one), and inside it at its
@@ -11,11 +10,9 @@ export function SearchField({ children, close }: { children: ReactElement; close
     <div className="command-search">
       {children}
       {close && (
-        <Tip label={close.label}>
-          <button type="button" className="icon-button small" aria-label={close.label} onClick={close.onClick}>
-            <X size={12} />
-          </button>
-        </Tip>
+        <button type="button" className="icon-button small" aria-label={close.label} onClick={close.onClick}>
+          <X size={12} />
+        </button>
       )}
     </div>
   );

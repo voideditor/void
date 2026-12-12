@@ -4,10 +4,8 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import type { AgentThread, Message } from "../shared/types";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { chatFile } from "./chatFile";
-import { FileLinks } from "./fileLinks";
 import { agentThreadQuery } from "./queries";
-import { RightClickMenus } from "./RightClickMenu";
-import { MessageList, PinnedPlan, pinnedTodo, useChatScroll } from "./ThreadView";
+import { ChatPane, MessageList, PinnedPlan, pinnedTodo, useChatScroll } from "./ThreadView";
 
 // Messages a read didn't change stay the same objects (TanStack Query keeps equal data), and so do their UI messages: only
 // new ones are drawn.
@@ -38,30 +36,20 @@ export function AgentThreadView({ thread, onRun, onOpenFile, onContinue, suggest
   }, [data, thread.updatedAt, refetch]);
   // Not the agent's summaries of earlier records: they're for going on with the chat.
   const messages = useMemo(() => (data?.messages ?? []).filter((m) => !m.summary).map(toUIMessage), [data]);
-  const { scrollRef, contentRef } = useChatScroll(data !== undefined);
+  const scroll = useChatScroll(data !== undefined);
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const continues = thread.agent === "claude";
   return (
     <div className="thread" data-title={thread.title}>
-      <div className="messages" ref={scrollRef}>
-        <RightClickMenus>
-          <div className="messages-inner" ref={contentRef}>
-            <FileLinks worktree={thread.worktreePath} onOpen={onOpenFile}>
-              <MessageList messages={messages} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
-            </FileLinks>
-          </div>
-        </RightClickMenus>
-      </div>
+      <ChatPane scroll={scroll} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
+        <MessageList messages={messages} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
+      </ChatPane>
       <PinnedPlan part={pinned} />
       {(continues || suggestion) && (
         <div className="thread-composer agent-continue">
           <div className="agent-continue-box">
             {suggestion && <div className="composer-suggestion">{suggestion}</div>}
-            {continues && (
-              <button type="button" className="button large" disabled={!data} onClick={() => data && onContinue(chatFile(thread, data.messages))}>
-                Continue in Void
-              </button>
-            )}
+            {continues && <button type="button" className="button large" disabled={!data} onClick={() => data && onContinue(chatFile(thread, data.messages))}>Continue in Void</button>}
           </div>
         </div>
       )}

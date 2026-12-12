@@ -473,13 +473,13 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await until(() => viewed() > viewedBefore);
   check(viewed() > viewedBefore, "the pull request is fetched again, to show the review", { viewedBefore, viewed: viewed() });
 
-  // ---- Merge PR asks the worktree's agent, an item of the shown chat's spec, which shows (a conversation, it's a spec from then on)
+  // ---- Merge PR asks the worktree's agent in the shown chat, a message of its own (a conversation stays one: chat mode has no spec)
   await suggestion.click();
-  await page.locator(".messages:not([hidden]) .spec-item", { hasText: "Merge PR #7" }).waitFor({ timeout: 5000 });
+  await page.locator(".messages:not([hidden]) .message", { hasText: "Merge PR #7" }).waitFor({ timeout: 5000 });
   const sent = threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "user").at(-1);
   // A chat's message is saved numbered: "[text 3] " before it.
   const said = (message) => message?.text.replace(/^\[text \d+\] /, "");
-  check(sent?.role === "user" && said(sent) === "Merge PR #7" && threads().find((t) => t.id === chat.id)?.mode === "spec", "Merge PR sends the agent an item of the shown chat's spec, which shows", sent);
+  check(sent?.role === "user" && said(sent) === "Merge PR #7" && (threads().find((t) => t.id === chat.id)?.mode ?? "legacy") === "legacy", "Merge PR sends the agent a message in the shown chat, which shows; the chat stays a conversation", sent);
   check(attached(sent, "merge-pr.md") === "Merge the pull request with gh.\n", "with the Merge PR skill as a file", sent?.parts);
   const replied = await until(() => threads().find((t) => t.id === chat.id)?.messages.at(-1)?.text?.includes("(mock) got:"), 10000);
   check(!!replied, "and its reply comes");

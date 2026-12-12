@@ -116,8 +116,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
   await page.locator(".new-chat textarea").fill("make a video");
   await page.locator(".new-chat textarea").press("Enter");
-  await page.waitForSelector(".messages:not([hidden]) .spec-item", { timeout: 20000 });
-  check(same(await header(), ["Swarm manager*"]) && chatMode() === "spec" && appMode() === undefined, "the chat's a spec, with Swarm manager (no Tests tab)", {
+  await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
+  check(same(await header(), ["Swarm manager*"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, the default), what it was asked its first message, with Swarm manager (no Tests tab)", {
     header: await header(),
     chat: chatMode(),
     app: appMode(),
@@ -129,17 +129,20 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     const [spec] = [...document.querySelectorAll(".main-header .main-tab-item")].map(box);
     const add = box(document.querySelector('.main-header button[aria-label="New agent"]'));
     return {
-      // Its project's name, a chevron, its title; no Back anywhere.
+      // Its project's name, a chevron, its title, its facts; Back first in the bar under it.
       title: [...titleBar.children].map((el) => (el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
       backs: document.querySelectorAll(".bar-back").length,
-      specFromLeft: Math.round(spec.left - header.left),
+      backFirst: document.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") ?? false,
+      specAfterBack: Math.round(spec.left - box(document.querySelector(".main-header .bar-back")).right),
+      backIn: Math.round(box(document.querySelector(".main-header .bar-back")).left - header.left),
+      tabsApart: getComputedStyle(document.querySelector(".main-tab-list")).columnGap,
       addAfterSpec: Math.round(add.left - spec.right),
       spaceAfter: Math.round(header.right - add.right),
     };
   });
   check(
-    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title"]) && placed.backs === 0 && placed.specFromLeft < 12 && placed.addAfterSpec === 0 && placed.spaceAfter > 200,
-    "the title bar: its project's name, ›, its title (no Back); under it, Swarm manager at the header's left, + beside it, the very last",
+    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 1 && placed.backFirst && placed.backIn === 2 && placed.specAfterBack === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
+    "the title bar: its project's name, ›, its title, its facts; under it, Back first (2 in), then Swarm manager, then +, the very last, each 2 apart",
     placed,
   );
 
@@ -151,22 +154,22 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
   await page.locator(".main-tab", { hasText: "Swarm manager" }).click({ button: "right" });
   await page.waitForTimeout(200);
-  check(same(await menuItems(), ["Chat mode"]), "right-clicking Swarm manager: Chat mode", await menuItems());
-  await page.locator(".menu .menu-item", { hasText: "Chat mode" }).click();
-  await until(async () => (await view()) === "chat" && chatMode() === "legacy");
-  check(
-    same(await header(), ["Swarm manager*"]) && (await view()) === "chat" && chatMode() === "legacy" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
-    "Chat mode makes the chat a conversation, its one tab still Swarm manager, showing it so, with no ×; not new chats'",
-    { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
-  );
-  await page.locator('.main-tab[data-view="chat"]').click({ button: "right" });
-  await page.waitForTimeout(200);
-  check(same(await menuItems(), ["Spec mode"]), "right-clicking it then: Spec mode", await menuItems());
+  check(same(await menuItems(), ["Spec mode"]), "right-clicking Swarm manager: Spec mode", await menuItems());
   await page.locator(".menu .menu-item", { hasText: "Spec mode" }).click();
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
-    same(await header(), ["Swarm manager*"]) && (await view()) === "spec" && chatMode() === "spec" && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 0,
-    "Spec mode makes it a spec again, shown so, with no ×",
+    same(await header(), ["Swarm manager*"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 0,
+    "Spec mode makes the chat a spec, its one tab still Swarm manager, showing it so, with no ×; not new chats' (they start in chat mode)",
+    { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
+  );
+  await page.locator('.main-tab[data-view="spec"]').click({ button: "right" });
+  await page.waitForTimeout(200);
+  check(same(await menuItems(), ["Chat mode"]), "right-clicking it then: Chat mode", await menuItems());
+  await page.locator(".menu .menu-item", { hasText: "Chat mode" }).click();
+  await until(async () => (await view()) === "chat" && chatMode() === "legacy");
+  check(
+    same(await header(), ["Swarm manager*"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
+    "Chat mode makes it a conversation again, its messages shown",
     { header: await header(), view: await view(), chat: chatMode() },
   );
 
@@ -207,6 +210,36 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   check(same(now, [was.at(-1), ...was.slice(0, -1)]) && now[0] === "Terminal*", "the column's last tab, dragged first, goes first, still shown", { was, now });
   await drag(side.first(), side.last());
   check(same(await sideTabs(), was), "and back", { was, now: await sideTabs() });
+
+  // ---- more tabs than fit: they scroll sideways in their bar (a scrollbar there), the page doesn't
+  const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
+  const topBefore = await tabTop();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 860));
+  for (let i = 0; i < 8; i++) await page.locator('.main-header button[aria-label="New agent"]').click();
+  await until(async () => (await page.locator(".main-header .main-tab-item").count()) >= 9, 5000);
+  const overflow = await page.evaluate(() => {
+    const list = document.querySelector(".main-tab-list");
+    const page = document.scrollingElement;
+    return { tabs: list.scrollWidth > list.clientWidth, scrolls: getComputedStyle(list).overflowX, pageWide: page.scrollWidth > page.clientWidth, mainScrolled: document.querySelector(".main")?.scrollLeft ?? 0 };
+  });
+  const topAfter = await tabTop();
+  // Their scrollbar, VS Code's: the list's own hidden; a thumb floating over the bar's bottom edge, there as they're pointed
+  // at, fading once they aren't.
+  const list = page.locator(".main-header .main-tab-list");
+  await list.hover();
+  const thumbShown = await until(async () => (await page.locator(".main-header .tab-thumb[data-shown]").count()) === 1, 2000);
+  const thumbLook = await page.evaluate(() => {
+    const thumb = document.querySelector(".main-header .tab-thumb");
+    const bar = document.querySelector(".main-header").getBoundingClientRect();
+    return thumb && { native: getComputedStyle(document.querySelector(".main-tab-list")).scrollbarWidth, height: thumb.getBoundingClientRect().height, atBottom: Math.round(bar.bottom - thumb.getBoundingClientRect().bottom) };
+  });
+  await page.mouse.move(360, 600);
+  const faded = await until(() => page.locator(".main-header .tab-thumb").evaluate((el) => !el.hasAttribute("data-shown") && getComputedStyle(el).opacity === "0"), 4000);
+  check(
+    overflow.tabs && overflow.scrolls === "auto" && !overflow.pageWide && overflow.mainScrolled === 0 && topAfter === topBefore && !!thumbShown && thumbLook?.native === "none" && thumbLook.height === 3 && thumbLook.atBottom === 0 && !!faded,
+    "more tabs than fit: they scroll in their own bar, the page doesn't; their scrollbar a thin thumb over the bar's bottom edge (moving none), there while they're pointed at, fading after",
+    { ...overflow, topBefore, topAfter, thumbShown, thumbLook, faded },
+  );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

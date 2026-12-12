@@ -1,11 +1,3 @@
-.pr,
-.pr-tabs {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
 .pr-loading {
   margin: var(--inset);
   color: var(--muted);
@@ -18,10 +10,6 @@
 }
 
 .pr-title {
-  margin: 0;
-  font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-xl);
   overflow-wrap: anywhere;
   cursor: auto;
   user-select: text;
@@ -72,9 +60,6 @@
 
 .pr-branches {
   max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .pr-branches b,
@@ -141,9 +126,6 @@
 
 .pr-comment-head b {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .pr-verdict,
@@ -255,24 +237,8 @@
 
 .pr-comment-editor textarea,
 .pr-choose-input {
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  outline: 0;
-  background: var(--input);
-  color: var(--text);
-  font: inherit;
-  cursor: auto;
   user-select: text;
-}
-
-.pr-comment-editor textarea:focus,
-.pr-choose-input:focus {
-  border-color: var(--accent);
-}
-
-.pr-comment-editor textarea::placeholder,
-.pr-choose-input::placeholder {
-  color: var(--faint);
 }
 
 /* As tall as its text: three lines at least, 240px at most, then it scrolls, its scrollbar's room kept as the chat's input box keeps it. */
@@ -341,31 +307,9 @@
   list-style: none;
 }
 
-.pr-list-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: var(--control-md);
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-}
-
-.pr-list-item:hover {
-  background: var(--hover);
-}
-
 .pr-list-title {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .pr-list-number {

@@ -1,5 +1,4 @@
 import { arrayMove } from "@dnd-kit/sortable";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { FileDiff, Files, GitPullRequest, Globe, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
@@ -13,44 +12,27 @@ import { CiView, ciQuery } from "./CiView";
 import { commitsQuery, diffQuery, DiffView } from "./DiffView";
 import { FilesView, filesQuery } from "./FilesView";
 import { PullRequestView } from "./PullRequestView";
-import { openWhenRead, useBrowserState } from "./queries";
+import { openWhenRead, queryClient, useBrowserState } from "./queries";
+import type { SideActions } from "./shellActions";
 import { chooseSide, choosePullRequest, closeFile, openFile, openSide, showFile, type Panes, type SideTab } from "./sideTabs";
 import { SortableTabs, useSortableTab } from "./sortableTabs";
 import { TerminalView } from "./TerminalView";
-import { Tip } from "./Tip";
+import { useTabScrollbar } from "./tabScrollbar";
 
 type Kind = Exclude<SideTab["kind"], "new">;
 
 /** Each kind of tab's name and icon, its name in usage data, and what it reads before it's drawn, so it's drawn whole. */
-const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (client: QueryClient, cwd: string) => Promise<unknown> }> = {
-  changes: {
-    label: "Changes",
-    icon: FileDiff,
-    pane: "changes",
-    read: (client, cwd) => Promise.all([client.ensureQueryData(diffQuery(cwd, "all")), client.ensureQueryData(commitsQuery(cwd))]),
-  },
-  files: { label: "Files", icon: Files, pane: "files", read: (client, cwd) => client.ensureQueryData(filesQuery(cwd)) },
+const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string) => Promise<unknown> }> = {
+  changes: { label: "Changes", icon: FileDiff, pane: "changes", read: (cwd) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]) },
+  files: { label: "Files", icon: Files, pane: "files", read: (cwd) => queryClient.ensureQueryData(filesQuery(cwd)) },
   browser: { label: "Browser", icon: Globe, pane: "browser" },
   pr: { label: "PR", icon: GitPullRequest, pane: "pull_request" },
-  ci: { label: "CI", icon: Workflow, pane: "ci", read: (client, cwd) => client.ensureQueryData(ciQuery(cwd)) },
+  ci: { label: "CI", icon: Workflow, pane: "ci", read: (cwd) => queryClient.ensureQueryData(ciQuery(cwd)) },
   terminal: { label: "Terminal", icon: SquareTerminal, pane: "terminal" },
 };
 
 /** What a new tab can become, in pairs a little apart. */
-const NEW_TAB_GROUPS: Kind[][] = [
-  ["changes", "files"],
-  ["terminal", "browser"],
-  ["pr", "ci"],
-];
-
-interface SideActions {
-  show: (key: string) => void;
-  update: (change: (panes: Panes) => Panes) => void;
-  /** Closes the tab, and a browser tab's page with it. */
-  close: (key: string) => void;
-  /** The new tab `key` becomes a browser tab with a page of its own. */
-  openBrowser: (key: string) => void;
-}
+const NEW_TAB_GROUPS: Kind[][] = [["changes", "files"], ["terminal", "browser"], ["pr", "ci"]];
 
 interface SidePanelProps {
   panes: Panes;
@@ -76,8 +58,7 @@ export function SidePanel({ panes, toggles, ...props }: SidePanelProps) {
 }
 
 function SideBody({ tab, cwd, projectId, browserVisible, actions }: Omit<SidePanelProps, "panes" | "toggles"> & { tab: SideTab }): ReactNode {
-  const client = useQueryClient();
-  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(client, file, () => actions.update(change));
+  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => actions.update(change));
   switch (tab.kind) {
     case "changes":
       return (
@@ -127,29 +108,22 @@ function SideTabs({ panes, actions, toggles }: { panes: Panes; actions: SideActi
     list.current?.querySelector(".side-tab.selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [panes.shown]);
   const index = (side: SideTab[], key: string) => side.findIndex((t) => t.key === key);
+  const scrollbar = useTabScrollbar(list);
   return (
     <Tabs.Root className="bar side-tabs" value={panes.shown ?? ""} activationMode="manual" onValueChange={actions.show}>
-      <Tabs.List
-        ref={list}
-        className="side-tab-list"
-        aria-label="Side panel tabs"
-        onWheel={(e) => {
-          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
-        }}
-      >
+      <Tabs.List ref={list} className="side-tab-list" aria-label="Side panel tabs" {...scrollbar.events}>
         <SortableTabs ids={panes.side.map((tab) => tab.key)} onMove={(from, to) => actions.update((p) => ({ ...p, side: arrayMove(p.side, index(p.side, from), index(p.side, to)) }))}>
           {panes.side.map((tab) => (
             <SideTabItem key={tab.key} tab={tab} selected={tab.key === panes.shown} onClose={() => actions.close(tab.key)} />
           ))}
         </SortableTabs>
       </Tabs.List>
-      <Tip label="New tab">
-        <button type="button" className="icon-button tab-add" aria-label="New tab" onClick={() => actions.update((p) => openSide(p, "new"))}>
-          <span className="tab-add-look">
-            <Plus size={12} />
-          </span>
-        </button>
-      </Tip>
+      {scrollbar.bar}
+      <button type="button" className="icon-button tab-add" aria-label="New tab" onClick={() => actions.update((p) => openSide(p, "new"))}>
+        <span className="tab-add-look">
+          <Plus size={12} />
+        </span>
+      </button>
       {toggles}
     </Tabs.Root>
   );
@@ -166,9 +140,7 @@ function SideTabItem({ tab, selected, onClose }: { tab: SideTab; selected: boole
       className={clsx("side-tab", selected && "selected", dragging && "dragging")}
       data-side-tab={tab.kind}
       {...listeners}
-      onAuxClick={(e) => {
-        if (e.button === 1) onClose();
-      }}
+      onAuxClick={(e) => e.button === 1 && onClose()}
     >
       <Tabs.Trigger value={tab.key} className="side-tab-main">
         {Icon && <Icon size={13} />}
@@ -186,8 +158,7 @@ function SideTabItem({ tab, selected, onClose }: { tab: SideTab; selected: boole
  * already goes to its tab. What one shows is read as the pointer (or the focus) comes to it.
  */
 function NewTab({ tabKey, cwd, actions }: { tabKey: string; cwd: string | null; actions: SideActions }) {
-  const client = useQueryClient();
-  const read = (kind: Kind) => (cwd === null ? undefined : KINDS[kind].read?.(client, cwd));
+  const read = (kind: Kind) => (cwd === null ? undefined : KINDS[kind].read?.(cwd));
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey);

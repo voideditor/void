@@ -7,9 +7,9 @@ import { showError } from "./ErrorPopups";
 /**
  * A value to copy (a team's invite link), as shadcn's input group with a copy button has it: in a field, cut short at its
  * end, Copy inside it at its right. A click on the field or on Copy copies it: its words picked out, Copy a check and
- * "Copied" for 1.5s. `glow`: what its page was opened to show, it glows as it shows (Glow).
+ * "Copied" for 1.5s.
  */
-export function CopyField({ value, label, glow = false }: { value: string | undefined; label: string; glow?: boolean }) {
+export function CopyField({ value, label }: { value: string | undefined; label: string }) {
   const [copied, setCopied] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -27,7 +27,7 @@ export function CopyField({ value, label, glow = false }: { value: string | unde
   };
   return (
     <div className="copy-field">
-      <input ref={field} className={clsx("input", glow && "glow")} readOnly value={value ?? ""} aria-label={label} onClick={copy} />
+      <input ref={field} className="input" readOnly value={value ?? ""} aria-label={label} onClick={copy} />
       <Tip label={copied ? "Copied" : "Copy"}>
         <button type="button" className={clsx("icon-button small", copied && "done")} aria-label={copied ? "Copied" : `Copy ${label.toLowerCase()}`} disabled={!value} onClick={copy}>
           {copied ? (

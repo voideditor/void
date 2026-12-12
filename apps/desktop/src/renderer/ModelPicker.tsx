@@ -1,13 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Command } from "cmdk";
-import { Check, ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
-import { aiSettingsKey, useAiSettings, useSetEffort, useSetFast } from "./queries";
+import { aiSettingsKey, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
@@ -33,21 +33,14 @@ const MENU_INSET = 5;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
-interface ModelPickerProps {
-  /** A chat's own model; the default model when unset. */
-  value?: string | undefined;
-  onChange: (model: string) => void;
-  onOpenSettings: () => void;
-}
-
 /**
- * The model replies come from, in a composer, by provider (searched, with many), its providers' icons in a column at
- * the menu's left (All providers first), one clicked its models alone, the picked model's provider's as it opens (typed
- * in its search, every one's); a name cut short, said whole in a tooltip; under them, what that model can be told,
- * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a
- * way to Settings instead.
+ * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
+ * the one picked by its background; its providers' icons in a column at the menu's left (All providers first), one clicked
+ * its models alone, the picked model's provider's as it opens (typed in its search, every one's); a name cut short, said
+ * whole in a tooltip; under them, what that model can be told, disabled where it can't: how hard it thinks (Effort, a menu
+ * of its levels) and its fast mode. With no provider yet, a way to Settings instead.
  */
-export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
+export function ModelPicker({ value, onChange, onOpenSettings }: { value?: string | undefined; onChange: (model: string) => void; onOpenSettings: () => void }) {
   const settings = useAiSettings();
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -176,9 +169,8 @@ function SearchedModels({ groups, picked, search, onPick, onSearch }: { groups: 
             {i > 0 && <Command.Separator className="menu-separator" />}
             <Command.Group heading={provider.name}>
               {models.map((m) => (
-                <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" onSelect={() => onPick(m.id)}>
+                <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" data-checked={m.id === picked || undefined} onSelect={() => onPick(m.id)}>
                   <ModelName label={m.label} />
-                  {m.id === picked && <Check size={12} className="menu-check" />}
                 </Command.Item>
               ))}
             </Command.Group>
@@ -199,9 +191,6 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
           {models.map((m) => (
             <DropdownMenu.RadioItem key={m.id} value={m.id} className="menu-item" onSelect={stayOpen}>
               <ModelName label={m.label} />
-              <DropdownMenu.ItemIndicator className="menu-check">
-                <Check size={12} />
-              </DropdownMenu.ItemIndicator>
             </DropdownMenu.RadioItem>
           ))}
         </DropdownMenu.Group>
@@ -212,10 +201,10 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
 
 /**
  * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
- * level with Effort), the one picked checked; disabled where it has none. With none picked and no default known (an agent's own), it says Default, and none's checked.
+ * level with Effort), the one picked by its background; disabled where it has none. With none picked and no default known
+ * (an agent's own), it says Default, and none's picked.
  */
 function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: Effort | undefined; disabled: boolean }) {
-  const setEffort = useSetEffort();
   const bounds = usePopupBounds();
   const pick = (next: string) => {
     const level = model.efforts.find((e) => e === next);
@@ -234,9 +223,6 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
             {model.efforts.map((level) => (
               <DropdownMenu.RadioItem key={level} value={level} className="menu-item" onSelect={stayOpen}>
                 <span className="label">{EFFORT_NAMES[level]}</span>
-                <DropdownMenu.ItemIndicator className="menu-check">
-                  <Check size={12} />
-                </DropdownMenu.ItemIndicator>
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
@@ -246,9 +232,8 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
   );
 }
 
-/** The model's fast mode, on or off: a lightning bolt where a check would be, filled while it's on; the menu stays open. Disabled where it has none. */
+/** The model's fast mode, on or off: a lightning bolt, filled while it's on; the menu stays open. Disabled where it has none. */
 function FastToggle({ model, on, disabled }: { model: ModelOption; on: boolean; disabled: boolean }) {
-  const setFast = useSetFast();
   return (
     <DropdownMenu.CheckboxItem className="menu-item" checked={on} disabled={disabled} onCheckedChange={(next) => setFast(model.id, next)} onSelect={stayOpen}>
       <span className="label">Fast</span>

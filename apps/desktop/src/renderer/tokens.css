@@ -36,6 +36,10 @@
   --pr-closed: #cf222e;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
+  /* A board's statuses, in Linear's colors (the same dark or light): In Progress, In Review, Done. */
+  --in-progress: #f2c94c;
+  --in-review: #4cb782;
+  --done: #5e6ad2;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
@@ -95,7 +99,7 @@
   /* Heights: the bars over the chat and the panes (and their 1px line under), tabs inside a pane, and controls. */
   --bar: 32px;
   /* The bar with a page's title, over its tabs: taller than the others (its words level with the window's buttons), its title bigger. */
-  --title-bar: 44px;
+  --title-bar: 40px;
   --tab-bar: 28px;
   --control-sm: 24px;
   --control-md: 28px;
@@ -137,7 +141,6 @@
     --added: #3fb950;
     --removed: #f85149;
     --tooltip: #3a3835;
-    --on-tooltip: #f4f2ee;
     --scrollbar: rgb(255 255 255 / 0.16);
     --scrollbar-hover: rgb(255 255 255 / 0.3);
     --pr-open: #3fb950;
@@ -199,8 +202,7 @@
   }
 }
 
-:is(.code-editor, .changes) .tok-keyword,
-:is(.code-editor, .changes) .tok-operator.tok-keyword {
+:is(.code-editor, .changes) .tok-keyword {
   color: var(--tok-keyword);
 }
 

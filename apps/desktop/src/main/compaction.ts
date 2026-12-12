@@ -140,7 +140,8 @@ function outputLine(output: ToolResultPart["output"], level: Level): string {
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- JSON.stringify returns undefined for undefined, whatever its type says
   let text = typeof value === "string" ? value : (JSON.stringify(value) ?? "");
   if (output.type === "content") text = output.value.map((item) => (item.type === "text" ? item.text : `[Attached ${("mediaType" in item && item.mediaType) || "file"}]`)).join("\n");
-  const shown = level >= 1 ? clip(text) : error || text.length <= TOOL_OUTPUT_MAX_CHARS ? text : `${text.slice(0, TOOL_OUTPUT_MAX_CHARS)}\n[truncated]`;
+  let shown = level >= 1 ? clip(text) : text;
+  if (level === 0 && !error && text.length > TOOL_OUTPUT_MAX_CHARS) shown = `${text.slice(0, TOOL_OUTPUT_MAX_CHARS)}\n[truncated]`;
   return `[${error ? "Tool error" : "Tool result"}]: ${shown}`;
 }
 
@@ -179,7 +180,8 @@ function recentText(messages: ModelMessage[], previousKept: boolean): string {
     start--;
   }
   const latestUser = texts.map((t) => t.user).lastIndexOf(true);
-  if (start === 0) start = latestUser > 0 ? latestUser : previousKept ? 0 : texts.length;
+  if (start === 0 && latestUser > 0) start = latestUser;
+  else if (start === 0 && !previousKept) start = texts.length;
   return texts.slice(start).map((t) => t.text).join("\n\n");
 }
 

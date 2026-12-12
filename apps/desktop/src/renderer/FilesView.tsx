@@ -2,7 +2,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronRight, Folder, FolderOpen, X } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Tree, type NodeApi, type NodeRendererProps } from "react-arborist";
 import { lazyWithPreload } from "react-lazy-with-preload";
@@ -27,13 +27,7 @@ import { EmptyState } from "./ui/EmptyState";
 // CodeMirror loads once the Files tab first shows, so the first file opened draws at once; its languages, as files need them.
 const CodeEditor = lazyWithPreload(() => import("./CodeEditor").then((m) => ({ default: m.CodeEditor })));
 
-const Editor = (props: ComponentProps<typeof CodeEditor>) => (
-  <div className="file-editor">
-    <Suspense fallback={null}>
-      <CodeEditor {...props} />
-    </Suspense>
-  </div>
-);
+const Editor = (props: ComponentProps<typeof CodeEditor>) => <div className="file-editor"><Suspense fallback={null}><CodeEditor {...props} /></Suspense></div>;
 
 /** A folder (with children) or a file in the explorer; `id` is its path in the worktree, `path` its absolute one. */
 interface Entry {
@@ -78,6 +72,16 @@ interface FilesViewProps {
   onClose: (file: string) => void;
 }
 
+/** A save that failed: the file, and why. */
+type Failed = { file: string; message: string };
+
+/** The file in front: none; an attachment, read-only; or one of the worktree's, to edit. */
+function front(tab: FilesTab, failed: Failed | null): ReactNode {
+  if (!tab.active) return <EmptyState>No file open</EmptyState>;
+  if (isAttachment(tab.active)) return <AttachmentView key={tab.active} file={attachmentOf(tab.active)} />;
+  return <OpenFile key={tab.active} file={tab.active} line={tab.line} at={tab.at} error={failed?.file === tab.active ? failed.message : null} />;
+}
+
 /** The Files tab: the worktree's files, beside those open (and attachments opened there), each a tab over its editor. */
 export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps) {
   useEffect(() => void CodeEditor.preload(), []);
@@ -97,22 +101,10 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
   const open = (
     <>
       <FileTabs tab={tab} name={inWorktree} onShow={onShow} onClose={onClose} />
-      {!tab.active ? (
-        <EmptyState>No file open</EmptyState>
-      ) : isAttachment(tab.active) ? (
-        <AttachmentView key={tab.active} file={attachmentOf(tab.active)} />
-      ) : (
-        <OpenFile key={tab.active} file={tab.active} line={tab.line} at={tab.at} error={failed?.file === tab.active ? failed.message : null} />
-      )}
+      {front(tab, failed)}
     </>
   );
-  if (cwd === null) {
-    return (
-      <div className="files file-editor-pane" onKeyDown={onKeyDown}>
-        {open}
-      </div>
-    );
-  }
+  if (cwd === null) return <div className="files file-editor-pane" onKeyDown={onKeyDown}>{open}</div>;
   return (
     <div className="files" onKeyDown={onKeyDown}>
       <Group orientation="horizontal" className="files-split">
@@ -120,9 +112,7 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
           <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`)} />
         </Panel>
         <Separator className="split-handle" />
-        <Panel id="file-editor" minSize="160px" className="file-editor-pane">
-          {open}
-        </Panel>
+        <Panel id="file-editor" minSize="160px" className="file-editor-pane">{open}</Panel>
       </Group>
     </div>
   );
@@ -131,7 +121,7 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
 /** Saving a file's unsaved edits; the last that failed, by file, to say why. Saved, the worktree's changes show at once. */
 function useSave(cwd: string | null) {
   const client = useQueryClient();
-  const [failed, setFailed] = useState<{ file: string; message: string } | null>(null);
+  const [failed, setFailed] = useState<Failed | null>(null);
   const save = (file: string) => {
     const text = draftOf(file);
     if (text === null || isAttachment(file)) return;
@@ -155,13 +145,7 @@ function AttachmentView({ file }: { file: FileUIPart | null }) {
   const image = !!file?.mediaType.startsWith("image/");
   const text = useMemo(() => (file && !image ? attachmentText(file) : null), [file, image]);
   if (!file) return null;
-  if (image) {
-    return (
-      <div className="file-image">
-        <img src={file.url} alt={file.filename ?? ""} />
-      </div>
-    );
-  }
+  if (image) return <div className="file-image"><img src={file.url} alt={file.filename ?? ""} /></div>;
   return text === null ? <EmptyState>Binary file</EmptyState> : <Editor file={file.filename ?? "attachment.txt"} text={text} line={null} at={0} readOnly onChange={() => {}} />;
 }
 
@@ -210,11 +194,12 @@ function FileNode({ node, style }: NodeRendererProps<Entry>) {
   const drafts = useDrafts();
   const fileMenu = useFileMenu();
   const unsaved = node.isLeaf ? drafts.has(node.data.path) : [...drafts.keys()].some((file) => file.startsWith(`${node.data.path}/`));
+  const FolderIcon = node.isOpen ? FolderOpen : Folder;
   return (
     <RightClickMenu entries={node.isLeaf ? fileMenu(node.data.path, node.id) : []} disabled={!node.isLeaf}>
       <div style={style} className={clsx("file-node", node.isSelected && "selected")} data-path={node.id}>
         <ChevronRight size={12} className={clsx("file-node-chevron", node.isOpen && "open", node.isLeaf && "leaf")} />
-        {node.isLeaf ? <FileIcon name={node.data.name} size={14} /> : node.isOpen ? <FolderOpen size={14} /> : <Folder size={14} />}
+        {node.isLeaf ? <FileIcon name={node.data.name} size={14} /> : <FolderIcon size={14} />}
         <span className="file-node-name">{node.data.name}</span>
         {unsaved && <span className="file-node-unsaved" role="img" aria-label="Unsaved" />}
       </div>
@@ -239,9 +224,7 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
             <RightClickMenu key={file} entries={attachment ? [] : fileMenu(file, name(file))} disabled={attachment}>
               <div
                 className={clsx("file-tab", file === tab.active && "selected")}
-                onAuxClick={(e) => {
-                  if (e.button === 1) close(file);
-                }}
+                onAuxClick={(e) => e.button === 1 && close(file)}
               >
                 <Tabs.Trigger value={file} className="file-tab-main">
                   {/* Its whole path (and that it's unsaved) in a tooltip, not a native title. */}
@@ -250,9 +233,7 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
                   </Tip>
                   {drafts.has(file) && <span className="file-tab-unsaved" role="img" aria-label="Unsaved" />}
                 </Tabs.Trigger>
-                <button type="button" className="file-tab-close" aria-label={`Close ${label}`} onClick={() => close(file)}>
-                  <X size={12} />
-                </button>
+                <button type="button" className="file-tab-close" aria-label={`Close ${label}`} onClick={() => close(file)}><X size={12} /></button>
               </div>
             </RightClickMenu>
           );

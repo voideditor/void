@@ -21,6 +21,8 @@ function specWaits(thread: Thread, replying: boolean): boolean {
   return itemIds(thread.messages).length > 0 && specOf(savedLog(thread.messages), replying).some((item) => item.state !== "revoked" && item.awaiting.length > 0);
 }
 
+const BY_MERGE: Partial<Record<MergeState, TaskStatus>> = { merged: "done", "pr-open": "in_pr" };
+
 /**
  * A task's status, from all its chats (its first one first): Unassigned until it's started; then Needs you while any waits on
  * the user, Working while any replies or has subagents at work, else Done once its pull request's merged, In PR while one's
@@ -33,5 +35,5 @@ export function taskStatus(
   if (chats[0]?.unassigned) return "unassigned";
   if (chats.some((t) => requests.some((r) => r.threadId === t.id) || (!t.archivedAt && awaiting(t)) || specWaits(t, replying.has(t.id)))) return "needs_you";
   if (chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0)) return "working";
-  return merge === "merged" ? "done" : merge === "pr-open" ? "in_pr" : "ready";
+  return BY_MERGE[merge ?? "none"] ?? "ready";
 }

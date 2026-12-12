@@ -40,11 +40,7 @@ function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraP
   return (
     <div className="code-block">
       <pre {...props}>{children}</pre>
-      {onRun && command && (
-        <Tip label="Run in terminal">
-          <button type="button" className="run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={12} /></button>
-        </Tip>
-      )}
+      {onRun && command && <Tip label="Run in terminal"><button type="button" className="run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={12} /></button></Tip>}
     </div>
   );
 }
@@ -61,12 +57,10 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
   const link = <a href={href} {...props} className="link">{children}</a>;
   if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{children}</FileOf> : link;
   return (
-    <Tip label="Open its chat">
-      <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-        <Bot size={12} />
-        {children}
-      </button>
-    </Tip>
+    <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
+      <Bot size={12} />
+      {children}
+    </button>
   );
 }
 
@@ -90,9 +84,5 @@ function markdown(text: string): ReactElement {
 export const Markdown = memo(function Markdown({ text, onRun }: { text: string; onRun?: Run | undefined }) {
   const links = useFileLinks(text);
   const reply = useMemo(() => ({ links, onRun }), [links, onRun]);
-  return (
-    <div className="markdown">
-      <Reply.Provider value={reply}>{markdown(text)}</Reply.Provider>
-    </div>
-  );
+  return <div className="markdown"><Reply.Provider value={reply}>{markdown(text)}</Reply.Provider></div>;
 });

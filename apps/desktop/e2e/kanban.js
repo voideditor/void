@@ -120,11 +120,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["More details", "Worktree"]) && home.makes === undefined && home.eye === 0,
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === undefined && home.eye === 0,
     "the board: the project's name and ⋯, no tabs or column, the box at the bottom; under it, its arrows and its worktree (what it makes is in the box opened out); nothing to say where a task goes",
     home,
   );
-  check((await groupOf("Plan the work")) === "ready", "the task already there is Ready", await groupOf("Plan the work"));
+  check((await groupOf("Plan the work")) === "in_review", "the task already there is In Review", await groupOf("Plan the work"));
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
   check(JSON.stringify(ends) === JSON.stringify({ top: ["New task"], bottom: ["Settings"] }), "New task is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
@@ -135,30 +135,31 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const docs = await until(() => savedTitled("Write the docs"));
   await row("Write the docs").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    !!docs && docs.unassigned === true && docs.worktreePath === null && docs.visibility === "shared" && docs.creator?.name === "someone" && typeof docs.deviceId === "string" && docs.mode === "spec",
+    !!docs && docs.unassigned === true && docs.worktreePath === null && docs.visibility === "shared" && docs.creator?.name === "someone" && typeof docs.deviceId === "string" && docs.mode === "legacy",
     "⌘Enter adds it, not started: no worktree, shared, its creator and computer on it",
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
-  check((await groupOf("Write the docs")) === "unassigned" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
+  check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
   check((await row("Write the docs").locator('button[aria-label="Start"]').count()) === 1, "its row has Start (shown on hover)");
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
   // ---- Just me, from the board's ⋯ (with Settings…): a person by its name and the window tinted; the next task made isn't
   // shared (its row says just you), and sending it turns Just me off
-  /** The board's ⋯ menu, opened: its entries, a checked one marked ✓. */
+  /** The board's ⋯ menu, opened: its entries, one that's on marked ✓ (its background says so, as in every menu; no check drawn). */
   const boardMenu = async () => {
     await page.locator(".kanban .board-more").click();
     await page.locator(".menu").waitFor();
-    return page.locator(".menu .menu-item").evaluateAll((items) => items.map((i) => `${i.querySelector(".label").textContent}${i.querySelector(".menu-check") ? " ✓" : ""}`));
+    return page.locator(".menu .menu-item").evaluateAll((items) => items.map((i) => `${i.querySelector(".label").textContent}${i.hasAttribute("data-checked") && !i.querySelector("svg.lucide-check") && getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)" ? " ✓" : ""}`));
   };
   const background = () => page.locator(".kanban").evaluate((el) => getComputedStyle(el).backgroundColor);
   const plain = await background();
   const offMenu = await boardMenu();
   check(JSON.stringify(offMenu) === JSON.stringify(["Settings…", "Just me"]), "the board's ⋯: Settings…, and Just me (off)", offMenu);
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
-  const ghosted = await page.locator(".kanban .board-ghost").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const said = await page.locator(".kanban .composer .just-me").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const top = await page.locator(".kanban .board-bar svg").count();
   const tinted = await background();
-  check(ghosted && tinted !== plain && tinted !== "rgba(0, 0, 0, 0)", "Just me on: a person by the board's name, the board tinted", { plain, tinted });
+  check(said && top === 0 && tinted !== plain && tinted !== "rgba(0, 0, 0, 0)", "Just me on: the task box says it (nothing at the board's top), the board tinted", { said, top, plain, tinted });
   const onMenu = await boardMenu();
   check(JSON.stringify(onMenu) === JSON.stringify(["Settings…", "Just me ✓"]), "Just me is checked in the ⋯ while it's on", onMenu);
   await page.keyboard.press("Escape");
@@ -169,11 +170,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Private chore").waitFor({ timeout: 5000 }).catch(() => {});
   const sees = (title) => row(title).locator(".task-share-icon").getAttribute("aria-label");
   const ghosts = { chore: await sees("Private chore"), docs: await sees("Write the docs") };
-  check(ghosts.chore === "Just you" && ghosts.docs === "Shared with your team", "who sees it, at its row's right: just you; a shared one's, the team", ghosts);
-  const unghosted = await page.locator(".kanban .board-ghost").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
+  check(ghosts.chore === "Only you" && ghosts.docs === "Shared with team", "who sees it, at its row's right: just you; a shared one's, the team", ghosts);
+  const unghosted = await page.locator(".kanban .composer .just-me").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   check(
     unghosted && (await background()) === plain && (await page.evaluate(() => localStorage.getItem("task-visibility:p-demo"))) === "shared",
-    "sent, Just me's off again: no person by the name, the board's own background",
+    "sent, Just me's off again: the box no longer says it, the board's own background",
   );
   check(JSON.stringify(await boardMenu()) === JSON.stringify(["Settings…", "Just me"]), "and unchecked in the ⋯");
   // ⋯ › Settings…: the project's own settings in a modal, not the app's Settings.
@@ -206,14 +207,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-title", "task-share", "task-person", "task-time", "task-actions"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-title", "task-share", "task-person", "task-time", "task-actions"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its title (its state its group's heading's, not its own; no priority), under its group's name, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
+    "a row: its priority, its title (its state its group's heading's, not its own), under its group's name, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();
@@ -224,7 +225,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.fill(box, "Tidy the README");
   await page.press(box, `${mod}+Enter`);
   await row("Tidy the README").waitFor({ timeout: 5000 });
-  const backlog = () => page.locator('.kanban-group[data-group="unassigned"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const backlog = () => page.locator('.kanban-group[data-group="backlog"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const ranked = (...titles) => titles.map((t) => savedTitled(t)?.rank ?? null);
   check(JSON.stringify(await backlog()) === JSON.stringify(["Tidy the README", "Private chore", "Write the docs"]), "not dragged yet, newest first", await backlog());
   /** Drags `from`'s row (by its title's middle) till it's over `onto`'s, as a hand does: down, a little along, then across. */
@@ -280,17 +281,25 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await sleep(200);
   const stack = await page.evaluate(() => {
     const s = document.querySelector(".drag-stack");
-    return s && { titles: [...s.querySelectorAll(".task-row")].map((r) => r.dataset.title), count: s.querySelector(".drag-count")?.textContent ?? null, inBoard: !!s.closest(".kanban") };
+    const card = s?.querySelector(".drag-stack-card");
+    const look = card && getComputedStyle(card);
+    return s && { titles: [...s.querySelectorAll(".task-row")].map((r) => r.dataset.title), count: s.querySelector(".drag-count")?.textContent ?? null, inBoard: !!s.closest(".kanban"), lifted: look && { bg: look.backgroundColor, image: look.backgroundImage, shadow: look.boxShadow } };
   });
   const listed = await backlog();
   const dimmed = await page.locator(".kanban .task-drag.moving > .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const spot = await page.locator(".kanban .task-drag.moving").evaluate((el) => ({ visibility: getComputedStyle(el).visibility, height: Math.round(el.getBoundingClientRect().height) }));
+  // The pointer over its group's heading meanwhile: nothing behind it, as nothing's pointed at while a task's dragged.
+  const heading = await page.locator('.kanban-group[data-group="backlog"] .kanban-heading').boundingBox();
+  await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2, { steps: 4 });
+  await sleep(150);
+  const headingLook = await page.locator('.kanban-group[data-group="backlog"] .kanban-heading').evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await sleep(300);
   check(
-    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inBoard && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]),
-    "four picked and dragged: over the board its row alone, 4 on it; the other three fold into it, out of the list (only the rest make way), it dimmed where it'll land",
-    { stack, listed, dimmed, five },
+    !!stack && JSON.stringify(stack.titles) === JSON.stringify([held]) && stack.count === "4" && !stack.inBoard && !!stack.lifted && stack.lifted.image === "none" && stack.lifted.bg !== "rgba(0, 0, 0, 0)" && stack.lifted.shadow !== "none" && !/ 0px 0px 0px 1px/.test(stack.lifted.shadow) && JSON.stringify(listed) === JSON.stringify([held, five[4]]) && JSON.stringify(dimmed) === JSON.stringify([held]) && spot.visibility === "hidden" && spot.height >= 36 && headingLook === "rgba(0, 0, 0, 0)",
+    "four picked and dragged: over the board its row alone, 4 on it, lifted (its surface, a shadow, no outline, no gray); the other three fold into it, out of the list (only the rest make way); where it'll land, its room kept with nothing in it; no heading pointed at meanwhile",
+    { stack, listed, dimmed, spot, headingLook, five },
   );
   check(JSON.stringify(await backlog()) === JSON.stringify(five) && (await page.locator(".drag-stack").count()) === 0, "Esc while dragging: nothing moved, the stack gone", await backlog());
 
@@ -302,8 +311,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     return t && !t.unassigned && t.worktreePath ? t : null;
   }, 10000);
   check(!!started && fs.existsSync(started.worktreePath), "Start makes its worktree", started?.worktreePath);
-  const moved = await until(async () => ((await groupOf("Write the docs")) !== "unassigned" ? groupOf("Write the docs") : null), 10000);
-  check(moved === "working" || moved === "ready" || moved === "needs_you", "and it leaves the Backlog", moved);
+  const moved = await until(async () => ((await groupOf("Write the docs")) !== "backlog" ? groupOf("Write the docs") : null), 10000);
+  check(["in_progress", "in_review", "todo"].includes(moved), "and it leaves the Backlog", moved);
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
 
@@ -403,7 +412,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor({ timeout: 5000 });
-  check((await row(T.title).locator(".task-share-icon").getAttribute("aria-label")) === "Just you", "the task from before tasks were shared: just you (it isn't shared)");
+  check((await row(T.title).locator(".task-share-icon").getAttribute("aria-label")) === "Only you", "the task from before tasks were shared: just you (it isn't shared)");
 
   // ---- back on the first task: its column as it was left there, open
   await row("Add a footer").click();

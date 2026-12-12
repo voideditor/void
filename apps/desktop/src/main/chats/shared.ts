@@ -17,7 +17,10 @@ export interface AgentSource {
 export const gone = () => new Error("This chat isn’t there anymore.");
 
 /** A field of another program's record that's what `schema` takes, else left out: a record is read as far as it's understood. */
-export const opt = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
+export const opt = <T extends z.ZodType>(schema: T) => schema.optional().catch((): undefined => {});
+/** A text or a yes-or-no field of another program's record: "" or false, if it isn't one. */
+export const str = z.string().catch("");
+export const flag = z.boolean().catch(false);
 
 /** A list of another program's, as far as its items are what `schema` takes: the others left out (all, for what isn't a list). */
 export const each = <T>(schema: z.ZodType<T>) =>
@@ -104,13 +107,8 @@ export function outputText(output: unknown): string {
 }
 
 /** The worktree `dir` is in, or null: the deepest one, as one can sit inside another. */
-export function owner(dir: string, worktrees: string[]): string | null {
-  let found: string | null = null;
-  for (const worktree of worktrees) {
-    if ((dir === worktree || dir.startsWith(worktree + path.sep)) && worktree.length > (found?.length ?? -1)) found = worktree;
-  }
-  return found;
-}
+export const owner = (dir: string, worktrees: string[]): string | null =>
+  worktrees.filter((w) => dir === w || dir.startsWith(w + path.sep)).reduce<string | null>((deepest, w) => (w.length > (deepest?.length ?? -1) ? w : deepest), null);
 
 export function inWorktrees(column: string, worktrees: string[]): { sql: string; params: string[] } {
   return {
@@ -235,7 +233,7 @@ export async function workspacesIn(userDir: string, worktrees: string[]): Promis
     const storage = path.join(root, name);
     let folder = workspaceFolders.get(storage);
     if (folder === undefined) {
-      const json = await readFile(path.join(storage, "workspace.json"), "utf8").then(parseJson, () => undefined);
+      const json = await readFile(path.join(storage, "workspace.json"), "utf8").then(parseJson, (): undefined => {});
       if (json === undefined) continue; // not written yet
       const uri = isRecord(json) ? json.folder : null;
       folder = typeof uri === "string" && uri.startsWith("file:") ? fileURLToPath(uri) : null;

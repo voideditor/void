@@ -2,44 +2,57 @@
   gap: 8px;
 }
 
+/* 2 in from the bar's left, as its tabs are from its top and bottom (Back, when it's there, the same: ui.css .bar-back). */
 .main-tabs {
+  position: relative;
   display: flex;
   flex: 1;
   align-self: stretch;
   min-width: 0;
-  margin-left: -4px;
+  margin-left: -6px;
   -webkit-app-region: no-drag;
 }
 
-.main-tab-list {
+/*
+ * A bar's tabs (and the chat's +), 2 apart (as Back is from the first): more than fit scroll sideways in their list (its own
+ * scrollbar hidden: useTabScrollbar's), never the page.
+ */
+.main-tab-list,
+.side-tab-list {
   display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.main-tab-list {
   flex: 1;
   align-items: center;
 }
 
-.main-tab-item {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 100%;
+.side-tab-list {
+  align-self: stretch;
 }
 
-/* The tab shown, underlined from 2px before its words to 2px past them (and past its ×). */
-:is(.main-tab-item, .side-tab).selected::after {
+/*
+ * Their scrollbar, as VS Code's (tabScrollbar.tsx): a thumb 3 high floating over the bar's bottom edge, taking no room,
+ * --scrollbar (faint); in fast as the tabs are pointed at or scrolled, out slowly a moment after.
+ */
+.tab-thumb {
   position: absolute;
-  right: 8px;
-  bottom: 0;
-  left: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--text);
-  content: "";
+  bottom: -1px;
+  height: 3px;
+  background: var(--scrollbar);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
 }
 
-.main-tab-item.selected:has(.main-tab-close)::after,
-.side-tab.selected::after {
-  right: 3px;
+.tab-thumb[data-shown] {
+  opacity: 1;
+  transition-duration: 0.1s;
 }
 
 /* Dragged, over the tabs it passes. */
@@ -49,32 +62,21 @@
   background: var(--bg);
 }
 
-.main-tab {
+/* Its words in --text, as a row's are, shown or not (nothing darkens as it's clicked); an icon in it --muted. An open
+   file's tab's too (FilesView.css). */
+.main-tab,
+.side-tab-main,
+.file-tab-main {
   display: flex;
   align-items: center;
   height: 100%;
   padding: 0 10px;
-  border: 0;
-  background: none;
-  color: var(--muted);
   cursor: pointer;
-}
-
-.main-tab[data-state="active"],
-.side-tab.selected {
-  color: var(--text);
 }
 
 .main-tab:has(+ .main-tab-close),
 .side-tab-main:has(+ .side-tab-close) {
   padding-right: 6px;
-}
-
-/* A pixel up, its middle on its icon's and ×'s; as wide as its words rounded up, so what follows is on whole pixels. */
-.main-tab > .label {
-  position: relative;
-  top: -1px;
-  width: calc-size(max-content, round(up, size, 1px));
 }
 
 .main-header-space {
@@ -85,94 +87,39 @@
 
 /* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */
 .side-tabs {
-  display: flex;
-  flex: none;
-  align-items: center;
+  position: relative;
   align-self: stretch;
   gap: 2px;
   min-width: 0;
   padding-left: 4px;
 }
 
-.main-header > .icon-button,
-.side-tabs > .icon-button {
-  -webkit-app-region: no-drag;
-}
-
-.main-header > .icon-button[aria-expanded="true"],
-.icon-button.on {
-  background: var(--selected);
-  color: var(--text);
-}
-
-/* Scrolls sideways when the tabs don't fit, without a scrollbar. */
-.side-tab-list {
-  display: flex;
-  align-self: stretch;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-app-region: no-drag;
-}
-
 .side-tab {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
   min-width: 64px;
   max-width: 220px;
-  color: var(--muted);
 }
 
 .side-tab-main {
-  display: flex;
   flex: 1;
-  align-items: center;
   gap: 6px;
   min-width: 0;
-  height: 100%;
-  padding: 0 10px;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-
-.side-tab-main > svg {
-  flex: none;
-}
-
-.side-tab-main > .label {
-  position: relative;
-  top: -1px;
 }
 
 /* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves. */
 .side-tab-close,
 .main-tab-close {
-  opacity: 0;
   display: grid;
   flex: none;
   place-items: center;
   width: 18px;
   height: 18px;
   margin-right: 5px;
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-xs);
-  background: none;
   color: var(--muted);
   cursor: pointer;
 }
 
-.side-tab:is(:hover, :focus-within) .side-tab-close,
-.main-tab-item:is(:hover, :focus-within) .main-tab-close {
-  opacity: 1;
-}
-
 /* + after the tabs: as tall as the row and wider than the header's buttons, all of it to click; what shows is as big as an ×. */
-.icon-button.tab-add,
 .icon-button.tab-add:hover {
   background: none;
 }
@@ -192,23 +139,19 @@
   border-radius: var(--radius-xs);
 }
 
-.panel-toggles {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  margin-left: auto;
-  -webkit-app-region: no-drag;
-}
-
+/* What fills the rest of a column: the split under the chat's header, a pane's body, Changes' and Files' splits, Plugins' list. */
 .main-split,
-.side-body {
+.side-body,
+.review-split,
+.files-split,
+.plugins-scroll {
   flex: 1;
   min-height: 0;
 }
 
 .main-pane,
-.conversation {
+.conversation,
+.pane {
   min-width: 0;
 }
 
@@ -222,10 +165,6 @@
 .chat-split,
 .pane {
   height: 100%;
-}
-
-.pane {
-  min-width: 0;
 }
 
 .split-handle {
@@ -304,23 +243,12 @@
   text-decoration: none;
 }
 
-.ci-item[href]:hover {
-  background: var(--hover);
-}
-
 .ci-text {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
-}
-
-.ci-name,
-.ci-detail {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .ci-detail {
@@ -334,7 +262,6 @@
 }
 
 .ci-link {
-  flex: none;
   color: var(--muted);
 }
 
@@ -386,8 +313,8 @@
 
 /* A reviewer's tab (docs/design.md, A task): a check (--added) once it passed the work, a cross (--removed) once it failed it. */
 .reviewer-icon {
-  flex: none;
   margin-right: 6px;
+  color: var(--muted);
 }
 
 .reviewer-icon[data-verdict="passed"] {
@@ -399,7 +326,6 @@
 }
 
 .reviewer-cloud {
-  flex: none;
   margin-left: 6px;
   color: var(--faint);
 }

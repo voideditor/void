@@ -1,15 +1,3 @@
-.review {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.review-split {
-  flex: 1;
-  min-height: 0;
-}
-
 .review-list,
 .review-lines {
   display: flex;
@@ -27,12 +15,7 @@
 .review-scope {
   display: flex;
   width: 100%;
-  border: 0;
   border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-md);
   text-align: left;
 }
 
@@ -51,21 +34,6 @@
   line-height: var(--leading-md);
 }
 
-.review-file:hover,
-.review-scope:hover {
-  background: var(--hover);
-}
-
-.review-scope.selected {
-  background: var(--selected);
-}
-
-/* A pixel up: its lowercase letters' middle on its icon's, in the row's middle. */
-:is(.review-file, .review-history-tab, .changed-file-toggle) > span:not(.file-icon) {
-  position: relative;
-  top: -1px;
-}
-
 .review-history {
   display: flex;
   flex-direction: column;
@@ -79,14 +47,7 @@
   padding: 0 8px;
 }
 
-.review-history-tab > .label,
-.review-scope > * {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-/* Its count's number on its words' baseline, not lifted as words beside icons are. */
+/* Its count's number on its words' baseline, not lifted as words beside icons are (styles.css). */
 .review-history-tab > span.count {
   top: 0;
 }
@@ -160,32 +121,16 @@
   min-width: 0;
   height: 100%;
   padding: 0 6px 0 10px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
   text-align: left;
 }
 
 .changed-file-chevron {
-  flex: none;
   color: var(--muted);
-  transition: transform 0.15s;
-}
-
-.changed-file[data-state="open"] .changed-file-chevron {
-  transform: rotate(90deg);
-}
-
-.changed-file-toggle[data-disabled] .changed-file-chevron,
-.changed-file-header .row-button:disabled {
-  opacity: 0.4;
 }
 
 /* Its name, then its folder: with too little room for both, the folder wraps onto a second line, which doesn't show, so it goes whole. */
 .changed-file-path {
   display: flex;
-  flex: 0 1 auto;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: 6px;
@@ -260,12 +205,6 @@
 
 .changes .diff-gutter-delete:first-child {
   box-shadow: inset 3px 0 var(--removed);
-}
-
-/* A pull request's lines: clicking a line's number writes a comment on it. */
-.changes .commentable .diff-gutter:hover {
-  background: var(--selected);
-  color: var(--text);
 }
 
 .changes .diff-widget-content {

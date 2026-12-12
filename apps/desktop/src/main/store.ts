@@ -5,6 +5,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { callText, itemIds } from "../shared/spec";
 import type { FolderSetting, Thread } from "../shared/types";
+import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
   id: string;
@@ -29,29 +30,28 @@ export interface Layout {
 }
 
 /** A thread file as older versions wrote it. */
-type Earlier = Thread & {
+type Earlier = Omit<Thread, "role"> & {
+  /** Subtasks were taken out: one's an agent of its task's now. */
+  role?: Thread["role"] | "subtask";
   /** Spec items apart from the chat (those not started yet join it, numbered). */
   spec?: { id: string; text: string; files?: FileUIPart[]; createdAt: number; started?: boolean }[];
   /** Teams were orgs. */
   orgId?: string;
   /** Before chats had roles. */
   reviewer?: boolean;
-  /** Before tasks were dragged into order (rank): how soon one was wanted. */
-  priority?: string;
 };
 
 function current(thread: Earlier): Thread {
-  const { spec, orgId, reviewer, priority: _priority, ...now } = thread;
+  const { spec, orgId, reviewer, role, ...now } = thread;
   let last = Math.max(0, ...itemIds(now.messages));
-  for (const item of spec ?? []) {
-    if (item.started) continue;
+  for (const item of spec?.filter((i) => !i.started) ?? []) {
     const text = callText({ name: "text", id: ++last, text: item.text });
     const files = item.files ?? [];
-    now.messages.push({ id: item.id, role: "user", text, ...(files.length ? { parts: [...files, { type: "text", text }] } : {}), createdAt: item.createdAt });
+    now.messages.push({ id: item.id, role: "user", text, ...(files.length > 0 && { parts: [...files, { type: "text", text }] }), createdAt: item.createdAt });
   }
   if (orgId) now.teamId ??= orgId;
-  if (reviewer) now.role = "reviewer";
-  return now;
+  const part = reviewer ? "reviewer" : role;
+  return part ? { ...now, role: part === "subtask" ? "agent" : part } : now;
 }
 
 const isThreadId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
@@ -106,6 +106,23 @@ export class Store {
     return thread && structuredClone(thread);
   }
 
+  /** As `thread`, there or an error saying it isn't. */
+  async need(id: string): Promise<Thread> {
+    const thread = await this.thread(id);
+    if (!thread) throw new Error("Chat not found.");
+    return thread;
+  }
+
+  /** Changes a saved thread, serialized with every other write of the app's files (replies too), so none is lost: what `change` returns. */
+  update<T>(id: string, change: (thread: Thread) => T): Promise<T> {
+    return serialized(async () => {
+      const thread = await this.need(id);
+      const result = change(thread);
+      await this.saveThread(thread);
+      return result;
+    });
+  }
+
   versionOf(thread: Thread): number {
     return this.versions.get(thread) ?? 0;
   }
@@ -144,7 +161,7 @@ export class Store {
       return null;
     }
     const kept = this.kept.get(name);
-    if (kept && kept.size === info.size && kept.mtimeMs === info.mtimeMs) return kept.thread;
+    if (kept?.size === info.size && kept.mtimeMs === info.mtimeMs) return kept.thread;
     const saved = await readJson<Earlier>(file);
     if (!saved) return null;
     const thread = current(saved);
@@ -223,4 +240,22 @@ export async function writeJson(file: string, data: unknown): Promise<void> {
   const tmp = `${file}.${randomUUID()}.tmp`;
   await writeFile(tmp, JSON.stringify(data, null, 2));
   await rename(tmp, file);
+}
+
+/**
+ * A JSON file of the app's (`empty` while there's none, or it can't be read), changed one change after another so none is lost:
+ * `change` writes what `edit` makes of it, and gives that.
+ */
+export function jsonFile<T>(file: () => string, empty: () => T) {
+  const lock = oneAtATime();
+  const read = async () => (await readJson<T>(file()).catch(() => null)) ?? empty();
+  return {
+    read: () => lock(read),
+    change: (edit: (value: T) => T | Promise<T>) =>
+      lock(async () => {
+        const value = await edit(await read());
+        await writeJson(file(), value);
+        return value;
+      }),
+  };
 }

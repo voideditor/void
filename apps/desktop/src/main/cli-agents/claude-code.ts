@@ -31,7 +31,7 @@ const Listed = z.array(
     resolvedModel: z.string().optional(),
     supportsEffort: z.boolean().optional(),
     supportedEffortLevels: z.array(z.string()).optional(),
-    supportsFastMode: z.boolean().optional().catch(undefined),
+    supportsFastMode: z.boolean().optional().catch(false),
   }),
 );
 const Initialized = z.object({ fast_mode_disabled_reason: z.string().optional() });
@@ -135,7 +135,7 @@ class ClaudeTurn {
   /** Tool calls of a subagent (Task), which show only as the Task call. */
   private readonly inner = new Set<string>();
   failure: string | null = null;
-  finish: () => void = () => undefined;
+  finish: () => void = () => {};
   readonly finished = new Promise<void>((resolve) => (this.finish = resolve));
 
   constructor(private readonly turn: AgentTurn) {}

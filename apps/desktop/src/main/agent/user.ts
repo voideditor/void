@@ -16,7 +16,37 @@ async function known(ctx: ToolContext, input: object): Promise<void> {
 
 /** Asking the user things: questions with options, secrets, and that the chat waits on them; in a spec, under its items. */
 export function userTools(ctx: ToolContext) {
-  const { env, spec } = ctx;
+  const { spec } = ctx;
+  const shown = async (input: object) => {
+    await known(ctx, input);
+    return "Shown to the user.";
+  };
+  return {
+    ...askTools(ctx),
+    ...envTool(ctx),
+    show_widget: tool({
+      description: spec
+        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, and it waits on them as tell_user's notes do: they reply to it ([text <id>]) or mark it done ([done <id>])."
+        : "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
+      inputSchema: z.object({
+        ...(spec && { id: itemId }),
+        html: z
+          .string()
+          .min(1)
+          .max(500_000)
+          .describe(
+            "HTML (a fragment: no <html>, <head> or <body>) or an <svg>. Use the app's colors and font, as CSS variables, so it fits light and dark: --text, --muted, --faint, --bg, --sidebar, --bubble, --border, --accent and --on-accent, --busy, --added, --removed, --danger, and --ui-font. Its background is the chat's. Scripts run; libraries load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com or esm.sh, and nothing else can be fetched. Links open beside the chat",
+          ),
+      }),
+      execute: shown,
+    }),
+    ...(spec && specTools(ctx, shown)),
+  };
+}
+
+/** That the chat waits on the user, a checklist, and questions with options. */
+function askTools(ctx: ToolContext) {
+  const { spec } = ctx;
   return {
     [ASK_TEXT_TOOL]: tool({
       description: spec
@@ -77,64 +107,46 @@ export function userTools(ctx: ToolContext) {
         return { answers };
       },
     }),
-    ...(env &&
-      ctx.cwd !== null && {
-        ask_user_env_var: tool({
-          description: spec
-            ? "Ask the user for a secret your commands need for an item of their spec, like an API key, as an environment variable. It shows under the item, where they type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret any other way."
-            : "Ask the user for a secret your commands need, like an API key, as an environment variable. They type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret in the chat instead.",
-          inputSchema: z.object({
-            ...(spec && { id: itemId }),
-            name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
-            reason: z.string().describe("What it's for, in a sentence the user sees"),
-            replace: z.boolean().optional().describe("Ask again though it's set, e.g. when the value they gave was wrong"),
-          }),
-          execute: async (input, { toolCallId }) => {
-            await known(ctx, input);
-            const { name, reason, replace } = input;
-            if (!replace && (await env.names()).includes(name)) return { name, set: true, note: "It was already set." };
-            const answer = await ctx.ask(toolCallId, { kind: "env", name, reason });
-            const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : undefined;
-            if (!value) throw new Error(`The user didn't give ${name}.`);
-            await env.set(name, value);
-            return { name, set: true };
-          },
-        }),
-      }),
-    show_widget: tool({
+  };
+}
+
+/** A secret the project's commands need, for a chat with a folder in a project. */
+function envTool(ctx: ToolContext) {
+  const { env, spec } = ctx;
+  if (!env || ctx.cwd === null) return {};
+  return {
+    ask_user_env_var: tool({
       description: spec
-        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, and it waits on them as tell_user's notes do: they reply to it ([text <id>]) or mark it done ([done <id>])."
-        : "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
+        ? "Ask the user for a secret your commands need for an item of their spec, like an API key, as an environment variable. It shows under the item, where they type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret any other way."
+        : "Ask the user for a secret your commands need, like an API key, as an environment variable. They type it into a hidden field: you never see it, and from then on every command you run in this project has it (in later chats too), with its value hidden from the output. Never ask for a secret in the chat instead.",
       inputSchema: z.object({
         ...(spec && { id: itemId }),
-        html: z
-          .string()
-          .min(1)
-          .max(500_000)
-          .describe(
-            "HTML (a fragment: no <html>, <head> or <body>) or an <svg>. Use the app's colors and font, as CSS variables, so it fits light and dark: --text, --muted, --faint, --bg, --sidebar, --bubble, --border, --accent and --on-accent, --busy, --added, --removed, --danger, and --ui-font. Its background is the chat's. Scripts run; libraries load only from cdnjs.cloudflare.com, cdn.jsdelivr.net, unpkg.com or esm.sh, and nothing else can be fetched. Links open beside the chat",
-          ),
+        name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
+        reason: z.string().describe("What it's for, in a sentence the user sees"),
+        replace: z.boolean().optional().describe("Ask again though it's set, e.g. when the value they gave was wrong"),
       }),
-      execute: async (input) => {
+      execute: async (input, { toolCallId }) => {
         await known(ctx, input);
-        return "Shown to the user.";
+        const { name, reason, replace } = input;
+        if (!replace && (await env.names()).includes(name)) return { name, set: true, note: "It was already set." };
+        const answer = await ctx.ask(toolCallId, { kind: "env", name, reason });
+        const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : undefined;
+        if (!value) throw new Error(`The user didn't give ${name}.`);
+        await env.set(name, value);
+        return { name, set: true };
       },
     }),
-    ...(spec && specTools(ctx)),
   };
 }
 
 /** Spec mode's: what the agent shows the user under each item, which is all they read of its reply. */
-function specTools(ctx: ToolContext) {
+function specTools(ctx: ToolContext, shown: (input: object) => Promise<string>) {
   return {
     tell_user: tool({
       description:
         "Show the user what they should see about an item of their spec: the answer to what they asked, a decision they'd want to know of, a problem you hit, or something only they can do. They work from a spec and don't read your replies' text; this shows under the item, and waits on them until they reply to it ([text <id>]) or mark it done ([done <id>]). Never a question: ask with ask_user_options or ask_user_text. Briefly, and never a summary of routine work.",
       inputSchema: z.object({ id: itemId, text: z.string().describe("Markdown, shown to the user under the item") }),
-      execute: async (input) => {
-        await known(ctx, input);
-        return "Shown to the user.";
-      },
+      execute: shown,
     }),
     list_items: tool({
       description:
@@ -142,18 +154,15 @@ function specTools(ctx: ToolContext) {
       inputSchema: z.object({ states: z.array(z.enum(["queued", "in_progress", "done", "revoked"])).optional().describe("Only items in these states; all of them if none") }),
       execute: async ({ states }) => {
         const only = states && new Set<string>(states);
-        const shown = (await ctx.specItems()).filter((item) => item.id !== null && (!only || only.has(item.state)));
-        return shown.map((item) => ({ id: item.id, state: item.state, ...(item.awaiting.length > 0 && { waiting: true }), text: item.text }));
+        const items = (await ctx.specItems()).filter((item) => item.id !== null && (!only || only.has(item.state)));
+        return items.map((item) => ({ id: item.id, state: item.state, ...(item.awaiting.length > 0 && { waiting: true }), text: item.text }));
       },
     }),
     item_status: tool({
       description:
         "Show the user what you're doing with an item of their spec: in_progress when you start on it or go back to it (after [text <id>], say), done as soon as it's finished (each time, not once all are), and done too when it no longer needs doing (what came after it replaced or undid it, say) or was a question you've answered (with tell_user). It shows as done only once you say so, and more from them about it ([text <id>]) opens it again.",
       inputSchema: z.object({ id: z.number().int().positive().describe("The item's number"), status: z.enum(["in_progress", "done"]) }),
-      execute: async (input) => {
-        await known(ctx, input);
-        return "Shown to the user.";
-      },
+      execute: shown,
     }),
   };
 }

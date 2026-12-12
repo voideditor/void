@@ -13,10 +13,7 @@
   gap: 7px;
   max-width: 100%;
   padding: 1px 0;
-  border: 0;
-  background: none;
   color: var(--muted);
-  font-size: var(--text-md);
   line-height: var(--leading-md);
   text-align: left;
 }
@@ -35,19 +32,6 @@
 .tool-call-title,
 .tool-group-title {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.tool-call-chevron {
-  flex: none;
-  color: var(--faint);
-  transition: transform 0.15s;
-}
-
-:is(.tool-call, .tool-group, .todo, .compacted)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron {
-  transform: rotate(90deg);
 }
 
 .tool-call.failed .tool-call-title {
@@ -168,15 +152,12 @@
   flex: none;
   max-width: 140px;
   padding: 0 6px;
-  overflow: hidden;
   border-radius: var(--radius-xs);
   background: var(--bubble);
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-medium);
   line-height: 15px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .question-options {
@@ -187,25 +168,11 @@
 
 /* Its radio (or checkbox) on its label's lowercase letters' middle, and both in the middle of its background. */
 .question-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   padding: 3px 9px 6px;
-  border-radius: var(--radius-sm);
 }
 
 .question-option > :is(.radio, .checkbox) {
   margin-top: 3px;
-}
-
-.question-option:hover {
-  background: var(--hover);
-}
-
-.question-option-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
 }
 
 .question-option-label {
@@ -224,30 +191,13 @@
 .secret-input {
   height: var(--control-md);
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  outline: 0;
-  background: var(--input);
-  color: var(--text);
-  font: inherit;
   font-size: var(--text-sm);
-  cursor: auto;
   user-select: text;
 }
 
 .question-other {
   width: 100%;
   margin-top: 6px;
-}
-
-.question-other:focus,
-.secret-input:focus {
-  border-color: var(--accent);
-}
-
-.question-other::placeholder,
-.secret-input::placeholder {
-  color: var(--faint);
 }
 
 .request-buttons {
@@ -335,7 +285,6 @@
 
 /* On its first line's lowercase letters' middle. */
 .todo-step > svg {
-  flex: none;
   margin-top: 4px;
   color: var(--faint);
 }
@@ -374,35 +323,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Atop a chat (chat mode): its spec, set off by a thick rule at its left, as a quote in a document is; as tall as its text, up to 240. */
-.spec-note {
-  align-self: stretch;
-  width: 100%;
-  min-height: 22px;
-  max-height: 240px;
-  padding: 1px 0 1px 14px;
-  border: 0;
-  border-left: 3px solid var(--border);
-  outline: none;
-  resize: none;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: var(--text-md);
-  line-height: 1.6;
-  field-sizing: content;
-  user-select: text;
-  transition: border-color 0.12s;
-}
-
-.spec-note:focus {
-  border-left-color: var(--text);
-}
-
-.spec-note::placeholder {
-  color: var(--faint);
-}
-
 /* The plan pinned under the chat, over its input box: in the chat's column, its steps scrolling past a point. */
 .pinned-plan {
   flex: none;
@@ -427,25 +347,21 @@
   font-size: var(--text-md);
 }
 
-.reviewer-hint {
+/* A reviewer agent's quiet lines, a magnifier before their words: its hint, and Make it a reviewer, which nothing darkens
+   pointed at. */
+.reviewer-hint,
+.make-reviewer {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
 }
 
-/* A quiet line: nothing darkens pointed at. */
+.reviewer-hint {
+  margin: 0;
+}
+
 .make-reviewer {
-  display: flex;
   align-self: flex-start;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-sm);
 }

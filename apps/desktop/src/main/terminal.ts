@@ -126,7 +126,7 @@ export async function closeTerminals(): Promise<void> {
 }
 
 export function closeTerminal(cwd: string): void {
-  void sessions.get(cwd)?.then((s) => hangUp(s.pty), () => undefined);
+  void sessions.get(cwd)?.then((s) => hangUp(s.pty), () => {});
 }
 
 /** For the smoke test (main.ts): the user's shell starts in a terminal of its own (node-pty, native) and says something. */

@@ -6,6 +6,7 @@ import { api } from "../api";
 import { Picker } from "../Picker";
 import { useAppUpdate } from "../queries";
 import { showError } from "../ui/ErrorPopups";
+import { Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 /** Shown changed at once; read again if it can't be saved. */
@@ -19,36 +20,18 @@ function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T) => Pr
   return { value, change };
 }
 
-function PickerSetting<T extends string>(props: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
-  const { label, options } = props;
-  const { value, change } = useSetting(label, props.get, props.set);
+function PickerSetting<T extends string>({ label, options, get, set }: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
+  const { value, change } = useSetting(label, get, set);
   if (!value) return null;
-  return (
-    <div className="setting">
-      <span className="setting-label">{label}</span>
-      <Picker
-        label={label}
-        value={value}
-        options={options}
-        onChange={(next) => {
-          const picked = options.find((option) => option.value === next);
-          if (picked) change(picked.value);
-        }}
-      />
-    </div>
-  );
+  const pick = (next: string) => {
+    const picked = options.find((option) => option.value === next);
+    if (picked) change(picked.value);
+  };
+  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} /></Setting>;
 }
 
-const THEMES: { value: Theme; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
-];
-const ENGINES: { value: SearchEngine; label: string }[] = [
-  { value: "google", label: "Google" },
-  { value: "duckduckgo", label: "DuckDuckGo" },
-  { value: "bing", label: "Bing" },
-];
+const THEMES: { value: Theme; label: string }[] = [{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
+const ENGINES: { value: SearchEngine; label: string }[] = [{ value: "google", label: "Google" }, { value: "duckduckgo", label: "DuckDuckGo" }, { value: "bing", label: "Bing" }];
 
 export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} get={api.getTheme} set={api.setTheme} />;
 export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} get={api.getSearchEngine} set={api.setSearchEngine} />;
@@ -80,22 +63,18 @@ export function UpdateSettings() {
     onError: (err) => showError("Couldn’t check for updates", err),
   });
   const install = useMutation({ mutationFn: () => api.installUpdate(), onError: (err) => showError("Couldn’t update", err) });
-  const looked = check.isPending ? "Checking…" : latest ? "Up to date" : null;
-  const status = update ? (update.downloaded ? `${update.version} is ready` : `Downloading ${update.version}…`) : looked;
+  // Found: downloading, then ready; else being looked for, or none newer.
+  const found = update && (update.downloaded ? `${update.version} is ready` : `Downloading ${update.version}…`);
+  const status = found || (check.isPending && "Checking…") || (latest && "Up to date");
   // Its row from the first frame, the version once it's read: nothing under it moves as it comes.
   return (
-    <div className="setting">
-      <span className="setting-label">Version</span>
+    <Setting label="Version">
       <span className="setting-value">{[version, status].filter(Boolean).join(" · ")}</span>
       {update ? (
-        <button type="button" className="button" disabled={install.isPending || install.isSuccess} onClick={() => install.mutate()}>
-          Update
-        </button>
+        <button type="button" className="button" disabled={install.isPending || install.isSuccess} onClick={() => install.mutate()}>Update</button>
       ) : (
-        <button type="button" className="button" disabled={check.isPending} onClick={() => check.mutate()}>
-          Check for updates
-        </button>
+        <button type="button" className="button" disabled={check.isPending} onClick={() => check.mutate()}>Check for updates</button>
       )}
-    </div>
+    </Setting>
   );
 }

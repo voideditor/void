@@ -47,15 +47,32 @@ fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@examp
 const chat = (name, extra = {}) => ({ name, tool_call: true, ...extra });
 const efforts = (...values) => ({ reasoning_options: [{ type: "effort", values }] });
 const fast = (body) => ({ experimental: { modes: { fast: { provider: { body } } } } });
+// Anthropic's and OpenAI's models come from the catalog too: enough of them here that the menu has its search (more than 10).
+const LOW_TO_MAX = ["low", "medium", "high", "xhigh", "max"];
 const CATALOG = {
   anthropic: {
     id: "anthropic",
     name: "Anthropic",
     env: ["ANTHROPIC_API_KEY"],
     npm: "@ai-sdk/anthropic",
-    models: { "claude-opus-5-5": chat("Claude Opus 5.5", { ...efforts("low", "medium", "high", "xhigh", "max"), ...fast({ speed: "fast" }) }), "claude-haiku-5-5": chat("Claude Haiku 5.5") },
+    models: {
+      "claude-opus-5-5": chat("Claude Opus 5.5", { ...efforts(...LOW_TO_MAX), ...fast({ speed: "fast" }) }),
+      "claude-fable-5-1": chat("Claude Fable 5.1", efforts(...LOW_TO_MAX)),
+      "claude-sonnet-5-5": chat("Claude Sonnet 5.5", efforts(...LOW_TO_MAX)),
+      "claude-haiku-5-5": chat("Claude Haiku 5.5", efforts(...LOW_TO_MAX)),
+    },
   },
-  openai: { id: "openai", name: "OpenAI", env: ["OPENAI_API_KEY"], npm: "@ai-sdk/openai", models: { "gpt-6-astra": chat("GPT-6 Astra", fast({ service_tier: "priority" })) } },
+  openai: {
+    id: "openai",
+    name: "OpenAI",
+    env: ["OPENAI_API_KEY"],
+    npm: "@ai-sdk/openai",
+    models: {
+      "gpt-6-astra": chat("GPT-6 Astra", { ...efforts(...LOW_TO_MAX), ...fast({ service_tier: "priority" }) }),
+      "gpt-6.1-sol": chat("GPT-6.1 Sol", efforts(...LOW_TO_MAX)),
+      "gpt-6.1-terra": chat("GPT-6.1 Terra", efforts(...LOW_TO_MAX)),
+    },
+  },
   google: { id: "google", name: "Google", env: ["GOOGLE_GENERATIVE_AI_API_KEY"], npm: "@ai-sdk/google", models: { "gemini-4-pro": chat("Gemini 4 Pro", efforts("low", "high")) } },
   deepseek: {
     id: "deepseek",

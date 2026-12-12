@@ -1,22 +1,17 @@
 import fs from "node:fs";
 import { z } from "zod";
-import type { PluginInput, RegistryPage, RegistryServer } from "../../shared/types";
+import type { PluginInfo, PluginInput, RegistryPage, RegistryServer } from "../../shared/types";
 
 /** GitHub's mirror of the official MCP Registry: sorted by its repositories' stars. */
 const REGISTRY = (process.env.VOID_MCP_REGISTRY || "https://api.mcp.github.com").replace(/\/$/, "");
 const OFFICIAL = "io.modelcontextprotocol.registry/official";
+/** A {variable} in a value: its name. */
+const VARIABLE = /\{([^{}]+)\}/g;
 
 const Text = z.string().optional();
 const Flag = z.boolean().optional();
 const InputSchema = z.object({
-  name: Text,
-  description: Text,
-  isRequired: Flag,
-  isSecret: Flag,
-  value: Text,
-  default: Text,
-  type: Text,
-  valueHint: Text,
+  name: Text, description: Text, isRequired: Flag, isSecret: Flag, value: Text, default: Text, type: Text, valueHint: Text,
   get variables() {
     return z.record(z.string(), InputSchema).optional();
   },
@@ -127,6 +122,7 @@ const CURATED = (
   return { name, title, description, ...runs, ...(typeof look === "string" ? { logo: look } : { icons: [look] }) };
 });
 
+/** The curated list: the checks give their own (VOID_CURATED_PLUGINS). */
 let loaded: ServerJson[] | undefined;
 function curated(): ServerJson[] {
   const file = process.env.VOID_CURATED_PLUGINS;
@@ -154,20 +150,22 @@ export async function registryPage(search: string, cursor: string | null): Promi
   if (!words) return { servers: picked.flatMap(shown), next: null };
   const page = await get(`/v0.1/servers?${new URLSearchParams({ limit: "30", search: search.trim(), ...(cursor && { cursor }) })}`, ListingSchema);
   const urls = new Set(curated().flatMap((s) => (s.remotes ?? []).map((r) => r.url)));
-  const addable = page.servers.flatMap(({ server, _meta }) => {
+  const addable = (server: ServerJson | undefined, status?: string): server is ServerJson =>
+    !!server && status !== "deleted" && !curatedNamed(server.name) && !server.remotes?.some((r) => urls.has(r.url)) && planFor(server) !== null;
+  const found: ServerJson[] = [];
+  for (const { server, _meta } of page.servers) {
     const parsed = ServerJsonSchema.safeParse(server).data;
-    if (!parsed || _meta?.[OFFICIAL]?.status === "deleted" || curatedNamed(parsed.name)) return [];
-    return parsed.remotes?.some((r) => urls.has(r.url)) || !planFor(parsed) ? [] : [parsed];
-  });
-  const found = addable.filter((server, i) => addable.findIndex((s) => s.name === server.name) === i);
-  for (const server of found) listed.set(server.name, server);
+    if (!addable(parsed, _meta?.[OFFICIAL]?.status) || found.some((s) => s.name === parsed.name)) continue;
+    found.push(parsed);
+    listed.set(parsed.name, parsed);
+  }
   return { servers: [...picked, ...found].flatMap(shown), next: page.metadata?.nextCursor || null };
 }
 
 function shown(server: ServerJson): RegistryServer[] {
   const plan = planFor(server);
   if (!plan) return [];
-  const about = { name: server.name, title: titleOf(server), description: server.description?.trim() ?? "", icon: iconOf(server), inputs: plan.inputs };
+  const about = { ...aboutOf(server), inputs: plan.inputs };
   return [plan.kind === "package" ? { ...about, add: "package", command: plan.where } : { ...about, add: "remote" }];
 }
 
@@ -183,27 +181,19 @@ export async function serverNamed(name: string, kind?: AddPlan["kind"]): Promise
   return server;
 }
 
-export const titleOf = (server: ServerJson) => server.title?.trim() || server.name.split("/").pop() || server.name;
-
-/** A curated one's bundled logo ("logo:" and its slug), else an http(s) icon, one for any theme first. */
-export function iconOf(server: ServerJson): string | null {
-  if (server.logo) return `logo:${server.logo}`;
+/** As a plugin shows it: its title (else its name's last part), its description, and a curated one's bundled logo ("logo:" and its slug), else an http(s) icon, one for any theme first. */
+export function aboutOf(server: ServerJson): Pick<PluginInfo, "name" | "title" | "description" | "icon"> {
   const icons = (server.icons ?? []).filter((icon) => /^https?:\/\//.test(icon.src ?? ""));
-  return (icons.find((icon) => !icon.theme) ?? icons.at(0))?.src ?? null;
+  const icon = server.logo ? `logo:${server.logo}` : ((icons.find((i) => !i.theme) ?? icons.at(0))?.src ?? null);
+  return { name: server.name, title: server.title?.trim() || server.name.split("/").pop() || server.name, description: server.description?.trim() ?? "", icon };
 }
 
 type Command = (id: string, version: string | null, runtime: string[], env: string[]) => string[];
 const COMMANDS = new Map<string, Command>([
   ["npm", (id, version, runtime) => ["npx", "-y", ...runtime, version ? `${id}@${version}` : id]],
   ["pypi", (id, version, runtime) => ["uvx", ...runtime, version && !runtime.includes("--from") ? `${id}==${version}` : id]],
-  [
-    "oci",
-    (id, version, runtime, env) => {
-      // An image named with its tag or digest already is run as it's named.
-      const image = /[:@][^/]*$/.test(id) || !version ? id : `${id}:${version}`;
-      return ["docker", "run", "-i", "--rm", ...env.flatMap((name) => ["-e", name]), ...runtime, image];
-    },
-  ],
+  // An image named with its tag or digest already is run as it's named.
+  ["oci", (id, version, runtime, env) => ["docker", "run", "-i", "--rm", ...env.flatMap((name) => ["-e", name]), ...runtime, /[:@][^/]*$/.test(id) || !version ? id : `${id}:${version}`]],
 ]);
 
 /** On the web (streamable HTTP first, then SSE), else its first package that runs here. */
@@ -218,94 +208,92 @@ export function planFor(server: ServerJson): AddPlan | null {
 }
 
 /** What a server's values ask for, each input once with its default; and those values filled in with what's typed. */
-function form() {
-  const inputs: PluginInput[] = [];
-  const defaults = new Map<string, string>();
-  const ask = (input: PluginInput, fallback?: string) => {
-    if (inputs.some((i) => i.id === input.id)) return;
-    inputs.push(input);
-    if (fallback !== undefined) defaults.set(input.id, fallback);
-  };
-  const field = (id: string, name: string, of: Input, required = of.isRequired ?? false): PluginInput => {
-    return { id, name, description: of.description ?? "", secret: of.isSecret ?? false, required };
-  };
-  const variables = (value: string, of: Input) => {
-    for (const match of value.match(/\{[^{}]+\}/g) ?? []) {
-      const name = match.slice(1, -1);
+class Form {
+  readonly inputs: PluginInput[] = [];
+  private readonly defaults = new Map<string, string>();
+
+  ask(id: string, name: string, of: Input, required: boolean): void {
+    if (this.inputs.some((i) => i.id === id)) return;
+    this.inputs.push({ id, name, description: of.description ?? "", secret: of.isSecret ?? false, required });
+    if (of.default !== undefined) this.defaults.set(id, of.default);
+  }
+
+  /** Each {variable} in `value`, as `of` (or its own entry in `of.variables`) describes it. */
+  variables(value: string, of: Input): void {
+    for (const [, name = ""] of value.matchAll(VARIABLE)) {
       const v = of.variables?.[name] ?? {};
-      const required = v.isRequired ?? of.isRequired ?? true;
-      ask({ id: `var:${name}`, name, description: v.description ?? of.description ?? "", secret: v.isSecret ?? of.isSecret ?? false, required }, v.default);
+      this.ask(`var:${name}`, name, { description: v.description ?? of.description, isSecret: v.isSecret ?? of.isSecret, default: v.default }, v.isRequired ?? of.isRequired ?? true);
     }
-  };
+  }
+
   /** Headers or env: one with a value has its {variables} asked for; one without is asked for itself ("<prefix>:<name>"). */
-  const named = (list: Input[] | undefined, prefix: "header" | "env") =>
-    (list ?? []).flatMap((item): [string, string][] => {
+  named(list: Input[] | undefined, prefix: "header" | "env"): [string, string][] {
+    return (list ?? []).flatMap((item): [string, string][] => {
       if (!item.name) return [];
-      if (!item.value) {
-        ask(field(`${prefix}:${item.name}`, item.name, item), item.default);
-        return [];
+      if (item.value) {
+        this.variables(item.value, item);
+        return [[item.name, item.value]];
       }
-      variables(item.value, item);
-      return [[item.name, item.value]];
+      this.ask(`${prefix}:${item.name}`, item.name, item, item.isRequired ?? false);
+      return [];
     });
-  const filled = (values: Record<string, string>) => {
-    const value = (id: string) => values[id]?.trim() || defaults.get(id) || "";
-    const missing = inputs.find((input) => input.required && !value(input.id));
+  }
+
+  /** The values typed (else defaults), all that's required there: `fill` fills a template (null if a variable's empty); `entries` a header's or env's, empty ones left out. */
+  filled(values: Record<string, string>) {
+    const value = (id: string) => values[id]?.trim() || this.defaults.get(id) || "";
+    const missing = this.inputs.find((input) => input.required && !value(input.id));
     if (missing) throw new Error(`${missing.name} is needed.`);
-    const fill = (template: string) => {
-      const given = (template.match(/\{[^{}]+\}/g) ?? []).every((m) => value(`var:${m.slice(1, -1)}`));
-      return given ? template.replace(/\{([^{}]+)\}/g, (_, name: string) => value(`var:${name}`)) : null;
-    };
-    // Those empty left out.
+    const given = (template: string) => [...template.matchAll(VARIABLE)].every(([, name = ""]) => value(`var:${name}`));
+    const fill = (template: string) => (given(template) ? template.replace(VARIABLE, (_, name: string) => value(`var:${name}`)) : null);
     const entries = (fixed: [string, string][], prefix: string) => {
-      const asked = inputs.filter((i) => i.id.startsWith(`${prefix}:`)).map((i): [string, string] => [i.name, value(i.id)]);
+      const asked = this.inputs.filter((i) => i.id.startsWith(`${prefix}:`)).map((i): [string, string] => [i.name, value(i.id)]);
       return Object.fromEntries([...fixed.map(([name, template]): [string, string] => [name, fill(template) ?? ""]), ...asked].filter(([, v]) => v));
     };
     return { fill, entries };
-  };
-  return { inputs, ask, field, variables, named, filled };
+  }
 }
 
 function remotePlan(url: string, kind: "http" | "sse", remote: Pick<z.infer<typeof RemoteSchema>, "headers" | "variables">): AddPlan {
-  const f = form();
-  f.variables(url, { isRequired: true, variables: remote.variables });
-  const headers = f.named(remote.headers, "header");
+  const form = new Form();
+  form.variables(url, { isRequired: true, variables: remote.variables });
+  const headers = form.named(remote.headers, "header");
   const build = (values: Record<string, string>): Built => {
-    const { fill, entries } = f.filled(values);
+    const { fill, entries } = form.filled(values);
     const address = fill(url);
     if (!address || !/^https?:\/\//.test(address)) throw new Error("That address isn’t a web address.");
     return { transport: { kind, url: address }, headers: entries(headers, "header"), env: {} };
   };
-  return { kind: "remote", inputs: f.inputs, where: url, build };
+  return { kind: "remote", inputs: form.inputs, where: url, build };
 }
 
 function packagePlan(pkg: z.infer<typeof PackageSchema>, command: Command): AddPlan {
-  const f = form();
-  const env = f.named(pkg.environmentVariables, "env");
+  const form = new Form();
+  const env = form.named(pkg.environmentVariables, "env");
   // A named one's name, then its value (if it has one); a positional one's value. One whose value isn't written, and has no
   // default, is asked for if it's required, else left out.
   const argument = (arg: Input, i: number): string[] => {
     const value = arg.value ?? arg.default;
-    if (value !== undefined) f.variables(value, arg);
+    if (value !== undefined) form.variables(value, arg);
     if (arg.type === "named") return arg.name ? [arg.name, ...(value === undefined ? [] : [value])] : [];
     if (value !== undefined) return [value];
     if (!arg.isRequired) return [];
     const name = arg.valueHint || arg.name || `argument ${i + 1}`;
-    f.ask(f.field(`var:${name}`, name, arg, true));
+    form.ask(`var:${name}`, name, arg, true);
     return [`{${name}}`];
   };
   const runtime = (pkg.runtimeArguments ?? []).flatMap(argument);
   const after = (pkg.packageArguments ?? []).flatMap(argument);
-  const envNames = [...env.map(([name]) => name), ...f.inputs.filter((i) => i.id.startsWith("env:")).map((i) => i.name)];
+  const envNames = [...env.map(([name]) => name), ...form.inputs.filter((i) => i.id.startsWith("env:")).map((i) => i.name)];
   const argv = [...command(pkg.identifier, pkg.version && pkg.version !== "latest" ? pkg.version : null, runtime, envNames), ...after];
   const build = (values: Record<string, string>): Built => {
-    const { fill, entries } = f.filled(values);
+    const { fill, entries } = form.filled(values);
     const filled = argv.flatMap((arg) => fill(arg) ?? []);
     if (filled.length < argv.length) throw new Error("A value the command needs isn’t given.");
     const [run = "", ...args] = filled;
     return { transport: { kind: "stdio", command: run, args }, headers: {}, env: entries(env, "env") };
   };
-  return { kind: "package", inputs: f.inputs, where: commandLine(argv), build };
+  return { kind: "package", inputs: form.inputs, where: commandLine(argv), build };
 }
 
 /** As a shell would take it. */

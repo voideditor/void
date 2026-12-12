@@ -9,23 +9,12 @@ import type { LocalRuntime } from "./local";
 
 export type ProviderModel = Parameters<typeof wrapLanguageModel>[0]["model"];
 
-const LOW_TO_MAX: Effort[] = ["low", "medium", "high", "xhigh", "max"];
-const EFFORTS: Effort[] = ["none", ...LOW_TO_MAX];
+const EFFORTS: Effort[] = ["none", "low", "medium", "high", "xhigh", "max"];
 
-/**
- * Anthropic's and OpenAI's own models (the catalog's older ones left out), with their efforts and defaults from their
- * providers' docs. The first connected is the default: Opus 5.5 (Fable 5.1 is stronger but costs 2.5x as much).
- */
-const OWN_MODELS: ModelOption[] = [
-  { id: "claude-opus-5-5", provider: "anthropic", label: "Claude Opus 5.5", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "claude-fable-5-1", provider: "anthropic", label: "Claude Fable 5.1", efforts: LOW_TO_MAX, defaultEffort: "high" },
-  { id: "claude-sonnet-5-5", provider: "anthropic", label: "Claude Sonnet 5.5", efforts: LOW_TO_MAX, defaultEffort: "high" },
-  { id: "claude-haiku-5-5", provider: "anthropic", label: "Claude Haiku 5.5", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "gpt-6-astra", provider: "openai", label: "GPT-6 Astra", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "gpt-6.1-sol", provider: "openai", label: "GPT-6.1 Sol", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "gpt-6.1-terra", provider: "openai", label: "GPT-6.1 Terra", efforts: EFFORTS, defaultEffort: "medium" },
-  { id: "gpt-6-luna", provider: "openai", label: "GPT-6 Luna", efforts: EFFORTS, defaultEffort: "medium" },
-];
+/** Anthropic's and OpenAI's models go by their own IDs ("claude-opus-5-5"), as chats saved them before the catalog. */
+const OWN_IDS = new Set(["anthropic", "openai"]);
+/** The line whose newest model is listed first, so it's the default: Opus (Fable's stronger but costs twice as much), Astra. */
+const DEFAULT_FAMILY: Partial<Record<string, string>> = { anthropic: "claude-opus", openai: "gpt-astra" };
 
 interface Settings {
   apiKey?: string;
@@ -179,23 +168,22 @@ function withFast(entry: Entry, fast: CatalogFast | undefined, provider: string)
   return settings ? { ...entry, option: { ...entry.option, fast: true }, fast: settings } : entry;
 }
 
-/** A provider's models: Anthropic's and OpenAI's own, else the catalog's (those `kept`), newest first. */
+/**
+ * A provider's models in the catalog (those `kept`), newest first; but first the newest of its default line, the plain one
+ * before its variants out the same day (GPT-6.3 Astra before GPT-6.3 Astra Healthcare).
+ */
 function modelsOf(p: CatalogProvider, kept: (modelId: string) => boolean = () => true): Entry[] {
-  const owned = OWN_MODELS.filter((m) => m.provider === p.id);
-  if (owned.length > 0) {
-    return owned.map((option) => {
-      const model = own(p.models, option.id);
-      return withFast({ option, modelId: option.id, npm: p.npm, ...(model?.window && { window: model.window }) }, model?.fast, p.id);
-    });
-  }
-  return Object.entries(p.models)
+  const newest = Object.entries(p.models)
     .filter(([modelId]) => kept(modelId))
-    .sort(([, a], [, b]) => (b.released ?? "").localeCompare(a.released ?? ""))
-    .map(([modelId, model]) => {
-      const { npm = p.npm, api, output, window } = model;
-      const option = { id: `${p.id}/${modelId}`, provider: p.id, label: model.name, ...effortsOf(model) };
-      return withFast({ option, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) }, model.fast, p.id);
-    });
+    .sort(([, a], [, b]) => (b.released ?? "").localeCompare(a.released ?? ""));
+  const family = own(DEFAULT_FAMILY, p.id);
+  const line = family ? newest.filter(([, m]) => m.family === family) : [];
+  const lead = line.filter(([, m]) => m.released === line[0]?.[1].released).sort(([a], [b]) => a.length - b.length)[0];
+  return (lead ? [lead, ...newest.filter((entry) => entry !== lead)] : newest).map(([modelId, model]) => {
+    const { npm = p.npm, api, output, window } = model;
+    const id = OWN_IDS.has(p.id) ? modelId : `${p.id}/${modelId}`;
+    return withFast({ option: { id, provider: p.id, label: model.name, ...effortsOf(model) }, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) }, model.fast, p.id);
+  });
 }
 
 const api = (p: CatalogProvider, how: string, settings: Made["settings"], extra: Partial<Pick<Made, "npm" | "models">> = {}): Connected => ({
@@ -255,20 +243,10 @@ function azure(p: CatalogProvider, how: string, at: { resourceName: string | und
 }
 
 /** A provider's sign-in as Settings saved it: its secrets by field (none: its key), and their hints (their last characters). */
-interface SignIn {
-  method: ConnectMethod;
-  settings: Env;
-  hint: (field?: string) => string | undefined;
-  secret: (field?: string) => Promise<string>;
-}
+type SignIn = { method: ConnectMethod; settings: Env; hint: (field?: string) => string | undefined; secret: (field?: string) => Promise<string> };
 
 /** What's found here to start the sign-in forms' fields with. */
-interface Prefill {
-  env: Env;
-  profiles: string[];
-  project: string | undefined;
-  azureCli: boolean;
-}
+type Prefill = { env: Env; profiles: string[]; project: string | undefined; azureCli: boolean };
 
 /** How a provider signs in: its ways in Settings, as saved there, and as found in the environment. */
 interface Kind {
@@ -349,20 +327,11 @@ const KINDS: Partial<Record<string, Kind>> = {
       const region: ConnectField = { name: "region", label: "Region", value: awsRegion(undefined, env) };
       const endpoint: ConnectField = { name: "baseURL", label: "Endpoint URL", optional: true, placeholder: "For a VPC endpoint" };
       const profile = env.AWS_PROFILE || (profiles.includes("default") ? "default" : profiles[0]);
+      const keys: ConnectField[] = [{ name: "accessKeyId", label: "Access key ID" }, { name: "secretAccessKey", label: "Secret access key", secret: true }, { name: "sessionToken", label: "Session token", secret: true, optional: true }];
       return [
         { method: "aws-profile", label: "AWS profile (SSO or named profile)", fields: [{ name: "profile", label: "Profile", options: profiles, value: profile }, region, endpoint] },
         { method: "key", label: "Bedrock API key", fields: [{ ...KEY, label: "Bedrock API key" }, region, endpoint] },
-        {
-          method: "aws-keys",
-          label: "Access keys",
-          fields: [
-            { name: "accessKeyId", label: "Access key ID" },
-            { name: "secretAccessKey", label: "Secret access key", secret: true },
-            { name: "sessionToken", label: "Session token", secret: true, optional: true },
-            region,
-            endpoint,
-          ],
-        },
+        { method: "aws-keys", label: "Access keys", fields: [...keys, region, endpoint] },
       ];
     },
     saved: (p, { method, settings, hint, secret }, env) => {

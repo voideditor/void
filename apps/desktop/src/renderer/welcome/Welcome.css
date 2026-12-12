@@ -7,7 +7,6 @@
   inset: 0;
   overflow: hidden;
   background: var(--bg);
-  color: var(--text);
 }
 
 /* The strip that moves the window (styles.css), across the top. */
@@ -58,7 +57,9 @@
   }
 }
 
-.welcome-copy > h1 {
+/* A step's title and words; the first run's plugins step's (ConnectStep) as theirs. */
+.welcome-copy > h1,
+.connect-step-title {
   margin: 0;
   font-size: var(--text-display);
   font-weight: var(--weight-light);
@@ -66,35 +67,36 @@
   letter-spacing: var(--tracking-display);
 }
 
-.welcome-copy > p {
+.welcome-copy > p,
+.connect-step-about {
   margin: 16px 0 0;
   color: var(--muted);
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
 }
 
-.welcome-form {
+/* A step's fields and buttons (and what else it can do, under it), 8 apart. */
+.welcome-form,
+.welcome-column,
+.welcome-row,
+.welcome-links {
   display: flex;
   gap: 8px;
+}
+
+.welcome-form,
+.welcome-column {
   margin-top: 32px;
 }
 
 /* Logging in or signing up: Continue with Google, "or", the email, then the password and its button, one under the other;
    Forgot password?, a link, in the middle under them. */
 .welcome-column {
-  display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 32px;
 }
 
 .welcome-column .welcome-column {
   margin-top: 0;
-}
-
-.welcome-row {
-  display: flex;
-  gap: 8px;
 }
 
 .welcome-forgot {
@@ -103,7 +105,6 @@
 
 /* Signing up instead (or logging in), a line in --muted with its link, in the middle 16 under the form. */
 .welcome-copy > .welcome-switch {
-  margin-top: 16px;
   font-size: var(--text-md);
   line-height: var(--leading-md);
   text-align: center;
@@ -115,8 +116,6 @@
 
 /* What else a step can do, under it (ghost buttons); a step that's only buttons has them 32 under its words. */
 .welcome-links {
-  display: flex;
-  gap: 8px;
   margin-top: 12px;
 }
 
@@ -140,7 +139,8 @@
   line-height: var(--leading-md);
 }
 
-.welcome-command {
+.welcome-command,
+.connect-step-go {
   align-self: flex-start;
   margin-top: 32px;
 }

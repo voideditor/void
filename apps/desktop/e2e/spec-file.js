@@ -1,8 +1,6 @@
-// Chat mode's spec file (docs/design.md, A task): a task started in Chat mode works from a Markdown file, specs/<chat>/spec.md
-// in the app's folder, that its first message starts; at the top of the chat, the only thing there (no system prompt), a
-// block set off by a thick rule at its left shows it, written in where it is. What's typed to the agent later
-// is added to it under Follow-ups; a save of it (in the user's editor, or in the note) tells the agent the lines that
-// changed, as a message of the user's, which the agent replies to. Driven through the built app, hidden, with --mock-ai.
+// Chat mode, the default (docs/design.md, A chat's messages): a task started in it is plain messages, no spec file and no note
+// (a reviewer's neither). What it was asked is its first message, a message as any other; a task name typed with it shows
+// atop it, bold, and the agent gets it first. In Spec mode, no note either. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/spec-file.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -67,73 +65,37 @@ const threads = () =>
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   // New tasks start in Chat mode.
-  await page.evaluate(() => window.api.setChatMode("legacy"));
-  await page.reload();
-  await page.waitForSelector(".sidebar");
-
-  // ---- a task started in Chat mode: its spec file, its first message
+  // ---- a task started in Chat mode, the default: no spec file; what it was asked is its first message, a message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
-  await page.fill(".kanban .composer textarea", "Write the notes");
+  await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
+  await page.fill(".kanban .composer-title", "Daily notes");
   await page.press(".kanban .composer textarea", "Enter");
-  const chat = await until(() => threads().find((t) => t.title === "Write the notes"));
-  const file = path.join(DATA, "specs", chat?.id ?? "-", "spec.md");
-  await until(() => fs.existsSync(file));
-  check(chat?.mode === "legacy" && fs.existsSync(file) && fs.readFileSync(file, "utf8") === "Write the notes\n", "a task started in Chat mode has a spec file, its first message", fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null);
-  const note = page.locator(".messages:not([hidden]) .spec-note");
-  await note.waitFor({ timeout: 10000 });
-  await until(async () => (await note.inputValue()) === "Write the notes", 5000);
-  const look = await note.evaluate((el) => ({
-    says: el.value,
-    rule: getComputedStyle(el).borderLeftWidth,
-    background: getComputedStyle(el).backgroundColor,
-    label: el.parentElement.querySelector(".spec-note-name, .spec-note-head") !== null,
+  const chat = await until(() => threads().find((t) => t.messages?.[0]?.text?.includes("Write the notes")));
+  check(chat?.mode === "legacy" && chat?.messages[0]?.title === "Daily notes" && !fs.existsSync(path.join(DATA, "specs", chat?.id ?? "-", "spec.md")), "a task started in chat mode, the default, has no spec file; the name typed with it is its first message's", chat?.messages?.[0]);
+  const first = page.locator(".messages:not([hidden]) .message").first();
+  await first.waitFor({ timeout: 10000 });
+  await until(() => threads().find((t) => t.id === chat.id)?.messages.some((m) => m.role === "assistant"), 15000);
+  const look = await first.evaluate((el) => ({
+    title: el.querySelector(".message-title")?.textContent ?? null,
+    text: el.textContent,
+    bubble: getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)",
     first: el === el.parentElement.firstElementChild,
-    rows: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,
+    notes: document.querySelectorAll(".messages:not([hidden]) :is(.spec-note, .system-prompt-card, .instructions)").length,
   }));
   check(
-    look.says === "Write the notes" && look.rule === "3px" && look.background === "rgba(0, 0, 0, 0)" && !look.label && look.first && look.rows === 0,
-    "at the top of its chat, alone (no system prompt): what the spec says, set off by a thick rule at its left, no label or Open",
+    look.title === "Daily notes" && look.text === "Daily notesWrite the notes\nWith a heading for each day." && look.bubble && look.first && look.notes === 0,
+    "its first message, a bubble as any message: the name typed with it atop, bold, then every line typed; no note",
     look,
   );
-  await until(() => threads().find((t) => t.id === chat.id)?.messages.some((m) => m.role === "assistant"), 15000);
-  const bubble = await page.locator(".messages:not([hidden]) .message").first().innerText();
-  check(bubble === "Write the notes", "its first message shows as typed, no number before it", bubble);
+  const reply = threads().find((t) => t.id === chat.id)?.messages.find((m) => m.role === "assistant")?.text ?? "";
+  check(reply.includes("Daily notes") && reply.includes("Write the notes"), "the agent got the name, then what was asked", reply.slice(0, 160));
 
-  // ---- a message typed to the agent goes into the spec too, under Follow-ups
+  // ---- a message typed to the agent later: a bubble, and still no spec file
   await page.fill(".thread-composer textarea", "Add a title too");
   await page.press(".thread-composer textarea", "Enter");
-  await until(() => fs.readFileSync(file, "utf8").includes("Add a title too"));
-  const followed = fs.readFileSync(file, "utf8");
-  check(/## Follow-ups\n\nAdd a title too\n$/.test(followed), "a message typed to the agent is added to the spec, under Follow-ups", followed);
   await until(() => threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "assistant").length >= 2, 15000);
-
-  // ---- the spec saved (as an editor would): the agent's told the lines that changed, and replies
-  const replies = () => threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "assistant").length ?? 0;
-  const repliesBefore = replies();
-  fs.writeFileSync(file, `${fs.readFileSync(file, "utf8")}\nUse Markdown headings.\n`);
-  const told = await until(() => threads().find((t) => t.id === chat.id)?.messages.find((m) => m.role === "user" && m.text.includes("I changed the spec")), 10000);
-  check(!!told && told.text.endsWith("I changed the spec:\n\n+ Use Markdown headings."), "saved, the agent's told the lines that changed, as a message of the user's", told?.text);
-  const answered = await until(() => replies() > repliesBefore, 15000);
-  check(!!answered, "and replies to it");
-  const shown = await until(async () => (await note.inputValue()).endsWith("Use Markdown headings."), 5000);
-  check(!!shown, "the note shows what the file says now: the follow-up and the line saved");
-
-  // ---- written in the note: saved once it's left, the agent told the same way, and replying
-  const repliesThen = replies();
-  const box = note;
-  await box.click();
-  await box.press("End");
-  await page.keyboard.press("Meta+ArrowDown");
-  await page.keyboard.type("\nKeep it short.");
-  await page.keyboard.press("Escape");
-  const saved = await until(() => fs.readFileSync(file, "utf8").endsWith("Use Markdown headings.\nKeep it short.\n"), 5000);
-  check(!!saved, "Escape leaves the note, saved to the file", fs.readFileSync(file, "utf8").slice(-60));
-  const toldAgain = await until(() => threads().find((t) => t.id === chat.id)?.messages.find((m) => m.role === "user" && m.text.includes("+ Keep it short.")), 10000);
-  check(!!toldAgain && toldAgain.text.endsWith("I changed the spec:\n\n+ Keep it short."), "and the agent's told the line written there, once", toldAgain?.text);
-  check(!!(await until(() => replies() > repliesThen, 15000)), "and replies to it");
-  await page.waitForTimeout(1500);
-  const toldCount = threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "user" && m.text.includes("+ Keep it short.")).length;
-  check(toldCount === 1, "told once, not again when the file's watch sees the save", toldCount);
+  const bubbles = await page.locator(".messages:not([hidden]) .message").allInnerTexts();
+  check(bubbles.at(-1) === "Add a title too" && !fs.existsSync(path.join(DATA, "specs", chat.id, "spec.md")), "a later message shows as a bubble, as typed; no spec file", bubbles);
 
   // ---- Spec mode: no spec note
   await page.locator(".main-tab", { hasText: "Swarm manager" }).click({ button: "right" });

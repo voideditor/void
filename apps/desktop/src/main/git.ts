@@ -115,13 +115,13 @@ export function archivedFrom(folder: string): string | null {
 
 /** .archived goes once its last folder's gone. */
 async function leftArchive(folder: string): Promise<void> {
-  if (archivedFrom(folder)) await rmdir(path.dirname(folder)).catch(() => undefined);
+  if (archivedFrom(folder)) await rmdir(path.dirname(folder)).catch(() => {});
 }
 
 /** Moves a worktree's folder as git does (keeping track of it) to `to`: not over anything there but an empty folder. */
 export async function moveWorktree(repo: string, from: string, to: string): Promise<void> {
   // git moves it into a folder that's there, rather than in its place.
-  await rmdir(to).catch(() => undefined);
+  await rmdir(to).catch(() => {});
   if (existsSync(to)) throw new Error(`There’s already a folder at ${to}.`);
   await mkdir(path.dirname(to), { recursive: true })
     .then(() => git(repo, "worktree", "move", from, to))

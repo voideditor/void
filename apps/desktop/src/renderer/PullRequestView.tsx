@@ -72,48 +72,29 @@ function PullRequestPage({ url, projectId }: { url: string; projectId: string | 
   return (
     <div className="pr">
       <header className="pr-header">
-        <h2 className="pr-title">
-          {pr.title} <span className="pr-number">#{pr.number}</span>
-        </h2>
+        <h2 className="pr-title">{pr.title} <span className="pr-number">#{pr.number}</span></h2>
         <div className="pr-meta">
-          <span className={clsx("pr-state", state)}>
-            <PullRequestIcon pr={pr} size={13} />
-            {label}
-          </span>
-          <span className="pr-branches">
-            <b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code>
-          </span>
-          <span className="pr-counts">
-            <span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span>
-          </span>
+          <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
+          <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
+          <span className="pr-counts"><span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span></span>
           <Tip label="Open on GitHub">
-            <a className="icon-button pr-github" href={pr.url} target="_blank" rel="noreferrer" aria-label="Open on GitHub">
-              <ExternalLink size={13} />
-            </a>
+            <a className="icon-button pr-github" href={pr.url} target="_blank" rel="noreferrer" aria-label="Open on GitHub"><ExternalLink size={13} /></a>
           </Tip>
         </div>
       </header>
       {/* Where a review happens, as on GitHub: the files, with their comments. */}
       <Tabs.Root className="pr-tabs" defaultValue="files">
         <Tabs.List className="tab-bar pr-tab-list">
-          <Tabs.Trigger value="conversation" className="tab pr-tab">
-            Conversation <span className="count">{pr.conversation.length}</span>
-          </Tabs.Trigger>
-          <Tabs.Trigger value="files" className="tab pr-tab">
-            Files changed <span className="count">{files.length}</span>
-          </Tabs.Trigger>
+          <Tabs.Trigger value="conversation" className="tab pr-tab">Conversation <span className="count">{pr.conversation.length}</span></Tabs.Trigger>
+          <Tabs.Trigger value="files" className="tab pr-tab">Files changed <span className="count">{files.length}</span></Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="conversation" className="pr-tab-content">
           <div className="pr-conversation">
             <Comment author={pr.author} createdAt={pr.createdAt} body={pr.body} empty="No description provided." />
-            {pr.conversation.map((c) => (
-              <Comment key={c.id} author={c.author} createdAt={c.createdAt} body={c.body} review={c.review} />
-            ))}
+            {pr.conversation.map((c) => <Comment key={c.id} {...c} />)}
           </div>
         </Tabs.Content>
-        <Tabs.Content value="files" className="pr-tab-content">
-          <FilesChanged pr={pr} files={files} />
-        </Tabs.Content>
+        <Tabs.Content value="files" className="pr-tab-content"><FilesChanged pr={pr} files={files} /></Tabs.Content>
       </Tabs.Root>
     </div>
   );
@@ -185,9 +166,7 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: FileData[]
     <div className="pr-files">
       {pending.length > 0 && (
         <div className="pr-review-bar">
-          <span className="pr-pending-count">
-            {pending.length} pending {pending.length === 1 ? "comment" : "comments"}
-          </span>
+          <span className="pr-pending-count">{pending.length} pending {pending.length === 1 ? "comment" : "comments"}</span>
           <button type="button" className="button primary" disabled={submit.isPending} onClick={() => submit.mutate()}>Submit review</button>
         </div>
       )}
@@ -223,7 +202,7 @@ const PullRequestFile = memo(function PullRequestFile({ file, path, url, comment
     const place = (key: string | undefined, node: ReactNode) => (key ? rows.set(key, [...(rows.get(key) ?? []), node]) : outdated.push(node));
     for (const root of comments.filter((c) => c.inReplyTo === undefined || !comments.some((r) => r.id === c.inReplyTo))) {
       const thread = [root, ...comments.filter((c) => c.inReplyTo === root.id)];
-      place(root.line === null ? undefined : keys.get(`${root.side}:${root.line}`), <Thread key={root.id} comments={thread} />);
+      place(root.line === null ? undefined : keys.get(`${root.side}:${root.line}`), <div key={root.id} className="pr-thread">{thread.map((c) => <Comment key={c.id} {...c} />)}</div>);
     }
     for (const comment of pending) place(keys.get(`${comment.side}:${comment.line}`), <PendingNote key={comment.id} url={url} comment={comment} />);
     if (draft) place(draft.key, <CommentEditor key="draft" url={url} spot={draft} onDone={() => onDraft(null)} />);
@@ -238,16 +217,6 @@ const PullRequestFile = memo(function PullRequestFile({ file, path, url, comment
   );
   return <ChangedFile file={file} widgets={widgets} onLineClick={lineClick} footer={footer} />;
 });
-
-function Thread({ comments }: { comments: ReviewComment[] }) {
-  return (
-    <div className="pr-thread">
-      {comments.map((c) => (
-        <Comment key={c.id} author={c.author} createdAt={c.createdAt} body={c.body} />
-      ))}
-    </div>
-  );
-}
 
 /** Changes the pull request's pending comments: once changed, those left. */
 function usePendingChange(url: string, change: () => Promise<PendingComment[]>, then?: () => void) {
@@ -267,11 +236,7 @@ function PendingNote({ url, comment }: { url: string; comment: PendingComment })
     <div className="pr-comment pending">
       <div className="pr-comment-head">
         <span className="pr-pending-badge">Pending</span>
-        <Tip label="Delete comment">
-          <button type="button" className="icon-button pr-comment-delete" aria-label="Delete comment" disabled={remove.isPending} onClick={() => remove.mutate()}>
-            <X size={13} />
-          </button>
-        </Tip>
+        <button type="button" className="icon-button pr-comment-delete" aria-label="Delete comment" disabled={remove.isPending} onClick={() => remove.mutate()}><X size={13} /></button>
       </div>
       <Markdown text={comment.body} />
     </div>

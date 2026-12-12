@@ -6,26 +6,12 @@ import { each, editorUserDir, entries, gone, list, oneLine, opt, parseJson, Tran
 
 const Uri = z.object({ path: opt(z.string()), fsPath: opt(z.string()), uri: opt(z.object({ path: opt(z.string()) })) });
 const Markdown = opt(z.union([z.string(), z.object({ value: z.string() }).transform((m) => m.value)]));
-const Request = z.object({
-  requestId: opt(z.string()),
-  timestamp: opt(z.number()),
-  message: opt(z.object({ text: opt(z.string()) })),
-  /** Markdown (`value`, no `kind`), tool calls, file edits, and things not shown (thinking, progress). */
-  response: each(
-    z.object({
-      kind: opt(z.string()),
-      value: Markdown,
-      toolCallId: opt(z.string()),
-      toolId: opt(z.string()),
-      invocationMessage: Markdown,
-      pastTenseMessage: Markdown,
-      toolSpecificData: opt(z.object({ commandLine: opt(z.object({ original: opt(z.string()) })) })),
-      uri: opt(Uri),
-      inlineReference: opt(Uri),
-      name: opt(z.string()),
-    }),
-  ),
+/** A reply's item: Markdown (`value`, no `kind`), a tool call, a file edit, or something not shown (thinking, progress). */
+const Item = z.object({
+  kind: opt(z.string()), value: Markdown, toolCallId: opt(z.string()), toolId: opt(z.string()), invocationMessage: Markdown, pastTenseMessage: Markdown,
+  toolSpecificData: opt(z.object({ commandLine: opt(z.object({ original: opt(z.string()) })) })), uri: opt(Uri), inlineReference: opt(Uri), name: opt(z.string()),
 });
+const Request = z.object({ requestId: opt(z.string()), timestamp: opt(z.number()), message: opt(z.object({ text: opt(z.string()) })), response: each(Item) });
 type Request = z.infer<typeof Request>;
 const Session = z.object({ sessionId: opt(z.string()), customTitle: opt(z.string()), creationDate: opt(z.number()), lastMessageDate: opt(z.number()), requests: each(Request) });
 type Session = z.infer<typeof Session>;
@@ -92,7 +78,7 @@ function addRequest(transcript: Transcript, request: Request, key: string): void
 }
 
 /** What a response item shows: text (markdown, or a file it refers to), or a call (a tool's, or a file's edit); "" for what isn't shown. */
-function shownOf(item: Request["response"][number], key: string): string | { toolCallId: string | undefined; toolName: string | undefined; input: unknown; title: string } {
+function shownOf(item: z.infer<typeof Item>, key: string): string | { toolCallId: string | undefined; toolName: string | undefined; input: unknown; title: string } {
   if (item.kind === undefined || item.kind === "markdownContent") return item.value ?? "";
   if (item.kind === "inlineReference") return `\`${item.name ?? path.basename(uriPath(item.inlineReference) ?? "")}\``;
   if (item.kind === "toolInvocationSerialized") {

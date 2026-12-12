@@ -5,7 +5,7 @@ import { emit, type Handlers } from "../ipc";
 import { fakeEncryptor, safeStorageEncryptor } from "../secrets";
 import { PluginHub, type Approver } from "./hub";
 import { findServers } from "./imports";
-import { iconData, iconOf, planFor, registryPage, serverNamed, titleOf } from "./registry";
+import { aboutOf, iconData, planFor, registryPage, serverNamed } from "./registry";
 import { PluginStore, type SavedPlugin } from "./store";
 
 // Checks (--mock-ai): secrets skip the keychain (whose first use can prompt), and other apps' servers are only those in the home
@@ -31,7 +31,11 @@ export function pluginHandlers(dir: string) {
     if (!plugin) throw new Error("That plugin isn’t added.");
     return plugin;
   };
-  const info = async (id: string) => plugins.info(await find(id));
+  /** `act` done to the plugin, then how it is. */
+  const after = async (id: string, act: (plugin: SavedPlugin) => Promise<unknown>) => {
+    await act(await find(id));
+    return plugins.info(await find(id));
+  };
   // Connected (or found to need signing in) before it's shown added, a while at most: a package's first run may download it.
   const connected = (plugin: SavedPlugin) => Promise.race([plugins.connect(plugin), sleep(plugin.kind === "remote" ? 30_000 : 15_000)]);
 
@@ -48,42 +52,28 @@ export function pluginHandlers(dir: string) {
       const server = await serverNamed(name);
       const plan = planFor(server);
       if (!plan) throw new Error("This server can’t be added: it has no address, and no package that runs here.");
-      const { kind, where, inputs } = plan;
-      const about = { name: server.name, title: titleOf(server), description: server.description?.trim() ?? "", icon: iconOf(server) };
-      const plugin = await store.add({ ...about, kind, where, inputs }, plan.build(values), values);
+      const plugin = await store.add({ ...aboutOf(server), kind: plan.kind, where: plan.where, inputs: plan.inputs }, plan.build(values), values);
       emit("plugins:changed");
-      await connected(plugin);
-      return info(plugin.id);
+      return after(plugin.id, () => connected(plugin));
     },
-    signInPlugin: async (id) => {
-      await plugins.signIn(await find(id));
-      return info(id);
-    },
+    signInPlugin: (id) => after(id, (plugin) => plugins.signIn(plugin)),
     cancelPluginSignIn: (id) => plugins.cancelSignIn(id),
-    setPluginKeys: async (id, given) => {
-      const plugin = await find(id);
-      const plan = planFor(await serverNamed(plugin.name, plugin.kind));
-      if (!plan) throw new Error("This server can’t be added any more.");
-      const values = { ...(await store.values(id)), ...given };
-      await store.setJson(id, "connection", plan.build(values));
-      await store.setJson(id, "values", values);
-      await plugins.reconnect(plugin);
-      return info(id);
-    },
-    reconnectPlugin: async (id) => {
-      await plugins.reconnect(await find(id));
-      return info(id);
-    },
+    setPluginKeys: (id, given) =>
+      after(id, async (plugin) => {
+        const plan = planFor(await serverNamed(plugin.name, plugin.kind));
+        if (!plan) throw new Error("This server can’t be added any more.");
+        const values = { ...(await store.values(id)), ...given };
+        await store.setJson(id, "connection", plan.build(values));
+        await store.setJson(id, "values", values);
+        await plugins.reconnect(plugin);
+      }),
+    reconnectPlugin: (id) => after(id, (plugin) => plugins.reconnect(plugin)),
     removePlugin: async (id) => {
       await plugins.forget(id);
       await store.remove(id);
       emit("plugins:changed");
     },
-    setToolPermission: async (id, tool, permission) => {
-      await find(id);
-      await plugins.setPermission(id, tool, permission);
-      return info(id);
-    },
+    setToolPermission: (id, tool, permission) => after(id, () => plugins.setPermission(id, tool, permission)),
     importableServers: async () => (await foundServers()).map(({ key, name, app, alsoIn, where }) => ({ key, name, app, alsoIn, where })),
     importServers: async (keys, wait) => {
       const added = await store.list();

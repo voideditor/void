@@ -4,7 +4,7 @@ import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dn
 import { CSS } from "@dnd-kit/utilities";
 import type { ReactNode } from "react";
 
-// The same objects each time: dnd-kit's sensors are made from them.
+// The same objects each time: dnd-kit's sensors are made from them. A few pixels' move before a drag keeps plain clicks.
 export const DRAG = { activationConstraint: { distance: 5 } };
 const ALONG = [restrictToHorizontalAxis, restrictToParentElement];
 

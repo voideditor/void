@@ -73,7 +73,7 @@ export function interrupted(messages: Thread["messages"]): boolean {
 }
 
 export function savedLog(messages: Thread["messages"]): UIMessage[] {
-  return messages.map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] }));
+  return messages.map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(m.title ? { metadata: { title: m.title } } : {}) }));
 }
 
 /** The chat as saved, with the reply going (`live`, unless it's saved already) where it took in the messages added as it ran. */
@@ -113,17 +113,17 @@ function act(item: Item, action: Action, before: Map<Item, ItemState>): void {
       before.set(item, item.state);
       item.state = "revoked";
       settle(item);
-      return;
+      break;
     case "undone":
       if (item.state === "done") item.state = "queued";
-      return;
+      break;
     case "done":
       // What the agent showed them, seen; what it asked them still waits for their answer.
       item.state = "done";
       settle(item, shown);
-      return;
+      break;
     case "unrevoke":
-      return;
+      break;
   }
 }
 

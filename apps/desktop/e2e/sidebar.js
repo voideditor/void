@@ -339,7 +339,7 @@ const savedThreads = () =>
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
       caret: !!h.querySelector(":scope > .caret:first-child"),
-      icon: !!h.querySelector(".kanban-group-icon"),
+      icon: !!h.querySelector(".status-icon"),
       rows: String(h.closest(".kanban-group").querySelectorAll(".task-row").length),
     })),
   );
@@ -433,7 +433,7 @@ const savedThreads = () =>
   check(!fitted.scrolls && fitted.start === "0px" && fitted.end === "0px", "made tall enough to fit while scrolled to its end, it's sharp at both edges, its top no longer faded", fitted);
 
   // ---- a project's row has no state dot, its place before its name kept empty, whatever its chats' state: that's on its Kanban,
-  // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), with
+  // each task under its state's group (waiting on the user, Todo, its row saying why; a reply in progress, In Progress), with
   // nothing at its row's left
   /** Each sidebar row's dot's place: what's in it. */
   const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
@@ -445,10 +445,10 @@ const savedThreads = () =>
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "ready", why: null, first: "task-title" };
+  const ready = { group: "in_review", why: null, first: "task-priority" };
   check(
-    same(blogState, { group: "needs_you", why: null, first: "task-title" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks' groups on their Kanbans have it: blog's chat waits on you, its task under Needs you (no words after its title: the group says it); notes' are Ready; no row has a mark at its left",
+    same(blogState, { group: "todo", why: null, first: "task-priority" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks' groups on their Kanbans have it: blog's chat waits on you, its task under Todo (no words after its title: the group says it); notes' are In Review; no row has a mark at its left",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -463,12 +463,12 @@ const savedThreads = () =>
     for (const end = Date.now() + ms; Date.now() < end && (await groupOf(title)) !== group; ) await page.waitForTimeout(100);
     return groupOf(title);
   };
-  const busy = await groupSoon("Refactor the DB", "working", 5000);
-  check(busy === "working" && same(await dots(), [0, 0, 0, 0]), "a reply in progress: its task's under Working on the Kanban; its project's row, still nothing", { busy, dots: await dots() });
+  const busy = await groupSoon("Refactor the DB", "in_progress", 5000);
+  check(busy === "in_progress" && same(await dots(), [0, 0, 0, 0]), "a reply in progress: its task's under In Progress on the Kanban; its project's row, still nothing", { busy, dots: await dots() });
   await away();
   await shot("in-progress.png", { x: 0, y: 0, width: 1200, height: 780 });
-  const doneAway = await groupSoon("Refactor the DB", "ready", 20000);
-  check(doneAway === "ready", "done while it's not shown: out of Working, back under Ready", doneAway);
+  const doneAway = await groupSoon("Refactor the DB", "in_review", 20000);
+  check(doneAway === "in_review", "done while it's not shown: out of In Progress, back under In Review", doneAway);
 
   // ---- a project's row is the selected one while anything of it shows: its Kanban, its tasks' pages, whichever of their tabs
   await openKanban("shop");
@@ -492,17 +492,18 @@ const savedThreads = () =>
     title: document.querySelector(".kanban .board-title")?.textContent,
     tasks: [...document.querySelectorAll(".kanban .task-row")].map((r) => `${r.dataset.title}: ${r.querySelector(".task-share-icon") ? "who sees it" : "none"}`),
     menu: document.querySelectorAll(".kanban .board-more").length,
+    filters: document.querySelectorAll(".kanban .board-filters").length,
     selected: [...document.querySelectorAll(".sidebar .row.selected .label")].map((l) => l.textContent),
   }));
   check(
-    same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 0, selected: ["No project"] }),
-    "the No project row opens its Kanban, No project: each chat in no project a task, newest first, nothing marked (nothing's shared from it); no ⋯ (no settings, no Just me); its row the selected one",
+    same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 1, filters: 1, selected: ["No project"] }),
+    "the No project row opens its Kanban, No project: each chat in no project a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
     noProject,
   );
-  // Its box is a project's: opened out, what it makes, who sees it and you (nothing in no project is shared; a
+  // Its box is a project's: opened out, what it makes, a priority, who sees it and you (nothing in no project is shared; a
   // recurring task's listed in its project's settings, so none here).
   await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
+  await page.locator(".kanban .composer-title").waitFor({ timeout: 3000 });
   const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -510,8 +511,8 @@ const savedThreads = () =>
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["Run mode", "You"], makes: ["Run mode", "Backlog", "PR reviewer", "Recurring"] }),
-    "No project's box is a project's: opened out, what it makes and you",
+    same(noProjectBox, { props: ["Priority", "You", "Run mode"], makes: ["Run mode", "Backlog", "PR reviewer", "Recurring"] }),
+    "No project's box is a project's: opened out, what it makes, a priority and you",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -529,7 +530,7 @@ const savedThreads = () =>
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Rename R", "Delete… D"]), "a chat in no project's menu, on its row: Rename, Delete…", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Rename R", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Rename, Delete…", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -769,8 +770,8 @@ const savedThreads = () =>
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Rename R", "Delete… D"]),
-    "a chat's task's menu: Rename, Delete…, each with its key (no Copy worktree name: it has no worktree)",
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Rename R", "Delete… D"]),
+    "a chat's task's menu: Priority, Rename, Delete…, each with its key (no Copy worktree name: it has no worktree)",
     await menuEntries(),
   );
   await away();
@@ -947,8 +948,8 @@ const savedThreads = () =>
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
-    "a task's menu, on its row: Open in, Copy worktree name, Rename, Archive, Delete…",
+    JSON.stringify(await menuItems()) === JSON.stringify(["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    "a task's menu, on its row: Priority, Open in, Copy worktree name, Rename, Archive, Delete…",
     await menuItems(),
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));

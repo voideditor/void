@@ -41,76 +41,20 @@ interface SettingsModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   section: SettingsSection;
-  /** Opened from Invite people…: Team's invite link glows as it shows. */
-  glowInvite: boolean;
   onSectionChange: (section: SettingsSection) => void;
   state: AppState;
   actions: SettingsActions;
 }
 
-export function SettingsModal({ open, onOpenChange, section, glowInvite, onSectionChange, state, actions }: SettingsModalProps) {
+export function SettingsModal({ open, onOpenChange, section, onSectionChange, state, actions }: SettingsModalProps) {
   // A provider's sign-in typed but not connected: until it's connected or cancelled, Settings can't close.
   const [unsaved, setUnsaved] = useState(false);
   // While a provider's being connected, what Escape does instead of closing Settings: a step back out of that.
   const stepBack = useRef<(() => void) | null>(null);
   const onEscapeChange = useCallback((escape: (() => void) | null) => void (stepBack.current = escape), []);
-  const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
-  const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
-  const chatsApart = new Set(archived.map((t) => t.projectId)).size > 1;
-  const worktreesApart = new Set(worktrees.map(({ project }) => project.id)).size > 1;
-  const projectName = (projectId: string | null) => (chatsApart ? state.projects.find((p) => p.id === projectId)?.name : null);
   // A project that's gone shows Providers instead.
   const shown = section.startsWith("project:") && !state.projects.some((p) => `project:${p.id}` === section) ? "providers" : section;
-  const sections: Section[] = [
-    { id: "account", label: "Account", content: <AccountSettings /> },
-    { id: "share", label: "Team", content: <ShareSettings cloud={state.cloud} glowInvite={glowInvite} /> },
-    { id: "providers", label: "Providers", content: <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} /> },
-    { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Configurations", content: <><ChatSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
-    { id: "skills", label: "Skills", content: <SkillsSettings /> },
-    {
-      id: "archived",
-      label: "Closed chats",
-      content: (
-        <ArchivedList
-          empty="No closed chats"
-          back={{ label: "Reopen", icon: Undo2 }}
-          items={archived.map((t) => ({
-            key: t.id,
-            label: t.title,
-            where: [projectName(t.projectId), t.worktreeLabel].filter(Boolean).join(" › "),
-            onBack: () => actions.unarchive(t.id),
-            onDelete: () => actions.remove(t.id),
-          }))}
-        />
-      ),
-    },
-    {
-      id: "worktrees",
-      label: "Archived worktrees",
-      content: (
-        <ArchivedList
-          empty="No archived worktrees"
-          back={{ label: "Restore", icon: ArchiveRestore }}
-          items={worktrees.map(({ project, worktree }) => ({
-            key: `${project.id}:${worktree.path}`,
-            label: worktree.label,
-            where: worktreesApart ? project.name : null,
-            onBack: () => actions.restoreWorktree(project.id, worktree.path),
-            onDelete: () => actions.deleteWorktree(project.id, worktree.path),
-          }))}
-        />
-      ),
-    },
-    { id: "projects", label: "New projects", content: <ProjectsSettings /> },
-    ...state.projects.map(
-      (p): Section => ({
-        id: `project:${p.id}`,
-        label: p.name,
-        content: <ProjectSettings project={p} onRename={(name) => actions.renameProject(p.id, name)} onSetFolder={(path) => actions.setProjectFolder(p.id, path)} />,
-      }),
-    ),
-  ];
+  const sections = sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} />);
   // Its column as wide as the sidebar it's over (to a whole pixel, so what's beside it is on one): the window's left stays put.
   const sidebar = open ? document.querySelector<HTMLElement>(".sidebar")?.getBoundingClientRect().width : undefined;
   const back = (
@@ -136,14 +80,54 @@ export function SettingsModal({ open, onOpenChange, section, glowInvite, onSecti
             stepBack.current();
           }}
         >
-          <VisuallyHidden.Root asChild>
-            <Dialog.Title>Settings</Dialog.Title>
-          </VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={shown} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel your changes first">{back}</Tip> : back} />
+          <VisuallyHidden.Root asChild><Dialog.Title>Settings</Dialog.Title></VisuallyHidden.Root>
+          <SettingsPage sections={sections} shown={shown} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel first">{back}</Tip> : back} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+/** Every section, in order: the app's, then each project's. */
+function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
+  const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
+  const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
+  // Where they're from, when they're from more than one project.
+  const chatsApart = new Set(archived.map((t) => t.projectId)).size > 1;
+  const worktreesApart = new Set(worktrees.map(({ project }) => project.id)).size > 1;
+  const projectName = (projectId: string | null) => (chatsApart ? state.projects.find((p) => p.id === projectId)?.name : null);
+  const chats = archived.map((t) => ({
+    key: t.id,
+    label: t.title,
+    where: [projectName(t.projectId), t.worktreeLabel].filter(Boolean).join(" › "),
+    onBack: () => actions.unarchive(t.id),
+    onDelete: () => actions.remove(t.id),
+  }));
+  const trees = worktrees.map(({ project, worktree }) => ({
+    key: `${project.id}:${worktree.path}`,
+    label: worktree.label,
+    where: worktreesApart ? project.name : null,
+    onBack: () => actions.restoreWorktree(project.id, worktree.path),
+    onDelete: () => actions.deleteWorktree(project.id, worktree.path),
+  }));
+  return [
+    { id: "account", label: "Account", content: <AccountSettings /> },
+    { id: "share", label: "Team", content: <ShareSettings cloud={state.cloud} /> },
+    { id: "providers", label: "Providers", content: providers },
+    { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
+    { id: "configurations", label: "Configurations", content: <><ChatSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
+    { id: "skills", label: "Skills", content: <SkillsSettings /> },
+    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Reopen", icon: Undo2 }} items={chats} /> },
+    { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
+    { id: "projects", label: "New projects", content: <ProjectsSettings /> },
+    ...state.projects.map(
+      (p): Section => ({
+        id: `project:${p.id}`,
+        label: p.name,
+        content: <ProjectSettings project={p} onRename={(name) => actions.renameProject(p.id, name)} onSetFolder={(path) => actions.setProjectFolder(p.id, path)} />,
+      }),
+    ),
+  ];
 }
 
 interface Archived {
@@ -155,30 +139,17 @@ interface Archived {
 }
 
 function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string; back: { label: string; icon: LucideIcon } }) {
-  if (items.length === 0)
-    return (
-      <ul className="archived">
-        <li className="empty">
-          <span className="label">{empty}</span>
-        </li>
-      </ul>
-    );
   return (
     <ul className="archived">
+      {items.length === 0 && <li className="empty"><span className="label">{empty}</span></li>}
       {items.map(({ key, label, where, onBack, onDelete }) => (
         <li key={key}>
           <span className="label">{label}</span>
           {where !== null && <span className="where">{where}</span>}
           <Tip label={back.label}>
-            <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}>
-              <back.icon size={14} />
-            </button>
+            <button type="button" className="icon-button small" aria-label={`${back.label} ${label}`} onClick={onBack}><back.icon size={14} /></button>
           </Tip>
-          <Tip label="Delete">
-            <button type="button" className="icon-button small" aria-label={`Delete ${label}`} onClick={onDelete}>
-              <Trash2 size={14} />
-            </button>
-          </Tip>
+          <button type="button" className="icon-button small" aria-label={`Delete ${label}`} onClick={onDelete}><Trash2 size={14} /></button>
         </li>
       ))}
     </ul>
@@ -245,6 +216,11 @@ function SettingsPage({ sections, shown, onShownChange, back }: { sections: Sect
     onShownChange(current);
   };
   const stopKeeping = () => (keeping.current = false);
+  const choose = (id: SettingsSection) => {
+    scrollTo(id);
+    onShownChange(id);
+  };
+  const state = (id: SettingsSection) => (id === shown ? "active" : "inactive");
 
   return (
     <>
@@ -252,17 +228,7 @@ function SettingsPage({ sections, shown, onShownChange, back }: { sections: Sect
         <div className="titlebar" />
         {back}
         {sections.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            className="settings-nav-item"
-            data-state={s.id === shown ? "active" : "inactive"}
-            aria-current={s.id === shown || undefined}
-            onClick={() => {
-              scrollTo(s.id);
-              onShownChange(s.id);
-            }}
-          >
+          <button key={s.id} type="button" className="settings-nav-item" data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
             {s.id.startsWith("project:") && <Package size={14} />}
             <span className="label">{s.label}</span>
           </button>
@@ -272,7 +238,7 @@ function SettingsPage({ sections, shown, onShownChange, back }: { sections: Sect
         <div className="titlebar" />
         <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
           {sections.map((s) => (
-            <section key={s.id} className="settings-section" data-section={s.id} data-state={s.id === shown ? "active" : "inactive"} aria-label={s.label}>
+            <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>
               <h2 className="divider">{s.label}</h2>
               {s.content}
             </section>

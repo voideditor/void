@@ -38,16 +38,8 @@ export const foundIn = (server: ImportableServer) => `${[server.app, ...server.a
 
 const RUNS_HERE = "It runs on your computer, with this command:";
 
-/** `anyOne`: of keys its server asked for, any one will do; else what's required. */
-interface Asking {
-  key: string;
-  title: string;
-  about: string;
-  command: string | null;
-  inputs: PluginInput[];
-  anyOne: boolean;
-  go: (values: Record<string, string>) => void;
-}
+/** What's asked before a plugin's added: the keys its server asked for (any one will do), what one on the web requires, or a package's command, to install. */
+type Asking = { key: string; title: string; about: string; inputs: PluginInput[]; go: (values: Record<string, string>) => void } & ({ kind: "keys" | "connect" } | { kind: "install"; command: string });
 
 /** What's needed asked for first (and a package's command shown), then added; then signed in to, if its server asks, or keys asked for. */
 export function useAdding() {
@@ -63,21 +55,21 @@ export function useAdding() {
   const keys = ({ id, title, status }: PluginInfo) => {
     if (status.state !== "keys") return;
     const go = (values: Record<string, string>) => run(id, `Couldn’t connect ${title}`, () => api.setPluginKeys(id, values));
-    setAsking({ key: id, title, about: status.error ?? `${title} asks for a key to connect.`, command: null, inputs: status.inputs, anyOne: true, go });
+    setAsking({ kind: "keys", key: id, title, about: status.error ?? `${title} asks for a key to connect.`, inputs: status.inputs, go });
   };
   const follow = (plugin: PluginInfo) => (plugin.status.state === "sign-in" ? signIn(plugin) : keys(plugin));
   const add = (server: RegistryServer) => {
     const go = (values: Record<string, string>) => run(server.name, `Couldn’t add ${server.title}`, () => api.addPlugin(server.name, values));
     const required = server.inputs.filter((input) => input.required).length;
     if (server.add === "remote" && required === 0) return go({});
-    const about = server.add === "package" ? RUNS_HERE : `${server.title} needs ${required === 1 ? "this" : "these"} to connect.`;
-    const command = server.add === "package" ? server.command : null;
-    setAsking({ key: server.name, title: server.title, about, command, inputs: server.inputs, anyOne: false, go });
+    const asked = { key: server.name, title: server.title, inputs: server.inputs, go };
+    if (server.add === "package") return setAsking({ ...asked, kind: "install", command: server.command, about: RUNS_HERE });
+    setAsking({ ...asked, kind: "connect", about: `${server.title} needs ${required === 1 ? "this" : "these"} to connect.` });
   };
   const bringOver = (server: ImportableServer) => {
     const go = () => run(server.key, `Couldn’t add ${server.name}`, () => api.importServers([server.key]));
     if (/^https?:\/\//.test(server.where)) return go();
-    setAsking({ key: server.key, title: server.name, about: RUNS_HERE, command: server.where, inputs: [], anyOne: false, go });
+    setAsking({ kind: "install", key: server.key, title: server.name, about: RUNS_HERE, command: server.where, inputs: [], go });
   };
   return { busy, add, bringOver, signIn, keys, dialog: asking && <AddDialog key={asking.key} asking={asking} onClose={() => setAsking(null)} /> };
 }
@@ -87,8 +79,8 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
   const [values, setValues] = useState<Record<string, string>>({});
   const inputs = [...asking.inputs].sort((a, b) => Number(b.required) - Number(a.required));
   const given = (input: PluginInput) => !!values[input.id]?.trim();
-  const ready = asking.anyOne ? inputs.some(given) : inputs.every((input) => !input.required || given(input));
-  const install = asking.command !== null;
+  const ready = asking.kind === "keys" ? inputs.some(given) : inputs.every((input) => !input.required || given(input));
+  const install = asking.kind === "install";
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
@@ -129,9 +121,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
           </form>
           <div className="alert-buttons">
             {button("Cancel", onClose, "button")}
-            <button type="submit" form="plugin-add" className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>
-              {install ? "Install" : "Connect"}
-            </button>
+            <button type="submit" form="plugin-add" className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>{install ? "Install" : "Connect"}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -146,59 +136,37 @@ function Logo({ url }: { url: string | null }) {
   if (data && !bundled) return <img className="logo" src={data} alt="" />;
   return (
     <span className={clsx("logo", bundled && !bundled.color && "logo-mono")}>
-      {bundled ? (
-        <svg viewBox="0 0 24 24" width={14} height={14} aria-hidden>
-          <path d={bundled.path} fill={bundled.color ?? "currentColor"} />
-        </svg>
-      ) : (
-        <Blocks size={14} />
-      )}
+      {bundled ? <svg viewBox="0 0 24 24" width={14} height={14} aria-hidden><path d={bundled.path} fill={bundled.color ?? "currentColor"} /></svg> : <Blocks size={14} />}
     </span>
   );
 }
 
 const spinner = (label: string) => <LoaderCircle size={14} className="spin plugin-spinner" aria-label={label} />;
-const button = (label: string, onClick: () => void, className = "button small") => (
-  <button type="button" className={className} onClick={onClick}>
-    {label}
-  </button>
-);
+const button = (label: string, onClick: () => void, className = "button small") => <button type="button" className={className} onClick={onClick}>{label}</button>;
 const attempt = (title: string, task: Promise<unknown>) => void task.catch((err: unknown) => showError(title, err));
 
-function Row({ id, name, icon, detail, end }: { id: string; name: string; icon: string | null; detail: string; end: ReactNode }) {
+/** A plugin that isn't added: its logo, name and what it does; at its end, a spinner while it's being added (`busy`). */
+function Row({ id, name, icon, detail, busy, end }: { id: string; name: string; icon: string | null; detail: string; busy: boolean; end: ReactNode }) {
   return (
     <div className="list-item large plugin-row" data-plugin={id}>
       <Logo url={icon} />
       <span className="label">{name}</span>
       <span className="list-detail">{detail}</span>
-      <span className="plugin-end">{end}</span>
+      <span className="plugin-end">{busy ? spinner("Adding") : end}</span>
     </div>
   );
 }
 
 export function RegistryRow({ server, added, adding }: { server: RegistryServer; added: boolean; adding: Adding }) {
-  const end = adding.busy.includes(server.name) ? (
-    spinner("Adding")
-  ) : added ? (
-    <span className="plugin-note">Added</span>
-  ) : (
-    button(server.add === "package" ? "Install" : "Connect", () => adding.add(server))
-  );
-  return <Row id={server.name} name={server.title} icon={server.icon} detail={server.description} end={end} />;
+  const end = added ? <span className="plugin-note">Added</span> : button(server.add === "package" ? "Install" : "Connect", () => adding.add(server));
+  return <Row id={server.name} name={server.title} icon={server.icon} detail={server.description} busy={adding.busy.includes(server.name)} end={end} />;
 }
 
 const PERMISSIONS = [
   { value: "ask", label: "Ask" },
   { value: "allow", label: "Allow" },
 ];
-const WAITING: Record<PluginStatus["state"], string> = {
-  connecting: "Connecting",
-  connected: "",
-  "sign-in": "Sign in needed",
-  "signing-in": "Signing in",
-  keys: "Needs a key",
-  failed: "",
-};
+const WAITING: Record<PluginStatus["state"], string> = { connecting: "Connecting", connected: "", "sign-in": "Sign in needed", "signing-in": "Signing in", keys: "Needs a key", failed: "" };
 
 function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
   const confirm = useConfirm();
@@ -209,12 +177,7 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
   const actions: Record<PluginStatus["state"], ReactNode> = {
     connecting: spinner("Connecting"),
     connected: null,
-    "signing-in": (
-      <>
-        {spinner("Signing in")}
-        {button("Cancel", () => void api.cancelPluginSignIn(id), "button ghost small")}
-      </>
-    ),
+    "signing-in": <>{spinner("Signing in")}{button("Cancel", () => void api.cancelPluginSignIn(id), "button ghost small")}</>,
     "sign-in": button("Sign in", () => adding.signIn(plugin)),
     keys: button("Enter key", () => adding.keys(plugin)),
     failed: button("Retry", () => attempt(`Couldn’t connect ${title}`, api.reconnectPlugin(id))),
@@ -228,9 +191,7 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
           <Logo url={plugin.icon} />
           <span className="label">{title}</span>
           {tools && <Caret open={open} />}
-          <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>
-            {tools ? `${tools.length} ${tools.length === 1 ? "tool" : "tools"}` : (error ?? WAITING[status.state])}
-          </span>
+          <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{tools ? `${tools.length} ${tools.length === 1 ? "tool" : "tools"}` : (error ?? WAITING[status.state])}</span>
         </button>
         <span className="plugin-end">
           {adding.busy.includes(id) ? spinner("Connecting") : actions[status.state]}
@@ -289,24 +250,14 @@ function AllPlugins({ search, plugins, adding }: { search: string; plugins: Plug
   return (
     <section>
       <h2 className="divider">All plugins</h2>
-      {registry.isError ? null : registry.isPending ? (
-        <div className="plugins-more">
-          <LoaderCircle size={14} className="spin" aria-label="Loading" />
-        </div>
-      ) : servers.length === 0 ? (
+      {registry.isPending && <div className="plugins-more"><LoaderCircle size={14} className="spin" aria-label="Loading" /></div>}
+      {registry.isSuccess && (
         <div className="plugins-list">
-          <p className="list-item large empty plugins-empty">No plugins found</p>
-        </div>
-      ) : (
-        <div className="plugins-list">
-          {servers.map((server) => (
-            <RegistryRow key={server.name} server={server} added={addedAs(plugins, server.name)} adding={adding} />
-          ))}
+          {servers.length === 0 && <p className="list-item large empty plugins-empty">No plugins found</p>}
+          {servers.map((server) => <RegistryRow key={server.name} server={server} added={addedAs(plugins, server.name)} adding={adding} />)}
         </div>
       )}
-      <div ref={end} className="plugins-more">
-        {isFetchingNextPage && <LoaderCircle size={14} className="spin" aria-label="Loading more" />}
-      </div>
+      <div ref={end} className="plugins-more">{isFetchingNextPage && <LoaderCircle size={14} className="spin" aria-label="Loading more" />}</div>
     </section>
   );
 }
@@ -335,23 +286,14 @@ export function PluginsPage() {
     <div className="plugins-page">
       <div className="plugins-scroll">
         <SearchField close={typed ? { label: "Clear", onClick: clear } : null}>
-          <input
-            ref={searchField}
-            className="command-input"
-            placeholder="Search plugins"
-            aria-label="Search plugins"
-            spellCheck={false}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-          />
+          <input ref={searchField} className="command-input" placeholder="Search plugins" aria-label="Search plugins" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} />
         </SearchField>
         <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
         <List
           title="In your other apps"
-          rows={offered.map((server) => {
-            const end = adding.busy.includes(server.key) ? spinner("Adding") : button("Add", () => adding.bringOver(server));
-            return <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} end={end} />;
-          })}
+          rows={offered.map((server) => (
+            <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
+          ))}
         />
         <AllPlugins search={search} plugins={plugins} adding={adding} />
       </div>

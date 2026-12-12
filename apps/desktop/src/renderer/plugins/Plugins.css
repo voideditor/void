@@ -4,11 +4,6 @@
   min-width: 0;
 }
 
-.plugins-scroll {
-  flex: 1;
-  min-height: 0;
-}
-
 .plugins-list {
   display: flex;
   flex-direction: column;
@@ -18,15 +13,6 @@
 /* None found: the line in a row's place, its words where a row's name is (past its logo). */
 .list-item.plugins-empty {
   padding-left: calc(var(--inset-row) + 16px + 8px);
-}
-
-.plugin-row > .label,
-.plugin-open > .label {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .plugin-row > .list-detail,
@@ -42,16 +28,7 @@
   gap: 8px;
   min-width: 0;
   height: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
-}
-
-.plugin-open:disabled {
-  color: inherit;
 }
 
 /* Its ⋯ as far in from the row's end as from its top and bottom (docs/design.md, Hover buttons). */
@@ -99,21 +76,6 @@
   min-width: 0;
 }
 
-.connect-step-title {
-  margin: 0;
-  font-size: var(--text-display);
-  font-weight: var(--weight-light);
-  line-height: var(--leading-display);
-  letter-spacing: var(--tracking-display);
-}
-
-.connect-step-about {
-  margin: 16px 0 0;
-  color: var(--muted);
-  font-size: var(--text-2xl);
-  line-height: var(--leading-2xl);
-}
-
 .connect-step-part {
   display: flex;
   flex-direction: column;
@@ -122,10 +84,5 @@
 }
 
 .connect-step-about + .connect-step-part {
-  margin-top: 32px;
-}
-
-.connect-step-go {
-  align-self: flex-start;
   margin-top: 32px;
 }

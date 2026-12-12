@@ -348,23 +348,18 @@ const HELPERS = () => {
       const tab = q(".file-tab.selected");
       return {
         tabs: [...tabs.map((t) => a.off(q(".side-tab-main > svg", t), q(".label", t))), ...tabs.map((t) => a.off(q(".side-tab-close", t), q(".label", t))), a.off(q(".tab-add-look"), label), ...[...document.querySelectorAll(".side-tabs .panel-toggles svg")].map((svg) => a.off(svg, label))],
-        underline: tabs.filter((t) => t.classList.contains("selected")).map((t) => {
-          const line = getComputedStyle(t, "::after"), b = t.getBoundingClientRect();
-          return a.round(q(".side-tab-main > svg", t).getBoundingClientRect().left - (b.left + parseFloat(line.left)) - (b.right - parseFloat(line.right) - q(".side-tab-close", t).getBoundingClientRect().right));
-        }),
+        // The shown tab: a background, as a picked row's, no line under it.
+        underline: tabs.filter((t) => t.classList.contains("selected")).map((t) => getComputedStyle(t).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(t, "::after").content)),
         tree: nodes.flatMap((el) => [...el.querySelectorAll(":scope > svg, :scope > .file-icon, .file-node-unsaved")].map((icon) => a.off(icon, q(".file-node-name", el)))),
         // A folder's files and folders with their chevrons under its icon; a row as far in on each side.
         nested: a.round(a.box(q(".file-node-chevron", node("src/util"))).center - a.box(q(".file-node-chevron + svg", node("src"))).center),
         rowSides: a.round(a.box(q(".file-node-chevron", node("src"))).left - a.box(node("src")).left - (a.box(node("src")).right - a.box(q(".file-node-unsaved", node("src"))).right)),
         open: [a.off(q(".file-tab-unsaved", tab), q(".label", tab)), a.off(q(".file-tab-close", tab), q(".label", tab))],
-        openLine: (() => {
-          const line = getComputedStyle(tab, "::after"), b = tab.getBoundingClientRect();
-          return a.round(q(".label", tab).getBoundingClientRect().left - (b.left + parseFloat(line.left)) - (b.right - parseFloat(line.right) - q(".file-tab-close", tab).getBoundingClientRect().right));
-        })(),
+        openLine: getComputedStyle(tab).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(tab, "::after").content),
       };
     });
     check(near(got.tabs), `${theme}: the column's tabs' icons and ×s, its + and its buttons on the tabs' words' lowercase letters' middle`, got.tabs);
-    check(near(got.underline) && near([got.openLine]), `${theme}: the shown tab's line and the open file's from as far before their first part as past their ×`, { tab: got.underline, file: got.openLine });
+    check(got.underline.length > 0 && got.underline.every(Boolean) && got.openLine, `${theme}: the shown tab and the open file's tab: a background, as a picked row's, no line under them`, { tab: got.underline, file: got.openLine });
     check(near(got.tree) && near(got.open), `${theme}: the file tree's chevrons, icons and dots, and an open file's dot and ×, on their names' lowercase letters' middle`, { tree: got.tree, open: got.open });
     check(near([got.nested, got.rowSides]), `${theme}: a folder's files with their chevrons under its icon; a row as far in on each side`, { nested: got.nested, sides: got.rowSides });
   });

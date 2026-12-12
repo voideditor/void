@@ -115,37 +115,25 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--muted);
 }
 
-/* Pointed at, a background behind it; its icon keeps its color (nothing pointed at darkens: docs/design.md, Icon button). */
-.run-button:hover {
-  background: var(--hover);
-}
-
-/* A file a reply mentions, a link (.link): clicking opens it beside the chat. In `code` it keeps code's look. */
-.file-link {
+/*
+ * A file a reply mentions, and a chat a reply links: links (.link), in their line. Clicked, the file opens beside the chat,
+ * the chat as its row opens it. A file in `code` keeps code's look; a chat has the sidebar's icon for it (Bot, 12) 4 before
+ * its words.
+ */
+.file-link,
+.chat-link {
   display: inline;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
   text-align: inherit;
 }
 
 .file-link:has(> code) {
   color: inherit;
-}
-
-/* A chat a reply links, a link (.link): the sidebar's icon for it (Bot, 12) 4 before its words. */
-.chat-link {
-  display: inline;
-  font: inherit;
-  text-align: inherit;
 }
 
 .chat-link > svg {

@@ -4,7 +4,7 @@ import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, Shapes, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
 import { ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, X } from "lucide-react";
 import { Checkbox, Collapsible, RadioGroup } from "radix-ui";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import type { Question, RequestAnswer, UserRequest } from "../shared/types";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import "./ToolCall.css";
@@ -74,7 +74,10 @@ const webSearch = (query: string) => step(Search, "Search the web", query && `fo
 /** Where a browser tool acts: an element's ref, or a point in a screenshot ("to_" for where a drag ends). */
 const spot = (i: Input, to = "") => str(i[`${to}ref`]) || [i[`${to}x`], i[`${to}y`]].flatMap((v) => (typeof v === "number" ? [Math.round(v)] : [])).join(", ");
 const listed = (value: unknown) => (Array.isArray(value) ? value : [value]).map((v) => (isString(v) ? v : JSON.stringify(v))).join(", ");
-const waitedFor = (i: Input) => (isString(i.text) ? `"${clip(i.text)}"` : isString(i.gone) ? `"${clip(i.gone)}" to go` : `${typeof i.seconds === "number" ? i.seconds : 1} s`);
+const waitedFor = (i: Input) => {
+  if (isString(i.text)) return `"${clip(i.text)}"`;
+  return isString(i.gone) ? `"${clip(i.gone)}" to go` : `${typeof i.seconds === "number" ? i.seconds : 1} s`;
+};
 const filesOf = (i: Input) => (Array.isArray(i.files) ? i.files.map(str) : []);
 const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord).map((t) => ({ content: str(t.content), status: str(t.status) }));
 const plan: Describe = (i) => {
@@ -103,7 +106,7 @@ const TOOLS: [string, Describe][] = [
   ["read_file Read read read_file_v2", read],
   ["write_file Write write", write],
   ["edit_file Edit MultiEdit edit edit_file_v2 search_replace", edit],
-  ["str_replace_based_edit_tool", (i) => (i.command === "view" ? read : i.command === "create" ? write : edit)(i)],
+  ["str_replace_based_edit_tool", (i) => (new Map([["view", read], ["create", write]]).get(str(i.command)) ?? edit)(i)],
   ["apply_patch", patch],
   ["delete_file", on(FilePen, "Delete", file, baseName)],
   ["list list_dir list_dir_v2", on(Search, "List", file, baseName)],
@@ -166,12 +169,16 @@ export function describeCall(part: Part, whole = false): [LucideIcon, string] {
   const name = getToolName(part);
   const { icon, verb, what, full } = tools.get(name)?.(inputOf(part)) ?? named(Bot, part.title || name);
   if (!verb) return [icon, whole ? full : what];
-  const said = whole ? verb : running(part) ? VERBS[verb][0] : part.state === "output-available" ? VERBS[verb][1] : verb;
-  return [icon, `${said} ${whole ? full : what}`.trim()];
+  if (whole) return [icon, `${verb} ${full}`.trim()];
+  const [doing, done] = VERBS[verb];
+  const said = part.state === "output-available" ? done : verb;
+  return [icon, `${running(part) ? doing : said} ${what}`.trim()];
 }
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
+
+const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
 /** Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user shows on its own. */
 export function ToolGroup({ calls, waiting, onAnswer, onReply }: { calls: Part[]; waiting: ReadonlyMap<string, UserRequest>; onAnswer: OnAnswer; onReply?: Reply | undefined }) {
@@ -188,14 +195,10 @@ export function ToolGroup({ calls, waiting, onAnswer, onReply }: { calls: Part[]
           <Collapsible.Trigger className="tool-group-head">
             {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
             <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
-            <ChevronRight size={12} className="tool-call-chevron" />
+            {chevron}
           </Collapsible.Trigger>
           {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-          {open && (
-            <Collapsible.Content className="tool-group-body">
-              {quiet.map((call) => <ToolCall key={call.toolCallId} part={call} onAnswer={onAnswer} />)}
-            </Collapsible.Content>
-          )}
+          {open && <Collapsible.Content className="tool-group-body">{quiet.map((call) => <ToolCall key={call.toolCallId} part={call} onAnswer={onAnswer} />)}</Collapsible.Content>}
         </Collapsible.Root>
       ) : (
         first && <ToolCall part={first} onAnswer={onAnswer} />
@@ -205,30 +208,36 @@ export function ToolGroup({ calls, waiting, onAnswer, onReply }: { calls: Part[]
   );
 }
 
+const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
+
+/** Its right-click menu: its input to copy, and what came back, or its error. */
+function menuOf(part: Part): MenuEntry[] {
+  const copy = (label: string, text: string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text) });
+  const input = copy("Copy input", inputText(part));
+  if (part.state === "output-available") return [input, copy("Copy output", outputText(part.output))];
+  return part.state === "output-error" ? [input, copy("Copy error", part.errorText)] : [input];
+}
+
 /**
  * A quiet line saying what the call does, which opens only to what came back that reads as itself, or its error; its input
  * and output are copied from its right-click menu. A card while it waits for the user.
  */
 export function ToolCall({ part, request, onAnswer, onReply }: { part: Part; request?: UserRequest | undefined; onAnswer: OnAnswer; onReply?: Reply | undefined }) {
   const [Icon, title] = describeCall(part, !!request);
-  const body = part.state === "output-error" ? <p className="tool-call-error">{part.errorText}</p> : part.state === "output-available" ? shownOutput(part.output) : null;
-  const input = () => JSON.stringify(part.input ?? {}, null, 2);
-  const copy = (label: string, text: () => string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text()) });
-  const output =
-    part.state === "output-available" ? copy("Copy output", () => outputText(part.output)) : part.state === "output-error" && copy("Copy error", () => part.errorText);
+  const body = part.state === "output-error" ? <p className="tool-call-error">{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
       {running(part) && !request ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
       <span className="tool-call-title">{title}</span>
-      {body && <ChevronRight size={12} className="tool-call-chevron" />}
+      {body && chevron}
     </>
   );
   return (
-    <MenuOn entries={() => [copy("Copy input", input), ...(output ? [output] : [])]}>
+    <MenuOn entries={() => menuOf(part)}>
       <Collapsible.Root className={clsx("tool-call", request && "asking", part.state === "output-error" && "failed")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
         {/* A plugin's tool, asking: what it's to be given, to judge it by. */}
-        {request?.kind === "approval" && request.always && <pre className="code tool-call-input">{input()}</pre>}
+        {request?.kind === "approval" && request.always && <pre className="code tool-call-input">{inputText(part)}</pre>}
         {request && <Answer request={request} onAnswer={onAnswer} onReply={onReply} />}
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
@@ -285,11 +294,7 @@ export function Questions({ questions, onAnswer }: { questions: Question[]; onAn
         const options = q.options.map((o) => (
           <label key={o.label} className="question-option">
             {q.multiSelect ? (
-              <Checkbox.Root
-                className="checkbox"
-                checked={chosen.includes(o.label)}
-                onCheckedChange={(on) => pick(q, on === true ? [...chosen, o.label] : chosen.filter((l) => l !== o.label))}
-              >
+              <Checkbox.Root className="checkbox" checked={chosen.includes(o.label)} onCheckedChange={(on) => pick(q, on === true ? [...chosen, o.label] : chosen.filter((l) => l !== o.label))}>
                 <Checkbox.Indicator><Check size={11} strokeWidth={3} /></Checkbox.Indicator>
               </Checkbox.Root>
             ) : (
@@ -305,6 +310,10 @@ export function Questions({ questions, onAnswer }: { questions: Question[]; onAn
           pick(q, [label]);
           type(q, "");
         };
+        const other = (text: string) => {
+          type(q, text);
+          if (!q.multiSelect && text.trim()) pick(q, []);
+        };
         return (
           <div key={q.question} className="question" role="group" aria-label={q.question}>
             <p className="question-text"><span className="question-header">{q.header}</span><span>{q.question}</span></p>
@@ -313,16 +322,7 @@ export function Questions({ questions, onAnswer }: { questions: Question[]; onAn
             ) : (
               <RadioGroup.Root className="question-options" aria-label={q.question} value={chosen.at(0) ?? ""} onValueChange={choose}>{options}</RadioGroup.Root>
             )}
-            <input
-              className="question-other"
-              aria-label={`Your own answer to: ${q.question}`}
-              placeholder="Something else…"
-              value={typed[q.question] ?? ""}
-              onChange={(e) => {
-                type(q, e.target.value);
-                if (!q.multiSelect && e.target.value.trim()) pick(q, []);
-              }}
-            />
+            <input className="question-other" aria-label={`Your own answer to: ${q.question}`} placeholder="Something else…" value={typed[q.question] ?? ""} onChange={(e) => other(e.target.value)} />
           </div>
         );
       })}
@@ -350,16 +350,7 @@ function Secret({ name, reason, onAnswer, onReply }: { name: string; reason: str
           if (value) onAnswer({ value });
         }}
       >
-        <input
-          type="password"
-          className="secret-input"
-          aria-label={name}
-          placeholder={name}
-          value={value}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setValue(e.target.value)}
-        />
+        <input type="password" className="secret-input" aria-label={name} placeholder={name} value={value} autoComplete="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
         <button type="submit" className="button primary" disabled={!value}>Save</button>
         {!onReply && <button type="button" className="button" onClick={() => onAnswer(null)}>Skip</button>}
       </form>
@@ -395,20 +386,24 @@ export function ReplyField({ onSend, autoFocus, onCancel }: { onSend: Reply; aut
   );
 }
 
-/** A checklist an agent keeps: a line saying how far it's got, which opens to its steps; the one pinned under the chat open at first. */
-export function TodoList({ part, pinned = false }: { part: Part; pinned?: boolean }) {
-  const [open, setOpen] = useState(pinned);
+/** A line that opens to what's under it: a checklist's steps (the one pinned under the chat open at first), what a compacted chat was. */
+export function Fold({ className, icon: Icon, title, open = false, body, children }: { className: string; icon: LucideIcon; title: string; open?: boolean; body?: string; children: ReactNode }) {
   return (
-    <Collapsible.Root className="todo" open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={className} defaultOpen={open}>
       <Collapsible.Trigger className="tool-call-head">
-        <ListTodo size={13} />
-        <span className="tool-call-title">{plan(inputOf(part)).what}</span>
-        <ChevronRight size={12} className="tool-call-chevron" />
+        <Icon size={13} />
+        <span className="tool-call-title">{title}</span>
+        {chevron}
       </Collapsible.Trigger>
-      <Collapsible.Content><PlanSteps part={part} /></Collapsible.Content>
+      <Collapsible.Content className={body}>{children}</Collapsible.Content>
     </Collapsible.Root>
   );
 }
+
+/** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
+export const TodoList = ({ part, pinned = false }: { part: Part; pinned?: boolean }) => (
+  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={pinned}><PlanSteps part={part} /></Fold>
+);
 
 const STEP_ICONS: Partial<Record<string, [LucideIcon, string?]>> = { completed: [CircleCheck], in_progress: [LoaderCircle, "spin"], cancelled: [CircleX] };
 
@@ -439,13 +434,9 @@ function shownOutput(output: unknown): ReactElement | null {
     if (mediaType.startsWith("image/")) return <img className="tool-call-image" alt={str(output.path) || "Image"} src={`data:${mediaType};base64,${data}`} />;
     return <p className="tool-call-note">{`${str(output.path ?? output.url)} (${mediaType})`}</p>;
   }
-  const links: unknown[] = Array.isArray(output) ? output : Array.isArray(sources) ? sources : [];
+  const links = [output, sources].find((value): value is unknown[] => Array.isArray(value)) ?? [];
   if (links.length > 0 && links.every(isLink)) {
-    return (
-      <ul className="tool-call-links">
-        {links.map((r, i) => <li key={i}><a className="link" href={r.url} target="_blank" rel="noreferrer">{str(r.title) || r.url}</a></li>)}
-      </ul>
-    );
+    return <ul className="tool-call-links">{links.map((r, i) => <li key={i}><a className="link" href={r.url} target="_blank" rel="noreferrer">{str(r.title) || r.url}</a></li>)}</ul>;
   }
   if (isRecord(answers)) {
     return <dl className="tool-call-answers">{Object.entries(answers).map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{str(answer)}</dd></div>)}</dl>;

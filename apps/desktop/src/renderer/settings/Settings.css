@@ -1,42 +1,9 @@
-.settings-nav-item {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-  height: var(--control-md);
-  padding: 0 var(--inset-row);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-}
-
-.settings-nav-item > svg {
-  flex: none;
-  color: var(--muted);
-}
-
-.settings-nav-item:hover {
-  background: var(--hover);
-}
-
-.settings-nav-item[data-state="active"] {
-  background: var(--selected);
-}
-
 :is(.project-folder-setting, .folder-setting) {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-:is(.project-folder-setting, .folder-setting) > svg {
-  flex: none;
-  color: var(--muted);
 }
 
 /* A pixel down, on the middle of the name's lowercase letters: the words can't go up instead, off the row's label and inputs. */
@@ -46,21 +13,14 @@
 }
 
 .folder-name {
-  flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .folder-path {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
   color: var(--faint);
   font-size: var(--text-sm);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .settings-page {
@@ -84,18 +44,14 @@
 .setting-label {
   flex: none;
   width: 104px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-.setting-value {
+/* A setting's value, or how a provider's signed in. */
+.setting-value,
+.provider-how {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .list-setting:has(.setting-list) {
@@ -115,6 +71,7 @@
   list-style: none;
 }
 
+/* Pointed at, or while a menu in it is open, --hover behind it (ui.css). */
 .setting-list li {
   display: flex;
   align-items: center;
@@ -124,24 +81,12 @@
   border-radius: var(--radius-sm);
 }
 
-.setting-list li:hover {
-  background: var(--hover);
-}
-
-.setting-list li > svg {
-  flex: none;
-  color: var(--muted);
-}
-
 /* A pixel up, as words beside icons are. */
 .setting-list-name,
 .setting-list-detail {
   position: relative;
   top: -1px;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .setting-list-name {
@@ -167,27 +112,7 @@
   min-width: 0;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  outline: 0;
-  background: var(--input);
-  color: var(--text);
-  font: inherit;
-  cursor: auto;
   user-select: text;
-}
-
-.setting input::placeholder {
-  color: var(--faint);
-}
-
-.provider-how {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .setting:has(.provider-how) > .setting-label,
@@ -242,20 +167,12 @@
 
 /* Lines of whole pixels, so the ways of signing in sit on whole pixels; its radio on the first line's lowercase letters. */
 .connect-method {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
   padding: 5px 6px;
-  border-radius: var(--radius-sm);
   line-height: var(--leading-md);
 }
 
 .connect-method > .radio {
   margin-top: 4px;
-}
-
-.connect-method:hover {
-  background: var(--hover);
 }
 
 .setting-optional {
@@ -297,22 +214,7 @@
   gap: 6px;
   min-width: 0;
   height: 28px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
   text-align: left;
-}
-
-.skill-chevron {
-  flex: none;
-  color: var(--faint);
-  transition: transform 0.15s;
-}
-
-.skill[data-state="open"] .skill-chevron {
-  transform: rotate(90deg);
 }
 
 .skill-body {
@@ -330,10 +232,7 @@
 .skill-name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   font-weight: var(--weight-medium);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* A whole pixel tall a line, so the sections under Skills, taller than the page, start on whole pixels. */
@@ -348,17 +247,11 @@
   min-height: 72px;
   max-height: 360px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  outline: 0;
-  background: var(--input);
-  color: var(--text);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   line-height: 1.5;
   field-sizing: content;
   resize: vertical;
-  cursor: auto;
   user-select: text;
 }
 

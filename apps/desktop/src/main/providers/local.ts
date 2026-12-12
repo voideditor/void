@@ -14,6 +14,11 @@ const FRESH_MS = 30_000;
 const Tags = z.object({ models: each(z.object({ name: z.string() })) });
 const Shown = z.object({ capabilities: opt(z.array(z.unknown())) });
 const Listed = z.object({ data: each(z.object({ id: z.string() })) });
+/** Those with an OpenAI-compatible API of their own at their default address. */
+const OPENAI_LIKE = [
+  { id: "lmstudio", name: "LM Studio", baseURL: "http://127.0.0.1:1234/v1" },
+  { id: "vllm", name: "vLLM", baseURL: "http://127.0.0.1:8000/v1" },
+];
 
 async function json<T>(url: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(1500) });
@@ -37,44 +42,32 @@ async function ollamaModels(address: string): Promise<string[]> {
   return names.filter((_, i) => tools[i]);
 }
 
-const openAiModels = async (baseURL: string) => (await json(`${baseURL}/models`, Listed)).data.map((m) => m.id);
+/** Those running here now, with their models. For checks, only an Ollama at an OLLAMA_HOST given (never the developer's own). */
+async function look(env: Env, forChecks: boolean): Promise<LocalRuntime[]> {
+  if (forChecks && !env.OLLAMA_HOST) return [];
+  const ollama = ollamaAddress(env);
+  const candidates = [
+    { id: "ollama", name: "Ollama", baseURL: `${ollama}/v1`, models: () => ollamaModels(ollama) },
+    ...(forChecks ? [] : OPENAI_LIKE.map((runtime) => ({ ...runtime, models: async () => (await json(`${runtime.baseURL}/models`, Listed)).data.map((m) => m.id) }))),
+  ];
+  const runtimes = await Promise.all(
+    candidates.map(async ({ models, ...runtime }) => {
+      const listed = await models().catch((): string[] => []);
+      return listed.length > 0 ? [{ ...runtime, models: listed }] : [];
+    }),
+  );
+  return runtimes.flat();
+}
 
-/**
- * Ollama, LM Studio and vLLM, while they're running here, with their models; looked for at most every 30 seconds. For
- * checks, only an Ollama at an OLLAMA_HOST given (never the developer's own).
- */
-export class LocalRuntimes {
-  private found: Promise<LocalRuntime[]> | null = null;
-  private foundAt = 0;
-
-  constructor(private readonly forChecks: boolean) {}
-
-  get(env: Env): Promise<LocalRuntime[]> {
-    if (!this.found || Date.now() - this.foundAt > FRESH_MS) {
-      this.foundAt = Date.now();
-      this.found = this.look(env);
+/** Ollama, LM Studio and vLLM, while they're running here, with their models; looked for at most every 30 seconds. */
+export function localRuntimes(forChecks: boolean): (env: Env) => Promise<LocalRuntime[]> {
+  let found: Promise<LocalRuntime[]> | null = null;
+  let foundAt = 0;
+  return (env) => {
+    if (!found || Date.now() - foundAt > FRESH_MS) {
+      foundAt = Date.now();
+      found = look(env, forChecks);
     }
-    return this.found;
-  }
-
-  private async look(env: Env): Promise<LocalRuntime[]> {
-    if (this.forChecks && !env.OLLAMA_HOST) return [];
-    const ollama = ollamaAddress(env);
-    const candidates = [
-      { id: "ollama", name: "Ollama", baseURL: `${ollama}/v1`, models: () => ollamaModels(ollama) },
-      ...(this.forChecks
-        ? []
-        : [
-            { id: "lmstudio", name: "LM Studio", baseURL: "http://127.0.0.1:1234/v1", models: () => openAiModels("http://127.0.0.1:1234/v1") },
-            { id: "vllm", name: "vLLM", baseURL: "http://127.0.0.1:8000/v1", models: () => openAiModels("http://127.0.0.1:8000/v1") },
-          ]),
-    ];
-    const runtimes = await Promise.all(
-      candidates.map(async ({ models, ...runtime }) => {
-        const listed = await models().catch((): string[] => []);
-        return listed.length > 0 ? [{ ...runtime, models: listed }] : [];
-      }),
-    );
-    return runtimes.flat();
-  }
+    return found;
+  };
 }

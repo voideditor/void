@@ -3,113 +3,62 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { Check, ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
+import { ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { memo, useCallback, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { memo, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import type { AppState, CloudState, NewProjectKind, Project } from "../shared/types";
 import { api } from "./api";
 import type { Scope } from "./Kanban";
 import { NameInput } from "./NameInput";
-import { useNewProjectAsked, useNewProjectMenu, type NewProjectAsk } from "./newProject";
+import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
-import { useAppUpdate } from "./queries";
-import { AnchoredMenu, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { renameProject, reorderProjects, switchTeam, useAppUpdate } from "./queries";
+import { DRAG } from "./sortableTabs";
+import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import type { ShellActions } from "./shellActions";
 import { Tip } from "./Tip";
 
-interface SidebarActions {
-  openKanban: (projectId: string | null) => void;
-  removeProject: (projectId: string) => void;
-  reorder: (projectIds: string[]) => void;
-  openSettings: () => void;
-  switchTeam: (teamId: string) => void;
-  openShare: () => void;
-  newTask: () => void;
-  createProject: (name: string, how: NewProjectKind) => void;
-  addExistingProject: (path?: string) => void;
-  openPendingProject: (key: string) => void;
-  openProjectSettings: (projectId: string) => void;
-  renameProject: (projectId: string, name: string) => void;
-  openAll: () => void;
-}
+type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll">;
 
-interface SidebarProps {
-  state: AppState;
-  shown: Scope | null;
-  pending: { key: string; name: string }[];
-  pendingShown: string | null;
-  actions: SidebarActions;
-}
-
-// The same objects each time: dnd-kit's sensors are made from them, and new ones would draw every row again. A few pixels'
-// move before a row drags keeps plain clicks.
-const DRAG = { activationConstraint: { distance: 5 } };
+// The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
 
-export const Sidebar = memo(function Sidebar({ state, shown, pending, pendingShown, actions }: SidebarProps) {
-  const [naming, setNaming] = useState<NewProjectKind | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
-  /** New project's choice, from its menu here or the task box's project picker: a name asked for in the list, or a folder added. */
-  const ask = useCallback(
-    (what: NewProjectAsk) => {
-      if ("name" in what) setNaming(what.name);
-      else actions.addExistingProject(what.add);
-    },
-    [actions],
-  );
-  useNewProjectAsked(ask);
-  const newMenu = useNewProjectMenu(ask);
+/** New project's menu, and whether it's open (from its +, or from elsewhere: double-clicking under the projects). */
+type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; setOpen: (open: boolean) => void };
+
+/**
+ * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
+ * the app's own rows; `shown`, the board shown.
+ */
+export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: NewProjectKind | null; actions: SidebarActions }) {
+  const { state, shown, pending, pendingShown, naming, actions } = props;
+  const [open, setOpen] = useState(false);
+  const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
   const [renaming, setRenaming] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   const projectIds = useMemo(() => state.projects.map((p) => p.id), [state.projects]);
   const freeform = useMemo(() => state.threads.some((t) => t.projectId === null && !t.archivedAt), [state.threads]);
-
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const from = projectIds.indexOf(String(active.id));
     const to = over ? projectIds.indexOf(String(over.id)) : -1;
-    if (from >= 0 && to >= 0 && from !== to) actions.reorder(arrayMove(projectIds, from, to));
+    if (from >= 0 && to >= 0 && from !== to) reorderProjects(arrayMove(projectIds, from, to));
   };
-
   return (
     <nav className="sidebar">
       <div className="titlebar" />
       <div className="sidebar-top">
-        <TeamSwitcher cloud={state.cloud} onSwitch={actions.switchTeam} onShare={actions.openShare} />
+        <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
         <Row icon={<SquarePen size={14} />} label="New task" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
       </div>
-      <div className="sidebar-head">
-        <Tip label="All projects">
-          <button type="button" className="sidebar-head-label" aria-pressed={shown?.kind === "all"} onClick={actions.openAll}>
-            Projects
-          </button>
-        </Tip>
-        <AnchoredMenu
-          entries={newMenu.entries}
-          open={newOpen}
-          onOpenChange={(open) => {
-            setNewOpen(open);
-            newMenu.onOpenChange(open);
-          }}
-        >
-          <button type="button" className="icon-button small" aria-label="New project">
-            <Plus size={14} />
-          </button>
-        </AnchoredMenu>
-      </div>
+      <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} project={project} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>
         {/* A row's own menu wins over this one: the innermost does. */}
-        <RightClickMenu entries={[{ label: "New project", submenu: newMenu.entries }]} onOpenChange={newMenu.onOpenChange}>
-          <div className="tree" onDoubleClick={(e) => e.target === e.currentTarget && setNewOpen(true)}>
+        <RightClickMenu entries={[{ label: "New project", submenu: project.menu.entries }]} onOpenChange={project.menu.onOpenChange}>
+          <div className="tree" onDoubleClick={(e) => e.target === e.currentTarget && project.setOpen(true)}>
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
-                {state.projects.map((project) => (
-                  <ProjectRow
-                    key={project.id}
-                    project={project}
-                    selected={shown?.kind === "project" && shown.project.id === project.id}
-                    renaming={renaming === project.id}
-                    setRenaming={setRenaming}
-                    actions={actions}
-                  />
+                {state.projects.map((p) => (
+                  <ProjectRow key={p.id} project={p} selected={shown?.kind === "project" && shown.project.id === p.id} renaming={renaming === p.id} setRenaming={setRenaming} actions={actions} />
                 ))}
               </SortableContext>
               {freeform && (
@@ -125,16 +74,7 @@ export const Sidebar = memo(function Sidebar({ state, shown, pending, pendingSho
               {naming && (
                 <div className="group">
                   <RenameRow>
-                    <NameInput
-                      className="row-input"
-                      label="Name"
-                      placeholder="Project name"
-                      value=""
-                      onDone={(name) => {
-                        setNaming(null);
-                        if (name) actions.createProject(name, naming);
-                      }}
-                    />
+                    <NameInput className="row-input" label="Name" placeholder="Project name" value="" onDone={actions.nameProject} />
                   </RenameRow>
                 </div>
               )}
@@ -150,25 +90,45 @@ export const Sidebar = memo(function Sidebar({ state, shown, pending, pendingSho
   );
 });
 
-interface ProjectRowProps {
-  project: Project;
-  selected: boolean;
-  renaming: boolean;
-  setRenaming: (id: string | null) => void;
-  actions: SidebarActions;
+function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void; project: NewProject }) {
+  return (
+    <div className="sidebar-head">
+      <Tip label="All projects">
+        <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
+          Projects
+        </button>
+      </Tip>
+      {/* New project's menu: from its +, or opened from elsewhere (double-clicking under the projects). */}
+      <Dropdown
+        entries={project.menu.entries}
+        open={project.open}
+        onOpenChange={(open) => {
+          project.setOpen(open);
+          project.menu.onOpenChange(open);
+        }}
+        trigger={
+          <div>
+            <button type="button" className="icon-button small" aria-label="New project">
+              <Plus size={14} />
+            </button>
+          </div>
+        }
+      />
+    </div>
+  );
 }
 
-const ProjectRow = memo(function ProjectRow({ project, selected, renaming, setRenaming, actions }: ProjectRowProps) {
+const ProjectRow = memo(function ProjectRow({ project, selected, renaming, setRenaming, actions }: { project: Project; selected: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const sortable = useSortable({ id: project.id });
   const menu: MenuEntry[] = [
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Settings…", key: "s", run: () => actions.openProjectSettings(project.id) },
     "separator",
-    { label: "Remove…", run: () => actions.removeProject(project.id) },
+    { label: "Remove…", run: () => actions.removeProject(project.id), danger: true },
   ];
   const onRenamed = (name: string | null) => {
     setRenaming(null);
-    if (name) actions.renameProject(project.id, name);
+    if (name) renameProject(project.id, name);
   };
   return (
     <div
@@ -260,7 +220,7 @@ function UpdateButton() {
   );
 }
 
-function TeamSwitcher({ cloud, onSwitch, onShare }: { cloud: CloudState; onSwitch: (teamId: string) => void; onShare: () => void }) {
+function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => void }) {
   const bounds = usePopupBounds();
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return null;
@@ -278,10 +238,9 @@ function TeamSwitcher({ cloud, onSwitch, onShare }: { cloud: CloudState; onSwitc
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu team-menu" align="start" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
-            <DropdownMenu.Item key={o.id} className="menu-item" onSelect={() => onSwitch(o.id)}>
+            <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
               <span className="label">{o.name}</span>
               {o.role === "owner" && <span className="menu-value">Owner</span>}
-              {o.id === cloud.currentTeam && <Check size={12} className="menu-check" />}
             </DropdownMenu.Item>
           ))}
           <DropdownMenu.Separator className="menu-separator" />

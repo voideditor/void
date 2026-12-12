@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type MouseEvent, type ReactNode } from "react";
 import type { FoundFile } from "../shared/types";
 import { api, platform } from "./api";
 import { useFileMenu } from "./fileMenu";
@@ -61,18 +61,13 @@ export function useFileLinks(text: string): { target: FileLinkTarget; found: Rec
 /** A file a reply mentions: clicking it opens it beside the chat (at its line); right-clicking it opens it elsewhere, or copies its path. */
 export function FileLink({ file, line, target, children }: { file: FoundFile; line: number | null; target: FileLinkTarget; children: ReactNode }) {
   const fileMenu = useFileMenu();
+  // ⌘-clicked (Ctrl, off a Mac), in the app the system opens it with.
+  const open = (event: MouseEvent) => ((platform === "darwin" ? event.metaKey : event.ctrlKey) ? void api.openInEditor("system", file.path).catch(() => {}) : target.open(file.path, line));
   return (
     <MenuOn entries={() => fileMenu(file.path, file.relative)}>
       <span className="file-link-wrap">
-        <Tip label={`Open ${file.path}`}>
-          {/* ⌘-clicked (Ctrl, off a Mac), in the app the system opens it with. */}
-          <button
-            type="button"
-            className="file-link link"
-            onClick={(event) => ((platform === "darwin" ? event.metaKey : event.ctrlKey) ? void api.openInEditor("system", file.path).catch(() => {}) : target.open(file.path, line))}
-          >
-            {children}
-          </button>
+        <Tip label={file.path}>
+          <button type="button" className="file-link link" onClick={open}>{children}</button>
         </Tip>
       </span>
     </MenuOn>

@@ -15,6 +15,7 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
   const [going, setGoing] = useState(false);
   const offered = (found ?? []).filter((server) => !addedAs(plugins, server.key, server.where));
   const popular = (registry.data?.pages.at(0)?.servers ?? []).slice(0, 6);
+  const check = (key: string, on: boolean) => setUnchecked((all) => (on ? all.filter((k) => k !== key) : [...all, key]));
 
   const go = () => {
     const keys = offered.filter((server) => !unchecked.includes(server.key)).map((server) => server.key);
@@ -28,11 +29,7 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="connect-step">
-      <h1 className="connect-step-title">
-        Your
-        <br />
-        tools
-      </h1>
+      <h1 className="connect-step-title">Your<br />tools</h1>
       <p className="connect-step-about">Plugins give your agents the tools of the apps you work in.</p>
       {offered.length > 0 && (
         <section className="connect-step-part">
@@ -40,15 +37,8 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
           <div className="plugins-list">
             {offered.map((server) => (
               <label key={server.key} className="option" data-plugin={server.key}>
-                <Checkbox.Root
-                  className="checkbox"
-                  checked={!unchecked.includes(server.key)}
-                  onCheckedChange={(on) => setUnchecked((all) => (on === true ? all.filter((key) => key !== server.key) : [...all, server.key]))}
-                  aria-label={server.name}
-                >
-                  <Checkbox.Indicator>
-                    <Check size={11} strokeWidth={3} />
-                  </Checkbox.Indicator>
+                <Checkbox.Root className="checkbox" checked={!unchecked.includes(server.key)} onCheckedChange={(on) => check(server.key, on === true)} aria-label={server.name}>
+                  <Checkbox.Indicator><Check size={11} strokeWidth={3} /></Checkbox.Indicator>
                 </Checkbox.Root>
                 <span className="option-text">
                   <span className="option-name">{server.name}</span>
@@ -62,16 +52,10 @@ export function ConnectStep({ onDone }: { onDone: () => void }) {
       {popular.length > 0 && (
         <section className="connect-step-part">
           <h2 className="section-label">Popular</h2>
-          <div className="plugins-list">
-            {popular.map((server) => (
-              <RegistryRow key={server.name} server={server} added={addedAs(plugins, server.name)} adding={adding} />
-            ))}
-          </div>
+          <div className="plugins-list">{popular.map((server) => <RegistryRow key={server.name} server={server} added={addedAs(plugins, server.name)} adding={adding} />)}</div>
         </section>
       )}
-      <button type="button" className="button primary large connect-step-go" disabled={going} onClick={go}>
-        Continue
-      </button>
+      <button type="button" className="button primary large connect-step-go" disabled={going} onClick={go}>Continue</button>
       {adding.dialog}
     </div>
   );

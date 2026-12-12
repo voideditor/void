@@ -1,9 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, on } from "./api";
 import { agentTabValue, MainTabs } from "./ChatTabs";
+import { queryClient } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { RightClickMenus } from "./RightClickMenu";
@@ -28,19 +29,18 @@ const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
 
 /** Someone else's task shared with the team, read only and followed while it shows: its code is on their computer. */
 export function RemoteTaskPage({ task, crumb, back }: { task: RemoteTask; crumb: ReactNode; back: ReactNode }) {
-  const client = useQueryClient();
   const { data: chats, error } = useQuery({ queryKey: ["remote-task", task.id], queryFn: () => api.remoteTask(task.id) });
   useErrorPopup(error, "Couldn’t load this task");
   useEffect(() => {
     void api.watchRemoteTask(task.id).catch(noop);
     const off = on("cloud:task-changed", (id) => {
-      if (id === task.id) void client.invalidateQueries({ queryKey: ["remote-task", id] });
+      if (id === task.id) void queryClient.invalidateQueries({ queryKey: ["remote-task", id] });
     });
     return () => {
       off();
       void api.watchRemoteTask(null).catch(noop);
     };
-  }, [task.id, client]);
+  }, [task.id]);
   const [shownId, setShownId] = useState<string | null>(null);
   const manager = chats?.find((c) => c.kind === "manager") ?? chats?.at(0);
   const agents = chats?.filter((c) => c.kind === "agent") ?? [];

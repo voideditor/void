@@ -9,7 +9,7 @@ import type { BotColor, CodeKind, SetupState, Team } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
 import { appWindow, type Handlers } from "./ipc";
 import { fakeEncryptor, safeStorageEncryptor, type Encryptor } from "./secrets";
-import { readJson, writeJson } from "./store";
+import { jsonFile, readJson, writeJson } from "./store";
 
 /** The Supabase project "void". Its publishable key is public: row level security keeps each person to their own rows. */
 const SUPABASE_URL = "https://mehuvnuwnhrvuirpuipr.supabase.co";
@@ -87,6 +87,12 @@ const SAID: Partial<Record<string, string>> = {
 };
 const said = (code: string | undefined, message = "") => new Error((code && SAID[code]) || message);
 
+/** A Supabase answer's data; its error thrown, in words a person knows if it's one of SAID's. */
+export function ok<T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined } }): T {
+  if (response.error) throw said(response.error.code, response.error.message);
+  return response.data;
+}
+
 const device = () => ({ install: installId(), platform: process.platform, arch: process.arch, os_version: process.getSystemVersion(), app_version: app.getVersion() });
 
 let backend: Backend;
@@ -99,27 +105,6 @@ const cancelled = () => {
   stopBrowser();
   return new Promise<"cancelled">((resolve) => (stopBrowser = () => resolve("cancelled")));
 };
-
-/** A JSON file changed one change after another, so none is lost; read once those before are written. */
-function jsonFile<T>(file: string, empty: () => T) {
-  let changes: Promise<unknown> = Promise.resolve();
-  const read = async (): Promise<T> => (await readJson<T>(file).catch(() => null)) ?? empty();
-  return {
-    read: async () => {
-      await changes;
-      return read();
-    },
-    change: (edit: (value: T) => void | Promise<void>): Promise<void> => {
-      const next = changes.then(async () => {
-        const value = await read();
-        await edit(value);
-        await writeJson(file, value);
-      });
-      changes = next.catch(() => {});
-      return next;
-    },
-  };
-}
 
 /** A sign-in at the page `start` gives, coming back to the page served here: true once it's back and its code exchanged; false, cancelled. */
 async function inBrowser(start: (redirectTo: string) => Promise<{ url: string }>, exchange: (code: string) => Promise<unknown>, done: string, failed: string): Promise<boolean> {
@@ -159,7 +144,7 @@ async function inBrowser(start: (redirectTo: string) => Promise<{ url: string }>
 
 /** Its session kept in account.json, encrypted, so it survives restarts. */
 function supabase(dir: string, encryptor: Encryptor) {
-  const kept = jsonFile<Partial<Record<string, string>>>(path.join(dir, "account.json"), () => ({}));
+  const kept = jsonFile<Partial<Record<string, string>>>(() => path.join(dir, "account.json"), () => ({}));
   const client = createClient<Database>(process.env.VOID_SUPABASE_URL || SUPABASE_URL, process.env.VOID_SUPABASE_KEY || SUPABASE_KEY, {
     auth: {
       storage: {
@@ -167,14 +152,13 @@ function supabase(dir: string, encryptor: Encryptor) {
           const value = (await kept.read())[key];
           return value ? (await encryptor.decrypt(Buffer.from(value, "base64"))).result : null;
         },
-        setItem: (key, value) =>
-          kept.change(async (all) => {
-            all[key] = (await encryptor.encrypt(value)).toString("base64");
-          }),
-        removeItem: (key) =>
-          kept.change((all) => {
-            delete all[key];
-          }),
+        setItem: async (key, value) => {
+          const encrypted = (await encryptor.encrypt(value)).toString("base64");
+          await kept.change((all) => ({ ...all, [key]: encrypted }));
+        },
+        removeItem: async (key) => {
+          await kept.change(({ [key]: _gone, ...rest }) => rest);
+        },
       },
       persistSession: true,
       autoRefreshToken: true,
@@ -184,10 +168,6 @@ function supabase(dir: string, encryptor: Encryptor) {
   });
   const { auth } = client;
   const user = async () => (await auth.getSession()).data.session?.user ?? null;
-  const ok = <T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined } }): T => {
-    if (response.error) throw said(response.error.code, response.error.message);
-    return response.data;
-  };
   const exchange = async (code: string) => ok(await auth.exchangeCodeForSession(code));
   return {
     current: async (): Promise<Account | null> => {
@@ -244,19 +224,18 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     known?: string[];
     github?: string;
   }
-  const fake = jsonFile<Fake>(path.join(dir, "fake-account.json"), () => ({ user: setUpBefore ? { id: randomUUID(), email: "someone@example.com" } : null, profile: {}, devices: [] }));
-  const signedIn = (email: string) => (f: Fake) => {
-    f.user = { id: f.user?.email === email ? f.user.id : randomUUID(), email };
-    f.known = [...new Set([...(f.known ?? []), email])];
-    delete f.pending;
+  const fake = jsonFile<Fake>(() => path.join(dir, "fake-account.json"), () => ({ user: setUpBefore ? { id: randomUUID(), email: "someone@example.com" } : null, profile: {}, devices: [] }));
+  const edit = async (change: (f: Fake) => Fake): Promise<void> => {
+    await fake.change(change);
   };
-  const pending = (kind: CodeKind) => (email: string) => fake.change((f) => void (f.pending = { email, kind }));
+  const signedIn = (email: string) => ({ pending: _done, ...f }: Fake): Fake => ({ ...f, user: { id: f.user?.email === email ? f.user.id : randomUUID(), email }, known: [...new Set([...(f.known ?? []), email])] });
+  const pending = (kind: CodeKind) => (email: string) => edit((f) => ({ ...f, pending: { email, kind } }));
   return {
     current: async () => (await fake.read()).user,
     signIn: async (email, password) => {
       if (password === "wrong") throw said("invalid_credentials");
       if ((await fake.read()).pending?.email === email) return "unconfirmed";
-      await fake.change(signedIn(email));
+      await edit(signedIn(email));
       return "signed in";
     },
     signUp: async (email) => {
@@ -266,7 +245,7 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     verify: async (email, code, kind) => {
       const waiting = (await fake.read()).pending;
       if (code !== "123456" || waiting?.email !== email || waiting.kind !== kind) throw said("otp_expired");
-      await fake.change(signedIn(email));
+      await edit(signedIn(email));
     },
     resend: async () => {},
     forgot: pending("recovery"),
@@ -277,22 +256,18 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
         await cancelled();
         return false;
       }
-      await fake.change(signedIn("google-user@example.com"));
+      await edit(signedIn("google-user@example.com"));
       return true;
     },
     gitHub: async () => {
       if (process.env.VOID_FAKE_GITHUB === "fail") throw new Error("GitHub didn’t connect.");
-      await fake.change((f) => void (f.github = "void-tester"));
+      await edit((f) => ({ ...f, github: "void-tester" }));
       return true;
     },
-    signOut: () => fake.change((f) => void (f.user = null)),
-    analytics: (enabled) => fake.change((f) => void (f.profile = { ...f.profile, analytics_enabled: enabled })),
+    signOut: () => edit((f) => ({ ...f, user: null })),
+    analytics: (enabled) => edit((f) => ({ ...f, profile: { ...f.profile, analytics_enabled: enabled } })),
     linkGitHub: async () => (await fake.read()).github ?? null,
-    deviceSeen: () =>
-      fake.change((f) => {
-        const seen = device();
-        f.devices = [...f.devices.filter((d) => d.install !== seen.install), seen];
-      }),
+    deviceSeen: () => edit((f) => ({ ...f, devices: [...f.devices.filter((d) => d.install !== installId()), device()] })),
     client: null,
   };
 }

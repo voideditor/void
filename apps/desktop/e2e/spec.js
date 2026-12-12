@@ -211,7 +211,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
       order: items.map((r) => r.what),
       allLeft: tabs.at(-1).right < header.left + header.width / 2,
       // Each against the one before it.
-      inRow: items.every((r, i) => i < 1 || Math.abs(r.left - items[i - 1].right) < 0.5),
+      // Side by side, 2 apart (as tabs are).
+      inRow: items.every((r, i) => i < 1 || Math.abs(r.left - items[i - 1].right - 2) < 0.5),
       // Its project › its title in the title bar; Back (to its board) first in the header under it, as asked for again.
       back: !!document.querySelector(".page-title > .crumb:first-child") && document.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") === true,
     };
@@ -222,9 +223,13 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { on: await onItem(), placed },
   );
   await switchTo("Spec");
-  await until(() => settingsFile().mode === "spec", 3000);
+  await until(() => saved().mode === "spec", 3000);
   await until(async () => (await onItem()) === "Swarm manager", 3000);
-  check((await onItem()) === "Swarm manager" && settingsFile().mode === "spec", "Spec mode, from its tab's right-click menu, switches it, its tab Swarm manager, and is remembered", { on: await onItem(), settings: settingsFile() });
+  check(
+    (await onItem()) === "Swarm manager" && saved().mode === "spec" && settingsFile().mode === "legacy",
+    "Spec mode, from its tab's right-click menu, switches it, its tab Swarm manager, and is remembered (the chat's own: new chats still start in chat mode)",
+    { on: await onItem(), chat: saved().mode, settings: settingsFile() },
+  );
   await page.locator(".spec").waitFor({ timeout: 5000 }).catch(() => {});
   const asSpec = { placeholder: await page.locator(".thread-composer textarea").getAttribute("placeholder"), conversation: await page.locator(".messages:not([hidden]) :is(.message, .reply)").count() };
   check(asSpec.placeholder === "Add to the spec" && asSpec.conversation === 0, "the chat shows as a spec over the bar, not as a conversation", asSpec);
@@ -1011,7 +1016,10 @@ const status = (id, state) => ["item_status", { id, status: state }];
 
   // ---- a new chat in spec mode (a task, from the project's Kanban, which its row in the sidebar opens) starts as a spec,
   // numbered from 1
-  await switchTo("Spec");
+  // New chats start in spec mode once the app's mode is spec (chat mode is the default).
+  await page.evaluate(() => window.api.setChatMode("spec"));
+  await page.reload();
+  await page.waitForSelector(".sidebar");
   await projectRow.click();
   await page.waitForSelector(".kanban .new-chat");
   await page.fill(".new-chat textarea", tools(status(1, "in_progress"), status(1, "done")));

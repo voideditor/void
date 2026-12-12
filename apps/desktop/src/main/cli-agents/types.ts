@@ -12,6 +12,38 @@ export type AgentEvent =
   | { type: "tool-start"; id: string; name: string; server: string | null; input: unknown }
   | { type: "tool-end"; id: string; output: string; error: boolean };
 
+/** A tool call as it starts: its tool, the tool's server, and its input. */
+export type Call = Omit<Extract<AgentEvent, { type: "tool-start" }>, "type" | "id">;
+
+/** A turn's tool calls, each reported started once, then ended once. */
+export class Calls<C extends Call = Call> {
+  private readonly started = new Map<string, C>();
+  private readonly ended = new Set<string>();
+
+  constructor(private readonly emit: (event: AgentEvent) => void) {}
+
+  /** Reports a call's start, once: what it is, as it was first said. */
+  start(id: string, call: C): C {
+    const known = this.started.get(id);
+    if (known) return known;
+    this.started.set(id, call);
+    this.emit({ type: "tool-start", id, ...call });
+    return call;
+  }
+
+  end(id: string, outcome: { output: string; error: boolean }): void {
+    if (!this.started.has(id) || this.ended.has(id)) return;
+    this.ended.add(id);
+    this.emit({ type: "tool-end", id, ...outcome });
+  }
+
+  /** Ends the calls still under way as the turn ends, with `output` ("Done.", or why not, an error). */
+  endAll(output: string): void {
+    for (const id of this.started.keys()) if (!this.ended.has(id)) this.emit({ type: "tool-end", id, output, error: output !== "Done." });
+    this.started.clear();
+  }
+}
+
 /** The app's tools: an MCP server over streamable HTTP on localhost, which takes `token` as a bearer token. */
 export interface McpServer {
   name: string;

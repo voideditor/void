@@ -1,7 +1,17 @@
 import { randomUUID } from "node:crypto";
-import type { ToolSet, UIMessageChunk } from "ai";
+import { mkdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
+import type { Message, ModelOption, Thread } from "../../shared/types";
+import { createTools, subagentTool, systemPrompt, type ToolContext } from "../agent";
+import { fileAsText, NO_IMAGE, type Produced } from "../agent/loop";
+import type { AgentModelOf, ProviderModel } from "../providers";
+import { shellEnv } from "../shellEnv";
+import { worktreeChanged } from "../status";
+import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import type { Agent, AgentEvent, AgentTurn, Found } from "./types";
+import { messageOf, type AgentEvent, type AgentTurn } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -14,7 +24,10 @@ type AppTool = ToolSet[string];
 type ModelOutput = Awaited<ReturnType<NonNullable<AppTool["toModelOutput"]>>>;
 type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
 
-type AgentReply = Omit<AgentTurn, "mcp" | "emit"> & { agent: Agent; found: Found; tools: ToolSet; write: (chunk: UIMessageChunk) => void };
+/** The agent a chat's replies come from, its model, the effort picked for it, and the user's environment. */
+/** The chat's agent and model as a turn runs it: how hard it thinks, its fast mode's word (null: its usual speed), what it says of its levels. */
+type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -25,9 +38,17 @@ function describe(tool: AppTool): string {
   }
 }
 
+/** A part's data, where it has it (not a URL, or a provider's file). */
+function dataOf(part: OutputPart) {
+  if (!("data" in part)) return null;
+  if (typeof part.data === "string") return part.data;
+  return part.data.type === "data" ? part.data.data : null;
+}
+
+/** A part of a tool's output, as MCP content: its text, an image as itself, else a line saying what it is. */
 function contentPart(part: OutputPart): McpContent {
   if (part.type === "text") return { type: "text", text: part.text };
-  const data = "data" in part ? (typeof part.data === "string" ? part.data : part.data.type === "data" ? part.data.data : null) : null;
+  const data = dataOf(part);
   const mediaType = "mediaType" in part ? part.mediaType : undefined;
   if (mediaType?.startsWith("image/") && typeof data === "string") return { type: "image", data, mimeType: mediaType };
   return { type: "text", text: data === null ? "[a file]" : `[a ${mediaType ?? "file"}]` };
@@ -73,7 +94,7 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
           at.write({ type: "tool-output-available", toolCallId, output });
           return await contentOf(tool, { toolCallId, input, output });
         } catch (error) {
-          at.write({ type: "tool-output-error", toolCallId, errorText: error instanceof Error ? error.message : String(error) });
+          at.write({ type: "tool-output-error", toolCallId, errorText: messageOf(error) });
           throw error;
         }
       },
@@ -82,7 +103,8 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
   return served;
 }
 
-export async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): Promise<{ session: string | null }> {
+/** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
+async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = () => {
@@ -124,4 +146,125 @@ export async function agentReply({ agent, found, tools, write, ...turn }: AgentR
     served.stop();
   }
   return { session };
+}
+
+/** Where an agent works for a chat with no folder. */
+function noFolder(): string {
+  const dir = path.join(os.tmpdir(), "void-no-folder");
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** A coding agent's model, never called (its replies are its turns), as a chat's tools need one. */
+export function agentOnly(option: ModelOption): ProviderModel {
+  const refuse = () => Promise.reject(new Error(`${option.label} runs as its own program.`));
+  return { specificationVersion: "v3", provider: option.provider, modelId: option.id, supportedUrls: {}, doGenerate: refuse, doStream: refuse };
+}
+
+/** A coding agent's short answer: a turn of its own with no tools, not kept. */
+export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { system: string; prompt: string; signal: AbortSignal }): Promise<string> {
+  let said = "";
+  const emit = (event: AgentEvent) => {
+    if (event.type === "text") said += event.delta;
+  };
+  await agent.run(found, { cwd: noFolder(), model, effort: null, fast: null, session: null, ...ask, mcp: null, ephemeral: true, env: await shellEnv(), approve: async () => false, emit });
+  return said;
+}
+
+/**
+ * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its subagents, turns of their
+ * own); its conversation's kept with the chat (`keep`), and the next goes on with it.
+ */
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned">; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
+  const { thread, ctx, store, via, keep } = turn;
+  const chat: ChatAgent = { ...via, env: await shellEnv() };
+  const tools = { ...createTools(ctx, store), agent: subagentTool(ctx, (prompt, signal, said) => subagent(chat, { ctx, store, prompt, signal, said })) };
+  const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
+  const chunks = new ReadableStream<UIMessageChunk>({
+    start: async (controller) => {
+      const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
+      write({ type: "start", messageId: randomUUID(), messageMetadata: { from: thread.messages.length } });
+      try {
+        const done = await agentReply({
+          ...chat,
+          session,
+          prompt: thread.messages.at(-1)?.role === "assistant" ? "Go on from where you stopped." : agentPrompt(thread, session !== null),
+          system: systemPrompt(ctx),
+          cwd: ctx.cwd ?? noFolder(),
+          tools,
+          ephemeral: false,
+          signal: ctx.signal,
+          approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary),
+          write: (chunk) => {
+            if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
+            write(chunk);
+          },
+        });
+        if (done.session) await keep(done.session);
+        write({ type: "finish", finishReason: ctx.signal.aborted ? "other" : "stop" });
+      } catch (error) {
+        write({ type: "error", errorText: messageOf(error) });
+      }
+      controller.close();
+    },
+  });
+  return { chunks };
+}
+
+/**
+ * A subagent: another turn of the same agent and model, in a conversation of its own that isn't kept, with the app's tools
+ * (but starting subagents and asking the user). Its report is all the chat's agent gets.
+ */
+async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; prompt: string; signal: AbortSignal; said: ((text: string) => void) | undefined }): Promise<string> {
+  const { ctx, signal } = o;
+  const own: ToolContext = { ...ctx, signal };
+  let text = "";
+  await agentReply({
+    ...chat,
+    session: null,
+    prompt: o.prompt,
+    system: systemPrompt(own, true),
+    cwd: ctx.cwd ?? o.store.dir,
+    tools: createTools(own, o.store, { subagent: true }),
+    ephemeral: true,
+    signal,
+    approve: ({ id, tool, summary }) => ctx.approve(id ?? `subagent-${Date.now()}`, tool, summary),
+    write: (chunk) => {
+      if (chunk.type === "text-delta") {
+        text += chunk.delta;
+        o.said?.(text);
+      }
+      if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
+    },
+  });
+  return text.trim() || "The subagent finished without a report.";
+}
+
+/** What a part tells an agent of the chat: its words; a file (all but text, an image) as a line saying it wasn't sent. */
+function partWords(part: UIMessage["parts"][number]): string[] {
+  if (part.type === "file") return [NO_IMAGE];
+  return part.type === "text" ? [part.text] : [];
+}
+
+/** A part of a reply, as its agent's told of it: its words, or its tool call's name. */
+function replyWords(part: UIMessage["parts"][number]): string[] {
+  if (part.type === "text") return [part.text];
+  return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]`] : [];
+}
+
+const wordsOf = (message: Message) =>
+  (message.parts ?? [{ type: "text" as const, text: message.text }])
+    .map(fileAsText)
+    .flatMap(partWords)
+    .filter(Boolean)
+    .join("\n\n");
+
+/** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
+function agentPrompt(thread: Thread, goingOn: boolean): string {
+  const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
+  const now = thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? [wordsOf(m)] : [])).join("\n\n");
+  const before = thread.messages.slice(0, lastReply + 1);
+  if (goingOn || before.length === 0) return now;
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  return `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>\n\n${now}`;
 }

@@ -1,17 +1,15 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { GitHubAccount } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
-import { accountQuery } from "./queries";
+import { accountQuery, queryClient } from "./queries";
 import "./SignIn.css";
 
 type Code = { code: string; url: string };
 
 /** The GitHub CLI's sign-in: a code to enter on GitHub's page, then approving it there. Here and in getting started. */
 export function useGitHubSignIn() {
-  const client = useQueryClient();
   const [going, setGoing] = useState<"starting" | Code | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Cancelled, its call ends in an error that isn't one.
@@ -23,7 +21,7 @@ export function useGitHubSignIn() {
     setError(null);
     setGoing("starting");
     api.signInToGitHub().then(
-      (next) => client.setQueryData(accountQuery.queryKey, next),
+      (next) => queryClient.setQueryData(accountQuery.queryKey, next),
       (err: unknown) => {
         if (!cancelled.current) setError(errorMessage(err));
         setGoing(null);
@@ -39,7 +37,7 @@ export function useGitHubSignIn() {
     void api.openExternal(shown.url);
   };
   // Looks for the GitHub CLI again, once it's installed.
-  const retry = () => void client.refetchQueries({ queryKey: accountQuery.queryKey });
+  const retry = () => void queryClient.refetchQueries({ queryKey: accountQuery.queryKey });
   return { starting: going === "starting", code: typeof going === "object" ? going : null, signIn, cancel, copyAndOpen, retry };
 }
 

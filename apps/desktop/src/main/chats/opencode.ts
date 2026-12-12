@@ -3,18 +3,13 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { each, hasTable, inWorktrees, oneLine, opt, outputText, owner, parseJson, Transcript, withDatabase, type AgentSource } from "./shared";
+import { each, flag, hasTable, inWorktrees, oneLine, opt, outputText, owner, parseJson, str, Transcript, withDatabase, type AgentSource } from "./shared";
 
 /** A tool call as OpenCode keeps it, in either of its layouts: the older's result in `output` (or `error`), the newer's in `content`. */
 const Tool = z.object({ status: opt(z.string()), input: opt(z.unknown()), output: opt(z.string()), error: opt(z.string()), content: opt(z.unknown()), title: opt(z.string()) });
 type Tool = z.infer<typeof Tool>;
-const Said = z
-  .object({
-    text: z.string().catch(""),
-    content: each(z.object({ type: opt(z.string()), text: z.string().catch(""), id: opt(z.string()), name: opt(z.string()), state: opt(Tool) })),
-  })
-  .catch({ text: "", content: [] });
-const Part = z.object({ type: opt(z.string()), text: z.string().catch(""), synthetic: z.boolean().catch(false), tool: opt(z.string()), callID: opt(z.string()), state: opt(Tool) }).catch({ text: "", synthetic: false });
+const Said = z.object({ text: str, content: each(z.object({ type: opt(z.string()), text: str, id: opt(z.string()), name: opt(z.string()), state: opt(Tool) })) }).catch({ text: "", content: [] });
+const Part = z.object({ type: opt(z.string()), text: str, synthetic: flag, tool: opt(z.string()), callID: opt(z.string()), state: opt(Tool) }).catch({ text: "", synthetic: false });
 const time = z.coerce.number().catch(0);
 const SessionRow = z.object({ id: z.string(), directory: z.string(), title: z.string().nullable(), time_created: time, time_updated: time });
 const MessageRow = z.object({ id: z.string(), type: z.string(), at: time, data: z.string() });

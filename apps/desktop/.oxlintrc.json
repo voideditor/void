@@ -30,14 +30,25 @@
 
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "react/refs": "warn",
-    "react/set-state-in-effect": "warn",
-
-    "eslint/max-lines-per-function": ["warn", { "max": 80, "skipBlankLines": true, "skipComments": true }],
-    "eslint/max-lines": ["warn", { "max": 400, "skipBlankLines": true, "skipComments": true }],
-    "eslint/complexity": ["warn", 15],
-    "eslint/max-depth": ["warn", 5],
-    "eslint/max-params": ["warn", 4],
-    "eslint/max-nested-callbacks": ["warn", 4]
+    "react/refs": "error",
+    "react/set-state-in-effect": "error",
+    "eslint/max-lines-per-function": ["error", { "max": 80, "skipBlankLines": true, "skipComments": true }],
+    "eslint/max-lines": ["error", { "max": 400, "skipBlankLines": true, "skipComments": true }],
+    "eslint/complexity": ["error", 15],
+    "eslint/max-depth": ["error", 4],
+    "eslint/max-params": ["error", 4],
+    "eslint/max-nested-callbacks": ["error", 4],
+    "eslint/max-statements": ["error", 40],
+    "eslint/no-else-return": "error",
+    "eslint/no-lonely-if": "error",
+    "eslint/no-nested-ternary": "error",
+    "eslint/no-unneeded-ternary": "error",
+    "eslint/no-useless-return": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    "typescript/no-unnecessary-template-expression": "error",
+    "typescript/no-unnecessary-type-arguments": "error",
+    "typescript/no-unnecessary-type-parameters": "error",
+    "unicorn/no-useless-undefined": "error"
   }
 }

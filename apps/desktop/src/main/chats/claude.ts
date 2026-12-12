@@ -4,46 +4,21 @@ import path from "node:path";
 import { z } from "zod";
 import type { AgentThread } from "../../shared/types";
 import { parseAs } from "../json";
-import { each, ends, entries, firstLine, gone, list, oneLine, opt, owner, readLog, type AgentSource, type Transcript } from "./shared";
+import { each, ends, entries, firstLine, flag, gone, list, oneLine, opt, owner, readLog, str, type AgentSource, type Transcript } from "./shared";
 
-const Text = z.union([z.string(), each(z.object({ text: z.string().catch("") }))]);
-const Block = z.object({
-  type: z.string().catch(""),
-  text: z.string().catch(""),
-  id: opt(z.string()),
-  name: opt(z.string()),
-  input: opt(z.unknown()),
-  tool_use_id: opt(z.string()),
-  content: Text,
-  is_error: z.boolean().catch(false),
-});
+const Text = z.union([z.string(), each(z.object({ text: str }))]);
+const Block = z.object({ type: str, text: str, id: opt(z.string()), name: opt(z.string()), input: opt(z.unknown()), tool_use_id: opt(z.string()), content: Text, is_error: flag });
 const Entry = z.object({
-  type: z.string().catch(""),
-  subtype: opt(z.string()),
-  uuid: opt(z.string()),
-  timestamp: z.string().catch(""),
-  cwd: opt(z.string()),
-  isMeta: z.boolean().catch(false),
-  isSidechain: z.boolean().catch(false),
-  isCompactSummary: z.boolean().catch(false),
-  isVisibleInTranscriptOnly: z.boolean().catch(false),
-  customTitle: opt(z.string()),
-  aiTitle: opt(z.string()),
-  summary: opt(z.string()),
+  type: str, subtype: opt(z.string()), uuid: opt(z.string()), timestamp: str, cwd: opt(z.string()),
+  isMeta: flag, isSidechain: flag, isCompactSummary: flag, isVisibleInTranscriptOnly: flag,
+  customTitle: opt(z.string()), aiTitle: opt(z.string()), summary: opt(z.string()),
   message: z.object({ content: z.union([z.string(), each(Block)]) }).catch({ content: [] }),
 });
 type Entry = z.infer<typeof Entry>;
 
 /** How a log starts: its first message's id, and whether that's a summary of an earlier log. */
-interface Start {
-  first: string;
-  continued: boolean;
-}
-interface Session {
-  cwd: string;
-  title: string;
-  started: number;
-}
+type Start = { first: string; continued: boolean };
+type Session = { cwd: string; title: string; started: number };
 
 const projects = () => path.join(process.env.CLAUDE_CONFIG_DIR ?? path.join(homedir(), ".claude"), "projects");
 
@@ -154,7 +129,7 @@ async function startOf(file: string): Promise<Start | undefined> {
   const start = await firstLine(file, (line) => {
     const entry = line.includes('"uuid"') ? parseAs(line, Entry) : null;
     return entry?.uuid ? { first: entry.uuid, continued: entry.type === "system" && entry.subtype === "compact_boundary" } : undefined;
-  }).catch(() => undefined);
+  }).catch((): undefined => {});
   if (start) starts.set(file, start);
   return start;
 }

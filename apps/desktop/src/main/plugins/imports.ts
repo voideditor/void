@@ -6,7 +6,6 @@ import type { ImportableServer } from "../../shared/types";
 import { commandLine, type Built } from "./registry";
 
 type FoundServer = ImportableServer & Built;
-
 type Json = Record<string, unknown>;
 
 /** An app's MCP servers: the first of its `files` that parses, its `tables` of servers by name, a `server` from an entry (null: off, malformed). */
@@ -18,14 +17,8 @@ interface App {
   server: (entry: unknown, env: NodeJS.ProcessEnv) => Built | null;
 }
 
-const app = (id: string, name: string, files: App["files"], more: Partial<App> = {}): App => ({
-  id,
-  name,
-  files,
-  tables: (config) => [config.mcpServers],
-  server: (entry) => common(entry),
-  ...more,
-});
+/** Most apps keep their servers in `mcpServers`, each as `common` reads it. */
+const app = (id: string, name: string, files: App["files"], more: Partial<App> = {}): App => ({ id, name, files, tables: (config) => [config.mcpServers], server: (entry) => common(entry), ...more });
 
 const APPS: App[] = [
   // Its user scope's, then each project's (its local scope's).
@@ -33,72 +26,48 @@ const APPS: App[] = [
     tables: (config) => [config.mcpServers, ...Object.values(record(config.projects)).map((project) => record(project).mcpServers)],
   }),
   app("claude-desktop", "Claude Desktop", (home, platform, env) => [path.join(appData(home, platform, env), "Claude", "claude_desktop_config.json")]),
-  app("codex", "Codex", (home, _platform, env) => [path.join(env.CODEX_HOME || path.join(home, ".codex"), "config.toml")], {
-    tables: (config) => [config.mcp_servers],
-    server: codex,
-  }),
+  app("codex", "Codex", (home, _platform, env) => [path.join(env.CODEX_HOME || path.join(home, ".codex"), "config.toml")], { tables: (config) => [config.mcp_servers], server: codex }),
   app("cursor", "Cursor", (home) => [path.join(home, ".cursor", "mcp.json")]),
-  app("vscode", "VS Code", (home, platform, env) => [path.join(appData(home, platform, env), "Code", "User", "mcp.json")], {
-    tables: (config) => [config.servers],
-    server: vscode,
-  }),
-  app("windsurf", "Windsurf", (home) => [path.join(home, ".codeium", "windsurf", "mcp_config.json")], {
-    server: (entry) => common(entry, { serverUrl: "http", url: "http" }),
-  }),
-  app("gemini-cli", "Gemini CLI", (home) => [path.join(home, ".gemini", "settings.json")], {
-    server: (entry) => common(entry, { httpUrl: "http", url: "sse" }),
-  }),
-  app("opencode", "opencode", (home) => ["opencode.json", "opencode.jsonc"].map((file) => path.join(home, ".config", "opencode", file)), {
-    tables: (config) => [config.mcp],
-    server: opencode,
-  }),
+  app("vscode", "VS Code", (home, platform, env) => [path.join(appData(home, platform, env), "Code", "User", "mcp.json")], { tables: (config) => [config.servers], server: vscode }),
+  app("windsurf", "Windsurf", (home) => [path.join(home, ".codeium", "windsurf", "mcp_config.json")], { server: (entry) => common(entry, { serverUrl: "http", url: "http" }) }),
+  app("gemini-cli", "Gemini CLI", (home) => [path.join(home, ".gemini", "settings.json")], { server: (entry) => common(entry, { httpUrl: "http", url: "sse" }) }),
+  app("opencode", "opencode", (home) => ["opencode.json", "opencode.jsonc"].map((file) => path.join(home, ".config", "opencode", file)), { tables: (config) => [config.mcp], server: opencode }),
 ];
 
 /** Each server once (by its URL, a trailing slash aside, or its command): the first app's, the others in alsoIn. */
 export async function findServers(home: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv): Promise<FoundServer[]> {
   const configs = await Promise.all(APPS.map((app) => readConfig(app.files(home, platform, env))));
   const found = new Map<string, FoundServer>();
-  const keys = new Set<string>();
-  APPS.forEach((app, i) => {
+  for (const [i, app] of APPS.entries()) {
     const config = configs[i];
-    for (const table of config ? app.tables(config) : []) {
-      for (const [name, entry] of Object.entries(record(table))) {
-        const server = app.server(entry, env);
-        const key = `${app.id}:${name}`;
-        if (!server || keys.has(key)) continue;
-        const { transport } = server;
-        const where = transport.kind === "stdio" ? commandLine([transport.command, ...transport.args]) : transport.url;
-        const id = transport.kind === "stdio" ? where : where.replace(/\/$/, "");
-        const same = found.get(id);
-        if (!same) {
-          keys.add(key);
-          found.set(id, { key, name, app: app.name, alsoIn: [], where, ...server });
-        } else if (same.app !== app.name && !same.alsoIn.includes(app.name)) same.alsoIn.push(app.name);
-      }
+    for (const [name, entry] of (config ? app.tables(config) : []).flatMap((table) => Object.entries(record(table)))) {
+      const server = app.server(entry, env);
+      const key = `${app.id}:${name}`;
+      if (!server || [...found.values()].some((s) => s.key === key)) continue;
+      const { transport } = server;
+      const where = transport.kind === "stdio" ? commandLine([transport.command, ...transport.args]) : transport.url;
+      const id = transport.kind === "stdio" ? where : where.replace(/\/$/, "");
+      const same = found.get(id);
+      if (!same) found.set(id, { key, name, app: app.name, alsoIn: [], where, ...server });
+      else if (same.app !== app.name && !same.alsoIn.includes(app.name)) same.alsoIn.push(app.name);
     }
-  });
+  }
   return [...found.values()];
 }
 
+/** JSON as VS Code's own files are (comments and trailing commas), or TOML. */
 async function readConfig(files: string[]): Promise<Json | null> {
   for (const file of files) {
+    const errors: ParseError[] = [];
     try {
-      const text = (await readFile(file, "utf8")).replace(/^\uFEFF/, "");
-      const config = file.endsWith(".toml") ? parseToml(text) : jsonc(text);
-      if (isObject(config)) return config;
+      const text = (await readFile(file, "utf8")).replace(/^﻿/, "");
+      const config: unknown = file.endsWith(".toml") ? parseToml(text) : parseJsonc(text, errors, { allowTrailingComma: true });
+      if (errors.length === 0 && isObject(config)) return config;
     } catch {
       // Not there, or not readable: nothing from it.
     }
   }
   return null;
-}
-
-/** As VS Code's own files are: comments and trailing commas. */
-function jsonc(text: string): unknown {
-  const errors: ParseError[] = [];
-  const parsed: unknown = parseJsonc(text, errors, { allowTrailingComma: true });
-  if (errors.length > 0) throw new SyntaxError("Not JSON.");
-  return parsed;
 }
 
 /** Where desktop apps keep their settings: Application Support on a Mac, %APPDATA% on Windows, ~/.config elsewhere. */
@@ -147,14 +116,8 @@ function opencode(entry: unknown): Built | null {
   return common({ ...entry, type: entry.type === "local" ? "stdio" : "http", command, args, env: entry.environment });
 }
 
-function isObject(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
+const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 const record = (value: unknown): Json => (isObject(value) ? value : {});
 const isArray = (value: unknown): value is unknown[] => Array.isArray(value);
 const isStrings = (value: unknown): value is string[] => isArray(value) && value.every((item) => typeof item === "string");
-
-function strings(values: unknown): Record<string, string> {
-  return Object.fromEntries(Object.entries(record(values)).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
-}
+const strings = (values: unknown): Record<string, string> => Object.fromEntries(Object.entries(record(values)).filter((entry): entry is [string, string] => typeof entry[1] === "string"));

@@ -1,13 +1,11 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ListToolsResult, MCPClient, MCPTransport } from "@ai-sdk/mcp";
-import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { Tool, ToolSet } from "ai";
-import { shell } from "electron";
 import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/types";
 import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
-import { cancelled, listenForCallback, pluginOAuth, type SignInSession } from "./auth";
+import { cancelled, listenForCallback, pluginOAuth, type SignIn } from "./auth";
 import type { Built } from "./registry";
 import type { PluginStore, SavedPlugin } from "./store";
 
@@ -26,7 +24,7 @@ type Transport = Pick<MCPTransport, "start" | "send" | "close">;
 interface Live {
   client: MCPClient;
   definitions: Definition[];
-  tools: Map<string, ReturnType<MCPClient["toolsFromDefinitions"]>[string]>;
+  tools: ReturnType<MCPClient["toolsFromDefinitions"]>;
   /** The replies using it: with none, it's closed once it's gone unused a while. */
   users: number;
   idle?: NodeJS.Timeout;
@@ -40,8 +38,10 @@ type Conn =
   | Extract<PluginStatus, { state: "sign-in" | "keys" }>
   | { state: "failed"; error: string; at: number };
 
-type SigningIn = { session: SignInSession; code: () => Promise<string> };
-type Opened = { transport: Transport; finishAuth?: (code: string) => Promise<void> };
+/** How a server's reached: over SSE (an address that doesn't take streamable HTTP), and with a plain initialize (legacy). */
+type How = { sse: boolean; legacy: boolean };
+/** What connecting saw: its server turning the app away, and how to exchange the code a sign-in brings back. */
+type Seen = { turnedAway: boolean; finishAuth?: (code: string) => Promise<void> };
 type Outcome = { state: "ready"; client: MCPClient } | Extract<Conn, { state: "sign-in" | "keys" | "failed" }>;
 
 /** Asks whether a plugin's tool call may run: no, yes, or from now on ("always"). */
@@ -65,6 +65,14 @@ function modelName(pluginId: string, tool: string): string {
   return name.length <= 64 ? name : `${name.slice(0, 57)}_${createHash("sha1").update(name).digest("hex").slice(0, 6)}`;
 }
 
+/** As the page shows it: its tools once it's connected. */
+function statusOf(conn: Conn | undefined, chosen: SavedPlugin["tools"]): PluginStatus {
+  const tool = (t: Definition) => ({ name: t.name, title: titleOf(t), description: t.description ?? "", permission: chosen[t.name] ?? defaultPermission(t) });
+  if (conn?.state === "connected") return { state: "connected", tools: conn.live.definitions.map(tool) };
+  if (!conn || conn.state === "connecting" || conn.state === "signing-in") return { state: conn?.state ?? "connecting" };
+  return conn;
+}
+
 /** Why connecting failed, in a line: made plain where it's one of the usual ones. */
 function reason(error: unknown, { transport }: Built): string {
   const message = messageOf(error);
@@ -82,11 +90,11 @@ function reason(error: unknown, { transport }: Built): string {
  * which it takes; a refused protocol version, with a plain initialize and no version discovery first, as some servers (Mastra's
  * docs server) take discovery as a switch to the newest version, then refuse the rest.
  */
-function retry(error: unknown, { transport }: Built, sse: boolean, legacy: boolean): [sse: boolean, legacy: boolean] | null {
+function retry(error: unknown, { transport }: Built, how: How): How | null {
   const message = messageOf(error);
   const notFound = /\b40[45]\b/.test(codesOf(error)) || /HTTP 40[45]|Not Found|Method Not Allowed/.test(message);
-  if (!sse && transport.kind === "http" && notFound) return [true, false];
-  return !legacy && /protocol version/i.test(message) ? [sse, true] : null;
+  if (!how.sse && transport.kind === "http" && notFound) return { sse: true, legacy: false };
+  return !how.legacy && /protocol version/i.test(message) ? { ...how, legacy: true } : null;
 }
 
 /**
@@ -110,16 +118,8 @@ export class PluginHub {
     return conn?.state === "connected" ? conn.live : undefined;
   }
 
-  info({ id, name, title, description, icon, kind, where, tools: chosen }: SavedPlugin): PluginInfo {
-    const conn = this.conns.get(id);
-    const tool = (t: Definition) => ({ name: t.name, title: titleOf(t), description: t.description ?? "", permission: chosen[t.name] ?? defaultPermission(t) });
-    const status: PluginStatus =
-      conn?.state === "connected"
-        ? { state: "connected", tools: conn.live.definitions.map(tool) }
-        : !conn || conn.state === "connecting" || conn.state === "signing-in"
-          ? { state: conn?.state ?? "connecting" }
-          : conn;
-    return { id, name, title, description, icon, kind, where, status };
+  info({ id, name, title, description, icon, kind, where, tools }: SavedPlugin): PluginInfo {
+    return { id, name, title, description, icon, kind, where, status: statusOf(this.conns.get(id), tools) };
   }
 
   /** Since the app started, or since it was last closed. */
@@ -145,46 +145,44 @@ export class PluginHub {
   }
 
   /** Signing in, a server that wants the user to sign in has its page opened in the browser, and the code that comes back exchanged. */
-  private async attempt(plugin: SavedPlugin, signingIn?: SigningIn, sse = false, legacy = false): Promise<Outcome> {
+  private async attempt(plugin: SavedPlugin, signIn?: SignIn, how: How = { sse: false, legacy: false }): Promise<Outcome> {
     const built = await this.store.connection(plugin.id).catch(messageOf);
     if (typeof built === "string") return failed(built);
-    const oauth = pluginOAuth(plugin.id, this.store, signingIn?.session);
-    const seen = { turnedAway: false };
-    let finishAuth: ((code: string) => Promise<void>) | undefined;
+    const oauth = pluginOAuth(plugin.id, this.store, signIn);
+    const seen: Seen = { turnedAway: false };
     try {
-      const opened = await this.open(built, oauth, sse, seen);
-      finishAuth = opened.finishAuth;
+      const transport = await this.open(built, oauth, how.sse, seen);
       const { createMCPClient } = await import("@ai-sdk/mcp");
       const client = await createMCPClient({
-        transport: opened.transport,
+        transport,
         clientName: "Void",
         onUncaughtError: () => {},
-        protocolVersionDiscovery: !legacy,
+        protocolVersionDiscovery: !how.legacy,
         initializationOptions: { timeout: CONNECT_TIMEOUT[plugin.kind] },
       });
       return { state: "ready", client };
     } catch (error) {
-      if (oauth.needsSignIn && signingIn && finishAuth) {
-        const exchanged = await signingIn.code().then(finishAuth).then(() => null, (failure: unknown) => failure);
+      if (oauth.needsSignIn && signIn && seen.finishAuth) {
+        const exchanged = await signIn.code().then(seen.finishAuth).then(() => null, (failure: unknown) => failure);
         if (isAbort(exchanged)) throw exchanged;
         return exchanged ? failed(reason(exchanged, built)) : this.attempt(plugin);
       }
       if (oauth.needsSignIn) return { state: "sign-in" };
       if (seen.turnedAway) return this.turnedAway(plugin);
-      const next = retry(error, built, sse, legacy);
-      return next ? this.attempt(plugin, signingIn, ...next) : failed(reason(error, built));
+      const next = retry(error, built, how);
+      return next ? this.attempt(plugin, signIn, next) : failed(reason(error, built));
     }
   }
 
-  /** Its command run here, or its address reached; `finishAuth` exchanges the code the browser brings back from signing in. */
-  private async open(built: Built, oauth: OAuthClientProvider, sse: boolean, seen: { turnedAway: boolean }): Promise<Opened> {
+  /** Its command run here, or its address reached. */
+  private async open(built: Built, oauth: ReturnType<typeof pluginOAuth>, sse: boolean, seen: Seen): Promise<Transport> {
     if (built.transport.kind === "stdio") {
       const { StdioMCPTransport } = await import("@ai-sdk/mcp/mcp-stdio");
       const stdio = new StdioMCPTransport({ ...built.transport, env: { ...(await env()), ...built.env }, stderr: "ignore" });
       const close = stdio.close.bind(stdio);
       stdio.close = () => (this.running.delete(stdio), close());
       this.running.add(stdio);
-      return { transport: stdio };
+      return stdio;
     }
     const url = new URL(built.transport.url);
     // Its server's own 401s: it turned the app away (with no sign-in that works, its keys are wanted).
@@ -199,7 +197,8 @@ export class PluginHub {
       import("@modelcontextprotocol/sdk/client/streamableHttp.js"),
     ]);
     const http = sse || built.transport.kind === "sse" ? new SSEClientTransport(url, options) : new StreamableHTTPClientTransport(url, options);
-    return { transport: http, finishAuth: (code) => http.finishAuth(code) };
+    seen.finishAuth = (code) => http.finishAuth(code);
+    return http;
   }
 
   /** Turned away, with no sign-in that works for Void: the keys it takes, if it says it takes any. */
@@ -225,7 +224,7 @@ export class PluginHub {
         definitions.push(...page.tools);
         cursor = page.nextCursor;
       } while (cursor && definitions.length < 1000);
-      const live: Live = { client, definitions, tools: new Map(Object.entries(client.toolsFromDefinitions({ tools: definitions }))), users: 0 };
+      const live: Live = { client, definitions, tools: client.toolsFromDefinitions({ tools: definitions }), users: 0 };
       await this.close(plugin.id);
       this.set(plugin.id, { state: "connected", live });
       this.release(plugin.id, live, 0);
@@ -247,7 +246,7 @@ export class PluginHub {
   }
 
   /** A package's process stops with it. */
-  async close(id: string): Promise<void> {
+  private async close(id: string): Promise<void> {
     const live = this.liveOf(id);
     if (!live) return;
     this.conns.delete(id);
@@ -284,11 +283,8 @@ export class PluginHub {
     this.set(plugin.id, { state: "signing-in", abort });
     let callback: Awaited<ReturnType<typeof listenForCallback>> | undefined;
     try {
-      callback = await listenForCallback();
-      const { redirectUrl, code } = callback;
-      const state = randomUUID();
-      const session = { redirectUrl, state, open: (url: URL) => shell.openExternal(url.href) };
-      const outcome = await this.attempt(plugin, { session, code: () => code(state, abort.signal) });
+      callback = await listenForCallback(abort.signal);
+      const outcome = await this.attempt(plugin, callback);
       if (abort.signal.aborted) throw cancelled();
       if (!(await this.settle(plugin, outcome))) throw new Error("Couldn’t sign in.");
     } catch (error) {
@@ -317,7 +313,7 @@ export class PluginHub {
         clearTimeout(live.idle);
         used.push([plugin.id, live]);
         for (const definition of live.definitions) {
-          const original = live.tools.get(definition.name);
+          const original = live.tools[definition.name];
           if (!original) continue;
           const title = `${plugin.title}: ${titleOf(definition)}`;
           const name = modelName(plugin.id, definition.name);

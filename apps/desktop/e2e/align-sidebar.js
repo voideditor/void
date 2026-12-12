@@ -4,7 +4,8 @@
 // project and Settings is on their ⋯' column, at their right, in a row's height. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
-// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their titles under its name.
+// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their titles under its name and
+// their priorities under its icon.
 // The title bar, the header's buttons under it, menus, tooltips, the Kanban box's suggestions, dialogs and Settings sit on
 // whole pixels, their icons on their words' lowercase letters too; renaming in place keeps the name where it was.
 // Text's lowercase middle: its baseline (a marker on it) less half the font's x-height (canvas).
@@ -163,7 +164,7 @@ const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
-  // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
+  // Nothing in its task waits on the user (which would put it under Todo, not In Progress, as its replies do): a message sent
   // in a spec is an item of its own, which leaves another's question open.
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
@@ -323,7 +324,7 @@ function kanbanRows() {
   });
   const headings = [...document.querySelectorAll(".kanban .kanban-heading")].map((heading) => {
     const caret = heading.querySelector(":scope > .caret");
-    const icon = heading.querySelector(":scope > .kanban-group-icon");
+    const icon = heading.querySelector(":scope > .status-icon");
     const b = box(heading);
     return {
       group: heading.closest(".kanban-group")?.dataset.group,
@@ -614,8 +615,9 @@ function checkKanban(theme, { rows, headings }) {
         ]),
       ),
       // Its rows in under its name: their titles start where its name does; its own icon (by its middle) left of them, in a
-      // column of its own.
+      // column of its own, right over their priorities' icons (each in the middle of its 24).
       ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s title`, h.label.left, r.label?.left ?? 0])),
+      ...offBy(under.filter((r) => r.columns.length > 5).map((r) => [`${h.group}'s icon over ${named(r)}'s priority`, h.icon.cx, (r.columns[0] ?? 0) + 12])),
       ...(under.some((r) => h.icon.cx + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
     ];
@@ -645,13 +647,13 @@ function checkBars(theme, { title, header, side }, open) {
   const over = title
     ? [
         ...offPixels([["title bar", title.box, "yh"]]),
-        // The title bar is a page's, 12 taller than the header (--title-bar 44 over --bar 32).
-        ...offBy([["title bar's height − header's − 12", title.box.h - 12, header.box.h, 0.01], ["header's top − the title bar's bottom", header.box.y, title.box.b, 0.01]]),
-        // No buttons in it: its project's name (before its title) is what goes back to its board.
-        ...(title.buttons.length ? [`title bar's buttons: ${title.buttons.map((b) => b.label)}`] : []),
+        // The title bar is a page's, 8 taller than the header (--title-bar 40 over --bar 32).
+        ...offBy([["title bar's height − header's − 8", title.box.h - 8, header.box.h, 0.01], ["header's top − the title bar's bottom", header.box.y, title.box.b, 0.01]]),
+        // No buttons in it but a task's priority: its project's name (before its title) is what goes back to its board.
+        ...(title.buttons.some((b) => b.label !== "Priority") ? [`title bar's buttons: ${title.buttons.map((b) => b.label)}`] : []),
       ]
     : ["no title bar"];
-  check(over.length === 0, at("over them, the title bar: 12 taller, on whole pixels, no buttons in it, the header right under it"), over);
+  check(over.length === 0, at("over them, the title bar: 8 taller, on whole pixels, no buttons in it but a task's priority, the header right under it"), over);
 }
 
 /** A menu's entries: on whole pixels down, icons on their words' lowercase letters, keys and numbers on their baseline. */
@@ -818,7 +820,7 @@ function checkSettings(theme, page, s) {
 
     // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.closest(".kanban-group")?.dataset.group, T.plan.title)) === "working");
+    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.closest(".kanban-group")?.dataset.group, T.plan.title)) === "in_progress");
     await away();
     await sleep(200);
     checkKanban(theme, await page.evaluate(kanbanRows));

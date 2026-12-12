@@ -179,7 +179,12 @@ async function replyFailed(page, words) {
     els.map((g) => `${g.querySelector(".menu-label")?.textContent}: ${[...g.querySelectorAll('[role="option"]')].map((o) => o.textContent).join(", ")}`),
   );
   console.log("  models:", groups);
-  check(groups.length === 2 && groups[0].startsWith("Anthropic: Claude Opus 5.5, Claude Fable 5.1"), "both providers' models listed, the default first");
+  check(
+    JSON.stringify(groups) ===
+      JSON.stringify(["Anthropic: Claude Opus 5.5, Claude Haiku 5.5, Claude Sonnet 5.5, Claude Fable 5.1", "OpenAI: GPT-6 Astra, GPT-6.1 Terra, GPT-6.1 Sol, GPT-6 Luna, GPT-6 Astra Healthcare"]),
+    "both providers' models, as the catalog has them: the default first (the newest Opus; the plain Astra before its variant out the same day), then newest first",
+    groups,
+  );
   await page.getByRole("option", { name: "Claude Sonnet 5.5" }).click();
   await page.waitForFunction(() => document.querySelector('button[aria-label="Default model"]')?.textContent.includes("Claude Sonnet 5.5"));
   check(readJson("chat-settings.json").model === "claude-sonnet-5-5", "pick model: saved");
@@ -200,7 +205,7 @@ async function replyFailed(page, words) {
   await page.hover(".page-back");
   const why = page.getByRole("tooltip").filter({ hasText: "Save or cancel" });
   await why.waitFor({ timeout: 5000 });
-  check((await why.textContent()) === "Save or cancel your changes first", "with a tooltip saying why", await why.textContent());
+  check((await why.textContent()) === "Save or cancel first", "with a tooltip saying why", await why.textContent());
   await shot(app, "3b-settings-unsaved.png");
   // Escape (its tooltip gone first: it'd close that) steps back out of the provider, to the list, not out of Settings.
   await page.mouse.move(700, 600);
@@ -337,6 +342,8 @@ async function replyFailed(page, words) {
     "effort: beside it, Haiku's levels, low to max, on Medium, its default",
     levels,
   );
+  const shadows = await page.locator(".model-menu, .effort-menu").evaluateAll((els) => els.map((el) => getComputedStyle(el).boxShadow));
+  check(shadows.length === 2 && shadows.every((s) => s === "none"), "the model menu and its effort submenu: no shadow, their outline only", shadows);
   await shot(app, "6b-effort.png");
   // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
   const high = page.locator(".effort-menu .menu-item", { hasText: "High" });
@@ -356,22 +363,23 @@ async function replyFailed(page, words) {
   );
   const picked = await optionsSent();
   check(picked.includes('"effort":"high"'), "effort: and each reply is asked for at that effort", picked);
-  // Each model's own levels and default, from its provider's docs.
+  // Each model's own levels, as the catalog has them; Medium recommended.
   const efforts = Object.fromEntries((await page.evaluate(() => window.api.getAiSettings())).models.map((m) => [m.id, `${m.efforts.join(" ")} (${m.defaultEffort})`]));
   const LOW_TO_MAX = "low medium high xhigh max";
   check(
     JSON.stringify(efforts) ===
       JSON.stringify({
         "claude-opus-5-5": `${LOW_TO_MAX} (medium)`,
-        "claude-fable-5-1": `${LOW_TO_MAX} (high)`,
-        "claude-sonnet-5-5": `${LOW_TO_MAX} (high)`,
         "claude-haiku-5-5": `${LOW_TO_MAX} (medium)`,
+        "claude-sonnet-5-5": `${LOW_TO_MAX} (medium)`,
+        "claude-fable-5-1": `${LOW_TO_MAX} (medium)`,
         "gpt-6-astra": `${LOW_TO_MAX} (medium)`,
-        "gpt-6.1-sol": `${LOW_TO_MAX} (medium)`,
         "gpt-6.1-terra": `none ${LOW_TO_MAX} (medium)`,
+        "gpt-6.1-sol": `${LOW_TO_MAX} (medium)`,
         "gpt-6-luna": `none ${LOW_TO_MAX} (medium)`,
+        "gpt-6-astra-healthcare": `${LOW_TO_MAX} (medium)`,
       }),
-    "effort: each model's own levels and default (Terra and Luna can also not reason)",
+    "effort: each model's own levels, by their bare IDs as chats saved them (Terra and Luna can also not reason)",
     efforts,
   );
 
@@ -571,9 +579,9 @@ async function replyFailed(page, words) {
   check((await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "")).includes("Keep going while I look away"), "back: reply finished");
   check(threads()[1].messages.length === 4, "back: reply saved");
 
-  // Chat status: while a reply streams in a chat that isn't open, its task's under Working on its project's Kanban (the
+  // Chat status: while a reply streams in a chat that isn't open, its task's under In Progress on its project's Kanban (the
   // project's row in the sidebar has nothing), its row with no mark of its own, nothing before its title's column; once it's
-  // done, out of Working. The task's row is named for its first chat (Hello there); the other chat, its agent, has no row of
+  // done, out of In Progress. The task's row is named for its first chat (Hello there); the other chat, its agent, has no row of
   // its own: its state is the task's.
   await send(page, "Status check ".repeat(40));
   await page.waitForSelector('button[aria-label="Stop"]');
@@ -582,7 +590,7 @@ async function replyFailed(page, words) {
     page
       .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.closest(".kanban-group")?.dataset.group === want, want, { timeout, polling: 100 })
       .then(() => true, () => false);
-  const working = await groupIs("working", 5000);
+  const working = await groupIs("in_progress", 5000);
   await shot(app, "7-in-progress.png");
   const marks = await taskRow.evaluate((row) => {
     const title = [...row.querySelector(".task-title").children];
@@ -595,13 +603,13 @@ async function replyFailed(page, words) {
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "working", first: "task-title", before: [], spinners: 0 }),
-    `status: its task's under Working on the Kanban while the agent's reply streams, its row its title first, nothing turning on it or before its name (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-priority", before: [], spinners: 0 }),
+    `status: its task's under In Progress on the Kanban while the agent's reply streams, its row its priority, nothing turning, nothing before its name (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
-  const finished = await groupIs("ready", 20000);
+  const finished = await groupIs("in_review", 20000);
   await shot(app, "8-finished.png");
-  check(finished && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's out of Working, Ready, the project's row still with nothing");
+  check(finished && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's out of In Progress, In Review, the project's row still with nothing");
 
   await app.close();
 

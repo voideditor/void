@@ -20,9 +20,7 @@ export function CiView({ cwd }: { cwd: string }) {
             <a className="ci-item" href={config.url} target="_blank" rel="noreferrer">
               <span className="ci-text">
                 <span className="ci-name">{config.name}</span>
-                <span className="ci-detail">
-                  {config.provider} · <code>{config.path}</code>
-                </span>
+                <span className="ci-detail">{config.provider} · <code>{config.path}</code></span>
               </span>
               {config.url && <ExternalLink size={13} className="ci-link" />}
             </a>

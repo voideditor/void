@@ -40,10 +40,6 @@
   cursor: pointer;
 }
 
-.spec-line:hover {
-  background: var(--hover);
-}
-
 /* Its middle on its words' lowercase letters' middle, not its line's, which is above it. */
 .spec-state {
   flex: none;
@@ -98,12 +94,9 @@
   flex: 1;
   min-width: 0;
   height: 19px;
-  overflow: hidden;
   color: var(--text);
   line-height: 19px;
-  white-space: nowrap;
   overflow-wrap: anywhere;
-  text-overflow: ellipsis;
   user-select: text;
   transition: height 0.15s, white-space 0s 0.15s allow-discrete;
 }
@@ -124,7 +117,7 @@
   white-space: pre;
 }
 
-/* Shown while its line is hovered; hanging into the room under its words' line, which they don't make taller. */
+/* Shown while its line is hovered (styles.css); hanging into the room under its words' line, which they don't make taller. */
 .spec-buttons {
   position: relative;
   display: flex;
@@ -135,16 +128,9 @@
   visibility: hidden;
 }
 
-.spec-line:hover .spec-buttons {
-  visibility: visible;
-}
-
 /* Its middle on its words' lowercase letters', as its state's is; as far in from the right as its number from the left. */
 .spec-chevron {
-  flex: none;
   margin: 5px 5px 0 0;
-  color: var(--faint);
-  transition: transform 0.15s;
 }
 
 .spec-chevron.open {
@@ -208,7 +194,6 @@
 /* On its words' first line's lowercase letters' middle. */
 .spec-told-icon,
 .spec-past-icon {
-  flex: none;
   margin-top: 3.5px;
   color: var(--faint);
 }
@@ -276,20 +261,10 @@
   min-height: var(--control-md);
   max-height: 160px;
   padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  outline: 0;
-  background: var(--input);
-  color: var(--text);
-  font: inherit;
   font-size: var(--text-md);
   line-height: var(--leading-md);
   field-sizing: content;
   resize: none;
-}
-
-.spec-reply-input:focus {
-  border-color: var(--accent);
 }
 
 /* On a card, as its other fields are (Something else…). */
@@ -338,9 +313,6 @@
 
 .working-what {
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .working-time {

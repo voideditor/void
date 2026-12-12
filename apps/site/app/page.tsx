@@ -18,6 +18,16 @@ export default async function Home() {
         </div>
       </header>
       <section className="feature">
+        <h2>Swarm-driven development</h2>
+        <p className="feature-line">
+          Send many messages at a time to each task&rsquo;s Swarm manager. Managers create subagents and background tasks on your behalf, and they
+          only elevate the items that matter.
+        </p>
+        <div className="showcase-frame">
+          <SpecDemo />
+        </div>
+      </section>
+      <section className="feature">
         <h2>Task-based, not chat-based</h2>
         <p className="feature-line">
           Fire off dozens of tasks in an instant. The task board is self-organizing and syncs across your team, so there&rsquo;s little overhead to
@@ -25,16 +35,6 @@ export default async function Home() {
         </p>
         <div className="showcase-frame">
           <TasksDemo />
-        </div>
-      </section>
-      <section className="feature">
-        <h2>Swarm-driven development</h2>
-        <p className="feature-line">
-          Send many messages at a time to each Swarm manager. Managers create subagents and background tasks on your behalf, and they only
-          elevate the items that matter.
-        </p>
-        <div className="showcase-frame">
-          <SpecDemo />
         </div>
       </section>
       <section className="feature">

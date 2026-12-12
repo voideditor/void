@@ -730,16 +730,53 @@
   color: var(--a-merged);
 }
 
-/* A task's row: its title (its tags after it), who sees it, who made it, when it last changed. */
+/* A task's row: its title (its tags after it), who sees it, who made it, when it last changed, then its buttons' room. */
 .aw-task {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px 20px 32px;
+  grid-template-columns: minmax(0, 1fr) 14px 20px 32px 24px;
   gap: 10px;
   align-items: center;
   height: 36px;
-  padding: 0 12px 0 var(--title-in);
+  padding: 0 6px 0 var(--title-in);
   border-radius: 8px;
+}
+
+/* A board with no tasks: the line alone in its middle, as the app's empty state is. */
+.aw-groups:has(> .aw-empty) {
+  display: flex;
+}
+
+.aw-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--a-muted);
+}
+
+/* A row's button (a backlog task's Start), its room kept while it's hidden: shown while the row's pointed at, on its hover. */
+.aw-row-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--a-muted);
+}
+
+.aw .aw-row-button svg {
+  width: 14px;
+  height: 14px;
+  visibility: hidden;
+}
+
+.aw .aw-task.hover .aw-row-button svg {
+  visibility: visible;
+}
+
+.aw-task.hover::before {
+  background: var(--a-hover);
 }
 
 .aw-task-title {
@@ -822,16 +859,9 @@
   color: var(--a-removed);
 }
 
-/* A task held, dragged into its place: lifted over the rows it passes, on the page's color, a line around it, a shadow. */
+/* A task's row: its own stacking, so what's behind it (its hover, its light) stays behind it. */
 .aw-task {
   isolation: isolate;
-  transition: box-shadow 150ms, background 150ms;
-}
-
-.aw-task.lifted {
-  z-index: 2;
-  background: var(--a-bg);
-  box-shadow: 0 0 0 1px var(--a-border), 0 4px 12px rgb(0 0 0 / 0.4);
 }
 
 /* A task moving to another group, as it passes over the rows between. */
@@ -847,6 +877,7 @@
   inset: 1px 0;
   z-index: -1;
   border-radius: 8px;
+  transition: background 150ms;
 }
 
 /* The box that makes a task, at the board's foot, as wide as its column. */
@@ -905,6 +936,12 @@
 
 .aw.live .aw-task.fresh::before {
   animation: aw-lit 2.4s ease-out both;
+}
+
+/* A group that came in as it plays (the board starts empty): its heading fading in, its rows coming in or moving in. */
+.aw.live .aw-group > .aw-heading,
+.aw.live .aw-empty {
+  animation: aw-fade 350ms ease-out both;
 }
 
 /* A test agent's tag, coming in or changing as it plays (not one there from the start): popping in. */
@@ -1050,7 +1087,7 @@
   }
 
   .aw-task {
-    grid-template-columns: minmax(0, 1fr) 20px 32px;
+    grid-template-columns: minmax(0, 1fr) 20px 32px 24px;
   }
 
   .aw-task > .aw-dim {

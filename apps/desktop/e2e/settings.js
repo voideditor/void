@@ -212,10 +212,10 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
   check((await gitHubRow.getByRole("button", { name: "Connect" }).count()) === 0, "Connect links it: its login, and no Connect", await gitHubRow.innerText());
-  const reposRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("Repos")') });
+  const reposRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub Access")') });
   check(
-    (await reposRow.locator(".setting-value").innerText()) === "void-swarm’s access" && (await reposRow.getByRole("button", { name: "Configure" }).count()) === 1,
-    "then Repos: void-swarm’s access, with Configure (GitHub's page for it)",
+    (await reposRow.locator(".setting-value").innerText()) === "We use this to listen to PR changes. We recommend All repos." && (await reposRow.getByRole("button", { name: "Configure" }).count()) === 1,
+    "then GitHub Access: why (PR changes) and what to pick (All repos), with Configure (GitHub's page for it)",
     await reposRow.innerText(),
   );
   await shot("providers");

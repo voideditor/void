@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Command } from "cmdk";
-import { Check, ChevronDown, ChevronRight, Plug, Zap } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
@@ -21,21 +21,11 @@ function effortOf(model: ModelOption, settings: AiSettings): string {
 /** Picked, a model, its effort or its fast mode: the menu stays open, closed only by clicking off it (or Escape). */
 const stayOpen = (event: Event) => event.preventDefault();
 
-/**
- * The menu, as it's drawn open (a new element each time), every provider's models in it: its size then, kept on it while
- * it's open, so picking a provider doesn't resize it.
- */
-const keepSize = (el: HTMLDivElement | null) => {
-  if (!el) return;
-  el.style.width = `${el.offsetWidth}px`;
-  el.style.height = `${el.offsetHeight}px`;
-};
-
 /** With more models than this, they're searched for, not just listed. */
 const LISTED = 10;
 
 /** Effort's levels' menu, as wide as `.effort-menu` is: room for it is kept at the model menu's right. */
-const LEVELS_WIDTH = 120;
+const LEVELS_WIDTH = 112;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
@@ -48,7 +38,8 @@ interface ModelPickerProps {
 
 /**
  * The model replies come from, in a composer, by provider (searched, with many), its providers' icons in a column at the
- * menu's left, one clicked its models alone; under them, what that model can be told, disabled where it can't: how hard it
+ * menu's left (All providers first), one clicked its models alone; a name cut short, said whole in a tooltip; under them,
+ * what that model can be told, disabled where it can't: how hard it
  * thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way to
  * Settings instead.
  */
@@ -107,7 +98,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content ref={keepSize} className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
+        <DropdownMenu.Content className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
           {groups.length > 1 && <ProviderRail groups={groups} filter={filter} onFilter={setFilter} />}
           <div className="model-menu-main">
             <div className="model-menu-models">
@@ -127,6 +118,11 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
 function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
+      <Tip label="All providers" side="left">
+        <button type="button" className={clsx("icon-button small", filter === null && "on")} aria-label="All providers" aria-pressed={filter === null} onClick={() => onFilter(null)}>
+          <LayoutGrid size={14} />
+        </button>
+      </Tip>
       {groups.map(({ provider }) => (
         <Tip key={provider.id} label={provider.name} side="left">
           <button
@@ -144,6 +140,15 @@ function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: st
   );
 }
 
+/** A model's name in its row; cut short (an ellipsis), pointed at, said whole in a tooltip. On the name, not the row: cmdk's rows keep their own pointer moves. */
+function ModelName({ label }: { label: string }) {
+  return (
+    <Tip label={label} side="right" cut>
+      <span className="label">{label}</span>
+    </Tip>
+  );
+}
+
 /** Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first letter). */
 function SearchedModels({ groups, picked, search, onPick }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void }) {
   return (
@@ -155,7 +160,7 @@ function SearchedModels({ groups, picked, search, onPick }: { groups: Groups; pi
           <Command.Group key={provider.id} heading={provider.name}>
             {models.map((m) => (
               <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" onSelect={() => onPick(m.id)}>
-                <span className="label">{m.label}</span>
+                <ModelName label={m.label} />
                 {m.id === picked && <Check size={12} className="menu-check" />}
               </Command.Item>
             ))}
@@ -175,7 +180,7 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
           <DropdownMenu.Label className="menu-label">{provider.name}</DropdownMenu.Label>
           {models.map((m) => (
             <DropdownMenu.RadioItem key={m.id} value={m.id} className="menu-item" onSelect={stayOpen}>
-              <span className="label">{m.label}</span>
+              <ModelName label={m.label} />
               <DropdownMenu.ItemIndicator className="menu-check">
                 <Check size={12} />
               </DropdownMenu.ItemIndicator>

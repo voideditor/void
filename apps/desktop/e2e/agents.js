@@ -372,20 +372,20 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     "a worktree with no chat of the app's (no task on the Kanban): picked in the Kanban's box, a new chat there suggests going on with its other agents' chats, newest first; an untitled OpenCode session is named by its first message",
     await suggested(),
   );
-  const logos = { claude: "Claude", codex: "Codex", opencode: "opencode", cursor: "Cursor", copilot: "GithubCopilot" };
   const agentOf = { "Add the feature flag": "claude", "Feature work in Codex": "codex", "Cursor in feature": "cursor", "untitled but asked": "opencode" };
   const suggestionLogos = await page.evaluate(() =>
     [...document.querySelectorAll(".new-chat-agent")].map((b) => {
       const icon = b.querySelector(".agent-icon svg");
       return {
         title: b.querySelector(".label").textContent,
-        logo: icon?.querySelector("title")?.textContent,
+        logo: b.querySelector(".agent-icon")?.getAttribute("data-agent"),
+        titled: !!icon?.querySelector("title"),
         fill: icon && getComputedStyle(icon.querySelector("path")).fill,
         color: icon && getComputedStyle(icon).color,
       };
     }),
   );
-  check(suggestionLogos.length === 4 && suggestionLogos.every((t) => t.logo === logos[agentOf[t.title]]), "each has its agent's logo", suggestionLogos);
+  check(suggestionLogos.length === 4 && suggestionLogos.every((t) => t.logo === agentOf[t.title] && !t.titled), "each has its agent's logo, with no title of its own (no native tooltip)", suggestionLogos);
   check((await page.locator(".new-chat-agents-head").innerText()) === "Or, continue these in Void", "under the header: Or, continue these in Void", await page.locator(".new-chat-agents-head").innerText());
   check(
     suggestionLogos.every((t) => (agentOf[t.title] === "claude" ? t.fill === "rgb(217, 119, 87)" : t.fill === t.color)),

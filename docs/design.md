@@ -267,9 +267,10 @@ has the same one. Everyone, where a person could be picked and none is (the boar
 
 ### Provider icon — `ProviderIcon`, `.provider-icon`
 
-A model's provider (the model menu's filter): its logo (Lobe Icons), 14 square, in the color of what it's in, by its ID
-(models.dev's, an agent's) or the start of it; one with none known, its name's first letter (`--text-xs` 500) on a square
-of `--bubble`, `--radius-xs`.
+A model's provider (the model menu's filter): its logo (Lobe Icons; GitLab's, Simple Icons'), 14 square, in the color of
+what it's in, by its ID (models.dev's providers', the coding agents', Hermes's NousResearch) or the start of it, its
+`<title>` taken off; one with none known (Pi's is another Pi's), its name's first letter (`--text-xs` 500) on a square of
+`--bubble`, `--radius-xs`.
 
 ### Task row — `.task-row`
 
@@ -360,21 +361,25 @@ beside it (a submenu, a `ChevronRight` at its right), as New project does in a m
 at its menu's right, where there's room in the window, else at its left. On a chat's page with the browser beside it (a
 view drawn over the page, which would hide them), a menu and a tooltip stay in the chat's pane instead.
 
-The model menu (`ModelPicker`), as wide and tall as its entries as it opens (every provider's models in it), that size
-kept while it's open, so picking a provider doesn't resize it (its models, then, at its top): with more than one
-provider, their icons (Provider icon) in a column at its left, each an `.icon-button.small` named by its tooltip (at its
-left), a line (1px `--border`) between it and the rest; one clicked, its models alone (its button `.on`), clicked again,
-every provider's, as it opens. Then the models, and after a separator what the one picked can be told, always there,
-disabled (40%) where it can't be: Effort, its level beside it (`.menu-value`; Default where none's known, an agent's
-own), a small menu (`.effort-menu`, 120 wide) of the model's levels, the one picked checked; then Fast, a checkbox item
-with a lightning bolt (`Zap`, 12) where a check would be, filled while it's on. Both are kept for the model, and its
-pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt, filled, while
-Fast's on: "Claude Opus 5.5 High ⚡". It opens as far left of its pill as Effort's levels need, to open at its right. A
-model, a level or Fast picked, the menu stays open: it closes only when clicked off (or on Escape).
+The model menu (`ModelPicker`), in `--text-sm`, one size, 200 wide and 300 tall (or as tall as there's room for),
+whatever's picked: its models, scrolled if need be, fill what's over Effort and Fast. With more than one provider, their
+icons (Provider icon) in a column at its left, All providers (`LayoutGrid`) first, each an `.icon-button.small` named by
+its tooltip (at its left), a line (1px `--border`) between it and the rest; one clicked, its models alone (its button
+`.on`); All providers, every one's, as it opens. A model's name cut short, pointed at, is said whole in a tooltip
+(`Tip`'s `cut`). After a separator, what the one picked can be told, always there, disabled (40%) where it can't be:
+Effort, its level beside it (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`,
+112 wide) of the model's levels, the one picked checked; then Fast, a checkbox item with a lightning bolt (`Zap`, 12)
+where a check would be, filled while it's on. Both are kept for the model, and its pill says them after its name: its
+effort, where it has levels (picked, else its default), then the bolt, filled, while Fast's on: "Claude Opus 5.5 High
+⚡". It opens as far left of its pill as Effort's levels need, to open at its right. A model, a level or Fast picked, the
+menu stays open: it closes only when clicked off (or on Escape).
 
 ### Tooltip — `.tooltip`
 
-`--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60%.
+`--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60%. Every
+tooltip is one of these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no
+SVG with its own `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis),
+saying it whole (a model menu's long name).
 
 ### Dialog — `.alert`, `.modal`
 
@@ -550,21 +555,23 @@ tall with its icon (14) and words in `--muted`.
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
-- **Settings**: a page; its sections down its column as list items, Account first, New projects last over each project's own. Beside
-  them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in the middle, each as
-  tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall: its name (104 wide;
-  150 where the names are longer, as in Providers and New projects), then its control. A section chosen is scrolled to
-  24 down, just under the page's top fade. Its sections' list follows the page: the one across the line a divider's
-  height down (so one scrolled to is) is chosen, or at the page's end, the last. A skill is its name at first, a chevron (12, `--faint`) before it that turns down as it opens to its words and
-  its box; no lines between skills. Account: Email (Sign out at its right), then GitHub: the GitHub account linked to the
-  Void account (`@login`), which PR reviewers go by, or Connect (GitHub's sign-in in the browser; while it waits,
-  Waiting for GitHub… and Cancel); then Repos, void-swarm's access, with Configure, GitHub's page for the repositories
-  it can review, in the browser. Providers: each connected one's name, how it's signed in and Disconnect; then Connect a
-  provider, which opens the list to pick one from (its search's ×, as Escape, goes back; with none connected, the list's
-  always there), then the one picked's ways of signing in (its back button, as Escape, goes back to the list, what was
-  typed dropped; Connect, alone, at the right). Configurations ends with Version: the app's, and Check for updates, which looks now
-  (Checking…, then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's
-  found, as the sidebar's update button does.
+- **Settings**: a page; its sections down its column as list items, Account first, New projects last over each project's
+  own. Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+  the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
+  its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
+  chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
+  line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A skill is its name at
+  first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
+  skills. Account: Email (Sign out at its right), then GitHub: the GitHub account linked to the Void account (`@login`),
+  which PR reviewers go by, or Connect (GitHub's sign-in in the browser; while it waits, Waiting for GitHub… and
+  Cancel); then GitHub Access, "We use this to listen to PR changes. We recommend All repos." (cut short on a narrow
+  page, said whole on hover), with Configure, GitHub's page for the repositories it can review, in the browser.
+  Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
+  to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
+  picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
+  alone, at the right). Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
+  the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
   › Team, Create a team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser

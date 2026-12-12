@@ -18,6 +18,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
 import { useFileMenu } from "./fileMenu";
 import { RightClickMenu } from "./RightClickMenu";
+import { Tip } from "./Tip";
 import type { FilesTab } from "./sideTabs";
 import "./FilesView.css";
 import "./tokens.css";
@@ -238,13 +239,15 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
             <RightClickMenu key={file} entries={attachment ? [] : fileMenu(file, name(file))} disabled={attachment}>
               <div
                 className={clsx("file-tab", file === tab.active && "selected")}
-                title={attachment ? label : `${name(file)}${drafts.has(file) ? ` (unsaved: ${saveKeys} saves)` : ""}`}
                 onAuxClick={(e) => {
                   if (e.button === 1) close(file);
                 }}
               >
                 <Tabs.Trigger value={file} className="file-tab-main">
-                  <span className="label">{label}</span>
+                  {/* Its whole path (and that it's unsaved) in a tooltip, not a native title. */}
+                  <Tip label={attachment ? label : `${name(file)}${drafts.has(file) ? ` (unsaved: ${saveKeys} saves)` : ""}`}>
+                    <span className="label">{label}</span>
+                  </Tip>
                   {drafts.has(file) && <span className="file-tab-unsaved" role="img" aria-label="Unsaved" />}
                 </Tabs.Trigger>
                 <button type="button" className="file-tab-close" aria-label={`Close ${label}`} onClick={() => close(file)}>

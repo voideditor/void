@@ -4,9 +4,12 @@ import { api, errorMessage } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
+import { Tip } from "../Tip";
 import "./Settings.css";
 
 /** Where void-swarm, the PR reviewers' GitHub App, is put on repositories, or its access to them changed. */
+/** Why Void asks for access to the user's repos, and which to give it. */
+const ACCESS = "We use this to listen to PR changes. We recommend All repos.";
 const BOTS_ACCESS = "https://github.com/apps/void-swarm/installations/new";
 
 /** Settings › Account: the Void account; the GitHub account linked to it, which PR reviewers go by; and void-swarm's repositories. */
@@ -58,9 +61,12 @@ export function AccountSettings() {
           )
         )}
       </div>
+      {/* What the GitHub App (void-swarm) may see: its words cut short on a narrow page, said whole on hover. */}
       <div className="setting">
-        <span className="setting-label">Repos</span>
-        <span className="setting-value">void-swarm’s access</span>
+        <span className="setting-label">GitHub Access</span>
+        <Tip label={ACCESS} cut>
+          <span className="setting-value">{ACCESS}</span>
+        </Tip>
         <button type="button" className="button" onClick={() => void api.openExternal(BOTS_ACCESS).catch((err: unknown) => showError("Couldn’t open GitHub", err))}>
           Configure
         </button>

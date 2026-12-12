@@ -1184,12 +1184,15 @@ button.link {
 
 /*
  * The model menu: its providers' icons in a column at its left (a filter: one on, its models alone), a line between, then
- * its models and what the one picked can be told under them. Its size kept as it opened (ModelPicker), so picking a provider
- * doesn't resize it: its models, scrolled if need be, fill what's over Effort and Fast.
+ * its models and what the one picked can be told under them, in `--text-sm`. One size, whatever's picked (or as much as
+ * there's room for): its models, scrolled if need be, fill what's over Effort and Fast.
  */
 .model-menu {
   display: flex;
   gap: 4px;
+  width: 200px;
+  height: min(300px, var(--radix-dropdown-menu-content-available-height));
+  font-size: var(--text-sm);
 }
 
 .model-menu-rail {
@@ -1199,6 +1202,7 @@ button.link {
   gap: 2px;
   padding-right: 4px;
   border-right: 1px solid var(--border);
+  overflow-y: auto;
 }
 
 .model-menu-main {
@@ -1222,9 +1226,11 @@ button.link {
   min-height: 0;
 }
 
-/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH). */
+/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH), in the model menu's size. */
 .menu.effort-menu {
-  min-width: 120px;
+  width: 112px;
+  min-width: 0;
+  font-size: var(--text-sm);
 }
 
 /* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */

@@ -63,7 +63,12 @@ const CATALOG = {
     env: ["DEEPSEEK_API_KEY"],
     npm: "@ai-sdk/openai-compatible",
     api: "https://api.deepseek.com",
-    models: { "deepseek-v4": chat("DeepSeek V4", { ...efforts("low", "medium", "high"), ...fast({ service_tier: "priority" }) }), "deepseek-lite": chat("DeepSeek Lite", { reasoning: false, ...efforts("low", "high") }) },
+    models: {
+      "deepseek-v4": chat("DeepSeek V4", { ...efforts("low", "medium", "high"), ...fast({ service_tier: "priority" }) }),
+      "deepseek-lite": chat("DeepSeek Lite", { reasoning: false, ...efforts("low", "high") }),
+      // A name longer than the menu is wide: cut short, said whole on hover.
+      "deepseek-v4-preview": chat("DeepSeek V4 Extended Thinking Preview"),
+    },
   },
 };
 const CATALOG_FILE = path.join(WORK, "api.json");
@@ -184,19 +189,40 @@ const threads = () =>
   await closeMenu();
   await openMenu();
   const rail = menu.locator(".model-menu-rail button");
+  const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
   const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
   const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(same(railNames, ["Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), railNames), "a column of its providers' icons, each named, every provider's models listed", { railNames, headings: await headings() });
+  check(
+    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), railNames.slice(1)) && (await railButton("All providers").getAttribute("aria-pressed")) === "true",
+    "a column of its providers' icons, All providers first (on), each named, every provider's models listed",
+    { railNames, headings: await headings() },
+  );
+  const titled = await page.evaluate(() => [...document.querySelectorAll(".model-menu [title], .model-menu svg title")].length);
+  check(titled === 0, "no native tooltips: nothing in it with a title, no logo with one of its own", titled);
   const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const unfiltered = await sizeOf();
-  await rail.nth(1).click();
+  check(unfiltered[0] === 200 && unfiltered[1] <= 300, "one size: 200 wide, 300 tall at most", unfiltered);
+  await railButton("OpenAI").click();
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
   check(same(await sizeOf(), unfiltered), "filtered, the menu keeps its size", { unfiltered, filtered: await sizeOf() });
-  check(same(await headings(), ["OpenAI"]) && (await rail.nth(1).getAttribute("aria-pressed")) === "true", "OpenAI's clicked: its models alone, its icon on", await headings());
+  check(same(await headings(), ["OpenAI"]) && (await railButton("OpenAI").getAttribute("aria-pressed")) === "true" && (await railButton("All providers").getAttribute("aria-pressed")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
   await shot("filtered");
-  await rail.nth(1).click();
+  await railButton("All providers").click();
   await until(async () => (await headings()).length === 4, 2000);
-  check((await headings()).length === 4 && (await rail.nth(1).getAttribute("aria-pressed")) === "false" && same(await sizeOf(), unfiltered), "clicked again: every provider's, the menu the same size", await headings());
+  check((await headings()).length === 4 && (await railButton("All providers").getAttribute("aria-pressed")) === "true" && same(await sizeOf(), unfiltered), "All providers clicked: every provider's, the menu the same size", await headings());
+  // A name cut short: hovered, said whole in a tooltip; a whole one, none.
+  await railButton("DeepSeek").click();
+  const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });
+  const cut = await longRow.locator(".label").evaluate((el) => el.scrollWidth > el.clientWidth);
+  await longRow.hover();
+  const whole = page.locator(".tooltip", { hasText: "DeepSeek V4 Extended Thinking Preview" });
+  await whole.waitFor({ timeout: 3000 }).catch(() => {});
+  check(cut && (await whole.count()) === 1, "a name cut short, hovered: said whole in a tooltip", { cut, tooltips: await page.locator(".tooltip").allInnerTexts() });
+  await menu.locator("[cmdk-item]").filter({ hasText: /^DeepSeek V4$/ }).hover();
+  await sleep(1200);
+  const tips = await page.locator(".tooltip").allInnerTexts();
+  check(!tips.includes("DeepSeek V4"), "a whole name, hovered: no tooltip", tips);
+  await railButton("All providers").click();
   await closeMenu();
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");

@@ -1190,9 +1190,15 @@ button.link {
 .model-menu {
   display: flex;
   gap: 4px;
-  width: 200px;
-  height: min(300px, var(--radix-dropdown-menu-content-available-height));
+  width: 220px;
+  height: min(240px, var(--radix-dropdown-menu-content-available-height));
   font-size: var(--text-sm);
+}
+
+/* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
+.model-menu :is(.menu-item, .command-input),
+.effort-menu .menu-item {
+  height: var(--control-sm);
 }
 
 .model-menu-rail {

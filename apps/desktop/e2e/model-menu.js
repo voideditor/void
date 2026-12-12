@@ -201,7 +201,8 @@ const threads = () =>
   check(titled === 0, "no native tooltips: nothing in it with a title, no logo with one of its own", titled);
   const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const unfiltered = await sizeOf();
-  check(unfiltered[0] === 200 && unfiltered[1] <= 300, "one size: 200 wide, 300 tall at most", unfiltered);
+  const rowHeights = await menu.locator("[cmdk-item]").evaluateAll((els) => [...new Set(els.map((el) => el.offsetHeight))]);
+  check(unfiltered[0] === 220 && unfiltered[1] <= 240 && same(rowHeights, [24]), "one size, a model picker's: 220 wide, 240 tall at most, its rows 24", { unfiltered, rowHeights });
   await railButton("OpenAI").click();
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
   check(same(await sizeOf(), unfiltered), "filtered, the menu keeps its size", { unfiltered, filtered: await sizeOf() });

@@ -1121,13 +1121,15 @@
   line-height: 18px;
 }
 
-/* The model menu, and how hard the model thinks beside it. */
+/* The model menu, and how hard the model thinks beside it: outlined, no shadow. */
 .model-menu {
   min-width: 220px;
+  box-shadow: none;
 }
 
 .effort-menu {
   width: 290px;
+  box-shadow: none;
 }
 
 /* An entry's key: pressed while the menu is open, it chooses it. */

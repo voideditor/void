@@ -8,6 +8,8 @@ export interface CatalogModel {
   name: string;
   /** When it came out, as "YYYY-MM-DD". */
   released?: string;
+  /** Its line, whatever its version: "claude-opus". */
+  family?: string;
   efforts?: string[];
   /** This model's own package or address, where it isn't its provider's. */
   npm?: string;
@@ -36,7 +38,7 @@ const SOURCE = "https://models.dev/api.json";
 /** How long a fetched catalog is used before it's fetched again, in the background. */
 const FRESH_MS = 60 * 60_000;
 /** The shape it's kept in; one kept in another is fetched again, in the background. */
-const VERSION = 3;
+const VERSION = 4;
 const RETRY_MS = 5 * 60_000;
 
 /** Providers that only sign in with an app of their maker's (GitHub's for Copilot): not offered. */
@@ -44,7 +46,7 @@ const UNOFFERED = new Set(["github-copilot"]);
 
 /** Each field as far as it's understood: one that isn't leaves the rest. */
 const RawModel = z.object({
-  name: opt(z.string()), release_date: opt(z.string()), tool_call: opt(z.boolean()), type: z.unknown().optional(), status: opt(z.string()),
+  name: opt(z.string()), release_date: opt(z.string()), family: opt(z.string()), tool_call: opt(z.boolean()), type: z.unknown().optional(), status: opt(z.string()),
   modalities: opt(z.object({ output: opt(z.array(z.unknown())) })), limit: opt(z.object({ output: opt(z.number()), context: opt(z.number()), input: opt(z.number()) })),
   reasoning_options: each(z.object({ type: opt(z.string()), values: opt(z.array(z.unknown())) })), provider: opt(z.object({ npm: opt(z.string()), api: opt(z.string()) })),
 });
@@ -64,6 +66,7 @@ function kept(m: RawModel, modelId: string): CatalogModel {
   return {
     name: m.name ?? modelId,
     ...(m.release_date && { released: m.release_date }),
+    ...(m.family && { family: m.family }),
     ...(efforts && { efforts }),
     ...(npm && { npm }),
     ...(api && { api }),
@@ -91,9 +94,38 @@ function trim(raw: unknown, packages: ReadonlySet<string>): Catalog {
 
 type Saved = { fetchedAt: number; catalog: Catalog; version?: number };
 
+const LOW_TO_MAX = ["low", "medium", "high", "xhigh", "max"];
+const checksModel = (name: string, family: string, release_date: string, efforts = LOW_TO_MAX) => ({ name, family, release_date, tool_call: true, reasoning_options: [{ type: "effort", values: efforts }] });
+/** For checks with no fixture: some of Anthropic's and OpenAI's models as models.dev has them; an Astra's variant out the same day, first. */
+const CHECKS = {
+  anthropic: {
+    name: "Anthropic",
+    npm: "@ai-sdk/anthropic",
+    env: ["ANTHROPIC_API_KEY"],
+    models: {
+      "claude-fable-5-1": checksModel("Claude Fable 5.1", "claude-fable", "2026-09-01"),
+      "claude-opus-5-5": checksModel("Claude Opus 5.5", "claude-opus", "2026-09-22"),
+      "claude-sonnet-5-5": checksModel("Claude Sonnet 5.5", "claude-sonnet", "2026-09-28"),
+      "claude-haiku-5-5": checksModel("Claude Haiku 5.5", "claude-haiku", "2026-10-07"),
+    },
+  },
+  openai: {
+    name: "OpenAI",
+    npm: "@ai-sdk/openai",
+    env: ["OPENAI_API_KEY"],
+    models: {
+      "gpt-6-astra-healthcare": checksModel("GPT-6 Astra Healthcare", "gpt-astra", "2026-09-04"),
+      "gpt-6-astra": checksModel("GPT-6 Astra", "gpt-astra", "2026-09-04"),
+      "gpt-6.1-sol": checksModel("GPT-6.1 Sol", "gpt-sol", "2026-09-29"),
+      "gpt-6.1-terra": checksModel("GPT-6.1 Terra", "gpt-terra", "2026-10-26", ["none", ...LOW_TO_MAX]),
+      "gpt-6-luna": checksModel("GPT-6 Luna", "gpt-luna", "2026-09-22", ["none", ...LOW_TO_MAX]),
+    },
+  },
+};
+
 /**
  * models.dev's catalog, kept in `file`: fetched when there's none, then again in the background once it's an hour old.
- * `fixture` (for checks) is read instead, and nothing is fetched; offline, nothing is either.
+ * For checks, `fixture` is read instead, or with none CHECKS is; nothing's fetched.
  */
 export class ModelCatalog {
   private current: Promise<Catalog> | null = null;
@@ -104,9 +136,9 @@ export class ModelCatalog {
   constructor(
     private readonly file: string,
     private readonly packages: ReadonlySet<string>,
-    private readonly source: { fixture: string | undefined; offline: boolean },
+    private readonly source: { fixture: string | undefined; checks: boolean },
   ) {
-    this.fetches = !source.fixture && !source.offline;
+    this.fetches = !source.fixture && !source.checks;
   }
 
   async get(): Promise<Catalog> {
@@ -118,12 +150,13 @@ export class ModelCatalog {
 
   private async load(): Promise<Catalog> {
     if (this.source.fixture) return trim(JSON.parse(await readFile(this.source.fixture, "utf8")), this.packages);
+    if (this.source.checks) return trim(CHECKS, this.packages);
     const saved = await readJson<Saved>(this.file).catch(() => null);
     if (saved?.catalog) {
       this.fetchedAt = saved.version === VERSION ? saved.fetchedAt : 0;
       return saved.catalog;
     }
-    return this.fetches ? ((await this.fetch()) ?? {}) : {};
+    return (await this.fetch()) ?? {};
   }
 
   private fetch(): Promise<Catalog | null> {

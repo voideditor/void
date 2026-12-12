@@ -179,7 +179,12 @@ async function replyFailed(page, words) {
     els.map((g) => `${g.querySelector(".menu-label")?.textContent}: ${[...g.querySelectorAll('[role="option"]')].map((o) => o.textContent).join(", ")}`),
   );
   console.log("  models:", groups);
-  check(groups.length === 2 && groups[0].startsWith("Anthropic: Claude Opus 5.5, Claude Fable 5.1"), "both providers' models listed, the default first");
+  check(
+    JSON.stringify(groups) ===
+      JSON.stringify(["Anthropic: Claude Opus 5.5, Claude Haiku 5.5, Claude Sonnet 5.5, Claude Fable 5.1", "OpenAI: GPT-6 Astra, GPT-6.1 Terra, GPT-6.1 Sol, GPT-6 Luna, GPT-6 Astra Healthcare"]),
+    "both providers' models, as the catalog has them: the default first (the newest Opus; the plain Astra before its variant out the same day), then newest first",
+    groups,
+  );
   await page.getByRole("option", { name: "Claude Sonnet 5.5" }).click();
   await page.waitForFunction(() => document.querySelector('button[aria-label="Default model"]')?.textContent.includes("Claude Sonnet 5.5"));
   check(readJson("chat-settings.json").model === "claude-sonnet-5-5", "pick model: saved");
@@ -335,6 +340,8 @@ async function replyFailed(page, words) {
     levels,
   );
   check((await page.locator(".effort-menu .menu-note").innerText()).startsWith("Higher effort means more thorough replies"), "with a word on what effort costs");
+  const shadows = await page.locator(".model-menu, .effort-menu").evaluateAll((els) => els.map((el) => getComputedStyle(el).boxShadow));
+  check(shadows.length === 2 && shadows.every((s) => s === "none"), "the model menu and its effort submenu: no shadow, their outline only", shadows);
   await shot(app, "6b-effort.png");
   // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
   const high = page.locator(".effort-menu .menu-item", { hasText: "High" });
@@ -350,22 +357,23 @@ async function replyFailed(page, words) {
   );
   const picked = await optionsSent();
   check(picked.includes('"effort":"high"'), "effort: and each reply is asked for at that effort", picked);
-  // Each model's own levels and default, from its provider's docs.
+  // Each model's own levels, as the catalog has them; Medium recommended.
   const efforts = Object.fromEntries((await page.evaluate(() => window.api.getAiSettings())).models.map((m) => [m.id, `${m.efforts.join(" ")} (${m.defaultEffort})`]));
   const LOW_TO_MAX = "low medium high xhigh max";
   check(
     JSON.stringify(efforts) ===
       JSON.stringify({
         "claude-opus-5-5": `${LOW_TO_MAX} (medium)`,
-        "claude-fable-5-1": `${LOW_TO_MAX} (high)`,
-        "claude-sonnet-5-5": `${LOW_TO_MAX} (high)`,
         "claude-haiku-5-5": `${LOW_TO_MAX} (medium)`,
+        "claude-sonnet-5-5": `${LOW_TO_MAX} (medium)`,
+        "claude-fable-5-1": `${LOW_TO_MAX} (medium)`,
         "gpt-6-astra": `${LOW_TO_MAX} (medium)`,
-        "gpt-6.1-sol": `${LOW_TO_MAX} (medium)`,
         "gpt-6.1-terra": `none ${LOW_TO_MAX} (medium)`,
+        "gpt-6.1-sol": `${LOW_TO_MAX} (medium)`,
         "gpt-6-luna": `none ${LOW_TO_MAX} (medium)`,
+        "gpt-6-astra-healthcare": `${LOW_TO_MAX} (medium)`,
       }),
-    "effort: each model's own levels and default (Terra and Luna can also not reason)",
+    "effort: each model's own levels, by their bare IDs as chats saved them (Terra and Luna can also not reason)",
     efforts,
   );
 

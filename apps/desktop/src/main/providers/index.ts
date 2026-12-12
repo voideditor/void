@@ -56,7 +56,7 @@ export class Providers {
     private readonly options: { mock: boolean; env: () => Promise<Record<string, string>>; catalogFixture?: string | undefined; agents: CliAgents },
   ) {
     this.file = path.join(dir, "providers.json");
-    this.catalog = new ModelCatalog(path.join(dir, "models.json"), PACKAGE_NAMES, { fixture: options.catalogFixture, offline: options.mock });
+    this.catalog = new ModelCatalog(path.join(dir, "models.json"), PACKAGE_NAMES, { fixture: options.catalogFixture, checks: options.mock });
     this.local = localRuntimes(options.mock);
   }
 

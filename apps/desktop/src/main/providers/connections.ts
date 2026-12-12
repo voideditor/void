@@ -9,23 +9,12 @@ import type { LocalRuntime } from "./local";
 
 export type ProviderModel = Parameters<typeof wrapLanguageModel>[0]["model"];
 
-const LOW_TO_MAX: Effort[] = ["low", "medium", "high", "xhigh", "max"];
-const EFFORTS: Effort[] = ["none", ...LOW_TO_MAX];
+const EFFORTS: Effort[] = ["none", "low", "medium", "high", "xhigh", "max"];
 
-/**
- * Anthropic's and OpenAI's own models (the catalog's older ones left out), with their efforts and defaults from their
- * providers' docs. The first connected is the default: Opus 5.5 (Fable 5.1 is stronger but costs 2.5x as much).
- */
-const OWN_MODELS: ModelOption[] = [
-  { id: "claude-opus-5-5", provider: "anthropic", label: "Claude Opus 5.5", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "claude-fable-5-1", provider: "anthropic", label: "Claude Fable 5.1", efforts: LOW_TO_MAX, defaultEffort: "high" },
-  { id: "claude-sonnet-5-5", provider: "anthropic", label: "Claude Sonnet 5.5", efforts: LOW_TO_MAX, defaultEffort: "high" },
-  { id: "claude-haiku-5-5", provider: "anthropic", label: "Claude Haiku 5.5", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "gpt-6-astra", provider: "openai", label: "GPT-6 Astra", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "gpt-6.1-sol", provider: "openai", label: "GPT-6.1 Sol", efforts: LOW_TO_MAX, defaultEffort: "medium" },
-  { id: "gpt-6.1-terra", provider: "openai", label: "GPT-6.1 Terra", efforts: EFFORTS, defaultEffort: "medium" },
-  { id: "gpt-6-luna", provider: "openai", label: "GPT-6 Luna", efforts: EFFORTS, defaultEffort: "medium" },
-];
+/** Anthropic's and OpenAI's models go by their own IDs ("claude-opus-5-5"), as chats saved them before the catalog. */
+const OWN_IDS = new Set(["anthropic", "openai"]);
+/** The line whose newest model is listed first, so it's the default: Opus (Fable's stronger but costs twice as much), Astra. */
+const DEFAULT_FAMILY: Partial<Record<string, string>> = { anthropic: "claude-opus", openai: "gpt-astra" };
 
 interface Settings {
   apiKey?: string;
@@ -112,22 +101,22 @@ function effortsOf(model: CatalogModel, npm: string): Pick<ModelOption, "efforts
   return own(EFFORT_OPTIONS, npm) && named.includes("medium") ? { efforts: named, defaultEffort: "medium" } : { efforts: [] };
 }
 
-/** A provider's models: Anthropic's and OpenAI's own, else the catalog's (those `kept`), newest first. */
+/**
+ * A provider's models in the catalog (those `kept`), newest first; but first the newest of its default line, the plain one
+ * before its variants out the same day (GPT-6.3 Astra before GPT-6.3 Astra Healthcare).
+ */
 function modelsOf(p: CatalogProvider, kept: (modelId: string) => boolean = () => true): Entry[] {
-  const owned = OWN_MODELS.filter((m) => m.provider === p.id);
-  if (owned.length > 0) {
-    return owned.map((option) => {
-      const window = own(p.models, option.id)?.window;
-      return { option, modelId: option.id, npm: p.npm, ...(window && { window }) };
-    });
-  }
-  return Object.entries(p.models)
+  const newest = Object.entries(p.models)
     .filter(([modelId]) => kept(modelId))
-    .sort(([, a], [, b]) => (b.released ?? "").localeCompare(a.released ?? ""))
-    .map(([modelId, model]) => {
-      const { npm = p.npm, api, output, window } = model;
-      return { option: { id: `${p.id}/${modelId}`, provider: p.id, label: model.name, ...effortsOf(model, npm) }, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) };
-    });
+    .sort(([, a], [, b]) => (b.released ?? "").localeCompare(a.released ?? ""));
+  const family = own(DEFAULT_FAMILY, p.id);
+  const line = family ? newest.filter(([, m]) => m.family === family) : [];
+  const lead = line.filter(([, m]) => m.released === line[0]?.[1].released).sort(([a], [b]) => a.length - b.length)[0];
+  return (lead ? [lead, ...newest.filter((entry) => entry !== lead)] : newest).map(([modelId, model]) => {
+    const { npm = p.npm, api, output, window } = model;
+    const id = OWN_IDS.has(p.id) ? modelId : `${p.id}/${modelId}`;
+    return { option: { id, provider: p.id, label: model.name, ...effortsOf(model, npm) }, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) };
+  });
 }
 
 const api = (p: CatalogProvider, how: string, settings: Made["settings"], extra: Partial<Pick<Made, "npm" | "models">> = {}): Connected => ({

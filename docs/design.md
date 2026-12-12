@@ -106,8 +106,8 @@ up with a bar's title. Between buttons with words, 8; icon buttons, 2 to 4; grou
 
 ### Elevation
 
-`--shadow-sm` for something dragged, `--shadow-md` for menus and error popups, `--shadow-lg` for dialogs. Anything raised has
-a 1px `--border` too. A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
+`--shadow-sm` for something dragged, `--shadow-md` for menus (but the model menu and its effort submenu, outlined only) and
+error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too. A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
 
 ## Components
 
@@ -350,7 +350,8 @@ as its row does.
 
 ### Menu — `.menu`
 
-Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in.
+Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
+(the model menu and its effort submenu: no shadow, their outline only).
 Its items (`.menu-item`) are list items with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a
 submenu too). Every menu, select and list alike: the item pointed at (or come to by the keys) on `--hover`; the one
 picked, or on, on `--selected`, darker, never a check; and as wide as what's in it, never narrowed to what opened it.

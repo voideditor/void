@@ -1134,6 +1134,14 @@
   padding-left: 6px;
 }
 
+/* An icon at an entry's right end, saying what it is: the model menu's Fast, its bolt (filled while it's on). */
+.menu-icon {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
    data-disabled=""; cmdk marks every item, "true" or "false". */
 .menu-item:is([data-disabled=""], [data-disabled="true"]) {
@@ -1141,13 +1149,13 @@
 }
 
 /*
- * The model menu: its providers' icons in a column at its left (a filter: one on, its models alone), a line between, then
- * its models and what the one picked can be told under them, in `--text-sm`; outlined, no shadow. One size, whatever's
- * picked (or as much as there's room for): its models, scrolled if need be, fill what's over Effort and Fast.
+ * The model menu: its models and what the one picked can be told under them, in `--text-sm`; outlined, no shadow. One size,
+ * whatever's picked (or as much as there's room for): its models, scrolled if need be, fill what's over Effort and Fast.
+ * Its providers float beside it (`.model-menu-rail`).
  */
 .model-menu {
+  position: relative;
   display: flex;
-  gap: 4px;
   width: 240px;
   height: min(280px, var(--radix-dropdown-menu-content-available-height));
   box-shadow: none;
@@ -1160,14 +1168,29 @@
   height: var(--control-sm);
 }
 
+/*
+ * Its providers' icons (a filter: one on, its models alone): a card of their own floating at its left, 4 apart, outlined as
+ * it is, from its first model (just under its search) down only as far as its icons go, never past its bottom (scrolled
+ * then). Its top and height are the menu's 4 in, and its search's 24 and the 4 under it.
+ */
 .model-menu-rail {
+  position: absolute;
+  top: 4px;
+  right: calc(100% + 5px);
   display: flex;
-  flex: none;
   flex-direction: column;
   gap: 2px;
-  padding-right: 4px;
-  border-right: 1px solid var(--border);
+  max-height: calc(100% - 3px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
   overflow-y: auto;
+}
+
+.model-menu:has(.command-input) .model-menu-rail {
+  top: calc(var(--control-sm) + 8px);
+  max-height: calc(100% - var(--control-sm) - 7px);
 }
 
 .model-menu-main {

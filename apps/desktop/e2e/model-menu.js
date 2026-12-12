@@ -224,6 +224,25 @@ const threads = () =>
     "a column of its providers' icons, All providers first, each named; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
     { railNames, headings: await headings() },
   );
+  // Its providers float beside it: a card of their own at its left, from just under its search, as tall as their icons
+  // (their max, as far as its bottom).
+  const float = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const [m, r, q] = [box(".model-menu"), box(".model-menu-rail"), box(".model-menu input[cmdk-input]")];
+    const last = [...document.querySelectorAll(".model-menu-rail button")].at(-1).getBoundingClientRect();
+    // Made taller than there's room for, it stops at the menu's bottom (and scrolls).
+    const rail = document.querySelector(".model-menu-rail");
+    const filler = rail.appendChild(document.createElement("div"));
+    filler.style.height = "2000px";
+    const capped = rail.getBoundingClientRect().bottom - m.bottom;
+    filler.remove();
+    return { gap: m.left - r.right, below: r.top - q.bottom, past: r.bottom - m.bottom, fits: r.bottom - last.bottom, capped };
+  });
+  check(
+    float.gap >= 3 && float.gap <= 5 && float.below >= 0 && float.below <= 6 && float.past <= 0 && float.fits <= 6 && Math.abs(float.capped) <= 1,
+    "its providers in a card floating at its left, from just under its search, as tall as their icons, at most to its bottom",
+    float,
+  );
   const titles = await menu.locator("[cmdk-group-heading]").evaluateAll((els) => els.map((el) => el.offsetWidth * el.offsetHeight));
   check(titles.length === 1 && titles.every((area) => area <= 1), "no provider's name shown over its models (only read out)", titles);
   const titled = await page.evaluate(() => [...document.querySelectorAll(".model-menu [title], .model-menu svg title")].length);
@@ -277,6 +296,8 @@ const threads = () =>
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
+  const boltEnd = await fastRow.evaluate((el) => el.getBoundingClientRect().right - el.querySelector("svg").getBoundingClientRect().right);
+  check(boltEnd >= 0 && boltEnd <= 10, "Fast's bolt at its row's right end", boltEnd);
   await shot("opus");
 
   // ---- Fast turned on: kept for the model, its bolt filled, in the pill too, the menu still open; sent as Anthropic's speed

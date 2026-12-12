@@ -35,7 +35,7 @@ type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
 /**
  * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
- * the one picked by its background; its providers' icons in a column at the menu's left (All providers first), one clicked
+ * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first), one clicked
  * its models alone, the picked model's provider's as it opens (typed in its search, every one's); a name cut short, said
  * whole in a tooltip; under them, what that model can be told, disabled where it can't: how hard it thinks (Effort, a menu
  * of its levels) and its fast mode. With no provider yet, a way to Settings instead.
@@ -112,7 +112,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: { value?: strin
   );
 }
 
-/** The providers' icons, a column at the menu's left: one clicked, its models alone, its icon's button on; clicked again, every one's. */
+/** The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's button on; clicked again, every one's. */
 function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
@@ -237,7 +237,7 @@ function FastToggle({ model, on, disabled }: { model: ModelOption; on: boolean; 
   return (
     <DropdownMenu.CheckboxItem className="menu-item" checked={on} disabled={disabled} onCheckedChange={(next) => setFast(model.id, next)} onSelect={stayOpen}>
       <span className="label">Fast</span>
-      <Zap size={12} className="menu-check" fill={on ? "currentColor" : "none"} aria-hidden />
+      <Zap size={12} className="menu-icon" fill={on ? "currentColor" : "none"} aria-hidden />
     </DropdownMenu.CheckboxItem>
   );
 }

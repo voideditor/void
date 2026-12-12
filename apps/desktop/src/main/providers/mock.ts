@@ -12,7 +12,7 @@ import type { ProviderModel } from "./connections";
  */
 
 /** What it was sent. */
-type MockCall = { prompt: Prompt; providerOptions?: unknown; maxOutputTokens?: number | undefined };
+type MockCall = { prompt: Prompt; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
 /** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call. */
 type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string };
 
@@ -27,6 +27,7 @@ const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
   ["/system", [100, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n")]],
   ["/no images", [50, ({ prompt }) => mockNoImages(prompt)]],
   ["/options", [100, ({ providerOptions }) => JSON.stringify(providerOptions ?? {})]],
+  ["/reasoning", [100, ({ reasoning }) => JSON.stringify(reasoning ?? null)]],
 ]);
 
 export async function mockModel(option: ModelOption): Promise<ProviderModel> {

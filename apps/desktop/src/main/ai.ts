@@ -135,7 +135,7 @@ export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await save
 async function settings(): Promise<AiSettings> {
   const [{ providers, models }, { model, efforts = {}, fast = {}, mode }] = await Promise.all([app().providers.list(), saved()]);
   const taken = Object.entries(efforts).filter(([id, effort]) => models.find((m) => m.id === id)?.efforts.includes(effort));
-  const fastOn = Object.entries(fast).filter(([id, on]) => on === true && models.find((m) => m.id === id)?.fast);
+  const fastOn = Object.entries(fast).filter(([id, on]) => on && models.find((m) => m.id === id)?.fast);
   const picked = (models.find((m) => m.id === model) ?? models.at(0))?.id ?? null;
   return { providers, models, model: picked, autoApprove, efforts: Object.fromEntries(taken), fast: Object.fromEntries(fastOn), mode: modeOf(mode) };
 }
@@ -215,7 +215,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     },
     setFast: async (model, on) => {
       if (!(await settings()).models.find((m) => m.id === model)?.fast) throw new Error("This model has no fast mode.");
-      return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on === true } })));
+      return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on } })));
     },
     setChatMode: (mode) => andSettings(save(() => ({ mode }))),
     setAutoApprove: async (on) => {

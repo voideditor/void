@@ -6,6 +6,7 @@ import type { CanUseTool, Options, SDKMessage, SDKUserMessage } from "@anthropic
 import { app } from "electron";
 import { z } from "zod";
 import { exec } from "../children";
+import { opt } from "../chats/shared";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
@@ -31,7 +32,7 @@ const Listed = z.array(
     resolvedModel: z.string().optional(),
     supportsEffort: z.boolean().optional(),
     supportedEffortLevels: z.array(z.string()).optional(),
-    supportsFastMode: z.boolean().optional().catch(undefined),
+    supportsFastMode: opt(z.boolean()),
   }),
 );
 const Initialized = z.object({ fast_mode_disabled_reason: z.string().optional() });

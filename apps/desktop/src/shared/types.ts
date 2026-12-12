@@ -293,10 +293,7 @@ export interface SetupState {
 export type CodeKind = "signup" | "recovery";
 
 /** An editor installed, which files and folders can open in (Open in). */
-export interface Editor {
-  id: string;
-  name: string;
-}
+export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
 export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent";

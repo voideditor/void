@@ -7,9 +7,9 @@ import { showGettingStarted } from "../gettingStarted";
 import { Tip } from "../Tip";
 import "./Settings.css";
 
-/** Where void-swarm, the PR reviewers' GitHub App, is put on repositories, or its access to them changed. */
 /** Why Void asks for access to the user's repos, and which to give it. */
 const ACCESS = "We use this to listen to PR changes. We recommend All repos.";
+/** Where void-swarm, the PR reviewers' GitHub App, is put on repositories, or its access to them changed. */
 const BOTS_ACCESS = "https://github.com/apps/void-swarm/installations/new";
 
 /** Settings › Account: the Void account; the GitHub account linked to it, which PR reviewers go by; and void-swarm's repositories. */

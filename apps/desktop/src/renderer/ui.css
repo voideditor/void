@@ -1176,14 +1176,60 @@ button.link {
   padding-left: 6px;
 }
 
-/* A choice's tag after its name, e.g. the effort a model recommends: a count's look. */
-.menu-badge {
-  padding: 0 6px;
-  border-radius: var(--radius-full);
+/* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
+   data-disabled=""; cmdk marks every item, "true" or "false". */
+.menu-item:is([data-disabled=""], [data-disabled="true"]) {
+  opacity: 0.4;
+}
+
+/*
+ * The model menu: its providers' icons in a column at its left (a filter: one on, its models alone), a line between, then
+ * its models and what the one picked can be told under them.
+ */
+.model-menu:has(> .model-menu-rail) {
+  display: flex;
+  gap: 4px;
+}
+
+.model-menu-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding-right: 4px;
+  border-right: 1px solid var(--border);
+}
+
+.model-menu-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH). */
+.menu.effort-menu {
+  min-width: 120px;
+}
+
+/* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */
+.provider-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+}
+
+.provider-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.provider-letter {
+  border-radius: var(--radius-xs);
   background: var(--bubble);
-  color: var(--muted);
   font-size: var(--text-xs);
-  line-height: 18px;
+  font-weight: var(--weight-medium);
+  line-height: 1;
 }
 
 

@@ -280,7 +280,8 @@ async function launch(providerEnv) {
   await until(async () => (await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", 3000);
   check((await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", "Enter picks it: no effort to say, the catalog gives it none", await picker.innerText());
   // Picked, the menu stays open, under its models what that model takes.
-  check((await page.locator(".model-menu").isVisible()) && (await page.locator(".model-menu").getByText("Effort").count()) === 0, "a model the catalog gives no efforts has none to set");
+  const noEffort = page.locator(".model-menu").getByRole("menuitem", { name: /^Effort/ });
+  check((await page.locator(".model-menu").isVisible()) && (await noEffort.evaluate((el) => el.hasAttribute("data-disabled"))), "a model the catalog gives no efforts has none to set: Effort, disabled");
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 });
   await page.fill(".new-chat textarea", "hello bedrock");

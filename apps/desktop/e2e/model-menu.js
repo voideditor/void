@@ -169,6 +169,32 @@ const threads = () =>
   await page.locator(".new-chat").waitFor();
   await until(async () => (await pill.count()) === 1 && (await pillText()) === "Claude Opus 5.5 Medium", 5000);
   check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === null, "the default model, Opus 5.5: its pill its name, then its effort, its default; no bolt", await pillText());
+  // ---- on the board, its box's pill near the window's right edge: the menu opens far enough left that Effort's levels
+  // open at its right, in the window; its providers' icons, a column at its left, each a filter
+  await openMenu();
+  await levels();
+  const room = await page.evaluate(() => {
+    const round = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
+    return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pill: round(document.querySelector('.composer button[aria-label="Model"]').getBoundingClientRect()), window: innerWidth };
+  });
+  check(room.levels.left >= room.menu.right - 8 && room.levels.right <= room.window && room.menu.right < room.pill.right, "near the window's edge, the menu opens left of its pill, so Effort's levels open at its right", room);
+  const faded = await menu.locator("[cmdk-item]").evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length);
+  check(faded === 0, "the models at full strength (only what can't be chosen is faded)", faded);
+  await shot("board-levels");
+  await closeMenu();
+  await openMenu();
+  const rail = menu.locator(".model-menu-rail button");
+  const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
+  const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  check(same(railNames, ["Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), railNames), "a column of its providers' icons, each named, every provider's models listed", { railNames, headings: await headings() });
+  await rail.nth(1).click();
+  await until(async () => same(await headings(), ["OpenAI"]), 2000);
+  check(same(await headings(), ["OpenAI"]) && (await rail.nth(1).getAttribute("aria-pressed")) === "true", "OpenAI's clicked: its models alone, its icon on", await headings());
+  await shot("filtered");
+  await rail.nth(1).click();
+  await until(async () => (await headings()).length === 4, 2000);
+  check((await headings()).length === 4 && (await rail.nth(1).getAttribute("aria-pressed")) === "false", "clicked again: every provider's", await headings());
+  await closeMenu();
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");
   const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);
@@ -177,7 +203,7 @@ const threads = () =>
   await openMenu();
   check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
   const opusLevels = await levels();
-  check(same(opusLevels, ["Low", "Medium (Recommended) ✓", "High", "Extra", "Max"]), "its menu: its five levels, low to max, on its default, Medium, which it recommends", opusLevels);
+  check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
   await shot("opus");
 
@@ -207,7 +233,8 @@ const threads = () =>
   check(await pickModel("Claude Haiku 5.5"), "a model picked, the menu stays open");
   check((await pillText()) === "Claude Haiku 5.5 Medium" && (await pillBolt()) === null, "Haiku: its own effort in the pill, no bolt", await pillText());
   await openMenu();
-  check((await fastRow.count()) === 0 && (await effortRow.count()) === 1, "Haiku has no fast mode: its effort, no Fast", { fast: await fastRow.count(), effort: await effortRow.count() });
+  const disabled = (row) => row.evaluate((el) => el.hasAttribute("data-disabled"));
+  check(!(await disabled(effortRow)) && (await disabled(fastRow)), "Haiku has no fast mode: its Effort, and Fast there but disabled", { effort: await disabled(effortRow), fast: await disabled(fastRow) });
   await closeMenu();
 
   // ---- OpenAI's fast mode, its service tier; its effort not picked, none sent
@@ -234,14 +261,18 @@ const threads = () =>
   await pickModel("DeepSeek Lite");
   check((await pillText()) === "DeepSeek Lite", "a model that doesn't reason: its name alone", await pillText());
   await openMenu();
-  check((await effortRow.count()) === 0 && (await fastRow.count()) === 0 && (await menu.locator(".menu-separator").count()) === 0, "a model that doesn't reason, with no fast mode: nothing under the models", await menu.innerText());
+  check(
+    (await disabled(effortRow)) && (await disabled(fastRow)) && (await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort",
+    "a model that doesn't reason, with no fast mode: Effort (no level) and Fast, both disabled",
+    await menu.innerText(),
+  );
   await closeMenu();
 
   // ---- Google's: levels but no default known: Default, none checked, none sent; picked, the AI SDK's reasoning
   await pickModel("Gemini 4 Pro");
   check((await pillText()) === "Gemini 4 Pro", "levels with no default known: the pill its name alone", await pillText());
   await openMenu();
-  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && (await fastRow.count()) === 0, "Effort Default, no Fast", await effortRow.innerText());
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && (await disabled(fastRow)), "Effort Default, Fast disabled", await effortRow.innerText());
   const geminiLevels = await levels();
   check(same(geminiLevels, ["Low", "High"]), "its two levels, none checked or recommended", geminiLevels);
   await shot("default");

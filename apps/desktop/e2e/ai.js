@@ -333,10 +333,8 @@ async function replyFailed(page, words) {
     els.map((el) => ({ name: el.querySelector(".label").textContent, badge: el.querySelector(".menu-badge")?.textContent ?? null, checked: el.getAttribute("aria-checked") === "true" })),
   );
   check(
-    JSON.stringify(levels.map((l) => l.name)) === JSON.stringify(["Low", "Medium", "High", "Extra", "Max"]) &&
-      JSON.stringify(levels.filter((l) => l.badge).map((l) => [l.name, l.badge])) === JSON.stringify([["Medium", "Recommended"]]) &&
-      levels.find((l) => l.checked)?.name === "Medium",
-    "effort: beside it, Haiku's levels, low to max, on Medium, which it recommends",
+    JSON.stringify(levels.map((l) => l.name)) === JSON.stringify(["Low", "Medium", "High", "Extra", "Max"]) && levels.find((l) => l.checked)?.name === "Medium",
+    "effort: beside it, Haiku's levels, low to max, on Medium, its default",
     levels,
   );
   await shot(app, "6b-effort.png");

@@ -256,6 +256,20 @@ const threads = () =>
   const gemini = [await said("/reasoning"), await said("/options")];
   check(same(gemini, ['"high"', "{}"]), "sent as the AI SDK's reasoning, which Google's package sends as its own", gemini);
 
+  // ---- with the column beside the chat open (not the browser), Effort's levels open at the menu's right, over that column,
+  // not over the chat: menus stay in the chat's pane only while the browser's beside it
+  await page.click('button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor({ timeout: 5000 });
+  await openMenu();
+  await levels();
+  const placed = await page.evaluate(() => {
+    const round = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
+    return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pane: round(document.querySelector(".main-pane").getBoundingClientRect()) };
+  });
+  check(placed.levels.left >= placed.menu.right - 8 && placed.levels.right > placed.pane.right, "Effort's levels at the menu's right, past the chat's pane, over the column beside it", placed);
+  await shot("levels-right");
+  await closeMenu();
+
   // ---- only a model with a fast mode can have it turned on
   const refused = await page.evaluate(() => window.api.setFast("claude-haiku-5-5", true).then(() => "set", (e) => String(e?.message ?? e)));
   check(refused.includes("This model has no fast mode."), "turning on a fast mode a model hasn't is refused", refused);

@@ -350,15 +350,17 @@ the right in `--faint` (in a submenu too). The one picked, or on, a check at its
 in every menu and select alike. Groups are split by `.menu-separator`, and named, if they need it, by a `.menu-label`
 (`--text-xs` in `--faint`, its weight the items'; a menu's `heading` entry), as the project picker's Suggested is. An
 item can lead to more in the menu's own place (its entries change, it stays open), as Existing GitHub Repo does, or
-beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things.
+beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things. A submenu opens
+at its menu's right, where there's room in the window, else at its left. On a chat's page with the browser beside it (a
+view drawn over the page, which would hide them), a menu and a tooltip stay in the chat's pane instead.
 
-The model menu (`ModelPicker`) ends, after a separator, with what the model picked can be told, each only where it can
-be: Effort, its level beside it (`.menu-value`; Default where none's known, an agent's own), a submenu of the model's
-levels, the one picked checked, Recommended (`.menu-badge`, a count's look) after its default's name; then Fast, a
-checkbox item with a lightning bolt (`Zap`, 12) where a check would be, filled while it's on. Both are kept for the model,
-and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt, filled,
-while Fast's on: "Claude Opus 5.5 High ⚡". A model, a level or Fast picked, the menu stays open: it closes only when
-clicked off (or on Escape).
+The model menu (`ModelPicker`), as wide as its entries, ends, after a separator, with what the model picked can be told,
+each only where it can be: Effort, its level beside it (`.menu-value`; Default where none's known, an agent's own), a
+submenu of the model's levels, the one picked checked, Recommended (`.menu-badge`, a count's look) after its default's
+name; then Fast, a checkbox item with a lightning bolt (`Zap`, 12) where a check would be, filled while it's on. Both
+are kept for the model, and its pill says them after its name: its effort, where it has levels (picked, else its
+default), then the bolt, filled, while Fast's on: "Claude Opus 5.5 High ⚡". A model, a level or Fast picked, the menu
+stays open: it closes only when clicked off (or on Escape).
 
 ### Tooltip — `.tooltip`
 

@@ -1186,10 +1186,6 @@ button.link {
   line-height: 18px;
 }
 
-/* The model menu, and what the model picked can be told under it. */
-.model-menu {
-  min-width: 220px;
-}
 
 /* An entry's key: pressed while the menu is open, it chooses it. */
 .menu-key {

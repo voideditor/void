@@ -280,6 +280,9 @@ function Shell({ state }: { state: AppState }) {
   const sidePanes = side.panes;
   const panes = useMemo(() => (cwd === null ? withoutFolder(sidePanes) : sidePanes), [sidePanes, cwd]);
   const sideShown = side.open && panes.side.length > 0;
+  // Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (a view drawn over the page, which
+  // would hide them); else they go where there's room, a menu's submenu beside it as it's read, to its right.
+  const popupBoundary = sideShown && panes.side.find((t) => t.key === panes.shown)?.kind === "browser" ? chatPane : null;
   const changeSide = (change: (side: Side) => Side, key = sideKey) =>
     setSides((all) => {
       const was = all[key] ?? closedSide;
@@ -920,9 +923,9 @@ function Shell({ state }: { state: AppState }) {
                   <NameIn id={taskRoot?.id ?? thread?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? thread?.title ?? agentThread?.title ?? "New chat"} />
                 </header>
                 <Group orientation="horizontal" className="main-split">
-                  {/* Menus and tooltips opened in the chat's pane stay in it, clear of the browser beside it. */}
+                  {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundary). */}
                   <Panel id="chat" minSize="360px" className="main-pane" elementRef={setChatPane}>
-                    <PopupBoundary.Provider value={chatPane}>
+                    <PopupBoundary.Provider value={popupBoundary}>
                       <Group orientation="vertical" className="chat-split">
                         <Panel id="conversation" minSize="160px" className="conversation">
                           <header className="bar main-header">
@@ -977,7 +980,7 @@ function Shell({ state }: { state: AppState }) {
             )}
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
-              <PopupBoundary.Provider value={chatPane}>
+              <PopupBoundary.Provider value={popupBoundary}>
                 <KeptChats boxes={chatBoxes} kept={kept}>
                   {(id) => {
                     const chat = state.threads.find((t) => t.id === id);

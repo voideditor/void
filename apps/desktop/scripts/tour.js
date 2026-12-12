@@ -237,12 +237,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
-  // The model menu: the models, then what the one picked can be told: its effort, on a slider, and its fast mode.
+  // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
+  // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
     await page.click('.thread-composer button[aria-label="Model"]');
-    await page.locator(".model-menu .menu-slider").waitFor();
+    await page.locator(".model-menu").getByRole("menuitem", { name: /^Effort/ }).hover();
+    await page.locator(".effort-menu").waitFor();
     await shot("model-menu");
     await page.keyboard.press("Escape");
+    await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
 
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');

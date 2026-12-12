@@ -304,10 +304,14 @@ async function replyFailed(page, words) {
   await page.click('button[aria-label="Model"]');
   await page.getByRole("menuitemradio", { name: "Claude Haiku 5.5" }).click();
   await page.waitForFunction(() => document.querySelector('button[aria-label="Model"]')?.textContent.includes("Claude Haiku 5.5"));
+  check(await page.locator(".model-menu").isVisible(), "chat model: picked, its menu stays open");
+  // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
+  await page.keyboard.press("Escape");
+  await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   await page.waitForTimeout(300);
   check(threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-sonnet-5-5", "chat model: saved on the chat, default unchanged");
 
-  // Effort: under the models in their menu, a slider of the levels that model takes, on its default; picked, it's sent with each reply.
+  // Effort: under the models in their menu, a menu of the levels that model takes, its default recommended; said after its name in the picker; picked, it's sent with each reply.
   /** The provider options the mock model was called with, which it replies with to "/options". */
   const optionsSent = async () => {
     const before = threads()[0].messages.length;
@@ -319,25 +323,36 @@ async function replyFailed(page, words) {
   };
   const unpicked = await optionsSent();
   check(!unpicked.includes("effort"), "effort: none picked, none is sent, so the model's own default applies", unpicked);
+  check((await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 Medium", "effort: the picker says it after the model's name, its default", await page.textContent('button[aria-label="Model"]'));
   await page.click('button[aria-label="Model"]');
-  const effortItem = page.locator(".model-menu .menu-slider");
+  const effortItem = page.getByRole("menuitem", { name: /^Effort/ });
   check((await effortItem.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "effort: the model menu shows it, at the model's default", await effortItem.innerText());
-  const thumb = await effortItem.getByRole("slider").evaluate((el) => [el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuemax")]);
+  await effortItem.hover();
+  await page.locator(".effort-menu").waitFor();
+  const levels = await page.locator(".effort-menu .menu-item").evaluateAll((els) =>
+    els.map((el) => ({ name: el.querySelector(".label").textContent, badge: el.querySelector(".menu-badge")?.textContent ?? null, checked: el.getAttribute("aria-checked") === "true" })),
+  );
   check(
-    JSON.stringify(thumb) === JSON.stringify(["1", "4"]) && (await effortItem.locator(".slider-level").count()) === 5,
-    "effort: a slider of Haiku's levels, low to max, on Medium",
-    thumb,
+    JSON.stringify(levels.map((l) => l.name)) === JSON.stringify(["Low", "Medium", "High", "Extra", "Max"]) &&
+      JSON.stringify(levels.filter((l) => l.badge).map((l) => [l.name, l.badge])) === JSON.stringify([["Medium", "Recommended"]]) &&
+      levels.find((l) => l.checked)?.name === "Medium",
+    "effort: beside it, Haiku's levels, low to max, on Medium, which it recommends",
+    levels,
   );
   await shot(app, "6b-effort.png");
-  // High's dot, clicked: the third.
-  const highDot = await effortItem.locator(".slider-level").nth(2).boundingBox();
-  await page.mouse.click(highDot.x + highDot.width / 2, highDot.y + highDot.height / 2);
-  await page.waitForFunction(() => document.querySelector('button[aria-label="Model"]')?.textContent === "Claude Haiku 5.5 · High");
+  // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
+  const high = page.locator(".effort-menu .menu-item", { hasText: "High" });
+  const highBox = await high.boundingBox();
+  await page.mouse.move(highBox.x + highBox.width / 2, highBox.y + highBox.height / 2, { steps: 12 });
+  await high.click();
+  await page.waitForFunction(() => document.querySelector('button[aria-label="Model"]')?.textContent === "Claude Haiku 5.5 High");
   check(await page.locator(".model-menu").isVisible(), "effort: picked, its menu stays open");
+  // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
+  await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   await page.waitForTimeout(300);
   check(
-    (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 · High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }),
+    (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }),
     "effort: picked, the picker says so, and it's saved for the model",
     { pill: await page.textContent('button[aria-label="Model"]'), saved: readJson("chat-settings.json").efforts },
   );
@@ -513,6 +528,9 @@ async function replyFailed(page, words) {
   await page.click('button[aria-label="Model"]');
   await page.getByRole("menuitemradio", { name: "Claude Fable 5.1" }).click();
   await page.waitForFunction(() => document.querySelector('button[aria-label="Model"]')?.textContent.includes("Claude Fable 5.1"));
+  // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
+  await page.keyboard.press("Escape");
+  await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   await shot(app, "9-new-chat-model.png");
   await send(page, "First message of a new chat");
   await page.waitForSelector('button[aria-label="Stop"]');

@@ -180,19 +180,9 @@ pointed at, and clicking anywhere on it toggles it.
 
 ### Switch — `.switch`
 
-Something on or off, changed where it is (Share analytics, a model's Fast): Radix's Switch, 32 by 18, `--radius-full`, in
-`--selected`, its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right,
-sliding there in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label). In a menu
-it's a checkbox item's (the whole row toggles it, and the menu stays open): its name, then the switch at its right, 8 in,
-in place of a check.
-
-### Slider — `.slider`
-
-A level picked from a few in order (a model's effort): Radix's Slider, as wide as what it's in, 16 tall. Its track 4 tall,
-`--radius-full`, in `--selected`, filled to its thumb in `--accent`, a dot (4, `--faint`) at each level past that; its thumb
-a circle 12 across in `--accent`, its middle on the level's dot. Dragged or clicked it goes to the nearest level; ← and →
-move it one. What's picked is said beside its name, as a menu's value. With none picked and no default known (an agent's
-own), it has no thumb or fill, and says Default.
+Something on or off, changed where it is (Share analytics): Radix's Switch, 32 by 18, `--radius-full`, in `--selected`,
+its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right, sliding there
+in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label).
 
 ### Pill — `.pill`
 
@@ -363,9 +353,12 @@ item can lead to more in the menu's own place (its entries change, it stays open
 beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things.
 
 The model menu (`ModelPicker`) ends, after a separator, with what the model picked can be told, each only where it can
-be: Effort, an item 2 rows tall (`.menu-slider`): its name and its level (`.menu-value`) on the first, a Slider of the
-model's levels under them, 8 in, ← and → moving it while the item's highlighted; then Fast, a Switch. Both are kept for
-the model, and its pill says them where they aren't its default: "Claude Opus 5.5 · High · Fast".
+be: Effort, its level beside it (`.menu-value`; Default where none's known, an agent's own), a submenu of the model's
+levels, the one picked checked, Recommended (`.menu-badge`, a count's look) after its default's name; then Fast, a
+checkbox item with a lightning bolt (`Zap`, 12) where a check would be, filled while it's on. Both are kept for the model,
+and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt, filled,
+while Fast's on: "Claude Opus 5.5 High ⚡". A model, a level or Fast picked, the menu stays open: it closes only when
+clicked off (or on Escape).
 
 ### Tooltip — `.tooltip`
 

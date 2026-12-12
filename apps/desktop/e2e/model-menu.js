@@ -1,8 +1,10 @@
-// The model menu's Effort slider and Fast switch, driven through the mock model (--mock-ai) in the built app, hidden, with
-// a small models.dev catalog of its own and providers found in the environment: each shows only for a model that takes it;
-// picked, it's kept for the model and said in its pill, the menu staying open; and each reply sends it as the model's package
-// takes it (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible API's body, the AI SDK's `reasoning`
-// for Google's). A model with levels but no default known says Default, and sends none till one's picked.
+// The model menu's Effort (a menu of the model's levels) and Fast (a lightning bolt, filled while on), driven through the mock
+// model (--mock-ai) in the built app, hidden, with a small models.dev catalog of its own and providers found in the
+// environment: each shows only for a model that takes it; picked, it's kept for the model, the menu staying open; the pill
+// says the model's effort after its name (picked, else its default) and a filled bolt while Fast is on; and each reply
+// sends them as the model's package takes them (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible
+// API's body, the AI SDK's `reasoning` for Google's). A model with levels but no default known says Default, and sends none
+// till one's picked.
 // Usage: node e2e/model-menu.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
@@ -106,20 +108,35 @@ const threads = () =>
 
   const pill = page.locator('.composer button[aria-label="Model"]');
   const menu = page.locator(".model-menu");
-  const effortRow = menu.locator(".menu-slider");
+  const effortRow = menu.getByRole("menuitem", { name: /^Effort/ });
   const fastRow = menu.getByRole("menuitemcheckbox", { name: "Fast" });
   const pillText = async () => (await pill.innerText()).trim();
+  /** The pill's bolt: there, filled, while the model's Fast is on. */
+  const pillBolt = async () => ((await pill.locator(".pill-fast").count()) === 1 ? await pill.locator(".pill-fast").getAttribute("fill") : null);
+  /** Fast's bolt in the menu: filled ("currentColor") while it's on, else "none". */
+  const fastBolt = () => fastRow.locator("svg").getAttribute("fill");
   const openMenu = async () => {
     await pill.click();
     await menu.waitFor();
     await sleep(200);
   };
-  /** Picks the chat's model in its menu, searched (with this many), which closes it. */
+  /** Closed: picking leaves it open, so Escape (again, if a submenu took the first). */
+  const closeMenu = async () => {
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached", timeout: 2000 }).catch(async () => {
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached", timeout: 2000 });
+    });
+  };
+  /** Picks the chat's model in its menu, searched (with this many); the menu stays open, so it's closed after. */
   const pickModel = async (name) => {
     await openMenu();
     await menu.locator("input[cmdk-input]").fill(name);
     await menu.locator("[cmdk-item]").filter({ hasText: new RegExp(`^${name}$`) }).click();
     await until(async () => (await pillText()).startsWith(name), 3000);
+    const open = await menu.isVisible();
+    await closeMenu();
+    return open;
   };
   /** Sends a command to the mock model, in the chat, and gives its reply. */
   const said = async (text) => {
@@ -131,69 +148,75 @@ const threads = () =>
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
     }, 15000);
   };
-  /** A level's dot on the effort slider, clicked. */
-  const clickLevel = async (index) => {
-    const dot = await effortRow.locator(".slider-level").nth(index).boundingBox();
-    await page.mouse.click(dot.x + dot.width / 2, dot.y + dot.height / 2);
+  /** Effort's menu, opened by pointing at it: its levels, each its name, (Recommended) if it's the default, ✓ if picked. */
+  const levels = async () => {
+    await effortRow.hover();
+    await page.locator(".effort-menu").waitFor({ timeout: 3000 });
+    return page
+      .locator(".effort-menu .menu-item")
+      .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
+  };
+  /** A level picked in Effort's menu, as a hand goes there: across the menu toward it (a jump straight there closes it, as Radix reads it). */
+  const pickLevel = async (name) => {
+    await levels();
+    const item = page.locator(".effort-menu .menu-item", { hasText: new RegExp(`^${name}`) });
+    const box = await item.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+    await item.click();
   };
 
-  // ---- the default model, Opus 5.5: its levels on a slider at its default, and its fast mode, off
+  // ---- the default model, Opus 5.5: its pill says its effort, its default; Effort, a menu of its levels; Fast's bolt, not filled
   await page.locator(".new-chat").waitFor();
-  await until(async () => (await pill.count()) === 1 && (await pillText()) === "Claude Opus 5.5", 5000);
-  check((await pillText()) === "Claude Opus 5.5", "the default model, Opus 5.5: its pill its name alone", await pillText());
+  await until(async () => (await pill.count()) === 1 && (await pillText()) === "Claude Opus 5.5 Medium", 5000);
+  check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === null, "the default model, Opus 5.5: its pill its name, then its effort, its default; no bolt", await pillText());
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");
   const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);
   check(first === JSON.stringify({ anthropic: { fallbacks: "default" } }), "none picked, nothing's sent but what each reply has: its provider's defaults apply", first);
   await page.locator(".composer textarea").waitFor();
   await openMenu();
-  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and level over the slider", await effortRow.innerText());
-  const slider = effortRow.getByRole("slider");
-  check(
-    same(await slider.evaluate((el) => [el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuemax")]), ["1", "4"]) && (await effortRow.locator(".slider-level").count()) === 5,
-    "a slider of its five levels, low to max, on its default, Medium",
-    await slider.evaluate((el) => [el.getAttribute("aria-valuenow"), el.getAttribute("aria-valuemax")]),
-  );
-  check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false", "Fast: a switch, off", await fastRow.count());
-  // Every level's dot where the thumb's middle goes on it: the thumb on Medium's.
-  const [thumbBox, mediumBox] = [await effortRow.locator(".slider-thumb").boundingBox(), await effortRow.locator(".slider-level").nth(1).boundingBox()];
-  check(Math.abs(thumbBox.x + thumbBox.width / 2 - (mediumBox.x + mediumBox.width / 2)) <= 0.5, "the thumb's middle on its level's dot", { thumbBox, mediumBox });
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
+  const opusLevels = await levels();
+  check(same(opusLevels, ["Low", "Medium (Recommended) ✓", "High", "Extra", "Max"]), "its menu: its five levels, low to max, on its default, Medium, which it recommends", opusLevels);
+  check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
   await shot("opus");
 
-  // ---- Fast turned on: kept for the model, said in its pill, the menu still open; sent as Anthropic's speed
+  // ---- Fast turned on: kept for the model, its bolt filled, in the pill too, the menu still open; sent as Anthropic's speed
+  await fastRow.hover();
   await fastRow.click();
-  await until(async () => (await pillText()) === "Claude Opus 5.5 · Fast", 3000);
-  check((await pillText()) === "Claude Opus 5.5 · Fast" && (await menu.isVisible()), "Fast on: the pill says so, and the menu stays open", await pillText());
-  check((await fastRow.getAttribute("aria-checked")) === "true" && (await fastRow.locator(".switch").getAttribute("data-state")) === "checked", "its switch on");
+  await until(async () => (await pillBolt()) === "currentColor", 3000);
+  check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === "currentColor" && (await menu.isVisible()), "Fast on: a filled bolt in the pill after its effort, and the menu stays open", await pillText());
+  check((await fastRow.getAttribute("aria-checked")) === "true" && (await fastBolt()) === "currentColor", "its bolt, filled");
   await until(() => readJson("chat-settings.json")?.fast, 3000);
   check(same(readJson("chat-settings.json")?.fast, { "claude-opus-5-5": true }), "kept for the model", readJson("chat-settings.json"));
 
-  // ---- the effort moved with → while its row's highlighted: High
-  await effortRow.hover();
-  await until(() => effortRow.evaluate((el) => el.hasAttribute("data-highlighted")), 2000);
-  await page.keyboard.press("ArrowRight");
-  await until(async () => (await pillText()) === "Claude Opus 5.5 · High · Fast", 3000);
-  check((await pillText()) === "Claude Opus 5.5 · High · Fast", "→ on its row moves it a level, and the pill says its effort", await pillText());
-  check((await slider.getAttribute("aria-valuenow")) === "2" && (await menu.isVisible()), "the thumb on High, the menu still open", await slider.getAttribute("aria-valuenow"));
+  // ---- High picked in Effort's menu: said in the pill, kept, the menu still open
+  await pickLevel("High");
+  await until(async () => (await pillText()) === "Claude Opus 5.5 High", 3000);
+  check((await pillText()) === "Claude Opus 5.5 High" && (await pillBolt()) === "currentColor" && (await menu.isVisible()), "High picked: the pill says it, its bolt still there, and the menu stays open", await pillText());
+  const picked = await page.locator(".effort-menu .menu-item").evaluateAll((els) => els.filter((el) => el.getAttribute("aria-checked") === "true").map((el) => el.querySelector(".label").textContent));
+  check(same(picked, ["High"]), "High checked", picked);
   await shot("opus-fast");
-  await page.keyboard.press("Escape");
+  await closeMenu();
   await until(() => readJson("chat-settings.json")?.efforts?.["claude-opus-5-5"], 3000);
   check(same(readJson("chat-settings.json")?.efforts, { "claude-opus-5-5": "high" }), "the effort kept for the model", readJson("chat-settings.json")?.efforts);
   const opus = await said("/options");
   check(opus === JSON.stringify({ anthropic: { effort: "high", speed: "fast", fallbacks: "default" } }), "each reply asks for both: Anthropic's effort and fast speed", opus);
 
-  // ---- a model with neither: no switch; one with levels and no fast mode: the slider alone
-  await pickModel("Claude Haiku 5.5");
+  // ---- a model picked: the menu stays open; one with levels and no fast mode: Effort alone
+  check(await pickModel("Claude Haiku 5.5"), "a model picked, the menu stays open");
+  check((await pillText()) === "Claude Haiku 5.5 Medium" && (await pillBolt()) === null, "Haiku: its own effort in the pill, no bolt", await pillText());
   await openMenu();
   check((await fastRow.count()) === 0 && (await effortRow.count()) === 1, "Haiku has no fast mode: its effort, no Fast", { fast: await fastRow.count(), effort: await effortRow.count() });
-  await page.keyboard.press("Escape");
+  await closeMenu();
 
   // ---- OpenAI's fast mode, its service tier; its effort not picked, none sent
   await pickModel("GPT-6 Astra");
   await openMenu();
   await fastRow.click();
-  await until(async () => (await pillText()) === "GPT-6 Astra · Fast", 3000);
-  await page.keyboard.press("Escape");
+  await until(async () => (await pillBolt()) === "currentColor", 3000);
+  check((await pillText()) === "GPT-6 Astra Medium", "GPT-6 Astra: its effort, its default, then the bolt", await pillText());
+  await closeMenu();
   const astra = await said("/options");
   check(astra === JSON.stringify({ openai: { serviceTier: "priority" } }), "GPT-6 Astra, fast: OpenAI's priority service tier", astra);
 
@@ -201,34 +224,35 @@ const threads = () =>
   await pickModel("DeepSeek V4");
   await openMenu();
   await fastRow.click();
-  await until(async () => (await pillText()) === "DeepSeek V4 · Fast", 3000);
-  await page.keyboard.press("Escape");
+  await until(async () => (await pillBolt()) === "currentColor", 3000);
+  check((await pillText()) === "DeepSeek V4 Medium", "DeepSeek V4: its effort, then the bolt", await pillText());
+  await closeMenu();
   const deepseek = await said("/options");
   check(deepseek === JSON.stringify({ deepseek: { service_tier: "priority" } }), "DeepSeek V4, fast: its service tier as the catalog says it's sent", deepseek);
 
   // ---- a model the catalog says doesn't reason: no effort, whatever levels it lists
   await pickModel("DeepSeek Lite");
+  check((await pillText()) === "DeepSeek Lite", "a model that doesn't reason: its name alone", await pillText());
   await openMenu();
   check((await effortRow.count()) === 0 && (await fastRow.count()) === 0 && (await menu.locator(".menu-separator").count()) === 0, "a model that doesn't reason, with no fast mode: nothing under the models", await menu.innerText());
-  await page.keyboard.press("Escape");
+  await closeMenu();
 
-  // ---- Google's: levels but no default known: Default, no thumb, none sent; picked, the AI SDK's reasoning
+  // ---- Google's: levels but no default known: Default, none checked, none sent; picked, the AI SDK's reasoning
   await pickModel("Gemini 4 Pro");
+  check((await pillText()) === "Gemini 4 Pro", "levels with no default known: the pill its name alone", await pillText());
   await openMenu();
-  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && (await fastRow.count()) === 0, "levels with no default known: Default, no Fast", await effortRow.innerText());
-  check(
-    (await effortRow.locator(".slider").getAttribute("data-unset")) === "" && !(await effortRow.locator(".slider-thumb").isVisible()) && (await effortRow.locator(".slider-level").count()) === 2,
-    "its two levels' dots, and no thumb",
-  );
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && (await fastRow.count()) === 0, "Effort Default, no Fast", await effortRow.innerText());
+  const geminiLevels = await levels();
+  check(same(geminiLevels, ["Low", "High"]), "its two levels, none checked or recommended", geminiLevels);
   await shot("default");
-  await page.keyboard.press("Escape");
+  await closeMenu();
   const unpicked = await said("/reasoning");
   check(unpicked === "null", "none picked: none sent", unpicked);
   await openMenu();
-  await clickLevel(1);
-  await until(async () => (await pillText()) === "Gemini 4 Pro · High", 3000);
-  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort High" && (await effortRow.locator(".slider-thumb").isVisible()), "its High dot clicked: High, its thumb there", await effortRow.innerText());
-  await page.keyboard.press("Escape");
+  await pickLevel("High");
+  await until(async () => (await pillText()) === "Gemini 4 Pro High", 3000);
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort High" && (await pillText()) === "Gemini 4 Pro High", "High picked: Effort High, and the pill says it", await pillText());
+  await closeMenu();
   const gemini = [await said("/reasoning"), await said("/options")];
   check(same(gemini, ['"high"', "{}"]), "sent as the AI SDK's reasoning, which Google's package sends as its own", gemini);
 

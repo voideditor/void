@@ -399,10 +399,14 @@ async function launch(providerEnv) {
   await page.locator(".model-menu").waitFor();
   await page.locator('.model-menu button[aria-label="All providers"]').click();
   await until(async () => (await page.getByRole("menuitemradio").count()) === 5, 2000);
-  const listedNow = { search: await page.locator(".model-menu input[cmdk-input]").count(), models: await page.getByRole("menuitemradio").allInnerTexts() };
+  const listedNow = {
+    search: await page.locator(".model-menu input[cmdk-input]").count(),
+    models: await page.getByRole("menuitemradio").allInnerTexts(),
+    names: await page.locator(".model-menu .menu-label").count(),
+  };
   check(
-    listedNow.search === 0 && same(listedNow.models, ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b", "Llama 4 Scout"]),
-    "Ollama's models that call tools (not one that only embeds), and the environment's provider's; few enough to list without a search",
+    listedNow.search === 0 && listedNow.names === 0 && same(listedNow.models, ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b", "Llama 4 Scout"]),
+    "Ollama's models that call tools (not one that only embeds), and the environment's provider's; few enough to list without a search; no provider's name over them",
     listedNow,
   );
   await page.keyboard.press("Escape");

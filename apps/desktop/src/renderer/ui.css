@@ -1232,6 +1232,17 @@ button.link {
   min-height: 0;
 }
 
+/* No provider's name over its models (its icon in the column says whose they are): its heading only read out. */
+.model-menu .command [cmdk-group-heading] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH), in the model menu's size. */
 .menu.effort-menu {
   width: 112px;

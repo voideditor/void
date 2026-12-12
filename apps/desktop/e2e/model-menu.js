@@ -183,6 +183,15 @@ const threads = () =>
     return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pill: round(document.querySelector('.composer button[aria-label="Model"]').getBoundingClientRect()), window: innerWidth };
   });
   check(room.levels.left >= room.menu.right - 8 && room.levels.right <= room.window && room.menu.right < room.pill.right, "near the window's edge, the menu opens left of its pill, so Effort's levels open at its right", room);
+  // Opening upward from Effort: their last, level with it.
+  const bottomOf = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.y + box.height;
+  };
+  const lastLevel = page.locator(".effort-menu .menu-item").last();
+  const levelled = async () => Math.abs((await bottomOf(lastLevel)) - (await bottomOf(effortRow))) <= 1;
+  await until(levelled, 2000);
+  check(await levelled(), "Effort's levels open upward from it, their last level with Effort", { effort: await bottomOf(effortRow), last: await bottomOf(lastLevel) });
   const faded = await menu.locator("[cmdk-item]").evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length);
   check(faded === 0, "the models at full strength (only what can't be chosen is faded)", faded);
   await shot("board-levels");
@@ -198,6 +207,8 @@ const threads = () =>
     "a column of its providers' icons, All providers first, each named; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
     { railNames, headings: await headings() },
   );
+  const titles = await menu.locator("[cmdk-group-heading]").evaluateAll((els) => els.map((el) => el.offsetWidth * el.offsetHeight));
+  check(titles.length === 1 && titles.every((area) => area <= 1), "no provider's name shown over its models (only read out)", titles);
   const titled = await page.evaluate(() => [...document.querySelectorAll(".model-menu [title], .model-menu svg title")].length);
   check(titled === 0, "no native tooltips: nothing in it with a title, no logo with one of its own", titled);
   const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
@@ -211,7 +222,8 @@ const threads = () =>
   await shot("filtered");
   await railButton("All providers").click();
   await until(async () => (await headings()).length === 4, 2000);
-  check((await headings()).length === 4 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, the menu the same size", await headings());
+  const separators = await menu.locator("[cmdk-separator]").count();
+  check((await headings()).length === 4 && separators === 3 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, a separator between each, the menu the same size", { headings: await headings(), separators });
   // A name cut short: hovered, said whole in a tooltip; a whole one, none.
   await railButton("DeepSeek").click();
   const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });

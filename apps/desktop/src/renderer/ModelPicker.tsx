@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Command } from "cmdk";
 import { Check, ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
@@ -26,6 +26,10 @@ const LISTED = 10;
 
 /** Effort's levels' menu, as wide as `.effort-menu` is: room for it is kept at the model menu's right. */
 const LEVELS_WIDTH = 112;
+
+/** Effort's levels' rows (`--control-sm`), and how far a menu's first row is from its edge (its padding and border). */
+const LEVEL_ROW = 24;
+const MENU_INSET = 5;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
@@ -153,7 +157,8 @@ function ModelName({ label }: { label: string }) {
 /**
  * Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first
  * letter). Typed into, it searches every provider's (`onSearch`, as its first letter goes in); a provider clicked then, that
- * one's, as more is typed.
+ * one's, as more is typed. A provider's name, its group's heading, is only read out (`.model-menu`'s CSS hides it); a
+ * separator between one provider's and the next's.
  */
 function SearchedModels({ groups, picked, search, onPick, onSearch }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void; onSearch: () => void }) {
   const [query, setQuery] = useState("");
@@ -166,28 +171,31 @@ function SearchedModels({ groups, picked, search, onPick, onSearch }: { groups: 
       <Command.Input ref={search} className="command-input" placeholder="Search models" value={query} onValueChange={type} />
       <Command.List className="command-list">
         <Command.Empty className="command-empty">No models found</Command.Empty>
-        {groups.map(({ provider, models }) => (
-          <Command.Group key={provider.id} heading={provider.name}>
-            {models.map((m) => (
-              <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" onSelect={() => onPick(m.id)}>
-                <ModelName label={m.label} />
-                {m.id === picked && <Check size={12} className="menu-check" />}
-              </Command.Item>
-            ))}
-          </Command.Group>
+        {groups.map(({ provider, models }, i) => (
+          <Fragment key={provider.id}>
+            {i > 0 && <Command.Separator className="menu-separator" />}
+            <Command.Group heading={provider.name}>
+              {models.map((m) => (
+                <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" onSelect={() => onPick(m.id)}>
+                  <ModelName label={m.label} />
+                  {m.id === picked && <Check size={12} className="menu-check" />}
+                </Command.Item>
+              ))}
+            </Command.Group>
+          </Fragment>
         ))}
       </Command.List>
     </Command>
   );
 }
 
+/** Few models, listed: a separator between one provider's and the next's, its name only read out (the group's label). */
 function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: string; onPick: (id: string) => void }) {
   return (
     <DropdownMenu.RadioGroup value={picked} onValueChange={onPick}>
       {groups.map(({ provider, models }, i) => (
-        <DropdownMenu.Group key={provider.id}>
+        <DropdownMenu.Group key={provider.id} aria-label={provider.name}>
           {i > 0 && <DropdownMenu.Separator className="menu-separator" />}
-          <DropdownMenu.Label className="menu-label">{provider.name}</DropdownMenu.Label>
           {models.map((m) => (
             <DropdownMenu.RadioItem key={m.id} value={m.id} className="menu-item" onSelect={stayOpen}>
               <ModelName label={m.label} />
@@ -203,8 +211,8 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
 }
 
 /**
- * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that, the one picked checked;
- * disabled where it has none. With none picked and no default known (an agent's own), it says Default, and none's checked.
+ * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
+ * level with Effort), the one picked checked; disabled where it has none. With none picked and no default known (an agent's own), it says Default, and none's checked.
  */
 function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: Effort | undefined; disabled: boolean }) {
   const setEffort = useSetEffort();
@@ -221,7 +229,7 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
         <ChevronRight size={12} className="menu-sub-chevron" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={2} alignOffset={-5} {...bounds}>
+        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={2} alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)} {...bounds}>
           <DropdownMenu.RadioGroup value={effort ?? ""} onValueChange={pick}>
             {model.efforts.map((level) => (
               <DropdownMenu.RadioItem key={level} value={level} className="menu-item" onSelect={stayOpen}>

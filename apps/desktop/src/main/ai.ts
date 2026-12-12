@@ -338,7 +338,7 @@ async function leadOf(thread: Thread, model: string): Promise<TaskLead | null> {
   const { projectId, worktreePath: task } = thread;
   if (thread.role || !projectId || !task || Object.hasOwn((await store.layout()).branches, task) || !(await isRepository(task))) return null;
   const repo = (await store.projects()).find((p) => p.id === projectId)?.path;
-  return repo ? { repo, task, projectId, model } : null;
+  return repo ? { repo, task, projectId, model, ...(thread.teamId && { teamId: thread.teamId }) } : null;
 }
 
 /** Changes the chat as saved, in turn with every other write to it: false if it's gone. */

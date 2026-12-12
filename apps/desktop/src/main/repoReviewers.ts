@@ -46,7 +46,7 @@ export async function makeReviewer(store: Store, manager: Thread, instructions: 
     role: "reviewer",
     ...(model !== undefined && { model }),
     ...(saved && linkOf(saved)),
-    ...(await origin()),
+    ...(await origin(manager)),
     // What it checks: its first message, as a task's is (and its spec file, which its reviews read).
     messages: words ? [userMessage(words, [], now, [])] : [],
   };

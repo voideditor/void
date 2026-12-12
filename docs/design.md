@@ -220,7 +220,9 @@ the project's name is. At the title bar's right, a task's facts, as its row on t
 priority (a pill, its icon and name; with none, "Priority" alone, no icon: its menu changes it, as its row's does) and who made it (a pill
 only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Back (or ⌘W, or ⌘← with nothing in its box) goes back to the board
 it was opened from: All projects if it was opened there, else its own; the project's name, or its row in the sidebar,
-goes to its own board. ⌘← with anything in the box is the box's (to the line's start). The tab bar under it starts with Back, 2 in from its left (as far
+goes to its own board. ⌘← with anything in the box is the box's (to the line's start). Back keeps the page it left: ⌘→
+in the board's box, with nothing in it, goes forward to it again, till another page or board is shown (as a browser's
+forward). The tab bar under it starts with Back, 2 in from its left (as far
 as from its top and bottom), then the page's tabs and +, each 2 apart.
 
 ### Just me — `.task-share`
@@ -614,7 +616,10 @@ tall with its icon (14) and words in `--muted`.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
   › Team, Create a team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser
-  is the one shown once the window's back.
+  is the one shown once the window's back. Every task is in the team it was made in (the one shown then; an agent's or a
+  reviewer's, its task's), and the app shows the team shown's tasks alone, yours and the others' alike: every board, the
+  sidebar, a task's page. Switching team shows that team's. A task with none (made before tasks took a team, or signed
+  out) takes the team shown when it's next known.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any
   other (`.message`: a bubble, every line, as typed), the name typed with it in the task box atop it, bold, no bigger
   (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's

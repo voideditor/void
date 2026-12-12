@@ -332,7 +332,7 @@ export interface Thread {
   creator?: { id: string; name: string };
   /** The computer it's on: the app's install id there (`devices.install_id`). */
   deviceId?: string;
-  /** The team it was first shared with, which it stays shared with (cloud.ts). */
+  /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
   teamId?: string;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };

@@ -159,7 +159,7 @@ export const threadHandlers = {
     const { projectId, worktreeLabel, model } = manager;
     const now = Date.now();
     const title = `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`;
-    const thread: Thread = { id: randomUUID(), projectId, worktreePath: task, worktreeLabel, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin()), messages: [] };
+    const thread: Thread = { id: randomUUID(), projectId, worktreePath: task, worktreeLabel, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
     return { state: await loadState(), threadId: thread.id };
   },

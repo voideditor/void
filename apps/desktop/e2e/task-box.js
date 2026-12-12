@@ -59,6 +59,8 @@ for (const t of [
   chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "[text 1] Old", createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at }] }),
   chat(2, "Private chore", { unassigned: true, visibility: "private", creator: { id: "u2", name: "Bo Park" } }),
   chat(3, "Low thing", { unassigned: true, priority: "low", creator: { id: "u1", name: "Ann Lee" } }),
+  // Made in another team: kept, but on no board of this one's (these checks are in none).
+  chat(4, "Other team's task", { unassigned: true, teamId: "t-other", creator: { id: "u1", name: "Ann Lee" } }),
 ])
   fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
@@ -105,6 +107,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "in Backlog, not dragged yet: newest first; the one saved with a priority (Low) keeps it",
     { order: await inGroup("backlog"), priority: loaded?.priority },
   );
+  const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
+  check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
 
   // ---- its filter: who made a task (no filter of who sees it)
   const all = await shown();

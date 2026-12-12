@@ -42,6 +42,8 @@ export interface TaskLead {
   task: string;
   projectId: string;
   model: string;
+  /** The team the task was made in, which its branches' chats are in too. */
+  teamId?: string;
 }
 
 /** A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. */

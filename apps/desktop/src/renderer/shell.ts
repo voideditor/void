@@ -180,22 +180,26 @@ function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
   return view === null || view.kind === "new" ? null : was;
 }
 
-/** The view picked (none till one is), and All projects' board if that's the board pages were last opened from. */
+/**
+ * The view picked (none till one is); All projects' board if that's the board pages were last opened from; and the page Back
+ * last left (`ahead`), which ⌘→ shows again: gone once anything else is shown, as a browser's forward is.
+ */
 function useNav() {
-  const [nav, setNav] = useState<{ view: View | null; allBoard: AllBoard | null }>({ view: null, allBoard: null });
+  const [nav, setNav] = useState<{ view: View | null; allBoard: AllBoard | null; ahead: View | null }>({ view: null, allBoard: null, ahead: null });
   const setView = useCallback(
     (next: SetStateAction<View | null>) =>
       setNav((was) => {
         const view = typeof next === "function" ? next(was.view) : next;
-        return view === was.view ? was : { view, allBoard: lastAll(view, was.allBoard) };
+        return view === was.view ? was : { view, allBoard: lastAll(view, was.allBoard), ahead: null };
       }),
     [],
   );
-  return { chosenView: nav.view, allBoard: nav.allBoard, setView };
+  const setAhead = useCallback((left: View) => setNav((was) => ({ ...was, ahead: left })), []);
+  return { chosenView: nav.view, allBoard: nav.allBoard, ahead: nav.ahead, setView, setAhead };
 }
 
 function useShellState(state: AppState) {
-  const { chosenView, allBoard, setView } = useNav();
+  const { chosenView, allBoard, ahead, setView, setAhead } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
   // Invite people…'s dialog, open.
@@ -227,7 +231,7 @@ function useShellState(state: AppState) {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
-  const shown = { view, setView, allBoard, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
+  const shown = { view, setView, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, ...dialogs, ...shown, sides, setSides, sideKey, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
@@ -267,10 +271,20 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
   };
   const openThread = (threadId: string) => s.setView({ kind: "thread", threadId });
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): All projects if it was opened from there, else its board. */
+  /**
+   * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): All projects if it was opened from there, else its board;
+   * the page it leaves kept for ⌘→.
+   */
   const goBack = () => {
+    if (!s.back) return;
+    const left = s.view;
     if (s.allBoard) s.setView(s.allBoard);
-    else if (s.back) showBoard(s.back.target);
+    else showBoard(s.back.target);
+    s.setAhead(left);
+  };
+  /** ⌘→ with the board's box empty: the page Back left, again. */
+  const goForward = () => {
+    if (s.ahead) s.setView(s.ahead);
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
   const placeTabs = () => {
@@ -281,7 +295,7 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, showBoard, goBack,
+    markBox, startNew, openThread, showBoard, goBack, goForward,
     /**
      * The board of the chat shown, its box's input focused: its project's, or No project's while it's in the sidebar (a chat
      * in none, not archived); else the first project's; with no projects yet, every project's, as at the start.

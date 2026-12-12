@@ -374,10 +374,20 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await reply.press("Meta+ArrowLeft");
   const emptyBack = await boardShown("demo");
   check(typedStays && !!emptyBack, "⌘← in a task's box: with words in it, the box's (it stays); empty, back to its board", { typedStays, emptyBack });
+  // ⌘→ in the board's box, empty: the task Back left, again; then ⌘← back.
+  await page.locator(box).press("Meta+ArrowRight");
+  const forward = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work", 5000);
+  check(!!forward, "⌘→ in the board's box, with nothing in it: forward to the task Back left", forward);
+  await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
+  await boardShown("demo");
 
   // ---- opened from All projects: Back goes back there (as ⌘W does, and ⌘← with its box empty); its project's name, to its board
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
+  // Another board shown since Back: nothing to go forward to.
+  await page.locator(box).press("Meta+ArrowRight");
+  await page.waitForTimeout(300);
+  const noForward = (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === "All projects";
   await openTask("Plan the work");
   const allBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
   await page.locator(".main-header .bar-back").click();
@@ -398,9 +408,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-header .bar-back").click();
   const viaProjectBack = await boardShown("demo");
   check(
-    allBack === "Back to All projects" && !!viaBack && !!viaClose && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
-    "opened from All projects: Back (Back to All projects), ⌘W, and ⌘← with its box empty go back there; its project's name, to its board; opened from that board, Back goes back to it",
-    { allBack, viaBack, viaClose, viaKeys, viaName, projectBack, viaProjectBack },
+    noForward && allBack === "Back to All projects" && !!viaBack && !!viaClose && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
+    "opened from All projects: Back (Back to All projects), ⌘W, and ⌘← with its box empty go back there; its project's name, to its board; opened from that board, Back goes back to it; ⌘→ only right after Back",
+    { noForward, allBack, viaBack, viaClose, viaKeys, viaName, projectBack, viaProjectBack },
   );
 
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first

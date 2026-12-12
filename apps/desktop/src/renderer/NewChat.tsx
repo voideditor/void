@@ -171,7 +171,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
  * (generated if left blank), the description, a priority, who's making it and what it makes. While Just me's on (only the
  * board's ⋯ turns it on), it says so, its × turning it off.
  */
-export function NewChat({ shell: { state, view }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, ahead, goForward }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
@@ -211,6 +211,8 @@ export function NewChat({ shell: { state, view }, box: { target, send, files }, 
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={making === "reviewer" ? "What it checks on each pull request" : "Describe a task"}
+          // ⌘→ with nothing in it: the page Back left, again.
+          onForward={ahead ? goForward : undefined}
           busy={busy}
           error={error}
           onClearError={() => setError(null)}

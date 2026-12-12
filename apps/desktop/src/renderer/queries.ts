@@ -27,9 +27,12 @@ function useDrawnWithChanges(queryKey: QueryKey) {
   );
 }
 
+/** The team shown's chats alone (each's the team it was made in): every board, the sidebar and a task's page show those. */
+const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.threads.filter((t) => (t.teamId ?? null) === state.cloud.currentTeam) });
+
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
-  return useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState }).data;
+  return useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam }).data;
 }
 
 const isState = (data: unknown): data is AppState => typeof data === "object" && data !== null && "threads" in data;

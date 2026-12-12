@@ -13,7 +13,7 @@ import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
-import { setDefaultModel, useAgentThreads } from "./queries";
+import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
@@ -326,14 +326,23 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * On every project's board, where what's sent goes: a project, No project, or New project, whose menu (the sidebar's +'s)
- * opens beside it; what's chosen there the sidebar does, as from its own.
+ * On every project's board, right of the worktree's, where what's sent goes: a project, No project, or New project, whose
+ * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
+ * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
+ * going with it. At first, the project a message was last sent in.
  */
 function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.
   const newProject = useNewProjectMenu((what) => void window.setTimeout(() => onAsk(what)));
+  const suggestions = useSuggestions();
   const picked = projects.find((p) => p.id === target.projectId) ?? null;
   const pick = (projectId: string | null) => () => onPick({ projectId, worktreePath: null });
+  const add = (path: string) => () =>
+    void addProject(path).then((projectId) => {
+      if (projectId) onPick({ projectId, worktreePath: null });
+    });
+  const suggested: MenuEntry[] =
+    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: add(s.path) }))];
   return (
     <PillMenu
       label="Project"
@@ -344,6 +353,7 @@ function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[
         ...projects.map((p): MenuEntry => ({ label: p.name, icon: <Folder size={14} />, checked: p === picked, run: pick(p.id) })),
         { label: "No project", icon: <X size={14} />, checked: picked === null, run: pick(null) },
         { label: "New project", icon: <Plus size={14} />, submenu: newProject.entries },
+        ...suggested,
       ]}
     />
   );

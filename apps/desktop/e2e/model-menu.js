@@ -1,0 +1,380 @@
+// The model menu's Effort (a menu of the model's levels) and Fast (a lightning bolt, filled while on), driven through the mock
+// model (--mock-ai) in the built app, hidden, with a small models.dev catalog of its own and providers found in the
+// environment: each shows only for a model that takes it; picked, it's kept for the model, the menu staying open; the pill
+// says the model's effort after its name (picked, else its default) and a filled bolt while Fast is on; and each reply
+// sends them as the model's package takes them (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible
+// API's body, the AI SDK's `reasoning` for Google's). A model with levels but no default known says Default, and sends none
+// till one's picked.
+// Usage: node e2e/model-menu.js [shots-prefix]
+const { _electron: electron } = require("playwright-core");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const APP = path.join(__dirname, "..");
+const PREFIX = process.argv[2];
+const ELECTRON = require("electron");
+const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const WORK = path.join(TMP, "model-menu");
+const HOME = path.join(WORK, "home");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const OUT = path.join(TMP, "shots");
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+async function until(fn, ms = 10000) {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await sleep(100);
+  }
+  return got;
+}
+
+// ---- a catalog in models.dev's shape: fast modes as it says what they send, and efforts
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [HOME, DATA, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
+const chat = (name, extra = {}) => ({ name, tool_call: true, ...extra });
+const efforts = (...values) => ({ reasoning_options: [{ type: "effort", values }] });
+const fast = (body) => ({ experimental: { modes: { fast: { provider: { body } } } } });
+const CATALOG = {
+  anthropic: {
+    id: "anthropic",
+    name: "Anthropic",
+    env: ["ANTHROPIC_API_KEY"],
+    npm: "@ai-sdk/anthropic",
+    models: { "claude-opus-5-5": chat("Claude Opus 5.5", { ...efforts("low", "medium", "high", "xhigh", "max"), ...fast({ speed: "fast" }) }), "claude-haiku-5-5": chat("Claude Haiku 5.5") },
+  },
+  openai: { id: "openai", name: "OpenAI", env: ["OPENAI_API_KEY"], npm: "@ai-sdk/openai", models: { "gpt-6-astra": chat("GPT-6 Astra", fast({ service_tier: "priority" })) } },
+  google: { id: "google", name: "Google", env: ["GOOGLE_GENERATIVE_AI_API_KEY"], npm: "@ai-sdk/google", models: { "gemini-4-pro": chat("Gemini 4 Pro", efforts("low", "high")) } },
+  deepseek: {
+    id: "deepseek",
+    name: "DeepSeek",
+    env: ["DEEPSEEK_API_KEY"],
+    npm: "@ai-sdk/openai-compatible",
+    api: "https://api.deepseek.com",
+    models: {
+      "deepseek-v4": chat("DeepSeek V4", { ...efforts("low", "medium", "high"), ...fast({ service_tier: "priority" }) }),
+      "deepseek-lite": chat("DeepSeek Lite", { reasoning: false, ...efforts("low", "high") }),
+      // A name longer than the menu is wide: cut short, said whole on hover.
+      "deepseek-v4-preview": chat("DeepSeek V4 Extended Thinking Preview"),
+    },
+  },
+};
+const CATALOG_FILE = path.join(WORK, "api.json");
+fs.writeFileSync(CATALOG_FILE, JSON.stringify(CATALOG));
+const KEYS = { ANTHROPIC_API_KEY: "sk-ant-e2e", OPENAI_API_KEY: "sk-e2e", GOOGLE_GENERATIVE_AI_API_KEY: "g-e2e", DEEPSEEK_API_KEY: "ds-e2e" };
+
+const readJson = (name) => {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(DATA, name), "utf8"));
+  } catch {
+    return null;
+  }
+};
+const threads = () =>
+  fs.existsSync(path.join(DATA, "threads")) ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))) : [];
+
+(async () => {
+  const app = await electron.launch({
+    executablePath: ELECTRON,
+    args: [APP, "--hidden", "--mock-ai"],
+    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(KEYS) },
+    timeout: 30000,
+  });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+  const logs = [];
+  page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && logs.push(`[${m.type()}] ${m.text()}`));
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  await page.waitForSelector(".sidebar");
+  const shot = async (name) => {
+    if (!PREFIX) return;
+    for (const mode of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: mode });
+      await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+      await sleep(300);
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      fs.writeFileSync(path.join(OUT, `${PREFIX}-${name}-${mode}.png`), Buffer.from(png, "base64"));
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = "light"));
+  };
+
+  const pill = page.locator('.composer button[aria-label="Model"]');
+  const menu = page.locator(".model-menu");
+  const effortRow = menu.getByRole("menuitem", { name: /^Effort/ });
+  const fastRow = menu.getByRole("menuitemcheckbox", { name: "Fast" });
+  const pillText = async () => (await pill.innerText()).trim();
+  /** The pill's bolt: there, filled, while the model's Fast is on. */
+  const pillBolt = async () => ((await pill.locator(".pill-fast").count()) === 1 ? await pill.locator(".pill-fast").getAttribute("fill") : null);
+  /** Fast's bolt in the menu: filled ("currentColor") while it's on, else "none". */
+  const fastBolt = () => fastRow.locator("svg").getAttribute("fill");
+  const openMenu = async () => {
+    await pill.click();
+    await menu.waitFor();
+    await sleep(200);
+  };
+  /** Closed: picking leaves it open, so Escape (again, if a submenu took the first). */
+  const closeMenu = async () => {
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached", timeout: 2000 }).catch(async () => {
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached", timeout: 2000 });
+    });
+  };
+  /** Picks the chat's model in its menu, searched (with this many); the menu stays open, so it's closed after. */
+  const pickModel = async (name) => {
+    await openMenu();
+    await menu.locator("input[cmdk-input]").fill(name);
+    await menu.locator("[cmdk-item]").filter({ hasText: new RegExp(`^${name}$`) }).click();
+    await until(async () => (await pillText()).startsWith(name), 3000);
+    const open = await menu.isVisible();
+    await closeMenu();
+    return open;
+  };
+  /** Sends a command to the mock model, in the chat, and gives its reply. */
+  const said = async (text) => {
+    const before = threads()[0]?.messages.length ?? 0;
+    await page.fill(".composer textarea", text);
+    await page.press(".composer textarea", "Enter");
+    return until(() => {
+      const messages = threads()[0]?.messages ?? [];
+      return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
+    }, 15000);
+  };
+  /** Effort's menu, opened by pointing at it: its levels, each its name, (Recommended) if it's the default, ✓ if picked. */
+  const levels = async () => {
+    await effortRow.hover();
+    await page.locator(".effort-menu").waitFor({ timeout: 3000 });
+    return page
+      .locator(".effort-menu .menu-item")
+      .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
+  };
+  /** A level picked in Effort's menu, as a hand goes there: across the menu toward it (a jump straight there closes it, as Radix reads it). */
+  const pickLevel = async (name) => {
+    await levels();
+    const item = page.locator(".effort-menu .menu-item", { hasText: new RegExp(`^${name}`) });
+    const box = await item.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+    await item.click();
+  };
+
+  // ---- the default model, Opus 5.5: its pill says its effort, its default; Effort, a menu of its levels; Fast's bolt, not filled
+  await page.locator(".new-chat").waitFor();
+  await until(async () => (await pill.count()) === 1 && (await pillText()) === "Claude Opus 5.5 Medium", 5000);
+  check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === null, "the default model, Opus 5.5: its pill its name, then its effort, its default; no bolt", await pillText());
+  // ---- on the board, its box's pill near the window's right edge: the menu opens far enough left that Effort's levels
+  // open at its right, in the window; its providers' icons, a column at its left, each a filter
+  await openMenu();
+  await levels();
+  const room = await page.evaluate(() => {
+    const round = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
+    return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pill: round(document.querySelector('.composer button[aria-label="Model"]').getBoundingClientRect()), window: innerWidth };
+  });
+  check(room.levels.left >= room.menu.right - 8 && room.levels.right <= room.window && room.menu.right < room.pill.right, "near the window's edge, the menu opens left of its pill, so Effort's levels open at its right", room);
+  // Opening upward from Effort: their last, level with it.
+  const bottomOf = async (locator) => {
+    const box = await locator.boundingBox();
+    return box.y + box.height;
+  };
+  const lastLevel = page.locator(".effort-menu .menu-item").last();
+  const levelled = async () => Math.abs((await bottomOf(lastLevel)) - (await bottomOf(effortRow))) <= 1;
+  await until(levelled, 2000);
+  check(await levelled(), "Effort's levels open upward from it, their last level with Effort", { effort: await bottomOf(effortRow), last: await bottomOf(lastLevel) });
+  const faded = await menu.locator("[cmdk-item]").evaluateAll((els) => els.filter((el) => getComputedStyle(el).opacity !== "1").length);
+  check(faded === 0, "the models at full strength (only what can't be chosen is faded)", faded);
+  await shot("board-levels");
+  await closeMenu();
+  await openMenu();
+  const rail = menu.locator(".model-menu-rail button");
+  const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
+  const pressed = (name) => railButton(name).getAttribute("aria-pressed");
+  const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
+  const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  check(
+    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), ["Anthropic"]) && (await pressed("Anthropic")) === "true" && (await pressed("All providers")) === "false",
+    "a column of its providers' icons, All providers first, each named; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
+    { railNames, headings: await headings() },
+  );
+  const titles = await menu.locator("[cmdk-group-heading]").evaluateAll((els) => els.map((el) => el.offsetWidth * el.offsetHeight));
+  check(titles.length === 1 && titles.every((area) => area <= 1), "no provider's name shown over its models (only read out)", titles);
+  const titled = await page.evaluate(() => [...document.querySelectorAll(".model-menu [title], .model-menu svg title")].length);
+  check(titled === 0, "no native tooltips: nothing in it with a title, no logo with one of its own", titled);
+  const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+  const opened = await sizeOf();
+  const rowHeights = await menu.locator("[cmdk-item]").evaluateAll((els) => [...new Set(els.map((el) => el.offsetHeight))]);
+  check(opened[0] === 240 && opened[1] <= 280 && same(rowHeights, [24]), "one size, about a model picker's: 240 wide, 280 tall at most, its rows 24", { opened, rowHeights });
+  await railButton("OpenAI").click();
+  await until(async () => same(await headings(), ["OpenAI"]), 2000);
+  check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
+  check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("All providers")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
+  await shot("filtered");
+  await railButton("All providers").click();
+  await until(async () => (await headings()).length === 4, 2000);
+  const separators = await menu.locator("[cmdk-separator]").count();
+  check((await headings()).length === 4 && separators === 3 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, a separator between each, the menu the same size", { headings: await headings(), separators });
+  // A name cut short: hovered, said whole in a tooltip; a whole one, none.
+  await railButton("DeepSeek").click();
+  const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });
+  const cut = await longRow.locator(".label").evaluate((el) => el.scrollWidth > el.clientWidth);
+  await longRow.hover();
+  const whole = page.locator(".tooltip", { hasText: "DeepSeek V4 Extended Thinking Preview" });
+  await whole.waitFor({ timeout: 3000 }).catch(() => {});
+  check(cut && (await whole.count()) === 1, "a name cut short, hovered: said whole in a tooltip", { cut, tooltips: await page.locator(".tooltip").allInnerTexts() });
+  await menu.locator("[cmdk-item]").filter({ hasText: /^DeepSeek V4$/ }).hover();
+  await sleep(1200);
+  const tips = await page.locator(".tooltip").allInnerTexts();
+  check(!tips.includes("DeepSeek V4"), "a whole name, hovered: no tooltip", tips);
+  // Typed into, on DeepSeek's: every provider's searched, All providers on; a provider clicked then, that one's, as more's typed.
+  const query = menu.locator("input[cmdk-input]");
+  await query.fill("claude");
+  await until(async () => (await pressed("All providers")) === "true", 2000);
+  const found = await headings();
+  check((await pressed("All providers")) === "true" && found.includes("Anthropic"), "typed into on DeepSeek's: every provider's searched, All providers on", found);
+  await railButton("Anthropic").click();
+  // Back in the search, its caret at the end (a Mac's End key doesn't take it there).
+  await query.focus();
+  await query.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  await query.pressSequentially(" o");
+  await sleep(300);
+  check((await query.inputValue()) === "claude o" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models alone, as more's typed", { query: await query.inputValue(), headings: await headings() });
+  await closeMenu();
+  await page.fill(".new-chat textarea", "/options");
+  await page.press(".new-chat textarea", "Enter");
+  const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);
+  check(first === JSON.stringify({ anthropic: { fallbacks: "default" } }), "none picked, nothing's sent but what each reply has: its provider's defaults apply", first);
+  await page.locator(".composer textarea").waitFor();
+  await openMenu();
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
+  const opusLevels = await levels();
+  check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
+  check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
+  await shot("opus");
+
+  // ---- Fast turned on: kept for the model, its bolt filled, in the pill too, the menu still open; sent as Anthropic's speed
+  await fastRow.hover();
+  await fastRow.click();
+  await until(async () => (await pillBolt()) === "currentColor", 3000);
+  check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === "currentColor" && (await menu.isVisible()), "Fast on: a filled bolt in the pill after its effort, and the menu stays open", await pillText());
+  check((await fastRow.getAttribute("aria-checked")) === "true" && (await fastBolt()) === "currentColor", "its bolt, filled");
+  await until(() => readJson("chat-settings.json")?.fast, 3000);
+  check(same(readJson("chat-settings.json")?.fast, { "claude-opus-5-5": true }), "kept for the model", readJson("chat-settings.json"));
+
+  // ---- High picked in Effort's menu: said in the pill, kept, the menu still open
+  await pickLevel("High");
+  await until(async () => (await pillText()) === "Claude Opus 5.5 High", 3000);
+  check((await pillText()) === "Claude Opus 5.5 High" && (await pillBolt()) === "currentColor" && (await menu.isVisible()), "High picked: the pill says it, its bolt still there, and the menu stays open", await pillText());
+  const picked = await page.locator(".effort-menu .menu-item").evaluateAll((els) => els.filter((el) => el.getAttribute("aria-checked") === "true").map((el) => el.querySelector(".label").textContent));
+  check(same(picked, ["High"]), "High checked", picked);
+  await shot("opus-fast");
+  await closeMenu();
+  await until(() => readJson("chat-settings.json")?.efforts?.["claude-opus-5-5"], 3000);
+  check(same(readJson("chat-settings.json")?.efforts, { "claude-opus-5-5": "high" }), "the effort kept for the model", readJson("chat-settings.json")?.efforts);
+  const opus = await said("/options");
+  check(opus === JSON.stringify({ anthropic: { effort: "high", speed: "fast", fallbacks: "default" } }), "each reply asks for both: Anthropic's effort and fast speed", opus);
+
+  // ---- a model picked: the menu stays open; one with levels and no fast mode: Effort alone
+  check(await pickModel("Claude Haiku 5.5"), "a model picked, the menu stays open");
+  check((await pillText()) === "Claude Haiku 5.5 Medium" && (await pillBolt()) === null, "Haiku: its own effort in the pill, no bolt", await pillText());
+  await openMenu();
+  const disabled = (row) => row.evaluate((el) => el.hasAttribute("data-disabled"));
+  check(!(await disabled(effortRow)) && (await disabled(fastRow)), "Haiku has no fast mode: its Effort, and Fast there but disabled", { effort: await disabled(effortRow), fast: await disabled(fastRow) });
+  await closeMenu();
+
+  // ---- OpenAI's fast mode, its service tier; its effort not picked, none sent
+  await pickModel("GPT-6 Astra");
+  await openMenu();
+  await fastRow.click();
+  await until(async () => (await pillBolt()) === "currentColor", 3000);
+  check((await pillText()) === "GPT-6 Astra Medium", "GPT-6 Astra: its effort, its default, then the bolt", await pillText());
+  await closeMenu();
+  const astra = await said("/options");
+  check(astra === JSON.stringify({ openai: { serviceTier: "priority" } }), "GPT-6 Astra, fast: OpenAI's priority service tier", astra);
+
+  // ---- an OpenAI-compatible API's fast mode: what the catalog says, in its body
+  await pickModel("DeepSeek V4");
+  await openMenu();
+  await fastRow.click();
+  await until(async () => (await pillBolt()) === "currentColor", 3000);
+  check((await pillText()) === "DeepSeek V4 Medium", "DeepSeek V4: its effort, then the bolt", await pillText());
+  await closeMenu();
+  const deepseek = await said("/options");
+  check(deepseek === JSON.stringify({ deepseek: { service_tier: "priority" } }), "DeepSeek V4, fast: its service tier as the catalog says it's sent", deepseek);
+
+  // ---- a model the catalog says doesn't reason: no effort, whatever levels it lists
+  await pickModel("DeepSeek Lite");
+  check((await pillText()) === "DeepSeek Lite", "a model that doesn't reason: its name alone", await pillText());
+  await openMenu();
+  check(
+    (await disabled(effortRow)) && (await disabled(fastRow)) && (await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort",
+    "a model that doesn't reason, with no fast mode: Effort (no level) and Fast, both disabled",
+    await menu.innerText(),
+  );
+  await closeMenu();
+
+  // ---- Google's: levels but no default known: Default, none checked, none sent; picked, the AI SDK's reasoning
+  await pickModel("Gemini 4 Pro");
+  check((await pillText()) === "Gemini 4 Pro", "levels with no default known: the pill its name alone", await pillText());
+  await openMenu();
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && (await disabled(fastRow)), "Effort Default, Fast disabled", await effortRow.innerText());
+  const geminiLevels = await levels();
+  check(same(geminiLevels, ["Low", "High"]), "its two levels, none checked or recommended", geminiLevels);
+  await shot("default");
+  await closeMenu();
+  const unpicked = await said("/reasoning");
+  check(unpicked === "null", "none picked: none sent", unpicked);
+  await openMenu();
+  await pickLevel("High");
+  await until(async () => (await pillText()) === "Gemini 4 Pro High", 3000);
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort High" && (await pillText()) === "Gemini 4 Pro High", "High picked: Effort High, and the pill says it", await pillText());
+  await closeMenu();
+  const gemini = [await said("/reasoning"), await said("/options")];
+  check(same(gemini, ['"high"', "{}"]), "sent as the AI SDK's reasoning, which Google's package sends as its own", gemini);
+
+  // ---- with the column beside the chat open (not the browser), Effort's levels open at the menu's right, over that column,
+  // not over the chat: menus stay in the chat's pane only while the browser's beside it
+  await page.click('button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor({ timeout: 5000 });
+  await openMenu();
+  await levels();
+  const placed = await page.evaluate(() => {
+    const round = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
+    return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pane: round(document.querySelector(".main-pane").getBoundingClientRect()) };
+  });
+  check(placed.levels.left >= placed.menu.right - 8 && placed.levels.right > placed.pane.right, "Effort's levels at the menu's right, past the chat's pane, over the column beside it", placed);
+  await shot("levels-right");
+  await closeMenu();
+
+  // ---- only a model with a fast mode can have it turned on
+  const refused = await page.evaluate(() => window.api.setFast("claude-haiku-5-5", true).then(() => "set", (e) => String(e?.message ?? e)));
+  check(refused.includes("This model has no fast mode."), "turning on a fast mode a model hasn't is refused", refused);
+  const settings = await page.evaluate(() => window.api.getAiSettings());
+  check(
+    same(settings.fast, { "claude-opus-5-5": true, "gpt-6-astra": true, "deepseek/deepseek-v4": true }) &&
+      same(
+        settings.models.filter((m) => m.fast).map((m) => m.id),
+        ["claude-opus-5-5", "gpt-6-astra", "deepseek/deepseek-v4"],
+      ),
+    "the settings say which models have a fast mode, and which have it on",
+    { fast: settings.fast, models: settings.models.filter((m) => m.fast).map((m) => m.id) },
+  );
+
+  check(logs.length === 0, "no errors or warnings in the page", logs);
+  await app.close();
+  console.log(failures ? `\n${failures} FAILED` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -1,17 +1,23 @@
 import { Tooltip } from "radix-ui";
-import { useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { usePopupBounds } from "./popups";
+
+/** Its words cut short (an ellipsis), its own or its label's. */
+const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HTMLElement>(".label")].some((e) => e.scrollWidth > e.clientWidth);
 
 /**
  * A tooltip on `children` (which takes a ref), while it's pointed at or focused from the keyboard: not when a menu it opened
- * closes and gives it focus back. Its portal's there only while it's open: a long chat has hundreds.
+ * closes and gives it focus back. Its portal's there only while it's open: a long chat has hundreds. `cut`: only while
+ * `children`' words are cut short, to say them whole (a menu's long model name).
  */
-export function Tip({ label, side = "top", children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; children: ReactElement }) {
+export function Tip({ label, side = "top", cut = false, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; cut?: boolean; children: ReactElement }) {
   const [open, setOpen] = useState(false);
+  // Radix types it a button; whatever it is, its words are measured.
+  const trigger = useRef<HTMLButtonElement>(null);
   const bounds = usePopupBounds();
   return (
-    <Tooltip.Root open={open} onOpenChange={setOpen}>
-      <Tooltip.Trigger asChild onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}>
+    <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)))}>
+      <Tooltip.Trigger ref={trigger} asChild onFocus={(event) => event.currentTarget.matches(":focus-visible") || event.preventDefault()}>
         {children}
       </Tooltip.Trigger>
       {open && (

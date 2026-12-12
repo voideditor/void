@@ -20,6 +20,7 @@ import { chatsIn } from "./target";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 import { showError } from "./ui/ErrorPopups";
+import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
@@ -236,7 +237,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
-          {groups.length === 0 && <p className="empty kanban-empty">{rows.length > 0 ? "No tasks match" : "No tasks yet"}</p>}
+          {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
           {groups.map(({ id, label, rows: inGroup }) => (
             <Group
               key={id}

@@ -509,6 +509,59 @@ const threads = () =>
   // What it said is in the console too, as what goes wrong is: that, and nothing else.
   logs.splice(logged, logs.length - logged, ...logs.slice(logged).filter((l) => !l.includes(`${EMPTY} isn’t there any more.`)));
 
+  // ---- every project's board: its box's project picker lists, under Suggested, the repositories suggested (Existing GitHub
+  // Repo's, other-repo's left); one picked is a project at once and picked, what's typed going with it, the board staying
+  /** The menu open, top to bottom: each entry's name and icon, a group's name in brackets, — between groups. */
+  const menuList = () =>
+    page.locator(".menu").last().locator(":scope .menu-item, :scope .menu-separator, :scope .menu-label").evaluateAll((els) =>
+      els.map((el) =>
+        el.matches(".menu-separator")
+          ? "—"
+          : el.matches(".menu-label")
+            ? `[${el.textContent}]`
+            : `${el.querySelector(".label")?.textContent} ${el.querySelector("svg")?.getAttribute("class")?.match(/lucide-([a-z-]+)/)?.[1] ?? ""}`.trim(),
+      ),
+    );
+  await page.locator(".sidebar-head-label").click();
+  await kanbanOf("All projects");
+  await page.fill(".kanban .composer textarea", "Tidy the readme");
+  await projectPicker.click();
+  await page.getByRole("menuitem", { name: "other-repo" }).waitFor({ timeout: 5000 }).catch(() => {});
+  const withSuggested = await menuList();
+  const heading = await page.locator(".menu .menu-label").evaluate((el) => ({ role: el.getAttribute("role"), size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color })).catch(() => null);
+  const faint = await page.evaluate(() => {
+    const probe = document.body.appendChild(Object.assign(document.createElement("span"), { style: "color: var(--faint); font-size: var(--text-xs)" }));
+    const look = { size: getComputedStyle(probe).fontSize, color: getComputedStyle(probe).color };
+    probe.remove();
+    return look;
+  });
+  check(
+    same(withSuggested.slice(-5), ["No project x", "New project plus", "—", "[Suggested]", "other-repo folder"]) && heading?.role !== "menuitem" && heading?.size === faint.size && heading?.color === faint.color,
+    "on every project's board, the box's project picker lists, under Suggested (a group's name, as the guide's), the repositories suggested, a folder each",
+    { withSuggested, heading, faint },
+  );
+  await shot("picker-suggested");
+  await page.getByRole("menuitem", { name: "other-repo" }).click();
+  await projectRow("other-repo").waitFor({ timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('.new-chat button[aria-label="Project"]')?.textContent.trim() === "other-repo", null, { timeout: 5000 }).catch(() => {});
+  const picked = {
+    project: (await projectPicker.textContent()).trim(),
+    board: await page.locator(".kanban .board-title").textContent(),
+    typed: await page.locator(".kanban .composer textarea").inputValue(),
+    rows: await projectRow("other-repo").count(),
+    menus: await page.locator(".menu").count(),
+  };
+  check(
+    same(picked, { project: "other-repo", board: "All projects", typed: "Tidy the readme", rows: 1, menus: 0 }),
+    "picked, it's a project at once (its row in the sidebar), and the box's: what's typed goes with it, the board stays",
+    picked,
+  );
+  await projectPicker.click();
+  await page.getByRole("menuitem", { name: "No project" }).waitFor({ timeout: 5000 });
+  const afterwards = await menuList();
+  await page.keyboard.press("Escape");
+  check(!afterwards.includes("[Suggested]") && afterwards.includes("other-repo folder"), "and it's suggested no more: it's one of the projects", afterwards);
+
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

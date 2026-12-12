@@ -261,7 +261,7 @@ async function launch(providerEnv) {
   // ---- its models: the region's and the global ones, searched with this many; replies come from the one picked
   const picker = page.locator('.new-chat button[aria-label="Model"]');
   await until(async () => (await picker.count()) === 1);
-  check((await picker.innerText()).trim() === "Claude Opus 5.5 (US)", "the first model is the default", await picker.innerText());
+  check((await picker.innerText()).trim() === "Claude Opus 5.5 (US) Medium", "the first model is the default, its effort after its name", await picker.innerText());
   await picker.click();
   const search = page.locator(".model-menu input[cmdk-input]");
   await search.waitFor();
@@ -278,10 +278,12 @@ async function launch(providerEnv) {
   await shot("models");
   await page.keyboard.press("Enter");
   await until(async () => (await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", 3000);
-  check((await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", "Enter picks it", await picker.innerText());
-  await picker.click();
-  check((await page.locator(".model-menu").getByText("Effort").count()) === 0, "Bedrock's models take no effort here: there's none to set");
+  check((await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", "Enter picks it: no effort to say, the catalog gives it none", await picker.innerText());
+  // Picked, the menu stays open, under its models what that model takes.
+  const noEffort = page.locator(".model-menu").getByRole("menuitem", { name: /^Effort/ });
+  check((await page.locator(".model-menu").isVisible()) && (await noEffort.evaluate((el) => el.hasAttribute("data-disabled"))), "a model the catalog gives no efforts has none to set: Effort, disabled");
   await page.keyboard.press("Escape");
+  await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 });
   await page.fill(".new-chat textarea", "hello bedrock");
   await page.press(".new-chat textarea", "Enter");
   const reply = await until(() => threads().find((t) => t.messages.length === 2)?.messages[1], 15000);
@@ -333,27 +335,33 @@ async function launch(providerEnv) {
   await shot("connected");
   await closeSettings();
 
-  // ---- the menu: each provider's models under it; an effort for a model that takes one
+  // ---- the menu: on the picked model's provider as it opens (Bedrock's, this chat's); All providers, each provider's models
+  // under it; an effort for a model that takes one
   await page.locator('.composer button[aria-label="Model"]').click();
-  const groups = await page.locator(".model-menu [cmdk-group-heading]").allInnerTexts();
-  check(same(groups, ["Amazon Bedrock", "OpenRouter", "Cloudflare Workers AI", "DeepSeek", "Box"]), "the menu lists each provider's models under it, in the order connected", groups);
+  const headings = () => page.locator(".model-menu [cmdk-group-heading]").allInnerTexts();
+  await page.locator(".model-menu [cmdk-group-heading]").first().waitFor();
+  check(same(await headings(), ["Amazon Bedrock"]), "the menu opens on the picked model's provider, Bedrock: its models alone", await headings());
+  await page.locator('.model-menu button[aria-label="All providers"]').click();
+  await until(async () => (await headings()).length === 5, 2000);
+  const groups = await headings();
+  check(same(groups, ["Amazon Bedrock", "OpenRouter", "Cloudflare Workers AI", "DeepSeek", "Box"]), "All providers: each provider's models under it, in the order connected", groups);
   await page.locator(".model-menu input[cmdk-input]").fill("deepseek");
   await page.locator(".model-menu [cmdk-item]", { hasText: "DeepSeek V4" }).click();
-  await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4", 3000);
-  await page.locator('.composer button[aria-label="Model"]').click();
+  // Picked, the menu stays open; its pill says its effort, at medium.
+  await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4 Medium", 3000);
   const effort = page.getByRole("menuitem", { name: /^Effort/ });
   check((await effort.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "a model that takes an effort has one, at medium", await effort.innerText().catch(() => null));
   await effort.click();
   await page.locator(".effort-menu").waitFor();
   check(same(await page.locator(".effort-menu .menu-item .label").allInnerTexts(), ["Low", "Medium", "High"]), "its own levels", await page.locator(".effort-menu .menu-item .label").allInnerTexts());
-  // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it): it's on
-  // the menu's left, kept in the chat's pane.
+  // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
   const high = page.locator(".effort-menu .menu-item", { hasText: "High" });
   const highBox = await high.boundingBox();
   await page.mouse.move(highBox.x + highBox.width / 2, highBox.y + highBox.height / 2, { steps: 12 });
   await high.click();
   await page.keyboard.press("Escape");
-  await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4 · High", 3000);
+  await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
+  await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4 High", 3000);
   const before = threads()[0].messages.length;
   await page.fill(".composer textarea", "/options");
   await page.press(".composer textarea", "Enter");
@@ -387,12 +395,18 @@ async function launch(providerEnv) {
   );
   await closeSettings();
   await page.locator('.composer button[aria-label="Model"]').click();
-  // Few enough to list without a search.
+  // Few enough to list without a search; All providers, every one's.
   await page.locator(".model-menu").waitFor();
-  const listedNow = { search: await page.locator(".model-menu input[cmdk-input]").count(), models: await page.getByRole("menuitemradio").allInnerTexts() };
+  await page.locator('.model-menu button[aria-label="All providers"]').click();
+  await until(async () => (await page.getByRole("menuitemradio").count()) === 5, 2000);
+  const listedNow = {
+    search: await page.locator(".model-menu input[cmdk-input]").count(),
+    models: await page.getByRole("menuitemradio").allInnerTexts(),
+    names: await page.locator(".model-menu .menu-label").count(),
+  };
   check(
-    listedNow.search === 0 && same(listedNow.models, ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b", "Llama 4 Scout"]),
-    "Ollama's models that call tools (not one that only embeds), and the environment's provider's; few enough to list without a search",
+    listedNow.search === 0 && listedNow.names === 0 && same(listedNow.models, ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b", "Llama 4 Scout"]),
+    "Ollama's models that call tools (not one that only embeds), and the environment's provider's; few enough to list without a search; no provider's name over them",
     listedNow,
   );
   await page.keyboard.press("Escape");

@@ -56,6 +56,10 @@ export interface AgentTurn {
   /** The agent's own ID for the model; "" for its default. */
   model: string;
   effort: string | null;
+  /** The model's `fast` (`AgentModel`), with its fast mode on; null runs it at its usual speed. */
+  fast: string | null;
+  /** The model's efforts as the turn found them, where the agent says them only for the model a session's on (an ACP agent's). */
+  learned?: (levels: Levels) => void;
   /** A "session" event's ID to go on with; null starts a conversation. */
   session: string | null;
   prompt: string;
@@ -71,8 +75,13 @@ export interface AgentTurn {
   env: Record<string, string>;
 }
 
-export const AgentModel = z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()).optional(), defaultEffort: z.string().optional() });
+/**
+ * A model, and how hard it can be told to think (the agent's own names, least first; its default, where it says one); `fast`,
+ * the agent's own word for its fast mode, where it has one: Codex's service tier ("priority"), Claude Code's "fast".
+ */
+export const AgentModel = z.object({ id: z.string(), label: z.string(), efforts: z.array(z.string()).optional(), defaultEffort: z.string().optional(), fast: z.string().optional() });
 export type AgentModel = z.infer<typeof AgentModel>;
+export type Levels = Pick<AgentModel, "efforts" | "defaultEffort">;
 
 /** Its program, and how it's signed in ("Claude Max"); `args`, those an older build kept for it (cli-agents.json), before its own. */
 export const Found = z.object({ path: z.string(), how: z.string(), args: z.array(z.string()).optional() });

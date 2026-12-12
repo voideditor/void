@@ -15,6 +15,7 @@ import {
   LuLoaderCircle,
   LuMaximize2,
   LuMousePointer2,
+  LuPlay,
   LuPlus,
   LuRotateCcw,
   LuSettings,
@@ -129,8 +130,11 @@ export function GroupHeading({ group, label, count, folded }: { group: Group; la
   );
 }
 
-/** A task on its board: its title (and after it, its tags), who sees it (the team), who made it, when it last changed. */
-export function TaskRow({ title, person, time, tags, className, rowRef, ...rest }: { title: string; person: string; time: string; tags?: ReactNode; className?: string; rowRef?: (el: HTMLDivElement | null) => void; "data-key"?: string }) {
+/**
+ * A task on its board: its title (and after it, its tags), who sees it (the team), who made it, when it last changed; then
+ * its buttons' room, kept while they're hidden: a backlog task's Start (`start`), shown while it's pointed at (`.hover`).
+ */
+export function TaskRow({ title, person, time, tags, start, className, rowRef, ...rest }: { title: string; person: string; time: string; tags?: ReactNode; start?: boolean; className?: string; rowRef?: (el: HTMLDivElement | null) => void; "data-key"?: string }) {
   return (
     <div ref={rowRef} className={`aw-task${className ? ` ${className}` : ""}`} {...rest}>
       <span className="aw-task-title">
@@ -140,6 +144,7 @@ export function TaskRow({ title, person, time, tags, className, rowRef, ...rest 
       <LuUsers className="aw-dim" />
       <Avatar name={person} />
       <span className="aw-time">{time}</span>
+      <span className="aw-row-button">{start && <LuPlay />}</span>
     </div>
   );
 }

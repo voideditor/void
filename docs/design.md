@@ -183,6 +183,12 @@ A choice with a checkbox before its words (bringing other apps' servers over): i
 (`.option-detail`, `--text-sm` in `--muted`, wrapped), 4 by 8 in, the checkbox on the name's middle; `--hover` when
 pointed at, and clicking anywhere on it toggles it.
 
+### Switch — `.switch`
+
+Something on or off, changed where it is (Share analytics): Radix's Switch, 32 by 18, `--radius-full`, in `--selected`,
+its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right, sliding there
+in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label).
+
 ### Pill — `.pill`
 
 A picker's button where there's no room for a field (the model, the effort, a worktree): 28 tall, `--radius-sm`, its
@@ -265,6 +271,13 @@ A person, where it says who (a board task's maker, its name its tooltip; a face 
 600, in white), on a circle 20 across in a soft color picked by their name (`hsl(hue 45% 55%)`), so the same name always
 has the same one. Everyone, where a person could be picked and none is (the board's who-made-them filter): E on
 `--added`, green, never anyone's color.
+
+### Provider icon — `ProviderIcon`, `.provider-icon`
+
+A model's provider (the model menu's filter): its logo (Lobe Icons; GitLab's, Simple Icons'), 14 square, in the color of
+what it's in, by its ID (models.dev's providers', the coding agents', Hermes's NousResearch) or the start of it, its
+`<title>` taken off; one with none known (Pi's is another Pi's), its name's first letter (`--text-xs` 500) on a square of
+`--bubble`, `--radius-xs`.
 
 ### Task row — `.task-row`
 
@@ -354,23 +367,44 @@ as its row does.
 ### Menu — `.menu`
 
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
-(the model menu and its effort submenu: no shadow, their outline only).
+(the model menu and its Effort levels: no shadow, their outline only).
 Its items (`.menu-item`) are list items with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a
 submenu too). Every menu, select and list alike: the item pointed at (or come to by the keys) on `--hover`; the one
 picked, or on, on `--selected`, darker, never a check; and as wide as what's in it, never narrowed to what opened it.
-Groups are split
-by `.menu-separator`, and named, if they need it, by a `.menu-label` (a section label). An item can lead to more in the
-menu's own place (its entries change, it stays open), as Existing GitHub Repo does, or beside it (a submenu, a
-`ChevronRight` at its right), as New project does in a menu of other things. One that removes or deletes (Remove…,
+Groups are split by `.menu-separator`, and named, if they need it, by a `.menu-label` (a section label: `--text-xs` in
+`--faint`, its weight the items'; a menu's `heading` entry), as the project picker's Suggested is. An item can lead to
+more in the menu's own place (its entries change, it stays open), as Existing GitHub Repo does, or beside it (a submenu,
+a `ChevronRight` at its right), as New project does in a menu of other things. A submenu opens at its menu's right, where
+there's room in the window, else at its left. On a chat's page with the browser beside it (a view drawn over the page,
+which would hide them), a menu and a tooltip stay in the chat's pane instead. One that removes or deletes (Remove…,
 Delete…) is in `--danger`. A list searched (the models) fades only at its end, so nothing under its search looks like a
 shadow.
+
+The model menu (`ModelPicker`), in `--text-sm`, its rows and search 24 tall (`.compact`'s), one size, 240 wide and 280
+tall (or as tall as there's room for), whatever's picked: its models, scrolled if need be, fill what's over Effort and
+Fast, no provider's name over its models (its icon in the column says whose they are; a screen reader still hears it), a
+separator between one provider's and the next's. With more than one provider, their icons (Provider icon) in a column at
+its left, All providers (`LayoutGrid`) first, each an `.icon-button.small` named by its tooltip (at its left), a line
+(1px `--border`) between it and the rest; one clicked, its models alone (its button `.on`), the picked model's
+provider's as it opens; All providers, every one's, as typing into its search turns on (a provider clicked after, that
+one's). A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a separator, what the
+one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it (`.menu-value`;
+Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's levels, opening
+upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a lightning bolt
+(`Zap`, 12) at its right, filled while it's on. Both are kept for the model, and its pill says them after its name: its
+effort, where it has levels (picked, else its default), then the bolt, filled, while Fast's on: "Claude Opus 5.5 High
+⚡". It opens as far left of its pill as Effort's levels need, to open at its right. A model, a level or Fast picked, the
+menu stays open: it closes only when clicked off (or on Escape).
 
 ### Tooltip — `.tooltip`
 
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60%. Only
 where a thing doesn't say what it does by itself (a word button, a link, Projects: none). Its words are few and plain:
 no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
-or focused from the keyboard; never when a menu its thing opened closes and gives it focus back.
+or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
+these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
+`<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
+model menu's long name).
 
 ### Dialog — `.alert`, `.modal`
 
@@ -435,14 +469,16 @@ tall with its icon (14) and words in `--muted`.
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, its
-  box ready to type in). Then Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
+  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
+  Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
   capitals, where the projects' names start; the whole row a button but its +: clicked, every project's tasks on one
   board, "All projects", each row with its project's name (a `.tag` at its title's column's right end, every row's lined
   up there), and the task box as every board has it, with a project picker
   right of its worktree's (a pill, as that is, `Folder` and its name, or `X` and No project; its list the projects, each
-  with `Folder`, then No project, then New project, `+`, whose menu, Projects' +'s, opens beside it; what's chosen there
-  is done as from the +): at first the
+  with `Folder`, then No project, then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there
+  done as from the +; then, under Suggested, the repositories suggested, `Folder` their icons, one picked a project at
+  once and picked, what's typed going with it): at first the
   project a message was last sent in (else No project), what's sent there going in the one picked; picking one keeps the
   board, and the worktree picker lists its worktrees; the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
@@ -463,8 +499,9 @@ tall with its icon (14) and words in `--muted`.
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
   and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
   picked out while it's on, where its box makes a task in a GitHub project: on All projects, the one picked in it). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
-  Everyone and each one who made a task there); none of who sees them. With none, "No tasks yet"; with none left by its
-  filter, "No tasks match": either in its first heading's place, its words where that heading's name would be (`.empty`). Under it,
+  Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
+  (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
+  name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
   its heading over them, a row as they are (36 tall, as wide, its background 1 in from its top and bottom, `--hover`
   pointed at; 16 under the group before it, right on its rows), a button that folds or opens it, nothing of it out in the
@@ -557,21 +594,23 @@ tall with its icon (14) and words in `--muted`.
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
-- **Settings**: a page; its sections down its column as list items, Account first, New projects last over each project's own. Beside
-  them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in the middle, each as
-  tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall: its name (104 wide;
-  150 where the names are longer, as in Providers and New projects), then its control. A section chosen is scrolled to
-  24 down, just under the page's top fade. Its sections' list follows the page: the one across the line a divider's
-  height down (so one scrolled to is) is chosen, or at the page's end, the last. A skill is its name at first, a chevron (12, `--faint`) before it that turns down as it opens to its words and
-  its box; no lines between skills. Account: Email (Sign out at its right), then GitHub: the GitHub account linked to the
-  Void account (`@login`), which PR reviewers go by, or Connect (GitHub's sign-in in the browser; while it waits,
-  Waiting for GitHub… and Cancel); then Repos, void-swarm's access, with Configure, GitHub's page for the repositories
-  it can review, in the browser. Providers: each connected one's name, how it's signed in and Disconnect; then Connect a
-  provider, which opens the list to pick one from (its search's ×, as Escape, goes back; with none connected, the list's
-  always there), then the one picked's ways of signing in (its back button, as Escape, goes back to the list, what was
-  typed dropped; Connect, alone, at the right). Configurations ends with Version: the app's, and Check for updates, which looks now
-  (Checking…, then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's
-  found, as the sidebar's update button does.
+- **Settings**: a page; its sections down its column as list items, Account first, New projects last over each project's
+  own. Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+  the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
+  its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
+  chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
+  line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A skill is its name at
+  first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
+  skills. Account: Email (Sign out at its right), then GitHub: the GitHub account linked to the Void account (`@login`),
+  which PR reviewers go by, or Connect (GitHub's sign-in in the browser; while it waits, Waiting for GitHub… and
+  Cancel); then GitHub Access, "We use this to listen to PR changes. We recommend All repos." (cut short on a narrow
+  page, said whole on hover), with Configure, GitHub's page for the repositories it can review, in the browser.
+  Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
+  to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
+  picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
+  alone, at the right). Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
+  the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
   › Team, Create a team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser

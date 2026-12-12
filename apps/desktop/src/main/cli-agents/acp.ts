@@ -6,7 +6,7 @@ import { asText, parseAs } from "../json";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { stdioServer } from "./bridge";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentModel, type AgentTurn, type Call, type Found } from "./types";
+import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -46,6 +46,9 @@ const Capabilities = z.object({
 type Capabilities = z.infer<typeof Capabilities>;
 const Initialized = z.object({ protocolVersion: z.number(), agentCapabilities: Capabilities.default({}) });
 const ConfigOption = z.object({ id: z.string(), category: z.string().optional(), currentValue: z.string().optional(), options: z.array(z.object({ value: z.string(), name: z.string().optional() })).default([]) });
+type ConfigOption = z.infer<typeof ConfigOption>;
+/** What setting a config option answers: the session's options as they are now, where it says them in a shape we read. */
+const ConfigSet = z.object({ configOptions: z.array(ConfigOption).optional() }).nullish().catch(null);
 const Models = z.object({ availableModels: z.array(z.object({ modelId: z.string(), name: z.string().optional() })).default([]), currentModelId: z.string().optional() });
 const Session = z.object({ sessionId: z.string().optional(), configOptions: z.array(ConfigOption).default([]), models: Models.nullish() });
 type Session = z.infer<typeof Session>;
@@ -76,6 +79,10 @@ async function initialize(acp: RpcProcess): Promise<Capabilities> {
 }
 
 const modelOption = (session: Session) => session.configOptions.find((o) => o.category === "model" || o.id === "model");
+/** How hard the session's model thinks, where the agent lets it be set (OpenCode's variants, Hermes' reasoning effort). */
+const thoughtOption = (options: ConfigOption[]) => options.find((o) => o.category === "thought_level");
+/** Its levels, and (where `current` is the model's own, a session's first) its default. */
+const levelsOf = (option: ConfigOption, current: boolean): Levels => ({ efforts: option.options.map((o) => o.value), ...(current && option.currentValue ? { defaultEffort: option.currentValue } : {}) });
 
 /** The turn's session, resumed (without its history replayed) or loaded; else, or if the agent no longer has it, a new one. */
 async function openSession(acp: RpcProcess, at: { spec: AcpSpec; turn: AgentTurn; capabilities: Capabilities; settings: Record<string, Json> }): Promise<{ id: string; session: Session; fresh: boolean }> {
@@ -91,18 +98,32 @@ async function openSession(acp: RpcProcess, at: { spec: AcpSpec; turn: AgentTurn
   return { id: session.sessionId, session, fresh: true };
 }
 
-/** Picks the turn's model: a config option of the session's, or one of its models. */
-async function pickModel(acp: RpcProcess, at: { spec: AcpSpec; sessionId: string; session: Session; model: string }): Promise<void> {
+/** Picks the turn's model: a config option of the session's, or one of its models. Gives the session's config options, as picking it made them. */
+async function pickModel(acp: RpcProcess, at: { spec: AcpSpec; sessionId: string; session: Session; model: string }): Promise<ConfigOption[]> {
   const option = modelOption(at.session);
   const models = at.session.models;
-  if (!at.model || option?.currentValue === at.model || models?.currentModelId === at.model) return;
+  const before = at.session.configOptions;
+  if (!at.model || option?.currentValue === at.model || models?.currentModelId === at.model) return before;
   if (option?.options.some((o) => o.value === at.model)) {
-    await acp.request({ method: "session/set_config_option", params: { sessionId: at.sessionId, configId: option.id, value: at.model }, schema: z.unknown() });
-  } else if (models?.availableModels.some((m) => m.modelId === at.model)) {
-    await acp.request({ method: "session/set_model", params: { sessionId: at.sessionId, modelId: at.model }, schema: z.unknown() });
-  } else if (option ?? models) {
-    throw new Error(`${at.spec.name} doesn't offer the model ${at.model} to this account now: pick another one.`);
+    const set = await acp.request({ method: "session/set_config_option", params: { sessionId: at.sessionId, configId: option.id, value: at.model }, schema: ConfigSet });
+    return set?.configOptions ?? before;
   }
+  if (models?.availableModels.some((m) => m.modelId === at.model)) {
+    await acp.request({ method: "session/set_model", params: { sessionId: at.sessionId, modelId: at.model }, schema: z.unknown() });
+    return before;
+  }
+  if (option ?? models) throw new Error(`${at.spec.name} doesn't offer the model ${at.model} to this account now: pick another one.`);
+  return before;
+}
+
+/** Tells the session how hard to think, where the agent offers the effort picked; says the model's levels as the session has them. */
+async function pickEffort(acp: RpcProcess, at: { sessionId: string; options: ConfigOption[]; turn: AgentTurn; fresh: boolean }): Promise<void> {
+  const option = thoughtOption(at.options);
+  at.turn.learned?.(option ? levelsOf(option, at.fresh) : { efforts: [] });
+  if (!option) return;
+  const { effort } = at.turn;
+  if (!effort || effort === option.currentValue || !option.options.some((o) => o.value === effort)) return;
+  await acp.request({ method: "session/set_config_option", params: { sessionId: at.sessionId, configId: option.id, value: effort }, schema: z.unknown() });
 }
 
 /** Where it works, the app's MCP server (over HTTP where the agent takes that, else carried over stdio), and its system prompt, where it takes one. */
@@ -202,7 +223,8 @@ class AcpTurn {
     const { id, session, fresh } = await openSession(acp, { spec, turn, capabilities, settings });
     this.sessionId = id;
     if (!turn.ephemeral) turn.emit({ type: "session", id });
-    await pickModel(acp, { spec, sessionId: id, session, model: turn.model });
+    const options = await pickModel(acp, { spec, sessionId: id, session, model: turn.model });
+    await pickEffort(acp, { sessionId: id, options, turn, fresh });
     // Where its system prompt can't take it, the app's goes before the conversation's first message.
     const preface = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
     this.live = true;
@@ -242,10 +264,15 @@ async function probe(spec: AcpSpec, found: Found, env: Record<string, string>): 
   try {
     const session = await within(initialize(acp).then(() => acp.request({ method: "session/new", params: { cwd: dir, mcpServers: [] }, schema: Session })), ASK_MS);
     const option = modelOption(session);
-    const models = option ? option.options.map((o) => ({ id: o.value, label: o.name ?? o.value })) : (session.models?.availableModels ?? []).map((m) => ({ id: m.modelId, label: m.name ?? m.modelId }));
+    const models: AgentModel[] = option ? option.options.map((o) => ({ id: o.value, label: o.name ?? o.value })) : (session.models?.availableModels ?? []).map((m) => ({ id: m.modelId, label: m.name ?? m.modelId }));
     const current = option?.currentValue ?? session.models?.currentModelId;
+    // How hard it thinks is said for the model the session's on only: others' are learned from turns with them. (Switching
+    // to them here would make the last one the agent's own default: OpenCode starts its next session on it.)
+    const thought = thoughtOption(session.configOptions);
+    const levels = thought ? levelsOf(thought, true) : {};
     // One with no models of its own to pick runs its default.
-    return models.length ? models.sort((a, b) => Number(b.id === current) - Number(a.id === current)) : [{ id: "", label: "Default" }];
+    if (!models.length) return [{ id: "", label: "Default", ...levels }];
+    return models.map((m) => (m.id === current ? { ...m, ...levels } : m)).sort((a, b) => Number(b.id === current) - Number(a.id === current));
   } finally {
     await acp.stop();
     fs.rmSync(dir, { recursive: true, force: true });

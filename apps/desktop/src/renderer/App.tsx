@@ -62,6 +62,12 @@ interface ChatProps {
   onChatPane: (pane: HTMLDivElement | null) => void;
 }
 
+/**
+ * Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (a view drawn over the page, which
+ * would hide them); else they go where there's room, a menu's submenu beside it as it's read, to its right.
+ */
+const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElement | null) => (sideShown && panes.side.find((t) => t.key === panes.shown)?.kind === "browser" ? chatPane : null);
+
 function Shell({ state }: { state: AppState }) {
   // Each new project is a private repository on the user's GitHub: until they've signed in, the app is the page to sign in on.
   const account = useQuery(accountQuery).data;
@@ -89,7 +95,7 @@ function Shell({ state }: { state: AppState }) {
             <Page {...page} sideActions={sideActions} kept={kept} chatPane={chatPane} onChatPane={onChatPane} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
-              <PopupBoundary.Provider value={chatPane}>
+              <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
                 <KeptThreads {...page} kept={kept} />
               </PopupBoundary.Provider>
             </OpenAttachment.Provider>
@@ -227,9 +233,9 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, chatPane, onC
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <Group orientation="horizontal" className="main-split">
-        {/* Menus and tooltips opened in the chat's pane stay in it, clear of the browser beside it. */}
+        {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
         <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
-          <PopupBoundary.Provider value={chatPane}>
+          <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
             <Group orientation="vertical" className="chat-split">
               <Panel id="conversation" minSize="160px" className="conversation">
                 <header className="bar main-header">

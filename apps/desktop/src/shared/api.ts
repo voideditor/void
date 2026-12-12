@@ -97,6 +97,8 @@ export interface Api {
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
+  /** Turns a model's fast mode on or off (`ModelOption.fast`). */
+  setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
   /** Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it can. */
   sendSpec: (threadId: string, text: string, files: FileUIPart[]) => Promise<AppState>;

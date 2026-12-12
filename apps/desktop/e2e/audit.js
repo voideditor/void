@@ -684,6 +684,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(!/\borgs?\b/i.test(settingsText), "37. No “org” in Settings", settingsText.match(/.{0,30}\borgs?\b.{0,30}/i)?.[0]);
   await page.keyboard.press("Escape");
 
+  // No native tooltips: no element with a title (an iframe's, for screen readers, is no tooltip), no SVG's own <title>.
+  const titled = await page.evaluate(() => [...document.querySelectorAll("[title]:not(iframe), svg title")].map((el) => el.outerHTML.slice(0, 80)));
+  check(titled.length === 0, "38. No native tooltips: nothing with a title, no SVG with one of its own", titled);
   check(logs.length === 0, "no errors", logs);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import type { AgentThread, AppCommand, BrowserState, CreateThreadInput, NewProjectKind, Project, Suggestion, Thread } from "../shared/types";
+import type { AgentThread, AppCommand, BrowserState, CreateThreadInput, NewProjectKind, Project, Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { NEW_TAB } from "./ChatTabs";
@@ -8,7 +8,7 @@ import { closeFileTab } from "./fileDrafts";
 import { firstLine, type NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
-import { editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { addProject, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell, type View } from "./shell";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
@@ -168,12 +168,7 @@ function projectActions(s: Shell) {
     /** New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list, or a folder added. */
     askNewProject: (what: NewProjectAsk) => {
       if ("name" in what) return s.setNaming(what.name);
-      void api.addProject(what.add).then(({ state: next, projectId, error }) => {
-        if (error) return showError("Couldn’t add that folder", error);
-        queryClient.setQueryData(stateKey, next);
-        queryClient.setQueryData<Suggestion[]>(["suggestions"], (current) => current?.filter((found) => !next.projects.some((p) => p.path === found.path)));
-        if (projectId) s.startNew(projectTarget(projectId));
-      }, report);
+      void addProject(what.add).then((projectId) => projectId && s.startNew(projectTarget(projectId)));
     },
     /** The new project's name, typed in the sidebar's list (null, none). */
     nameProject: (name: string | null) => {

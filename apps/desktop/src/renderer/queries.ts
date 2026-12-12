@@ -3,7 +3,7 @@ import { useEffect, useInsertionEffect, useLayoutEffect, useReducer, useState } 
 import { flushSync } from "react-dom";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, on } from "./api";
-import { report } from "./ui/ErrorPopups";
+import { report, showError } from "./ui/ErrorPopups";
 
 // Data only changes through the app's own calls, which update the cache; git status polls. Kept, not dropped once unseen
 // for a while: shown again, it's there at once, not read again from nothing.
@@ -52,6 +52,8 @@ export function useAiSettings(): AiSettings | undefined {
 const aiSetting =
   <A extends unknown[]>(save: (...args: A) => Promise<AiSettings>, change: (settings: AiSettings, ...args: A) => AiSettings) =>
   (...args: A) => {
+    // A read already on its way has the settings from before this change.
+    void queryClient.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
     queryClient.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
     save(...args).then(
       (next) => queryClient.setQueryData(aiSettingsKey, next),
@@ -61,6 +63,7 @@ const aiSetting =
 
 export const setDefaultModel = aiSetting(api.setModel, (s, model: string) => ({ ...s, model }));
 export const setEffort = aiSetting(api.setEffort, (s, model: string, effort: Effort) => ({ ...s, efforts: { ...s.efforts, [model]: effort } }));
+export const setFast = aiSetting(api.setFast, (s, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } }));
 export const setChatMode = aiSetting(api.setChatMode, (s, mode: ChatMode) => ({ ...s, mode }));
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
 
@@ -130,6 +133,28 @@ export function useSuggestions(): Suggestion[] {
 
 const pending = new Map<number, (state: AppState) => AppState>();
 let asked = 0;
+
+/**
+ * Makes a project of the folder at `path`, or of one the system's folder picker asks for: its ID, or null if none was made
+ * (why, in an error popup; none picked, nothing). Made, it's no longer suggested.
+ */
+export const addProject = (path?: string): Promise<string | null> =>
+  api.addProject(path).then(
+    ({ state, projectId, error }) => {
+      if (error) {
+        showError("Couldn’t add that folder", error);
+        return null;
+      }
+      queryClient.setQueryData(stateKey, state);
+      const projects = new Set(state.projects.map((p) => p.path));
+      queryClient.setQueryData<Suggestion[]>(["suggestions"], (current) => current?.filter((s) => !projects.has(s.path)));
+      return projectId;
+    },
+    (err: unknown) => {
+      showError("Couldn’t add that folder", err);
+      return null;
+    },
+  );
 
 /**
  * Shows `optimistic` at once, then the state the main process answers with, the optimistic changes still on their way laid

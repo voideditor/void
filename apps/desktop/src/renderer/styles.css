@@ -626,6 +626,21 @@ svg {
   margin-bottom: auto;
 }
 
+/*
+ * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
+ * the padding above and below them (4 under the filters, 16 over the box), so its line is in the board's very middle.
+ */
+.kanban-tasks:has(> .empty-state) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.kanban-tasks > .empty-state {
+  margin: -4px 0 -16px;
+}
+
 /* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in. */
 .kanban-tasks,
 .drag-stack {

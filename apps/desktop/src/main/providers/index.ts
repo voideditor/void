@@ -1,12 +1,13 @@
 import path from "node:path";
-import type { LanguageModel } from "ai";
+import type { LanguageModel, LanguageModelMiddleware } from "ai";
 import type { ConnectMethod, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
 import { AGENTS, type Agent, type CliAgents, type Found } from "../cli-agents";
+import type { Levels } from "../cli-agents/types";
 import type { Secrets } from "../secrets";
 import { readJson, writeJson } from "../store";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
-import { custom, EFFORT_OPTIONS, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, type Connected, type Entry, type ProviderModel } from "./connections";
+import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, type Connected, type Entry, type ProviderModel } from "./connections";
 import { localRuntimes } from "./local";
 
 export type { ProviderModel } from "./connections";
@@ -34,8 +35,8 @@ function customId(baseURL: string, name: string): string {
 /** What Settings saved for a provider: how it signs in and what was typed that isn't secret; or that it's not to be used. */
 type Saved = { method: ConnectMethod; settings: Env } | { hidden: true };
 
-/** An agent's model, and the agent's own ID for it ("" for its default). */
-export type AgentModelOf = { agent: Agent; found: Found; model: string };
+/** An agent's model: the agent's own ID for it ("" for its default), and its word for the model's fast mode, where it has one. */
+export type AgentModelOf = { agent: Agent; found: Found; model: string; fastMode: string | null };
 
 /**
  * Model providers, as OpenCode has them: models.dev's catalog of providers and models, signed in with an API key (or, for
@@ -139,7 +140,12 @@ export class Providers {
   /** The agent a model is one of, if it's an agent's: what runs its replies, in place of a language model. */
   async agentFor(option: ModelOption): Promise<AgentModelOf | null> {
     const found = await this.find(option);
-    return found && "agent" in found.provider ? { agent: found.provider.agent, found: found.provider.found, model: found.entry.modelId } : null;
+    return found && "agent" in found.provider ? { agent: found.provider.agent, found: found.provider.found, model: found.entry.modelId, fastMode: found.entry.agentFast ?? null } : null;
+  }
+
+  /** An agent's model's efforts, as a turn with it found them. */
+  learned(via: AgentModelOf, levels: Levels): Promise<void> {
+    return this.options.agents.learned(via.agent.id, via.model, levels);
   }
 
   /** The most tokens a request to the model can be, as the catalog has it; null, unknown. */
@@ -147,20 +153,22 @@ export class Providers {
     return (await this.find(option))?.entry.window ?? null;
   }
 
-  /** The model, signed in, sending the effort picked for it with each call (its subagents' too); with none picked, its provider's default applies. `mock` (for checks) makes it instead. */
-  async languageModel(option: ModelOption, effort: Effort | null, mock?: (option: ModelOption) => Promise<ProviderModel>): Promise<LanguageModel> {
+  /**
+   * The model, signed in, sending with each call (its subagents' too) the effort picked for it (with none, its provider's
+   * default applies) and, `fast`, its fast mode. `mock` (for checks) makes it instead.
+   */
+  async languageModel(option: ModelOption, effort: Effort | null, fast: boolean, mock?: (option: ModelOption) => Promise<ProviderModel>): Promise<LanguageModel> {
     const found = await this.find(option);
     if (!found) throw new Error("Its provider isn't connected. Connect it in Settings.");
     const { provider, entry } = found;
     if ("agent" in provider) throw new Error(`${provider.agent.name} runs as its own program, not as a model.`);
     const model = mock ? await mock(option) : await make(provider, entry);
-    const sent = effort && option.efforts.includes(effort) ? own(EFFORT_OPTIONS, entry.npm)?.(effort, option.provider) : undefined;
-    // Bedrock asks for no more than its own default unless told, too few tokens to write a big file in one tool call (the
-    // call comes out cut off). Capped like Claude Code's, as Bedrock holds that many from the account's quota while it replies.
-    const maxOutputTokens = entry.npm === "@ai-sdk/amazon-bedrock" && entry.output ? Math.min(entry.output, 32_000) : undefined;
-    if (!sent && !maxOutputTokens) return model;
+    const { settings, reasoning } = callSettings(entry, effort, fast);
+    if (Object.keys(settings).length === 0 && !reasoning) return model;
     const { defaultSettingsMiddleware, wrapLanguageModel } = await import("ai");
-    return wrapLanguageModel({ model, middleware: defaultSettingsMiddleware({ settings: { ...(sent && { providerOptions: sent }), ...(maxOutputTokens && { maxOutputTokens }) } }) });
+    // defaultSettingsMiddleware doesn't take `reasoning`: a call's own wins over it here too.
+    const withReasoning: LanguageModelMiddleware[] = reasoning ? [{ transformParams: async ({ params }) => ({ ...params, reasoning: params.reasoning ?? reasoning }) }] : [];
+    return wrapLanguageModel({ model, middleware: [defaultSettingsMiddleware({ settings }), ...withReasoning] });
   }
 
   /** Saved in Settings, running here, found in the environment, or a coding agent here; not those disconnected. */

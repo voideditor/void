@@ -7,11 +7,13 @@ import { useStableCallbacks } from "./queries";
 
 /**
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
- * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check).
+ * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `heading`: the name of
+ * the group under it (`.menu-label`, docs/design.md).
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
+  | { heading: string }
   | "separator";
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
@@ -26,6 +28,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const bounds = usePopupBounds();
   const item = (entry: MenuEntry, i: number): ReactNode => {
     if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
+    if ("heading" in entry) {
+      return (
+        <kit.Label key={`heading:${entry.heading}`} className="menu-label">
+          {entry.heading}
+        </kit.Label>
+      );
+    }
     if ("submenu" in entry) {
       return (
         <kit.Sub key={entry.label}>

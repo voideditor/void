@@ -615,8 +615,10 @@ export interface ModelOption {
   label: string;
   /** The efforts it takes, least first; none, for a model whose effort can't be set. */
   efforts: Effort[];
-  /** The effort it uses unless another's picked: its provider's default for it. */
+  /** The effort it uses unless another's picked: its provider's default for it; none where that isn't known (an agent's own). */
   defaultEffort?: Effort;
+  /** It has a fast mode: its replies come faster, for more of the user's plan or money. Off unless turned on. */
+  fast?: true;
 }
 
 /** What the page may know about the AI settings: never the keys themselves. */
@@ -631,6 +633,8 @@ export interface AiSettings {
   autoApprove: boolean;
   /** The effort picked for each model, by its ID; one not picked uses its default. */
   efforts: Partial<Record<string, Effort>>;
+  /** The models whose fast mode is on, by their IDs. */
+  fast: Partial<Record<string, boolean>>;
   /** How chats work. */
   mode: ChatMode;
 }

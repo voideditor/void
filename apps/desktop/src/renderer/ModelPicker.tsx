@@ -1,25 +1,57 @@
+import clsx from "clsx";
 import { Command } from "cmdk";
-import { ChevronDown, ChevronRight, Plug } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import type { Effort, ModelOption, ProviderStatus } from "../shared/types";
+import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
+import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { usePopupBounds } from "./popups";
-import { setEffort, useAiSettings } from "./queries";
+import { ProviderIcon } from "./ProviderIcon";
+import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
+import { Tip } from "./Tip";
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
+
+/** What the pill says after the model's name: its effort (picked, else its default), where it has levels. */
+function effortOf(model: ModelOption, settings: AiSettings): string {
+  const effort = model.efforts.length > 1 ? (settings.efforts[model.id] ?? model.defaultEffort) : undefined;
+  return effort ? ` ${EFFORT_NAMES[effort]}` : "";
+}
+
+/** Picked, a model, its effort or its fast mode: the menu stays open, closed only by clicking off it (or Escape). */
+const stayOpen = (event: Event) => event.preventDefault();
 
 /** With more models than this, they're searched for, not just listed. */
 const LISTED = 10;
 
+/** Effort's levels' menu, as wide as `.effort-menu` is: room for it is kept at the model menu's right. */
+const LEVELS_WIDTH = 112;
+
+/** Effort's levels' rows (`--control-sm`), and how far a menu's first row is from its edge (its padding and border). */
+const LEVEL_ROW = 24;
+const MENU_INSET = 5;
+
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
+interface ModelPickerProps {
+  /** A chat's own model; the default model when unset. */
+  value?: string | undefined;
+  onChange: (model: string) => void;
+  onOpenSettings: () => void;
+}
+
 /**
- * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
- * and beside it in its menu how hard that model thinks, if it can be told. With no provider yet, a way to Settings instead.
+ * The model replies come from, in a composer, by provider (searched, with many), its providers' icons in a column at
+ * the menu's left (All providers first), one clicked its models alone, the picked model's provider's as it opens (typed
+ * in its search, every one's); a name cut short, said whole in a tooltip; under them, what that model can be told,
+ * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a
+ * way to Settings instead.
  */
-export function ModelPicker({ value, onChange, onOpenSettings }: { value?: string | undefined; onChange: (model: string) => void; onOpenSettings: () => void }) {
+export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<string | null>(null);
+  const [shift, setShift] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const bounds = usePopupBounds();
   const many = (settings?.models.length ?? 0) > LISTED;
@@ -40,72 +72,130 @@ export function ModelPicker({ value, onChange, onOpenSettings }: { value?: strin
       </button>
     );
   }
-  const effort = settings.efforts[model.id] ?? model.defaultEffort;
+  const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
+  const shown = filter ? groups.filter((g) => g.provider.id === filter) : groups;
+  // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the picked model's provider's
+  // models, and as far left of its pill as Effort's levels need, to open at its right before the window (or the chat's pane)
+  // ends.
+  const onOpenChange = (next: boolean) => {
+    if (next) {
+      setFilter(groups.some((g) => g.provider.id === model.provider) ? model.provider : null);
+      const pill = trigger.current?.getBoundingClientRect();
+      const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
+      setShift(levels && pill ? Math.max(0, Math.ceil(pill.right + 2 + LEVELS_WIDTH + bounds.collisionPadding - end)) : 0);
+      void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
+    }
+    setOpen(next);
+  };
   return (
-    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+    <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="pill" aria-label="Model">
+        <button ref={trigger} type="button" className="pill" aria-label="Model">
           <span className="pill-label">
             {model.label}
-            {effort && effort !== model.defaultEffort && ` · ${EFFORT_NAMES[effort]}`}
+            {effortOf(model, settings)}
           </span>
+          {model.fast && settings.fast[model.id] && <Zap size={12} fill="currentColor" className="pill-fast" />}
           <ChevronDown size={12} className="pill-chevron" />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu model-menu" align="end" sideOffset={6} {...bounds}>
-          {many ? (
-            <SearchedModels
-              groups={groups}
-              picked={model.id}
-              search={search}
-              onPick={(id) => {
-                onChange(id);
-                setOpen(false);
-              }}
-            />
-          ) : (
-            <ListedModels groups={groups} picked={model.id} onPick={onChange} />
-          )}
-          {effort && model.efforts.length > 0 && <EffortMenu model={model} effort={effort} />}
+        <DropdownMenu.Content className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
+          {groups.length > 1 && <ProviderRail groups={groups} filter={filter} onFilter={setFilter} />}
+          <div className="model-menu-main">
+            <div className="model-menu-models">
+              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} onSearch={() => setFilter(null)} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+            </div>
+            <DropdownMenu.Separator className="menu-separator" />
+            <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
+            <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
+          </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
 }
 
-/** Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first letter). */
-function SearchedModels({ groups, picked, search, onPick }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void }) {
+/** The providers' icons, a column at the menu's left: one clicked, its models alone, its icon's button on; clicked again, every one's. */
+function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
+  return (
+    <div className="model-menu-rail" role="group" aria-label="Providers">
+      <Tip label="All providers" side="left">
+        <button type="button" className={clsx("icon-button small", filter === null && "on")} aria-label="All providers" aria-pressed={filter === null} onClick={() => onFilter(null)}>
+          <LayoutGrid size={14} />
+        </button>
+      </Tip>
+      {groups.map(({ provider }) => (
+        <Tip key={provider.id} label={provider.name} side="left">
+          <button
+            type="button"
+            className={clsx("icon-button small", filter === provider.id && "on")}
+            aria-label={provider.name}
+            aria-pressed={filter === provider.id}
+            onClick={() => onFilter(filter === provider.id ? null : provider.id)}
+          >
+            <ProviderIcon provider={provider} />
+          </button>
+        </Tip>
+      ))}
+    </div>
+  );
+}
+
+/** A model's name in its row; cut short (an ellipsis), pointed at, said whole in a tooltip. On the name, not the row: cmdk's rows keep their own pointer moves. */
+function ModelName({ label }: { label: string }) {
+  return (
+    <Tip label={label} side="right" cut>
+      <span className="label">{label}</span>
+    </Tip>
+  );
+}
+
+/**
+ * Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first
+ * letter). Typed into, it searches every provider's (`onSearch`, as its first letter goes in); a provider clicked then, that
+ * one's, as more is typed. A provider's name, its group's heading, is only read out (`.model-menu`'s CSS hides it); a
+ * separator between one provider's and the next's.
+ */
+function SearchedModels({ groups, picked, search, onPick, onSearch }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void; onSearch: () => void }) {
+  const [query, setQuery] = useState("");
+  const type = (next: string) => {
+    if (next && !query) onSearch();
+    setQuery(next);
+  };
   return (
     <Command className="command" label="Models" onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
-      <Command.Input ref={search} className="command-input" placeholder="Search models" />
+      <Command.Input ref={search} className="command-input" placeholder="Search models" value={query} onValueChange={type} />
       <Command.List className="command-list">
         <Command.Empty className="command-empty">No models found</Command.Empty>
-        {groups.map(({ provider, models }) => (
-          <Command.Group key={provider.id} heading={provider.name}>
-            {models.map((m) => (
-              <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" data-checked={m.id === picked || undefined} onSelect={() => onPick(m.id)}>
-                <span className="label">{m.label}</span>
-              </Command.Item>
-            ))}
-          </Command.Group>
+        {groups.map(({ provider, models }, i) => (
+          <Fragment key={provider.id}>
+            {i > 0 && <Command.Separator className="menu-separator" />}
+            <Command.Group heading={provider.name}>
+              {models.map((m) => (
+                <Command.Item key={m.id} value={m.id} keywords={[m.label, provider.name]} className="menu-item" data-checked={m.id === picked || undefined} onSelect={() => onPick(m.id)}>
+                  <ModelName label={m.label} />
+                </Command.Item>
+              ))}
+            </Command.Group>
+          </Fragment>
         ))}
       </Command.List>
     </Command>
   );
 }
 
+/** Few models, listed: a separator between one provider's and the next's, its name only read out (the group's label). */
 function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: string; onPick: (id: string) => void }) {
   return (
     <DropdownMenu.RadioGroup value={picked} onValueChange={onPick}>
       {groups.map(({ provider, models }, i) => (
-        <DropdownMenu.Group key={provider.id}>
+        <DropdownMenu.Group key={provider.id} aria-label={provider.name}>
           {i > 0 && <DropdownMenu.Separator className="menu-separator" />}
-          <DropdownMenu.Label className="menu-label">{provider.name}</DropdownMenu.Label>
           {models.map((m) => (
-            <DropdownMenu.RadioItem key={m.id} value={m.id} className="menu-item">
-              <span className="label">{m.label}</span>
+            <DropdownMenu.RadioItem key={m.id} value={m.id} className="menu-item" onSelect={stayOpen}>
+              <ModelName label={m.label} />
             </DropdownMenu.RadioItem>
           ))}
         </DropdownMenu.Group>
@@ -114,37 +204,45 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
   );
 }
 
-function EffortMenu({ model, effort }: { model: ModelOption; effort: Effort }) {
+/**
+ * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
+ * level with Effort), the one picked by its background (no check, as every menu); disabled where it has none. With none
+ * picked and no default known (an agent's own), it says Default, and none's picked.
+ */
+function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: Effort | undefined; disabled: boolean }) {
   const bounds = usePopupBounds();
+  const pick = (next: string) => {
+    const level = model.efforts.find((e) => e === next);
+    if (level) setEffort(model.id, level);
+  };
   return (
-    <>
-      <DropdownMenu.Separator className="menu-separator" />
-      <DropdownMenu.Sub>
-        <DropdownMenu.SubTrigger className="menu-item">
-          <span className="label">Effort</span>
-          <span className="menu-value">{EFFORT_NAMES[effort]}</span>
-          <ChevronRight size={12} className="menu-sub-chevron" />
-        </DropdownMenu.SubTrigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.SubContent className="menu effort-menu" sideOffset={2} alignOffset={-5} {...bounds}>
-            <DropdownMenu.Label className="menu-note">Higher effort means more thorough replies, but takes longer and uses more tokens.</DropdownMenu.Label>
-            <DropdownMenu.RadioGroup
-              value={effort}
-              onValueChange={(next) => {
-                const level = model.efforts.find((e) => e === next);
-                if (level) setEffort(model.id, level);
-              }}
-            >
-              {model.efforts.map((level) => (
-                <DropdownMenu.RadioItem key={level} value={level} className="menu-item">
-                  <span className="label">{EFFORT_NAMES[level]}</span>
-                  {level === model.defaultEffort && <span className="menu-badge">Recommended</span>}
-                </DropdownMenu.RadioItem>
-              ))}
-            </DropdownMenu.RadioGroup>
-          </DropdownMenu.SubContent>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Sub>
-    </>
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger className="menu-item" disabled={disabled}>
+        <span className="label">Effort</span>
+        {!disabled && <span className="menu-value">{effort ? EFFORT_NAMES[effort] : "Default"}</span>}
+        <ChevronRight size={12} className="menu-sub-chevron" />
+      </DropdownMenu.SubTrigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={2} alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)} {...bounds}>
+          <DropdownMenu.RadioGroup value={effort ?? ""} onValueChange={pick}>
+            {model.efforts.map((level) => (
+              <DropdownMenu.RadioItem key={level} value={level} className="menu-item" onSelect={stayOpen}>
+                <span className="label">{EFFORT_NAMES[level]}</span>
+              </DropdownMenu.RadioItem>
+            ))}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.SubContent>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Sub>
+  );
+}
+
+/** The model's fast mode, on or off: a lightning bolt where a check would be, filled while it's on; the menu stays open. Disabled where it has none. */
+function FastToggle({ model, on, disabled }: { model: ModelOption; on: boolean; disabled: boolean }) {
+  return (
+    <DropdownMenu.CheckboxItem className="menu-item" checked={on} disabled={disabled} onCheckedChange={(next) => setFast(model.id, next)} onSelect={stayOpen}>
+      <span className="label">Fast</span>
+      <Zap size={12} className="menu-check" fill={on ? "currentColor" : "none"} aria-hidden />
+    </DropdownMenu.CheckboxItem>
   );
 }

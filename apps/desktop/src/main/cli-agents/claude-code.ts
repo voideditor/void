@@ -25,14 +25,26 @@ const STDERR_KEPT = 50;
 const STDERR_SHOWN = 3;
 const Status = z.object({ loggedIn: z.boolean(), authMethod: z.string().optional(), subscriptionType: z.string().optional() });
 const Listed = z.array(
-  z.object({ value: z.string(), displayName: z.string(), resolvedModel: z.string().optional(), supportsEffort: z.boolean().optional(), supportedEffortLevels: z.array(z.string()).optional() }),
+  z.object({
+    value: z.string(),
+    displayName: z.string(),
+    resolvedModel: z.string().optional(),
+    supportsEffort: z.boolean().optional(),
+    supportedEffortLevels: z.array(z.string()).optional(),
+    supportsFastMode: z.boolean().optional().catch(undefined),
+  }),
 );
+const Initialized = z.object({ fast_mode_disabled_reason: z.string().optional() });
+/** Why fast mode can't be had on this sign-in at all (its plan, its provider, its organization), as Claude Code says it: then no model has it. */
+const NO_FAST = new Set(["free", "preference", "extra_usage_disabled", "not_first_party", "disabled_by_env", "model_not_allowed"]);
+/** A model's `fast`: Claude Code's fast mode, turned on with its `fastMode` setting. */
+const FAST = "fast";
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
 const isEffort = (effort: string | null): effort is Effort => EFFORTS.some((e) => e === effort);
 
 /** Every model it offers, in its own picker's order, the default named for the model it is now: "Default (Opus 5.5)". */
-function labels(listed: z.infer<typeof Listed>): AgentModel[] {
+function labels(listed: z.infer<typeof Listed>, fast: boolean): AgentModel[] {
   return listed.map((m) => {
     const efforts = m.supportsEffort ? (m.supportedEffortLevels ?? []).filter(isEffort) : [];
     const same = listed.find((o) => o.value !== m.value && o.resolvedModel === m.resolvedModel)?.displayName;
@@ -40,6 +52,7 @@ function labels(listed: z.infer<typeof Listed>): AgentModel[] {
       id: m.value,
       label: m.value === "default" ? `Default (${same ?? "recommended"})` : m.displayName || m.value,
       ...(efforts.length > 0 && { efforts, defaultEffort: efforts.includes("high") ? "high" : efforts[0] }),
+      ...(fast && m.supportsFastMode && { fast: FAST }),
     };
   });
 }
@@ -92,6 +105,8 @@ function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: Abor
     env: agentEnv(turn.env, DROP),
     ...(turn.model === "default" || !turn.model ? {} : { model: turn.model }),
     ...(isEffort(turn.effort) && { effort: turn.effort }),
+    // Opted in to as the Agent SDK has it be: its flag settings' fastMode (none of the user's own settings are read).
+    ...(turn.fast === FAST && { settings: { fastMode: true } }),
     ...(turn.session ? { resume: turn.session } : {}),
     // The app's system prompt and tools in place of Claude Code's; none of the user's Claude Code settings (their hooks,
     // permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).
@@ -206,10 +221,13 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
     await new Promise((resolve) => stop.signal.addEventListener("abort", resolve));
     yield* [];
   }
-  const q = query({ prompt: idle(), options: { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: agentEnv(env, DROP), settingSources: [], persistSession: false } });
+  // Opted in to fast mode, it says whether this sign-in can have it.
+  const options: Options = { pathToClaudeCodeExecutable: found.path, cwd: os.tmpdir(), env: agentEnv(env, DROP), settingSources: [], persistSession: false, settings: { fastMode: true } };
+  const q = query({ prompt: idle(), options });
   try {
-    const listed = await within(q.supportedModels(), ASK_MS);
-    return listed.length ? labels(Listed.parse(listed)) : FALLBACK;
+    const [listed, initialized] = await within(Promise.all([q.supportedModels(), q.initializationResult()]), ASK_MS);
+    const fast = !NO_FAST.has(Initialized.safeParse(initialized).data?.fast_mode_disabled_reason ?? "");
+    return listed.length ? labels(Listed.parse(listed), fast) : FALLBACK;
   } catch {
     return FALLBACK;
   } finally {

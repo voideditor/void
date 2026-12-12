@@ -4,10 +4,11 @@ import cursor from "@lobehub/icons-static-svg/icons/cursor.svg?raw";
 import copilot from "@lobehub/icons-static-svg/icons/githubcopilot.svg?raw";
 import opencode from "@lobehub/icons-static-svg/icons/opencode.svg?raw";
 import type { AgentKind } from "../shared/types";
+import { untitled } from "./ProviderIcon";
 
-const ICONS: Record<AgentKind, string> = { claude, codex, opencode, cursor, copilot };
+const ICONS: Record<AgentKind, string> = { claude: untitled(claude), codex: untitled(codex), opencode: untitled(opencode), cursor: untitled(cursor), copilot: untitled(copilot) };
 
-/** The agent's logo: Claude's in its orange, the others in the text's color. Named by its SVG's title. */
+/** The agent's logo: Claude's in its orange, the others in the text's color. No title of its own (no native tooltip); its agent's in `data-agent`. */
 export function AgentIcon({ agent }: { agent: AgentKind }) {
-  return <span className="agent-icon" dangerouslySetInnerHTML={{ __html: ICONS[agent] }} />;
+  return <span className="agent-icon" data-agent={agent} dangerouslySetInnerHTML={{ __html: ICONS[agent] }} />;
 }

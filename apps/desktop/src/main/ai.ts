@@ -10,7 +10,7 @@ import { apiChunks, fileAsText, historyOf, nativeTools, NO_NATIVE, type Produced
 import { modelOf, providerOf, track } from "./analytics";
 import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
-import { messageOf } from "./cli-agents/types";
+import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
 import { EnvVars } from "./envVars";
 import { isRepository } from "./git";
@@ -120,7 +120,8 @@ async function settle(threadId: string, reply: Going): Promise<void> {
   if (after.some((m) => m.role === "user" && forAgent(userCall(m.text)))) replyTo(threadId);
 }
 
-type SavedSettings = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; mode?: ChatMode };
+/** `fast`: the models whose fast mode is on. */
+type SavedSettings = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean>; mode?: ChatMode };
 const saved = async (): Promise<SavedSettings> => (await readJson<SavedSettings>(app().settingsFile)) ?? {};
 const save = (change: (current: SavedSettings) => SavedSettings) =>
   serialized(async () => {
@@ -132,18 +133,21 @@ const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy"
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
 
 async function settings(): Promise<AiSettings> {
-  const [{ providers, models }, { model, efforts = {}, mode }] = await Promise.all([app().providers.list(), saved()]);
+  const [{ providers, models }, { model, efforts = {}, fast = {}, mode }] = await Promise.all([app().providers.list(), saved()]);
   const taken = Object.entries(efforts).filter(([id, effort]) => models.find((m) => m.id === id)?.efforts.includes(effort));
-  return { providers, models, model: (models.find((m) => m.id === model) ?? models.at(0))?.id ?? null, autoApprove, efforts: Object.fromEntries(taken), mode: modeOf(mode) };
+  const fastOn = Object.entries(fast).filter(([id, on]) => on === true && models.find((m) => m.id === id)?.fast);
+  const picked = (models.find((m) => m.id === model) ?? models.at(0))?.id ?? null;
+  return { providers, models, model: picked, autoApprove, efforts: Object.fromEntries(taken), fast: Object.fromEntries(fastOn), mode: modeOf(mode) };
 }
 
-/** The chat's own model, unless its provider's gone since, else the default. */
+/** The chat's own model, unless its provider's gone since, else the default; how hard it thinks, and whether it's fast. */
 async function modelFor(thread: Thread) {
-  const { model, models, efforts, mode } = await settings();
-  return { option: models.find((m) => m.id === thread.model) ?? models.find((m) => m.id === model), efforts, mode };
+  const { model, models, efforts, fast, mode } = await settings();
+  const option = models.find((m) => m.id === thread.model) ?? models.find((m) => m.id === model);
+  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode };
 }
 
-const languageModel = (option: ModelOption, effort: Effort | null) => app().providers.languageModel(option, effort, mockAi ? mockModel : undefined);
+const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
 
 /** The default model's short answer, told by `system`, within `ms`: a coding agent's in a turn of its own with no tools, not kept. */
 async function quickAsk(system: string, prompt: string, ms: number): Promise<string | null> {
@@ -152,9 +156,10 @@ async function quickAsk(system: string, prompt: string, ms: number): Promise<str
   if (!option) return null;
   const signal = AbortSignal.timeout(ms);
   const via = await app().providers.agentFor(option);
+  // Its usual speed: fast mode's for the user's chats.
   if (via) return (await agentAnswer(via, { system, prompt, signal })).trim() || null;
   const { streamText } = await import("ai");
-  return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null), system, prompt, abortSignal: signal }).text).trim() || null;
+  return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal }).text).trim() || null;
 }
 
 /** A short name for a task by what it asks: the default model's; null with none, or no answer in time. */
@@ -207,6 +212,10 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     setEffort: async (model, effort) => {
       if (!(await settings()).models.find((m) => m.id === model)?.efforts.includes(effort)) throw new Error("Unknown effort.");
       return andSettings(save((current) => ({ efforts: { ...current.efforts, [model]: effort } })));
+    },
+    setFast: async (model, on) => {
+      if (!(await settings()).models.find((m) => m.id === model)?.fast) throw new Error("This model has no fast mode.");
+      return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on === true } })));
     },
     setChatMode: (mode) => andSettings(save(() => ({ mode }))),
     setAutoApprove: async (on) => {
@@ -272,17 +281,16 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
-  const { option, efforts, mode } = await modelFor(thread);
+  const { option, effort, fast, mode } = await modelFor(thread);
   if (!option) throw new Error("Connect a provider in Settings to get replies.");
   const via = await providers.agentFor(option);
-  const effort = efforts[option.id] ?? null;
   const window = appWindow();
   const { id, projectId } = thread;
   const { signal } = entry.controller;
   const notify = (what: string) => notifyWaiting(window, id, thread.title, what);
   const ctx: ToolContext = {
     threadId: id,
-    model: via ? agentOnly(option) : await providerModel(option, effort),
+    model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
     approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
@@ -300,15 +308,17 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     },
     env: projectId ? { names: () => envVars.names(projectId), values: () => envVars.values(projectId), set: (name, value) => envVars.set(projectId, name, value) } : null,
   };
-  const produce = via
-    ? () => agentChunks({ thread, ctx, store, via: { ...via, effort: effort ?? option.defaultEffort ?? null }, keep: (session) => update(id, (t) => void (t.agentSession = { agent: via.agent.id, id: session })) })
+  // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
+  const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };
+  const produce = chat
+    ? () => agentChunks({ thread, ctx, store, via: chat, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
     : async () => apiChunks({ thread, option, window: await providers.windowOf(option), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
 
 /** A model the AI SDK's loop calls itself: not a gateway model's name. */
-async function providerModel(option: ModelOption, effort: Effort | null): Promise<ProviderModel> {
-  const model = await languageModel(option, effort);
+async function providerModel(option: ModelOption, effort: Effort | null, fast: boolean): Promise<ProviderModel> {
+  const model = await languageModel(option, effort, fast);
   if (typeof model === "string") throw new Error(`${option.label} can't be called here.`);
   return model;
 }
@@ -346,12 +356,12 @@ async function compactChat(id: string): Promise<Message> {
   if (replies.has(id)) throw new Error("Wait for the reply to end, then compact.");
   const thread = await app().store.thread(id);
   if (!thread) throw new Error("Chat not found.");
-  const { option, efforts, mode } = await modelFor(thread);
+  const { option, effort, fast, mode } = await modelFor(thread);
   if (!option) throw new Error("Connect a provider in Settings to compact.");
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
   const system = systemPrompt(await promptContext(thread, thread.mode ?? mode, option.id));
-  const data = await compactNow({ model: await languageModel(option, efforts[option.id] ?? null), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
+  const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
   if (!(await update(id, (t) => void t.messages.push(message)))) throw new Error("Chat not found.");
   app().onChange();

@@ -208,9 +208,10 @@ function useShellState(state: AppState) {
   const [sides, setSides] = useState<Readonly<Record<string, Side>>>({});
   /** The places a box was on (by draftKey), till its chat's sent or it's moved: ⌃Tab goes on from a place's chats to its box. */
   const [boxPlaces, setBoxPlaces] = useState<ReadonlySet<string>>(() => new Set());
-  // Until the user picks something, a new task on the first project's board, else No project's.
-  const firstProject = state.projects.at(0)?.id ?? null;
-  const view = useMemo(() => chosenView ?? boxAt(projectTarget(firstProject)), [chosenView, firstProject]);
+  // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
+  // (its box's picker the way to one).
+  const firstProject = state.projects.at(0)?.id;
+  const view = useMemo((): View => chosenView ?? (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" }), [chosenView, firstProject]);
   // What's shown, for what's made: it shows what it made only if what was shown as it was made still is.
   const viewNow = useRef(view);
   useLayoutEffect(() => {
@@ -281,9 +282,15 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
   };
   return {
     markBox, startNew, openThread, showBoard, goBack,
-    /** The board of the project shown (none shown, the first's), its box's input focused. */
+    /**
+     * The board of the chat shown, its box's input focused: its project's, or No project's while it's in the sidebar (a chat
+     * in none, not archived); else the first project's; with no projects yet, every project's, as at the start.
+     */
     newTask: () => {
-      showBoard(projectTarget(s.at ? s.at.projectId : (s.state.projects.at(0)?.id ?? null)));
+      const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
+      if (s.at?.projectId === null && s.state.threads.some((t) => t.projectId === null && !t.archivedAt)) showBoard(projectTarget(null));
+      else if (projectId) showBoard(projectTarget(projectId));
+      else s.setView({ kind: "all" });
       requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
     },
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */

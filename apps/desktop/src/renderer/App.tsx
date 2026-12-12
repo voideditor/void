@@ -77,7 +77,7 @@ function Shell({ state }: { state: AppState }) {
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view, board } = shell;
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
-  const incognito = useIncognito(shell.justMeFor?.id);
+  const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
   // Signed out of GitHub (Settings' Disconnect): the page to sign in on, Settings shut, so signing in again is the app.
   if (account?.signedIn === false && shell.settingsOpen) shell.setSettingsOpen(false);

@@ -124,14 +124,10 @@ function boxOf(state: AppState, view: View): Box | null {
   return view.kind === "all" ? { target: view.pick ?? lastProject(state), send: null, files: [] } : null;
 }
 
-/**
- * The project a board's Just me is for: its own, or on All projects the one its box makes the next task in; only a project on
- * GitHub's (where a task's shared at all).
- */
-function justMeOf(state: AppState, board: Scope | null, box: Box | null): Project | null {
-  const allBox = board?.kind === "all" ? box?.target.projectId : undefined;
-  const project = board?.kind === "project" ? board.project : state.projects.find((p) => p.id === allBox);
-  return project?.repo ? project : null;
+/** Whose Just me a board has: every board its own (a project's, No project's, All projects'), for the next task sent from it. */
+function justMeOf(board: Scope | null): string | null {
+  if (!board) return null;
+  return board.kind === "project" ? board.project.id : board.kind;
 }
 
 /**
@@ -157,7 +153,7 @@ function locate(state: AppState, view: View) {
   const board = boardOf(view, project);
   const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(state, board, box), back: backOf(view, project, at),
+    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project, at),
     agentChats: taskRoot && project?.git && task ? agentsOf(state.threads, task, taskRoot) : null,
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder.

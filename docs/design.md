@@ -228,15 +228,14 @@ as from its top and bottom), then the page's tabs and +, each 2 apart.
 ### Just me — `.task-share`
 
 Every task in a project on GitHub (its folder's origin there: the only ones sync sends) is shared with the team, unless
-it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared): that
-project's board's ⋯ has Just me (picked out while it's on), for the next task sent
-from its board: sending it turns Just me off again. All projects' ⋯ has it too, for the project its box makes the next
-task in (the one picked in it; none with No project, or one not on GitHub, picked). While its board shows in Just me, the whole window is violet
+it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared):
+every board's ⋯ has Just me (a project's, No project's, All projects'; picked out while it's on), its own, for the next
+task sent from it: sending it turns Just me off again. While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does. Each task's
 row says who sees it, quietly, after its title (`.task-share`, 14 wide, `--faint`): the team (`Users`, "Shared with
 team"), or just them (`User`, "Only you"). A task that's never shared, in a project not on GitHub or in no project, says
-nothing, its board has no Just me (nothing there to keep from the team), and its board's filters count it as only yours.
+nothing, and its board's filters count it as only yours.
 
 ### Tabs — `.tab`, `.tab-bar`
 
@@ -475,8 +474,8 @@ tall with its icon (14) and words in `--muted`.
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
   Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
   capitals, where the projects' names start; the whole row a button but its +: clicked, every project's tasks on one
-  board, "All projects", each row with its project's name (a `.tag` at its title's column's right end, every row's lined
-  up there), and the task box as every board has it, with a project picker
+  board, "All projects", those in no project too, each row with its project's name ("No project" for those; a `.tag` at
+  its title's column's right end, every row's lined up there), and the task box as every board has it, with a project picker
   right of its worktree's (a pill, as that is, `Folder` and its name, or `X` and No project; its list the projects, each
   with `Folder`, then No project, then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there
   done as from the +; then, under Suggested, the repositories suggested, `Folder` their icons, one picked a project at
@@ -500,7 +499,7 @@ tall with its icon (14) and words in `--muted`.
   bar moves the window. Under it, its header, every board's, with tasks or none: at the top right of its column (as far
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
   and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
-  picked out while it's on, where its box makes a task in a GitHub project: on All projects, the one picked in it). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
+  picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
   (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,

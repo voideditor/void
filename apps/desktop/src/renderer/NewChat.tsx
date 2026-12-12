@@ -171,12 +171,12 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
  * (generated if left blank), the description, a priority, who's making it and what it makes. While Just me's on (only the
  * board's ⋯ turns it on), it says so, its × turning it off.
  */
-export function NewChat({ shell: { state, view, ahead, goForward }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
   const project = state.projects.find((p) => p.id === target.projectId);
-  const justMe = useJustMe(project);
+  const justMe = useJustMe(justMeFor);
   const [every, setEvery] = useState<Every>("day");
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
@@ -196,7 +196,7 @@ export function NewChat({ shell: { state, view, ahead, goForward }, box: { targe
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     try {
       await actions.makeTask({ target, send, files }, target, typed, how === "recurring" ? { ...task, kind: how, every } : { ...task, kind: how });
-      if (justMe.on) setIncognito(justMe.on.id, false);
+      if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
       box.write(typed);
@@ -361,10 +361,10 @@ function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[
   );
 }
 
-/** Just me, only where a task's shared at all (a project on GitHub): the project it's on for, and while it is, its pill. */
-function useJustMe(project: Project | undefined) {
-  const on = useIncognito(project?.repo ? project.id : undefined) ? project : undefined;
-  return { on, pill: on && <JustMe onOff={() => setIncognito(on.id, false)} /> };
+/** Just me, where the board has it (`key`, whose it is): while it's on, its pill; sent, the task's only yours, and it's off. */
+function useJustMe(key: string | null) {
+  const on = useIncognito(key ?? undefined) ? key : null;
+  return { on, pill: on && <JustMe onOff={() => setIncognito(on, false)} /> };
 }
 
 /** Just me, on: what it says pointed at; its × turns it off (no tooltip of its own). */

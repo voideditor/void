@@ -4,7 +4,7 @@ import type { Skill, SkillId } from "../shared/types";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 
-/** What the app has an agent do for its buttons. */
+/** What the app has an agent do for its buttons, and before it starts on a task. */
 const BUILT_IN = [
   {
     id: "create-pr",
@@ -26,6 +26,15 @@ const BUILT_IN = [
       "for each branch you manage, merge all the PRs into the {branch} branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
       "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the {branch} branch into {base}.\n",
   },
+  {
+    id: "check-overlap",
+    name: "Check for overlap",
+    description: "Before an agent first changes anything for a task in a repository on GitHub, it follows this, with {repo} as the repository; only while you're in a team.",
+    content:
+      "Before you first change anything for a task (not when you're only answering a question), check that no teammate is already on it: list_team_tasks with repo {repo}, and if their titles and what each was asked don't settle it, search_team_chats for the task's key words. A scan, not a report: a call or two. " +
+      "If a teammate is working on the same thing, stop before changing anything and ask the user with ask_user_options whether to go ahead anyway, saying who, their task, and where it stands (its status, and how long ago). " +
+      "If theirs is only related, say so in a line, then go on. If nothing overlaps, say nothing about it.\n",
+  },
 ] satisfies Omit<Skill, "custom">[];
 
 /** Each as built in unless the user changed it in Settings: theirs is kept as a Markdown file, skills/<id>.md. */
@@ -38,6 +47,9 @@ const list = (): Promise<Skill[]> =>
       return { ...skill, content: custom ?? skill.content, custom: custom !== null };
     }),
   );
+
+/** A skill's words, as the user has them. */
+export const skillText = async (id: SkillId): Promise<string> => (await list()).find((skill) => skill.id === id)?.content ?? "";
 
 async function reset(id: SkillId): Promise<Skill[]> {
   await rm(fileOf(id), { force: true });

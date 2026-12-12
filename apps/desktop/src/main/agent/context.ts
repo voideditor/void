@@ -17,6 +17,13 @@ export interface PromptContext {
   specFile: string | null;
   lead: TaskLead | null;
   review: ReviewAccess | null;
+  /** Signed in to a team: its shared tasks are the agent's to read. */
+  team: TeamPrompt | null;
+}
+
+/** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */
+export interface TeamPrompt {
+  scan: string | null;
 }
 
 /** What every tool knows of the chat it's working for. */

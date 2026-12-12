@@ -15,6 +15,7 @@ import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { shellTools, taskTools } from "./shell";
+import { teamLines, teamTools } from "./team";
 import { userTools } from "./user";
 import { webTools } from "./web";
 
@@ -38,6 +39,7 @@ export function createTools(ctx: ToolContext, store: Store, { subagent = false }
     ...webTools(ctx),
     ...browserTools(ctx),
     ...historyTools(ctx, store),
+    ...teamTools(ctx),
     ...ctx.plugins,
   };
   return subagent ? tools : { ...tools, ...userTools(ctx), ...(ctx.lead && branchTools(ctx, store, ctx.lead)), agent: agentTool(ctx, store) };
@@ -60,6 +62,7 @@ export function systemPrompt(ctx: PromptContext, subagent = false): string {
     ...(subagent ? ["You are a subagent doing one task for an agent. When you're done, reply with a concise report of what you found or changed; it's all the agent will see."] : []),
     ...placeLines(ctx.cwd, ctx.worktreeLabel, subagent),
     ...(subagent ? [] : workLines(ctx)),
+    ...(ctx.team ? teamLines(ctx.team, subagent) : []),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");

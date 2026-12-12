@@ -1,0 +1,334 @@
+// A stand-in for Void's cloud (Supabase), for the checks: its REST API over the tables the app uses, kept in memory, each
+// request answered as row level security has it for whoever it's from (their teams' rows only, as
+// supabase/migrations say); the functions the app calls; and a session for the app to keep, as signed in (signIn). Not its
+// realtime: its socket's refused, so the app reads only as it's asked. Enough of PostgREST for what the app sends:
+// select with embeds (!inner too) and filters on them, eq, neq, gt(e), lt(e), in, is, (i)like, the full-text searches,
+// or, order, limit; inserts, upserts, updates and deletes.
+// Usage: const cloud = await fakeCloud(rows); launch with VOID_SUPABASE_URL=cloud.url; cloud.signIn(dataDir); cloud.db.
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+
+const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "pr_bots", "pr_bot_runs"];
+/** What an embed joins on: the row's column and the embedded table's. */
+const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
+const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
+const now = () => new Date().toISOString();
+const b64url = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+
+/** "id,title,projects(repo),task_chats!inner(task_id,tasks!inner(org_id))" as a tree: columns, *, embeds. */
+function parseSelect(s) {
+  let i = 0;
+  const list = () => {
+    const out = [];
+    while (i < s.length && s[i] !== ")") {
+      let name = "";
+      while (i < s.length && !",()".includes(s[i])) name += s[i++];
+      name = name.trim();
+      if (s[i] === "(") {
+        i++;
+        const fields = list();
+        i++;
+        const [table, hint] = name.split("!");
+        out.push({ embed: table, inner: hint === "inner", fields });
+      } else if (name === "*") out.push({ star: true });
+      else if (name) out.push({ col: name });
+      if (s[i] === ",") i++;
+    }
+    return out;
+  };
+  return list();
+}
+
+/** Split on commas outside parentheses and quotes. */
+function splitTop(s) {
+  const parts = [];
+  let depth = 0;
+  let quoted = false;
+  let part = "";
+  for (const c of s) {
+    if (c === '"') quoted = !quoted;
+    if (!quoted && c === "(") depth++;
+    if (!quoted && c === ")") depth--;
+    if (!quoted && depth === 0 && c === ",") {
+      parts.push(part);
+      part = "";
+    } else part += c;
+  }
+  return [...parts, part].filter((p) => p !== "");
+}
+
+const listOf = (arg) => splitTop(arg.replace(/^\(|\)$/g, "")).map((v) => v.replace(/^"|"$/g, ""));
+/** Every string in a value, as text: what a full-text search reads of JSON. */
+const textOf = (value) => (typeof value === "string" ? value : JSON.stringify(value ?? "").replace(/"[\w-]+":/g, " ")).toLowerCase();
+/** A word as English stemming roughly has it: "toggles" and "toggled" both "toggl". */
+const stem = (word) => (word.length > 4 ? word.replace(/(?:ing|es|ed|s)$/, "") : word);
+
+/** A websearch's words (and a plain one's): each, roughly stemmed, in the text; one with a minus not. */
+function searched(value, query) {
+  const text = textOf(value);
+  const words = query.toLowerCase().replace(/"/g, " ").split(/\s+/).filter((w) => w && w !== "or");
+  return words.every((w) => (w.startsWith("-") ? !text.includes(stem(w.slice(1))) : text.includes(stem(w))));
+}
+
+function compare(value, arg) {
+  const [a, b] = [Date.parse(value), Date.parse(arg)];
+  if (!Number.isNaN(a) && !Number.isNaN(b) && /\d{4}-\d\d-\d\d/.test(String(value))) return a - b;
+  if (typeof value === "number") return value - Number(arg);
+  return String(value).localeCompare(arg);
+}
+
+function test(value, op, arg) {
+  switch (op) {
+    case "eq":
+      return value !== null && value !== undefined && String(value) === arg;
+    case "neq":
+      return value !== null && value !== undefined && String(value) !== arg;
+    case "gt":
+      return value != null && compare(value, arg) > 0;
+    case "gte":
+      return value != null && compare(value, arg) >= 0;
+    case "lt":
+      return value != null && compare(value, arg) < 0;
+    case "lte":
+      return value != null && compare(value, arg) <= 0;
+    case "in":
+      return value != null && listOf(arg).includes(String(value));
+    case "is":
+      return arg === "null" ? value == null : String(value) === arg;
+    case "like":
+    case "ilike": {
+      const pattern = arg.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/[*%]/g, ".*");
+      return value != null && new RegExp(`^${pattern}$`, op === "ilike" ? "is" : "s").test(String(value));
+    }
+    case "fts":
+    case "plfts":
+    case "phfts":
+    case "wfts":
+      return value != null && searched(value, arg);
+    default:
+      throw Object.assign(new Error(`The fake cloud doesn't know the operator ${op}.`), { code: "PGRST100" });
+  }
+}
+
+/** "col.op.arg", "a.b.col" → "not.is.null", "wfts(english).words": a filter, its column's path through the embeds. */
+function filterOf(key, value) {
+  const not = value.startsWith("not.");
+  const match = /^(\w+)(?:\([^)]*\))?\.([\s\S]*)$/.exec(not ? value.slice(4) : value);
+  if (!match) throw Object.assign(new Error(`The fake cloud can't read the filter ${key}=${value}.`), { code: "PGRST100" });
+  return { path: key.split("."), op: match[1], arg: match[2], not };
+}
+
+/** or=(a.eq.1,b.is.null): any of them. */
+function orOf(value) {
+  const filters = splitTop(value.replace(/^\(|\)$/g, "")).map((part) => {
+    const dot = part.indexOf(".");
+    return filterOf(part.slice(0, dot), part.slice(dot + 1));
+  });
+  return (row) => filters.some((f) => passes(row, f));
+}
+
+const at = (row, keys) => keys.reduce((value, key) => (value == null ? undefined : value[key]), row);
+const passes = (row, f) => test(at(row, f.path), f.op, f.arg) !== f.not;
+
+function order(rows, spec) {
+  const keys = spec.split(",").map((part) => {
+    const [col, dir] = part.split(".");
+    return { col, desc: dir === "desc" };
+  });
+  return [...rows].sort((a, b) => {
+    for (const { col, desc } of keys) {
+      const [x, y] = [a[col], b[col]];
+      if (x == null && y == null) continue;
+      if (x == null || y == null) return x == null ? 1 : -1;
+      const c = compare(x, String(y));
+      if (c !== 0) return desc ? -c : c;
+    }
+    return 0;
+  });
+}
+
+function project(row, tree) {
+  const out = {};
+  for (const f of tree) {
+    if (f.star) for (const [k, v] of Object.entries(row)) if (!TABLES.includes(k)) out[k] = v;
+    if (f.col) out[f.col] = row[f.col] ?? null;
+    if (f.embed) out[f.embed] = row[f.embed] ? project(row[f.embed], f.fields) : null;
+  }
+  return out;
+}
+
+async function fakeCloud(seed) {
+  const db = Object.fromEntries(TABLES.map((t) => [t, (seed[t] ?? []).map((row) => ({ ...row }))]));
+  const people = new Map(db.profiles.map((p) => [p.id, p]));
+  const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
+  const readable = {
+    profiles: (who, r) => r.id === who,
+    devices: (who, r) => r.user_id === who,
+    orgs: (who, r) => member(who, r.id),
+    org_members: (who, r) => member(who, r.org_id),
+    projects: (who, r) => member(who, r.org_id),
+    tasks: (who, r) => member(who, r.org_id),
+    task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && member(who, t.org_id)),
+    messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && readable.task_chats(who, c)),
+    pr_bots: (who, r) => member(who, r.org_id),
+    pr_bot_runs: (who, r) => db.projects.some((p) => p.id === r.project_id && member(who, p.org_id)),
+  };
+  const visible = (table, who) => db[table].filter((r) => readable[table](who, r));
+  /** Ever since the app started: every request, as "GET tasks", "POST rpc/my_orgs". */
+  const requests = [];
+
+  /** A row with its embeds (each a row of its own table, as readable), or null if an !inner one has none. */
+  function embedded(table, row, tree, who) {
+    const out = { ...row };
+    for (const f of tree.filter((f) => f.embed)) {
+      const join = JOINS[`${table}.${f.embed}`];
+      if (!join) throw Object.assign(new Error(`Could not find a relationship between '${table}' and '${f.embed}'`), { code: "PGRST200" });
+      const found = visible(f.embed, who).find((r) => r[join[1]] === row[join[0]]);
+      const inside = found ? embedded(f.embed, found, f.fields, who) : null;
+      if (f.inner && !inside) return null;
+      out[f.embed] = inside;
+    }
+    return out;
+  }
+
+  function read(table, params, who) {
+    const tree = parseSelect(params.get("select") ?? "*");
+    let rows = visible(table, who).map((r) => embedded(table, r, tree, who)).filter(Boolean);
+    for (const [key, value] of params) {
+      if (key === "or") rows = rows.filter(orOf(value));
+      else if (!RESERVED.has(key)) {
+        const f = filterOf(key, value);
+        rows = rows.filter((row) => passes(row, f));
+      }
+    }
+    if (params.get("order")) rows = order(rows, params.get("order"));
+    if (params.get("limit")) rows = rows.slice(0, Number(params.get("limit")));
+    return rows;
+  }
+
+  const DEFAULTS = {
+    tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
+    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now() }),
+    task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0 }),
+    messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [] }),
+    devices: (who) => ({ id: randomUUID(), user_id: who }),
+    pr_bots: () => ({ id: randomUUID(), created_at: now(), enabled: true }),
+  };
+
+  function write(table, body, params, prefer, who) {
+    const upsert = /resolution=merge-duplicates/.test(prefer);
+    const keys = params.get("on_conflict")?.split(",") ?? ["id"];
+    return (Array.isArray(body) ? body : [body]).map((input) => {
+      const row = { ...(DEFAULTS[table]?.(who) ?? {}), ...input };
+      const i = upsert ? db[table].findIndex((r) => keys.every((k) => r[k] === row[k])) : -1;
+      if (i < 0) {
+        db[table].push(row);
+        return row;
+      }
+      db[table][i] = { ...db[table][i], ...input, updated_at: now() };
+      return db[table][i];
+    });
+  }
+
+  function remove(table, ids) {
+    const gone = new Set(ids);
+    db[table] = db[table].filter((r) => !gone.has(r.id));
+    if (table === "tasks") remove("task_chats", db.task_chats.filter((c) => gone.has(c.task_id)).map((c) => c.id));
+    if (table === "task_chats") remove("messages", db.messages.filter((m) => gone.has(m.chat_id)).map((m) => m.id));
+  }
+
+  const RPC = {
+    my_orgs: (who) => db.org_members.filter((m) => m.user_id === who).map((m) => ({ id: m.org_id, name: db.orgs.find((o) => o.id === m.org_id)?.name, role: m.role })),
+    org_members_of: (who, { org }) => {
+      if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
+      return db.org_members.filter((m) => m.org_id === org).map((m) => ({ user_id: m.user_id, display_name: people.get(m.user_id)?.display_name ?? null, github_login: people.get(m.user_id)?.github_login ?? null, role: m.role, joined_at: now() }));
+    },
+    device_seen: (who, args) => void write("devices", { install_id: args.install, user_id: who }, new URLSearchParams("on_conflict=install_id"), "resolution=merge-duplicates", who),
+    link_github: (who) => people.get(who)?.github_login ?? null,
+    invite_link: (who, { org }) => {
+      if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
+      return `invite-${org.slice(-4)}`;
+    },
+    set_task_ranks: (who, { ranks }) => {
+      for (const { id, rank } of ranks) {
+        const task = visible("tasks", who).find((t) => t.id === id && !t.deleted_at);
+        if (task) task.rank = rank;
+      }
+    },
+  };
+
+  /** Who a request's from: its token's subject (the app's session), or no one (its key alone). */
+  const whoOf = (req) => {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? "";
+    try {
+      return JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()).sub ?? null;
+    } catch {
+      return null;
+    }
+  };
+
+  function answer(req, url, body) {
+    const who = whoOf(req);
+    const prefer = req.headers.prefer ?? "";
+    const one = (req.headers.accept ?? "").includes("vnd.pgrst.object");
+    const [, kind, name] = /^\/(?:rest\/v1\/(rpc\/)?|auth\/v1\/)([\w/]+)$/.exec(url.pathname) ?? [];
+    if (url.pathname.startsWith("/auth/v1/")) return { status: 200, json: { id: who, aud: "authenticated", role: "authenticated" } };
+    if (kind) {
+      if (!RPC[name]) throw Object.assign(new Error(`Could not find the function public.${name}`), { code: "PGRST202", status: 404 });
+      return { status: 200, json: RPC[name](who, body ?? {}) ?? null };
+    }
+    if (!TABLES.includes(name)) throw Object.assign(new Error(`Could not find the table 'public.${name}'`), { code: "PGRST205", status: 404 });
+    let rows;
+    if (req.method === "GET" || req.method === "HEAD") rows = read(name, url.searchParams, who);
+    else if (req.method === "POST") rows = write(name, body, url.searchParams, prefer, who);
+    else {
+      rows = read(name, url.searchParams, who);
+      if (req.method === "PATCH") for (const row of rows) Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, body);
+      if (req.method === "DELETE") remove(name, rows.map((r) => r.id));
+    }
+    if (req.method !== "GET" && !/return=representation/.test(prefer)) return { status: req.method === "POST" ? 201 : 204 };
+    const tree = parseSelect(url.searchParams.get("select") ?? "*");
+    const shown = rows.map((r) => project(embedded(name, r, tree, who) ?? r, tree));
+    if (!one) return { status: 200, json: shown };
+    if (shown.length !== 1) throw Object.assign(new Error("JSON object requested, multiple (or no) rows returned"), { code: "PGRST116", status: 406 });
+    return { status: 200, json: shown[0] };
+  }
+
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (d) => (raw += d));
+    req.on("end", () => {
+      const url = new URL(req.url, "http://127.0.0.1");
+      requests.push(`${req.method} ${url.pathname.replace(/^\/rest\/v1\//, "")}`);
+      let reply;
+      try {
+        reply = answer(req, url, raw ? JSON.parse(raw) : undefined);
+      } catch (err) {
+        reply = { status: err.status ?? 400, json: { code: err.code ?? "PGRST000", message: err.message, details: null, hint: null } };
+      }
+      res.writeHead(reply.status, { "content-type": "application/json" });
+      res.end(reply.json === undefined || req.method === "HEAD" ? "" : JSON.stringify(reply.json));
+    });
+  });
+  server.on("upgrade", (_req, socket) => socket.destroy());
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${server.address().port}`;
+
+  /** The app's data folder, signed in as `id` (its session, as the app keeps it with the checks' encryptor) and past getting started. */
+  function signIn(dir, id) {
+    const exp = Math.floor(Date.now() / 1000) + 7 * 86400;
+    const email = people.get(id)?.email ?? "someone@example.com";
+    const access_token = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: id, role: "authenticated", aud: "authenticated", exp, email })}.fake`;
+    const user = { id, aud: "authenticated", role: "authenticated", email, app_metadata: { provider: "email" }, user_metadata: {}, identities: [], created_at: now() };
+    const session = { access_token, token_type: "bearer", expires_in: 7 * 86400, expires_at: exp, refresh_token: "fake-refresh", user };
+    const key = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+    fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify({ [key]: Buffer.from(JSON.stringify(session)).toString("base64") }));
+    fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
+  }
+
+  return { url, db, requests, signIn, close: () => server.close() };
+}
+
+module.exports = { fakeCloud };

@@ -629,6 +629,14 @@ tall with its icon (14) and words in `--muted`.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm manager and its agents' tabs (no ×,
   no +), its spec's items without their buttons, or an agent's chat; no input box and no column beside it.
+- **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks (`main/teamChats.ts`): the
+  tasks, by teammate, repository, status or since when (`list_team_tasks`), what was said in them (`search_team_chats`),
+  and a task's chats (`read_team_chat`); of the team the task is shared with, unless it asks for every team the user's
+  in; never the chat's own task, nor a team the user isn't in. They ask no one: their calls are lines as any other's,
+  `Users` their icon (Listed the team's tasks, Looked for team chats about …, Read a team chat). Before it first changes
+  anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
+  for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
+  related, a line, and it goes on; nothing, it says nothing of it.
 - **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
   right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing

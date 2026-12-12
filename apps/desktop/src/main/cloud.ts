@@ -84,6 +84,9 @@ function readKept(): Kept | null {
   }
 }
 
+/** Signed in to an account with teams, the cloud reached: what a chat's AI reads its team's tasks with (teamChats.ts). */
+export const cloudSession = (): Session | null => session;
+
 /** The cloud's, as it's last said; till it's reached as the app starts, as it was last time (kept). */
 export const cloudState = (): CloudState => {
   const known = session ?? kept;

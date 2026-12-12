@@ -51,8 +51,12 @@ type Database = {
       tasks: Omit<Columns<TaskRow>, "Relationships"> & {
         Relationships: [{ foreignKeyName: "tasks_project"; columns: ["project_id", "org_id"]; isOneToOne: false; referencedRelation: "projects"; referencedColumns: ["id", "org_id"] }];
       };
-      task_chats: Columns<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }>;
-      messages: Columns<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }>;
+      task_chats: Omit<Columns<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }>, "Relationships"> & {
+        Relationships: [{ foreignKeyName: "task_chats_task_id_fkey"; columns: ["task_id"]; isOneToOne: false; referencedRelation: "tasks"; referencedColumns: ["id"] }];
+      };
+      messages: Omit<Columns<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }>, "Relationships"> & {
+        Relationships: [{ foreignKeyName: "messages_chat_id_fkey"; columns: ["chat_id"]; isOneToOne: false; referencedRelation: "task_chats"; referencedColumns: ["id"] }];
+      };
       pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
     };
     Views: Nothing;

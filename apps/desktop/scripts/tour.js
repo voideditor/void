@@ -322,7 +322,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   // registry's, Install's and a key's dialogs; then a plugin's tool asking in a chat.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "Plugins", exact: true }).click();
-  await page.locator('.plugin-row[data-plugin="io.github.github/github-mcp-server"]').waitFor();
+  await page.locator('.plugin-row[data-plugin="app.linear/linear"]').waitFor();
   await until(async () => (await page.locator('.plugin-row[data-plugin="notes"] .list-detail').textContent()) === "2 tools" && (await page.locator('.plugin-row[data-plugin="tracker"] button:text-is("Retry")').count()) > 0);
   await sleep(1500);
   await shot("plugins");
@@ -413,11 +413,11 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     };
     await sleep(800);
     await capture("welcome");
-    // Then signing up instead, from its link under the form.
-    await welcome.locator(".welcome").getByRole("button", { name: "Sign up", exact: true }).click();
-    await welcome.locator(".welcome").getByRole("button", { name: "Create account", exact: true }).waitFor();
+    // Then logging in instead, from its link under the form.
+    await welcome.locator(".welcome").getByRole("button", { name: "Log in", exact: true }).click();
+    await welcome.locator(".welcome").getByRole("button", { name: "Forgot password?", exact: true }).waitFor();
     await sleep(300);
-    await capture("welcome-sign-up");
+    await capture("welcome-log-in");
     await first.close();
   }
 })().catch((err) => {

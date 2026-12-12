@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { siGithub } from "simple-icons";
 import type { CodeKind, GitHubAccount, SetupState } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
@@ -146,9 +147,10 @@ const FORMS = {
 
 /** The account step's fields, where it is, and what it does: each change of screen fades; what's sent waits while one's going. */
 function useAccount(suggestedEmail: string | null, onSignedIn: (state: SetupState) => void) {
-  const [view, setView] = useState<AccountView>("log in");
+  // It opens on signing up; Log in, under the form.
+  const [view, setView] = useState<AccountView>("sign up");
   // Where Back and Google's Cancel go back to.
-  const [form, setForm] = useState<Form>("log in");
+  const [form, setForm] = useState<Form>("sign up");
   const [email, setEmail] = useState(suggestedEmail ?? "");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -264,7 +266,7 @@ function OneField({ account, view }: { account: Account; view: "code" | "forgot"
   const steps: Record<typeof view, { title: string; words?: string; field: FieldProps }> = {
     code: {
       title: "Check your email",
-      words: `A code’s on its way to ${address}.`,
+      words: `A code is on its way to ${address}.`,
       field: { onSubmit: submit(verify), button: "Continue", ready: code.trim().length >= 6 && !busy, links: <>{resend}{back(codeKind === "recovery" ? "forgot" : form)}</>, inputMode: "numeric", autoComplete: "one-time-code", placeholder: "Code", value: code, onChange: (event) => setCode(event.target.value) },
     },
     forgot: {
@@ -294,6 +296,15 @@ function GoogleMark() {
   );
 }
 
+/** GitHub's mark (Simple Icons, CC0), in the button's own color. */
+function GitHubMark() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+      <path fill="currentColor" d={siGithub.path} />
+    </svg>
+  );
+}
+
 function GitHubStep({ account }: { account: GitHubAccount }) {
   const { starting, code, signIn, cancel, copyAndOpen, retry } = useGitHubSignIn();
   const yourGitHub = <>Your<br />GitHub</>;
@@ -318,9 +329,9 @@ function GitHubStep({ account }: { account: GitHubAccount }) {
     );
   }
   return (
-    <Step title={yourGitHub} words="Void opens your pull requests, and makes new projects’ repositories, as you.">
+    <Step title={yourGitHub} words="We only use this to listen to your PRs and help set up any new projects.">
       <div className="welcome-links welcome-actions">
-        <button type="button" className="button primary large" disabled={starting} onClick={signIn}>{starting && <LoaderCircle size={14} className="spin" />}Sign in with GitHub</button>
+        <button type="button" className="button primary large" disabled={starting} onClick={signIn}>{starting ? <LoaderCircle size={14} className="spin" /> : <GitHubMark />}Sign in with GitHub</button>
       </div>
     </Step>
   );

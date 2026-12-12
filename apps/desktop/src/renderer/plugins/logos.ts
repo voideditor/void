@@ -1,5 +1,5 @@
 import {
-  siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGithub, siGitlab,
+  siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGitlab,
   siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
   siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
 } from "simple-icons";
@@ -14,7 +14,7 @@ const luminance = (hex: string) =>
 /** The curated plugins' logos, from Simple Icons (CC0); a brand color that's near black would vanish on dark: drawn in --text instead. */
 export const LOGOS: Record<string, { path: string; color: string | null }> = Object.fromEntries(
   [
-    siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGithub, siGitlab,
+    siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGitlab,
     siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
     siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
   ].map((icon) => [icon.slug, { path: icon.path, color: luminance(icon.hex) < 0.05 ? null : `#${icon.hex}` }]),

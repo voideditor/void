@@ -29,7 +29,7 @@ const ELSEWHERE = path.join(WORK, "codex-elsewhere"); // a Codex home outside it
 const OUT = path.join(TMP, "shots");
 const CALLS = path.join(WORK, "npx-calls.txt");
 const CURATED_FILE = path.join(WORK, "curated.json");
-/** The curated plugins, in order: the registry's first five (Tickets with a bundled logo, GitHub's), the rest searched for. */
+/** The curated plugins, in order: the registry's first five (Tickets with a bundled logo, Notion's), the rest searched for. */
 const CURATED = ["io.test/notes", "io.test/tickets", "io.test/weather", "io.test/gated", "io.test/files"];
 
 const lib = (name) => require(require.resolve(name, { paths: [APP] }));
@@ -298,7 +298,7 @@ async function browse(url) {
 
   const errors = [];
   const launch = async () => {
-    fs.writeFileSync(CURATED_FILE, JSON.stringify(CURATED.map((name) => entries().find((e) => e.name === name)).map((e) => (e.name === "io.test/tickets" ? { ...e, logo: "github" } : e))));
+    fs.writeFileSync(CURATED_FILE, JSON.stringify(CURATED.map((name) => entries().find((e) => e.name === name)).map((e) => (e.name === "io.test/tickets" ? { ...e, logo: "notion" } : e))));
     const app = await electron.launch({
       executablePath: ELECTRON,
       args: [APP, "--hidden", "--mock-ai"],
@@ -362,7 +362,7 @@ async function browse(url) {
   check((await row("io.test/notes").locator("img.logo").getAttribute("src"))?.startsWith("data:image/svg+xml;base64,"), "its logo shows, read by the app (the page loads no images from the web)");
   check(
     (await row("io.test/tickets").locator(".logo.logo-mono > svg path").count()) === 1,
-    "a curated one's logo bundled (Simple Icons'), drawn in --text where its brand's color is near black (GitHub's)",
+    "a curated one's logo bundled (Simple Icons'), drawn in --text where its brand's color is near black (Notion's)",
   );
   check((await part("In your other apps").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => [r.dataset.plugin, r.querySelector(".list-detail").textContent]))).length === 2, "servers set up in other apps are offered: only the given home's, whatever CODEX_HOME says");
   check(

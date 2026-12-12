@@ -68,10 +68,6 @@ interface AddPlan {
  */
 const CURATED = (
   [
-    // GitHub's takes no OAuth an app can register for: a personal access token.
-    ["io.github.github/github-mcp-server", "GitHub", "Repositories, issues, pull requests and Actions", "https://api.githubcopilot.com/mcp/", "github", [
-      { name: "Authorization", value: "Bearer {Personal access token}", description: "One made in GitHub’s settings, under Developer settings", isSecret: true, isRequired: true },
-    ]],
     ["app.linear/linear", "Linear", "Issues, projects and cycles", "https://mcp.linear.app/mcp", "linear"],
     ["com.notion/mcp", "Notion", "Pages, databases and comments", "https://mcp.notion.com/mcp", "notion"],
     ["io.github.getsentry/sentry-mcp", "Sentry", "Errors, traces and releases", "https://mcp.sentry.dev/mcp", "sentry"],

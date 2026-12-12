@@ -645,20 +645,21 @@ tall with its icon (14) and words in `--muted`.
   `--text`) bleeds off the window's right and fades out toward the words, none of it under them or within 40 of them: a
   column 400 wide, 120 from the left (360 wide, 40 in, in a window under 860), centered down the window. A step at a
   time, each its title, 16 under it its words in `--muted`, 32 under them what it asks, its fields and buttons all
-  large, 8 apart. The account step opens on logging in: its title ("Welcome to Void"), its words, then Continue with
-  Google (primary, Google's G before its words), "or" in a divider, the email field, then the password field and
-  Continue (primary) side by side, all as wide as the column; Forgot password?, a link, in the middle 8 under them; and
-  16 under the form, in its middle, Don't have an account? Sign up (`--text-md` in `--muted`, Sign up a link). Signing
-  up is the same, its words saying so, its button Create account, without Forgot password?, and Already have an account?
-  Log in under it. A step that's a field and its button (a code emailed, a new password) has them side by side; one
-  that's only buttons, its primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under
-  it, the first one's words in line with the fields; Back, and Cancel while Google's open in the browser, go back to
-  where they came from. An error is an error popup. GitHub's code, as Sign in has it, 32 under its
-  title; its waiting line (`--text-md`) 16 under its buttons. Step 3, AI connections, is the Plugins page's step
-  (Connecting plugins, in the first run) as it draws itself; taller than the window, it scrolls in the column, 40 from
-  the window's top and bottom. From one screen to the next, the one before fades out (0.15s), then the next fades in
-  (0.2s), never both at once (a view transition; at once for reduced motion). Only its top, the title bar's strip, moves
-  the window.
+  large, 8 apart. The account step opens on signing up: its title ("Welcome to Void"), its words, then Continue with
+  Google (primary, Google's G before its words), "or" in a divider, the email field, then the password field and Create
+  account (primary) side by side, all as wide as the column; and 16 under the form, in its middle, Already have an
+  account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words saying so, its button
+  Continue, Forgot password?, a link, in the middle 8 under them, and Don't have an account? Sign up under it. Its
+  code's step says "A code is on its way to" the email. GitHub's step says why it's asked for ("We only use this to
+  listen to your PRs and help set up any new projects."), its button GitHub's mark before Sign in with GitHub. A step
+  that's a field and its button (a code emailed, a new password) has them side by side; one that's only buttons, its
+  primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under it, the first one's words
+  in line with the fields; Back, and Cancel while Google's open in the browser, go back to where they came from. An
+  error is an error popup. GitHub's code, as Sign in has it, 32 under its title; its waiting line (`--text-md`) 16 under
+  its buttons. Step 3, AI connections, is the Plugins page's step (Connecting plugins, in the first run) as it draws
+  itself; taller than the window, it scrolls in the column, 40 from the window's top and bottom. From one screen to the
+  next, the one before fades out (0.15s), then the next fades in (0.2s), never both at once (a view transition; at once
+  for reduced motion). Only its top, the title bar's strip, moves the window.
 - **Sign in**: until there's a GitHub account, the whole window, which moves it as a bar does: in its middle, one under
   the other 12 apart, a title (`--text-xl`, 600), a line in `--muted` (400 wide at most), and a large primary button.
   Signing in, the code to enter on GitHub (`--font-mono`, `--text-2xl`) takes the line's place, with a line in `--muted`

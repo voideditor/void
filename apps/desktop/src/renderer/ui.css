@@ -321,6 +321,95 @@ textarea.input {
   overflow-wrap: anywhere;
 }
 
+/* On or off, changed where it is: Radix's Switch (a setting's), or its look in a menu's checkbox item (a model's Fast). */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+.switch-thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(2px);
+  transition: transform 0.15s;
+}
+
+.switch-thumb[data-state="checked"] {
+  background: var(--on-accent);
+  transform: translateX(16px);
+}
+
+/*
+ * A level picked from a few in order (a model's effort): Radix's Slider. Its track filled to its thumb, a dot at each level
+ * past that. Radix keeps the thumb inside the track, its middle 6 in at either end: each level's dot is where it goes
+ * (`--at`, from 0 at the first level to 1 at the last).
+ */
+.slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 16px;
+  touch-action: none;
+  user-select: none;
+}
+
+.slider-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.slider-level {
+  position: absolute;
+  top: 0;
+  left: calc(6px + var(--at) * (100% - 12px));
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--faint);
+  transform: translateX(-50%);
+}
+
+/* Over the levels' dots it fills: after them, so drawn over them. */
+.slider-range {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.slider-thumb {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  outline: none;
+}
+
+/* None picked, and no default known: no thumb or fill, its dots all there. */
+.slider[data-unset] :is(.slider-range, .slider-thumb) {
+  visibility: hidden;
+}
+
 /* Pills: a picker's button where there's no room for a field (the model, the effort, a worktree). */
 .pill {
   position: relative;
@@ -1130,7 +1219,7 @@ button.link {
   background: var(--hover);
 }
 
-/* What's picked in the menu an entry opens, before its chevron: e.g. Effort's level. */
+/* What an entry's on, at its right: the level a slider's on, a team's Owner; before a submenu's chevron, what's picked in it. */
 .menu-value {
   margin-left: auto;
   padding-left: 16px;
@@ -1142,32 +1231,32 @@ button.link {
   padding-left: 6px;
 }
 
-/* A word on what a menu's choices do, over them. */
-.menu-note {
-  padding: 6px var(--inset-row) 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  white-space: normal;
+/* An item that's a Slider (a model's effort): its name and level on its first row, the slider under them. */
+.menu-item.menu-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: var(--control-md) auto;
+  gap: 0 8px;
+  height: auto;
+  padding: 0 var(--inset-row) 6px;
 }
 
-/* A choice's tag after its name, e.g. the effort a model recommends: a count's look. */
-.menu-badge {
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--bubble);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: 18px;
+.menu-slider > .slider {
+  grid-column: 1 / -1;
 }
 
-/* The model menu, and how hard the model thinks beside it. */
+/* An item that's a Switch (a model's Fast): the switch at its right, in place of a check. */
+.menu-item:has(> .switch) {
+  padding-right: var(--inset-row);
+}
+
+.menu-item > .switch {
+  margin-left: auto;
+}
+
+/* The model menu, and what the model picked can be told under it. */
 .model-menu {
   min-width: 220px;
-}
-
-.effort-menu {
-  width: 290px;
 }
 
 /* An entry's key: pressed while the menu is open, it chooses it. */

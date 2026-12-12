@@ -5,14 +5,11 @@ import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { startSubagentTask } from "../tasks";
 import { agentReply } from "./reply";
-import type { Agent, Found } from "./types";
+import type { Agent, AgentTurn, Found } from "./types";
 
-export interface ChatAgent {
+export interface ChatAgent extends Pick<AgentTurn, "model" | "effort" | "fast" | "learned" | "env"> {
   agent: Agent;
   found: Found;
-  model: string;
-  effort: string | null;
-  env: Record<string, string>;
 }
 
 /**

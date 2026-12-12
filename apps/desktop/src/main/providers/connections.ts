@@ -1,7 +1,7 @@
-import type { wrapLanguageModel } from "ai";
+import type { defaultSettingsMiddleware, wrapLanguageModel } from "ai";
 import type { ConnectField, ConnectMethod, ConnectOption, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
 import type { Agent, Found, Here } from "../cli-agents";
-import type { CatalogModel, CatalogProvider } from "./catalog";
+import type { CatalogFast, CatalogModel, CatalogProvider } from "./catalog";
 import { awsRegion, azureToken, bedrockModels, vertexLocation, vertexProjectFromEnv, type Env } from "./cloud";
 import type { LocalRuntime } from "./local";
 
@@ -71,12 +71,68 @@ const PACKAGES: Partial<Record<string, (settings: Settings, id: string) => Promi
 };
 export const PACKAGE_NAMES: ReadonlySet<string> = new Set(Object.keys(PACKAGES));
 
-/** How a picked effort is sent, for the packages whose models take one. */
-export const EFFORT_OPTIONS: Partial<Record<string, (effort: Effort, provider: string) => Record<string, Record<string, string>>>> = {
+/** What a call to a model is made with besides what it's asked: its provider options and headers (taken by defaultSettingsMiddleware). */
+type CallSettings = Parameters<typeof defaultSettingsMiddleware>[0]["settings"];
+type ProviderOptions = NonNullable<CallSettings["providerOptions"]>;
+
+/**
+ * How a picked effort is sent in a package's own provider options; any other package takes the AI SDK's `reasoning`
+ * setting, which it sends as its provider has it (OpenRouter's takes only its own).
+ */
+const EFFORT_OPTIONS: Partial<Record<string, (effort: Effort, provider: string) => ProviderOptions>> = {
   "@ai-sdk/anthropic": (effort) => ({ anthropic: { effort } }),
   "@ai-sdk/openai": (effort) => ({ openai: { reasoningEffort: effort } }),
   "@ai-sdk/openai-compatible": (effort, provider) => ({ [provider]: { reasoningEffort: effort } }),
+  "@openrouter/ai-sdk-provider": (effort) => ({ openrouter: { reasoning: { effort } } }),
 };
+
+/**
+ * How a model's fast mode is asked for, by its package, from what the catalog says a request sends for it (Anthropic's
+ * `speed: "fast"`, whose beta header the package adds itself; OpenAI's `service_tier: "priority"`); an OpenAI-compatible
+ * API's, as it's said, in its body.
+ */
+const FAST_OPTIONS: Partial<Record<string, (body: CatalogFast["body"], provider: string) => ProviderOptions | null>> = {
+  "@ai-sdk/anthropic": ({ speed }) => (speed === "fast" ? { anthropic: { speed } } : null),
+  "@ai-sdk/google-vertex/anthropic": ({ speed }) => (speed === "fast" ? { anthropic: { speed } } : null),
+  "@ai-sdk/openai": ({ service_tier }) => (typeof service_tier === "string" ? { openai: { serviceTier: service_tier } } : null),
+  "@ai-sdk/azure": ({ service_tier }) => (typeof service_tier === "string" ? { azure: { serviceTier: service_tier } } : null),
+  "@ai-sdk/openai-compatible": (body, provider) => ({ [provider]: body }),
+};
+
+/** A call's settings for a catalog model's fast mode, where its package can ask for it. */
+function fastSettings(fast: CatalogFast | undefined, npm: string, provider: string): CallSettings | undefined {
+  const providerOptions = fast && own(FAST_OPTIONS, npm)?.(fast.body, provider);
+  if (!fast || !providerOptions) return undefined;
+  return { providerOptions, ...(npm === "@ai-sdk/openai-compatible" && fast.headers && { headers: fast.headers }) };
+}
+
+/** Provider options together: each provider's merged. */
+function mergeOptions(...all: (ProviderOptions | null | undefined)[]): ProviderOptions | undefined {
+  const merged: ProviderOptions = {};
+  for (const options of all) for (const [provider, values] of Object.entries(options ?? {})) merged[provider] = { ...own(merged, provider), ...values };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+/**
+ * The most tokens a reply's asked for: Bedrock asks for no more than its own default unless told, too few tokens to write a
+ * big file in one tool call (the call comes out cut off). Capped like Claude Code's, as Bedrock holds that many from the
+ * account's quota while it replies.
+ */
+const mostTokens = (entry: Entry) => (entry.npm === "@ai-sdk/amazon-bedrock" && entry.output ? Math.min(entry.output, 32_000) : undefined);
+
+/**
+ * What each call to a model is made with besides what it's asked: the effort picked (in its package's own provider options,
+ * else as the AI SDK's `reasoning`, which the package sends as its provider has it), its fast mode, and the most tokens.
+ */
+export function callSettings(entry: Entry, effort: Effort | null, fast: boolean): { settings: CallSettings; reasoning: Effort | null } {
+  const picked = effort && entry.option.efforts.includes(effort) ? effort : null;
+  const sent = picked && own(EFFORT_OPTIONS, entry.npm)?.(picked, entry.option.provider);
+  const speed = fast ? entry.fast : undefined;
+  const providerOptions = mergeOptions(sent, speed?.providerOptions);
+  const maxOutputTokens = mostTokens(entry);
+  const settings = { ...(providerOptions && { providerOptions }), ...(speed?.headers && { headers: speed.headers }), ...(maxOutputTokens && { maxOutputTokens }) };
+  return { settings, reasoning: picked && !sent ? picked : null };
+}
 
 export interface Entry {
   option: ModelOption;
@@ -88,6 +144,10 @@ export interface Entry {
   /** The most tokens it writes in a reply, and that a request to it can be, as the catalog has them. */
   output?: number;
   window?: number;
+  /** A call's settings for its fast mode, where it has one (`ModelOption.fast`). */
+  fast?: CallSettings;
+  /** A coding agent's model: the agent's own word for its fast mode (`AgentModel.fast`). */
+  agentFast?: string;
 }
 
 /** Its models made by a package (`npm`'s, else each model's own) with `settings`; or, a coding agent's, run as its turns. */
@@ -106,10 +166,17 @@ function fill(address: string | undefined, vars: Env[]): string | undefined | nu
   return templateVars(address).every((name) => value(name)) ? address.replace(/\$\{(\w+)\}/g, (_, name: string) => value(name) ?? "") : null;
 }
 
-/** A catalog model's efforts, where they can be sent and its provider's default (medium) is among them. */
-function effortsOf(model: CatalogModel, npm: string): Pick<ModelOption, "efforts" | "defaultEffort"> {
+/** A catalog model's efforts, two or more: its provider's default (medium), where that's among them; else none known. */
+function effortsOf(model: CatalogModel): Pick<ModelOption, "efforts" | "defaultEffort"> {
   const named = EFFORTS.filter((e) => model.efforts?.includes(e));
-  return own(EFFORT_OPTIONS, npm) && named.includes("medium") ? { efforts: named, defaultEffort: "medium" } : { efforts: [] };
+  if (model.reasoning === false || named.length < 2) return { efforts: [] };
+  return { efforts: named, ...(named.includes("medium") && { defaultEffort: "medium" }) };
+}
+
+/** A model's fast mode, where it has one its package can ask for: on its option, and how it's asked for. */
+function withFast(entry: Entry, fast: CatalogFast | undefined, provider: string): Entry {
+  const settings = fastSettings(fast, entry.npm, provider);
+  return settings ? { ...entry, option: { ...entry.option, fast: true }, fast: settings } : entry;
 }
 
 /** A provider's models: Anthropic's and OpenAI's own, else the catalog's (those `kept`), newest first. */
@@ -117,8 +184,8 @@ function modelsOf(p: CatalogProvider, kept: (modelId: string) => boolean = () =>
   const owned = OWN_MODELS.filter((m) => m.provider === p.id);
   if (owned.length > 0) {
     return owned.map((option) => {
-      const window = own(p.models, option.id)?.window;
-      return { option, modelId: option.id, npm: p.npm, ...(window && { window }) };
+      const model = own(p.models, option.id);
+      return withFast({ option, modelId: option.id, npm: p.npm, ...(model?.window && { window: model.window }) }, model?.fast, p.id);
     });
   }
   return Object.entries(p.models)
@@ -126,7 +193,8 @@ function modelsOf(p: CatalogProvider, kept: (modelId: string) => boolean = () =>
     .sort(([, a], [, b]) => (b.released ?? "").localeCompare(a.released ?? ""))
     .map(([modelId, model]) => {
       const { npm = p.npm, api, output, window } = model;
-      return { option: { id: `${p.id}/${modelId}`, provider: p.id, label: model.name, ...effortsOf(model, npm) }, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) };
+      const option = { id: `${p.id}/${modelId}`, provider: p.id, label: model.name, ...effortsOf(model) };
+      return withFast({ option, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) }, model.fast, p.id);
     });
 }
 
@@ -356,8 +424,10 @@ export function fromAgent(agent: Agent, { found, models }: Here): Connected {
     found,
     models: models.map((m) => {
       const efforts = EFFORTS.filter((e) => m.efforts?.includes(e));
-      const defaultEffort = efforts.find((e) => e === m.defaultEffort) ?? (efforts.includes("medium") ? "medium" : efforts.at(0));
-      return { option: { id: `${agent.id}/${m.id || "default"}`, provider: agent.id, label: m.label, efforts, ...(defaultEffort && { defaultEffort }) }, modelId: m.id, npm: "" };
+      // Its default as the agent says it; where it doesn't (an ACP agent's own), none's sent unless one's picked.
+      const defaultEffort = efforts.find((e) => e === m.defaultEffort);
+      const option: ModelOption = { id: `${agent.id}/${m.id || "default"}`, provider: agent.id, label: m.label, efforts, ...(defaultEffort && { defaultEffort }), ...(m.fast && { fast: true }) };
+      return { option, modelId: m.id, npm: "", ...(m.fast && { agentFast: m.fast }) };
     }),
   };
 }

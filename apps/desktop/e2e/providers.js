@@ -280,7 +280,7 @@ async function launch(providerEnv) {
   await until(async () => (await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", 3000);
   check((await picker.innerText()).trim() === "Claude Opus 5.5 (Global)", "Enter picks it", await picker.innerText());
   await picker.click();
-  check((await page.locator(".model-menu").getByText("Effort").count()) === 0, "Bedrock's models take no effort here: there's none to set");
+  check((await page.locator(".model-menu").getByText("Effort").count()) === 0, "a model the catalog gives no efforts has none to set");
   await page.keyboard.press("Escape");
   await page.fill(".new-chat textarea", "hello bedrock");
   await page.press(".new-chat textarea", "Enter");
@@ -341,17 +341,12 @@ async function launch(providerEnv) {
   await page.locator(".model-menu [cmdk-item]", { hasText: "DeepSeek V4" }).click();
   await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4", 3000);
   await page.locator('.composer button[aria-label="Model"]').click();
-  const effort = page.getByRole("menuitem", { name: /^Effort/ });
+  const effort = page.locator(".model-menu .menu-slider");
   check((await effort.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "a model that takes an effort has one, at medium", await effort.innerText().catch(() => null));
-  await effort.click();
-  await page.locator(".effort-menu").waitFor();
-  check(same(await page.locator(".effort-menu .menu-item .label").allInnerTexts(), ["Low", "Medium", "High"]), "its own levels", await page.locator(".effort-menu .menu-item .label").allInnerTexts());
-  // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it): it's on
-  // the menu's left, kept in the chat's pane.
-  const high = page.locator(".effort-menu .menu-item", { hasText: "High" });
-  const highBox = await high.boundingBox();
-  await page.mouse.move(highBox.x + highBox.width / 2, highBox.y + highBox.height / 2, { steps: 12 });
-  await high.click();
+  check((await effort.locator(".slider-level").count()) === 3, "a slider of its own three levels", await effort.locator(".slider-level").count());
+  // Its last level's dot, clicked: High.
+  const highDot = await effort.locator(".slider-level").nth(2).boundingBox();
+  await page.mouse.click(highDot.x + highDot.width / 2, highDot.y + highDot.height / 2);
   await page.keyboard.press("Escape");
   await until(async () => (await page.locator('.composer button[aria-label="Model"]').innerText()).trim() === "DeepSeek V4 · High", 3000);
   const before = threads()[0].messages.length;

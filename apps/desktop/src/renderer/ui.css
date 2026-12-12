@@ -1184,9 +1184,10 @@ button.link {
 
 /*
  * The model menu: its providers' icons in a column at its left (a filter: one on, its models alone), a line between, then
- * its models and what the one picked can be told under them.
+ * its models and what the one picked can be told under them. Its size kept as it opened (ModelPicker), so picking a provider
+ * doesn't resize it: its models, scrolled if need be, fill what's over Effort and Fast.
  */
-.model-menu:has(> .model-menu-rail) {
+.model-menu {
   display: flex;
   gap: 4px;
 }
@@ -1201,8 +1202,24 @@ button.link {
 }
 
 .model-menu-main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-width: 0;
+}
+
+.model-menu-models {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.model-menu-models > .command,
+.model-menu-models .command-list {
+  flex: 1;
+  min-height: 0;
 }
 
 /* Effort's levels: a few short names, so a small menu (ModelPicker's LEVELS_WIDTH). */

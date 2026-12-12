@@ -187,13 +187,16 @@ const threads = () =>
   const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
   const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   check(same(railNames, ["Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), railNames), "a column of its providers' icons, each named, every provider's models listed", { railNames, headings: await headings() });
+  const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
+  const unfiltered = await sizeOf();
   await rail.nth(1).click();
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
+  check(same(await sizeOf(), unfiltered), "filtered, the menu keeps its size", { unfiltered, filtered: await sizeOf() });
   check(same(await headings(), ["OpenAI"]) && (await rail.nth(1).getAttribute("aria-pressed")) === "true", "OpenAI's clicked: its models alone, its icon on", await headings());
   await shot("filtered");
   await rail.nth(1).click();
   await until(async () => (await headings()).length === 4, 2000);
-  check((await headings()).length === 4 && (await rail.nth(1).getAttribute("aria-pressed")) === "false", "clicked again: every provider's", await headings());
+  check((await headings()).length === 4 && (await rail.nth(1).getAttribute("aria-pressed")) === "false" && same(await sizeOf(), unfiltered), "clicked again: every provider's, the menu the same size", await headings());
   await closeMenu();
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");

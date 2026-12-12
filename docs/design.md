@@ -360,16 +360,17 @@ beside it (a submenu, a `ChevronRight` at its right), as New project does in a m
 at its menu's right, where there's room in the window, else at its left. On a chat's page with the browser beside it (a
 view drawn over the page, which would hide them), a menu and a tooltip stay in the chat's pane instead.
 
-The model menu (`ModelPicker`), as wide as its entries: with more than one provider, their icons (Provider icon) in a
-column at its left, each an `.icon-button.small` named by its tooltip (at its left), a line (1px `--border`) between it
-and the rest; one clicked, its models alone (its button `.on`), clicked again, every provider's, as it opens. Then the
-models, and after a separator what the one picked can be told, always there, disabled (40%) where it can't be: Effort,
-its level beside it (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 120 wide)
-of the model's levels, the one picked checked; then Fast, a checkbox item with a lightning bolt (`Zap`, 12) where a
-check would be, filled while it's on. Both are kept for the model, and its pill says them after its name: its effort,
-where it has levels (picked, else its default), then the bolt, filled, while Fast's on: "Claude Opus 5.5 High ⚡". It
-opens as far left of its pill as Effort's levels need, to open at its right. A model, a level or Fast picked, the menu
-stays open: it closes only when clicked off (or on Escape).
+The model menu (`ModelPicker`), as wide and tall as its entries as it opens (every provider's models in it), that size
+kept while it's open, so picking a provider doesn't resize it (its models, then, at its top): with more than one
+provider, their icons (Provider icon) in a column at its left, each an `.icon-button.small` named by its tooltip (at its
+left), a line (1px `--border`) between it and the rest; one clicked, its models alone (its button `.on`), clicked again,
+every provider's, as it opens. Then the models, and after a separator what the one picked can be told, always there,
+disabled (40%) where it can't be: Effort, its level beside it (`.menu-value`; Default where none's known, an agent's
+own), a small menu (`.effort-menu`, 120 wide) of the model's levels, the one picked checked; then Fast, a checkbox item
+with a lightning bolt (`Zap`, 12) where a check would be, filled while it's on. Both are kept for the model, and its
+pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt, filled, while
+Fast's on: "Claude Opus 5.5 High ⚡". It opens as far left of its pill as Effort's levels need, to open at its right. A
+model, a level or Fast picked, the menu stays open: it closes only when clicked off (or on Escape).
 
 ### Tooltip — `.tooltip`
 

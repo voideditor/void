@@ -21,6 +21,16 @@ function effortOf(model: ModelOption, settings: AiSettings): string {
 /** Picked, a model, its effort or its fast mode: the menu stays open, closed only by clicking off it (or Escape). */
 const stayOpen = (event: Event) => event.preventDefault();
 
+/**
+ * The menu, as it's drawn open (a new element each time), every provider's models in it: its size then, kept on it while
+ * it's open, so picking a provider doesn't resize it.
+ */
+const keepSize = (el: HTMLDivElement | null) => {
+  if (!el) return;
+  el.style.width = `${el.offsetWidth}px`;
+  el.style.height = `${el.offsetHeight}px`;
+};
+
 /** With more models than this, they're searched for, not just listed. */
 const LISTED = 10;
 
@@ -97,10 +107,12 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
+        <DropdownMenu.Content ref={keepSize} className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
           {groups.length > 1 && <ProviderRail groups={groups} filter={filter} onFilter={setFilter} />}
           <div className="model-menu-main">
-            {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+            <div className="model-menu-models">
+              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+            </div>
             <DropdownMenu.Separator className="menu-separator" />
             <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
             <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />

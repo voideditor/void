@@ -1,0 +1,69 @@
+name: cow-worktree
+
+# The copy-on-write worktree tool's tests (packages/cow-worktree), which new worktrees are made with, on each filesystem
+# it clones on and on one of each OS's that can't: APFS; btrfs and XFS, and ext4, which can't; ReFS and a Dev Drive (a
+# ReFS one), and NTFS, which can't. Each run is told which it should be, so one that wrongly can't clone fails.
+on:
+  push:
+    paths: [packages/cow-worktree/**, .github/workflows/cow-worktree.yml]
+  pull_request:
+    paths: [packages/cow-worktree/**, .github/workflows/cow-worktree.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { fs: apfs, os: macos-15, python: "3.9", clones: 1 }
+          - { fs: btrfs, os: ubuntu-24.04, python: "3.13", clones: 1 }
+          - { fs: xfs, os: ubuntu-24.04, python: "3.9", clones: 1 }
+          - { fs: ext4, os: ubuntu-24.04, python: "3.13", clones: 0 }
+          - { fs: refs, os: windows-2025, python: "3.9", clones: 1 }
+          - { fs: devdrive, os: windows-2025, python: "3.13", clones: 1 }
+          - { fs: ntfs, os: windows-2025, python: "3.13", clones: 0 }
+    name: ${{ matrix.fs }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: A ${{ matrix.fs }} filesystem to test in
+        if: matrix.fs == 'btrfs' || matrix.fs == 'xfs'
+        run: |
+          sudo apt-get install -y -qq btrfs-progs xfsprogs >/dev/null
+          truncate -s 2G "$RUNNER_TEMP/fs.img"
+          if [ "${{ matrix.fs }}" = btrfs ]; then sudo mkfs.btrfs -q "$RUNNER_TEMP/fs.img"; else sudo mkfs.xfs -q -m reflink=1 "$RUNNER_TEMP/fs.img"; fi
+          sudo mkdir /mnt/cow && sudo mount -o loop "$RUNNER_TEMP/fs.img" /mnt/cow && sudo chown "$USER" /mnt/cow
+          echo "TMPDIR=/mnt/cow" >> "$GITHUB_ENV"
+          findmnt /mnt/cow
+
+      - name: A ${{ matrix.fs }} drive to test in
+        if: matrix.fs == 'refs' || matrix.fs == 'devdrive'
+        shell: pwsh
+        run: |
+          $partition = New-VHD -Path "$env:RUNNER_TEMP\cow.vhdx" -SizeBytes 4GB -Dynamic | Mount-VHD -Passthru |
+            Initialize-Disk -Passthru | New-Partition -AssignDriveLetter -UseMaximumSize
+          if ("${{ matrix.fs }}" -eq "devdrive") {
+            $volume = $partition | Format-Volume -DevDrive -Confirm:$false -Force
+          } else {
+            $volume = $partition | Format-Volume -FileSystem ReFS -Confirm:$false -Force
+          }
+          $tmp = "$($volume.DriveLetter):\tmp"
+          New-Item -ItemType Directory $tmp | Out-Null
+          "TMP=$tmp", "TEMP=$tmp", "TMPDIR=$tmp" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $volume | Format-List DriveLetter, FileSystem, FileSystemLabel, Size
+          if ("${{ matrix.fs }}" -eq "devdrive") { fsutil devdrv query "$($volume.DriveLetter):" }
+
+      - name: Tests
+        working-directory: packages/cow-worktree
+        env:
+          COW_WORKTREE_EXPECT_CLONES: ${{ matrix.clones }}
+        run: python -m unittest discover -s tests -v

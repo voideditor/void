@@ -164,8 +164,8 @@ the code (`{{ .Token }}`); Emails › SMTP Settings, Resend's `smtp.resend.com`,
 
 ## Setup
 
-You need Node 20.19+, pnpm 9 and Python 3.9+. The copy-on-write path needs macOS with APFS;
-elsewhere the tool falls back to a normal checkout.
+You need Node 20.19+, pnpm 9 and Python 3.9+. The copy-on-write path needs a filesystem that
+clones (APFS; btrfs or XFS; ReFS or a Dev Drive); elsewhere the tool does a normal checkout.
 
 ```bash
 pnpm install

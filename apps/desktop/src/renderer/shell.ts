@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import type { AgentThread, AppState, NewProjectKind, Project, Thread, Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
@@ -124,7 +124,20 @@ function boxOf(state: AppState, view: View): Box | null {
   return view.kind === "all" ? { target: view.pick ?? lastProject(state), send: null, files: [] } : null;
 }
 
-/** The board a page goes back to: its project's; a chat in no project's, No project's. Its name's before the page's title. */
+/**
+ * The project a board's Just me is for: its own, or on All projects the one its box makes the next task in; only a project on
+ * GitHub's (where a task's shared at all).
+ */
+function justMeOf(state: AppState, board: Scope | null, box: Box | null): Project | null {
+  const allBox = board?.kind === "all" ? box?.target.projectId : undefined;
+  const project = board?.kind === "project" ? board.project : state.projects.find((p) => p.id === allBox);
+  return project?.repo ? project : null;
+}
+
+/**
+ * A page's board: its project's; a chat in no project's, No project's. Its name's before the page's title; Back goes to it,
+ * unless the page was opened from All projects (goBack).
+ */
 function backOf(view: View, project: Project | undefined, at: Target | null) {
   if (view.kind === "new") return null;
   if (project) return { name: project.name, target: projectTarget(project.id) };
@@ -133,7 +146,7 @@ function backOf(view: View, project: Project | undefined, at: Target | null) {
 
 /**
  * What a page shows, and where: its chat, its place and its task (docs/design.md, A task), the task's agents (null outside
- * a task's chats); its board and box, and the board it goes back to.
+ * a task's chats); its board and box (and the project its Just me is for), and the board it goes back to.
  */
 function locate(state: AppState, view: View) {
   const at = placeOf(state, view);
@@ -141,8 +154,10 @@ function locate(state: AppState, view: View) {
   const task = taskAt(project, at);
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
+  const board = boardOf(view, project);
+  const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board: boardOf(view, project), box: boxOf(state, view), back: backOf(view, project, at),
+    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(state, board, box), back: backOf(view, project, at),
     agentChats: taskRoot && project?.git && task ? agentsOf(state.threads, task, taskRoot) : null,
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder.
@@ -157,8 +172,30 @@ function shownOf(view: View, { thread, taskRoot }: ReturnType<typeof locate>, ag
   return { agentThread, shownKey, shownTab: shownKey ?? (view.kind === "new" ? NEW_TAB : null), sideKey: taskRoot?.id ?? shownKey ?? NEW_TAB };
 }
 
+type AllBoard = Extract<View, { kind: "all" }>;
+
+/** All projects' board while it's the last board shown (none once another board is): a page opened from it goes back to it. */
+function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
+  if (view?.kind === "all") return view;
+  return view === null || view.kind === "new" ? null : was;
+}
+
+/** The view picked (none till one is), and All projects' board if that's the board pages were last opened from. */
+function useNav() {
+  const [nav, setNav] = useState<{ view: View | null; allBoard: AllBoard | null }>({ view: null, allBoard: null });
+  const setView = useCallback(
+    (next: SetStateAction<View | null>) =>
+      setNav((was) => {
+        const view = typeof next === "function" ? next(was.view) : next;
+        return view === was.view ? was : { view, allBoard: lastAll(view, was.allBoard) };
+      }),
+    [],
+  );
+  return { chosenView: nav.view, allBoard: nav.allBoard, setView };
+}
+
 function useShellState(state: AppState) {
-  const [chosenView, setView] = useState<View | null>(null);
+  const { chosenView, allBoard, setView } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
   // Invite people…'s dialog, open.
@@ -189,7 +226,7 @@ function useShellState(state: AppState) {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
-  const shown = { view, setView, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
+  const shown = { view, setView, allBoard, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, ...dialogs, ...shown, sides, setSides, sideKey, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
@@ -229,6 +266,11 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
   };
   const openThread = (threadId: string) => s.setView({ kind: "thread", threadId });
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
+  /** Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): All projects if it was opened from there, else its board. */
+  const goBack = () => {
+    if (s.allBoard) s.setView(s.allBoard);
+    else if (s.back) showBoard(s.back.target);
+  };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
   const placeTabs = () => {
     const { at, agentThread } = s;
@@ -238,7 +280,7 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, showBoard,
+    markBox, startNew, openThread, showBoard, goBack,
     /** The board of the project shown (none shown, the first's), its box's input focused. */
     newTask: () => {
       showBoard(projectTarget(s.at ? s.at.projectId : (s.state.projects.at(0)?.id ?? null)));

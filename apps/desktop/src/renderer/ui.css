@@ -546,6 +546,7 @@
 /*
  * Its priority, a button its menu opens from, in the room before its title: its icon right under its group's heading's
  * state icon (8 before where the name starts, as that one is), not a grid column, so its title starts where every row's does.
+ * With none, nothing's there (its menu, right-clicked, sets one).
  */
 .task-priority {
   position: absolute;

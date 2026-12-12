@@ -70,8 +70,8 @@ function Shell({ state }: { state: AppState }) {
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view, board } = shell;
-  // A board in Just me: the whole window tinted, so it's plain the next task won't be shared.
-  const incognito = useIncognito(board?.kind === "project" && board.project.repo ? board.project.id : undefined);
+  // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
+  const incognito = useIncognito(shell.justMeFor?.id);
   const kept = useKeptChats(shell.thread?.id, state.threads);
   // Signed out of GitHub (Settings' Disconnect): the page to sign in on, Settings shut, so signing in again is the app.
   if (account?.signedIn === false && shell.settingsOpen) shell.setSettingsOpen(false);
@@ -107,7 +107,7 @@ function Page(props: PageProps & ChatProps) {
   switch (view.kind) {
     case "new":
     case "all":
-      return board && box && <Kanban state={shell.state} scope={board} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
+      return board && box && <Kanban state={shell.state} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
     case "starting":
@@ -141,12 +141,16 @@ function suggestionOf({ atPlace, task, skills }: ShellModel, actions: ShellActio
   );
 }
 
-/** Back, at the very left of the bar under its title bar (docs/design.md, Back), as the project's name over its title goes. */
-function Back({ shell: { back, showBoard } }: { shell: ShellModel }) {
+/**
+ * Back, at the very left of the bar under its title bar (docs/design.md, Back): to All projects if the page was opened from
+ * there, else as the project's name over its title goes.
+ */
+function Back({ shell: { back, allBoard, goBack } }: { shell: ShellModel }) {
+  const to = allBoard ? "All projects" : back?.name;
   return (
     back && (
-      <Tip label={`Back to ${back.name}`}>
-        <button type="button" className="icon-button bar-back" aria-label={`Back to ${back.name}`} onClick={() => showBoard(back.target)}>
+      <Tip label={`Back to ${to}`}>
+        <button type="button" className="icon-button bar-back" aria-label={`Back to ${to}`} onClick={goBack}>
           <ArrowLeft size={16} />
         </button>
       </Tip>
@@ -367,6 +371,7 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onSendSpec={(text, files) => sendTo(chat, () => api.sendSpec(chat.id, text, files))}
                 onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
                 onOpenSettings={actions.openApiKeys}
+                onBack={shell.goBack}
                 suggestion={shown ? suggestion : undefined}
                 onMakeReviewer={() => setReviewer(chat, true)}
               />

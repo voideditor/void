@@ -37,13 +37,15 @@ interface ThreadViewProps {
   onOpenFile: (file: string, line: number | null) => void;
   onModelChange: (model: string) => void;
   onOpenSettings: () => void;
+  /** ⌘← with nothing in its box: back, as the page's Back. */
+  onBack: () => void;
   suggestion: ReactNode;
   agentsRunning: number;
   since: number | undefined;
   onMakeReviewer: () => void;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, suggestion, agentsRunning, since, onMakeReviewer }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, onMakeReviewer }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -104,6 +106,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           {...draft.composer}
           placeholder={spec ? "Add to the spec" : "Reply"}
           onStop={replying ? () => void stop() : undefined}
+          onBack={onBack}
           suggestion={resumable ? resume : suggestion}
           onSubmit={submit}
           trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}

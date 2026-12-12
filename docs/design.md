@@ -206,14 +206,15 @@ window.
 
 A page opened from another in the main area (a task from its project's board) has Back at the very left of the bar under
 its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; a
-chat in no project's, "Back to No project"). Its title bar starts
+chat in no project's, "Back to No project"; one opened from All projects, "Back to All projects"). Its title bar starts
 with its project's name (`.crumb`; No project's chats, "No project") just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
-priority (a pill, its icon and name, "Priority" with none: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Back, the project's name, or its row in the sidebar (or ⌘W) goes
-back to its board (no ⌘←: in a field, that's the field's). The tab bar under it starts with Back, 2 in from its left (as far
+priority (a pill, its icon and name; with none, "Priority" alone, no icon: its menu changes it, as its row's does) and who made it (a pill
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Back (or ⌘W, or ⌘← with nothing in its box) goes back to the board
+it was opened from: All projects if it was opened there, else its own; the project's name, or its row in the sidebar,
+goes to its own board. ⌘← with anything in the box is the box's (to the line's start). The tab bar under it starts with Back, 2 in from its left (as far
 as from its top and bottom), then the page's tabs and +, each 2 apart.
 
 ### Just me — `.task-share`
@@ -221,7 +222,8 @@ as from its top and bottom), then the page's tabs and +, each 2 apart.
 Every task in a project on GitHub (its folder's origin there: the only ones sync sends) is shared with the team, unless
 it's made in Just me (not "incognito" or "private": nothing's deleted or kept from anything, it's only not shared): that
 project's board's ⋯ has Just me (picked out while it's on), for the next task sent
-from its board: sending it turns Just me off again. While its board shows in Just me, the whole window is violet
+from its board: sending it turns Just me off again. All projects' ⋯ has it too, for the project its box makes the next
+task in (the one picked in it; none with No project, or one not on GitHub, picked). While its board shows in Just me, the whole window is violet
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does. Each task's
 row says who sees it, quietly, after its title (`.task-share`, 14 wide, `--faint`): the team (`Users`, "Shared with
@@ -270,10 +272,10 @@ A task on its project's board, as Linear has one: a row 36 tall at least (`--tex
 its title in where that heading's name is, its ⋯ as far in from its end as from its background's top and bottom (Hover
 buttons), every row's columns the same, 10 apart: its title, cut short, then its pull request's number (`.tag`); no
 status of its own, nor why it waits on you (its group's heading says it, Todo). Before its title, right under its
-heading's status icon (8 before where the title starts, as that icon is before the heading's name), its priority (a button
-24 wide, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys by them (0, 1 to 4), the one it has picked
-out; someone
-else's task's, empty). Then who sees it (14: Just me),
+heading's status icon (8 before where the title starts, as that icon is before the heading's name), its priority once it
+has one (a button 24 wide, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys
+by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there (its right-click
+menu's Priority sets one). Then who sees it (14: Just me),
 who made it (their Avatar alone, their name its tooltip), when it last changed (32, at its right, `--text-sm` in
 `--faint`: "now", "5m", "3h", "2d"), and Start (a backlog task's: `Play`, its tooltip only "Start") and its ⋯, at its right,
 shown on hover only. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
@@ -295,7 +297,8 @@ own, in a new worktree (in a repository), and its agent starts on it; it's never
 
 ### Priority icon — `PriorityIcon`, `.priority-icon`
 
-A task's priority as Linear draws it, 14 square, `--muted`: none, three short dashes; Low, Medium, High, one, two or three
+A task's priority as Linear draws it, 14 square, `--muted`: none, three short dashes (only a priority menu's No priority:
+a task with none shows nothing); Low, Medium, High, one, two or three
 of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with "!" cut out, in `--busy`.
 
 ### Status icon — `StatusIcon`, `.status-icon`
@@ -458,8 +461,8 @@ tall with its icon (14) and words in `--muted`.
   place; while Just me's on, the window violet (the task box says it; nothing up here does); nothing at its right; that
   bar moves the window. Under it, its header, every board's, with tasks or none: at the top right of its column (as far
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
-  and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; a GitHub
-  project's Just me, picked out while it's on). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
+  and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
+  picked out while it's on, where its box makes a task in a GitHub project: on All projects, the one picked in it). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "No tasks yet"; with none left by its
   filter, "No tasks match": either in its first heading's place, its words where that heading's name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
@@ -489,7 +492,7 @@ tall with its icon (14) and words in `--muted`.
   generated if blank": left blank, the task's named by the default model (two to six words, a coding agent's in a turn with
   no tools), its first line till then, the model's typing itself in where it shows (its row, its page's title: left to
   right, 25ms a letter, 0.8s at most; none where motion's turned down); one typed is kept, as is one renamed since), the description a few lines at least, and along
-  its bottom: its Priority (a pill, Priority icon, "Priority" till one's picked) and who's making it (You, your Avatar; only
+  its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Run mode, `Play`, at first; Backlog,
   `CircleDashed`; PR reviewer, `Search`, signed in to a team in a GitHub repository: a reviewer saved to the repo that runs
   on every pull request, the title its name, the description what it checks; Recurring, `Repeat`, with How often before
@@ -504,7 +507,7 @@ tall with its icon (14) and words in `--muted`.
   to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer or a recurring task opens the project's
   settings, which list them. A recurring
   task is made now, as a task started, then again each hour, day or week while the app's open (one missed while it was
-  closed, once, within a minute of it opening). ⌘W on a task's page goes back to its board, closing nothing.
+  closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
   Reviewers (those saved to the repo, and the team's PR reviewers from elsewhere: a magnifier, its name, where it runs, ×),

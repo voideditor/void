@@ -359,6 +359,50 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban").count()) === 1 && (await page.locator(".main-header").count()) === 0, "Back goes to the Kanban");
 
+  // ---- ⌘← in a task's box: the box's while anything's in it; with nothing in it, back, as Back
+  const boardShown = (name) => until(async () => (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === name, 5000);
+  const openTask = async (title) => {
+    await row(title).click();
+    await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 });
+  };
+  await openTask("Plan the work");
+  const reply = page.locator(".thread-composer textarea");
+  await reply.fill("Keep this");
+  await reply.press("Meta+ArrowLeft");
+  const typedStays = (await page.locator(".thread-composer").count()) === 1 && (await reply.inputValue()) === "Keep this";
+  await reply.fill("");
+  await reply.press("Meta+ArrowLeft");
+  const emptyBack = await boardShown("demo");
+  check(typedStays && !!emptyBack, "⌘← in a task's box: with words in it, the box's (it stays); empty, back to its board", { typedStays, emptyBack });
+
+  // ---- opened from All projects: Back goes back there (as ⌘W does, and ⌘← with its box empty); its project's name, to its board
+  await page.locator(".sidebar-head-label").click();
+  await boardShown("All projects");
+  await openTask("Plan the work");
+  const allBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
+  await page.locator(".main-header .bar-back").click();
+  const viaBack = await boardShown("All projects");
+  await openTask("Plan the work");
+  // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
+  const viaClose = await boardShown("All projects");
+  await openTask("Plan the work");
+  await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
+  const viaKeys = await boardShown("All projects");
+  await openTask("Plan the work");
+  await page.locator(".page-title .crumb").click();
+  const viaName = await boardShown("demo");
+  // Opened from its project's board again: back to that board.
+  await openTask("Plan the work");
+  const projectBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
+  await page.locator(".main-header .bar-back").click();
+  const viaProjectBack = await boardShown("demo");
+  check(
+    allBack === "Back to All projects" && !!viaBack && !!viaClose && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
+    "opened from All projects: Back (Back to All projects), ⌘W, and ⌘← with its box empty go back there; its project's name, to its board; opened from that board, Back goes back to it",
+    { allBack, viaBack, viaClose, viaKeys, viaName, projectBack, viaProjectBack },
+  );
+
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first
   await row("Plan the work").click();
   await page.locator(".page-title .crumb").waitFor();

@@ -277,8 +277,8 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
     <>
       <Picker
         label="Priority"
-        icon={<PriorityIcon priority={fields.priority} />}
-        // None picked, it says Priority.
+        icon={fields.priority && <PriorityIcon priority={fields.priority} />}
+        // None picked, it says Priority, no icon.
         value={fields.priority ?? ""}
         placeholder="Priority"
         options={PRIORITY_OPTIONS}

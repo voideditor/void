@@ -363,12 +363,12 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
       if (pane === "side" && s.sideShown && s.panes.shown) s.closeSideTab(s.panes.shown);
     },
-    // The tab in front where the user is, beside the chat (in Files, the file in front); elsewhere a page goes back to its
-    // board, as its Back does (a task's chats stay its).
+    // The tab in front where the user is, beside the chat (in Files, the file in front); elsewhere a page goes back, as its
+    // Back does (a task's chats stay its).
     "close-tab": (inBrowser) => {
       const front = s.panes.side.find((t) => t.key === s.panes.shown);
       if (!((inBrowser || lastArea === "side") && s.sideShown && front)) {
-        if (s.back) s.showBoard(s.back.target);
+        s.goBack();
       } else if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
       else s.closeSideTab(front.key);
     },

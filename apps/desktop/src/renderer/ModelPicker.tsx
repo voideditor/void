@@ -37,11 +37,11 @@ interface ModelPickerProps {
 }
 
 /**
- * The model replies come from, in a composer, by provider (searched, with many), its providers' icons in a column at the
- * menu's left (All providers first), one clicked its models alone; a name cut short, said whole in a tooltip; under them,
- * what that model can be told, disabled where it can't: how hard it
- * thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way to
- * Settings instead.
+ * The model replies come from, in a composer, by provider (searched, with many), its providers' icons in a column at
+ * the menu's left (All providers first), one clicked its models alone, the picked model's provider's as it opens (typed
+ * in its search, every one's); a name cut short, said whole in a tooltip; under them, what that model can be told,
+ * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a
+ * way to Settings instead.
  */
 export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
@@ -73,11 +73,12 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
   const shown = filter ? groups.filter((g) => g.provider.id === filter) : groups;
-  // Read again as it opens: an agent's models' levels are learned as they're used. It opens on every provider's models, and
-  // as far left of its pill as Effort's levels need, to open at its right before the window (or the chat's pane) ends.
+  // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the picked model's provider's
+  // models, and as far left of its pill as Effort's levels need, to open at its right before the window (or the chat's pane)
+  // ends.
   const onOpenChange = (next: boolean) => {
     if (next) {
-      setFilter(null);
+      setFilter(groups.some((g) => g.provider.id === model.provider) ? model.provider : null);
       const pill = trigger.current?.getBoundingClientRect();
       const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
       setShift(levels && pill ? Math.max(0, Math.ceil(pill.right + 2 + LEVELS_WIDTH + bounds.collisionPadding - end)) : 0);
@@ -102,7 +103,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           {groups.length > 1 && <ProviderRail groups={groups} filter={filter} onFilter={setFilter} />}
           <div className="model-menu-main">
             <div className="model-menu-models">
-              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} onSearch={() => setFilter(null)} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
             <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
@@ -149,11 +150,20 @@ function ModelName({ label }: { label: string }) {
   );
 }
 
-/** Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first letter). */
-function SearchedModels({ groups, picked, search, onPick }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void }) {
+/**
+ * Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first
+ * letter). Typed into, it searches every provider's (`onSearch`, as its first letter goes in); a provider clicked then, that
+ * one's, as more is typed.
+ */
+function SearchedModels({ groups, picked, search, onPick, onSearch }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void; onSearch: () => void }) {
+  const [query, setQuery] = useState("");
+  const type = (next: string) => {
+    if (next && !query) onSearch();
+    setQuery(next);
+  };
   return (
     <Command className="command" label="Models" onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
-      <Command.Input ref={search} className="command-input" placeholder="Search models" />
+      <Command.Input ref={search} className="command-input" placeholder="Search models" value={query} onValueChange={type} />
       <Command.List className="command-list">
         <Command.Empty className="command-empty">No models found</Command.Empty>
         {groups.map(({ provider, models }) => (

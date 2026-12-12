@@ -335,10 +335,16 @@ async function launch(providerEnv) {
   await shot("connected");
   await closeSettings();
 
-  // ---- the menu: each provider's models under it; an effort for a model that takes one
+  // ---- the menu: on the picked model's provider as it opens (Bedrock's, this chat's); All providers, each provider's models
+  // under it; an effort for a model that takes one
   await page.locator('.composer button[aria-label="Model"]').click();
-  const groups = await page.locator(".model-menu [cmdk-group-heading]").allInnerTexts();
-  check(same(groups, ["Amazon Bedrock", "OpenRouter", "Cloudflare Workers AI", "DeepSeek", "Box"]), "the menu lists each provider's models under it, in the order connected", groups);
+  const headings = () => page.locator(".model-menu [cmdk-group-heading]").allInnerTexts();
+  await page.locator(".model-menu [cmdk-group-heading]").first().waitFor();
+  check(same(await headings(), ["Amazon Bedrock"]), "the menu opens on the picked model's provider, Bedrock: its models alone", await headings());
+  await page.locator('.model-menu button[aria-label="All providers"]').click();
+  await until(async () => (await headings()).length === 5, 2000);
+  const groups = await headings();
+  check(same(groups, ["Amazon Bedrock", "OpenRouter", "Cloudflare Workers AI", "DeepSeek", "Box"]), "All providers: each provider's models under it, in the order connected", groups);
   await page.locator(".model-menu input[cmdk-input]").fill("deepseek");
   await page.locator(".model-menu [cmdk-item]", { hasText: "DeepSeek V4" }).click();
   // Picked, the menu stays open; its pill says its effort, at medium.
@@ -389,8 +395,10 @@ async function launch(providerEnv) {
   );
   await closeSettings();
   await page.locator('.composer button[aria-label="Model"]').click();
-  // Few enough to list without a search.
+  // Few enough to list without a search; All providers, every one's.
   await page.locator(".model-menu").waitFor();
+  await page.locator('.model-menu button[aria-label="All providers"]').click();
+  await until(async () => (await page.getByRole("menuitemradio").count()) === 5, 2000);
   const listedNow = { search: await page.locator(".model-menu input[cmdk-input]").count(), models: await page.getByRole("menuitemradio").allInnerTexts() };
   check(
     listedNow.search === 0 && same(listedNow.models, ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b", "Llama 4 Scout"]),

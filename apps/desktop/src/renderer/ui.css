@@ -1190,8 +1190,8 @@ button.link {
 .model-menu {
   display: flex;
   gap: 4px;
-  width: 220px;
-  height: min(240px, var(--radix-dropdown-menu-content-available-height));
+  width: 240px;
+  height: min(280px, var(--radix-dropdown-menu-content-available-height));
   font-size: var(--text-sm);
 }
 

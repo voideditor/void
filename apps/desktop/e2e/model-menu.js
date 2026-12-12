@@ -190,27 +190,28 @@ const threads = () =>
   await openMenu();
   const rail = menu.locator(".model-menu-rail button");
   const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
+  const pressed = (name) => railButton(name).getAttribute("aria-pressed");
   const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
   const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   check(
-    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), railNames.slice(1)) && (await railButton("All providers").getAttribute("aria-pressed")) === "true",
-    "a column of its providers' icons, All providers first (on), each named, every provider's models listed",
+    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), ["Anthropic"]) && (await pressed("Anthropic")) === "true" && (await pressed("All providers")) === "false",
+    "a column of its providers' icons, All providers first, each named; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
     { railNames, headings: await headings() },
   );
   const titled = await page.evaluate(() => [...document.querySelectorAll(".model-menu [title], .model-menu svg title")].length);
   check(titled === 0, "no native tooltips: nothing in it with a title, no logo with one of its own", titled);
   const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
-  const unfiltered = await sizeOf();
+  const opened = await sizeOf();
   const rowHeights = await menu.locator("[cmdk-item]").evaluateAll((els) => [...new Set(els.map((el) => el.offsetHeight))]);
-  check(unfiltered[0] === 220 && unfiltered[1] <= 240 && same(rowHeights, [24]), "one size, a model picker's: 220 wide, 240 tall at most, its rows 24", { unfiltered, rowHeights });
+  check(opened[0] === 240 && opened[1] <= 280 && same(rowHeights, [24]), "one size, about a model picker's: 240 wide, 280 tall at most, its rows 24", { opened, rowHeights });
   await railButton("OpenAI").click();
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
-  check(same(await sizeOf(), unfiltered), "filtered, the menu keeps its size", { unfiltered, filtered: await sizeOf() });
-  check(same(await headings(), ["OpenAI"]) && (await railButton("OpenAI").getAttribute("aria-pressed")) === "true" && (await railButton("All providers").getAttribute("aria-pressed")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
+  check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
+  check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("All providers")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
   await shot("filtered");
   await railButton("All providers").click();
   await until(async () => (await headings()).length === 4, 2000);
-  check((await headings()).length === 4 && (await railButton("All providers").getAttribute("aria-pressed")) === "true" && same(await sizeOf(), unfiltered), "All providers clicked: every provider's, the menu the same size", await headings());
+  check((await headings()).length === 4 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, the menu the same size", await headings());
   // A name cut short: hovered, said whole in a tooltip; a whole one, none.
   await railButton("DeepSeek").click();
   const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });
@@ -223,7 +224,19 @@ const threads = () =>
   await sleep(1200);
   const tips = await page.locator(".tooltip").allInnerTexts();
   check(!tips.includes("DeepSeek V4"), "a whole name, hovered: no tooltip", tips);
-  await railButton("All providers").click();
+  // Typed into, on DeepSeek's: every provider's searched, All providers on; a provider clicked then, that one's, as more's typed.
+  const query = menu.locator("input[cmdk-input]");
+  await query.fill("claude");
+  await until(async () => (await pressed("All providers")) === "true", 2000);
+  const found = await headings();
+  check((await pressed("All providers")) === "true" && found.includes("Anthropic"), "typed into on DeepSeek's: every provider's searched, All providers on", found);
+  await railButton("Anthropic").click();
+  // Back in the search, its caret at the end (a Mac's End key doesn't take it there).
+  await query.focus();
+  await query.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  await query.pressSequentially(" o");
+  await sleep(300);
+  check((await query.inputValue()) === "claude o" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models alone, as more's typed", { query: await query.inputValue(), headings: await headings() });
   await closeMenu();
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");

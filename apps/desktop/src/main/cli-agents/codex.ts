@@ -29,11 +29,18 @@ const MODELS_LISTED = 100;
 const Started = z.object({ thread: z.object({ id: z.string() }) });
 const Begun = z.object({ turn: z.object({ id: z.string() }) });
 const Account = z.object({ account: z.unknown().optional(), requiresOpenaiAuth: z.boolean() });
-const Models = z.object({
-  data: z.array(
-    z.object({ model: z.string(), displayName: z.string(), hidden: z.boolean(), isDefault: z.boolean(), defaultReasoningEffort: z.string().nullish(), supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })).default([]) }),
-  ),
+const Listed = z.object({
+  model: z.string(),
+  displayName: z.string(),
+  hidden: z.boolean(),
+  isDefault: z.boolean(),
+  defaultReasoningEffort: z.string().nullish(),
+  supportedReasoningEfforts: z.array(z.object({ reasoningEffort: z.string() })).default([]),
+  // Its speeds besides its usual one: a Codex older than these has neither (and one they're not read from, as none).
+  serviceTiers: z.array(z.object({ id: z.string(), name: z.string().nullish() })).nullish().catch(null),
+  additionalSpeedTiers: z.array(z.string()).nullish().catch(null),
 });
+const Models = z.object({ data: z.array(Listed) });
 const FileUpdate = z.object({ path: z.string() });
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
@@ -220,7 +227,9 @@ class CodexTurn {
     this.threadId = await thread(codex, { ...turn, settings });
     turn.emit({ type: "session", id: this.threadId });
     const input = [{ type: "text", text: turn.prompt, text_elements: [] }];
-    const begun = await codex.request({ method: "turn/start", params: { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, summary: "detailed" }, schema: Begun });
+    // Its service tier as the user has it here, fast or (null) its usual speed, whatever Codex's own config says.
+    const params = { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
+    const begun = await codex.request({ method: "turn/start", params, schema: Begun });
     this.turnId = begun.turn.id;
     await this.done;
   }
@@ -352,6 +361,14 @@ class CodexTurn {
   }
 }
 
+/** The service tier that makes a model fast: the one Codex names Fast ("priority"); or, an older Codex's, its "fast" speed tier. */
+function fastTier(m: z.infer<typeof Listed>): string | undefined {
+  const tiers = m.serviceTiers ?? [];
+  const named = tiers.find((t) => t.name?.toLowerCase() === "fast") ?? tiers.find((t) => t.id === "priority" || t.id === "fast");
+  if (named) return named.id;
+  return tiers.length === 0 && m.additionalSpeedTiers?.includes("fast") ? "fast" : undefined;
+}
+
 async function listModels(found: Found, env: Record<string, string>): Promise<AgentModel[]> {
   const codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
   try {
@@ -360,7 +377,8 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
     const unique = new Map<string, AgentModel>();
     for (const m of models) {
       const efforts = m.supportedReasoningEfforts.map((e) => e.reasoningEffort);
-      unique.set(m.model, { id: m.model, label: m.displayName || m.model, ...(efforts.length > 0 && { efforts, defaultEffort: m.defaultReasoningEffort ?? efforts[0] }) });
+      const fast = fastTier(m);
+      unique.set(m.model, { id: m.model, label: m.displayName || m.model, ...(efforts.length > 0 && { efforts, defaultEffort: m.defaultReasoningEffort ?? efforts[0] }), ...(fast && { fast }) });
     }
     return unique.size ? [...unique.values()] : FALLBACK;
   } catch {

@@ -4,11 +4,23 @@ import { z } from "zod";
 import { each, opt } from "../chats/shared";
 import { readJson } from "../store";
 
+type Json = z.infer<ReturnType<typeof z.json>>;
+
+/** What a request to a model in its fast mode sends besides (models.dev's `experimental.modes.fast.provider`). */
+export interface CatalogFast {
+  body: Record<string, Json>;
+  headers?: Record<string, string>;
+}
+
 export interface CatalogModel {
   name: string;
   /** When it came out, as "YYYY-MM-DD". */
   released?: string;
+  /** It doesn't reason before it answers, the catalog says (models.dev's `reasoning`). */
+  reasoning?: false;
   efforts?: string[];
+  /** Its fast mode, where it has one: faster replies, for more money. */
+  fast?: CatalogFast;
   /** This model's own package or address, where it isn't its provider's. */
   npm?: string;
   api?: string;
@@ -36,7 +48,7 @@ const SOURCE = "https://models.dev/api.json";
 /** How long a fetched catalog is used before it's fetched again, in the background. */
 const FRESH_MS = 60 * 60_000;
 /** The shape it's kept in; one kept in another is fetched again, in the background. */
-const VERSION = 3;
+const VERSION = 4;
 const RETRY_MS = 5 * 60_000;
 
 /** Providers that only sign in with an app of their maker's (GitHub's for Copilot): not offered. */
@@ -51,7 +63,9 @@ const RawModel = z.object({
   status: opt(z.string()),
   modalities: opt(z.object({ output: opt(z.array(z.unknown())) })),
   limit: opt(z.object({ output: opt(z.number()), context: opt(z.number()), input: opt(z.number()) })),
+  reasoning: opt(z.boolean()),
   reasoning_options: each(z.object({ type: opt(z.string()), values: opt(z.array(z.unknown())) })),
+  experimental: opt(z.object({ modes: opt(z.object({ fast: opt(z.object({ provider: opt(z.object({ body: opt(z.record(z.string(), z.json())), headers: opt(z.record(z.string(), z.string())) })) })) })) })),
   provider: opt(z.object({ npm: opt(z.string()), api: opt(z.string()) })),
 });
 const RawProvider = z.object({ name: z.string().min(1), npm: z.string(), api: opt(z.string()), env: each(z.string()), models: z.record(z.string(), z.unknown()).catch({}) });
@@ -62,15 +76,27 @@ type RawModel = z.infer<typeof RawModel>;
 const usable = (m: RawModel, packages: ReadonlySet<string>) =>
   m.tool_call === true && (m.type === undefined || m.type === "chat") && m.status !== "deprecated" && m.modalities?.output?.includes("text") !== false && (!m.provider?.npm || packages.has(m.provider.npm));
 
+/** Its efforts, as its "effort" reasoning option names them. */
+const effortsOf = (m: RawModel) => m.reasoning_options.find((o) => o.type === "effort" && o.values)?.values?.filter((e) => typeof e === "string");
+
+/** Its fast mode, where the catalog says what a request in it sends. */
+function fastOf(m: RawModel): CatalogFast | undefined {
+  const { body, headers } = m.experimental?.modes?.fast?.provider ?? {};
+  return body && Object.keys(body).length > 0 ? { body, ...(headers && { headers }) } : undefined;
+}
+
 function kept(m: RawModel, modelId: string): CatalogModel {
   const { npm, api } = m.provider ?? {};
   const { output, input, context } = m.limit ?? {};
-  const efforts = m.reasoning_options.find((o) => o.type === "effort" && o.values)?.values?.filter((e) => typeof e === "string");
+  const efforts = effortsOf(m);
+  const fast = fastOf(m);
   const sizes = [input, context].flatMap((n) => (n && n > 0 ? [n] : []));
   return {
     name: m.name ?? modelId,
     ...(m.release_date && { released: m.release_date }),
+    ...(m.reasoning === false && { reasoning: false }),
     ...(efforts && { efforts }),
+    ...(fast && { fast }),
     ...(npm && { npm }),
     ...(api && { api }),
     ...(output && output > 0 && { output }),

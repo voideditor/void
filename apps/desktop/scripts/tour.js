@@ -57,6 +57,10 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+// Anthropic's models as models.dev has them, so Opus has its fast mode in the model menu.
+const MODELS = path.join(WORK, "models.json");
+const opus = { name: "Claude Opus 5.5", tool_call: true, experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
+fs.writeFileSync(MODELS, JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", env: ["ANTHROPIC_API_KEY"], npm: "@ai-sdk/anthropic", models: { "claude-opus-5-5": opus } } }));
 const at = Date.now() - 3600_000;
 const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   fs.writeFileSync(
@@ -150,7 +154,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME },
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS },
     timeout: 30000,
   });
   const page = await app.firstWindow();
@@ -233,6 +237,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
+  // The model menu: the models, then what the one picked can be told: its effort, on a slider, and its fast mode.
+  if (!ONLY.length || ONLY.includes("model-menu")) {
+    await page.click('.thread-composer button[aria-label="Model"]');
+    await page.locator(".model-menu .menu-slider").waitFor();
+    await shot("model-menu");
+    await page.keyboard.press("Escape");
+  }
 
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-new-option").first().waitFor();

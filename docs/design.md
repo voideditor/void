@@ -178,6 +178,22 @@ A choice with a checkbox before its words (bringing other apps' servers over): i
 (`.option-detail`, `--text-sm` in `--muted`, wrapped), 4 by 8 in, the checkbox on the name's middle; `--hover` when
 pointed at, and clicking anywhere on it toggles it.
 
+### Switch — `.switch`
+
+Something on or off, changed where it is (Share analytics, a model's Fast): Radix's Switch, 32 by 18, `--radius-full`, in
+`--selected`, its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right,
+sliding there in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label). In a menu
+it's a checkbox item's (the whole row toggles it, and the menu stays open): its name, then the switch at its right, 8 in,
+in place of a check.
+
+### Slider — `.slider`
+
+A level picked from a few in order (a model's effort): Radix's Slider, as wide as what it's in, 16 tall. Its track 4 tall,
+`--radius-full`, in `--selected`, filled to its thumb in `--accent`, a dot (4, `--faint`) at each level past that; its thumb
+a circle 12 across in `--accent`, its middle on the level's dot. Dragged or clicked it goes to the nearest level; ← and →
+move it one. What's picked is said beside its name, as a menu's value. With none picked and no default known (an agent's
+own), it has no thumb or fill, and says Default.
+
 ### Pill — `.pill`
 
 A picker's button where there's no room for a field (the model, the effort, a worktree): 28 tall, `--radius-sm`, its
@@ -345,6 +361,11 @@ in every menu and select alike. Groups are split by `.menu-separator`, and named
 (`--text-xs` in `--faint`, its weight the items'; a menu's `heading` entry), as the project picker's Suggested is. An
 item can lead to more in the menu's own place (its entries change, it stays open), as Existing GitHub Repo does, or
 beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things.
+
+The model menu (`ModelPicker`) ends, after a separator, with what the model picked can be told, each only where it can
+be: Effort, an item 2 rows tall (`.menu-slider`): its name and its level (`.menu-value`) on the first, a Slider of the
+model's levels under them, 8 in, ← and → moving it while the item's highlighted; then Fast, a Switch. Both are kept for
+the model, and its pill says them where they aren't its default: "Claude Opus 5.5 · High · Fast".
 
 ### Tooltip — `.tooltip`
 

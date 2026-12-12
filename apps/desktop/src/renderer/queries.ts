@@ -50,6 +50,8 @@ function useSetAiSetting<A extends unknown[]>(save: (...args: A) => Promise<AiSe
   const client = useQueryClient();
   return useCallback(
     (...args: A) => {
+      // A read already on its way has the settings from before this change.
+      void client.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
       client.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
       save(...args).then(
         (next) => client.setQueryData(aiSettingsKey, next),
@@ -62,10 +64,12 @@ function useSetAiSetting<A extends unknown[]>(save: (...args: A) => Promise<AiSe
 
 const withModel = (s: AiSettings, model: string) => ({ ...s, model });
 const withEffort = (s: AiSettings, model: string, effort: Effort) => ({ ...s, efforts: { ...s.efforts, [model]: effort } });
+const withFast = (s: AiSettings, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } });
 const withMode = (s: AiSettings, mode: ChatMode) => ({ ...s, mode });
 const withAutoApprove = (s: AiSettings, autoApprove: boolean) => ({ ...s, autoApprove });
 export const useSetDefaultModel = () => useSetAiSetting(api.setModel, withModel);
 export const useSetEffort = () => useSetAiSetting(api.setEffort, withEffort);
+export const useSetFast = () => useSetAiSetting(api.setFast, withFast);
 export const useSetChatMode = () => useSetAiSetting(api.setChatMode, withMode);
 export const useSetAutoApprove = () => useSetAiSetting(api.setAutoApprove, withAutoApprove);
 

@@ -278,37 +278,6 @@
   gap: 16px;
 }
 
-.switch {
-  position: relative;
-  flex: none;
-  width: 32px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--selected);
-}
-
-.switch[data-state="checked"] {
-  background: var(--accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transform: translateX(2px);
-  transition: transform 0.15s;
-}
-
-.switch-thumb[data-state="checked"] {
-  background: var(--on-accent);
-  transform: translateX(16px);
-}
-
 .skill {
   display: flex;
   flex-direction: column;

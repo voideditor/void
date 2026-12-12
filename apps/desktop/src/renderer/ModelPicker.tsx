@@ -1,12 +1,26 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { Check, ChevronDown, ChevronRight, Plug } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import type { Effort, ModelOption, ProviderStatus } from "../shared/types";
+import { Check, ChevronDown, Plug } from "lucide-react";
+import { DropdownMenu, Slider } from "radix-ui";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { usePopupBounds } from "./popups";
-import { useAiSettings, useSetEffort } from "./queries";
+import { aiSettingsKey, useAiSettings, useSetEffort, useSetFast } from "./queries";
+
+declare module "react" {
+  interface CSSProperties {
+    /** A slider's level's place along it: 0 at its first, 1 at its last. */
+    "--at"?: number;
+  }
+}
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
+
+/** What the pill says of the model besides its name: its effort, where it isn't its default, and Fast, where that's on. */
+function tuning(model: ModelOption, settings: AiSettings): string {
+  const effort = settings.efforts[model.id];
+  return [effort && effort !== model.defaultEffort ? EFFORT_NAMES[effort] : null, settings.fast[model.id] ? "Fast" : null].map((said) => (said ? ` · ${said}` : "")).join("");
+}
 
 /** With more models than this, they're searched for, not just listed. */
 const LISTED = 10;
@@ -21,11 +35,13 @@ interface ModelPickerProps {
 }
 
 /**
- * The model replies come from, in a composer, by provider (searched, with many), and beside it in its menu how hard that
- * model thinks, if it can be told. With no provider yet, a way to Settings instead.
+ * The model replies come from, in a composer, by provider (searched, with many); under them in its menu, what that model
+ * can be told, where it can: how hard it thinks (a slider of its levels) and its fast mode. With no provider yet, a way to
+ * Settings instead.
  */
 export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const bounds = usePopupBounds();
@@ -47,15 +63,20 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
       </button>
     );
   }
-  const effort = settings.efforts[model.id] ?? model.defaultEffort;
+  const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
+  // Read again as it opens: an agent's models' levels are learned as they're used.
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) void client.invalidateQueries({ queryKey: aiSettingsKey });
+  };
   return (
-    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+    <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>
         <button type="button" className="pill" aria-label="Model">
           <span className="pill-label">
             {model.label}
-            {effort && effort !== model.defaultEffort && ` · ${EFFORT_NAMES[effort]}`}
+            {tuning(model, settings)}
           </span>
           <ChevronDown size={12} className="pill-chevron" />
         </button>
@@ -75,7 +96,9 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
           ) : (
             <ListedModels groups={groups} picked={model.id} onPick={onChange} />
           )}
-          {effort && model.efforts.length > 0 && <EffortMenu model={model} effort={effort} />}
+          {(levels || model.fast) && <DropdownMenu.Separator className="menu-separator" />}
+          {levels && <EffortSlider model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} />}
+          {model.fast && <FastSwitch model={model} on={settings.fast[model.id] === true} />}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -125,41 +148,61 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
   );
 }
 
-function EffortMenu({ model, effort }: { model: ModelOption; effort: Effort }) {
+/**
+ * How hard the model thinks: its levels on a slider, dragged or clicked, or moved a level by ← and → while it's highlighted;
+ * the menu stays open. With none picked and no default known (an agent's own), it says Default, and has no thumb.
+ */
+function EffortSlider({ model, effort }: { model: ModelOption; effort: Effort | undefined }) {
   const setEffort = useSetEffort();
-  const bounds = usePopupBounds();
+  const levels = model.efforts;
+  const at = effort ? levels.indexOf(effort) : -1;
+  const pick = (index: number) => {
+    const level = levels[index];
+    if (level && index !== at) setEffort(model.id, level);
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    const by = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    // The thumb, once dragged, has the focus and moves itself.
+    if (!by || event.target !== event.currentTarget) return;
+    event.preventDefault();
+    pick(Math.min(Math.max(at + by, 0), levels.length - 1));
+  };
   return (
-    <>
-      <DropdownMenu.Separator className="menu-separator" />
-      <DropdownMenu.Sub>
-        <DropdownMenu.SubTrigger className="menu-item">
-          <span className="label">Effort</span>
-          <span className="menu-value">{EFFORT_NAMES[effort]}</span>
-          <ChevronRight size={12} className="menu-sub-chevron" />
-        </DropdownMenu.SubTrigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.SubContent className="menu effort-menu" sideOffset={2} alignOffset={-5} {...bounds}>
-            <DropdownMenu.Label className="menu-note">Higher effort means more thorough replies, but takes longer and uses more tokens.</DropdownMenu.Label>
-            <DropdownMenu.RadioGroup
-              value={effort}
-              onValueChange={(next) => {
-                const level = model.efforts.find((e) => e === next);
-                if (level) setEffort(model.id, level);
-              }}
-            >
-              {model.efforts.map((level) => (
-                <DropdownMenu.RadioItem key={level} value={level} className="menu-item">
-                  <span className="label">{EFFORT_NAMES[level]}</span>
-                  {level === model.defaultEffort && <span className="menu-badge">Recommended</span>}
-                  <DropdownMenu.ItemIndicator className="menu-check">
-                    <Check size={12} />
-                  </DropdownMenu.ItemIndicator>
-                </DropdownMenu.RadioItem>
-              ))}
-            </DropdownMenu.RadioGroup>
-          </DropdownMenu.SubContent>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Sub>
-    </>
+    <DropdownMenu.Item className="menu-item menu-slider" onSelect={(event) => event.preventDefault()} onKeyDown={onKeyDown}>
+      <span className="label">Effort</span>
+      <span className="menu-value">{effort ? EFFORT_NAMES[effort] : "Default"}</span>
+      <Slider.Root
+        className="slider"
+        aria-label="Effort"
+        min={0}
+        max={levels.length - 1}
+        step={1}
+        value={[at]}
+        onValueChange={([index]) => index !== undefined && pick(index)}
+        data-unset={at < 0 ? "" : undefined}
+      >
+        <Slider.Track className="slider-track">
+          {levels.map((level, i) => (
+            <span key={level} className="slider-level" style={{ "--at": i / (levels.length - 1) }} />
+          ))}
+          <Slider.Range className="slider-range" />
+        </Slider.Track>
+        <Slider.Thumb className="slider-thumb" tabIndex={-1} />
+      </Slider.Root>
+    </DropdownMenu.Item>
+  );
+}
+
+/** The model's fast mode, on or off: a switch's look on a checkbox item, the menu staying open. */
+function FastSwitch({ model, on }: { model: ModelOption; on: boolean }) {
+  const setFast = useSetFast();
+  const state = on ? "checked" : "unchecked";
+  return (
+    <DropdownMenu.CheckboxItem className="menu-item" checked={on} onCheckedChange={(next) => setFast(model.id, next)} onSelect={(event) => event.preventDefault()}>
+      <span className="label">Fast</span>
+      <span className="switch" data-state={state} aria-hidden>
+        <span className="switch-thumb" data-state={state} />
+      </span>
+    </DropdownMenu.CheckboxItem>
   );
 }

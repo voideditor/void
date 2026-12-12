@@ -144,8 +144,11 @@ class CowWorktreeTest(unittest.TestCase):
             mode, _, oid = meta.split()
             p = wt / path
             if mode == "120000":
-                self.assertTrue(p.is_symlink(), path)
-                data = os.readlink(p).replace(os.sep, "/").encode()  # git writes Windows' with backslashes
+                if p.is_symlink():
+                    data = os.readlink(p).replace(os.sep, "/").encode()  # git writes Windows' with backslashes
+                else:  # Git for Windows writes one as a file of its target, unless core.symlinks is on
+                    self.assertTrue(WINDOWS, f"{path} isn't a symlink")
+                    data = p.read_bytes()
             elif mode == "160000":
                 continue
             else:
@@ -167,7 +170,9 @@ class CowWorktreeTest(unittest.TestCase):
 
     def create(self, branch, path=None, **kw) -> Path:
         dest = create_worktree(branch, path or self.tmp / "wts" / branch, source=self.repo, **kw)
-        self.assertEqual(git(self.repo, "worktree", "list", "--porcelain").count(f"worktree {dest}\n"), 1)
+        listed = [os.path.normcase(os.path.realpath(line[len("worktree "):]))  # Windows' with forward slashes
+                  for line in git(self.repo, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+        self.assertEqual(listed.count(os.path.normcase(str(dest))), 1)
         return dest
 
     # ------------------------------------------------------------------ tests

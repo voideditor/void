@@ -189,7 +189,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     "clicking opens the file in the Files tab beside the chat, the column's only tab",
     { side: await sideTabs(), files: await fileTabs() },
   );
-  check((await page.locator(".file-tab.selected").getAttribute("title")) === "src/app.ts", "its tab named for it, with its path in the worktree");
+  // Its path in a tooltip of the app's (no native title).
+  await page.locator(".file-tab.selected .label").hover();
+  const tabTip = await page.getByRole("tooltip").textContent({ timeout: 5000 }).catch(() => null);
+  check(tabTip === "src/app.ts" && (await page.locator(".file-tab.selected[title]").count()) === 0, "its tab named for it, with its path in the worktree in its tooltip", tabTip);
   check(
     (await target.innerText()).includes("the line to find") && (await page.locator(".code-editor .cm-activeLineGutter").innerText()) === "250",
     "its line stands out, with the cursor on it",

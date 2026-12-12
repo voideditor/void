@@ -6,11 +6,12 @@ import { usePopupBounds } from "./popups";
 
 /**
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
- * in place. `checked`: the one picked, or on.
+ * in place. `checked`: the one picked, or on. `heading`: the name of the group under it (`.menu-label`, docs/design.md).
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
+  | { heading: string }
   | "separator";
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
@@ -27,6 +28,10 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
     list.map((entry, i) =>
       entry === "separator" ? (
         <kit.Separator key={i} className="menu-separator" />
+      ) : "heading" in entry ? (
+        <kit.Label key={`heading:${entry.heading}`} className="menu-label">
+          {entry.heading}
+        </kit.Label>
       ) : "submenu" in entry ? (
         <kit.Sub key={entry.label}>
           <kit.SubTrigger className="menu-item">

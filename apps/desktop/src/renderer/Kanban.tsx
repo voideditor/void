@@ -15,6 +15,7 @@ import { statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
+import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /** The board's groups, in order. */
@@ -237,7 +238,7 @@ export function Kanban({ state, scope, composer, onOpen, onStart, onOpenRemote, 
       </div>
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
-          {groups.length === 0 && <p className="empty kanban-empty">{rows.length > 0 ? "No tasks match" : "No tasks yet"}</p>}
+          {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
           {groups.map(({ id, label, rows: inGroup }) => {
             /** One of the group's rows: a task's (`drag` its handle), or one of its subtasks'. */
             const taskRow = (row: Row, drag?: Drag) => (

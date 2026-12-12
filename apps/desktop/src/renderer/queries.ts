@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { flushSync } from "react-dom";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, Suggestion, WorktreeStatus } from "../shared/types";
 import { api, on } from "./api";
+import { showError } from "./ui/ErrorPopups";
 
 export const stateKey = ["state"] as const;
 const aiSettingsQuery = queryOptions({ queryKey: ["ai-settings"], queryFn: api.getAiSettings });
@@ -139,6 +140,34 @@ export function useSubmitReview(url: string | null) {
 
 export function useSuggestions(): Suggestion[] {
   return useQuery({ queryKey: ["suggestions"], queryFn: api.suggestProjects }).data ?? none;
+}
+
+/**
+ * Makes a project of the folder at `path`, or of one the system's folder picker asks for: its ID, or null if none was made
+ * (why, in an error popup; none picked, nothing). Made, it's no longer suggested.
+ */
+export function useAddProject(): (path?: string) => Promise<string | null> {
+  const client = useQueryClient();
+  return useCallback(
+    (path?: string) =>
+      api.addProject(path).then(
+        ({ state, projectId, error }) => {
+          if (error) {
+            showError("Couldn’t add that folder", error);
+            return null;
+          }
+          client.setQueryData(stateKey, state);
+          const projects = new Set(state.projects.map((p) => p.path));
+          client.setQueryData<Suggestion[]>(["suggestions"], (current) => current?.filter((s) => !projects.has(s.path)));
+          return projectId;
+        },
+        (err: unknown) => {
+          showError("Couldn’t add that folder", err);
+          return null;
+        },
+      ),
+    [client],
+  );
 }
 
 /**

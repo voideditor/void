@@ -1,7 +1,7 @@
 // A board's header and its empty line (docs/design.md, The board; Empty): every board has its filters (Who sees them,
 // Filter by creator, Everyone's E at least), No project's too, as tall with a project's ⋯ as without, so every board's
-// tasks start as high; with no tasks, "No tasks yet" in its first heading's place, its words where that heading's name
-// would be. A task is shared only in a project on GitHub: in one that isn't (or in no project), its row says nothing, its
+// tasks start as high; with no tasks, "Send a task to get started" in its middle; with none its filters leave, "No tasks
+// match" in its first heading's place, its words where that heading's name would be. A task is shared only in a project on GitHub: in one that isn't (or in no project), its row says nothing, its
 // board has no Just me, and its filters count it as only yours. The task box's New project (on every project's board)
 // opens New project's menu beside it, as Projects' + has it, and what's chosen there is done as from the +.
 // Usage: node e2e/board-header.js
@@ -97,16 +97,21 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   const shopHead = await header();
   await open("blog");
   const empty = await page.evaluate(() => {
-    const e = document.querySelector(".kanban .kanban-empty");
-    const r = e.getBoundingClientRect();
+    const line = document.querySelector(".kanban .empty-state > p");
+    const column = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
     const range = document.createRange();
-    range.selectNodeContents(e);
+    if (line) range.selectNodeContents(line);
     const t = range.getBoundingClientRect();
-    return { text: e.textContent, top: r.top, height: r.height, left: t.left, middle: t.top + t.height / 2 - (r.top + r.height / 2), tools: document.querySelector(".board-tools").getBoundingClientRect().bottom };
+    return {
+      text: line?.textContent ?? null,
+      across: Math.round(t.left + t.width / 2 - (column.left + column.width / 2)),
+      down: Math.round(t.top + t.height / 2 - (column.top + column.height / 2)),
+      tools: document.querySelector(".board-tools").getBoundingClientRect().bottom,
+    };
   });
   const blogHead = await header();
-  check(empty.text === "No tasks yet" && Math.abs(empty.top - full.top) < 0.5 && empty.height === full.height && Math.abs(empty.left - full.left) < 0.5 && Math.abs(empty.middle) <= 1 && empty.tools === full.tools,
-    "an empty board: No tasks yet in its first heading's place (as high, as tall, its words where that heading's name is)", { full, empty });
+  check(empty.text === "Send a task to get started" && Math.abs(empty.across) <= 1 && Math.abs(empty.down) <= 1 && empty.tools === full.tools,
+    "an empty board: Send a task to get started in its middle (across and down), its header as high", { full, empty });
   check(blogHead.tools && blogHead.e, "an empty board keeps its header: its filters, the E", blogHead);
   check(JSON.stringify(shopHead.seen) === JSON.stringify(["Only shared with your team", "Only you"]) && shopHead.tip === "Filter by creator", "the filters' names", shopHead);
   // Shared only on GitHub: shop's rows say who sees them and its ⋯ has Just me; docs' say nothing, its ⋯ has none, and
@@ -148,8 +153,20 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   const mine = await page.locator(".kanban .task-row").count();
   await page.locator('.kanban .segmented button[aria-label="Only shared with your team"]').click();
   await sleep(200);
-  const sharedOnes = await page.evaluate(() => ({ rows: document.querySelectorAll(".kanban .task-row").length, empty: document.querySelector(".kanban .kanban-empty")?.textContent ?? null }));
-  check(mine === 1 && sharedOnes.rows === 0 && sharedOnes.empty === "No tasks match", "on No project's: Only you, its task; Only shared, none (No tasks match)", { mine, sharedOnes });
+  const sharedOnes = await page.evaluate(() => {
+    const e = document.querySelector(".kanban .kanban-empty");
+    const r = e?.getBoundingClientRect();
+    const range = document.createRange();
+    if (e) range.selectNodeContents(e);
+    const t = range.getBoundingClientRect();
+    return { rows: document.querySelectorAll(".kanban .task-row").length, text: e?.textContent ?? null, top: r?.top, height: r?.height, left: t.left, middle: r && t.top + t.height / 2 - (r.top + r.height / 2), states: document.querySelectorAll(".kanban .empty-state").length };
+  });
+  check(mine === 1 && sharedOnes.rows === 0 && sharedOnes.text === "No tasks match" && sharedOnes.states === 0, "on No project's: Only you, its task; Only shared, none (No tasks match)", { mine, sharedOnes });
+  check(
+    Math.abs(sharedOnes.top - full.top) < 0.5 && sharedOnes.height === full.height && Math.abs(sharedOnes.left - full.left) < 0.5 && Math.abs(sharedOnes.middle) <= 1,
+    "No tasks match in its first heading's place (as high, as tall, its words where that heading's name is)",
+    { full, sharedOnes },
+  );
   await page.locator('.kanban .segmented button[aria-label="Only shared with your team"]').click();
   await open("All");
   const pill = page.locator('.kanban .composer button[aria-label="Project"]');

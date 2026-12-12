@@ -13,7 +13,7 @@ import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { askNewProject, useNewProjectMenu } from "./newProject";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
-import { useAgentThreads, useSetDefaultModel } from "./queries";
+import { useAddProject, useAgentThreads, useSetDefaultModel, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import type { Target } from "./target";
 import { Tip } from "./Tip";
@@ -227,17 +227,23 @@ export function NewChat({ state, target, send, files, onAddFiles, onRemoveFile, 
 }
 
 /**
- * On every project's board, right of the worktree's: the project what's sent goes in (its projects, No project, New project:
- * its menu, as the sidebar's + opens it); at first the one a message was last sent in.
- */
-/**
- * On every project's board, where what's sent goes: a project, No project, or New project, whose menu (the sidebar's +'s)
- * opens beside it; what's chosen there the sidebar does, as from its own.
+ * On every project's board, right of the worktree's, where what's sent goes: a project, No project, or New project, whose
+ * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
+ * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
+ * going with it. At first, the project a message was last sent in.
  */
 function ProjectPicker({ projects, target, onPick }: { projects: Project[]; target: Target; onPick: (target: Target) => void }) {
   const newProject = useNewProjectMenu(askNewProject);
+  const suggestions = useSuggestions();
+  const addProject = useAddProject();
   const picked = projects.find((p) => p.id === target.projectId) ?? null;
   const pick = (projectId: string | null) => () => onPick({ projectId, worktreePath: null });
+  const add = (path: string) => () =>
+    void addProject(path).then((projectId) => {
+      if (projectId) onPick({ projectId, worktreePath: null });
+    });
+  const suggested: MenuEntry[] =
+    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: add(s.path) }))];
   return (
     <PillMenu
       label="Project"
@@ -248,6 +254,7 @@ function ProjectPicker({ projects, target, onPick }: { projects: Project[]; targ
         ...projects.map((p): MenuEntry => ({ label: p.name, icon: <Folder size={14} />, checked: p === picked, run: pick(p.id) })),
         { label: "No project", icon: <X size={14} />, checked: picked === null, run: pick(null) },
         { label: "New project", icon: <Plus size={14} />, submenu: newProject.entries },
+        ...suggested,
       ]}
     />
   );

@@ -341,9 +341,10 @@ as its row does.
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in.
 Its items (`.menu-item`) are list items with `--radius-xs` corners, `--selected` when highlighted, a key that picks one at
 the right in `--faint` (in a submenu too). The one picked, or on, a check at its right (`Check`, 12, `--muted`, 8 in),
-in every menu and select alike. Groups are split by `.menu-separator`, and named, if they need it, by a `.menu-label` (a
-section label). An item can lead to more in the menu's own place (its entries change, it stays open), as Existing GitHub
-Repo does, or beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things.
+in every menu and select alike. Groups are split by `.menu-separator`, and named, if they need it, by a `.menu-label`
+(`--text-xs` in `--faint`, its weight the items'; a menu's `heading` entry), as the project picker's Suggested is. An
+item can lead to more in the menu's own place (its entries change, it stays open), as Existing GitHub Repo does, or
+beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things.
 
 ### Tooltip — `.tooltip`
 
@@ -412,14 +413,16 @@ tall with its icon (14) and words in `--muted`.
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, its
-  box ready to type in). Then Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
+  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
+  Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
   capitals, where the projects' names start; the whole row a button but its +: clicked, every project's tasks on one
   board, "All projects", each row with its project's name (a `.tag` at its title's column's right end, every row's lined
   up there), and the task box as every board has it, with a project picker
   right of its worktree's (a pill, as that is, `Folder` and its name, or `X` and No project; its list the projects, each
-  with `Folder`, then No project, then New project, `+`, whose menu, Projects' +'s, opens beside it; what's chosen there
-  is done as from the +): at first the
+  with `Folder`, then No project, then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there
+  done as from the +; then, under Suggested, the repositories suggested, `Folder` their icons, one picked a project at
+  once and picked, what's typed going with it): at first the
   project a message was last sent in (else No project), what's sent there going in the one picked; picking one keeps the
   board, and the worktree picker lists its worktrees; the row's `--hover` behind it pointed at,
   `--selected` and its words `--text` while that board shows, as a project's row) with + at its right (New
@@ -441,37 +444,39 @@ tall with its icon (14) and words in `--muted`.
   while it's on); as tall without its ⋯ (All projects', No project's), so every board's tasks start as high. The filters:
   who sees them (Segmented: `Users`, "Only shared with your team"; `User`, "Only you": a task in no project is only
   yours), then Filter by creator (Facepile, Everyone's E at least; its menu, Everyone and each one who made a task
-  there). With none, "No tasks yet"; with none left by its filters, "No tasks match": either in its first heading's
-  place, its words where that heading's name would be (`.empty`). Under it, scrolled, a column at most 1100 wide in the middle
-  (28 in at least), its tasks (Task row) from the top, in groups, each its heading over them, a row as they are (36 tall,
-  as wide, its background 1 in from its top and bottom, `--hover` pointed at; 16 under the group before it, right on its
-  rows), a button that folds or opens it, nothing of it out in the column's margin: 8 in, its caret (Caret: right while
-  it's folded, down while open), its state's icon (14, its color; a row has none of its own), its name (500) and its count
-  (`--faint`); its rows' titles start where its name does: Needs you (`CircleAlert`, `--busy`), Working
-  (`Timer`, a stopwatch, still, `--muted`), Ready (`CircleCheck`, `--added`), In PR (`GitPullRequest`, `--pr-open`), Backlog
-  (`CircleDashed`, `--faint`), Done (`GitMerge`, `--pr-merged`; folded at first). No column names, no tabs; the column
-  beside it doesn't show. Under the column, kept at the bottom, the task box, as wide
-  (`--text-md`): one line at first. ⇧↩ (a second line) or its arrows (`Maximize2`, two at an angle, at the bottom left under it; its tooltip
-  "More details ⇧↩") opens it out, growing up into place, nothing in it jumping (one grid either way: the description to a
-  few lines, the choices in along its bottom; Send stays at its bottom right; the description as wide either way), and folds
-  back the same way. No name's asked for: a task's made at once, its first line its name, and a moment later the default
-  model's (two to six words, a coding agent's in a turn with no tools) takes its place, typing itself in where it shows (its
-  row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down); a name typed since
-  (Rename) is kept. Opened out: the description a few lines at least, and along
-  its bottom by Send: what it makes (Makes: Run mode, `Play`, at first; Backlog, `CircleDashed`; PR reviewer, `Search`,
-  signed in to a team in a GitHub repository: a reviewer saved to the repo that runs on every pull request, the first line
-  of the description its name, the description what it checks; Recurring, `Repeat`, then How often: Every hour, day or week; its menu shows the
-  keys by them: ↩ by the one picked, ⌘↩ by Backlog) and who's making it (You, your Avatar; only to read). Just me isn't a choice here: only while it's on (the board's ⋯
-  turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me", an × that turns it
-  off: "Share it with your team"), left of Send one line, with the choices opened out. Their menus show the one picked by its background (`--selected`, darker than the `--hover` of the one pointed
-  at), no check. Its arrows, turned in (`Minimize2`), close it; sending closes it, what it makes
-  cleared. Under the box: its arrows, its Worktree picker (in a repository), the model and permissions; nothing says what
-  it makes (Run mode, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
-  a PR reviewer or a recurring task is a project's, a PR reviewer needs a GitHub repository and a team). Enter makes it as picked: Run mode starts a task and opens it; Backlog adds it
-  to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer or a recurring task opens the project's
-  settings, which list them. A recurring
-  task is made now, as a task started, then again each hour, day or week while the app's open (one missed while it was
-  closed, once, within a minute of it opening). ⌘W on a task's page goes back to its board, closing nothing.
+  there). With none, "Send a task to get started" in its middle (Empty); with none left by its filters, "No tasks match"
+  in its first heading's place, its words where that heading's name would be (`.empty`). Under it, scrolled, a column at
+  most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each its heading over
+  them, a row as they are (36 tall, as wide, its background 1 in from its top and bottom, `--hover` pointed at; 16 under
+  the group before it, right on its rows), a button that folds or opens it, nothing of it out in the column's margin: 8
+  in, its caret (Caret: right while it's folded, down while open), its state's icon (14, its color; a row has none of
+  its own), its name (500) and its count (`--faint`); its rows' titles start where its name does: Needs you
+  (`CircleAlert`, `--busy`), Working (`Timer`, a stopwatch, still, `--muted`), Ready (`CircleCheck`, `--added`), In PR
+  (`GitPullRequest`, `--pr-open`), Backlog (`CircleDashed`, `--faint`), Done (`GitMerge`, `--pr-merged`; folded at
+  first). No column names, no tabs; the column beside it doesn't show. Under the column, kept at the bottom, the task
+  box, as wide (`--text-md`): one line at first. ⇧↩ (a second line) or its arrows (`Maximize2`, two at an angle, at the
+  bottom left under it; its tooltip "More details ⇧↩") opens it out, growing up into place, nothing in it jumping (one
+  grid either way: the description to a few lines, the choices in along its bottom; Send stays at its bottom right; the
+  description as wide either way), and folds back the same way. No name's asked for: a task's made at once, its first
+  line its name, and a moment later the default model's (two to six words, a coding agent's in a turn with no tools)
+  takes its place, typing itself in where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at
+  most; none where motion's turned down); a name typed since (Rename) is kept. Opened out: the description a few lines
+  at least, and along its bottom by Send: what it makes (Makes: Run mode, `Play`, at first; Backlog, `CircleDashed`; PR
+  reviewer, `Search`, signed in to a team in a GitHub repository: a reviewer saved to the repo that runs on every pull
+  request, the first line of the description its name, the description what it checks; Recurring, `Repeat`, then How
+  often: Every hour, day or week; its menu shows the keys by them: ↩ by the one picked, ⌘↩ by Backlog) and who's making
+  it (You, your Avatar; only to read). Just me isn't a choice here: only while it's on (the board's ⋯ turns it on, a
+  little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me", an × that turns it off: "Share
+  it with your team"), left of Send one line, with the choices opened out. Their menus show the one picked by its
+  background (`--selected`, darker than the `--hover` of the one pointed at), no check. Its arrows, turned in
+  (`Minimize2`), close it; sending closes it, what it makes cleared. Under the box: its arrows, its Worktree picker (in
+  a repository), the model and permissions; nothing says what it makes (Run mode, till it's opened out). Every board has
+  the same box, every choice in it (where one can't be made, sending says why: a PR reviewer or a recurring task is a
+  project's, a PR reviewer needs a GitHub repository and a team). Enter makes it as picked: Run mode starts a task and
+  opens it; Backlog adds it to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer or a recurring task
+  opens the project's settings, which list them. A recurring task is made now, as a task started, then again each hour,
+  day or week while the app's open (one missed while it was closed, once, within a minute of it opening). ⌘W on a task's
+  page goes back to its board, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
   Reviewers (those saved to the repo, and the team's PR reviewers from elsewhere: a magnifier, its name, where it runs, ×),

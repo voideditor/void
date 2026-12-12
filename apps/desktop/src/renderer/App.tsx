@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
-import type { AgentThread, AppCommand, AppState, BrowserState, ChatMode, NewProjectKind, Project, RequestAnswer, SkillId, Suggestion, Thread, UserRequest, Worktree } from "../shared/types";
+import type { AgentThread, AppCommand, AppState, BrowserState, ChatMode, NewProjectKind, Project, RequestAnswer, SkillId, Thread, UserRequest, Worktree } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey, OpenAttachment } from "./attachmentFiles";
 import { textDataUrl } from "./attachments";
@@ -19,7 +19,7 @@ import { firstLine, NewChat, type NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { PopupBoundary } from "./popups";
 import { PrSuggestion } from "./prAction";
-import { accountQuery, aiSettingsKey, openWhenRead, refreshWorktree, stateKey, statusQuery, useAgentThreads, useAiSettings, useAppState, useSetChatMode, useStableCallbacks, useUpdateState } from "./queries";
+import { accountQuery, aiSettingsKey, openWhenRead, refreshWorktree, stateKey, statusQuery, useAddProject, useAgentThreads, useAiSettings, useAppState, useSetChatMode, useStableCallbacks, useUpdateState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import type { MenuEntry } from "./RightClickMenu";
 import { SettingsModal, type SettingsSection } from "./SettingsModal";
@@ -240,6 +240,7 @@ function Shell({ state }: { state: AppState }) {
   const setChatMode = useSetChatMode();
   const update = useUpdateState();
   const client = useQueryClient();
+  const addProject = useAddProject();
   const confirm = useConfirm();
   const confirming = useConfirming();
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
@@ -260,12 +261,10 @@ function Shell({ state }: { state: AppState }) {
   const [chatPane, setChatPane] = useState<HTMLDivElement | null>(null);
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
 
-  // Until the user picks something, a new task on the first project's board, else No project's.
+  // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
+  // (its box's picker the way to one).
   const firstProject = state.projects.at(0)?.id;
-  const view = useMemo(
-    (): View => chosenView ?? { kind: "new", target: firstProject ? projectTarget(firstProject) : noProject, send: null, files: [] },
-    [chosenView, firstProject],
-  );
+  const view = useMemo((): View => chosenView ?? (firstProject ? { kind: "new", target: projectTarget(firstProject), send: null, files: [] } : { kind: "all" }), [chosenView, firstProject]);
   const viewRef = useRef(view);
   viewRef.current = view;
   const { thread, remote, at, place, task, project: atProject, branches, atPlace, board, taskRoot, inTask, agentChats, cwd } = useMemo(() => locate(state, view), [state, view]);
@@ -469,8 +468,12 @@ function Shell({ state }: { state: AppState }) {
     setSettingsOpen(true);
   };
   const newTask = () => {
-    const projectId = at ? at.projectId : (state.projects.at(0)?.id ?? null);
-    showBoard(projectId ? projectTarget(projectId) : noProject);
+    // The board of the chat shown: its project's, or No project's while it's in the sidebar (a chat in none, not
+    // archived); else the first project's; with no projects yet, every project's, as at the start.
+    const projectId = at?.projectId ?? state.projects.at(0)?.id ?? null;
+    if (at && at.projectId === null && state.threads.some((t) => t.projectId === null && !t.archivedAt)) showBoard(noProject);
+    else if (projectId) showBoard(projectTarget(projectId));
+    else setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
   };
   /** The board a page goes back to: its project's; a chat in no project's, No project's. Its name's before the page's title. */
@@ -529,12 +532,9 @@ function Shell({ state }: { state: AppState }) {
       );
     },
     addExistingProject: (path?: string) =>
-      void api.addProject(path).then(({ state: next, projectId, error }) => {
-        if (error) return showError("Couldn’t add that folder", error);
-        client.setQueryData(stateKey, next);
-        client.setQueryData<Suggestion[]>(["suggestions"], (current) => current?.filter((s) => !next.projects.some((p) => p.path === s.path)));
+      void addProject(path).then((projectId) => {
         if (projectId) startNew(projectTarget(projectId));
-      }, report),
+      }),
     openPendingProject: (key: string) => setView({ kind: "making-project", key }),
     openAll: () => setView({ kind: "all" }),
     openProjectSettings: (projectId: string) => setProjectSettingsFor(projectId),

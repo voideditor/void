@@ -293,6 +293,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(200);
     await shot("existing-repo");
     await page.keyboard.press("Escape");
+    // Every project's board: its box's project picker, the projects, No project, New project, then those repositories,
+    // under Suggested.
+    await page.locator(".sidebar-head-label").click();
+    await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "All projects");
+    await page.locator('.kanban .new-chat button[aria-label="Project"]').click();
+    await page.locator(".menu .menu-label", { hasText: "Suggested" }).waitFor();
+    await sleep(200);
+    await shot("all-projects-picker");
+    await page.keyboard.press("Escape");
   }
 
   // Plugins, in Settings: the page (added, from other apps, the curated ones, their logos), a plugin's tools; searched, the

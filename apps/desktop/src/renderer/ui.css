@@ -1228,12 +1228,11 @@ button.link {
   background: var(--border);
 }
 
-/* A group's name, over its entries: a section label. */
+/* A group's name, over its entries: small and faint, its weight the entries' own. */
 .menu-label {
   padding: 6px var(--inset-row) 2px;
   color: var(--faint);
   font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
   line-height: var(--leading-xs);
 }
 

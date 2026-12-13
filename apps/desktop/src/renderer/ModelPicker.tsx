@@ -107,7 +107,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
               {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} onSearch={() => setFilter(null)} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
-            {/* One row: Fast at its left, Effort the rest. */}
+            {/* One row, split in even halves: Fast at its left, Effort at its right. */}
             <div className="model-menu-tune">
               <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
               <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />

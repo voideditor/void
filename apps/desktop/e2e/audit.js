@@ -130,19 +130,22 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. The board: a row's priority only once it has one (none, nothing there); its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
     looks,
   );
-  // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, Backlog, Done.
+  // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
       const icon = h.querySelector("svg.status-icon");
       return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
     }),
   );
-  const GROUPS = { Working: "working", "Needs you": "needs_you", Ready: "ready", Backlog: "backlog", Done: "done" };
-  // Light or dark: Needs you's --busy (orange), Working's --muted, Ready's --added (green), Done's --pr-merged (purple).
+  const GROUPS = { Working: "working", "Needs you": "needs_you", Ready: "ready", "In PR": "in_pr", Backlog: "backlog", Recurring: "recurring", Bots: "bots", Done: "done" };
+  // Light or dark: Needs you's --busy (orange), Working's and Bots' --muted, Ready's --added and In PR's --pr-open (green),
+  // Done's --pr-merged (purple).
   const COLOR = {
     needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    in_pr: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(130, 80, 223)", "rgb(163, 113, 247)"],
   };
   const names = Object.keys(GROUPS);
@@ -150,7 +153,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     statuses.length > 1 &&
       statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)),
-    "45. The board's groups, each its icon in its color (Needs you's orange), in its order: Working, Needs you, Ready, Backlog, Done",
+    "45. The board's groups, each its icon in its color (Needs you's orange), in its order: Working, Needs you, Ready, In PR, Backlog, Recurring, Bots, Done",
     statuses,
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -441,13 +444,20 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   await page.fill(".kanban .composer textarea", "");
 
-  // ---- A backlog task's Start: a task of its own (no subtasks, no row under another)
+  // ---- A backlog task's Send: a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
-  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Start", exact: true });
+  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Send", exact: true });
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
-  const startLook = await start.evaluate((b) => ({ words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null }));
-  check(startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Start", "14. A backlog row's Start: an icon (▷), its tooltip only “Start”", { ...startLook, tip: startTip });
+  const startLook = await start.evaluate((b) => {
+    const title = b.closest(".task-row").querySelector(".task-title > .label").getBoundingClientRect();
+    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, after: Math.round(b.getBoundingClientRect().left - title.right) };
+  });
+  check(
+    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 8,
+    "14. A backlog row's Send: the box's Send's icon, right by its title (8 after it), its tooltip only “Send”",
+    { ...startLook, tip: startTip },
+  );
   await start.click();
   const started = await until(() => !byId(BACKLOG.id)?.unassigned && byId(BACKLOG.id), 15000);
   const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);

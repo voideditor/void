@@ -216,13 +216,26 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
   }
   // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
-  if (!ONLY.length || ONLY.includes("kanban-box")) {
+  if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
+    // What it makes, by Send, picked from: Run mode (↩), Backlog (⌘↩), PR reviewer, Recurring.
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]").first().waitFor();
+    await sleep(300);
+    await shot("kanban-makes");
+    // A PR reviewer picked: where it runs beside it, Local (Cloud off for now); then Run mode again.
+    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
+    await page.locator(".kanban .composer .segmented").waitFor();
+    await page.mouse.move(0, 400);
+    await sleep(300);
+    await shot("kanban-reviewer");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Run mode" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }

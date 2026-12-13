@@ -992,6 +992,10 @@ const savedThreads = () =>
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await alert.getByRole("button", { name: "Delete" }).click();
   await dbRow.waitFor({ state: "detached", timeout: 15000 });
+  // Its row's gone at once; its folder, branch and chat as they're deleted.
+  for (let end = Date.now() + 15000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
+    if (!fs.existsSync(db) && git(shop, "branch", "--list", "db-refactor") === "" && !fs.existsSync(threadFile("Refactor the DB"))) break;
+  }
   check(!fs.existsSync(db), "Delete removes its folder");
   check(git(shop, "branch", "--list", "db-refactor") === "" && !worktreeBranches(shop).includes("db-refactor"), "and its branch");
   check(!fs.existsSync(threadFile("Refactor the DB")), "and its chat");

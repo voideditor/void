@@ -1,8 +1,9 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import type { AgentThread, AppCommand, BrowserState, NewProjectKind, Project, Thread } from "../shared/types";
+import type { AgentThread, AppCommand, BrowserState, NewProjectKind, Project, SkillId, Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
+import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { closeFileTab } from "./fileDrafts";
@@ -136,21 +137,39 @@ function projectActions(s: Shell) {
   };
 }
 
+/** A next step a task's agent's asked to do (Create PR, Merge PR #n): why it needs GitHub, what it's told, its skill. */
+export interface Ask {
+  why: string;
+  text: string;
+  skill: SkillId;
+}
+
+/** The task's agent asked to do `ask`, its skill attached: GitHub connected first, if it isn't. */
+const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => void) => (projectId: string, worktreePath: string, ask: Ask) =>
+  void s.connectGitHub(ask.why).then((connected) => {
+    if (!connected) return;
+    const skill = s.skills?.find((k) => k.id === ask.skill);
+    instructIn(projectId, worktreePath, ask.text, skill ? [{ type: "file", mediaType: "text/markdown", filename: `${ask.skill}.md`, url: textDataUrl(skill.content, "text/markdown") }] : []);
+  }, report);
+
+/**
+ * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
+ * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
+ */
+const instructing = (s: Shell) => (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
+  const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt;
+  const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
+  const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
+  if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
+  // In either mode: the agent gets it in its reply going, or in one of its own.
+  void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
+};
+
 function taskActions(s: Shell) {
-  /**
-   * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
-   * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
-   */
-  const instructIn = (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
-    const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt;
-    const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
-    const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
-    if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
-    // In either mode: the agent gets it in its reply going, or in one of its own.
-    void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
-  };
+  const instructIn = instructing(s);
   return {
     instructIn,
+    askWithSkill: askWithSkill(s, instructIn),
     mergeBranches: (projectId: string, task: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);

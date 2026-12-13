@@ -31,7 +31,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 ### Color
 
 Each color is a role, light and dark. Use the role, never a value. Agents' visuals get the same names (`Widget.tsx`), so
-they're kept.
+they're kept. The app's dark until a theme's picked (Settings: System, Light or Dark).
 
 The grays are cool and neutral, and the accent is the text's own color (black on light, white on dark), so the only
 colors on a screen are the ones that mean something: green and red for added and removed, orange for waiting, blue for
@@ -193,6 +193,13 @@ Something on or off, changed where it is (Share analytics): Radix's Switch, 32 b
 its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right, sliding there
 in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label).
 
+### Segmented — `Segmented`, `.segmented`
+
+One of a few, each an icon, picked where it is (where a PR reviewer or a recurring task runs: Local, `Laptop`; Cloud,
+`Cloud`): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
+one picked on `--selected`, in `--text`. One that can't be picked yet (Cloud, for now) is disabled (40%), its tooltip
+saying so ("Cloud coming soon"); each one's tooltip is its name.
+
 ### Pill — `.pill`
 
 A picker's button where there's no room for a field (the model, the effort, a worktree): 28 tall, `--radius-sm`, its
@@ -295,8 +302,10 @@ has one (a button 24 wide, its icon, Priority icon; clicked, its menu: No priori
 by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there (its right-click
 menu's Priority sets one). Then who sees it (14: Just me),
 who made it (their Avatar alone, their name its tooltip), when it last changed (32, at its right, `--text-sm` in
-`--faint`: "now", "5m", "3h", "2d"), and Start (a backlog task's: `Play`, its tooltip only "Start") and its ⋯, at its right,
-shown on hover only. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
+`--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Its next step is right by its title (8
+after it), a hover button too: a backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"),
+which starts it; a ready one's Create PR (`GitPullRequestArrow`, its tooltip "Create PR"), while its branch has work and
+no pull request, which asks its agent to open one, as the task's own Create PR does. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
 cloud, the same for everyone), those not dragged yet first, newest first; a priority doesn't move a row. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row goes along its group with the pointer, lifted over the
@@ -310,7 +319,7 @@ copy is its row alone, with how many go (a Count where its title's in from). Esc
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
 icon's), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
 never the system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a
-chat's with no worktree: Priority, Rename, Delete…. Nothing is read or unread. Start makes a backlog task a task of its
+chat's with no worktree: Priority, Rename, Delete…. Nothing is read or unread. Send makes a backlog task a task of its
 own, in a new worktree (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 ### Priority icon — `PriorityIcon`, `.priority-icon`
@@ -323,8 +332,9 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 
 A board's status, lucide's icon for it at 14, in its color: Working's `Timer` (`--muted`, still: what's at work shows in its
 rows, not in a spinner); Needs you's `CircleAlert` (`--busy`, orange, as all that waits on you is); Ready's `CircleCheck`
-(`--added`); Backlog's `CircleDashed` (`--faint`); Recurring's `Repeat`, the task box's (`--muted`); Done's `GitMerge`
-(`--pr-merged`). On a group's heading (and on a recurring task's row, the last task it made's).
+(`--added`); In PR's `GitPullRequest` (`--pr-open`); Backlog's `CircleDashed` (`--faint`); Recurring's `Repeat`, the task
+box's (`--muted`); Bots' `Bot` (`--muted`); Done's `GitMerge` (`--pr-merged`). On a group's heading (and on a recurring
+task's row, the last task it made's).
 
 ### Facepile — `.facepile`
 
@@ -374,7 +384,7 @@ as its row does.
 
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items with
-`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too). Every menu, select and list
+`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (a section label: `--text-xs` in `--faint`, its weight the items'; a menu's
@@ -402,9 +412,16 @@ model, and its pill says them after its name: its effort, where it has levels (p
 filled, while Fast's on: "Claude Opus 5.5 High ⚡". It opens as far left of its pill as Effort's levels need, to open at
 its right. A model, a level or Fast picked, the menu stays open: it closes only when clicked off (or on Escape).
 
+### Keys — `Keys`, `.keys`
+
+A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥
+and ↩ drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, 12), as a font's glyphs for them sit off the
+line's middle (↩ high, ⌘ low) and aren't every font's; any other key as typed. A drawn key's character is still its words,
+unseen (a screen reader's, the page's text).
+
 ### Tooltip — `.tooltip`
 
-`--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60%. Only
+`--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60% (Keys). Only
 where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
 no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
@@ -554,11 +571,16 @@ tall with its icon (14) and words in `--muted`.
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its status's icon (14, its color; a
   row has none of its own, its priority's right under it), its name (500) and its count (`--faint`); its rows' titles start
   where its name does. The groups, each with its icon (`StatusIcon`), in this order: Working, an agent's at work on it;
-  Needs you, it waits on you; Ready, its agents are done, its pull request open or not; Backlog, not started; Recurring,
-  the recurring tasks, a section of their own: each a task as any other (its row a task's: its priority, dragged into order,
+  Needs you, it waits on you; Ready, its agents are done, no pull request yet; In PR, its pull request open; Backlog, not
+  started; Recurring, the recurring tasks, a section of their own: each a task as any other (its row a task's: its priority, dragged into order,
   opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on
   it, and how often (a `.tag`: Every day); its menu also Stop repeating (as its × in the project's settings: a task as
-  any then, among the others); deleted, it's gone, not made again; Done, merged (`--done`, indigo; folded at first). A task's state as it's
+  any then, among the others); deleted, it's gone, not made again; then Bots, its project's PR reviewers (every
+  project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`), with +
+  at its right where a row's ⋯ is, always shown (its tooltip "New PR reviewer"), which opens the box out making a PR
+  reviewer, its description focused; each bot a row as a task's is, its name where a title is, where it runs at its right
+  (`Laptop`, "Local"; `Cloud`, "Cloud"), clicked, its project's settings (where it's changed or removed); Done, merged
+  (`--pr-merged`; folded at first). A task's state as it's
   worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the
   board shows each as one of these. No column names, no tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide
@@ -574,16 +596,18 @@ tall with its icon (14) and words in `--muted`.
   right, 25ms a letter, 0.8s at most; none where motion's turned down); one typed is kept, as is one renamed since), the description a few lines at least, and along
   its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Run mode, `Play`, at first; Backlog,
-  `CircleDashed`; PR reviewer, `Search`, signed in to a team in a GitHub repository: a reviewer saved to the repo that runs
-  on every pull request, the title its name, the description what it checks; Recurring, `Repeat`, with How often before
-  it: Every hour, day or week: a task as any, made and opened as a run task is, then asked again; its menu shows the keys by them: ↩ by the one picked, ⌘↩ by Backlog). Just me isn't a choice here: only while it's on (the board's ⋯
+  `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit on its pull requests, the title
+  its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
+  `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
+  again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog), and, a PR reviewer or a recurring
+  task picked, where it runs right after it (Segmented: Local, picked; Cloud, off for now). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with
   team"; an × that turns it off, no tooltip of its own), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository), the model and permissions; nothing says what
   it makes (Run mode, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
-  a PR reviewer or a recurring task is a project's, a PR reviewer needs a GitHub repository and a team). Enter makes it as picked: Run mode starts a task and opens it; Backlog adds it
+  a PR reviewer or a recurring task is a project's). Enter makes it as picked: Run mode starts a task and opens it; Backlog adds it
   to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer or a recurring task opens the project's
   settings, which list them. A recurring
   task is made now, as a task started, then again each hour, day or week while the app's open (one missed while it was

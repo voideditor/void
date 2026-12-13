@@ -1,16 +1,18 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleAlert, CircleCheck, CircleDashed, GitMerge, Play, Repeat, Timer, User, Users, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, GitMerge, GitPullRequest, GitPullRequestArrow, Repeat, Timer, User, Users, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus, type TaskStatus } from "../shared/kanban";
 import { PRIORITIES, type AppState, type Every, type Priority, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
+import { BoardBots } from "./BoardBots";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
+import { WHY } from "./ConnectGitHub";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { NameInput } from "./NameInput";
-import { EVERY } from "./NewChat";
+import { EVERY, openBoxAs } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { usePopupBounds } from "./popups";
 import { removeRecurring, renameProject, renameThread, startTask, statusQuery, updateState } from "./queries";
@@ -24,19 +26,19 @@ import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
- * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): Working, an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, its pull request open or
- * not; Backlog, not started; Done, merged. Its groups, in this order, with Recurring (the recurring tasks, a section of their
- * own) before Done.
+ * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): Working, an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, no pull
+ * request yet; In PR, its pull request open; Backlog, not started; Done, merged. Its groups, in this order, with Recurring
+ * (the recurring tasks, a section of their own) and then Bots (BoardBots: its PR reviewers) before Done.
  */
-const GROUPS = [["working", "Working"], ["needs_you", "Needs you"], ["ready", "Ready"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
+const GROUPS = [["working", "Working"], ["needs_you", "Needs you"], ["ready", "Ready"], ["in_pr", "In PR"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
 type Status = (typeof GROUPS)[number][0];
-const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "ready", unassigned: "backlog", done: "done" };
+const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
 
 /**
  * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready a
- * check, Backlog a dashed ring, Recurring the task box's Repeat, Done a merge.
+ * check, In PR a pull request, Backlog a dashed ring, Recurring the task box's Repeat, Done a merge.
  */
-const ICON: Record<Status, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, backlog: CircleDashed, recurring: Repeat, done: GitMerge };
+const ICON: Record<Status, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: GitPullRequest, backlog: CircleDashed, recurring: Repeat, done: GitMerge };
 
 /** A status's icon, in its color (styles.css). */
 function StatusIcon({ status }: { status: Status }) {
@@ -154,7 +156,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-type BoardActions = Pick<ShellActions, "openChat" | "openRemote" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove">;
+type BoardActions = Pick<ShellActions, "openChat" | "openRemote" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
 
 interface MenuContext {
   projects: Project[];
@@ -181,6 +183,21 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
   ];
 }
 
+/** A task's next step, by its title: a backlog one's Send (it starts); a ready one's Create PR, while its branch has work and no pull request. */
+interface Step {
+  label: string;
+  icon: ReactNode;
+  run: () => void;
+}
+function stepOf(row: Row, { statuses, actions }: MenuContext): Step | null {
+  if (row.kind !== "local") return null;
+  if (row.group === "backlog") return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(row.chat) };
+  const { projectId } = row.chat;
+  const where = row.worktreePath;
+  if (row.group !== "ready" || !projectId || !where || statuses[where]?.merge !== "unmerged") return null;
+  return { label: "Create PR", icon: <GitPullRequestArrow size={14} />, run: () => actions.askWithSkill(projectId, where, { why: WHY.createPr, text: "Create a PR", skill: "create-pr" }) };
+}
+
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
   const { chat } = row;
@@ -203,7 +220,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [folded, setFolded] = useState<ReadonlySet<Status>>(() => new Set(["done"]));
+  const [folded, setFolded] = useState<ReadonlySet<Status | "bots">>(() => new Set(["done"]));
   // Each board's filter: who made the tasks shown (none picked, everyone), kept as it's left.
   const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
   const scopeKey = project?.id ?? scope.kind;
@@ -217,13 +234,28 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const me = state.cloud.me?.name ?? null;
   const people = [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
+  const fold = (id: Status | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
+  const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
+  // Its projects' PR reviewers, between the task groups and Done: + makes another in the box.
+  const bots = (
+    <BoardBots
+      key="bots"
+      bots={state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId))}
+      placeOf={placeOf}
+      folded={folded.has("bots")}
+      onFold={fold("bots")}
+      onAdd={() => openBoxAs("reviewer")}
+      onOpen={actions.openProjectSettings}
+    />
+  );
   return (
     <div className={clsx("kanban", incognito && "incognito")}>
       <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
           {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
-          {groups.map(({ id, label, rows: inGroup }) => (
+          {groups.flatMap(({ id, label, rows: inGroup }) => [
+            ...(id === "done" ? [bots] : []),
             <Group
               key={id}
               id={id}
@@ -250,12 +282,13 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                     if (row.kind === "remote") actions.openRemote(row.task.id);
                     else actions.openChat(row.chat.id);
                   }}
-                  onStart={row.kind === "local" && row.group === "backlog" ? () => startTask(row.chat) : null}
+                  step={stepOf(row, context)}
                 />
               )}
-              onFold={() => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]))}
-            />
-          ))}
+              onFold={fold(id)}
+            />,
+          ])}
+          {!groups.some((g) => g.id === "done") && bots}
         </div>
       </div>
       {composer}
@@ -358,14 +391,14 @@ interface TaskRowProps {
   onRenamed: (title: string | null) => void;
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
-  onStart: (() => void) | null;
+  step: Step | null;
 }
 
 /**
  * As Linear's. Its status is its group's heading's; where that's not its status (Recurring), its own's on it, and how often
  * it's asked again.
  */
-function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onStart }: TaskRowProps) {
+function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step }: TaskRowProps) {
   const line = (
     <div
       {...drag?.listeners}
@@ -394,6 +427,7 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onSta
       <span className="task-title">
         {row.group !== row.status && <StatusIcon status={row.status} />}
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        <RowStep step={step} renaming={renaming} />
         {row.every && <span className="tag">{EVERY[row.every]}</span>}
         {row.pr && <span className="tag">#{row.pr}</span>}
         {row.place && <span className="tag task-place">{row.place}</span>}
@@ -401,20 +435,23 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onSta
       <RowPeople shared={row.shared} person={row.person} />
       <span className="task-time">{since(row.at)}</span>
       <span className="task-actions">
-        <span className="row-buttons">
-          {onStart && (
-            <Tip label="Start">
-              <button type="button" className="row-button" aria-label="Start" onClick={onStart}>
-                <Play size={14} />
-              </button>
-            </Tip>
-          )}
-          {menu && <MoreMenu entries={menu} />}
-        </span>
+        <span className="row-buttons">{menu && <MoreMenu entries={menu} />}</span>
       </span>
     </div>
   );
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
+}
+
+/** A task's next step (Send, Create PR), right by its title, shown on hover: not while it's renamed. */
+function RowStep({ step, renaming }: { step: Step | null; renaming: boolean }) {
+  if (!step || renaming) return null;
+  return (
+    <Tip label={step.label}>
+      <button type="button" className="row-button task-step" aria-label={step.label} onClick={step.run}>
+        {step.icon}
+      </button>
+    </Tip>
+  );
 }
 
 function RowPeople({ shared, person }: { shared: boolean | null; person: string | null }) {

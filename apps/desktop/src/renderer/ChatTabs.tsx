@@ -6,6 +6,7 @@ import type { AgentThread, Review } from "../shared/types";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
+import { Keys } from "./ui/Keys";
 
 /** The boards' column's key (theirs, beside a box: it goes with the chat the box starts). */
 export const NEW_TAB = "new";
@@ -77,7 +78,7 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (
-          <Tip label={<>New agent<span className="tip-keys">⌘T</span></>}>
+          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>}>
             <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
           </Tip>
         )}

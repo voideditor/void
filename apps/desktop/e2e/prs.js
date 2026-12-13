@@ -210,6 +210,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.waitForSelector(".sidebar");
   // The app's own light or dark, not Playwright's.
   await page.emulateMedia({ colorScheme: null });
+  // Its colors are light's (the app's dark till a theme's picked).
+  await page.evaluate(() => window.api.setTheme("light"));
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   const shot = async (name) => {
     if (!PREFIX) return;

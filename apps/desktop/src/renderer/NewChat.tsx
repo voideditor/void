@@ -1,5 +1,5 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
@@ -20,6 +20,8 @@ import type { ShellActions } from "./shellActions";
 import type { Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
+import { Keys } from "./ui/Keys";
+import { Segmented } from "./ui/Segmented";
 
 const NEW_WORKTREE = "__new_worktree__";
 /** How long the box takes to open out (styles.css: its title and choices growing in as long). */
@@ -33,6 +35,13 @@ const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
   recurring: { label: "Recurring", icon: <Repeat size={14} /> },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
+/** Where a PR reviewer or a recurring task runs: on this computer, or in the cloud (off for now). */
+export type Where = "local" | "cloud";
+const WHERE = [
+  { value: "local", label: "Local", icon: <Laptop size={14} /> },
+  { value: "cloud", label: "Cloud coming soon", icon: <Cloud size={14} />, disabled: true },
+] satisfies { value: Where; label: string; icon: ReactNode; disabled?: boolean }[];
+const runsSomewhere = (kind: Kind) => kind === "reviewer" || kind === "recurring";
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
 const isEvery = (value: string): value is Every => Object.hasOwn(EVERY, value);
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
@@ -42,10 +51,16 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; every: Every });
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" } | { kind: "reviewer"; where: Where } | { kind: "recurring"; every: Every; where: Where });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
+type Fields = { title: string; priority: Priority | undefined; kind: Kind; where: Where };
+const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run", where: "local" };
+
+/** The boards' box asked for from elsewhere (a board's Bots' +): opened out, making `kind`, its description focused. */
+const asked = new Set<(kind: Kind) => void>();
+export const openBoxAs = (kind: Kind) => {
+  for (const open of asked) open(kind);
+};
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
@@ -116,6 +131,16 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const open = openedOut || held;
   const { area, byUser } = useEasing(open, closing, () => setClosing(false));
   const focus = () => area.current?.querySelector("textarea")?.focus();
+  useEffect(() => {
+    const openAs = (kind: Kind) => {
+      setFields((was) => ({ ...was, kind }));
+      byUser();
+      setOpenedOut(true);
+      requestAnimationFrame(() => area.current?.querySelector("textarea")?.focus());
+    };
+    asked.add(openAs);
+    return () => void asked.delete(openAs);
+  }, [area, byUser]);
   const openOut = () => {
     byUser();
     setOpenedOut(true);
@@ -194,9 +219,14 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     box.write("");
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
+    const { where } = box.fields;
+    const made = (kind: Kind, t: typeof task): NewTask => {
+      if (kind === "recurring") return { ...t, kind, every, where };
+      return kind === "reviewer" ? { ...t, kind, where } : { ...t, kind };
+    };
     try {
       // GitHub not connected for a PR reviewer: nothing's made, and what was typed is back.
-      if (!(await actions.makeTask({ target, send, files }, target, typed, how === "recurring" ? { ...task, kind: how, every } : { ...task, kind: how }))) return box.write(typed);
+      if (!(await actions.makeTask({ target, send, files }, target, typed, made(how, task)))) return box.write(typed);
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -253,7 +283,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
 
 function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onToggle: () => void }) {
   return (
-    <Tip label={open ? "Collapse" : <>Expand<span className="tip-keys">⇧↩</span></>}>
+    <Tip label={open ? "Collapse" : <>Expand<Keys keys="⇧↩" className="tip-keys" /></>}>
       <button
         type="button"
         className="icon-button composer-more"
@@ -302,6 +332,7 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
           options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}
           onChange={(value) => isKind(value) && onChange({ kind: value })}
         />
+        {runsSomewhere(fields.kind) && <Segmented label="Runs" value={fields.where} segments={WHERE} onChange={(where) => onChange({ where })} />}
       </span>
     </>
   );

@@ -4,6 +4,7 @@ import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { usePopupBounds } from "./popups";
 import { useStableCallbacks } from "./queries";
+import { Keys } from "./ui/Keys";
 
 /**
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
@@ -67,11 +68,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       >
         {entry.icon}
         <span className="label">{entry.label}</span>
-        {entry.key && (
-          <kbd className="menu-key" aria-hidden>
-            {entry.key.toUpperCase()}
-          </kbd>
-        )}
+        {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
       </kit.Item>
     );
   };

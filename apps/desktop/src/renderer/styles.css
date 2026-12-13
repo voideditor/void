@@ -401,6 +401,8 @@ svg {
 .task-row:hover .row-buttons,
 .task-row[data-state="open"] .row-buttons,
 .task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
+.task-row:hover .task-step,
+.task-step:focus-visible,
 .spec-line:hover .spec-buttons {
   visibility: visible;
 }
@@ -712,8 +714,28 @@ svg {
   text-align: left;
 }
 
-.kanban-group:first-child > .kanban-heading {
+.kanban-group:first-child > .kanban-heading,
+.kanban-group:first-child > .kanban-head > .kanban-heading {
   margin-top: 0;
+}
+
+/* A group's heading with a button of its own at its right (Bots': + for another), where a row's ⋯ is (Hover buttons), always shown. */
+.kanban-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.kanban-add {
+  position: absolute;
+  right: calc((34px - var(--control-sm)) / 2);
+  bottom: calc((36px - var(--control-sm)) / 2);
+}
+
+/* A task's next step (Send, Create PR), right by its title, shown on hover as its ⋯ is. */
+.task-step {
+  flex: none;
+  visibility: hidden;
 }
 
 /* Its count, a little nearer its name than the gap. */
@@ -724,8 +746,8 @@ svg {
 }
 
 /* A status's icon, a group's (and on a recurring task, the last task it made's), in its color: what needs you orange, what's
-   working gray and still (what's at work shows in its rows, not in a spinner), Ready green, Backlog faint, Recurring gray,
-   Done its pull request's merged purple. */
+   working gray and still (what's at work shows in its rows, not in a spinner), Ready green, In PR its pull request's open
+   green, Backlog faint, Recurring and Bots gray, Done its pull request's merged purple. */
 .status-icon {
   flex: none;
   color: var(--muted);
@@ -737,6 +759,10 @@ svg {
 
 .status-icon[data-status="ready"] {
   color: var(--added);
+}
+
+.status-icon[data-status="in_pr"] {
+  color: var(--pr-open);
 }
 
 .status-icon[data-status="backlog"] {

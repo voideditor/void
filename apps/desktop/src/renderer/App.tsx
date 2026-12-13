@@ -6,7 +6,6 @@ import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panel
 import type { AppState, ChatMode, SkillId, Thread, UserRequest } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { textDataUrl } from "./attachments";
 import { agentKey, agentTabValue, MainTabs, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { askVoidSwarm, useConnectingGitHub, WHY } from "./ConnectGitHub";
@@ -30,6 +29,7 @@ import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
 import { showError } from "./ui/ErrorPopups";
+import { Keys } from "./ui/Keys";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 
@@ -121,16 +121,11 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
-function suggestionOf({ atPlace, task, skills, connectGitHub }: ShellModel, actions: ShellActions) {
+function suggestionOf({ atPlace, task }: ShellModel, actions: ShellActions) {
   if (!atPlace || !task) return null;
   const { projectId, worktreePath } = task;
   // Its pull request's opened or merged by the agent, on GitHub: GitHub connected first, if it isn't.
-  const withSkill = (why: string, text: string, id: SkillId) =>
-    void connectGitHub(why).then((connected) => {
-      if (!connected) return;
-      const skill = skills?.find((k) => k.id === id);
-      actions.instructIn(projectId, worktreePath, text, skill ? [{ type: "file", mediaType: "text/markdown", filename: `${id}.md`, url: textDataUrl(skill.content, "text/markdown") }] : []);
-    });
+  const withSkill = (why: string, text: string, skill: SkillId) => actions.askWithSkill(projectId, worktreePath, { why, text, skill });
   return (
     <PrSuggestion
       projectId={projectId}
@@ -203,7 +198,7 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 function Toggles({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
   return (
     <div className="panel-toggles">
-      <Tip label={<>Side panel<span className="tip-keys">{platform === "darwin" ? "⌥⌘B" : "Ctrl+Alt+B"}</span></>}>
+      <Tip label={<>Side panel<Keys keys={platform === "darwin" ? "⌥⌘B" : "Ctrl+Alt+B"} className="tip-keys" /></>}>
         <button type="button" className={clsx("icon-button", shown && "on")} aria-label="Side panel" aria-pressed={shown} onClick={onToggle}>
           <PanelRight size={16} />
         </button>

@@ -444,7 +444,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Swarm Manager");
   check((await shownTab()) === "Swarm Manager", "Swarm Manager shows the task's chat again");
   // Opened over the Swarm Manager, the column's the Swarm Manager's own: the agent's is its own, hidden, and the Swarm
-  // manager's is open again as it was left (docs/design.md, The side column).
+  // Manager's is open again as it was left (docs/design.md, The side column).
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();

@@ -472,9 +472,9 @@ tall with its icon (14) and words in `--muted`.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
   Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
-  Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
-  capitals, where the projects' names start; the whole row a button but its +: clicked, every project's tasks on one
-  board, "All projects", each row with its project's name (a `.tag` at
+  Projects, a heading that's a row of its own, as tall as a project's (its word a section label's: `--text-xs`, 500,
+  `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +: clicked, every
+  project's tasks on one board, "All projects", each row with its project's name (a `.tag` at
   its title's column's right end, every row's lined up there), and the task box as every board has it, with a project picker
   right of its worktree's (a pill, as that is, `Folder` and its name; its list the projects, each
   with `Folder` (No project one of them), then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there

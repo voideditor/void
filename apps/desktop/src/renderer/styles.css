@@ -234,19 +234,18 @@ svg {
   margin: 10px 8px 0;
   /* Its + as far in from its end as from its background's top and bottom (32 tall: 4). */
   padding-right: calc((32px - var(--control-sm)) / 2);
-  color: var(--faint);
 }
 
-/* Its name, small and quiet, where the projects' names start; the button's the row, all but its +. */
+/* Its name, a section label's (.section-label), where the projects' names start; the button's the row, all but its +. */
 .sidebar-head-label {
   flex: 1;
   align-self: stretch;
   min-width: 0;
   padding: 0 8px;
+  color: var(--text);
   font-size: var(--text-xs);
-  letter-spacing: 0.06em;
+  font-weight: var(--weight-medium);
   text-align: left;
-  text-transform: uppercase;
 }
 
 /* A project's or a team's mark: its first letter on a square (20, as an avatar is) in the text's color. */

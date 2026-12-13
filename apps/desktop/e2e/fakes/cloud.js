@@ -3,7 +3,9 @@
 // supabase/migrations say); the functions the app calls; and a session for the app to keep, as signed in (signIn). Not its
 // realtime: its socket's refused, so the app reads only as it's asked. Enough of PostgREST for what the app sends:
 // select with embeds (!inner too) and filters on them, eq, neq, gt(e), lt(e), in, is, (i)like, the full-text searches,
-// or, order, limit; inserts, upserts, updates and deletes.
+// or, order, offset, limit; inserts, upserts, updates and deletes, each undone if it breaks a unique key (as checked when
+// it ends: the migrations' are deferred). A table's writes refused, with what's said, as a check sets cloud.refusing; a
+// URL past 16 KB refused, as the API's gateway does.
 // Usage: const cloud = await fakeCloud(rows); launch with VOID_SUPABASE_URL=cloud.url; cloud.signIn(dataDir); cloud.db.
 const http = require("node:http");
 const fs = require("node:fs");
@@ -14,6 +16,8 @@ const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks
 /** What an embed joins on: the row's column and the embedded table's. */
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
+/** Each table's unique keys besides its id, as supabase/migrations names them. */
+const UNIQUE = { messages: { messages_chat_seq: ["chat_id", "seq"] } };
 const now = () => new Date().toISOString();
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -178,6 +182,8 @@ async function fakeCloud(seed) {
   const visible = (table, who) => db[table].filter((r) => readable[table](who, r));
   /** Ever since the app started: every request, as "GET tasks", "POST rpc/my_orgs". */
   const requests = [];
+  /** Tables whose writes fail, by what's said: as a check sets it. */
+  const refusing = {};
 
   /** A row with its embeds (each a row of its own table, as readable), or null if an !inner one has none. */
   function embedded(table, row, tree, who) {
@@ -204,8 +210,22 @@ async function fakeCloud(seed) {
       }
     }
     if (params.get("order")) rows = order(rows, params.get("order"));
+    if (params.get("offset")) rows = rows.slice(Number(params.get("offset")));
     if (params.get("limit")) rows = rows.slice(0, Number(params.get("limit")));
     return rows;
+  }
+
+  /** A request's change to the table, all of it or (one of its unique keys broken as it ends) none: Postgres's error. */
+  function atOnce(table, change) {
+    const was = db[table].map((row) => ({ ...row }));
+    const out = change();
+    for (const [name, cols] of Object.entries(UNIQUE[table] ?? {})) {
+      const keys = db[table].map((row) => JSON.stringify(cols.map((col) => row[col])));
+      if (new Set(keys).size === keys.length) continue;
+      db[table] = was;
+      throw Object.assign(new Error(`duplicate key value violates unique constraint "${name}"`), { code: "23505", status: 409 });
+    }
+    return out;
   }
 
   const DEFAULTS = {
@@ -289,12 +309,14 @@ async function fakeCloud(seed) {
       return { status: 200, json: RPC[name](who, body ?? {}) ?? null };
     }
     if (!TABLES.includes(name)) throw Object.assign(new Error(`Could not find the table 'public.${name}'`), { code: "PGRST205", status: 404 });
+    const reads = req.method === "GET" || req.method === "HEAD";
+    if (!reads && refusing[name]) throw Object.assign(new Error(refusing[name]), { code: "P0001", status: 400 });
     let rows;
-    if (req.method === "GET" || req.method === "HEAD") rows = read(name, url.searchParams, who);
-    else if (req.method === "POST") rows = write(name, body, url.searchParams, prefer, who);
+    if (reads) rows = read(name, url.searchParams, who);
+    else if (req.method === "POST") rows = atOnce(name, () => write(name, body, url.searchParams, prefer, who));
     else {
       rows = read(name, url.searchParams, who);
-      if (req.method === "PATCH") for (const row of rows) Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, body);
+      if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => Object.assign(db[name].find((r) => r === row || r.id === row.id) ?? {}, body)));
       if (req.method === "DELETE") remove(name, rows.map((r) => r.id));
     }
     if (req.method !== "GET" && !/return=representation/.test(prefer)) return { status: req.method === "POST" ? 201 : 204 };
@@ -313,6 +335,7 @@ async function fakeCloud(seed) {
       requests.push(`${req.method} ${url.pathname.replace(/^\/rest\/v1\//, "")}`);
       let reply;
       try {
+        if (req.url.length > 16_384) throw Object.assign(new Error("Request-URI Too Large"), { code: "414", status: 414 });
         reply = answer(req, url, raw ? JSON.parse(raw) : undefined);
       } catch (err) {
         reply = { status: err.status ?? 400, json: { code: err.code ?? "PGRST000", message: err.message, details: null, hint: null } };
@@ -337,7 +360,7 @@ async function fakeCloud(seed) {
     fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
   }
 
-  return { url, db, requests, signIn, close: () => server.close() };
+  return { url, db, requests, refusing, signIn, close: () => server.close() };
 }
 
 module.exports = { fakeCloud };

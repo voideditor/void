@@ -171,12 +171,12 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
  * (generated if left blank), the description, a priority, who's making it and what it makes. While Just me's on (only the
  * board's ⋯ turns it on), it says so, its × turning it off.
  */
-export function NewChat({ shell: { state, view }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
   const project = state.projects.find((p) => p.id === target.projectId);
-  const justMe = useJustMe(project);
+  const justMe = useJustMe(justMeFor);
   const [every, setEvery] = useState<Every>("day");
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
@@ -196,7 +196,7 @@ export function NewChat({ shell: { state, view }, box: { target, send, files }, 
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     try {
       await actions.makeTask({ target, send, files }, target, typed, how === "recurring" ? { ...task, kind: how, every } : { ...task, kind: how });
-      if (justMe.on) setIncognito(justMe.on.id, false);
+      if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
       box.write(typed);
@@ -211,6 +211,8 @@ export function NewChat({ shell: { state, view }, box: { target, send, files }, 
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={making === "reviewer" ? "What it checks on each pull request" : "Describe a task"}
+          // ⌘→ with nothing in it: the page Back left, again.
+          onForward={ahead ? goForward : undefined}
           busy={busy}
           error={error}
           onClearError={() => setError(null)}
@@ -277,8 +279,8 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
     <>
       <Picker
         label="Priority"
-        icon={<PriorityIcon priority={fields.priority} />}
-        // None picked, it says Priority.
+        icon={fields.priority && <PriorityIcon priority={fields.priority} />}
+        // None picked, it says Priority, no icon.
         value={fields.priority ?? ""}
         placeholder="Priority"
         options={PRIORITY_OPTIONS}
@@ -326,9 +328,10 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * On every project's board, where what's sent goes: a project, No project, or New project, whose menu (the sidebar's +'s)
- * opens beside it; what's chosen there the sidebar does, as from its own. Then, under Suggested, the repositories other
- * agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed going with it.
+ * On every project's board, right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
+ * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
+ * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
+ * going with it. At first, the project a message was last sent in.
  */
 function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.
@@ -345,12 +348,11 @@ function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[
   return (
     <PillMenu
       label="Project"
-      icon={picked ? <Folder size={14} /> : <X size={14} />}
+      icon={<Folder size={14} />}
       text={picked?.name ?? "No project"}
       onOpenChange={newProject.onOpenChange}
       entries={[
         ...projects.map((p): MenuEntry => ({ label: p.name, icon: <Folder size={14} />, checked: p === picked, run: pick(p.id) })),
-        { label: "No project", icon: <X size={14} />, checked: picked === null, run: pick(null) },
         { label: "New project", icon: <Plus size={14} />, submenu: newProject.entries },
         ...suggested,
       ]}
@@ -358,10 +360,10 @@ function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[
   );
 }
 
-/** Just me, only where a task's shared at all (a project on GitHub): the project it's on for, and while it is, its pill. */
-function useJustMe(project: Project | undefined) {
-  const on = useIncognito(project?.repo ? project.id : undefined) ? project : undefined;
-  return { on, pill: on && <JustMe onOff={() => setIncognito(on.id, false)} /> };
+/** Just me, where the board has it (`key`, whose it is): while it's on, its pill; sent, the task's only yours, and it's off. */
+function useJustMe(key: string | null) {
+  const on = useIncognito(key ?? undefined) ? key : null;
+  return { on, pill: on && <JustMe onOff={() => setIncognito(on, false)} /> };
 }
 
 /** Just me, on: what it says pointed at; its × turns it off (no tooltip of its own). */

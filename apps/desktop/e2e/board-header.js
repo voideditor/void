@@ -1,7 +1,7 @@
 // A board's header and its empty line (docs/design.md, The board; Empty): every board has its filter (Filter by creator,
 // Everyone's E at least; none of who sees them), No project's too, as tall with a project's ⋯ as without, so every board's
 // tasks start as high; with no tasks, "Send a task to get started" in its middle. A task is shared only in a project on
-// GitHub: in one that isn't (or in no project), its row says nothing, its board has no Just me. The task box's New project
+// GitHub: in one that isn't (or in no project), its row says nothing; every board's ⋯ has Just me. The task box's New project
 // (on every project's board)
 // opens New project's menu beside it, as Projects' + has it, and what's chosen there is done as from the +.
 // Usage: node e2e/board-header.js
@@ -114,8 +114,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     "an empty board: Send a task to get started in its middle (across and down), its header as high", { full, empty });
   check(blogHead.tools && blogHead.e, "an empty board keeps its header: its filters, the E", blogHead);
   check(shopHead.seen.length === 0 && shopHead.tip === "Filter by creator", "its filter: Filter by creator alone (none of who sees them)", shopHead);
-  // Shared only on GitHub: shop's rows say who sees them and its ⋯ has Just me; docs' say nothing, its ⋯ has none, and
-  // its task's only yours; on All projects, each as on its own.
+  // Shared only on GitHub: shop's rows say who sees them, docs' say nothing (its task's only yours); every board's ⋯ has
+  // Just me; on All projects, each row as on its own board.
   const sharing = async (name) => {
     await open(name);
     const icons = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".kanban .task-row")].map((r) => [r.dataset.title, r.querySelector(".task-share-icon")?.getAttribute("aria-label") ?? null])));
@@ -136,8 +136,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     shop,
   );
   check(
-    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Settings…"]),
-    "a project not on GitHub: its row says nothing (never shared), its ⋯ has no Just me",
+    JSON.stringify(docs.icons) === JSON.stringify({ "Index the docs": null }) && JSON.stringify(docs.more) === JSON.stringify(["Settings…", "Just me"]),
+    "a project not on GitHub: its row says nothing (never shared); its ⋯, Settings… and Just me, as every board's",
     docs,
   );
   check(all.icons["Index the docs"] === null && typeof all.icons["Add checkout"] === "string", "on All projects, the same: only a GitHub project's rows say who sees them", all.icons);

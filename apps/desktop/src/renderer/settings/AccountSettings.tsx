@@ -4,8 +4,8 @@ import { api, errorMessage } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
-import { Tip } from "../Tip";
 import { Setting } from "./ProjectSettings";
+import { Tip } from "../Tip";
 import "./Settings.css";
 
 /** Why Void asks for access to the user's repos, and which to give it. */
@@ -58,9 +58,7 @@ export function AccountSettings() {
         <Tip label={ACCESS} cut>
           <span className="setting-value">{ACCESS}</span>
         </Tip>
-        <button type="button" className="button" onClick={() => void api.openExternal(BOTS_ACCESS).catch((err: unknown) => showError("Couldn’t open GitHub", err))}>
-          Configure
-        </button>
+        <button type="button" className="button" onClick={() => void api.openExternal(BOTS_ACCESS).catch((err: unknown) => showError("Couldn’t open GitHub", err))}>Configure</button>
       </Setting>
     </>
   );

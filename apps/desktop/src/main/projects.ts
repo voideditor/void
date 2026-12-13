@@ -1,7 +1,8 @@
 import { dialog } from "electron";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import type { AppState, FolderSetting, Thread, Worktree } from "../shared/types";
+import { NO_PROJECT, type AppState, type FolderSetting, type Thread, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
@@ -147,6 +148,39 @@ async function baseBranchOf(worktreePath: string): Promise<string | null> {
   return null;
 }
 
+/**
+ * No project: a project as any other, its own local repository in the app's folder (its tasks' worktrees, agents, files and
+ * terminal as any project's), made the first time the app runs without it on file; chats saved in none are its (store.ts).
+ */
+export async function ensureNoProject(): Promise<void> {
+  if ((await store.projects()).some((p) => p.id === NO_PROJECT)) return;
+  const folder = path.join(store.dir, "no-project");
+  // Its repository, made where it can be; else a project with no folder, its chats still its.
+  const made =
+    existsSync(folder) ||
+    (await createProjectRepo("No project", folder, false).then(
+      () => true,
+      (err: unknown) => {
+        console.error("couldn't make No project's folder:", err);
+        return false;
+      },
+    ));
+  await serialized(async () => store.saveProjects([...(await store.projects()), { id: NO_PROJECT, name: "No project", ...(made && { path: folder }) }]));
+}
+
+/** Where a task sent with no project picked goes: No project, made if it isn't on file, back if it was removed (as any project added again). */
+export async function noProject(): Promise<string> {
+  await ensureNoProject();
+  await serialized(async () => {
+    const projects = await store.projects();
+    const project = projects.find((p) => p.id === NO_PROJECT);
+    if (!project?.removedAt) return;
+    delete project.removedAt;
+    await store.saveProjects(projects);
+  });
+  return NO_PROJECT;
+}
+
 /** Git's state of each of a project's worktrees, by path. */
 export async function projectWorktreeStatus(projectId: string) {
   const project = await projectOf(projectId);
@@ -196,7 +230,11 @@ export const projectHandlers = {
     if (other) return { state: await loadState(), error: `That folder is already ${other.name}’s.` };
     return { state: await changeProject(projectId, (project) => void (project.path = root)) };
   },
-  removeProject: (projectId) => changeProject(projectId, (project) => void (project.removedAt = Date.now()), true),
+  // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too).
+  removeProject: async (projectId) => {
+    if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has tasks in it: delete them first.");
+    return changeProject(projectId, (project) => void (project.removedAt = Date.now()), true);
+  },
   getProjectsFolder: () => store.projectsFolder(),
   setProjectsFolder: (dir) => chooseFolder(dir, store.projectsFolder, store.saveProjectsFolder),
   getWorktreesFolder: () => store.worktreesFolder(),

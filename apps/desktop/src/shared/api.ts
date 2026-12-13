@@ -22,7 +22,7 @@ export interface Api {
   /** What deleting the worktree would delete, to ask about first. */
   worktreeDeletion: (projectId: string, worktreePath: string) => Promise<{ label: string; detail: string }>;
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
-  /** Starts a backlog task: into the swarm it belongs to, else its own worktree. */
+  /** Starts a backlog task as a task of its own: in a new worktree of its own (in a repository), its agent at work. */
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;

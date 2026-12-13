@@ -121,6 +121,7 @@ async function startAgain(): Promise<void> {
   );
   session = reached?.opened ?? null;
   if (session) kept = null;
+  if (session?.current) await stampTeam(session.current);
   // Signed out: nothing of the cloud shown, nor kept for next time.
   else if (reached) {
     kept = null;
@@ -129,6 +130,16 @@ async function startAgain(): Promise<void> {
     rmSync(keptFile(), { force: true });
   }
   changed();
+}
+
+/**
+ * Chats with no team (made before each took the team it was made in, or signed out): the team shown now's, so each board
+ * shows a team's tasks alone.
+ */
+async function stampTeam(team: string): Promise<void> {
+  const teamless = (await store.threads()).filter((t) => !t.teamId);
+  for (const t of teamless) await store.update(t.id, (thread) => void (thread.teamId ??= team));
+  if (teamless.length > 0) emit("state:changed");
 }
 
 async function openSession(): Promise<Session | null> {

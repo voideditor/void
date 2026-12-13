@@ -578,6 +578,7 @@
 /*
  * Its priority, a button its menu opens from, in the room before its title: its icon right under its group's heading's
  * state icon (8 before where the name starts, as that one is), not a grid column, so its title starts where every row's does.
+ * With none, nothing's there (its menu, right-clicked, sets one).
  */
 .task-priority {
   position: absolute;
@@ -1122,7 +1123,7 @@
   box-sizing: content-box;
 }
 
-/* What's picked in the menu an entry opens, before its chevron: e.g. Effort's level. */
+/* What an entry's on, at its right: a team's Owner; before a submenu's chevron, what's picked in it (Effort's level). */
 .menu-value {
   margin-left: auto;
   padding-left: 16px;
@@ -1160,6 +1161,8 @@
   height: min(280px, var(--radix-dropdown-menu-content-available-height));
   box-shadow: none;
   font-size: var(--text-sm);
+  /* Outlined only, as its Effort levels are: no shadow. */
+  box-shadow: none;
 }
 
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
@@ -1231,6 +1234,7 @@
   min-width: 0;
   box-shadow: none;
   font-size: var(--text-sm);
+  box-shadow: none;
 }
 
 /* A provider's logo (ProviderIcon), 14 square in the color of what it's in; with none known, its name's first letter on a square. */

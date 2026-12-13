@@ -333,8 +333,8 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   // ---- other agents' chats aren't rows: the Kanban's tasks are the app's chats' worktrees
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 10000 });
   check(
-    JSON.stringify(await tasks()) === JSON.stringify(["App chat"]) && JSON.stringify(await page.locator(".tree .row .label").allTextContents()) === JSON.stringify(["demo"]),
-    "other agents' chats have no rows: the project's Kanban lists the worktree with a chat of the app's, by its chat's name (not the repository's own checkout, nor worktrees with only theirs); the sidebar, just the project",
+    JSON.stringify(await tasks()) === JSON.stringify(["App chat"]) && JSON.stringify(await page.locator(".tree .row .label").allTextContents()) === JSON.stringify(["demo", "No project"]),
+    "other agents' chats have no rows: the project's Kanban lists the worktree with a chat of the app's, by its chat's name (not the repository's own checkout, nor worktrees with only theirs); the sidebar, just the projects (No project one)",
     { tasks: await tasks(), sidebar: await page.locator(".tree .row .label").allTextContents() },
   );
   await openTask("App chat");

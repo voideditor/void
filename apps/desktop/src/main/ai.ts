@@ -120,6 +120,7 @@ async function settle(threadId: string, reply: Going): Promise<void> {
   if (after.some((m) => m.role === "user" && forAgent(userCall(m.text)))) replyTo(threadId);
 }
 
+/** `fast`: the models whose fast mode is on. */
 type SavedSettings = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean>; mode?: ChatMode };
 const saved = async (): Promise<SavedSettings> => (await readJson<SavedSettings>(app().settingsFile)) ?? {};
 const save = (change: (current: SavedSettings) => SavedSettings) =>
@@ -155,9 +156,9 @@ async function quickAsk(system: string, prompt: string, ms: number): Promise<str
   if (!option) return null;
   const signal = AbortSignal.timeout(ms);
   const via = await app().providers.agentFor(option);
+  // Its usual speed: fast mode's for the user's chats.
   if (via) return (await agentAnswer(via, { system, prompt, signal })).trim() || null;
   const { streamText } = await import("ai");
-  // Its usual speed: fast mode's for the user's chats.
   return (await streamText({ model: await languageModel(option, efforts[option.id] ?? null, false), system, prompt, abortSignal: signal }).text).trim() || null;
 }
 
@@ -307,10 +308,10 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     },
     env: projectId ? { names: () => envVars.names(projectId), values: () => envVars.values(projectId), set: (name, value) => envVars.set(projectId, name, value) } : null,
   };
-  // An agent's told its default effort too, where it says one (its own config's might be another), and its fast mode's word.
-  const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? (via.fastMode ?? null) : null, learned: (levels: Levels) => void providers.learned(via, levels).catch(() => {}) };
+  // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
+  const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };
   const produce = chat
-    ? () => agentChunks({ thread, ctx, store, via: chat, keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
+    ? () => agentChunks({ thread, ctx, store, via: chat, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
     : async () => apiChunks({ thread, option, window: await providers.windowOf(option), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }
@@ -337,7 +338,7 @@ async function leadOf(thread: Thread, model: string): Promise<TaskLead | null> {
   const { projectId, worktreePath: task } = thread;
   if (thread.role || !projectId || !task || Object.hasOwn((await store.layout()).branches, task) || !(await isRepository(task))) return null;
   const repo = (await store.projects()).find((p) => p.id === projectId)?.path;
-  return repo ? { repo, task, projectId, model } : null;
+  return repo ? { repo, task, projectId, model, ...(thread.teamId && { teamId: thread.teamId }) } : null;
 }
 
 /** Changes the chat as saved, in turn with every other write to it: false if it's gone. */

@@ -184,8 +184,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "projects", "project:p-shop", "project:p-blog"]),
-    "every section, in the sidebar's order, the projects' last",
+    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "projects", "project:p-shop", "project:p-blog", "project:no-project"]),
+    "every section, in the sidebar's order, the projects' last (No project's one)",
     got.sections.map((s) => s.id),
   );
   check(
@@ -292,12 +292,15 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await modal.waitFor();
   check(!!(await atTop("configurations", "Configurations")), "opened again, it's at the section last in view", await layout());
 
-  // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so
+  // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
+  // A window a little taller here: the last skill's in view at the page's end, over the projects' sections (No project's too).
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
+  await sleep(300);
   await page.evaluate(() => {
     const view = document.querySelector(".page.settings .settings-page");
     view.scrollTop = view.scrollHeight;
   });
-  check(await chosen("blog"), "scrolled by hand to the page's end: the last section's chosen", await layout());
+  check(await chosen("No project"), "scrolled by hand to the page's end: the last section's chosen", await layout());
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Configurations$/ }).click();
   check(!!(await atTop("configurations", "Configurations")), "chosen in the sidebar again, back up the page");
   await page.locator(".page.settings .settings-nav-item", { hasText: /^shop$/ }).click();
@@ -316,6 +319,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
   await scrollTo("configurations", -0.9);
   check(await chosen("Configurations"), "scrolled from there by hand: the one across the line chosen again", await layout());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+  await sleep(300);
 
   // ---- Skills' System prompt: the app's own part of each agent's, to read
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Skills$/ }).click();

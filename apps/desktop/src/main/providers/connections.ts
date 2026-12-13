@@ -181,8 +181,8 @@ function modelsOf(p: CatalogProvider, kept: (modelId: string) => boolean = () =>
   const lead = line.filter(([, m]) => m.released === line[0]?.[1].released).sort(([a], [b]) => a.length - b.length)[0];
   return (lead ? [lead, ...newest.filter((entry) => entry !== lead)] : newest).map(([modelId, model]) => {
     const { npm = p.npm, api, output, window } = model;
-    const id = OWN_IDS.has(p.id) ? modelId : `${p.id}/${modelId}`;
-    return withFast({ option: { id, provider: p.id, label: model.name, ...effortsOf(model) }, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) }, model.fast, p.id);
+    const option = { id: OWN_IDS.has(p.id) ? modelId : `${p.id}/${modelId}`, provider: p.id, label: model.name, ...effortsOf(model) };
+    return withFast({ option, modelId, npm, ...(api && { api }), ...(output && { output }), ...(window && { window }) }, model.fast, p.id);
   });
 }
 

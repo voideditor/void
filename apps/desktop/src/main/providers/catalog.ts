@@ -16,10 +16,10 @@ export interface CatalogModel {
   name: string;
   /** When it came out, as "YYYY-MM-DD". */
   released?: string;
-  /** It doesn't reason before it answers, the catalog says (models.dev's `reasoning`). */
-  reasoning?: false;
   /** Its line, whatever its version: "claude-opus". */
   family?: string;
+  /** It doesn't reason before it answers, the catalog says (models.dev's `reasoning`). */
+  reasoning?: false;
   efforts?: string[];
   /** Its fast mode, where it has one: faster replies, for more money. */
   fast?: CatalogFast;
@@ -58,10 +58,18 @@ const UNOFFERED = new Set(["github-copilot"]);
 
 /** Each field as far as it's understood: one that isn't leaves the rest. */
 const RawModel = z.object({
-  name: opt(z.string()), release_date: opt(z.string()), family: opt(z.string()), tool_call: opt(z.boolean()), type: z.unknown().optional(), status: opt(z.string()),
-  modalities: opt(z.object({ output: opt(z.array(z.unknown())) })), limit: opt(z.object({ output: opt(z.number()), context: opt(z.number()), input: opt(z.number()) })),
-  reasoning: opt(z.boolean()), reasoning_options: each(z.object({ type: opt(z.string()), values: opt(z.array(z.unknown())) })), provider: opt(z.object({ npm: opt(z.string()), api: opt(z.string()) })),
+  name: opt(z.string()),
+  release_date: opt(z.string()),
+  family: opt(z.string()),
+  tool_call: opt(z.boolean()),
+  type: z.unknown().optional(),
+  status: opt(z.string()),
+  modalities: opt(z.object({ output: opt(z.array(z.unknown())) })),
+  limit: opt(z.object({ output: opt(z.number()), context: opt(z.number()), input: opt(z.number()) })),
+  reasoning: opt(z.boolean()),
+  reasoning_options: each(z.object({ type: opt(z.string()), values: opt(z.array(z.unknown())) })),
   experimental: opt(z.object({ modes: opt(z.object({ fast: opt(z.object({ provider: opt(z.object({ body: opt(z.record(z.string(), z.json())), headers: opt(z.record(z.string(), z.string())) })) })) })) })),
+  provider: opt(z.object({ npm: opt(z.string()), api: opt(z.string()) })),
 });
 const RawProvider = z.object({ name: z.string().min(1), npm: z.string(), api: opt(z.string()), env: each(z.string()), models: z.record(z.string(), z.unknown()).catch({}) });
 const Raw = z.record(z.string(), z.unknown()).catch({});
@@ -89,8 +97,8 @@ function kept(m: RawModel, modelId: string): CatalogModel {
   return {
     name: m.name ?? modelId,
     ...(m.release_date && { released: m.release_date }),
-    ...(m.reasoning === false && { reasoning: false }),
     ...(m.family && { family: m.family }),
+    ...(m.reasoning === false && { reasoning: false }),
     ...(efforts && { efforts }),
     ...(fast && { fast }),
     ...(npm && { npm }),

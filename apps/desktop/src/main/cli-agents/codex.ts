@@ -30,7 +30,7 @@ const SIGNED_OUT = "Codex isn't signed in: run `codex login`.";
 const Started = z.object({ thread: z.object({ id: z.string() }) });
 const Begun = z.object({ turn: z.object({ id: z.string() }) });
 const Account = z.object({ account: z.unknown().optional(), requiresOpenaiAuth: z.boolean() });
-const Model = z.object({
+const Listed = z.object({
   model: z.string(),
   displayName: z.string(),
   hidden: z.boolean(),
@@ -41,7 +41,7 @@ const Model = z.object({
   serviceTiers: z.array(z.object({ id: z.string(), name: z.string().nullish() })).nullish().catch(null),
   additionalSpeedTiers: z.array(z.string()).nullish().catch(null),
 });
-const Models = z.object({ data: z.array(Model) });
+const Models = z.object({ data: z.array(Listed) });
 const FileUpdate = z.object({ path: z.string() });
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
@@ -340,7 +340,7 @@ class CodexTurn {
 }
 
 /** The service tier that makes a model fast: the one Codex names Fast ("priority"); or, an older Codex's, its "fast" speed tier. */
-function fastTier(m: z.infer<typeof Model>): string | undefined {
+function fastTier(m: z.infer<typeof Listed>): string | undefined {
   const tiers = m.serviceTiers ?? [];
   const named = tiers.find((t) => t.name?.toLowerCase() === "fast") ?? tiers.find((t) => t.id === "priority" || t.id === "fast");
   if (named) return named.id;

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import type { AgentThread, AppState, NewProjectKind, Project, Thread, Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
@@ -52,8 +52,13 @@ function taskAt(project: Project | undefined, place: Target | null): Task | null
   return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
 }
 
-/** A chat's task's own chat, whose column beside it is the task's: in a repository, its swarm manager (its first with no role). */
+/**
+ * A chat's task's own chat, whose column beside it is the task's: an agent's of a task with no worktree, the one it links to;
+ * in a repository, its swarm manager (its first with no role).
+ */
 export function taskRootOf(state: AppState, chat: Thread): Thread {
+  const linked = chat.taskId ? state.threads.find((t) => t.id === chat.taskId) : undefined;
+  if (linked) return linked;
   const project = state.projects.find((p) => p.id === chat.projectId);
   const task = project?.git ? taskAt(project, chat) : null;
   return (task && chatsIn(state.threads, task.worktreePath).find((t) => !t.role)) || chat;
@@ -93,27 +98,33 @@ export interface AgentChat {
   chat: Thread;
 }
 
-/** A task's agents, oldest first: in its worktree, its chats but its own; on each of its branches, the first. */
-function agentsOf(threads: Thread[], task: Task, root: Thread): AgentChat[] {
+/**
+ * A task's agents, oldest first, every task's (so any can have more): in its worktree, its chats but its own, and on each of
+ * its branches, the first; a task with no worktree's (`task` none), those linked to its own chat.
+ */
+function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
+  const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
+  if (!task) return linked;
   return [
     ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
     ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
+    ...linked,
   ].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
 }
 
-/** A box's board: its project's (with a worktree picked in the box, that's the box's), or No project's; or every project's. */
+/** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */
 function boardOf(view: View, project: Project | undefined): Scope | null {
   if (view.kind === "all") return { kind: "all" };
   if (view.kind !== "new") return null;
-  return project ? { kind: "project", project } : { kind: "none" };
+  return project ? { kind: "project", project } : { kind: "all" };
 }
 
-/** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); none, none. */
+/** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); else the first. */
 function lastProject({ threads, projects }: AppState): Target {
-  let last: { at: number; projectId: string | null } = { at: 0, projectId: null };
+  let last: { at: number; projectId: string | null } = { at: 0, projectId: projects.at(0)?.id ?? null };
   for (const thread of threads) {
     const sent = thread.messages.reduce((at, m) => (m.role === "user" && m.createdAt > at ? m.createdAt : at), 0);
-    if (sent > last.at && (thread.projectId === null || projects.some((p) => p.id === thread.projectId))) last = { at: sent, projectId: thread.projectId };
+    if (sent > last.at && projects.some((p) => p.id === thread.projectId)) last = { at: sent, projectId: thread.projectId };
   }
   return projectTarget(last.projectId);
 }
@@ -124,26 +135,33 @@ function boxOf(state: AppState, view: View): Box | null {
   return view.kind === "all" ? { target: view.pick ?? lastProject(state), send: null, files: [] } : null;
 }
 
-/** The board a page goes back to: its project's; a chat in no project's, No project's. Its name's before the page's title. */
-function backOf(view: View, project: Project | undefined, at: Target | null) {
-  if (view.kind === "new") return null;
-  if (project) return { name: project.name, target: projectTarget(project.id) };
-  return at?.projectId === null ? { name: "No project", target: projectTarget(null) } : null;
+/** Whose Just me a board has: every board its own (a project's, No project's, All projects'), for the next task sent from it. */
+function justMeOf(board: Scope | null): string | null {
+  if (!board) return null;
+  return board.kind === "project" ? board.project.id : board.kind;
+}
+
+/** A page's board: its project's. Its name's before the page's title; Back goes to it, unless the page was opened from All projects (goBack). */
+function backOf(view: View, project: Project | undefined) {
+  return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
 /**
  * What a page shows, and where: its chat, its place and its task (docs/design.md, A task), the task's agents (null outside
- * a task's chats); its board and box, and the board it goes back to.
+ * a task's chats); its board and box (and the project its Just me is for), and the board it goes back to.
  */
 function locate(state: AppState, view: View) {
   const at = placeOf(state, view);
   const project = state.projects.find((p) => p.id === at?.projectId);
-  const task = taskAt(project, at);
+  // A worktree's task, in a repository; any other's, its own chat's (taskRoot).
+  const task = project?.git ? taskAt(project, at) : null;
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
+  const board = boardOf(view, project);
+  const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board: boardOf(view, project), box: boxOf(state, view), back: backOf(view, project, at),
-    agentChats: taskRoot && project?.git && task ? agentsOf(state.threads, task, taskRoot) : null,
+    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project),
+    agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder.
     cwd: at?.worktreePath ?? project?.path ?? null,
@@ -157,8 +175,34 @@ function shownOf(view: View, { thread, taskRoot }: ReturnType<typeof locate>, ag
   return { agentThread, shownKey, shownTab: shownKey ?? (view.kind === "new" ? NEW_TAB : null), sideKey: taskRoot?.id ?? shownKey ?? NEW_TAB };
 }
 
+type AllBoard = Extract<View, { kind: "all" }>;
+
+/** All projects' board while it's the last board shown (none once another board is): a page opened from it goes back to it. */
+function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
+  if (view?.kind === "all") return view;
+  return view === null || view.kind === "new" ? null : was;
+}
+
+/**
+ * The view picked (none till one is); All projects' board if that's the board pages were last opened from; and the page Back
+ * last left (`ahead`), which ⌘→ shows again: gone once anything else is shown, as a browser's forward is.
+ */
+function useNav() {
+  const [nav, setNav] = useState<{ view: View | null; allBoard: AllBoard | null; ahead: View | null }>({ view: null, allBoard: null, ahead: null });
+  const setView = useCallback(
+    (next: SetStateAction<View | null>) =>
+      setNav((was) => {
+        const view = typeof next === "function" ? next(was.view) : next;
+        return view === was.view ? was : { view, allBoard: lastAll(view, was.allBoard), ahead: null };
+      }),
+    [],
+  );
+  const setAhead = useCallback((left: View) => setNav((was) => ({ ...was, ahead: left })), []);
+  return { chosenView: nav.view, allBoard: nav.allBoard, ahead: nav.ahead, setView, setAhead };
+}
+
 function useShellState(state: AppState) {
-  const [chosenView, setView] = useState<View | null>(null);
+  const { chosenView, allBoard, ahead, setView, setAhead } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
   // Invite people…'s dialog, open.
@@ -173,7 +217,7 @@ function useShellState(state: AppState) {
   const [boxPlaces, setBoxPlaces] = useState<ReadonlySet<string>>(() => new Set());
   // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
   // (its box's picker the way to one).
-  const firstProject = state.projects.at(0)?.id ?? null;
+  const firstProject = state.projects.at(0)?.id;
   const view = useMemo((): View => chosenView ?? (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" }), [chosenView, firstProject]);
   // What's shown, for what's made: it shows what it made only if what was shown as it was made still is.
   const viewNow = useRef(view);
@@ -190,7 +234,7 @@ function useShellState(state: AppState) {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
-  const shown = { view, setView, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
+  const shown = { view, setView, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, ...dialogs, ...shown, sides, setSides, sideKey, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
@@ -230,6 +274,21 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
   };
   const openThread = (threadId: string) => s.setView({ kind: "thread", threadId });
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
+  /**
+   * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): All projects if it was opened from there, else its board;
+   * the page it leaves kept for ⌘→.
+   */
+  const goBack = () => {
+    if (!s.back) return;
+    const left = s.view;
+    if (s.allBoard) s.setView(s.allBoard);
+    else showBoard(s.back.target);
+    s.setAhead(left);
+  };
+  /** ⌘→ with the board's box empty: the page Back left, again. */
+  const goForward = () => {
+    if (s.ahead) s.setView(s.ahead);
+  };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */
   const placeTabs = () => {
     const { at, agentThread } = s;
@@ -239,15 +298,11 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, showBoard,
-    /**
-     * The board of the chat shown, its box's input focused: its project's, or No project's while it's in the sidebar (a chat in
-     * none, not archived); else the first project's; with no projects yet, every project's, as at the start.
-     */
+    markBox, startNew, openThread, showBoard, goBack, goForward,
+    /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
     newTask: () => {
       const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
-      if (s.at?.projectId === null && s.state.threads.some((t) => t.projectId === null && !t.archivedAt)) showBoard(projectTarget(null));
-      else if (projectId) showBoard(projectTarget(projectId));
+      if (projectId) showBoard(projectTarget(projectId));
       else s.setView({ kind: "all" });
       requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
     },
@@ -272,10 +327,11 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
       if (tab?.chat) openThread(tab.chat.id);
       else if (next === NEW_TAB && s.view.kind !== "new") s.setView(boxAt(s.at));
     },
+    /** Any task's +: by its worktree; a task with none, by its own chat. */
     addAgent: () => {
-      const { task } = s;
-      if (!task) return;
-      void api.createAgent(task.worktreePath).then(({ state: next, threadId }) => {
+      const of = s.task?.worktreePath ?? s.taskRoot?.id;
+      if (!of) return;
+      void api.createAgent(of).then(({ state: next, threadId }) => {
         queryClient.setQueryData(stateKey, next);
         openThread(threadId);
       }, report);

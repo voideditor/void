@@ -111,7 +111,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const looks = await page.evaluate(() => {
     const r = document.querySelector(".kanban .task-row");
     return {
-      priority: !!r?.querySelector(".task-priority .priority-icon"),
+      // A row with no priority (these checks' tasks have none): nothing where its priority goes.
+      noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
       // A task's state is its group's heading's: not on its row too.
       onRows: document.querySelectorAll(".kanban .task-row .status-icon").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".status-icon")),
@@ -120,13 +121,13 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    looks.priority &&
+    looks.noPriority &&
       looks.onRows === 0 &&
       looks.onHeadings &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: each row its priority; its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
+    "3. The board: a row's priority only once it has one (none, nothing there); its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
     looks,
   );
   // Linear's statuses, its names and icons, in its colors: Todo (waits on you), In Progress, In Review, Backlog, Done.
@@ -146,15 +147,18 @@ const byId = (id) => saved().find((t) => t.id === id);
     "45. The board's groups are Linear's statuses, its names and icons in its colors, in its order: Todo, In Progress, In Review, Backlog, Done",
     statuses,
   );
-  await page.locator(".kanban .task-row").first().hover();
-  await page.locator(".kanban .task-row .task-priority button").first().click();
-  const marks = await page.locator(".menu .menu-item").evaluateAll((items) =>
+  // A row with none: its priority's menu from its right-click menu's Priority.
+  await page.locator(".kanban .task-row").first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Priority" }).click();
+  const priorityMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "No priority" }) });
+  await priorityMenu.waitFor();
+  const marks = await priorityMenu.locator(".menu-item").evaluateAll((items) =>
     items.map((i) => {
       const rects = [...i.querySelectorAll(".priority-icon rect")];
       return { name: i.querySelector(".label")?.textContent, priority: i.querySelector(".priority-icon")?.dataset.priority, rects: rects.length, lit: rects.filter((r) => r.getAttribute("opacity") === "1").length, square: !!i.querySelector(".priority-icon path") };
     }),
   );
-  await page.keyboard.press("Escape");
+  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
   check(
     same(
       marks.map((m) => [m.name, m.priority, m.rects, m.lit, m.square]),
@@ -513,6 +517,20 @@ const byId = (id) => saved().find((t) => t.id === id);
     "44. Every project's board has the task box; a task sent there goes in its project (at first the one last written to)",
     emailed && { projectId: emailed.projectId, unassigned: emailed.unassigned },
   );
+  // Just me there too, for the project its box makes the next task in (demo, on GitHub): sent, that task alone not shared.
+  await page.locator(".board-more").click();
+  const allMenu = await menu();
+  await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
+  const justMeOn = { pill: await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 1, 3000), tinted: (await page.locator(".kanban.incognito").count()) === 1 };
+  await page.fill(".kanban .composer textarea", "Draft the refund email");
+  await page.press(".kanban .composer textarea", "Meta+Enter");
+  const drafted = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Draft the refund email")), 15000);
+  const offAgain = await until(async () => (await page.locator(".kanban .composer .just-me").count()) === 0, 3000);
+  check(
+    same(allMenu, ["Settings…", "Just me"]) && !!justMeOn.pill && justMeOn.tinted && drafted?.projectId === "p-demo" && drafted?.visibility === "private" && !!offAgain,
+    "58. Just me on every project's board too, for the project its box makes the next task in: on, the box says so and the window's tinted; sent, that task alone not shared, Just me off again",
+    { allMenu, justMeOn, projectId: drafted?.projectId, visibility: drafted?.visibility, offAgain },
+  );
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true" && (await page.locator(".tree .row.selected").count()) === 0, "18. Projects clicked: every project's tasks, Projects picked out, no project");
   // Each row's project, at the right end of its title's column: every row's lined up there.
   const places = await page.locator(".kanban .task-row .task-place").evaluateAll((tags) =>
@@ -542,7 +560,10 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.fill(".kanban .composer textarea", "Email the checkout page receipt once more");
   await page.press(".kanban .composer textarea", "Meta+Enter");
   const toNone = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Email the checkout page receipt once more")), 15000);
-  check(!!toNone && toNone.projectId === null && (await projectPill.textContent()).trim() === "No project", "56. No project picked: what's sent goes in no project", toNone && { projectId: toNone.projectId });
+  check(!!toNone && toNone.projectId === "no-project" && (await projectPill.textContent()).trim() === "No project", "56. No project picked: what's sent goes in No project, a project as any other", toNone && { projectId: toNone.projectId });
+  const noneRow = row("Email the checkout page receipt once more");
+  const nonePlace = await until(async () => (await noneRow.count()) === 1 && (await noneRow.locator(".task-place").textContent())?.trim(), 5000);
+  check(nonePlace === "No project", "59. Every project's board has No project's tasks too, each said to be in it", nonePlace);
   await projectPill.click();
   await page.locator(".menu .menu-item", { hasText: "New project" }).hover();
   await page.locator(".menu .menu-item", { hasText: "Local" }).waitFor({ timeout: 5000 });

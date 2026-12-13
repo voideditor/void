@@ -11,7 +11,7 @@ import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, type AgentEvent, type AgentTurn } from "./types";
+import { messageOf, type AgentEvent, type AgentTurn, type Levels } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -24,8 +24,10 @@ type AppTool = ToolSet[string];
 type ModelOutput = Awaited<ReturnType<NonNullable<AppTool["toModelOutput"]>>>;
 type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
 
-/** The agent a chat's replies come from, its model, the effort picked for it, and the user's environment. */
-/** The chat's agent and model as a turn runs it: how hard it thinks, its fast mode's word (null: its usual speed), what it says of its levels. */
+/**
+ * The agent a chat's replies come from, its model, the effort picked for it, its word for fast mode with that on (null:
+ * its usual speed), what its turns learn of its levels (`learned`), and the user's environment.
+ */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
 type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void };
 
@@ -175,9 +177,9 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
  * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its subagents, turns of their
  * own); its conversation's kept with the chat (`keep`), and the next goes on with it.
  */
-export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned">; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
-  const { thread, ctx, store, via, keep } = turn;
-  const chat: ChatAgent = { ...via, env: await shellEnv() };
+export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
+  const { thread, ctx, store, via, learned, keep } = turn;
+  const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   const tools = { ...createTools(ctx, store), agent: subagentTool(ctx, (prompt, signal, said) => subagent(chat, { ctx, store, prompt, signal, said })) };
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
   const chunks = new ReadableStream<UIMessageChunk>({

@@ -11,6 +11,7 @@ import { createWorktree, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import { origin } from "./origin";
+import { noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./reviewers";
@@ -65,7 +66,9 @@ const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: boolean)
 export async function createThread(input: CreateThreadInput): Promise<string> {
   const { text, files } = message(input.text, input.files);
   const names = namesOf(input, text, files);
-  const project = await liveProject(input.projectId);
+  // None picked: No project's, as any project's (made, or back, if it isn't there).
+  const projectId = input.projectId ?? (await noProject());
+  const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
   // A backlog task: its worktree's made, and its agent starts, when it's started (startThread).
   const backlog = fresh && input.start === false;
@@ -73,7 +76,7 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
   const now = Date.now();
   const thread: Thread = {
     id: randomUUID(),
-    projectId: input.projectId,
+    projectId,
     ...placeOf(worktree),
     title: names.title,
     createdAt: now,
@@ -131,6 +134,9 @@ async function send(threadId: string, value: string, attached: FileUIPart[] | un
 
 const change = (threadId: string, edit: (thread: Thread) => void) => stated(store.update(threadId, edit));
 
+/** The agents of a task with no worktree: those linked to its own chat. */
+const agentsLinkedTo = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId).map((t) => t.id);
+
 export const threadHandlers = {
   createThread: async (input) => {
     const threadId = await createThread(input);
@@ -147,19 +153,30 @@ export const threadHandlers = {
       delete t.unassigned;
       return t;
     });
+    // Its agents, made while it waited, go with it.
+    for (const id of await agentsLinkedTo(threadId)) {
+      await store.update(id, (t) => {
+        Object.assign(t, placeOf(worktree));
+        if (worktree) delete t.taskId;
+      });
+    }
     if (worktree) await repoReviewers.forNewSwarm(started);
     replyTo(threadId);
     return loadState();
   },
-  // A task's +: a plain chat in its worktree with its manager's model, there at once.
+  // A task's +, any task's: a plain chat beside its own, with its model, there at once. `task`, its worktree; a task with
+  // none (no project's, a folder's that isn't a repository's, a backlog one's), its own chat's ID, which its agents link to.
   createAgent: async (task) => {
-    const inTask = (await store.threads()).filter((t) => t.worktreePath === task && !t.archivedAt);
-    const manager = inTask.find((t) => !t.role);
+    const threads = (await store.threads()).filter((t) => !t.archivedAt);
+    const inWorktree = threads.filter((t) => t.worktreePath === task);
+    const manager = inWorktree.find((t) => !t.role) ?? threads.find((t) => t.id === task && t.worktreePath === null);
     if (!manager) throw new Error("Task not found.");
-    const { projectId, worktreeLabel, model } = manager;
+    const { projectId, worktreePath, worktreeLabel, model } = manager;
+    const inTask = worktreePath === null ? threads.filter((t) => t.taskId === manager.id) : inWorktree;
     const now = Date.now();
     const title = `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`;
-    const thread: Thread = { id: randomUUID(), projectId, worktreePath: task, worktreeLabel, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin()), messages: [] };
+    const place = { worktreePath, worktreeLabel, ...(worktreePath === null && { taskId: manager.id }) };
+    const thread: Thread = { id: randomUUID(), projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
     return { state: await loadState(), threadId: thread.id };
   },
@@ -195,9 +212,12 @@ export const threadHandlers = {
     if (!isModel(model)) throw new Error("Unknown model.");
     return change(threadId, (thread) => void (thread.model = model));
   },
+  // A task's own chat archived, or back: its agents too (those of a task with no worktree, linked to it).
   archiveThread: async (threadId, archived) => {
-    await store.update(threadId, (thread) => (archived ? void (thread.archivedAt = Date.now()) : delete thread.archivedAt));
-    if (archived) stopChat(threadId);
+    for (const id of [threadId, ...(await agentsLinkedTo(threadId))]) {
+      await store.update(id, (thread) => (archived ? void (thread.archivedAt = Date.now()) : delete thread.archivedAt));
+      if (archived) stopChat(id);
+    }
     return loadState();
   },
   // The chat's own mode from now on. Those that went by the app's (from before chats had their own) keep showing as they did.
@@ -209,10 +229,13 @@ export const threadHandlers = {
     if (mode !== was) for (const t of await store.threads()) if (!t.mode) await store.update(t.id, (saved) => void (saved.mode ??= was));
     return loadState();
   },
+  // A task's own chat deleted: its agents too (linked to it), as a worktree's task goes with its chats.
   deleteThread: async (threadId) => {
     const thread = await store.need(threadId);
-    stopChat(thread.id);
-    await store.deleteThread(threadId);
+    for (const id of [threadId, ...(await agentsLinkedTo(threadId))]) {
+      stopChat(id);
+      await store.deleteThread(id);
+    }
     return stated(recurring.stopRepeating([thread]));
   },
   // Made, its task made too: which it is, so it opens as any task does.

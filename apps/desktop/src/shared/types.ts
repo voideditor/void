@@ -141,6 +141,9 @@ export interface CiConfig {
 }
 
 /** A name for a group of chats, with a folder or none: a project's chats work in its folder's worktrees, or in no folder. */
+/** No project's ID: a project as any other (main/projects.ts ensureNoProject), the chats saved in none its. */
+export const NO_PROJECT = "no-project";
+
 export interface Project {
   id: string;
   name: string;
@@ -293,10 +296,7 @@ export interface SetupState {
 export type CodeKind = "signup" | "recovery";
 
 /** An editor installed, which files and folders can open in (Open in). */
-export interface Editor {
-  id: string;
-  name: string;
-}
+export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
 export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent";
@@ -335,8 +335,10 @@ export interface Thread {
   creator?: { id: string; name: string };
   /** The computer it's on: the app's install id there (`devices.install_id`). */
   deviceId?: string;
-  /** The team it was first shared with, which it stays shared with (cloud.ts). */
+  /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
   teamId?: string;
+  /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
+  taskId?: string;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
   /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
@@ -399,11 +401,7 @@ export interface RepoReviewer {
 export type Review = { state: "running" | "none" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
-export interface Team {
-  id: string;
-  name: string;
-  role: "owner" | "member";
-}
+export type Team = { id: string; name: string; role: "owner" | "member" };
 
 /** Someone in a team, as Settings › Team lists them. */
 export interface TeamMember {

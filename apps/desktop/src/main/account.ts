@@ -1,11 +1,11 @@
 import { app, nativeTheme, shell } from "electron";
 import { randomUUID } from "node:crypto";
-import { readdir, stat } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { TaskStatus } from "../shared/kanban";
-import type { BotColor, CodeKind, SetupState, Team } from "../shared/types";
+import { NO_PROJECT, type BotColor, type CodeKind, type SetupState, type Team } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
 import { appWindow, type Handlers } from "./ipc";
 import { fakeEncryptor, safeStorageEncryptor, type Encryptor } from "./secrets";
@@ -309,10 +309,11 @@ async function emailGiven(dir: string): Promise<string | null> {
   return typeof saved?.email === "string" && isEmail(saved.email) ? saved.email : null;
 }
 
-/** No email given on the Welcome screen, and the app not used before it asked for one (no projects, no chats). */
+/** No email given on the Welcome screen, and the app not used before it asked for one (no projects but No project, which it makes itself; no chats). */
 export async function firstRun(dir: string): Promise<boolean> {
   if ((await emailGiven(dir)) !== null) return false;
-  if (await stat(path.join(dir, "projects.json")).then(() => true, () => false)) return false;
+  const projects = await readJson<unknown>(path.join(dir, "projects.json")).catch(() => []);
+  if (Array.isArray(projects) && projects.some((p: { id?: unknown }) => p.id !== NO_PROJECT)) return false;
   return !(await readdir(path.join(dir, "threads")).catch((): string[] => [])).some((name) => name.endsWith(".json"));
 }
 

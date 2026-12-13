@@ -59,6 +59,8 @@ for (const t of [
   chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "[text 1] Old", createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at }] }),
   chat(2, "Private chore", { unassigned: true, visibility: "private", creator: { id: "u2", name: "Bo Park" } }),
   chat(3, "Low thing", { unassigned: true, priority: "low", creator: { id: "u1", name: "Ann Lee" } }),
+  // Made in another team: kept, but on no board of this one's (these checks are in none).
+  chat(4, "Other team's task", { unassigned: true, teamId: "t-other", creator: { id: "u1", name: "Ann Lee" } }),
 ])
   fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
@@ -105,6 +107,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "in Backlog, not dragged yet: newest first; the one saved with a priority (Low) keeps it",
     { order: await inGroup("backlog"), priority: loaded?.priority },
   );
+  const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
+  check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
 
   // ---- its filter: who made a task (no filter of who sees it)
   const all = await shown();
@@ -135,10 +139,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".menu .menu-item", { hasText: "Everyone" }).click();
   check(same(await shown(), all), "Everyone: all again", await shown());
 
-  // ---- a row's priority, from its icon: its menu, as every menu,
-  // the one picked by its background, no check, Linear's keys by each (0 none, 1 urgent to 4 low); 1, Urgent: saved, the
-  // row where it was (dragging orders rows, not priority)
-  await row("Private chore").locator(".task-priority button").click();
+  // ---- a row's priority: its icon only once it has one (none, nothing there); clicked, its menu, as every menu: the one
+  // picked by its background, no check, Linear's keys by each (0 none, 1 urgent to 4 low); 1, Urgent: saved, the row
+  // where it was (dragging orders rows, not priority)
+  const icons = { none: await row("Private chore").locator(".task-priority > *").count(), low: await row("Low thing").locator('.task-priority .priority-icon[data-priority="low"]').count() };
+  await row("Low thing").locator(".task-priority button").click();
   const priorities = await menu();
   const look = await page.evaluate(() => ({
     keys: [...document.querySelectorAll(".menu .menu-item .menu-key")].map((k) => k.textContent),
@@ -146,14 +151,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     picked: [...document.querySelectorAll(".menu .menu-item[data-checked]")].map((i) => i.querySelector(".label")?.textContent),
   }));
   await page.keyboard.press("1");
-  const urgent = await until(() => titled("Private chore")?.priority === "urgent");
+  const urgent = await until(() => titled("Low thing")?.priority === "urgent");
   check(
-    same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["No priority"]) && !!urgent && same(await inGroup("backlog"), ["Low thing", "Private chore"]),
-    "its priority icon, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
-    { priorities, look, saved: titled("Private chore")?.priority, order: await inGroup("backlog") },
+    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("backlog"), ["Low thing", "Private chore"]),
+    "a row's priority icon only once it has one (Private chore's none: nothing there); Low thing's, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
+    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("backlog") },
   );
-  await row("Low thing").click({ button: "right" });
-  check((await menu())[0] === "Priority", "its right-click menu starts with Priority", await menu());
+  await row("Private chore").click({ button: "right" });
+  check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
   await page.keyboard.press("Escape");
 
   // ---- ⇧↩ opens the box out: a title (its first line's, till one's typed), a priority and You; Backlog under it adds it
@@ -165,12 +170,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const opened = { placeholder: await title.getAttribute("placeholder"), props: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts() };
   check(opened.placeholder === "Task name, generated if blank" && same(opened.props.map((t) => t.trim()), ["Priority", "You", "Run mode"]), "⇧↩ opens the box out: a title (generated if left blank, as it says); Priority, You, and what it makes (Run mode) right by Send", opened);
   await title.fill("Release notes");
-  // Its Priority as the row's: 2, High.
+  // Its Priority as the row's: no icon till one's picked; 2, High.
+  const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
+  const iconBefore = await boxIcons();
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  check((await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim() === "High", "the box's Priority: 2, High, as on a row");
+  const boxPicked = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), iconBefore, iconAfter: await boxIcons() };
+  check(same(boxPicked, { label: "High", iconBefore: 0, iconAfter: 1 }), "the box's Priority: no icon till one's picked; 2, High, as on a row", boxPicked);
   const kinds = await (async () => {
     await page.locator('.kanban .pill[aria-label="Makes"]').click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -233,8 +241,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return got.rows.length === 2 && got;
   }, 5000);
   check(
-    !!section && section.after && section.heading === "Recurring" && same(section.rows, ["Check the logs · Every day", "Update dependencies · Every week"]) && section.status === 2 && section.priority === 2 && !section.elsewhere.some((t) => t === "Check the logs" || t === "Update dependencies"),
-    "on the board, Recurring after Backlog: each a task's row, as any (its priority; newest first), how often, its status on it; in no other group",
+    !!section && section.after && section.heading === "Recurring" && same(section.rows, ["Check the logs · Every day", "Update dependencies · Every week"]) && section.status === 2 && section.priority === 0 && !section.elsewhere.some((t) => t === "Check the logs" || t === "Update dependencies"),
+    "on the board, Recurring after Backlog: each a task's row, as any (no priority set, so none shown; newest first), how often, its status on it; in no other group",
     section,
   );
   const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();

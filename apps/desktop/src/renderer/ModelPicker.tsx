@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Command } from "cmdk";
 import { ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
@@ -7,7 +6,7 @@ import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
-import { aiSettingsKey, setEffort, setFast, useAiSettings } from "./queries";
+import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
@@ -33,6 +32,13 @@ const MENU_INSET = 5;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
+interface ModelPickerProps {
+  /** A chat's own model; the default model when unset. */
+  value?: string | undefined;
+  onChange: (model: string) => void;
+  onOpenSettings: () => void;
+}
+
 /**
  * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
  * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first), one clicked
@@ -40,9 +46,8 @@ type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
  * whole in a tooltip; under them, what that model can be told, disabled where it can't: how hard it thinks (Effort, a menu
  * of its levels) and its fast mode. With no provider yet, a way to Settings instead.
  */
-export function ModelPicker({ value, onChange, onOpenSettings }: { value?: string | undefined; onChange: (model: string) => void; onOpenSettings: () => void }) {
+export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
-  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
   const [shift, setShift] = useState(0);
@@ -79,7 +84,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: { value?: strin
       const pill = trigger.current?.getBoundingClientRect();
       const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
       setShift(levels && pill ? Math.max(0, Math.ceil(pill.right + 2 + LEVELS_WIDTH + bounds.collisionPadding - end)) : 0);
-      void client.invalidateQueries({ queryKey: aiSettingsKey });
+      void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
     }
     setOpen(next);
   };
@@ -201,8 +206,8 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
 
 /**
  * How hard the model thinks: Effort, its level beside it, its levels in a small menu beside that (opening upward, its last
- * level with Effort), the one picked by its background; disabled where it has none. With none picked and no default known
- * (an agent's own), it says Default, and none's picked.
+ * level with Effort), the one picked by its background (no check, as every menu); disabled where it has none. With none
+ * picked and no default known (an agent's own), it says Default, and none's picked.
  */
 function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: Effort | undefined; disabled: boolean }) {
   const bounds = usePopupBounds();

@@ -7,11 +7,11 @@ import { useStableCallbacks } from "./queries";
 
 /**
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
- * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `heading`: the name of the
- * group under it (`.menu-label`, docs/design.md).
+ * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `heading`: the name of
+ * the group under it (`.menu-label`, docs/design.md).
  */
 export type MenuEntry =
-  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean }
+  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
   | { heading: string }
   | "separator";
@@ -55,6 +55,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       <kit.Item
         key={entry.label}
         className={clsx("menu-item", entry.danger && "danger")}
+        disabled={entry.disabled}
         data-key={entry.key}
         data-checked={entry.checked || undefined}
         aria-keyshortcuts={entry.key?.toUpperCase()}

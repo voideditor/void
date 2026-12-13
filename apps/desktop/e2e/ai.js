@@ -123,7 +123,7 @@ async function replyFailed(page, words) {
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Configurations", "Skills", "Closed chats", "Archived worktrees", "New projects", "void"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Configurations", "Skills", "Closed chats", "Archived worktrees", "New projects", "void", "No project"]),
     "settings: a sidebar of sections, then each project's",
     tabs,
   );
@@ -343,7 +343,7 @@ async function replyFailed(page, words) {
     levels,
   );
   const shadows = await page.locator(".model-menu, .effort-menu").evaluateAll((els) => els.map((el) => getComputedStyle(el).boxShadow));
-  check(shadows.length === 2 && shadows.every((s) => s === "none"), "the model menu and its effort submenu: no shadow, their outline only", shadows);
+  check(shadows.length === 2 && shadows.every((s) => s === "none"), "the model menu and its Effort levels: no shadow, their outline only", shadows);
   await shot(app, "6b-effort.png");
   // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
   const high = page.locator(".effort-menu .menu-item", { hasText: "High" });

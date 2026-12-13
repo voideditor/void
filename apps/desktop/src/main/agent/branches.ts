@@ -70,7 +70,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         });
         const now = Date.now();
         const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: "legacy", role: "agent", ...(await origin()), messages: [userMessage(prompt, [], now, [])] };
+        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
         await store.saveThread(thread);
         track("branch_started");
         emit("state:changed");

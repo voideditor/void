@@ -1,7 +1,9 @@
 // A task's swarm (docs/design.md, A task): its Swarm manager's tab, and + for an agent, a plain chat in the task's worktree
-// (no spec, nothing made for it), there and gone at once, no page swapped in meanwhile and nothing frozen. A backlog task's
+// (no spec, nothing made for it), there and gone at once, no page swapped in meanwhile and nothing frozen. + on every task:
+// a backlog one's agent linked to its chat, in its row, deleted with it, and taken along when it's started. A backlog task's
 // Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
-// project's tasks on one board. A board's name typed in place: no box, picked out to type over.
+// project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
+// any other, its own repository, a task sent there in a worktree, with +.
 // Usage: node e2e/swarm.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -59,7 +61,8 @@ const MANAGER = chat(3, "Build the checkout page", { worktreePath: TASK, worktre
 const RECEIPT = chat(1, "Show a receipt on the checkout page", { unassigned: true });
 const POLICY = chat(2, "Write the privacy policy", { unassigned: true });
 const SITE = chat(4, "Redo the landing", { projectId: "p-site", unassigned: true });
-for (const t of [MANAGER, RECEIPT, POLICY, SITE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+const NOTE = chat(5, "Draft the release note", { unassigned: true });
+for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const byId = (id) => saved().find((t) => t.id === id);
 
@@ -144,6 +147,36 @@ const byId = (id) => saved().find((t) => t.id === id);
     { reviewer: reviewer && { role: reviewer.role, worktreePath: reviewer.worktreePath }, told, tabs: await tabs() },
   );
 
+  // ---- + on every task, a backlog one's too (no worktree yet): an agent linked to its chat, its tab; on the board, still one
+  // row; Delete… takes its agent along
+  const plus = page.locator('.main-header button[aria-label="New agent"]');
+  /** On the board: `title`'s row opened, and its +. */
+  const addAgent = async (title) => {
+    await row(title).click();
+    await plus.waitFor({ timeout: 10000 });
+    await plus.click();
+    await until(async () => (await shownTab()) === "Agent 1", 3000);
+  };
+  await page.locator(".page-title .crumb").click();
+  await addAgent(NOTE.title);
+  const noted = await until(() => saved().find((t) => t.taskId === NOTE.id));
+  check(
+    !!noted && noted.role === "agent" && noted.worktreePath === null && noted.projectId === "p-demo" && same(await tabs(), ["Swarm manager", "Agent 1"]),
+    "a backlog task's + (no worktree yet): an agent linked to its chat, its tab Agent 1, shown",
+    { noted: noted && { role: noted.role, worktreePath: noted.worktreePath }, tabs: await tabs() },
+  );
+  await page.locator(".page-title .crumb").click();
+  await row(NOTE.title).waitFor();
+  check((await row(NOTE.title).count()) === 1 && (await row("Agent 1").count()) === 0, "on the board, still one row: its agent's in it, not a task of its own");
+  await row(NOTE.title).hover();
+  await row(NOTE.title).getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  check(!!(await until(() => !byId(NOTE.id) && !byId(noted?.id))), "Delete…, on its row: the task and its agent, both gone", { task: !!byId(NOTE.id), agent: !!byId(noted?.id) });
+  // The receipt's, before it's started: Start takes it along.
+  await addAgent(RECEIPT.title);
+  const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
+
   // ---- Start, on the board: a task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's put in
   // another's swarm, nor shown under another's row)
   await page.locator(".page-title .crumb").click();
@@ -151,6 +184,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await row("Show a receipt on the checkout page").getByRole("button", { name: "Start" }).click();
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
+  const went = await until(() => !!receipt && byId(receiptAgent?.id)?.worktreePath === receipt.worktreePath && byId(receiptAgent.id));
+  check(!!went && !went.taskId, "and its agent, made in the backlog, goes with it into its worktree", went && { worktreePath: went.worktreePath, taskId: went.taskId });
   await row("Write the privacy policy").hover();
   await row("Write the privacy policy").getByRole("button", { name: "Start" }).click();
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
@@ -233,6 +268,28 @@ const byId = (id) => saved().find((t) => t.id === id);
   const look = await input.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
   check(look.border === "0px" && look.background === "rgba(0, 0, 0, 0)" && look.picked, "double-clicked, its name: no box, no background, all of it picked out", look);
   await page.keyboard.press("Escape");
+
+  // ---- No project: a project as any other, its own repository in the app's folder; a task sent from its board gets a
+  // worktree there, and + as any task
+  const NP = path.join(DATA, "no-project");
+  const np = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "no-project");
+  check(!!np && np.name === "No project" && np.path === NP && fs.existsSync(path.join(NP, ".git")), "No project: on file as a project, its folder a repository in the app's own", np);
+  await page.locator(".tree .row-main", { hasText: "No project" }).click();
+  await until(async () => (await page.locator(".kanban .board-title").innerText()) === "No project");
+  await page.fill(".kanban .new-chat textarea", "Tidy the notes");
+  await page.press(".kanban .new-chat textarea", "Enter");
+  const tidy = await until(() => saved().find((t) => t.projectId === "no-project" && JSON.stringify(t.messages).includes("Tidy the notes")), 15000);
+  check(!!tidy && !!tidy.worktreePath && tidy.worktreePath !== NP, "a task sent from its board: in No project, in a worktree of its own", tidy && { projectId: tidy.projectId, worktreePath: tidy.worktreePath });
+  if (tidy) {
+    // Sent from a board, it stays there: its row opened.
+    await until(async () => (await row(byId(tidy.id).title).count()) > 0 || (await plus.count()) > 0);
+    if ((await plus.count()) === 0) await row(byId(tidy.id).title).click();
+    await plus.waitFor({ timeout: 10000 });
+    await plus.click();
+    await until(async () => (await shownTab()) === "Agent 1", 3000);
+    const helper = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "no-project"));
+    check(!!helper && helper.worktreePath === tidy.worktreePath, "its +: an agent in its worktree, as any task's", helper && { worktreePath: helper.worktreePath });
+  }
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

@@ -361,7 +361,7 @@ const savedThreads = () =>
     await projectNames(),
   );
   const look = await page.evaluate(() => {
-    const newTask = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New task");
+    const newTask = [...document.querySelectorAll(".sidebar-top .row")].find((r) => r.querySelector(".label")?.textContent === "New chat");
     const head = document.querySelector(".sidebar-head");
     const style = (el) => { const s = getComputedStyle(el); return `${s.fontSize} ${s.fontWeight} ${s.color}`; };
     const left = (el) => Math.round(el.getBoundingClientRect().left);
@@ -385,13 +385,13 @@ const savedThreads = () =>
     };
   });
   check(
-    same(look.top, ["New task"]) && same(look.bottom, ["Settings"]),
-    "at the sidebar's top, New task (signed out, no org switcher over it); at its bottom, Settings",
+    same(look.top, ["New chat"]) && same(look.bottom, ["Settings"]),
+    "at the sidebar's top, New chat (signed out, no org switcher over it); at its bottom, Settings",
     { top: look.top, bottom: look.bottom },
   );
   check(look.extras === 0, "no row has a caret, a chat's icon, or a chat of its own");
   check(look.slots.every((c) => c === "label"), "each row is its name alone, no letter before it", look.slots);
-  check(look.text.length === 1 && look.text[0] === look.newTask, "project names are plain rows' text, as New task's is, not small muted headings", { rows: look.text, newTask: look.newTask });
+  check(look.text.length === 1 && look.text[0] === look.newTask, "project names are plain rows' text, as New chat's is, not small muted headings", { rows: look.text, newTask: look.newTask });
   check(
     look.heights.every((h) => h === 34) && look.apart.every((a) => a === 0) && same(look.insets, ["1px 1px"]),
     "each row is one line, 34px tall, touching the next, its background 1 in from its top and bottom: 2 apart, it seems",
@@ -481,9 +481,9 @@ const savedThreads = () =>
   check(same(await selected(), []), "on its tasks' pages, whichever of their tabs shows, no row's picked out (the title says the project)", await selected());
   await openTask("Blog chat", "blog");
   check(same(await selected(), []), "another project's task: none either", await selected());
-  await page.locator(".sidebar-top .row-main", { hasText: "New task" }).click();
+  await page.locator(".sidebar-top .row-main", { hasText: "New chat" }).click();
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
-  check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New task: the shown project's board, its box ready; its row still the selected one", await selected());
+  check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New chat: the shown project's board, its box ready; its row still the selected one", await selected());
 
   // ---- No project's row opens its Kanban, the chats saved in none its tasks (no PR Reviewers; none shared, so each only on
   // this Mac, and its box with no choice of it); a chat's page goes Back to it; with none left, its row stays, as any project's
@@ -654,7 +654,7 @@ const savedThreads = () =>
   check((await page.locator(".main-header .chat-tab").count()) === 0, "no tabs over the chat");
   await shot("rows.png", { x: 0, y: 0, width: 1200, height: 420 });
 
-  // ---- Claude's shortcuts for chats: ⇧⌘] / ⇧⌘[ and ⌃Tab go through the worktree's chats, its task's tabs; ⌘N is New task:
+  // ---- Claude's shortcuts for chats: ⇧⌘] / ⇧⌘[ and ⌃Tab go through the worktree's chats, its task's tabs; ⌘N is New chat:
   // the shown project's board, its box focused (where the box's Worktree picker starts one in a worktree)
   // Plan the shop's chats, as its tabs: its own (Swarm manager), then its agents', oldest first (Pick a theme, Set up payments).
   const chatOrder = ["Swarm manager", "Agent 1", "Agent 2"];
@@ -679,7 +679,7 @@ const savedThreads = () =>
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);
   check(
     boxFocused && boardTitle === "shop" && same(await selected(), ["shop"]),
-    "⌘N is New task: the shown task's project's board, its box focused, its row the selected one",
+    "⌘N is New chat: the shown task's project's board, its box focused, its row the selected one",
     { boxFocused, boardTitle, selected: await selected() },
   );
   await openKanban("shop");
@@ -1062,7 +1062,7 @@ const savedThreads = () =>
   // The project it will be in is what's selected.
   check(
     (await shopRow.evaluate((el) => el.classList.contains("selected"))) && (await page.locator(".sidebar-top .row-main[aria-current]").count()) === 0,
-    "and its project's row is the one selected, not New task's",
+    "and its project's row is the one selected, not New chat's",
   );
 
   // ---- archiving a worktree takes its task off the Kanban, its folder moved into .archived beside it; Settings puts it back

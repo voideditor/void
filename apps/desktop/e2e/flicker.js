@@ -517,8 +517,8 @@ function installRecorder() {
   const testsShown = (count) => [(n) => document.querySelectorAll(".tests-view .test-suite").length === n && !!document.querySelector(".tests-view .tests-refresh"), count];
 
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
-  // A side chat (New side chat) last: its chat and its input box there from its first frame, as it's made.
-  const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "New side chat"]];
+  // A side chat (New Side Chat) last: its chat and its input box there from its first frame, as it's made.
+  const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "New Side Chat"]];
   const VIEWS = { changes: ".review .review-lines > *", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, > .empty-state", chat: ".thread .thread-composer textarea" };
   const front = (kind) => [
     ([kind, view]) =>

@@ -250,7 +250,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
-    // Its T clicked: the title atop, “Task name”, the T pressed; clicked again, it's gone.
+    // Its T clicked: the title atop, “Chat name”, the T pressed; clicked again, it's gone.
     await page.click('.kanban .composer-props button[aria-label="Title"]');
     await page.locator(".kanban .composer-title").waitFor();
     await page.mouse.move(0, 400);
@@ -338,7 +338,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("side-ci");
   // A side chat, in the column: asked something, its reply in it.
   if (!ONLY.length || ONLY.includes("side-chat")) {
-    await open("New side chat");
+    await open("New Side Chat");
     const side = await page.evaluate(() => document.querySelector('[data-pane="side"] .thread')?.dataset.chat);
     await page.fill('[data-pane="side"] .thread-composer textarea', "What does checkout() return for an empty cart?");
     await page.press('[data-pane="side"] .thread-composer textarea', "Enter");

@@ -206,7 +206,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     <div className="new-chat" {...dropProps}>
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
-          placeholder={making === "reviewer" ? "What it checks on each pull request" : "Describe a task"}
+          placeholder={making === "reviewer" ? "What it checks on each pull request" : "Start a new Chat"}
           // ⌘→ with nothing in it: the page Back left, again.
           onForward={ahead ? goForward : undefined}
           busy={busy}
@@ -272,7 +272,7 @@ function TitleField({ value, onChange, onGone }: { value: string; onChange: (tit
       className="composer-title"
       aria-label="Title"
       value={value}
-      placeholder="Task name"
+      placeholder="Chat name"
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
         if (e.key !== "Backspace" || value) return;

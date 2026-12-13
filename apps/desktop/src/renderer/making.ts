@@ -137,7 +137,7 @@ export function agentBeingMade(state: AppState, manager: Thread, id: string, ori
 
 /**
  * A side chat (docs/design.md, A side chat), as the main process will save it (main/threads.ts saveSideChat): a plain chat in
- * the column beside `chat`, in its worktree, with its model, Chat N among its side chats.
+ * the column beside `chat`, in its worktree, with its model, Side Chat N among its side chats.
  */
 export function sideChatBeingMade(state: AppState, chat: Thread, id: string, origin: Origin | undefined): Thread {
   const { projectId, worktreePath, worktreeLabel, model } = chat;
@@ -149,7 +149,7 @@ export function sideChatBeingMade(state: AppState, chat: Thread, id: string, ori
     projectId,
     worktreePath,
     worktreeLabel,
-    title: `Chat ${others.length + 1}`,
+    title: `Side Chat ${others.length + 1}`,
     createdAt: now,
     updatedAt: now,
     ...(model !== undefined && { model }),

@@ -256,7 +256,7 @@ export const projectHandlers = {
   },
   // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too).
   removeProject: async (projectId) => {
-    if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has tasks in it: delete them first.");
+    if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has chats in it: delete them first.");
     return changeProject(projectId, (project) => void (project.removedAt = Date.now()), true);
   },
   getProjectsFolder: () => store.projectsFolder(),

@@ -129,7 +129,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".side").waitFor();
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option").allInnerTexts();
-  check(same(options, ["New side chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
+  check(same(options, ["New Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");

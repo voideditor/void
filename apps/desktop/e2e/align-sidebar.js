@@ -519,7 +519,7 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     at("a row's ⋯, and Projects' +, as far in from its end as from its background's top and bottom"),
     ends,
   );
-  // Columns: New task's and Settings' names at one edge, their icons' middles at another; the projects' names (no letter
+  // Columns: New chat's and Settings' names at one edge, their icons' middles at another; the projects' names (no letter
   // before them) where their Projects heading's words start.
   const lefts = (among, pick) => [...new Set(among.map(pick).filter((v) => v !== undefined).map(r2))];
   const iconed = rows.filter((r) => r.where !== "tree");
@@ -529,7 +529,7 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     .map((l) => `not one edge: ${l}`);
   check(
     ["top", "tree", "bottom"].every((where) => rows.some((r) => r.where === where)) && projects.every((r) => !r.icon) && columns.length === 0,
-    at("New task's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),
+    at("New chat's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),
     columns,
   );
   // The update button, over the sidebar's bottom row (Settings), at its right: on the rows' ⋯' column (the projects'), in the

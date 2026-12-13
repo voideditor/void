@@ -143,7 +143,7 @@ const chat = (id) => saved().find((t) => t.id === id);
   await tab("Swarm manager").click();
   await page.locator('button[aria-label="Side panel"]').click();
   await page.locator('.side-tabs button[aria-label="New tab"]').click();
-  await page.locator(".side-new-option", { hasText: "New side chat" }).click();
+  await page.locator(".side-new-option", { hasText: "New Side Chat" }).click();
   const sideBox = page.locator('[data-pane="side"] .thread-composer textarea');
   await sideBox.fill("Look over the notes");
   await sideBox.press("Enter");
@@ -156,7 +156,7 @@ const chat = (id) => saved().find((t) => t.id === id);
     { side: !!sideChat, reviewer: chat(agent.id)?.messages.map((m) => m.text.slice(0, 40)) },
   );
   // Its tab closed (archived with it), the column shut: the Swarm manager's chat alone, as before.
-  await page.locator('button[aria-label="Close Chat 1"]').click();
+  await page.locator('button[aria-label="Close Side Chat 1"]').click();
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await page.locator('[data-pane="side"] .thread-composer').count()) === 0, 5000);
 

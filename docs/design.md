@@ -456,10 +456,10 @@ under its words and 12 apart.
 GitHub, one thing to connect, asked for only where it's used, never in getting started nor when a task's sent: Create PR
 and Merge PR (before the agent's asked), New GitHub Repo (named), a PR reviewer turned on for every pull request (with
 Void's servers there to save it), a chat whose agent's push failed for want of it (Notice), the PR pane (its Empty:
-"Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
+"Connect GitHub to see this chat’s pull requests", with Connect GitHub, in its place, never an error popup), and
 Settings › Account's Connect. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an
 alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
-shop-api repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
+shop-api repository on your GitHub."; "We need access so the agent can open this chat’s pull request."), Cancel and Connect
 GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
 ("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
 it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
@@ -544,7 +544,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  Invite people…) and New chat (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word a section label's: `--text-xs`, 500,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, its tooltip, All
@@ -577,8 +577,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
   and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
   picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
-  Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
-  (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
+  Everyone and each one who made a task there); none of who sees them. With none, "Send a chat to get started" in its middle
+  (Empty); with none left by its filter, "No chats match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
   its heading over them, a row as they are (36 tall, as wide, its background 1 in from its top and bottom, `--hover`
@@ -600,7 +600,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the
   board shows each as one of these. No column names, no tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide
-  (`--text-md`): one line at first. What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  (`--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each pull request"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, its choices shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
   and fully empty, no name either, ⌫ in its description folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
@@ -608,7 +608,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its bottom, and its title atop if it's shown; Send stays at its bottom right); only opening or folding it yourself eases it (its arrows, a second line typed, ⌫ in it emptied, sent: folding, its title and choices shrink away as they grew in); nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
   it'll be at once): the description a few lines at least, and along
   its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name), its title's T right of it (`Type`, an
-  icon button, its tooltip "Title"; clicked, the title grows in atop, as wide as the description, `--text-lg` 600, its placeholder "Task
+  icon button, its tooltip "Title"; clicked, the title grows in atop, as wide as the description, `--text-lg` 600, its placeholder "Chat
   name", the cursor in it, the T pressed; clicked again, or ⌫ in the title emptied, it shrinks away, what's in it with it, the
   cursor back in the description; folded with nothing in it, it's gone too; none typed, the task's named by the default
   model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
@@ -689,11 +689,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   starts with its own, hidden, with no tabs. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Closed chats, they're back in it.
-- **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New side chat
+- **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New Side Chat
   (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
   and CI (without a folder, Browser and PR alone).
-- **A side chat** (New side chat; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
-  tab in the New tab's place, named Chat 1, Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
+- **A side chat** (New Side Chat; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
+  tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:
   saved, its messages, its input box (its model, at first its tab's chat's; permissions), replying in its tab's chat's
   worktree, inset as a pane's content is. Not an agent: no tab in the task's bar, no row or status on the board, no count
@@ -770,7 +770,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.
-- **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
+- **The sidebar's top and bottom**: at its top, the team switcher and New chat (`SquarePen`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
   right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing
   GitHub Repo lists, in the menu's place, the repositories suggested (the input box's project picker's, `Folder` their icons),

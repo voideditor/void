@@ -44,7 +44,7 @@ interface SidePanelProps {
   actions: SideActions;
   /** The header's buttons, at the right of the column's tabs. */
   toggles: ReactNode;
-  /** Its side chats, oldest first (Chat 1, Chat 2…); and whether there can be another (beside a chat with a worktree). */
+  /** Its side chats, oldest first (Side Chat 1, Side Chat 2…); and whether there can be another (beside a chat with a worktree). */
   chats: readonly string[];
   canChat: boolean;
   /** Where a side chat goes, in front: it's drawn and kept elsewhere (SideChats.tsx). */
@@ -101,7 +101,7 @@ function SideBody({ tab, cwd, projectId, browserVisible, actions, canChat, chat 
 function useTabName(tab: SideTab, chats: readonly string[]): { label: string; icon?: LucideIcon } {
   const page = useBrowserState(tab.kind === "browser" ? tab.id : null);
   if (tab.kind === "new") return { label: "New tab" };
-  if (tab.kind === "chat") return { label: `Chat ${chats.indexOf(tab.id) + 1}`, icon: MessageSquare };
+  if (tab.kind === "chat") return { label: `Side Chat ${chats.indexOf(tab.id) + 1}`, icon: MessageSquare };
   if (tab.kind === "pr" && tab.url) return { label: `PR #${/\/pull\/(\d+)/.exec(tab.url)?.[1] ?? ""}`, icon: GitPullRequest };
   if (tab.kind !== "browser") return KINDS[tab.kind];
   return { label: page?.title.trim() || hostOf(page?.url ?? "about:blank") || "Browser", icon: Globe };
@@ -189,7 +189,7 @@ function NewTab({ tabKey, cwd, canChat, actions }: { tabKey: string; cwd: string
         <div className="side-new-group">
           <button type="button" className="list-item large side-new-option" onClick={newChat}>
             <MessageSquare size={16} />
-            <span className="label">New side chat</span>
+            <span className="label">New Side Chat</span>
           </button>
         </div>
       )}

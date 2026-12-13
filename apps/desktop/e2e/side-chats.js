@@ -1,7 +1,7 @@
 // The column beside a chat, each tab's own (docs/design.md, The side column): a task's Swarm manager and its agent each have
 // their own, shown or hidden, its tabs and the one in front, its width and its folder (the agent's, its branch), as they were
-// left there, another tab's shown in the frame it's clicked. Side chats (A side chat): New side chat, first in a column's new
-// tab, a chat there at once (Chat 1, Chat 2…, numbered in its column), replying in its tab's worktree with its tab's model; no
+// left there, another tab's shown in the frame it's clicked. Side chats (A side chat): New Side Chat, first in a column's new
+// tab, a chat there at once (Side Chat 1, Side Chat 2…, numbered in its column), replying in its tab's worktree with its tab's model; no
 // tab or row of the task's, not counted among its agents; closed by its × and back from a link to it; its column's again after
 // a restart; gone with its chat, archived with it, and with its task.
 // Usage: node e2e/side-chats.js
@@ -234,23 +234,23 @@ function installRecorder() {
     { agentWidth, managerWidth, toAgent: widthToAgent, toManager: widthToManager },
   );
 
-  // ---- New side chat: first in a new tab; there at once, Chat 1, its input box ready to type in
+  // ---- New Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
   await newTab();
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(options[0] === "New side chat" && options.includes("Changes"), "a new tab's choices: New side chat first, then the others", options);
+  check(options[0] === "New Side Chat" && options.includes("Changes"), "a new tab's choices: New Side Chat first, then the others", options);
   const clicked = Date.now();
-  await choose("New side chat");
+  await choose("New Side Chat");
   const made = await until(async () => {
     const shown = await sideChat();
-    return shown.tab === "Chat 1" && shown.id ? shown : null;
+    return shown.tab === "Side Chat 1" && shown.id ? shown : null;
   }, 2000);
   const took = Date.now() - clicked;
-  check(!!made && took < 400, "New side chat: its tab, Chat 1, and its chat there at once", { made, took });
+  check(!!made && took < 400, "New Side Chat: its tab, Side Chat 1, and its chat there at once", { made, took });
   check(!!(await until(async () => (await sideChat()).focused, 2000)), "its input box has the focus", await sideChat());
   const chat1 = await until(() => byId(made?.id), 10000);
   check(
-    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && chat1.model === MANAGER.model && chat1.title === "Chat 1" && chat1.mode === "legacy",
-    "saved as a chat: a side chat beside the Swarm manager's, in its worktree, with its model, Chat 1",
+    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && chat1.model === MANAGER.model && chat1.title === "Side Chat 1" && chat1.mode === "legacy",
+    "saved as a chat: a side chat beside the Swarm manager's, in its worktree, with its model, Side Chat 1",
     chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, title: chat1.title, mode: chat1.mode },
   );
   check(same(await tabs(), ["Swarm manager", "Agent 1"]), "no tab in the task's bar: it's no agent", await tabs());
@@ -268,25 +268,25 @@ function installRecorder() {
   const prompt = replies(chat1.id).at(-1)?.text ?? "";
   check(/coding agent in Void/.test(prompt) && !/you lead it/.test(prompt), "a plain chat, not the task's lead: none of the Swarm manager's branches in its prompt", prompt.slice(0, 400));
 
-  // ---- another: Chat 2, beside Chat 1
+  // ---- another: Side Chat 2, beside Side Chat 1
   await newTab();
-  await choose("New side chat");
-  await until(async () => (await sideChat()).tab === "Chat 2");
+  await choose("New Side Chat");
+  await until(async () => (await sideChat()).tab === "Side Chat 2");
   const chat2 = await until(() => sideChatsOf(MANAGER.id).find((t) => t.id !== chat1.id), 10000);
-  check(same((await side()).tabs, ["Terminal", "Changes", "Chat 1", "Chat 2*"]) && chat2?.title === "Chat 2", "another, Chat 2, after Chat 1", { side: await side(), title: chat2?.title });
+  check(same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1", "Side Chat 2*"]) && chat2?.title === "Side Chat 2", "another, Side Chat 2, after Side Chat 1", { side: await side(), title: chat2?.title });
 
-  // ---- Agent 1's own: Chat 1 in its column, replying in its branch
+  // ---- Agent 1's own: Side Chat 1 in its column, replying in its branch
   const toAgentChat = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
   check(toAgentChat.between.length === 0 && toAgentChat.last.sideChat === null && toAgentChat.first.sideChat === chat2.id, "from a side chat in front, Agent 1's column as it was, in the frame it's clicked", toAgentChat);
   await newTab();
-  await choose("New side chat");
-  await until(async () => (await sideChat()).tab === "Chat 1");
+  await choose("New Side Chat");
+  await until(async () => (await sideChat()).tab === "Side Chat 1");
   const agentChat = await until(() => sideChatsOf(agent.id)[0], 10000);
-  check(agentChat?.title === "Chat 1" && agentChat.worktreePath === agent.worktreePath, "Agent 1's first side chat is its Chat 1, in its branch", agentChat && { title: agentChat.title, worktreePath: agentChat.worktreePath });
+  check(agentChat?.title === "Side Chat 1" && agentChat.worktreePath === agent.worktreePath, "Agent 1's first side chat is its Side Chat 1, in its branch", agentChat && { title: agentChat.title, worktreePath: agentChat.worktreePath });
   await sayInSide(agentChat.id, '/tool bash {"command":"pwd"}');
   check(toolOutput(agentChat.id).includes(agent.worktreePath), "it replies in Agent 1's branch", toolOutput(agentChat.id));
   const back = await switched("Swarm manager", () => page.locator(".main-header .main-tab", { hasText: "Swarm manager" }).click());
-  check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Chat 1 Chat 2*", "the Swarm manager's column again, its Chat 2 in front as it was left", back);
+  check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Side Chat 1 Side Chat 2*", "the Swarm manager's column again, its Side Chat 2 in front as it was left", back);
 
   // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row alone
   await page.locator('.main-header button[aria-label="New agent"]').click();
@@ -302,18 +302,18 @@ function installRecorder() {
   check((await sideChat()).id === chat2.id, "back on the task, the Swarm manager's column as it was left", await sideChat());
 
   // ---- its ×: closed (Settings' Closed chats has it); a link to it shows its chat, its column open on it
-  await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Chat 2" }).hover();
-  await page.locator('button[aria-label="Close Chat 2"]').click();
+  await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();
+  await page.locator('button[aria-label="Close Side Chat 2"]').click();
   await until(() => !!byId(chat2.id)?.archivedAt);
-  check(!!byId(chat2.id)?.archivedAt && same((await side()).tabs, ["Terminal", "Changes", "Chat 1*"]), "its ×: it's closed, as a chat is, its tab gone", { archived: byId(chat2.id)?.archivedAt, side: await side() });
+  check(!!byId(chat2.id)?.archivedAt && same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1*"]), "its ×: it's closed, as a chat is, its tab gone", { archived: byId(chat2.id)?.archivedAt, side: await side() });
   await showTab("Agent 1");
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
   await until(async () => (await sideChat()).id === chat2.id);
   check((await shownTab()) === "Swarm manager" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
 
   // ---- archived with its chat, and back with it; one closed before stays closed
-  await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Chat 2" }).hover();
-  await page.locator('button[aria-label="Close Chat 2"]').click();
+  await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Side Chat 2" }).hover();
+  await page.locator('button[aria-label="Close Side Chat 2"]').click();
   await until(() => !!byId(chat2.id)?.archivedAt);
   await page.evaluate((id) => window.api.archiveThread(id, true), MANAGER.id);
   const archived = sideChatsOf(MANAGER.id).every((t) => !!t.archivedAt);
@@ -332,7 +332,7 @@ function installRecorder() {
   await openTask();
   await toggle();
   await until(async () => (await side()).tabs.length === 2);
-  check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Chat 1", "Chat 2"]), "after a restart, the Swarm manager's column, opened: its side chats", await side());
+  check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Side Chat 1", "Side Chat 2"]), "after a restart, the Swarm manager's column, opened: its side chats", await side());
 
   // ---- gone with its chat: Agent 1's ×, its branch and its side chat; the task deleted, all of them
   await showTab("Agent 1");

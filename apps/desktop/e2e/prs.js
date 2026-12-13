@@ -484,7 +484,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await dialog.waitFor({ timeout: 5000 });
   const asked = { title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent(), buttons: (await dialog.locator("button").allTextContents()).map((b) => b.trim()) };
   check(
-    asked.title === "Connect GitHub" && asked.words === "We need access so the agent can merge this task’s pull request." && JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Connect GitHub"]),
+    asked.title === "Connect GitHub" && asked.words === "We need access so the agent can merge this chat’s pull request." && JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Connect GitHub"]),
     "Merge PR, GitHub not connected: asked for first, saying why (so the agent can merge this task's pull request)",
     asked,
   );
@@ -511,7 +511,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.click('.side-tabs button[aria-label="New tab"]');
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
   const options = await page.locator(".side-new-option").allInnerTexts();
-  check(JSON.stringify(options) === JSON.stringify(["New side chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
+  check(JSON.stringify(options) === JSON.stringify(["New Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
   const center = await page.evaluate(() => {
     const body = document.querySelector(".side-body").getBoundingClientRect();
     const list = document.querySelector(".side-new-option").parentElement.getBoundingClientRect();

@@ -163,7 +163,7 @@ function saveAgent(id: string, task: string): Promise<void> {
   return makingAgents(async () => {
     const threads = (await store.threads()).filter((t) => !t.archivedAt);
     const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && t.worktreePath === null);
-    if (!manager) throw new Error("Task not found.");
+    if (!manager) throw new Error("Chat not found.");
     const { projectId, worktreePath, worktreeLabel, model } = manager;
     const { branches } = await store.layout();
     const inTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
@@ -190,7 +190,7 @@ const makingSideChats = oneAtATime();
 
 /**
  * A side chat saved, as `id` (docs/design.md, A side chat): a plain chat in the column beside `beside`, in its worktree, with
- * its model, Chat N among its side chats.
+ * its model, Side Chat N among its side chats.
  */
 function saveSideChat(id: string, beside: string): Promise<void> {
   return makingSideChats(async () => {
@@ -199,7 +199,7 @@ function saveSideChat(id: string, beside: string): Promise<void> {
     const { projectId, worktreePath, worktreeLabel, model } = chat;
     const others = (await store.threads()).filter((t) => t.sideOf === beside && !t.archivedAt);
     const now = Date.now();
-    const thread: Thread = { id, projectId, worktreePath, worktreeLabel, title: `Chat ${others.length + 1}`, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "side", sideOf: beside, ...(await origin(chat)), messages: [] };
+    const thread: Thread = { id, projectId, worktreePath, worktreeLabel, title: `Side Chat ${others.length + 1}`, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "side", sideOf: beside, ...(await origin(chat)), messages: [] };
     await store.saveThread(thread);
   });
 }

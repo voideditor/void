@@ -121,7 +121,7 @@ function RepoSettings({ projectId }: { projectId: string }) {
     <>
       <ListSetting
         label="Reviewers"
-        empty="None yet: pick PR reviewer under a task box"
+        empty="None yet: pick PR reviewer under a chat box"
         items={[
           ...saved.map((r) => ({
             id: r.id,
@@ -141,7 +141,7 @@ function RepoSettings({ projectId }: { projectId: string }) {
       />
       <ListSetting
         label="Recurring"
-        empty="None yet: pick Recurring under a task box"
+        empty="None yet: pick Recurring under a chat box"
         items={recurring.map((r) => ({ id: r.id, name: r.title, detail: EVERY[r.every], icon: <Repeat size={14} />, onRemove: removing(r.title, () => update(() => api.deleteRecurring(r.id))) }))}
       />
       <ListSetting label="Memories" empty="Coming soon" items={[]} />

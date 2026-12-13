@@ -5,15 +5,20 @@ import { NO_PROJECT, type AppState, type CreateThreadInput, type Thread } from "
 /**
  * The chats being made (a task sent, its worktree being made; an agent added): each shown at once, whole, as it'll be saved
  * (shared/newChat.ts), until the state has it. What's asked of one (its reply too) waits in the main process till it's
- * saved (Store's `makes`).
+ * saved (Store's `makes`). And the worktrees being deleted (a task, its branches; an agent's branch): gone at once, their
+ * chats too, while their folders are deleted.
  */
-let making: readonly Thread[] = [];
+export interface InFlight {
+  making: readonly Thread[];
+  deleting: readonly string[];
+}
+let current: InFlight = { making: [], deleting: [] };
 /** Whether each chat being made, or that couldn't be, was made, once that's settled. */
 const outcomes = new Map<string, Promise<boolean>>();
 const listeners = new Set<() => void>();
 
-function publish(next: readonly Thread[]) {
-  making = next;
+function publish(next: Partial<InFlight>) {
+  current = { ...current, ...next };
   for (const listener of listeners) listener();
 }
 
@@ -21,12 +26,18 @@ function publish(next: readonly Thread[]) {
 export function startMaking(chat: Thread): (made: boolean) => void {
   let settle: (made: boolean) => void = () => {};
   outcomes.set(chat.id, new Promise((resolve) => (settle = resolve)));
-  publish([...making, chat]);
+  publish({ making: [...current.making, chat] });
   return (made) => {
     settle(made);
     if (made) outcomes.delete(chat.id);
-    publish(making.filter((t) => t !== chat));
+    publish({ making: current.making.filter((t) => t !== chat) });
   };
+}
+
+/** The worktrees `paths` (and their chats) left out at once; the function returned, called once they're deleted, or not. */
+export function startDeleting(paths: string[]): () => void {
+  publish({ deleting: [...current.deleting, ...paths] });
+  return () => publish({ deleting: current.deleting.filter((p) => !paths.includes(p)) });
 }
 
 /** Whether chat `id` was made, once that's settled: at once for one that wasn't being made. */
@@ -37,8 +48,8 @@ const subscribe = (listener: () => void) => {
   return () => void listeners.delete(listener);
 };
 
-/** The chats being made, drawn again as they change. */
-export const useMaking = (): readonly Thread[] => useSyncExternalStore(subscribe, () => making);
+/** The chats being made and the worktrees being deleted, drawn again as they change. */
+export const useMaking = (): InFlight => useSyncExternalStore(subscribe, () => current);
 
 /** The chats' code (chat.ts), loaded once the window's idle, so a chat made starts its reply in the frame it shows. */
 let chats: typeof import("./chat") | null = null;
@@ -52,10 +63,13 @@ export function startReply(chat: Thread): void {
   else void loadChats().then(reply);
 }
 
-/** The state, and the chats being made that it doesn't have yet. */
-export function withMaking(state: AppState, chats: readonly Thread[]): AppState {
-  const missing = chats.filter((chat) => !state.threads.some((t) => t.id === chat.id));
-  return missing.length > 0 ? { ...state, threads: [...state.threads, ...missing] } : state;
+/** The state, with the chats being made that it doesn't have yet, and without the worktrees being deleted (or their chats). */
+export function withMaking(state: AppState, { making, deleting }: InFlight): AppState {
+  const missing = making.filter((chat) => !state.threads.some((t) => t.id === chat.id));
+  if (missing.length === 0 && deleting.length === 0) return state;
+  const gone = (path: string | null) => path !== null && deleting.includes(path);
+  const projects = deleting.length > 0 ? state.projects.map((p) => ({ ...p, worktrees: p.worktrees.filter((w) => !gone(w.path)) })) : state.projects;
+  return { ...state, projects, threads: [...state.threads, ...missing].filter((t) => !gone(t.worktreePath)) };
 }
 
 /** Who a chat made now is made by, and on which computer, as the main process says (chatOrigin). */
@@ -91,10 +105,15 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
   };
 }
 
-/** A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`. */
+/**
+ * A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
+ * Agent N among the task's agents (its branches' too). Shown in the task's worktree till its own branch is made.
+ */
 export function agentBeingMade(state: AppState, manager: Thread, id: string, origin: Origin | undefined): Thread {
   const { projectId, worktreePath, worktreeLabel, model } = manager;
-  const inTask = state.threads.filter((t) => !t.archivedAt && (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath));
+  const branches = new Set(state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
+  const ofTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
+  const inTask = state.threads.filter((t) => !t.archivedAt && ofTask(t));
   const teamId = manager.teamId ?? state.cloud.currentTeam;
   const now = Date.now();
   return {

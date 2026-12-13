@@ -430,7 +430,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const took = Date.now() - clicked;
   check((await tabs()).includes("Agent 1") && (await shownTab()) === "Agent 1" && took < 400, "its tab, Agent 1, shows at once", { tabs: await tabs(), shown: await shownTab(), took });
   const agent = await until(() => savedThreads().find((t) => t.title === "Agent 1"), 10000);
-  check(!!agent && agent.worktreePath === TASK && agent.role === "agent" && agent.mode === "legacy" && !(agent.worktreePath in layout().branches), "+ makes an agent: a plain chat in the task's own worktree", agent && { worktreePath: agent.worktreePath, role: agent.role, mode: agent.mode });
+  check(
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.mode === "legacy",
+    "+ makes an agent: a plain chat on a branch of its own, the task's (a worktree of its own)",
+    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, mode: agent.mode },
+  );
   await until(async () => (await shownTab()) === "Agent 1");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Swarm manager", { tabs: await tabs(), shown: await shownTab() });
   await page.locator(".main-tab", { hasText: "Swarm manager" }).click();
@@ -446,7 +450,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".alert").waitFor();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
-  check(gone && fs.existsSync(TASK), "× deletes its chat, once asked; the task's worktree stays", { exists: fs.existsSync(TASK) });
+  check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Swarm manager");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm manager"]) && (await shownTab()) === "Swarm manager", "and the task's Swarm manager shows", { tabs: await tabs(), shown: await shownTab() });
 

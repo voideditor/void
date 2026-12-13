@@ -160,15 +160,21 @@ export class Store {
     });
   }
 
+  /**
+   * Deletes a thread: in turn with every other write of the app's files (`update`'s, a reply's last save too), so none that
+   * read it before brings it back after. One being made, once it's saved, waited for outside the queue, as `update` does.
+   */
   async deleteThread(id: string): Promise<void> {
     if (!isThreadId(id)) return;
     const making = this.making.get(id);
     if (making) await making;
     const name = `${id}.json`;
-    await this.writing(name, async () => {
-      await rm(this.file("threads", name), { force: true });
-      this.kept.delete(name);
-    });
+    await serialized(() =>
+      this.writing(name, async () => {
+        await rm(this.file("threads", name), { force: true });
+        this.kept.delete(name);
+      }),
+    );
   }
 
   private keep(name: string, thread: Thread, size: number, mtimeMs: number): void {

@@ -6,6 +6,7 @@ import { attachmentKey } from "./attachmentFiles";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { closeFileTab } from "./fileDrafts";
+import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
 import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
@@ -172,30 +173,39 @@ function taskActions(s: Shell) {
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),
+    /** A task's Delete…: it and its branches (its agents') gone at once, asked first, as their folders are deleted. */
     deleteWorktree: (projectId: string, worktreePath: string) =>
       void (async () => {
         const label = await deletion(s, projectId, worktreePath);
         if (label === null) return;
+        const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path) ?? [];
+        s.setView((current) => (showing(s.state, current, projectId, worktreePath) ? boxAt(projectTarget(projectId)) : current));
+        const done = startDeleting([worktreePath, ...branches]);
         try {
-          const { state: next, deleted } = await api.deleteWorktree(projectId, worktreePath);
+          const { state: next } = await api.deleteWorktree(projectId, worktreePath);
           queryClient.setQueryData(stateKey, next);
-          if (deleted) s.setView((current) => (showing(s.state, current, projectId, worktreePath) ? boxAt(projectTarget(projectId)) : current));
         } catch (err) {
           void queryClient.invalidateQueries({ queryKey: stateKey });
           showError(`Couldn’t delete “${label}”`, err);
         } finally {
+          done();
           void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
         }
       })().catch(report),
-    /** An agent on a branch's ×: its branch deleted, asking first; if it was shown, its task's own chat shows. */
+    /** An agent on a branch's ×: its branch deleted, asking first, its tab gone at once; if it was shown, its task's own chat shows. */
     removeAgent: (projectId: string, branch: string) =>
       void (async () => {
         const { thread, taskRoot } = s;
         if ((await deletion(s, projectId, branch)) === null) return;
-        const { state: next } = await api.deleteWorktree(projectId, branch);
-        queryClient.setQueryData(stateKey, next);
-        void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
         if (thread?.worktreePath === branch && taskRoot) s.openThread(taskRoot.id);
+        const done = startDeleting([branch]);
+        try {
+          const { state: next } = await api.deleteWorktree(projectId, branch);
+          queryClient.setQueryData(stateKey, next);
+        } finally {
+          done();
+          void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
+        }
       })().catch(report),
     openChat: (threadId: string) => {
       const chat = s.state.threads.find((t) => t.id === threadId);

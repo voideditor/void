@@ -334,7 +334,7 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
     },
     /**
      * Any task's +: by its worktree (a task with none, by its own chat), its tab and chat at once, as they'll be saved
-     * (making.ts). If it can't be made, its task's own chat again.
+     * (making.ts), in the task's worktree till its own branch is made. If it can't be made, its task's own chat again.
      */
     addAgent: () => {
       const of = s.task?.worktreePath ?? s.taskRoot?.id;

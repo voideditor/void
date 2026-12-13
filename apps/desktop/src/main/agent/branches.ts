@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
-import type { Thread } from "../../shared/types";
+import type { Thread, Worktree } from "../../shared/types";
 import { replyFailed, replyingThreads, replyTo } from "../ai";
 import { track } from "../analytics";
 import { exec } from "../children";
@@ -49,6 +49,20 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
   return { branches, chatsIn, list: async () => Promise.all((await branches()).map(info)) };
 }
 
+/**
+ * A branch of the task's (docs/design.md, A task): a worktree off its last commit, named after `title`, made by the
+ * copy-on-write tool, and marked as the task's (`layout.branches`), which shows it among the task's.
+ */
+export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
+  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), task);
+  await serialized(async () => {
+    const layout = await store.layout();
+    layout.branches[worktree.path] = task;
+    await store.saveLayout(layout);
+  });
+  return worktree;
+}
+
 /** A swarm manager's branches (each a worktree off the task's last commit, an agent of its own working there) and reviewers. */
 export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
@@ -62,12 +76,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         prompt: z.string().describe("Everything its agent needs to do it; it can't see this chat"),
       }),
       execute: async ({ title, prompt }) => {
-        const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), task);
-        await serialized(async () => {
-          const layout = await store.layout();
-          layout.branches[worktree.path] = task;
-          await store.saveLayout(layout);
-        });
+        const worktree = await branchOf(store, repo, task, title);
         const now = Date.now();
         const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
         const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };

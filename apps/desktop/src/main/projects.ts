@@ -58,12 +58,27 @@ async function deletable(projectId: string, worktreePath: string) {
   if (worktree?.isMain) throw new Error("The main worktree can't be deleted.");
   const chats = (await store.threads()).filter((t) => t.projectId === project.id && t.worktreePath === worktreePath);
   const label = worktree?.label ?? chats[0]?.worktreeLabel;
-  if (label === undefined) throw new Error("Worktree not found.");
+  if (label === undefined) throw new Error(NOT_FOUND);
   return { project, worktree, chats, label };
 }
 
-/** Deletes the worktree; its chats go with the folder, and a task's branches become tasks of their own (archived, if it was). */
-async function deleteTask(projectId: string, where: string): Promise<boolean> {
+const NOT_FOUND = "Worktree not found.";
+
+/** A task's branches (its agents' worktrees: `layout.branches`). */
+const branchesOf = async (task: string) => Object.entries((await store.layout()).branches).flatMap(([branch, of]) => (of === task ? [branch] : []));
+
+/** Deletes the worktree, its chats going with its folder; a task's, its branches first (its agents', one gone already skipped). */
+export async function deleteTask(projectId: string, where: string): Promise<boolean> {
+  for (const branch of await branchesOf(where)) {
+    await deleteOne(projectId, branch).catch((err: unknown) => {
+      if (!(err instanceof Error && err.message === NOT_FOUND)) throw err;
+    });
+  }
+  return deleteOne(projectId, where);
+}
+
+/** Deletes one worktree; its chats go with the folder. */
+async function deleteOne(projectId: string, where: string): Promise<boolean> {
   const { project, worktree, chats } = await deletable(projectId, where);
   closeTerminal(where);
   const failure = worktree && project.path ? await deleteWorktree(project.path, worktree).then(() => null, (err: unknown) => (err instanceof Error ? err : new Error("Couldn’t delete the worktree."))) : null;
@@ -75,7 +90,7 @@ async function deleteTask(projectId: string, where: string): Promise<boolean> {
   return deleted;
 }
 
-/** A deleted worktree's chats gone with it, and its marks in the layout: its branches tasks of their own, archived if it was. */
+/** A deleted worktree's chats gone with it, and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
 async function forget(where: string, worktree: Worktree | undefined, chats: Thread[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
@@ -242,7 +257,12 @@ export const projectHandlers = {
 
   worktreeDeletion: async (projectId, worktreePath) => {
     const { worktree, chats, label } = await deletable(projectId, worktreePath);
-    const has = [...(worktree?.branch ? [`the ${worktree.branch} branch`] : []), ...(chats.length ? [`its ${chats.length} ${chats.length === 1 ? "chat" : "chats"}`] : [])];
+    const agents = (await branchesOf(worktreePath)).length;
+    const has = [
+      ...(worktree?.branch ? [`the ${worktree.branch} branch`] : []),
+      ...(chats.length ? [`its ${chats.length} ${chats.length === 1 ? "chat" : "chats"}`] : []),
+      ...(agents ? [`its agents’ ${agents === 1 ? "branch" : `${agents} branches`}`] : []),
+    ];
     return { label, detail: has.length ? `This worktree has ${has.join(", and ")}. Are you sure you want to delete them? This is irreversible.` : "Are you sure you want to delete this worktree? This is irreversible." };
   },
   deleteWorktree: async (projectId, where) => {

@@ -597,12 +597,14 @@ tall with its icon (14) and words in `--muted`.
   priority and who made it (Project › title).
   Under it, its tab bar: its tabs: its chat's, one, Swarm manager
   whichever its mode (right-clicked: Chat mode, or Spec mode, which switches it, its name the same), then Agent 1, Agent 2…,
-  oldest first, each with its ×, which deletes it after asking; then its reviewers';
-  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's
-  own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside its chat, linked to it
-  (`Thread.taskId`: in its row, deleted with it, taken along into the worktree Start makes) (`Thread.role` "agent":
-  nothing's made for it, so its tab and chat are there in the frame + is clicked, as they'll be saved, as its × takes it
-  away at once), its tab shown,
+  oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
+  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
+  its own, as the Swarm manager's start_branch makes one (a worktree off the task's last commit, cloned by the copy-on-write
+  tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
+  commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
+  its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
+  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in the
+  task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. Only the Swarm manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. An agent's tab, right-clicked: Make reviewer. A reviewer agent (`main/reviewers.ts`;

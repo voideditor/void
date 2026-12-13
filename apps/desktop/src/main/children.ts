@@ -1,6 +1,7 @@
 import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileOptions, type SpawnOptions } from "node:child_process";
 import path from "node:path";
 import type { Writable } from "node:stream";
+import { isProgram, pathDirs } from "./which";
 
 /**
  * Every process the app starts, so that none outlives it. A command and a terminal's shell each lead a process group of their
@@ -82,14 +83,76 @@ export class ExecError extends Error {
   }
 }
 
-/** execFile, promised, adopted until it exits. */
+/**
+ * Programs named alone, by the PATH they were looked for in, and where they were found. Started by its name, a program's
+ * looked for in each of PATH's folders in turn, every folder without it a failed start on the main thread (a terminal's PATH
+ * has dozens, git's often far down it); looked for once, it's started where it is.
+ */
+const programs = new Map<string, string>();
+const programKey = (file: string, PATH: string | undefined) => `${PATH ?? ""}\0${file}`;
+
+/** The program in the first of PATH's folders that has it, as a start would find it; none past a relative folder (looked in from the start's own). */
+function lookUp(file: string, PATH: string | undefined): string | null {
+  for (const dir of pathDirs(PATH)) {
+    if (!path.isAbsolute(dir)) return null;
+    try {
+      if (isProgram(path.join(dir, file))) return path.join(dir, file);
+    } catch {
+      // A folder that can't be looked in: the next, as a start goes on.
+    }
+  }
+  return null;
+}
+
+/** Where a program named alone is: found once, it's started from there. Not on Windows, which looks for it without starting it. */
+function programFile(file: string, PATH: string | undefined): string {
+  if (windows || file.includes(path.sep)) return file;
+  const key = programKey(file, PATH);
+  const found = programs.get(key) ?? lookUp(file, PATH);
+  if (!found) return file;
+  programs.set(key, found);
+  return found;
+}
+
+/**
+ * What's to be started, started one a task, in turn. Starting a program holds the main thread a moment, and the window's input
+ * waits on that thread, which passes it on to the page: started all at once, a burst (a project's git status asks for dozens)
+ * held it long enough that pointing at things showed nothing.
+ */
+const starts: (() => void)[] = [];
+let starting = false;
+function startInTurn(start: () => void): void {
+  starts.push(start);
+  if (starting) return;
+  starting = true;
+  setImmediate(startNext);
+}
+function startNext(): void {
+  try {
+    starts.shift()?.();
+  } finally {
+    starting = starts.length > 0;
+    if (starting) setImmediate(startNext);
+  }
+}
+
+/** execFile, promised, started in turn (startInTurn), adopted until it exits. */
 export function exec(file: string, args: readonly string[], options: ExecFileOptions = {}): Promise<{ stdout: string; stderr: string }> {
-  return new Promise((resolve, reject) => {
-    const child = execFile(file, args, { windowsHide: true, ...options, encoding: "utf8" }, (err, stdout, stderr) => {
-      release(child.pid);
-      if (err) reject(new ExecError(err.message, err.code ?? undefined, stdout, stderr));
-      else resolve({ stdout, stderr });
-    });
-    adopt(child.pid, false);
-  });
+  return new Promise((resolve, reject) =>
+    startInTurn(() => {
+      const PATH = options.env ? options.env.PATH : process.env.PATH;
+      try {
+        const child = execFile(programFile(file, PATH), args, { windowsHide: true, ...options, encoding: "utf8" }, (err, stdout, stderr) => {
+          release(child.pid);
+          // Gone from where it was found (uninstalled, moved): looked for again next time.
+          if (err?.code === "ENOENT") programs.delete(programKey(file, PATH));
+          if (err) reject(new ExecError(err.message, err.code ?? undefined, stdout, stderr));
+          else resolve({ stdout, stderr });
+        });
+        adopt(child.pid, false);
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    }),
+  );
 }

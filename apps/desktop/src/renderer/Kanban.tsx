@@ -16,7 +16,7 @@ import { EVERY } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { usePopupBounds } from "./popups";
 import { RowReady } from "./prAction";
-import { removeRecurring, renameProject, renameThread, startTask, statusQuery, updateState } from "./queries";
+import { removeRecurring, renameProject, renameThread, startTask, STATUS_EVERY, statusQuery, updateState } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import type { ShellActions } from "./shellActions";
@@ -245,7 +245,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const scopeKey = project?.id ?? scope.kind;
   const person = filters[scopeKey] ?? null;
   // A project's own board keeps its worktrees' pull requests and merges fresh.
-  const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), staleTime: 0, refetchInterval: project ? 5000 : false, refetchOnWindowFocus: true })), combine: statusesOf });
+  const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
   const context = { projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const incognito = useIncognito(justMeFor ?? undefined);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);

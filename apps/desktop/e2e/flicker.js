@@ -613,9 +613,9 @@ function installRecorder() {
       await show(`${label}: ${what}`, await click(act), isShown);
     }
     await show(`${label}: Back, from a task: its project's Kanban`, await click(back), kanban());
-    // The Kanban's box set to a worktree (picked in it, the Kanban staying): ⌃Tab goes on to that worktree's chats.
+    // The Kanban's box set to a worktree (picked in it, the Kanban staying), then that worktree's task's row.
     await pickWorktree("alpha");
-    await show(`${label}: ⌃Tab from the Kanban, its box on a worktree: that worktree's chat`, () => shortcut("Tab", "control"), () => !document.querySelector(".new-chat"));
+    await show(`${label}: a task's row, the Kanban's box on its worktree`, await click(row("Alpha one")), shown("Alpha one"));
     // A chat's agent's tab and back, each drawn whole in the frame it shows.
     await open("Alpha one");
     await sleep(300);

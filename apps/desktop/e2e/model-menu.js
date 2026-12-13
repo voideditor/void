@@ -192,15 +192,17 @@ const threads = () =>
   await page.locator(".new-chat").waitFor();
   await until(async () => (await pill.count()) === 1 && (await pillText()) === "Claude Opus 5.5 Medium", 5000);
   check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === null, "the default model, Opus 5.5: its pill its name, then its effort, its default; no bolt", await pillText());
-  // ---- on the board, its box's pill near the window's right edge: the menu opens far enough left that Effort's levels
-  // open at its right, in the window; its providers' icons, a column at its left, each a filter
+  // ---- on the board, its box's pill near the window's right edge: the menu lines up with the pill's right edge, as every
+  // menu from a button at the right of what it's in; Effort's levels at its right where there's room, else its left, in the
+  // window; its providers' icons, a column at its left, each a filter
   await openMenu();
   await levels();
   const room = await page.evaluate(() => {
     const round = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
     return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pill: round(document.querySelector('.composer button[aria-label="Model"]').getBoundingClientRect()), window: innerWidth };
   });
-  check(room.levels.left >= room.menu.right - 8 && room.levels.right <= room.window && room.menu.right < room.pill.right, "near the window's edge, the menu opens left of its pill, so Effort's levels open at its right", room);
+  const beside = room.levels.left >= room.menu.right - 8 || room.levels.right <= room.menu.left + 8;
+  check(Math.abs(room.menu.right - room.pill.right) <= 1 && beside && room.levels.left >= 0 && room.levels.right <= room.window, "near the window's edge, the menu lines up with its pill's right edge; Effort's levels beside it, in the window", room);
   // Opening upward from Effort: their last, level with it.
   const bottomOf = async (locator) => {
     const box = await locator.boundingBox();

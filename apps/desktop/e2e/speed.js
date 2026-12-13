@@ -416,8 +416,6 @@ function installTimer() {
     await idle();
     return time;
   };
-  /** The Kanban, its box's input there: the new chat's, the place's last tab (⌃Tab's to it), as its Worktree picker has it. */
-  const newChatShown = () => !!document.querySelector(".kanban .new-chat .composer textarea");
   /** Back, at the left of the bar over a page in a project: its Kanban (`name`'s), timed. */
   const back = (name) => [() => clickOn(page.locator(".page-title .crumb")), kanbanShown, name];
   /** A project's row in the sidebar: its Kanban, timed. */
@@ -465,20 +463,17 @@ function installTimer() {
     within(`a chat's row, on the ${NONE} Kanban`, q, SWITCH);
   }
 
-  // ---- a project's row (its Kanban) and a task's row there, ⌃Tab through a worktree's tabs
+  // ---- a project's row (its Kanban) and a task's row there, ⌃Tab through a task's tabs, around
   {
     const [a, b] = await rounds(4, [kanban("proj0"), opening(lightC)]);
     within("a project's row, from a chat: its Kanban", a, SWITCH);
     within("a chat's row, from the Kanban", b, SWITCH);
-    // task0's tabs, in order: Heavy A, Heavy B, Light A, Light B, then its new chat's: the Kanban, its box on task0 (picked there).
+    // task0's tabs, as its header has them: Heavy A, Heavy B, Light A, Light B, then its branch's, Fix agent; past it, Heavy A again.
     const tab = (thread) => [() => shortcut("Tab", "control"), chatShown, [...where(thread), lastSaid(thread)]];
-    await toKanban("proj0");
-    await pickWorktree("task0");
     await show(lightB);
-    const times = await rounds(3, [[() => shortcut("Tab", "control"), newChatShown], tab(heavyA), tab(heavyB), tab(lightA), tab(lightB)]);
-    within("⌃Tab, to the new chat: the Kanban, its box on the worktree", times[0], SWITCH);
-    within("⌃Tab, to a chat of 500 messages", [...times[1], ...times[2]], LONG);
-    within("⌃Tab, to a short chat", [...times[3], ...times[4]], SWITCH);
+    const times = await rounds(3, [tab(fixAgent), tab(heavyA), tab(heavyB), tab(lightA), tab(lightB)]);
+    within("⌃Tab, to a chat of 500 messages (past the last tab, the first)", [...times[1], ...times[2]], LONG);
+    within("⌃Tab, to a short chat (a branch's agent's too)", [...times[0], ...times[3], ...times[4]], SWITCH);
   }
 
   // ---- ⌘W on a task's page, whichever tab shows (it closes nothing now): Back to its project's Kanban; deleting the chat shown (an

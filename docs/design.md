@@ -372,6 +372,11 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 Its items (`.menu-item`) are list items with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a
 submenu too). Every menu, select and list alike: the item pointed at (or come to by the keys) on `--hover`; the one
 picked, or on, on `--selected`, darker, never a check; and as wide as what's in it, never narrowed to what opened it.
+One from a button lines up with the button's edge on the side of what it's in the button is at: at its right (a row's ⋯,
+Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, How often and
+what it makes), the button's right edge, the menu opening leftward; at its left (the team picker, a task's priority on its
+row, the box's worktree, project and Priority, a setting's picker), its left edge. A menu or tooltip comes as near the
+window's edge as a bar's last button does (6), so one from that button lines up with it too.
 Groups are split by `.menu-separator`, and named, if they need it, by a `.menu-label` (a section label: `--text-xs` in
 `--faint`, its weight the items'; a menu's `heading` entry), as the project picker's Suggested is. An item can lead to
 more in the menu's own place (its entries change, it stays open), as Existing GitHub Repo does, or beside it (a submenu,
@@ -394,8 +399,9 @@ Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 w
 upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a lightning bolt
 (`Zap`, 12) at its right, filled while it's on. Both are kept for the model, and its pill says them after its name: its
 effort, where it has levels (picked, else its default), then the bolt, filled, while Fast's on: "Claude Opus 5.5 High
-⚡". It opens as far left of its pill as Effort's levels need, to open at its right. A model, a level or Fast picked, the
-menu stays open: it closes only when clicked off (or on Escape).
+⚡". It lines up with its pill's right edge, as every menu from a button at the right of what it's in, its Effort levels
+at its right where there's room, else at its left (clear of its providers' column), as every submenu. A model, a level or Fast picked, the menu stays
+open: it closes only when clicked off (or on Escape).
 
 ### Tooltip — `.tooltip`
 

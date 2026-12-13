@@ -293,9 +293,10 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
       {/* What it makes, right by Send (How often, a recurring task's, before it; Just me, while it's on, before them). */}
       <span className="composer-makes">
         {justMe}
-        {fields.kind === "recurring" && <Picker label="How often" value={every} options={Object.entries(EVERY).map(([value, label]) => ({ value, label }))} onChange={(value) => isEvery(value) && onEvery(value)} />}
+        {fields.kind === "recurring" && <Picker label="How often" value={every} options={Object.entries(EVERY).map(([value, label]) => ({ value, label }))} onChange={(value) => isEvery(value) && onEvery(value)} align="end" />}
         <Picker
           label="Makes"
+          align="end"
           icon={KIND[fields.kind].icon}
           value={fields.kind}
           options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}

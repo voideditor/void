@@ -654,7 +654,7 @@ const savedThreads = () =>
   check((await page.locator(".main-header .chat-tab").count()) === 0, "no tabs over the chat");
   await shot("rows.png", { x: 0, y: 0, width: 1200, height: 420 });
 
-  // ---- Claude's shortcuts for chats: ⇧⌘] / ⇧⌘[ and ⌃Tab go through the worktree's chats, its task's tabs; ⌘N is New task:
+  // ---- Claude's shortcuts for chats: ⇧⌘] / ⇧⌘[ and ⌃Tab go through the task's tabs, around; ⌘N is New task:
   // the shown project's board, its box focused (where the box's Worktree picker starts one in a worktree)
   // Plan the shop's chats, as its tabs: its own (Swarm manager), then its agents', oldest first (Pick a theme, Set up payments).
   const chatOrder = ["Swarm manager", "Agent 1", "Agent 2"];
@@ -700,8 +700,17 @@ const savedThreads = () =>
   }));
   check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
+  // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
+  // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.
   await shortcut("Tab", "control");
-  check(await shows("Plan the shop", chatOrder[0]), "and ⌃Tab goes from it to the worktree's first chat");
+  await page.waitForTimeout(300);
+  const stayed = (await page.locator(".kanban .new-chat").count()) === 1;
+  await showTab("Plan the shop");
+  await shortcut("Tab", "control", "shift");
+  const toLast = await shows("Plan the shop", chatOrder.at(-1));
+  await shortcut("Tab", "control");
+  const toFirst = await shows("Plan the shop", chatOrder[0]);
+  check(stayed && toLast && toFirst, "⌃Tab on a board does nothing; in a task its tabs go around, past either end to the other, never out to the board's box", { stayed, toLast, toFirst });
 
   // ---- each task has its own column beside its chats, closed with no tabs to start: its chats share it; another task's is its
   // own; a Kanban has none

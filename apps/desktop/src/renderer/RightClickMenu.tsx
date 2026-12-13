@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from "react";
-import { usePopupBounds } from "./popups";
+import { usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
 
 /**
@@ -157,14 +157,17 @@ export function MenuOn({ entries, children }: { entries: () => MenuEntry[]; chil
   return cloneElement(children, { ref });
 }
 
-/** A menu from `trigger`, or opened from elsewhere (`open`). `picker`: a pill's list, as Picker's is (6 under it, at least as wide, the focus back on it once one's picked). */
-export function Dropdown({ entries, open, onOpenChange, trigger, picker = false }: { entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; picker?: boolean }) {
+/**
+ * A menu from `trigger`, or opened from elsewhere (`open`), lined up with its `align` edge. `picker`: a pill's list, as
+ * Picker's is (6 under it, at least as wide, the focus back on it once one's picked).
+ */
+export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false }: { entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
   const menu = useMenu(entries, DropdownMenu, picker);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
+        <DropdownMenu.Content align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -174,12 +177,13 @@ export function Dropdown({ entries, open, onOpenChange, trigger, picker = false 
 
 /**
  * A pill whose list is a menu, for a picker one of whose entries leads to more (the task box's project picker: New project's
- * menu, beside it): looks as Picker's does, `text` the one picked (its entry `checked`).
+ * menu, beside it): looks as Picker's does, `text` the one picked (its entry `checked`), its menu lined up as Picker's is.
  */
-export function PillMenu({ label, icon, text, entries, onOpenChange }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; onOpenChange?: (open: boolean) => void }) {
+export function PillMenu({ label, icon, text, entries, onOpenChange, align = "start" }: { label: string; icon: ReactNode; text: string; entries: MenuEntry[]; onOpenChange?: (open: boolean) => void; align?: Align }) {
   return (
     <Dropdown
       picker
+      align={align}
       entries={entries}
       {...(onOpenChange && { onOpenChange })}
       trigger={
@@ -195,10 +199,14 @@ export function PillMenu({ label, icon, text, entries, onOpenChange }: { label: 
   );
 }
 
-/** A row's ⋯ (or another icon, `children`, named `label`): the same menu as right-clicking it. */
-export function MoreMenu({ entries, className = "row-button", label = "More", children = <Ellipsis size={14} /> }: { entries: MenuEntry[]; className?: string; label?: string; children?: ReactNode }) {
+/**
+ * A row's ⋯ (or another icon, `children`, named `label`): the same menu as right-clicking it, lined up with its right edge,
+ * as a row's buttons are at its end (`align` start for one at a row's start).
+ */
+export function MoreMenu({ entries, className = "row-button", label = "More", align = "end", children = <Ellipsis size={14} /> }: { entries: MenuEntry[]; className?: string; label?: string; align?: Align; children?: ReactNode }) {
   return (
     <Dropdown
+      align={align}
       entries={entries}
       trigger={
         <button type="button" className={className} aria-label={label}>

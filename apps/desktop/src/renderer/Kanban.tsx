@@ -405,7 +405,7 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onSta
     >
       <span className="task-priority">
         {row.kind === "local" && row.priority && (
-          <MoreMenu entries={priorityMenu(row.chat)} label={`Priority: ${PRIORITY_LABEL[row.priority]}`} className="row-button">
+          <MoreMenu entries={priorityMenu(row.chat)} label={`Priority: ${PRIORITY_LABEL[row.priority]}`} className="row-button" align="start">
             <PriorityIcon priority={row.priority} />
           </MoreMenu>
         )}

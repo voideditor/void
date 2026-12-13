@@ -94,6 +94,7 @@ function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void
       </Tip>
       {/* New project's menu: from its +, or opened from elsewhere (double-clicking under the projects). */}
       <Dropdown
+        align="end"
         entries={project.menu.entries}
         open={project.open}
         onOpenChange={(open) => {

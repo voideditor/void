@@ -99,17 +99,20 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, oldest first, every task's (so any can have more): in its worktree, its chats but its own, and on each of
- * its branches, the first; a task with no worktree's (`task` none), those linked to its own chat.
+ * A task's agents, as its header's tabs have them: its agents, then its reviewers, each oldest first; every task's (so any can
+ * have more): in its worktree, its chats but its own, and on each of its branches, the first; those linked to its own chat
+ * (a task with no worktree's, `task` none).
  */
 function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
-  if (!task) return linked;
-  return [
-    ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
-    ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
-    ...linked,
-  ].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
+  const inWorktree = task
+    ? [
+        ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
+        ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
+      ]
+    : [];
+  const reviewer = (a: AgentChat) => Number(a.chat.role === "reviewer");
+  return [...inWorktree, ...linked].sort((a, b) => reviewer(a) - reviewer(b) || a.chat.createdAt - b.chat.createdAt);
 }
 
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */
@@ -213,7 +216,7 @@ function useShellState(state: AppState) {
   const [naming, setNaming] = useState<NewProjectKind | null>(null);
   /** Each task's column beside the chat, by sideKey; NEW_TAB's, the boards' (it goes with the chat a box starts). */
   const [sides, setSides] = useState<Readonly<Record<string, Side>>>({});
-  /** The places a box was on (by draftKey), till its chat's sent or it's moved: ⌃Tab goes on from a place's chats to its box. */
+  /** The places a box was on (by draftKey), till its chat's sent or it's moved: a board shown again shows its box as it was. */
   const [boxPlaces, setBoxPlaces] = useState<ReadonlySet<string>>(() => new Set());
   // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
   // (its box's picker the way to one).
@@ -317,15 +320,15 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
       if (next?.chat) openThread(next.chat.id);
       else startNew(projectTarget(s.at.projectId));
     },
-    /** ⌃Tab and ⌃⇧Tab: the place's tab after or before the one shown, around; on a board, its box's too. */
+    /**
+     * ⌃Tab and ⌃⇧Tab: the task's tab after or before the one shown, as its header has them, around: past its last, its first
+     * (never out of the task). A chat with no tab of its own (a branch's later one) is where its task's own tab is.
+     */
     openNeighbor: (step: 1 | -1) => {
-      if (!s.at) return;
-      const tabs = placeTabs();
-      const keys = [...tabs.map((t) => t.key), ...(s.view.kind === "new" || s.boxPlaces.has(draftKey(s.at)) ? [NEW_TAB] : [])];
-      const next = keys[(keys.indexOf(s.shownKey ?? NEW_TAB) + step + keys.length) % keys.length];
-      const tab = tabs.find((t) => t.key === next);
-      if (tab?.chat) openThread(tab.chat.id);
-      else if (next === NEW_TAB && s.view.kind !== "new") s.setView(boxAt(s.at));
+      if (!s.taskRoot || !s.agentChats) return;
+      const chats = [s.taskRoot, ...s.agentChats.map((a) => a.chat)];
+      const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);
+      if (next && next.id !== s.shownKey) openThread(next.id);
     },
     /** Any task's +: by its worktree; a task with none, by its own chat. */
     addAgent: () => {

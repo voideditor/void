@@ -1834,13 +1834,21 @@
 
 /*
  * A document read and written in place (docs/design.md, Document; ui/MarkdownDoc): a message's markdown (`.markdown`), written
- * where it shows, with nothing around it (no box, no ring) and the text cursor over it; a list's items as tight as a
- * message's; room under its last line, so a click there writes after it.
+ * where it shows, on `--bubble` (a block in the page, so it shows it's to write in), `--radius-lg`, 16 by 20 in, at least
+ * 240 tall (a click under its last line writes after it); no ring; the text cursor over it. Its inline code on `--input`, so
+ * it shows on the block; a list's items as tight as a message's.
  */
 .doc {
-  padding-bottom: 48px;
+  min-height: 240px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--bubble);
   outline: none;
   cursor: text;
+}
+
+.markdown.doc :not(pre) > code {
+  background: var(--input);
 }
 
 .doc li > p {

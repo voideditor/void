@@ -8,11 +8,11 @@ import {
   LuChevronDown,
   LuChevronRight,
   LuChevronsUpDown,
+  LuCircle,
   LuCircleAlert,
   LuCircleArrowUp,
   LuCircleCheck,
   LuCircleDashed,
-  LuCircleDot,
   LuEllipsis,
   LuGitBranch,
   LuGitPullRequestArrow,
@@ -123,7 +123,7 @@ export type Group = "in_progress" | "backlog" | "bots";
  * Each status's icon, and each group's, in its color (app-window.css): what's working a timer, gray and still; what needs you
  * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot; Bots a robot.
  */
-const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircleDot, bots: LuBot };
+const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle, bots: LuBot };
 
 export function StatusIcon({ status, className }: { status: Status | Group; className?: string }) {
   const Icon = ICON[status];

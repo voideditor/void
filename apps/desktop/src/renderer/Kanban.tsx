@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, CircleDot, Timer, type LucideIcon } from "lucide-react";
+import { Circle, CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, Timer, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus, type TaskStatus } from "../shared/kanban";
@@ -44,7 +44,7 @@ const groupOf = (status: Status): GroupId => (status === "backlog" ? "backlog" :
  * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready, In PR
  * and Done the one check, Backlog a dashed ring; In progress's heading, a ring with a dot.
  */
-const ICON: Record<Status | GroupId, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: CircleCheck, backlog: CircleDashed, done: CircleCheck, in_progress: CircleDot };
+const ICON: Record<Status | GroupId, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: CircleCheck, backlog: CircleDashed, done: CircleCheck, in_progress: Circle };
 
 /** A status's icon (or a group's), in its color (styles.css). */
 function StatusIcon({ status }: { status: Status | GroupId }) {

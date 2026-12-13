@@ -365,7 +365,7 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 A task's status, lucide's icon for it at 14, in its color, at its row's left, before its title: Working's `Timer`
 (`--muted`, still: what's at work shows in its rows, not in a spinner); Needs you's `CircleAlert` (`--busy`, orange, as all
 that waits on you is); Ready's, In PR's and Done's the one `CircleCheck` (`--added`); Backlog's `CircleDashed`
-(`--faint`). A group's heading has its own: In progress's `CircleDot`
+(`--faint`). A group's heading has its own: In progress's `Circle`
 (`--muted`), Backlog's, and Bots' `Bot` (`--muted`).
 
 ### Facepile — `.facepile`
@@ -576,9 +576,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
 Markdown read and written in place, as a document (TipTap, its Markdown extension): it shows as a message's markdown does
 (`.markdown`: its headings, lists, code and quotes at their reading sizes), and what's typed becomes what it shows (`# ` a
-heading, `- ` a list, `**bold**`, `` `code` ``, `> ` a quote; a line break kept). Nothing around it, no box and no ring; the
-text cursor over it; room under its last line (48), a click there writing after it. Saved as markdown a moment (400ms)
-after its last change, as it's left, and as it closes; no Save button.
+heading, `- ` a list, `**bold**`, `` `code` ``, `> ` a quote; a line break kept). On `--bubble`, a block in the page, so it
+shows it's to write in (its inline code on `--input`, to show on it), `--radius-lg`, 16 by 20 in, at least 240 tall (a
+click under its last line writing after it); no ring; the text cursor over it. Saved as markdown a moment (400ms) after its
+last change, as it's left, and as it closes; no Save button.
 
 ## Layouts
 
@@ -626,7 +627,7 @@ after its last change, as it's left, and as it closes; no Save button.
   pointed at; 16 under the group before it, right on its rows), a button that folds or opens it, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its icon (14, its color), its name
   (500) and its count (`--faint`); its rows' titles start where its name does. Two groups, so a task moves once, when it's
-  started: In progress (`CircleDot`), every started task, then Backlog (`CircleDashed`), those not started yet; a task's
+  started: In progress (`Circle`), every started task, then Backlog (`CircleDashed`), those not started yet; a task's
   status, as it's worked out and shared with the team (`TaskStatus`: working, needs you, ready, in PR, backlog, done), is an
   icon at its row's left (Status icon), not a group. A recurring task is a task as any other (its row a task's: its
   priority, dragged into order, opened, its whole menu), asked its words again in its chat every hour, day or week, its row

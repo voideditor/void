@@ -9,6 +9,7 @@ import { useErrorPopup } from "../ui/ErrorPopups";
 import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey } from "../queries";
 import { SearchField } from "../ui/SearchField";
+import { ModeChoice } from "../ModeSwitch";
 import "./Settings.css";
 
 /** The AI settings, and the one way to change them: every change answers with the new settings (why one failed shows in a popup). */
@@ -202,7 +203,7 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** In Settings › Configurations: the default model, whether to ask before commands and edits, and whether new chats start in Spec mode. */
+/** In Settings › Configurations: the default model, whether to ask before commands and edits, and the view each kind of new chat starts in. */
 export function ChatSettings() {
   const { settings, change } = useAiSettingsChange();
   if (!settings) return null;
@@ -227,21 +228,20 @@ export function ChatSettings() {
           <Switch.Thumb className="switch-thumb" />
         </Switch.Root>
       </label>
-      {STARTS.map(({ role, label }) => (
-        <label key={role} className="setting setting-switch">
+      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), at the row's right as a switch is. */}
+      {DEFAULTS.map(({ role, label }) => (
+        <div key={role} className="setting setting-switch">
           <span>{label}</span>
-          <Switch.Root className="switch" checked={settings.startInSpec[role]} onCheckedChange={(on) => void change(() => api.setStartInSpec(role, on)).catch(() => {})}>
-            <Switch.Thumb className="switch-thumb" />
-          </Switch.Root>
-        </label>
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => void change(() => api.setStartInSpec(role, mode === "spec")).catch(() => {})} />
+        </div>
       ))}
     </>
   );
 }
 
-/** Whether each new chat starts in Spec mode, by who it is: at first, Swarm Managers do; agents and reviewers don't. */
-const STARTS: { role: ChatRole; label: string }[] = [
-  { role: "manager", label: "Swarm Managers start in Spec mode" },
-  { role: "agent", label: "Agents start in Spec mode" },
-  { role: "reviewer", label: "Reviewers start in Spec mode" },
+/** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' and reviewers' Chat view. */
+const DEFAULTS: { role: ChatRole; label: string }[] = [
+  { role: "manager", label: "Swarm Manager default" },
+  { role: "agent", label: "Agent default" },
+  { role: "reviewer", label: "Reviewer default" },
 ];

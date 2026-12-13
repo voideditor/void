@@ -1,8 +1,8 @@
-// The mode new chats start in (docs/design.md, Settings; Settings › Configurations): a switch for each kind, whether it starts
-// in Spec mode, Swarm Managers on at first (none saved), agents and reviewers off. A task sent from its board's box starts in
-// Spec; an agent added (+), a branch's agent (start_branch) and a reviewer (start_reviewer) in Chat. Each switch turned the
-// other way (kept in chat-settings.json), the next of its kind starts the other way. Driven through the built app, hidden,
-// with --mock-ai.
+// The view new chats start in (docs/design.md, Settings; Settings › Configurations): each kind's default, Chat view or Spec
+// view, picked as a chat's is: Swarm Managers' Spec view at first (none saved), agents' and reviewers' Chat view. A task sent
+// from its board's box starts in Spec; an agent added (+), a branch's agent (start_branch) and a reviewer (start_reviewer) in
+// Chat. Each default picked the other way (kept in chat-settings.json), the next of its kind starts the other way. Driven
+// through the built app, hidden, with --mock-ai.
 // Usage: node e2e/start-modes.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -87,10 +87,10 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     }
     return got;
   };
-  const LABELS = ["Swarm Managers start in Spec mode", "Agents start in Spec mode", "Reviewers start in Spec mode"];
-  const switchOf = (label) => page.locator('.page.settings [data-section="configurations"] .setting-switch', { hasText: label }).locator('[role="switch"]');
-  /** Settings › Configurations: each kind's switch, on or off. */
-  const switches = async () => Promise.all(LABELS.map(async (label) => (await switchOf(label).getAttribute("aria-checked").catch(() => null)) === "true"));
+  const LABELS = ["Swarm Manager default", "Agent default", "Reviewer default"];
+  const switchOf = (label) => page.locator('.page.settings [data-section="configurations"] .setting-switch', { hasText: label }).locator(".segmented");
+  /** Settings › Configurations: each kind's default, Spec view (true) or Chat view, as its icons have it picked. */
+  const switches = async () => Promise.all(LABELS.map(async (label) => (await switchOf(label).locator('.segmented-item[data-state="on"]').getAttribute("aria-label").catch(() => null)) === "Spec view"));
   const openConfigurations = async () => {
     await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
     await page.locator(".page.settings .settings-nav-item", { hasText: /^Configurations$/ }).click();
@@ -111,8 +111,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.press(".kanban .composer textarea", "Enter");
     return until(() => saved().find((t) => !t.role && t.messages[0]?.text.endsWith(text)));
   };
-  /** The mode its switch shows, under the chat's input box. */
-  const switchShows = () => page.locator('.thread-composer .mode-switch:visible .segmented-item[data-state="on"]').innerText().catch(() => null);
+  /** The mode its switch shows, under the chat's input box: its option picked's name ("Chat view" or "Spec view"). */
+  const switchShows = () => page.locator('.thread-composer .mode-switch:visible .segmented-item[data-state="on"]').getAttribute("aria-label").catch(() => null);
   const openNotes = async () => {
     await openBoard();
     await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
@@ -137,24 +137,25 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   // ---- at first: Swarm Managers start in Spec, agents and reviewers in Chat
   await openConfigurations();
   const first = await switches();
-  check(same(first, [true, false, false]), "Settings › Configurations: Swarm Managers start in Spec mode (on), Agents and Reviewers start in Spec mode (off)", first);
+  const views = await switchOf(LABELS[0]).locator(".segmented-item").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  check(same(first, [true, false, false]) && same(views, ["Chat view", "Spec view"]), "Settings › Configurations: Swarm Manager default Spec view, Agent default and Reviewer default Chat view, each picked as a chat's view is", { first, views });
   await closeSettings();
 
   const task = await sendTask("Plan the launch");
-  const taskShows = await until(async () => ((await switchShows()) === "Spec" ? "Spec" : null), 10000);
-  check(task?.mode === "spec" && taskShows === "Spec", "a task sent from the box: its Swarm Manager in Spec mode, its switch on Spec", { mode: task?.mode, shows: await switchShows() });
+  const taskShows = await until(async () => ((await switchShows()) === "Spec view" ? "Spec view" : null), 10000);
+  check(task?.mode === "spec" && taskShows === "Spec view", "a task sent from the box: its Swarm Manager in Spec mode, its switch on Spec view", { mode: task?.mode, shows: await switchShows() });
 
   await openNotes();
   const agent1 = await addAgent();
-  check(agent1.mode === "legacy" && agent1.shows === "Chat", "an agent added (+): in Chat mode", agent1);
+  check(agent1.mode === "legacy" && agent1.shows === "Chat view", "an agent added (+): in Chat mode", agent1);
   const branch1 = await tell('/tool start_branch {"title":"Draft the intro","prompt":"Draft the intro."}', (t) => t.role === "agent" && t.title === "Draft the intro");
   check(branch1?.mode === "legacy", "a branch's agent (start_branch): in Chat mode", branch1 && { mode: branch1.mode });
   const reviewer1 = await tell('/tool start_reviewer {"instructions":"Check the notes read well."}', (t) => t.role === "reviewer");
   check(reviewer1?.mode === "legacy", "a reviewer (start_reviewer): in Chat mode", reviewer1 && { mode: reviewer1.mode });
 
-  // ---- each switch turned the other way: kept, and the next of each kind starts the other way
+  // ---- each default picked the other way: kept, and the next of each kind starts the other way
   await openConfigurations();
-  for (const label of LABELS) await switchOf(label).click();
+  for (const label of LABELS) await switchOf(label).locator('.segmented-item[data-state="off"]').click();
   const turned = await until(async () => {
     const now = await switches();
     return same(now, [false, true, true]) && now;
@@ -163,19 +164,19 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     const s = settings().startInSpec;
     return s?.manager === false && s.agent === true && s.reviewer === true && s;
   }, 3000);
-  check(!!turned && !!kept, "each turned the other way: kept (chat-settings.json)", { turned, kept: settings().startInSpec });
+  check(!!turned && !!kept, "each picked the other way: kept (chat-settings.json)", { turned, kept: settings().startInSpec });
   await closeSettings();
 
   await openNotes();
   const agent2 = await addAgent();
-  check(agent2.mode === "spec" && agent2.shows === "Spec", "then an agent added (+): in Spec mode", agent2);
+  check(agent2.mode === "spec" && agent2.shows === "Spec view", "then an agent added (+): in Spec mode", agent2);
   const branch2 = await tell('/tool start_branch {"title":"Draft the outro","prompt":"Draft the outro."}', (t) => t.role === "agent" && t.title === "Draft the outro");
   check(branch2?.mode === "spec", "a branch's agent (start_branch): in Spec mode", branch2 && { mode: branch2.mode });
   const reviewer2 = await tell('/tool start_reviewer {"instructions":"Check the outro reads well."}', (t) => t.role === "reviewer" && t.id !== reviewer1?.id);
   check(reviewer2?.mode === "spec", "a reviewer (start_reviewer): in Spec mode", reviewer2 && { mode: reviewer2.mode });
   const task2 = await sendTask("Ship the launch");
-  const task2Shows = await until(async () => ((await switchShows()) === "Chat" ? "Chat" : null), 10000);
-  check(task2?.mode === "legacy" && task2Shows === "Chat", "a task sent from the box: its Swarm Manager in Chat mode", { mode: task2?.mode, shows: await switchShows() });
+  const task2Shows = await until(async () => ((await switchShows()) === "Chat view" ? "Chat view" : null), 10000);
+  check(task2?.mode === "legacy" && task2Shows === "Chat view", "a task sent from the box: its Swarm Manager in Chat mode", { mode: task2?.mode, shows: await switchShows() });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

@@ -160,12 +160,16 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForTimeout(200);
   check((await menuItems()).length === 0, "right-clicking Swarm Manager: no menu (its mode's under its input box)", await menuItems());
   await page.keyboard.press("Escape");
-  // Its mode, under its input box at its left: a switch of Chat and Spec, Chat picked; Spec clicked, the chat a spec.
+  // Its mode, under its input box at its left: a switch of two icons, Chat view and Spec view (their tooltips), Chat view
+  // picked; Spec view clicked, the chat a spec.
   const modeSwitch = page.locator(".thread-composer .mode-switch:visible");
-  const option = (name) => modeSwitch.locator(".segmented-item", { hasText: name });
-  const picked = async () => (await modeSwitch.locator('.segmented-item[data-state="on"]').allInnerTexts()).map((t) => t.trim());
-  const options = (await modeSwitch.locator(".segmented-item").allInnerTexts()).map((t) => t.trim());
-  check(same(options, ["Chat", "Spec"]) && same(await picked(), ["Chat"]), "under its input box, at its left: a switch, Chat and Spec, Chat picked", { options, picked: await picked() });
+  const option = (name) => modeSwitch.locator(`.segmented-item[aria-label="${name} view"]`);
+  const picked = async () => modeSwitch.locator('.segmented-item[data-state="on"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  const options = await modeSwitch.locator(".segmented-item").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.innerText.trim(), el.querySelectorAll("svg").length]));
+  check(same(options, [["Chat view", "", 1], ["Spec view", "", 1]]) && same(await picked(), ["Chat view"]), "under its input box, at its left: a switch of two icons, Chat view and Spec view, Chat view picked", { options, picked: await picked() });
+  await option("Spec").hover();
+  const tip = await until(async () => (await page.locator(".tooltip").allInnerTexts()).join() === "Spec view", 3000);
+  check(!!tip, "pointed at, each says which it is in a tooltip: Spec view", await page.locator(".tooltip").allInnerTexts());
   await option("Spec").click();
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
@@ -173,11 +177,11 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     "Spec makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
     { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
   );
-  check(same(await picked(), ["Spec"]), "its switch then: Spec picked", await picked());
+  check(same(await picked(), ["Spec view"]), "its switch then: Spec view picked", await picked());
   // A switch, not a toggle: the one picked, clicked, stays so.
   await option("Spec").click();
   await page.waitForTimeout(400);
-  check(same(await picked(), ["Spec"]) && (await view()) === "spec" && chatMode() === "spec", "Spec clicked again: still Spec (a switch, not a toggle)", { picked: await picked(), view: await view() });
+  check(same(await picked(), ["Spec view"]) && (await view()) === "spec" && chatMode() === "spec", "Spec view clicked again: still Spec view (a switch, not a toggle)", { picked: await picked(), view: await view() });
   await option("Chat").click();
   await until(async () => (await view()) === "chat" && chatMode() === "legacy");
   check(

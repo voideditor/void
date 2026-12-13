@@ -471,7 +471,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- the chat's tab: one, Swarm Manager whichever its mode; the switch under its input box, Chat or Spec, which it shows
   const chatView = () => page.locator('.main-header .main-tab:is([data-view="chat"], [data-view="spec"])').getAttribute("data-view");
-  const modeOption = (name) => page.locator(".thread-composer .mode-switch:visible .segmented-item", { hasText: name });
+  const modeOption = (name) => page.locator(`.thread-composer .mode-switch:visible .segmented-item[aria-label="${name} view"]`);
   await modeOption("Chat").click();
   await until(async () => (await chatView()) === "chat");
   check(

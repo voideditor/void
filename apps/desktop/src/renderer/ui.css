@@ -1551,14 +1551,6 @@
   opacity: 0.4;
 }
 
-/* Named (Segmented's `named`: a chat's mode): each its icon and its name, as wide as they are, 6 apart, as a pill's are. */
-.segmented.named .segmented-item {
-  grid-auto-flow: column;
-  gap: 6px;
-  width: auto;
-  padding: 0 8px;
-}
-
 /* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
    icon beside words is, each's character kept, unseen. */
 .keys {

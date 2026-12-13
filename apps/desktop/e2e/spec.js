@@ -195,7 +195,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const onView = () => toggle.locator('.main-tab[data-state="active"]').getAttribute("data-view");
   /** Switches the chat's mode, "Chat" or "Spec": its option in the switch under its input box (picked already, it stays). */
   const switchTo = async (mode) => {
-    await page.locator(".thread-composer .mode-switch:visible .segmented-item", { hasText: mode === "Spec" ? "Spec" : "Chat" }).click();
+    await page.locator(`.thread-composer .mode-switch:visible .segmented-item[aria-label="${mode === "Spec" ? "Spec view" : "Chat view"}"]`).click();
   };
   const placed = await page.evaluate(() => {
     const header = document.querySelector(".main-header").getBoundingClientRect();

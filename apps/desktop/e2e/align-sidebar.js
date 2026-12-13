@@ -164,7 +164,7 @@ const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
-  // Nothing in its task waits on the user (which would put it under Needs You, not Working, as its replies do): a message sent
+  // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
   // in a spec is an item of its own, which leaves another's question open.
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
@@ -614,7 +614,7 @@ function checkKanban(theme, { rows, headings }) {
     const under = rows.filter((r) => r.group === h.group);
     const middle = (h.background.y + h.background.b) / 2;
     return [
-      // On its name's capitals' middle (Needs You, Ready: what the eye goes by), not its lowercase letters' as a row's.
+      // On its name's capitals' middle (Needs you, Ready: what the eye goes by), not its lowercase letters' as a row's.
       ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid], [`${h.group}'s icon off its name's capitals' middle`, h.icon.cy, h.label.capMid]]),
       ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle], [`${h.group}'s icon off its middle`, h.icon.cy, middle]], 0.01),
       ...offBy(

@@ -25,22 +25,24 @@ import { NameIn } from "./ui/NameIn";
 
 /**
  * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team), in Linear's
- * icons: Working, an agent's at work on it; Needs You, it waits on you; Ready, its agents are done, its pull request open or
+ * icons: Working, an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, its pull request open or
  * not; Backlog, not started; Done, merged. Its groups, in this order, with Recurring (the recurring tasks, a section of their
  * own) before Done.
  */
-const GROUPS = [["working", "Working"], ["needs_you", "Needs You"], ["ready", "Ready"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
+const GROUPS = [["working", "Working"], ["needs_you", "Needs you"], ["ready", "Ready"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
 type Status = (typeof GROUPS)[number][0];
 const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "ready", unassigned: "backlog", done: "done" };
 
 /**
- * Each status's icon as Linear draws it, 14 square: a ring (dashed, Backlog's), half or three quarters filled as it goes; Done's,
- * a disc with a check cut out. Recurring's, the task box's Recurring icon (lucide's Repeat, drawn at 14).
+ * Each status's icon as Linear draws it, 14 square: a ring (dashed, Backlog's), half or three quarters filled as it goes (Needs
+ * you's as Working's, half: its color says it waits on you); Done's, a disc with a check cut out. Recurring's, the task box's
+ * Recurring icon (lucide's Repeat, drawn at 14).
  */
 const RING = <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="2" />;
+const HALF = <>{RING}<path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>;
 const DRAWN: Record<Status, ReactNode> = {
-  needs_you: RING,
-  working: <>{RING}<path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>,
+  needs_you: HALF,
+  working: HALF,
   ready: <>{RING}<path d="M7 7V3.5a3.5 3.5 0 1 1-3.5 3.5z" fill="currentColor" /></>,
   backlog: <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="1.571 1.571" strokeDashoffset="0.785" />,
   recurring: (

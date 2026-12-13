@@ -1,7 +1,7 @@
 // The agent's tools for the user: ask_user_options (questions with options, and an answer of one's own),
 // ask_user_env_var (a secret typed into a hidden field, set for commands and hidden from the agent),
 // and ask_user_text; and while a chat waits on the user, why, in orange, at its task's title's end on the project's Kanban
-// (the task under Needs You), and a notification saying the same.
+// (the task under Needs you), and a notification saying the same.
 // The mock model calls a tool for "/tool <name> <json>".
 // Usage: node e2e/asks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -129,7 +129,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   };
   const replyDone = (t) => until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id)) && saved(t).messages.at(-1)?.role === "assistant", 15000);
   // While a chat waits on the user, its task's row on the project's Kanban says why, in orange at its title's end, the task
-  // under Needs You; and, the app not in front, a notification says for what ("what · chat").
+  // under Needs you; and, the app not in front, a notification says for what ("what · chat").
   /** `task`'s row on the project's Kanban, from the project's row: why it waits (its words) and their color, its group; then `back` shown. */
   const onKanban = async (task, back) => {
     await projectRow.locator(".row-main").click();
@@ -201,7 +201,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(asking === "Answer questions · Plan the API", "a notification says it waits on the user: for what, and which chat", asking);
   await shot("light-questions");
   const askedRow = await onKanban("Plan the API", "Plan the API");
-  check(askedRow.why === null && askedRow.group === "needs_you", "its task's row on the project's Kanban is under Needs You (no words after its title: the group says it)", askedRow);
+  check(askedRow.why === null && askedRow.group === "needs_you", "its task's row on the project's Kanban is under Needs you (no words after its title: the group says it)", askedRow);
   check(
     (await projectRow.locator(".row-main").innerText()).trim() === "demo" && (await projectRow.locator(".row-main .mark").count()) === 0,
     "the project's row in the sidebar is its name alone: no letter, no dot, no words under it",
@@ -332,9 +332,9 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(B);
   const runner = await notified();
   check(runner === "Pick a test runner · Fix the tests", "another of the task's chats waiting: a notification for it, with its chat", runner);
-  // The project's row opens its Kanban: their task under Needs You, one why on its row for both, its first chat's that waits.
+  // The project's row opens its Kanban: their task under Needs you, one why on its row for both, its first chat's that waits.
   const needsYou = await onKanban("Plan the API");
-  check(needsYou.group === "needs_you" && needsYou.why === null, "with two waiting, the project's Kanban has their task under Needs You", needsYou);
+  check(needsYou.group === "needs_you" && needsYou.why === null, "with two waiting, the project's Kanban has their task under Needs you", needsYou);
   await shot("light-waiting-two");
   await taskRow("Plan the API").click();
   await until(async () => (await shownTab()) === "Swarm manager", 3000);
@@ -347,7 +347,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await send("Looks good");
   await replyDone(A);
   const left = await onKanban("Plan the API");
-  check(left.group === "needs_you", "replying to one of them, the task still waits on the other: under Needs You", left);
+  check(left.group === "needs_you", "replying to one of them, the task still waits on the other: under Needs you", left);
   // The task's row on the Kanban is its own chat, always: not the one of its chats that waits.
   await open("Other work");
   await projectRow.locator(".row-main").click();
@@ -385,7 +385,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const back = await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .task-why")?.textContent ?? null).catch(() => null);
   check(
     kanbanBack && !saved(B).archivedAt && back === null && (await taskRow("Plan the API").evaluate((el) => el.closest(".kanban-group")?.dataset.group)) === "needs_you",
-    "⌘W on an agent's tab goes back to the project's Kanban; it closes no chat: its wait still counts (its task under Needs You)",
+    "⌘W on an agent's tab goes back to the project's Kanban; it closes no chat: its wait still counts (its task under Needs you)",
     { kanbanBack, archived: saved(B).archivedAt, back },
   );
   // A closed chat's wait doesn't count: the agent's, closed (with no row on the Kanban, nor its menu, it's closed from here; the

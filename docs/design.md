@@ -64,7 +64,7 @@ badges and the tag their comments start with. A board's statuses keep Linear's c
 
 The system font, `--ui-font`; code in `--font-mono`. Seven sizes, each with its line for text that wraps. One line of text
 in a row is centered by the row on the page's 1.45, which, with words beside icons lifted 1px, puts its lowercase letters
-on the icons' middle; a board's group's heading (Needs You, Working: capitals the eye goes by) isn't lifted, its
+on the icons' middle; a board's group's heading (Needs you, Working: capitals the eye goes by) isn't lifted, its
 capitals on its caret's and icon's middle, its count on its name's baseline.
 
 | Size | Px / line | For |
@@ -290,7 +290,7 @@ what it's in, by its ID (models.dev's providers', the coding agents', Hermes's N
 A task on its project's board, as Linear has one: a row 36 tall at least (`--text-md`), as wide as its group's heading,
 its title in where that heading's name is, its ⋯ as far in from its end as from its background's top and bottom (Hover
 buttons), every row's columns the same, 10 apart: its title, cut short, then its pull request's number (`.tag`); no
-status of its own, nor why it waits on you (its group's heading says it, Needs You). Before its title, right under its
+status of its own, nor why it waits on you (its group's heading says it, Needs you). Before its title, right under its
 heading's status icon (8 before where the title starts, as that icon is before the heading's name), its priority once it
 has one (a button 24 wide, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys
 by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there (its right-click
@@ -322,7 +322,7 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 
 ### Status icon — `StatusIcon`, `.status-icon`
 
-A board's status, as Linear draws it, 14 square: a ring 2 wide; Backlog's dashed (`--faint`); Needs You's empty, in `--busy` (orange, as all that waits on you is);
+A board's status, as Linear draws it, 14 square: a ring 2 wide; Backlog's dashed (`--faint`); Needs you's half filled, as Working's, in `--busy` (orange, as all that waits on you is);
 Working's half filled (`--working`) and Ready's three quarters (`--ready`), the fill a disc in the ring
 with a gap around it; Done, a disc with a check cut out (`--done`). On a group's heading (and on a recurring task's row, the last task it made's).
 
@@ -555,7 +555,7 @@ tall with its icon (14) and words in `--muted`.
   row has none of its own, its priority's right under it), its name (500) and its count (`--faint`); its rows' titles start
   where its name does. The groups, in Linear's icons (`StatusIcon`: a ring, dashed for Backlog, filled a half or three
   quarters as it goes; Done a disc with a check cut out) and colors, in this order: Working, an agent's at work on it (half,
-  `--working`, yellow); Needs You, it waits on you (a ring, `--busy`, orange); Ready, its agents are done, its pull request
+  `--working`, yellow); Needs you, it waits on you (half, as Working's, `--busy`, orange); Ready, its agents are done, its pull request
   open or not (three quarters, `--ready`, green); Backlog, not started (dashed, `--faint`); Recurring, the recurring tasks, a section of their own (lucide's `Repeat`,
   the task box's Recurring icon, `--muted`): each a task as any other (its row a task's: its priority, dragged into order,
   opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on

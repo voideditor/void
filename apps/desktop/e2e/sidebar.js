@@ -433,7 +433,7 @@ const savedThreads = () =>
   check(!fitted.scrolls && fitted.start === "0px" && fitted.end === "0px", "made tall enough to fit while scrolled to its end, it's sharp at both edges, its top no longer faded", fitted);
 
   // ---- a project's row has no state dot, its place before its name kept empty, whatever its chats' state: that's on its Kanban,
-  // each task under its state's group (waiting on the user, Needs You, its row saying why; a reply in progress, Working), with
+  // each task under its state's group (waiting on the user, Needs you, its row saying why; a reply in progress, Working), with
   // nothing at its row's left
   /** Each sidebar row's dot's place: what's in it. */
   const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
@@ -448,7 +448,7 @@ const savedThreads = () =>
   const ready = { group: "ready", why: null, first: "task-priority" };
   check(
     same(blogState, { group: "needs_you", why: null, first: "task-priority" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks' groups on their Kanbans have it: blog's chat waits on you, its task under Needs You (no words after its title: the group says it); notes' are Ready; no row has a mark at its left",
+    "their tasks' groups on their Kanbans have it: blog's chat waits on you, its task under Needs you (no words after its title: the group says it); notes' are Ready; no row has a mark at its left",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");

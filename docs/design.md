@@ -418,10 +418,11 @@ its search) down only as far as its icons go, never past its bottom (scrolled th
 each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
 clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's, as typing into its search turns on (a provider
 clicked after, that one's). A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
-separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
-(`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
-levels, opening upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a
-lightning bolt (`Zap`, 12) at its right end (`.menu-icon`, `--muted`), filled while it's on. Both are kept for the
+separator, one row (`.model-menu-tune`) of what the one picked can be told, always there, each disabled (40%) where it
+can't be: at its left Fast, as wide as it is, a checkbox item with a lightning bolt (`Zap`, 12) after its word
+(`.menu-icon`, `--muted`), filled while it's on; then Effort, the rest of the row, its level at its right end
+(`.menu-value`; Default where none's known, an agent's own) before its chevron, a small menu (`.effort-menu`, 112 wide) of
+the model's levels, opening upward, its last level with Effort, the one picked by its background. Both are kept for the
 model, and its pill says them after its name: its effort, where it has levels (picked, else its default), then the bolt,
 filled, while Fast's on: "Claude Opus 5.5 High ⚡". It opens as far left of its pill as Effort's levels need, to open at
 its right. A model, a level or Fast picked, the menu stays open: it closes only when clicked off (or on Escape).

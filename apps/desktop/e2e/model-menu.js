@@ -171,10 +171,21 @@ const threads = () =>
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
     }, 15000);
   };
-  /** Effort's menu, opened by pointing at it: its levels, each its name, (Recommended) if it's the default, ✓ if picked. */
+  /**
+   * Effort's menu, opened by pointing at it as a hand does, going there and resting on it, never quite still: back from Fast
+   * beside it, within a moment of leaving Effort, Radix takes the pointer for one heading into the levels and holds them
+   * shut, opening them on its next move after. Its levels, each its name, (Recommended) if it's the default, ✓ if picked.
+   */
   const levels = async () => {
-    await effortRow.hover();
-    await page.locator(".effort-menu").waitFor({ timeout: 3000 });
+    const at = await effortRow.boundingBox();
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await page.mouse.move(x, y, { steps: 8 });
+    const shown = page.locator(".effort-menu");
+    for (let i = 0; i < 20 && !(await shown.isVisible()); i++) {
+      await sleep(150);
+      await page.mouse.move(x + (i % 2), y);
+    }
+    await shown.waitFor({ timeout: 3000 });
     return page
       .locator(".effort-menu .menu-item")
       .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
@@ -300,8 +311,18 @@ const threads = () =>
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
-  const boltEnd = await fastRow.evaluate((el) => el.getBoundingClientRect().right - el.querySelector("svg").getBoundingClientRect().right);
-  check(boltEnd >= 0 && boltEnd <= 10, "Fast's bolt at its row's right end", boltEnd);
+  // One row under the models: Fast at its left, its bolt just after its word; Effort the rest, its level at the row's right end.
+  const row = await fastRow.evaluate((fast) => {
+    const box = (el) => el.getBoundingClientRect().toJSON();
+    const effort = fast.parentElement.querySelector('[aria-haspopup="menu"]');
+    return { row: box(fast.parentElement), fast: box(fast), word: box(fast.querySelector(".label")), bolt: box(fast.querySelector("svg")), effort: box(effort), level: box(effort.querySelector(".menu-value")) };
+  });
+  check(
+    row.fast.top === row.effort.top && row.fast.left === row.row.left && row.effort.left > row.fast.right && row.effort.right === row.row.right && row.row.right - row.level.right > 0 && row.row.right - row.level.right < 40,
+    "Fast and Effort in one row: Fast at its left, Effort the rest, its level at the row's right end",
+    row,
+  );
+  check(Math.abs(row.bolt.left - row.word.right - 8) < 1 && row.fast.right - row.bolt.right >= 0 && row.fast.right - row.bolt.right <= 10, "Fast's bolt just after its word, at its end", row);
   await shot("opus");
 
   // ---- Fast turned on: kept for the model, its bolt filled, in the pill too, the menu still open; sent as Anthropic's speed

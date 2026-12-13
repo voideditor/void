@@ -1204,6 +1204,14 @@
   box-shadow: none;
 }
 
+/* Under its models, one row: Fast at its left (as wide as it is, its bolt after its word), Effort the rest (its level and
+   chevron at its right end). */
+.model-menu-tune {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px;
+}
+
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
 .model-menu :is(.menu-item, .command-input),
 .effort-menu .menu-item {

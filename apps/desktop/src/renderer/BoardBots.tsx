@@ -5,9 +5,9 @@ import { Tip } from "./Tip";
 import { Caret } from "./ui/Caret";
 
 /**
- * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit on a
- * pull request here (`Laptop`) or in the cloud (`Cloud`). Its heading as a group's, `Bot` its icon (one's made in the box,
- * its Makes a PR reviewer). A bot, clicked, its project's settings, where it's changed or removed.
+ * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
+ * task here (`Laptop`) or every pull request in the cloud (`Cloud`). Its heading as a group's, `Bot` its icon (one's made in
+ * the box, its Makes a PR reviewer). A bot, clicked, its project's settings, where it's changed or removed.
  */
 export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   bots: RepoReviewer[];

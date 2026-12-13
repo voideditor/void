@@ -1,6 +1,6 @@
 import type { Review } from "./types";
 
-/** A PR reviewer's review of one commit on a task's branch (main/prReviews.ts), as its task's Past Reviews lists it. */
+/** A PR reviewer's review of one commit in a task, one of its chats' (main/prReviews.ts), as its task's Past Reviews lists it. */
 export interface ReviewRun {
   id: string;
   /** Its reviewer (a RepoReviewer), and its name then. */

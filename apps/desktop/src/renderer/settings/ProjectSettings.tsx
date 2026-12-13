@@ -126,7 +126,7 @@ function RepoSettings({ projectId }: { projectId: string }) {
           ...saved.map((r) => ({
             id: r.id,
             name: r.name,
-            detail: r.runs.kind === "pr" ? "on every pull request" : "on each commit to a PR",
+            detail: r.runs.kind === "pr" ? "on every pull request" : "on each commit in a task",
             icon: <Search size={14} />,
             onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
           })),

@@ -266,15 +266,13 @@ const threads = () =>
   );
   await shot("project-settings");
   await closeRepoModal();
-  // The app's Settings still lists each project, after its own sections.
+  // The app's Settings lists its own sections alone: a project's are its Settings…'s (above), not a section of these.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await settings.waitFor();
-  const nav = await page
-    .locator(".settings-nav-item")
-    .evaluateAll((items) => items.map((el) => `${el.textContent}${el.firstElementChild?.matches("svg.lucide-package") ? " +box" : ""}`));
+  const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav.slice(-4), ["demo +box", "Research +box", "No project +box", "My Notes +box"]) && nav.slice(0, -4).every((n) => !n.includes("+box")),
-    "in settings, each project has a box icon before its name, and nothing else does",
+    same(nav, ["Account", "Team", "Providers", "Plugins", "Configurations", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
+    "in Settings, the app's own sections alone, no project's (its Settings… has those) and no icons",
     nav,
   );
   await closeSettings();

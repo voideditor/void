@@ -457,10 +457,10 @@ under its words and 12 apart.
 GitHub, one thing to connect, asked for only where it's used, never in getting started nor when a task's sent: Create PR
 and Merge PR (before the agent's asked), New GitHub Repo (named), a PR reviewer turned on for every pull request (with
 Void's servers there to save it), a chat whose agent's push failed for want of it (Notice), the PR pane (its Empty:
-"Connect GitHub to see this chat’s pull requests", with Connect GitHub, in its place, never an error popup), and
+"Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
 Settings › Account's Connect. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an
 alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
-shop-api repository on your GitHub."; "We need access so the agent can open this chat’s pull request."), Cancel and Connect
+shop-api repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
 GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
 ("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
 it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
@@ -545,7 +545,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
-  Invite people…) and New chat (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
+  Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word a section label's: `--text-xs`, 500,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, its tooltip, All
@@ -578,8 +578,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
   and every board's tasks start as high: its filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me,
   picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
-  Everyone and each one who made a task there); none of who sees them. With none, "Send a chat to get started" in its middle
-  (Empty); with none left by its filter, "No chats match" in its first heading's place, its words where that heading's
+  Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
+  (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
   its heading over them, a row as they are (36 tall, as wide, its background 1 in from its top and bottom, `--hover`
@@ -609,8 +609,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its bottom, and its title atop if it's shown; Send stays at its bottom right); only opening or folding it yourself eases it (its arrows, a second line typed, ⌫ in it emptied, sent: folding, its title and choices shrink away as they grew in); nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
   it'll be at once): the description a few lines at least, and along
   its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name), its title's T right of it (`Type`, an
-  icon button, its tooltip "Title"; clicked, the title grows in atop, as wide as the description, `--text-lg` 600, its placeholder "Chat
-  name", the cursor in it, the T pressed; clicked again, or ⌫ in the title emptied, it shrinks away, what's in it with it, the
+  icon button, its tooltip "Title"; clicked, the title grows in atop, as wide as the description, `--text-lg` 600, its placeholder
+  "Title", the cursor in it, the T pressed; clicked again, or ⌫ in the title emptied, it shrinks away, what's in it with it, the
   cursor back in the description; folded with nothing in it, it's gone too; none typed, the task's named by the default
   model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
   where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
@@ -771,7 +771,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.
-- **The sidebar's top and bottom**: at its top, the team switcher and New chat (`SquarePen`); at
+- **The sidebar's top and bottom**: at its top, the team switcher and New task (`SquarePen`); at
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
   right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing
   GitHub Repo lists, in the menu's place, the repositories suggested (the input box's project picker's, `Folder` their icons),

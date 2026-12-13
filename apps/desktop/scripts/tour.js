@@ -250,7 +250,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
-    // Its T clicked: the title atop, “Chat name”, the T pressed; clicked again, it's gone.
+    // Its T clicked: the title atop, “Title”, the T pressed; clicked again, it's gone.
     await page.click('.kanban .composer-props button[aria-label="Title"]');
     await page.locator(".kanban .composer-title").waitFor();
     await page.mouse.move(0, 400);

@@ -272,7 +272,7 @@ function TitleField({ value, onChange, onGone }: { value: string; onChange: (tit
       className="composer-title"
       aria-label="Title"
       value={value}
-      placeholder="Chat name"
+      placeholder="Title"
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => {
         if (e.key !== "Backspace" || value) return;

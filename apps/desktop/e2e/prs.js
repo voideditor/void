@@ -484,7 +484,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await dialog.waitFor({ timeout: 5000 });
   const asked = { title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent(), buttons: (await dialog.locator("button").allTextContents()).map((b) => b.trim()) };
   check(
-    asked.title === "Connect GitHub" && asked.words === "We need access so the agent can merge this chat’s pull request." && JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Connect GitHub"]),
+    asked.title === "Connect GitHub" && asked.words === "We need access so the agent can merge this task’s pull request." && JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Connect GitHub"]),
     "Merge PR, GitHub not connected: asked for first, saying why (so the agent can merge this task's pull request)",
     asked,
   );

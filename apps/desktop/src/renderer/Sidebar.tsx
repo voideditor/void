@@ -47,7 +47,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
-        <Row icon={<SquarePen size={14} />} label="New chat" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
+        <Row icon={<SquarePen size={14} />} label="New task" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
       </div>
       <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} project={project} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>

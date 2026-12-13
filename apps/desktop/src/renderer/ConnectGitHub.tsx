@@ -229,8 +229,8 @@ export async function askVoidSwarm(confirm: Confirm, repo: string | null): Promi
 
 /** Why a moment asks for GitHub (docs/design.md, Connect GitHub). */
 export const WHY = {
-  createPr: "We need access so the agent can open this chat’s pull request.",
-  mergePr: "We need access so the agent can merge this chat’s pull request.",
+  createPr: "We need access so the agent can open this task’s pull request.",
+  mergePr: "We need access so the agent can merge this task’s pull request.",
   newRepo: (name: string) => `We’ll make a new private ${name} repository on your GitHub.`,
   reviewer: "Connect your account so we can listen for pull requests.",
 };

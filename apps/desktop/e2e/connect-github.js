@@ -184,7 +184,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   await empty.waitFor({ timeout: 5000 });
   const pane = { words: await empty.locator("p").textContent(), buttons: await empty.locator("button").allTextContents(), popups: await page.locator('.error-popup[data-state="open"]').count() };
   check(
-    pane.words === "Connect GitHub to see this chat’s pull requests" && same(pane.buttons, ["Connect GitHub"]) && pane.popups === 0 && (await page.locator(".side .pr-choose").count()) === 0,
+    pane.words === "Connect GitHub to see this task’s pull requests" && same(pane.buttons, ["Connect GitHub"]) && pane.popups === 0 && (await page.locator(".side .pr-choose").count()) === 0,
     "the PR pane, GitHub not connected: Connect GitHub to see this task's pull requests, with Connect GitHub, in its place; no error popup",
     pane,
   );

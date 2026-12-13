@@ -253,7 +253,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
-          {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No chats match</p> : <EmptyState>Send a chat to get started</EmptyState>)}
+          {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
           {groups.flatMap(({ id, label, rows: inGroup }) => [
             ...(id === "done" ? [bots] : []),
             <Group

@@ -163,7 +163,7 @@ function saveAgent(id: string, task: string): Promise<void> {
   return makingAgents(async () => {
     const threads = (await store.threads()).filter((t) => !t.archivedAt);
     const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && t.worktreePath === null);
-    if (!manager) throw new Error("Chat not found.");
+    if (!manager) throw new Error("Task not found.");
     const { projectId, worktreePath, worktreeLabel, model } = manager;
     const { branches } = await store.layout();
     const inTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));

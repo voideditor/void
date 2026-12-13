@@ -64,7 +64,7 @@ const threads = () =>
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
-  // New chats start in Chat mode.
+  // New tasks start in Chat mode.
   // ---- a task started in Chat mode, the default: no spec file; what it was asked is its first message, a message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");

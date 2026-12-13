@@ -188,8 +188,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   };
   check(
     opened.titles === 0 && same(opened.props, ["Priority", "You", "Run mode"]) && same(opened.order, ["Priority", "Title", "Made by you"]) && /lucide-type/.test(opened.icon ?? "") && opened.pressed === "false" &&
-      withTitle.placeholder === "Chat name" && withTitle.focused && withTitle.pressed === "true" && withTitle.behind !== "rgba(0, 0, 0, 0)",
-    "⇧↩ opens the box out: Priority, its title's T right of it, You, and what it makes (Run mode) right by Send; no title till the T's clicked: then it's there, “Chat name”, the cursor in it, the T pressed",
+      withTitle.placeholder === "Title" && withTitle.focused && withTitle.pressed === "true" && withTitle.behind !== "rgba(0, 0, 0, 0)",
+    "⇧↩ opens the box out: Priority, its title's T right of it, You, and what it makes (Run mode) right by Send; no title till the T's clicked: then it's there, “Title”, the cursor in it, the T pressed",
     { opened, withTitle },
   );
   await title.fill("Release notes");

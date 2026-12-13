@@ -25,7 +25,7 @@ export function PullRequestView({ url, projectId, onChoose }: { url: string | nu
   const { cli } = useGitHub();
   const connect = useConnectGitHub();
   if (cli && !cli.signedIn) {
-    return <EmptyState action={<button type="button" className="button primary" onClick={() => void connect()}>Connect GitHub</button>}>Connect GitHub to see this chat’s pull requests</EmptyState>;
+    return <EmptyState action={<button type="button" className="button primary" onClick={() => void connect()}>Connect GitHub</button>}>Connect GitHub to see this task’s pull requests</EmptyState>;
   }
   return url ? <PullRequestPage url={url} projectId={projectId} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }

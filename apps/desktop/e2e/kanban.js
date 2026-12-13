@@ -3,7 +3,7 @@
 // opens it; ⌘Enter adds it to the board (its Backlog), whose rows have Start on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Swarm manager, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
-// asking), each tab with a column beside it of its own. The sidebar has New chat at its top, Projects (with + for a new one) a
+// asking), each tab with a column beside it of its own. The sidebar has New task at its top, Projects (with + for a new one) a
 // row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -126,7 +126,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   check((await groupOf("Plan the work")) === "ready", "the task already there is Ready", await groupOf("Plan the work"));
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
-  check(JSON.stringify(ends) === JSON.stringify({ top: ["New chat"], bottom: ["Settings"] }), "New chat is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
+  check(JSON.stringify(ends) === JSON.stringify({ top: ["New task"], bottom: ["Settings"] }), "New task is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
   await shot("kanban");
 
   // ---- ⌘Enter: to the Backlog, shared, the board still shown; who made it and where, kept on it

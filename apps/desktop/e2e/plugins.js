@@ -340,9 +340,9 @@ async function browse(url) {
   const part = (title) => page.locator(".plugins-scroll section", { has: page.locator(`h2.divider:text-is("${title}")`) });
   const registryNames = () => part("All plugins").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => r.dataset.plugin));
 
-  // ---- Settings › Plugins (not the sidebar, whose top row is New chat); the curated plugins
+  // ---- Settings › Plugins (not the sidebar, whose top row is New task); the curated plugins
   const topRows = () => page.locator(".sidebar-top .row-main").allInnerTexts();
-  check((await topRows()).map((t) => t.trim()).join(",") === "New chat", "New chat is the sidebar's top row; Plugins is in Settings", await topRows());
+  check((await topRows()).map((t) => t.trim()).join(",") === "New task", "New task is the sidebar's top row; Plugins is in Settings", await topRows());
   await openPlugins();
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Plugins", "Settings shows its Plugins section");
   await until(async () => (await registryNames()).length > 0, "the curated plugins");

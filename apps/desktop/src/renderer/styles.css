@@ -739,19 +739,13 @@ svg {
 }
 
 /*
- * A task's next step, in the room before its title: right under its group's heading's state icon (8 before where the name
- * starts, as that one is), not a grid column, so its title starts where every row's does. A backlog task's Send shows on
- * hover, as its ⋯ does; what its pull request needs next, always, its icon in its kind's color (as the suggestion over its
- * input box has it: Create PR green, Submit review amber, Merge PR and merging branches purple; by attribute, as there).
+ * A task's next step, in its column right after its title's, left of its priority: a backlog task's Send shows on hover, as
+ * its ⋯ does; what its pull request needs next, always, its icon in its kind's color (as the suggestion over its input box
+ * has it: Create PR green, Submit review amber, Merge PR and merging branches purple; by attribute, as there).
  */
 .task-step {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--title-in, var(--inset-row)) - 8px - 14px - (var(--control-sm) - 14px) / 2);
   display: grid;
   place-items: center;
-  width: var(--control-sm);
   visibility: hidden;
 }
 

@@ -75,11 +75,15 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const content = {
     className: "menu",
     ...bounds,
-    // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its keys come here).
+    // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its
+    // keys come here). A submenu open from the entry the focus is on (opened by the pointer: the focus stays on its entry)
+    // takes them first, as it's the one shown.
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
-      const menu = event.target instanceof Element ? event.target.closest('[role="menu"]') : null;
-      const found = menu?.querySelector<HTMLElement>(`[data-key="${CSS.escape(event.key.toLowerCase())}"]`);
+      const at = event.target instanceof Element ? event.target : null;
+      const opened = at?.getAttribute("aria-expanded") === "true" ? document.getElementById(at.getAttribute("aria-controls") ?? "") : null;
+      const keyed = `[data-key="${CSS.escape(event.key.toLowerCase())}"]`;
+      const found = opened?.querySelector<HTMLElement>(keyed) ?? at?.closest('[role="menu"]')?.querySelector<HTMLElement>(keyed);
       if (!found) return;
       event.preventDefault();
       found.click();

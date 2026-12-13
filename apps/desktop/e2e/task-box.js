@@ -159,7 +159,30 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await row("Private chore").click({ button: "right" });
   check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
+  // Its Priority clicked (its submenu open, the focus still on Priority): 2, High, as in its own menu.
+  await page.locator(".menu .menu-item", { hasText: "Priority" }).first().click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("2");
+  const viaSub = await until(() => titled("Private chore")?.priority === "high", 3000);
+  check(!!viaSub, "its right-click menu's Priority, clicked: 2 picks High there", titled("Private chore")?.priority ?? null);
   await page.keyboard.press("Escape");
+  // 0, No priority: its menu takes it away, as every other key picks its priority.
+  await row("Low thing").locator(".task-priority button").click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("0");
+  const cleared = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
+  check(!!cleared && (await row("Low thing").locator(".task-priority > *").count()) === 0, "0 in its menu: No priority, its icon gone", titled("Low thing")?.priority ?? null);
+  await page.keyboard.press("Escape");
+  // A task's header's Priority, clicked (the word, none set): 3, Medium.
+  await row("Low thing").click();
+  await page.locator(".page-title .task-facts .pill", { hasText: "Priority" }).click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("3");
+  const viaHeader = await until(() => titled("Low thing")?.priority === "medium", 3000);
+  check(!!viaHeader, "a task's header's Priority, clicked: 3 picks Medium", titled("Low thing")?.priority ?? null);
+  await page.keyboard.press("Escape");
+  await page.locator(".page-title .crumb").click();
+  await row("Low thing").waitFor({ timeout: 5000 });
 
   // ---- ⇧↩ opens the box out: a title atop (its first line's, till one's typed), a priority and You; Backlog under it adds it
   await page.fill(box, "Write the release notes");
@@ -189,6 +212,17 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".select-menu").waitFor({ state: "detached" });
   const boxPicked = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), iconBefore, iconAfter: await boxIcons() };
   check(same(boxPicked, { label: "High", iconBefore: 0, iconAfter: 1 }), "the box's Priority: no icon till one's picked; 2, High, as on a row", boxPicked);
+  // 0 there: No priority again (it says Priority, no icon); then 2 again, for what's sent below.
+  await page.locator('.kanban .pill[aria-label="Priority"]').click();
+  await page.locator(".select-menu").waitFor();
+  await page.keyboard.press("0");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  const boxNone = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), icon: await boxIcons() };
+  check(same(boxNone, { label: "Priority", icon: 0 }), "the box's Priority: 0, none again", boxNone);
+  await page.locator('.kanban .pill[aria-label="Priority"]').click();
+  await page.locator(".select-menu").waitFor();
+  await page.keyboard.press("2");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
   const kinds = await (async () => {
     await page.locator('.kanban .pill[aria-label="Makes"]').click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();

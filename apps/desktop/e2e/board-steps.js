@@ -1,6 +1,6 @@
-// A project's board (docs/design.md, The board): its groups in order, In PR among them; a task's next step before its
-// title (a backlog one's Send, on hover; a ready one's Create PR, shown always), its priority after it, its uncommitted lines
-// at its title's end; and Bots, its PR reviewers, one made in the box (its Makes, PR reviewer: Run locally, Cloud off for
+// A project's board (docs/design.md, The board): its groups in order; a task's next step in its column after its title,
+// left of its priority (a backlog one's Send, on hover; a ready one's Create PR, shown always), its uncommitted lines at its
+// title's end; and Bots, its PR reviewers, one made in the box (its Makes, PR reviewer: Run locally, Cloud off for
 // now), a bot there then, local: where it runs, shared, who made it. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
@@ -127,31 +127,30 @@ const reviewers = () => {
   const inPr = await statusOf("Fix the totals");
   check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-git-pull-request/.test(inPr.icon ?? ""), "its pull request open: In progress, a pull request's icon before its title", inPr);
 
-  // ---- a task's next step, before its title, under its group's heading's icon: Send (a backlog one's), on hover; Create
-  // PR (a ready one's, its branch's work in no pull request), always, green; its priority's column after its title
+  // ---- a task's next step, in its column right after its title's, left of its priority's: Send (a backlog one's), on hover;
+  // Create PR (a ready one's, its branch's work in no pull request), always, green
   const stepOf = async (title, name) => {
     // Send's hidden till hovered, so not in the accessibility tree yet: by its name, not its role.
     const button = row(title).locator(`.task-step button[aria-label="${name}"]`);
     const look = () =>
       button.evaluate((b) => {
         const r = b.closest(".task-row");
-        const icon = r.closest(".kanban-group").querySelector(".kanban-heading .status-icon").getBoundingClientRect();
-        const [own, title, priority] = [b, r.querySelector(".task-title"), r.querySelector(".task-priority")].map((el) => el.getBoundingClientRect());
+        const [cell, title, priority] = [b.closest(".task-step"), r.querySelector(".task-title"), r.querySelector(".task-priority")].map((el) => el.getBoundingClientRect());
         const probe = document.createElement("span");
         probe.style.color = "var(--pr-open)";
         document.body.append(probe);
         const green = getComputedStyle(probe).color;
         probe.remove();
-        return { visibility: getComputedStyle(b).visibility, under: Math.round(own.left + own.width / 2 - (icon.left + icon.width / 2)), before: own.right <= title.left, priority: Math.round(priority.left - title.right), green: getComputedStyle(b).color === green };
+        return { visibility: getComputedStyle(b).visibility, x: Math.round(cell.left), after: Math.round(cell.left - title.right), priority: Math.round(priority.left - cell.right), green: getComputedStyle(b).color === green };
       });
     const before = await look();
     await row(title).hover();
     return { hidden: before.visibility, ...(await look()), tip: await tipOf(button) };
   };
   const send = await stepOf("Write the docs", "Send");
-  check(send.hidden === "hidden" && send.visibility === "visible" && Math.abs(send.under) <= 1 && send.before && send.priority === 10 && send.tip === "Send", "a backlog task's Send: before its title, under its heading's icon, shown on hover, its tooltip “Send”; its priority's column right after its title", send);
+  check(send.hidden === "hidden" && send.visibility === "visible" && send.after === 10 && send.priority === 10 && send.tip === "Send", "a backlog task's Send: in its column right after its title's (10 after it), left of its priority's, shown on hover, its tooltip “Send”", send);
   const create = await stepOf("Add the receipt", "Create PR");
-  check(create.hidden === "visible" && Math.abs(create.under) <= 1 && create.before && create.green && create.tip === "Create PR", "a ready task's Create PR: there too, shown always, green", create);
+  check(create.hidden === "visible" && create.after === 10 && create.x === send.x && create.green && create.tip === "Create PR", "a ready task's Create PR: there too, in line with Send, shown always, green", create);
   const inPrWork = await row("Fix the totals").evaluate((r) => {
     const counts = r.querySelector(".task-title > .line-counts");
     return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(r.querySelector(".task-title").getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, steps: r.querySelectorAll(".task-step button").length };

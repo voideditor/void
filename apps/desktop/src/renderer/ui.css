@@ -561,13 +561,13 @@
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading, its title in where that
  * heading's name is (--title-in); every row the same columns: its title (its pull request's number after it; its state is
  * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; its ⋯ at
- * its end, on hover, as far in from its end as from its background's top and bottom (5). Its priority is in a column of its
- * own (24) right after its title's; its next step (a backlog one's Send, on hover; what its pull request needs next) before it.
+ * its end, on hover, as far in from its end as from its background's top and bottom (5). Right after its title, each in a
+ * column of its own (24): its next step (a backlog one's Send, on hover; what its pull request needs next), then its priority.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 24px 14px 20px 32px 76px;
+  grid-template-columns: minmax(0, 1fr) 24px 24px 14px 20px 32px 76px;
   gap: 10px;
   height: auto;
   min-height: 36px;

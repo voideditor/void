@@ -321,14 +321,14 @@ another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubbl
 A task on its project's board, as Linear has one: a row 36 tall at least (`--text-md`), as wide as its group's heading,
 its title in where that heading's name is, its ⋯ as far in from its end as from its background's top and bottom (Hover
 buttons), every row's columns the same, 10 apart: its status's icon (Status icon), then its title, cut short, then its pull
-request's number (`.tag`); nothing says why it waits on you (its icon does: Needs you). Before them, right under its
-heading's status icon (8 before where the title starts, as that icon is before the heading's name), its next step: a
+request's number (`.tag`); nothing says why it waits on you (its icon does: Needs you). Right after its title, in a
+column of its own (24) left of its priority's, so every row's lines up there, its next step: a
 backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"), a hover button, which starts it; a
 started one's what its pull request needs next, as the suggestion over its input box has it (Merge branches, `Merge`;
 Create PR, `GitPullRequestArrow`; Submit review, `MessageSquare`; Merge PR, `GitMerge`; its name its tooltip), shown
 always, its icon in its kind's color (`--pr-open`; a review's `--busy`; merging, `--pr-merged`), which does it as that
 does; none while its worktree has uncommitted lines: they're at its title's right end then (+N −M, `--text-xs`, `--added`
-and `--removed`, its digits tabular). Its priority is in a column of its own (24) right after its title's, so every row's
+and `--removed`, its digits tabular). Its priority is in a column of its own (24) after its next step's, so every row's
 lines up there, once it has one (a button, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium,
 Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there
 (its right-click menu's Priority sets one). Then who sees it (14: Just me),

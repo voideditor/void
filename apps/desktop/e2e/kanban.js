@@ -209,7 +209,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-step", "task-title", "task-priority", "task-share", "task-person", "task-time", "task-actions"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-title", "task-step", "task-priority", "task-share", "task-person", "task-time", "task-actions"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
@@ -217,7 +217,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.step === "hidden" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its next step's place, its state's icon under its group's name, its title, its priority, who sees it, who made it (their face), when; Send and ⋯ only on hover; under Backlog, with its count",
+    "a row: its state's icon under its group's name, its title, its next step's place, its priority, who sees it, who made it (their face), when; Send and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();

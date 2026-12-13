@@ -444,9 +444,9 @@ const savedThreads = () =>
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "in_progress", status: "ready", why: null, first: "task-step" };
+  const ready = { group: "in_progress", status: "ready", why: null, first: "task-title" };
   check(
-    same(blogState, { group: "in_progress", status: "needs_you", why: null, first: "task-step" }) && same(notesStates, { draft: ready, jot: ready }),
+    same(blogState, { group: "in_progress", status: "needs_you", why: null, first: "task-title" }) && same(notesStates, { draft: ready, jot: ready }),
     "their tasks say it on their Kanbans by the icon before their names, all In progress: blog's chat waits on you (Needs you's; no words after its title); notes' are Ready",
     { blogState, notesStates },
   );

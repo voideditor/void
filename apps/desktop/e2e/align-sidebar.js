@@ -629,9 +629,8 @@ function checkKanban(theme, { rows, headings }) {
         ]),
       ),
       // Its rows in under its name: their state's icons start where its name does, their titles after them; its own icon (by
-      // its middle) left of them, in a column of its own, right over their next steps' places (each in the middle of its 24).
+      // its middle) left of them.
       ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s state`, h.label.left, r.status?.x ?? 0])),
-      ...offBy(under.filter((r) => r.columns.length > 5).map((r) => [`${h.group}'s icon over ${named(r)}'s priority`, h.icon.cx, (r.columns[0] ?? 0) + 12])),
       ...(under.some((r) => h.icon.cx + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),

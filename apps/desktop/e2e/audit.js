@@ -460,12 +460,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
     const r = b.closest(".task-row");
-    const [own, title, icon] = [b, r.querySelector(".task-title"), r.closest(".kanban-group").querySelector(".kanban-heading .status-icon")].map((el) => el.getBoundingClientRect());
-    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, before: own.right <= title.left, under: Math.round(own.left + own.width / 2 - (icon.left + icon.width / 2)) };
+    const [cell, title, priority] = [b.closest(".task-step"), r.querySelector(".task-title"), r.querySelector(".task-priority")].map((el) => el.getBoundingClientRect());
+    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, after: Math.round(cell.left - title.right), priority: Math.round(priority.left - cell.right) };
   });
   check(
-    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.before && Math.abs(startLook.under) <= 1,
-    "14. A backlog row's Send: the box's Send's icon, before its title (under its heading's icon), its tooltip only “Send”",
+    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 10 && startLook.priority === 10,
+    "14. A backlog row's Send: the box's Send's icon, in its column right after its title's, left of its priority's, its tooltip only “Send”",
     { ...startLook, tip: startTip },
   );
   await start.click();

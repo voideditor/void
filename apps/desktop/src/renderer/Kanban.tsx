@@ -432,8 +432,8 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
         onOpen();
       }}
     >
-      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : work?.pr)}</span>
       <RowTitle row={row} renaming={renaming} onRenamed={onRenamed} counts={work?.counts} />
+      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : work?.pr)}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
       <span className="task-time">{since(row.at)}</span>
@@ -472,7 +472,7 @@ function RowPriority({ row }: { row: Row }) {
   );
 }
 
-/** A backlog task's Send, before its title, shown on hover as its ⋯ is. */
+/** A backlog task's Send, after its title, left of its priority, shown on hover as its ⋯ is. */
 function RowStep({ step }: { step: Step }) {
   return (
     <Tip label={step.label}>

@@ -21,7 +21,7 @@ type Shown = "in_progress" | "backlog";
 interface Frame {
   /** What's in the board's box, to be sent. */
   typed: string;
-  /** Each group's tasks, in the board's order: the one that changed last first. */
+  /** Each group's tasks, in the board's order: newest first by when each was started (or queued), each kept there. */
   groups: Record<Shown, string[]>;
   /** Each task's status; its uncommitted lines (+N −M) while it has any; once it's done, what it's ready for. */
   status: Record<string, Status>;
@@ -51,7 +51,7 @@ const copy = (frame: Frame): Frame => ({
 /** The board's tasks, group by group, in order: what changes as one comes in, is started, or moves up. */
 const layout = (frame: Frame) => `${frame.groups.in_progress.join()}|${frame.groups.backlog.join()}`;
 
-/** A task at the top of In progress: started, or what it is just changed (its agent's reply ended), so it's what changed last. */
+/** A task at the top of In progress, as one just started is (the newest first); it keeps that place as it changes. */
 const toTop = (frame: Frame, key: string) => {
   frame.groups.backlog = frame.groups.backlog.filter((k) => k !== key);
   frame.groups.in_progress = [key, ...frame.groups.in_progress.filter((k) => k !== key)];
@@ -64,8 +64,8 @@ const toTop = (frame: Frame, key: string) => {
  * top of In progress, and the next slides under the pointer. Then they go by themselves, all at once, the lines each has
  * changed and not committed (+N −M) growing: your teammate's second comes in; Stripe's agent asks you something (its icon
  * orange); your teammate's first is done (its check); you queue another as they work; Apple Pay is done, its work
- * committed, Ready to PR; dark mode is done, Ready to Merge (its agents' branches into it). Each moves up to the top as it
- * changes, as the board has the one that changed last first; its icon changes in place.
+ * committed, Ready to PR; dark mode is done, Ready to Merge (its agents' branches into it). Each keeps its place as it
+ * changes, the board's newest first by when each was started: only its icon, and what's after its title, tell.
  */
 function script() {
   const s = new Script<Frame>();
@@ -120,26 +120,19 @@ function script() {
   lines("dark", 19400, [118, 29]);
   lines("dark", 23600, [164, 37]);
   s.at(14400, arrive("alt"));
-  // Stripe's agent asks you something: its icon orange, at the top (its reply ended); what it's changed so far still there.
-  s.at(15500, (f) => {
-    f.status.webhooks = "needs_you";
-    toTop(f, "webhooks");
-  });
-  // Your teammate's first is done: its check (nothing more on a teammate's row), at the top.
-  s.at(17600, (f) => {
-    f.status.node = "ready";
-    toTop(f, "node");
-  });
+  // Stripe's agent asks you something: its icon orange, in its place; what it's changed so far still there.
+  s.at(15500, (f) => void (f.status.webhooks = "needs_you"));
+  // Your teammate's first is done: its check (nothing more on a teammate's row), in its place.
+  s.at(17600, (f) => void (f.status.node = "ready"));
   // You queue another as they work: Backlog's back.
   s.time = 19200;
   queue("search", 500);
-  // Done, its work committed: its check, at the top, and what it's ready for in place of its lines.
+  // Done, its work committed: its check, in its place, and what it's ready for in place of its lines.
   const done = (key: string, at: number, ready: Ready) =>
     s.at(at, (f) => {
       f.status[key] = "ready";
       delete f.counts[key];
       f.ready[key] = ready;
-      toTop(f, key);
     });
   done("pay", 22800, "pr");
   done("dark", 26400, "merge");
@@ -156,7 +149,8 @@ const GROUP_LABEL: Record<Shown, string> = { in_progress: "In progress", backlog
  * started from there, into In progress, the only move a task makes; shared with your team, whose tasks come in as they
  * start them. Each task's status is an icon by its title, changing in place as its agent goes (Working, Needs you, its
  * check once it's done); its uncommitted lines while it works; once it's done and its work's committed, what it's ready for
- * (Ready to PR, Ready to Merge). What changed last is first. Then Bots, its PR reviewers, folded.
+ * (Ready to PR, Ready to Merge). Each keeps its place as it changes, newest first by when it was started. Then Bots, its PR
+ * reviewers, folded.
  */
 export default function TasksDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -166,7 +160,7 @@ export default function TasksDemo() {
   const aim = useRef({ x: 0, y: 0 });
   /**
    * The board, before it changed: where each task's row and each group's heading was (each moves from there to its new
-   * place); the task that moved to the top (started, or just changed); the one just queued from the box, and where what
+   * place); the task that moved to the top (started); the one just queued from the box, and where what
    * was typed there was as it was sent (it moves up from there).
    */
   const was = useRef<{ tops: Map<string, number>; moved: string | null; sent: { key: string; rect: DOMRect } | null } | null>(null);
@@ -193,8 +187,8 @@ export default function TasksDemo() {
   });
 
   const order = layout(frame);
-  // The board changed: a task queued moves up from the box into its place; one started, or just changed, moves from where
-  // it was to the top, over the rows between; the rest make way first, so it moves into room.
+  // The board changed: a task queued moves up from the box into its place; one started moves from where it was to the top,
+  // over the rows between; the rest make way first, so it moves into room.
   useLayoutEffect(() => {
     const win = windowRef.current;
     const change = was.current;

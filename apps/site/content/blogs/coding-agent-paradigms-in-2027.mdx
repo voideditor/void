@@ -7,8 +7,6 @@ description: "A few ideas regarding coding agent paradigms."
 
 
 
-Coding agent paradigms are changing. 
-
 Void introduces a new paradigm, and the goal of this blog is to illustrate how we got here.
 
 To start, let's discuss the old paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There is a large speed advantage working with agents this way, but it comes with a cost: context sharding. If two agents overlap even slightly, or a design changes, syncing the agents had a lot of complexity and overhead.

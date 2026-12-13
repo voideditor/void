@@ -57,7 +57,7 @@ function StatusIcon({ status }: { status: Status | GroupId }) {
  * read). `status`, its own; `group`, where it shows: Backlog till it's started, then In progress. `shared` null: a task never
  * shared.
  */
-type Row = { key: string; title: string; group: GroupId; status: Status; every: Every | null; at: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; pr: number | null; place: string | null } & (
+type Row = { key: string; title: string; group: GroupId; status: Status; every: Every | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; pr: number | null; place: string | null } & (
   | { kind: "local"; chat: Thread; worktreePath: string | null }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -87,13 +87,18 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
       return w.task || !isChats(own) ? [] : [{ chats: [...own, ...branches] satisfies [Thread, ...Thread[]], worktreePath: w.path }];
     }),
   ];
-  return groups.map(({ chats, worktreePath }) => ({
+  return groups.map(({ chats, worktreePath }) => {
     // Its swarm manager: its first chat with no role.
-    chat: chats.find((t) => !t.role) ?? chats[0],
-    worktreePath,
-    group: taskStatus(chats, { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge }),
-    at: Math.max(...chats.map((t) => t.updatedAt)),
-  }));
+    const chat = chats.find((t) => !t.role) ?? chats[0];
+    return {
+      chat,
+      worktreePath,
+      group: taskStatus(chats, { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge }),
+      // When it last changed, what its row says; when it was made or started, its place (byOrder).
+      at: Math.max(...chats.map((t) => t.updatedAt)),
+      since: chat.startedAt ?? chat.createdAt,
+    };
+  });
 }
 
 function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
@@ -103,17 +108,17 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
   const repeats = new Map(state.recurring.map((r) => [r.id, r.every]));
   // A project's board, its tasks; every project's, all of them.
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
-  const local = tasks.map(({ chat, worktreePath, group, at }): Row => {
+  const local = tasks.map(({ chat, worktreePath, group, at, since }): Row => {
     const every = (chat.recurringId && repeats.get(chat.recurringId)) || null;
     const status = STATUS[group];
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const pr = (worktreePath && statuses[worktreePath]?.pr?.number) || null;
-    return { kind: "local", chat, worktreePath, every, at, status, group: groupOf(status), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
+    return { kind: "local", chat, worktreePath, every, at, since, status, group: groupOf(status), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], every: null, at: task.updatedAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, pr: task.prNumber, place: placeOf(task.projectId) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], every: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, pr: task.prNumber, place: placeOf(task.projectId) }));
   return [...local, ...remote].sort(byOrder);
 }
 

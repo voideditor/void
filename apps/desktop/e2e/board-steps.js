@@ -76,10 +76,14 @@ const chat = (n, title, extra) => ({
   messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${n}`, role: "assistant", text: "Done.", createdAt: at + n }],
   ...extra,
 });
+// Changed a minute ago, the oldest started task (its place stays its own); made first of all but started last, the newest.
+const changed = Date.now() - 70_000;
+const started = Date.now() - 10 * 60_000;
 const TASKS = [
-  chat(1, "Add the receipt", { worktreePath: READY, worktreeLabel: "ready" }),
+  chat(1, "Add the receipt", { worktreePath: READY, worktreeLabel: "ready", updatedAt: changed, readAt: changed }),
   chat(2, "Fix the totals", { worktreePath: IN_PR, worktreeLabel: "in-pr" }),
   chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "[text 1] Write the docs", createdAt: at }] }),
+  chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started }),
 ];
 for (const t of TASKS) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const reviewers = () => {
@@ -125,6 +129,13 @@ const reviewers = () => {
   check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups in order: In progress, Backlog, then Bots", await headings());
   const inPr = await statusOf("Fix the totals");
   check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-circle-check/.test(inPr.icon ?? ""), "its pull request open: In progress, the check before its title (Ready's, In PR's and Done's one icon)", inPr);
+  // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
+  const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
+  check(
+    same(order.titles, ["Tidy the logs", "Fix the totals", "Add the receipt"]) && ["1m", "2m"].includes(order.time),
+    "In progress, newest first by when each was made or started (Tidy the logs made first, started last): Add the receipt, changed a minute ago, keeps its place, last, its row saying when it changed",
+    order,
+  );
 
   // ---- a task's next step, in its column right after its title's, left of its priority's: Send (a backlog one's), on hover;
   // Ready to PR (a ready one's, its branch's work committed, in no pull request), always, green, only to say so

@@ -21,7 +21,7 @@ const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
   worktreePath: null,
   worktreeLabel: "",
   title: chat.title,
-  createdAt: chat.messages.at(0)?.createdAt ?? task.updatedAt,
+  createdAt: chat.messages.at(0)?.createdAt ?? task.createdAt,
   updatedAt: task.updatedAt,
   mode: "spec",
   messages: chat.messages,

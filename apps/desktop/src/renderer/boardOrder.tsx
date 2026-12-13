@@ -13,16 +13,22 @@ import { Caret } from "./ui/Caret";
 import { showError } from "./ui/ErrorPopups";
 
 
-/** A board's task as far as its order goes: its key (its chat's id, or a shared task's), when it last changed, its rank. */
+/**
+ * A board's task as far as its order goes: its key (its chat's id, or a shared task's), when it was made or started (`since`,
+ * never what happens to it after), its rank.
+ */
 interface Ordered {
   key: string;
-  at: number;
+  since: number;
   rank: string | null;
 }
 
-/** The board's order: those not dragged yet first, newest first (where a new task shows); then the dragged, by rank. */
+/**
+ * The board's order: those not dragged yet first, newest first by when they were made or started (where a new task shows;
+ * each keeps its place as it changes, a reply, a question or its status, only its icon telling); then the dragged, by rank.
+ */
 export function byOrder(a: Ordered, b: Ordered): number {
-  if (a.rank === null && b.rank === null) return b.at - a.at;
+  if (a.rank === null && b.rank === null) return b.since - a.since;
   if (a.rank === null) return -1;
   if (b.rank === null) return 1;
   return a.rank < b.rank ? -1 : Number(a.rank > b.rank);

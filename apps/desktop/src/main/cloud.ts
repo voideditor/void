@@ -103,6 +103,8 @@ export const remoteTasks = (): RemoteTask[] =>
     creatorName: names.get(row.creator_id) ?? "Someone",
     prNumber: row.pr_number,
     prUrl: row.pr_url,
+    // As its creator's app made it (cloudSync.ts); a row without it, when it last changed.
+    createdAt: Date.parse(row.created_at) || Date.parse(row.updated_at),
     updatedAt: Date.parse(row.updated_at),
     rank: row.rank,
   }));

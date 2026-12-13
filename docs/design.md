@@ -336,7 +336,9 @@ Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, o
 who made it (their Avatar alone, their name its tooltip), when it last changed (32, at its right, `--text-sm` in
 `--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
-cloud, the same for everyone), those not dragged yet first, newest first; a priority doesn't move a row. Dragged by its
+cloud, the same for everyone), those not dragged yet first, newest first by when each was made (one from the Backlog, when
+it was started); a row keeps its place as its task changes (a reply, a question, its status: only its icon, its +N −M and
+its time tell), and a priority doesn't move it either. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row goes along its group with the pointer, lifted over the
 rows it passes (lifted, as Material, Atlassian and NN/g draw a dragged item: its own surface, `--input`, white in light,
 as a menu's; `--shadow-md` for its lift; no outline and no gray, a hover's at rest), while where it'll land its room's kept

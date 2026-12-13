@@ -323,6 +323,8 @@ export interface Thread {
   mode?: ChatMode;
   /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
   unassigned?: true;
+  /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
+  startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
@@ -446,6 +448,8 @@ export interface RemoteTask {
   creatorName: string;
   prNumber: number | null;
   prUrl: string | null;
+  /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */
+  createdAt: number;
   updatedAt: number;
   /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. */
   rank: string | null;
@@ -533,12 +537,8 @@ export interface AgentThread {
 /** What can be reordered by dragging; each kind only within its parent. */
 export type SortableKind = "project" | "worktree";
 
-/** A repo the user has used with another coding agent, offered as a project. */
-export interface Suggestion {
-  /** The repo's main worktree. */
-  path: string;
-  label: string;
-}
+/** A repo the user has used with another coding agent, offered as a project: its main worktree (`path`), and its name. */
+export interface Suggestion { path: string; label: string }
 
 export interface CreateThreadInput {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */

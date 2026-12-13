@@ -231,8 +231,9 @@ export const threadHandlers = {
     if (!thread.unassigned) return loadState();
     const project = await liveProject(thread.projectId);
     const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
+    const now = Date.now();
     await store.update(threadId, (t) => {
-      Object.assign(t, placeOf(worktree), { updatedAt: Date.now() });
+      Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
       delete t.unassigned;
     });
     // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.

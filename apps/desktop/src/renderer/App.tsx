@@ -3,19 +3,19 @@ import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react"
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
-import { isSideChat, type AppState, type ChatMode, type SkillId, type Thread, type UserRequest } from "../shared/types";
+import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
-import { useConnectingGitHub, WHY } from "./ConnectGitHub";
+import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
 import { Kanban, TaskFacts } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
-import { PrSuggestion } from "./prAction";
+import { prActionsOf, PrSuggestion } from "./prAction";
 import { answer, editThread, renameProject, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
@@ -75,7 +75,7 @@ function Shell({ state }: { state: AppState }) {
   const { actions, sideActions } = useShellActions(shell);
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
-  const { view, board } = shell;
+  const { view } = shell;
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
@@ -86,7 +86,7 @@ function Shell({ state }: { state: AppState }) {
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={board} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming} actions={actions} />
+          <Sidebar state={state} shown={shell.here} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -131,21 +131,7 @@ function Page(props: PageProps & ChatProps) {
 /** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
 function suggestionOf({ atPlace, task }: ShellModel, actions: ShellActions) {
   if (!atPlace || !task) return null;
-  const { projectId, worktreePath } = task;
-  // Its pull request's opened or merged by the agent, on GitHub: GitHub connected first, if it isn't.
-  const withSkill = (why: string, text: string, skill: SkillId) => actions.askWithSkill(projectId, worktreePath, { why, text, skill });
-  return (
-    <PrSuggestion
-      projectId={projectId}
-      task={worktreePath}
-      branches={task.branches}
-      actions={{
-        mergeBranches: () => actions.mergeBranches(projectId, worktreePath),
-        createPr: () => withSkill(WHY.createPr, "Create a PR", "create-pr"),
-        mergePr: (number) => withSkill(WHY.mergePr, `Merge PR #${number}`, "merge-pr"),
-      }}
-    />
-  );
+  return <PrSuggestion projectId={task.projectId} task={task.worktreePath} branches={task.branches} actions={prActionsOf(actions, task.projectId, task.worktreePath)} />;
 }
 
 /**

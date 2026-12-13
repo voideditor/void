@@ -170,9 +170,11 @@ function locate(state: AppState, view: View) {
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
   const board = boardOf(view, project);
+  // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
+  const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project),
+    thread, at, task, taskRoot, board, here, box, justMeFor: justMeOf(board), back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     ...reviewsOf(state, view, task),
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),

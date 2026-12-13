@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 /** How long the box takes to open out (styles.css: its title and choices growing in as long). */
 const EASE: KeyframeAnimationOptions = { duration: 200, easing: "ease" };
@@ -41,34 +41,4 @@ export function useEasing(open: boolean, closing: boolean, onShut: () => void) {
     opening.current = false;
   });
   return { area, byUser: () => void (opening.current = true) };
-}
-
-/**
- * Its title, shown by its T: grown in atop (as the box's choices grow in, opening it), the cursor in it. Taken away (`titled`
- * false, what's in it with it), by its T again or ⌫ in it emptied: shrunk away, the cursor back in the description.
- */
-export function useTitleField(area: RefObject<HTMLDivElement | null>, onTitled: (titled: boolean) => void, focus: () => void) {
-  const growing = useRef(false);
-  useLayoutEffect(() => {
-    const head = growing.current && area.current?.querySelector<HTMLElement>(".composer-head");
-    growing.current = false;
-    if (!head) return;
-    head.animate([{ height: "0px", opacity: 0 }, { height: `${head.offsetHeight}px`, opacity: 1 }], EASE);
-    head.querySelector("input")?.focus();
-  });
-  const gone = () => {
-    onTitled(false);
-    focus();
-  };
-  return {
-    show: () => {
-      growing.current = true;
-      onTitled(true);
-    },
-    hide: () => {
-      const head = area.current?.querySelector<HTMLElement>(".composer-head");
-      if (head) head.animate([{ height: `${head.offsetHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }], { ...EASE, fill: "forwards" }).finished.then(gone, () => {});
-      else gone();
-    },
-  };
 }

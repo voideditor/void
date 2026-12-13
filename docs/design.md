@@ -196,10 +196,10 @@ in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the who
 
 ### Segmented — `Segmented`, `.segmented`
 
-One of a few, each an icon, picked where it is (where a PR reviewer or a recurring task runs: Local, `Laptop`; Cloud,
-`Cloud`): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
+One of a few, each an icon, picked where it is (where a PR reviewer or a recurring task runs: Run locally, `Laptop`;
+Run in cloud, `Cloud`): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
 one picked on `--selected`, in `--text`. One that can't be picked yet (Cloud, for now) is disabled (40%), its tooltip
-saying so ("Cloud coming soon"); each one's tooltip is its name.
+saying so ("Coming soon"); each one's tooltip is its name.
 
 ### Pill — `.pill`
 
@@ -298,15 +298,18 @@ A task on its project's board, as Linear has one: a row 36 tall at least (`--tex
 its title in where that heading's name is, its ⋯ as far in from its end as from its background's top and bottom (Hover
 buttons), every row's columns the same, 10 apart: its title, cut short, then its pull request's number (`.tag`); no
 status of its own, nor why it waits on you (its group's heading says it, Needs you). Before its title, right under its
-heading's status icon (8 before where the title starts, as that icon is before the heading's name), its priority once it
-has one (a button 24 wide, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys
-by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there (its right-click
-menu's Priority sets one). Then who sees it (14: Just me),
+heading's status icon (8 before where the title starts, as that icon is before the heading's name), its next step: a
+backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"), a hover button, which starts it; a
+started one's what its pull request needs next, as the suggestion over its input box has it (Merge branches, `Merge`;
+Create PR, `GitPullRequestArrow`; Submit review, `MessageSquare`; Merge PR, `GitMerge`; its name its tooltip), shown
+always, its icon in its kind's color (`--pr-open`; a review's `--busy`; merging, `--pr-merged`), which does it as that
+does; none while its worktree has uncommitted lines: they're at its title's right end then (+N −M, `--text-xs`, `--added`
+and `--removed`, its digits tabular). Its priority is in a column of its own (24) right after its title's, so every row's
+lines up there, once it has one (a button, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium,
+Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there
+(its right-click menu's Priority sets one). Then who sees it (14: Just me),
 who made it (their Avatar alone, their name its tooltip), when it last changed (32, at its right, `--text-sm` in
-`--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Its next step is in a column of its
-own (24) right after its title's, so every row's lines up there, the title's right end before it; a hover button too: a backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"),
-which starts it; a ready one's Create PR (`GitPullRequestArrow`, its tooltip "Create PR"), while its branch has work and
-no pull request, which asks its agent to open one, as the task's own Create PR does. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
+`--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
 cloud, the same for everyone), those not dragged yet first, newest first; a priority doesn't move a row. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row goes along its group with the pointer, lifted over the
@@ -560,7 +563,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
   project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project: its name alone (no letter,
   where the heading's words start), nothing under it (its tasks are on its board); clicked, its
-  board; picked out only while its board shows (in one of its tasks, the title says which project); double-clicked, its
+  board; picked out while its board shows, or one of its tasks (or chats) does; double-clicked, its
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others. Its menu, right-clicked or from
   its ⋯: Rename; Settings… (the project's own settings, in a modal); Remove…. No project is a project as any other
@@ -592,35 +595,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on
   it, and how often (a `.tag`: Every day); its menu also Stop repeating (as its × in the project's settings: a task as
   any then, among the others); deleted, it's gone, not made again; then Bots, its project's PR reviewers (every
-  project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`), with +
-  at its right where a row's ⋯ is, always shown (its tooltip "New PR reviewer"), which opens the box out making a PR
-  reviewer, its description focused; each bot a row as a task's is, its name where a title is, shared (every bot's the
-  team's: `Users`, "Shared with team", where a task says who sees it) and where it runs beside that, where a task's maker is
-  (`Laptop`, "Local"; `Cloud`, "Cloud"), clicked, its project's settings (where it's changed or removed); Done, merged
+  project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`; one's made
+  in the box, its Makes a PR reviewer); each bot a row as a task's is, its name where a title is, where it runs where a
+  task's priority is (`Laptop`, "Run locally"; `Cloud`, "Run in cloud"), then shared (every bot's the team's: `Users`,
+  "Shared with team") and who made it (their Avatar), where a task's are; clicked, its project's settings (where it's
+  changed or removed); Done, merged
   (`--pr-merged`; folded at first). A task's state as it's
   worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the
   board shows each as one of these. No column names, no tabs; the column
-  beside it doesn't show. Under the column, kept at the bottom, the task box, as wide
-  (`--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each pull request"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
-  restart too; another board shows its own as it is, at once, never easing open. It's opened out, its choices shown, while what's typed is more than a line (⇧↩ adds
+  beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each pull request"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
-  and fully empty, no name either, ⌫ in its description folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
-  way: the description to a few lines and the box's whole width, its scrollbar at the box's right; the choices in along
-  its bottom, and its title atop if it's shown; Send stays at its bottom right); only opening or folding it yourself eases it (its arrows, a second line typed, ⌫ in it emptied, sent: folding, its title and choices shrink away as they grew in); nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
-  it'll be at once): the description a few lines at least, and along
-  its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name), its title's T right of it (`Type`, an
-  icon button, its tooltip "Title"; clicked, the title grows in atop, as wide as the description, `--text-lg` 600, its placeholder
-  "Title", the cursor in it, the T pressed; clicked again, or ⌫ in the title emptied, it shrinks away, what's in it with it, the
-  cursor back in the description; folded with nothing in it, it's gone too; none typed, the task's named by the default
+  and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
+  way: the title grows in atop, the description to a few lines and the box's whole width, as wide as the title, its
+  scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); only opening or folding it yourself eases it (its arrows, a second line typed, ⌫ in it emptied, sent: folding, its title and choices shrink away as they grew in); nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
+  it'll be at once): a title atop (`--text-lg` 600; its placeholder "Title": left blank, the task's named by the default
   model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
   where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
-  one typed is kept, as is one renamed since) and who's making it (You, your Avatar; only
+  one typed is kept, as is one renamed since), the description a few lines at least, and along
+  its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Run mode, `Play`, at first; Backlog,
   `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit on its pull requests, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
   again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog), and, a PR reviewer or a recurring
-  task picked, where it runs right after it (Segmented: Local, picked; Cloud, off for now). Just me isn't a choice here: only while it's on (the board's ⋯
+  task picked, where it runs right after it (Segmented: Run locally, picked; Cloud, off for now: "Coming soon"). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with
   team"; an × that turns it off, no tooltip of its own), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in

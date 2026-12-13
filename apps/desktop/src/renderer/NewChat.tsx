@@ -1,5 +1,5 @@
-import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, Type, User, X } from "lucide-react";
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
@@ -9,7 +9,7 @@ import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
-import { useEasing, useTitleField } from "./newChatEasing";
+import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
@@ -37,8 +37,8 @@ const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** Where a PR reviewer or a recurring task runs: on this computer, or in the cloud (off for now). */
 export type Where = "local" | "cloud";
 const WHERE = [
-  { value: "local", label: "Local", icon: <Laptop size={14} /> },
-  { value: "cloud", label: "Cloud coming soon", icon: <Cloud size={14} />, disabled: true },
+  { value: "local", label: "Run locally", icon: <Laptop size={14} /> },
+  { value: "cloud", label: "Coming soon", icon: <Cloud size={14} />, disabled: true },
 ] satisfies { value: Where; label: string; icon: ReactNode; disabled?: boolean }[];
 const runsSomewhere = (kind: Kind) => kind === "reviewer" || kind === "recurring";
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
@@ -52,24 +52,20 @@ const PRIORITY_OPTIONS = [
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
 export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" } | { kind: "reviewer"; where: Where } | { kind: "recurring"; every: Every; where: Where });
 
-/** `titled`: its title shown (by its T); not shown, it has none. */
-type Fields = { title: string; titled: boolean; priority: Priority | undefined; kind: Kind; where: Where };
-const NO_FIELDS: Fields = { title: "", titled: false, priority: undefined, kind: "run", where: "local" };
-
-/** The boards' box asked for from elsewhere (a board's Bots' +): opened out, making `kind`, its description focused. */
-const asked = new Set<(kind: Kind) => void>();
-export const openBoxAs = (kind: Kind) => {
-  for (const open of asked) open(kind);
-};
+type Fields = { title: string; priority: Priority | undefined; kind: Kind; where: Where };
+const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run", where: "local" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
+
+/** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
+const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
 
 /**
  * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
  * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (its arrows, ⇧↩, a
  * second line typed), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it emptied; sent);
- * folded by the user, its title and choices still there, shrinking away, till it's eased shut (a title shown with nothing in
- * it going with it). Its title only once its T shows it. At another place, all as it'll be at once (`onMoved`).
+ * folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another place, all as
+ * it'll be at once (`onMoved`).
  */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
@@ -86,25 +82,12 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setClosing(false);
     onMoved();
   }
-  // Opened out, its description and every choice shown (its title too, once its T shows it): by its arrows, or while what's
-  // typed is more than a line, held open then (its arrows off); shown so too while it's eased shut.
+  // Opened out, everything shown (its title, description and every choice): by its arrows, or while what's typed is more
+  // than a line, held open then (its arrows off); shown so too while it's eased shut.
   const held = text.includes("\n");
   const open = openedOut || held;
-  // Folded, a title shown with nothing in it is gone (opened again, none till its T).
-  if (!open && !closing && fields.titled && !fields.title) setFields((was) => ({ ...was, titled: false }));
   const { area, byUser } = useEasing(open, closing, () => setClosing(false));
   const focus = () => area.current?.querySelector("textarea")?.focus();
-  const titleField = useTitleField(area, (titled) => setFields((was) => ({ ...was, titled, title: titled ? was.title : "" })), focus);
-  useEffect(() => {
-    const openAs = (kind: Kind) => {
-      setFields((was) => ({ ...was, kind }));
-      byUser();
-      setOpenedOut(true);
-      requestAnimationFrame(() => area.current?.querySelector("textarea")?.focus());
-    };
-    asked.add(openAs);
-    return () => void asked.delete(openAs);
-  }, [area, byUser]);
   const openOut = () => {
     byUser();
     setOpenedOut(true);
@@ -120,8 +103,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     if (key) setDraft(key, typed);
   };
   return {
-    area, text, fields, held, open, shown: open || closing, fold, write, titleField,
-    toggleTitle: () => (fields.titled ? titleField.hide() : titleField.show()),
+    area, text, fields, held, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
@@ -140,9 +122,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
       write(typed);
     },
     /** With nothing typed, no name either: folded, ⇧↩ opens it out, putting no blank line in (opened out, it's a new line, as
-     * anywhere); opened out, ⌫ in its description folds it (in its title, it takes the title away: TitleField). */
+     * anywhere); opened out, ⌫ in its description or title folds it. */
     keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (text || fields.title || !(e.target instanceof HTMLTextAreaElement)) return;
+      if (text || fields.title || !ownField(e.target)) return;
       if (!open && e.key === "Enter" && e.shiftKey) {
         e.preventDefault();
         openOut();
@@ -157,9 +139,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 
 /**
  * The box at the bottom of every board, the same on each, that makes a task: one line at first (↩ runs it, ⌘↩ adds it to
- * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), the
- * description, a priority and its title's T (a title atop once it's clicked; none typed, the model names the task), who's
- * making it and what it makes. While Just me's on (only the board's ⋯ turns it on), it says so, its × turning it off.
+ * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), a title
+ * (none typed, the model names the task), the description, a priority, who's making it and what it makes. While Just me's
+ * on (only the board's ⋯ turns it on), it says so, its × turning it off.
  */
 export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
@@ -219,8 +201,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           dropping={dragging}
           suggestion={suggestion}
-          head={box.shown && box.fields.titled && <TitleField value={box.fields.title} onChange={(title) => box.change({ title })} onGone={box.titleField.hide} />}
-          props={box.shown && <Choices fields={box.fields} onChange={box.change} onTitle={box.toggleTitle} every={every} onEvery={setEvery} me={state.cloud.me?.name} justMe={justMe.pill} />}
+          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
+          props={box.shown && <Choices fields={box.fields} onChange={box.change} every={every} onEvery={setEvery} me={state.cloud.me?.name} justMe={justMe.pill} />}
           // Just me, while it's on: right by Send one line; opened out, left of what it makes.
           beside={!box.shown && justMe.pill}
           // Picking one here makes it the default, as in Settings.
@@ -265,44 +247,7 @@ function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onTo
   );
 }
 
-/** Its title, once its T shows it: atop the box; none typed, the model names the task. ⌫ in it emptied takes it away, as its T does. */
-function TitleField({ value, onChange, onGone }: { value: string; onChange: (title: string) => void; onGone: () => void }) {
-  return (
-    <input
-      className="composer-title"
-      aria-label="Title"
-      value={value}
-      placeholder="Title"
-      onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key !== "Backspace" || value) return;
-        e.preventDefault();
-        onGone();
-      }}
-    />
-  );
-}
-
-/** T, right of its Priority: shows its title, pressed while it's shown; clicked again, takes it away. */
-function TitleToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
-  return (
-    <Tip label="Title">
-      <button
-        type="button"
-        className="icon-button"
-        aria-label="Title"
-        aria-expanded={shown}
-        // The cursor stays where it is till the title takes it (or, the title taken away, the description).
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onToggle}
-      >
-        <Type size={14} />
-      </button>
-    </Tip>
-  );
-}
-
-function Choices({ fields, onChange, onTitle, every, onEvery, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; onTitle: () => void; every: Every; onEvery: (every: Every) => void; me: string | undefined; justMe: ReactNode }) {
+function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; every: Every; onEvery: (every: Every) => void; me: string | undefined; justMe: ReactNode }) {
   // Its keys by each: ↩ makes what's picked; ⌘↩ adds it to Backlog, whatever's picked.
   const keysOf = (kind: string) => {
     if (kind === fields.kind) return "↩";
@@ -319,7 +264,6 @@ function Choices({ fields, onChange, onTitle, every, onEvery, me, justMe }: { fi
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
-      <TitleToggle shown={fields.titled} onToggle={onTitle} />
       <span className="pill static" aria-label="Made by you">
         <Avatar name={me ?? "You"} />
         <span className="pill-label">You</span>

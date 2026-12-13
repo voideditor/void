@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, GitMerge, GitPullRequest, GitPullRequestArrow, Repeat, Timer, User, Users, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, GitMerge, GitPullRequest, Repeat, Timer, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus, type TaskStatus } from "../shared/kanban";
@@ -8,15 +8,17 @@ import { PRIORITIES, type AppState, type Every, type Priority, type Project, typ
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
-import { WHY } from "./ConnectGitHub";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
+import { LineCounts } from "./LineCounts";
 import { NameInput } from "./NameInput";
-import { EVERY, openBoxAs } from "./NewChat";
+import { EVERY } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { usePopupBounds } from "./popups";
+import { prActionsOf, RowPrStep } from "./prAction";
 import { removeRecurring, renameProject, renameThread, startTask, statusQuery, updateState } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { RowPeople } from "./RowPeople";
 import type { ShellActions } from "./shellActions";
 import { chatsIn } from "./target";
 import { Tip } from "./Tip";
@@ -183,19 +185,27 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
   ];
 }
 
-/** A task's next step, by its title: a backlog one's Send (it starts); a ready one's Create PR, while its branch has work and no pull request. */
+/** A backlog task's next step, Send (it starts), before its title; any other's is what its pull request needs next (workOf). */
 interface Step {
   label: string;
   icon: ReactNode;
   run: () => void;
 }
-function stepOf(row: Row, { statuses, actions }: MenuContext): Step | null {
-  if (row.kind !== "local") return null;
-  if (row.group === "backlog") return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(row.chat) };
-  const { projectId } = row.chat;
-  const where = row.worktreePath;
-  if (row.group !== "ready" || !projectId || !where || statuses[where]?.merge !== "unmerged") return null;
-  return { label: "Create PR", icon: <GitPullRequestArrow size={14} />, run: () => actions.askWithSkill(projectId, where, { why: WHY.createPr, text: "Create a PR", skill: "create-pr" }) };
+function stepOf(row: Row): Step | null {
+  if (row.kind !== "local" || row.group !== "backlog") return null;
+  const { chat } = row;
+  return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(chat) };
+}
+
+/** A started task's worktree's work: its uncommitted lines (+N −M) by its title; what its pull request needs next, its step while it has none. */
+type Work = { counts: ReactNode; pr: ReactNode };
+function workOf(row: Row, { projects, statuses, actions }: MenuContext): Work | null {
+  if (row.kind !== "local" || !row.worktreePath) return null;
+  const task = row.worktreePath;
+  const project = projects.find((p) => p.id === row.chat.projectId);
+  if (!project) return null;
+  const unmerged = project.worktrees.filter((w) => w.task === task && statuses[w.path]?.merge === "unmerged").length;
+  return { counts: <LineCounts status={statuses[task]} />, pr: <RowPrStep status={statuses[task]} unmerged={unmerged} actions={prActionsOf(actions, project.id, task)} /> };
 }
 
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
@@ -236,15 +246,15 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: Status | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' PR reviewers, between the task groups and Done: + makes another in the box.
+  // Its projects' PR reviewers, between the task groups and Done (one's made in the box: its Makes, PR reviewer).
   const bots = (
     <BoardBots
       key="bots"
       bots={state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId))}
+      me={state.cloud.me?.name ?? null}
       placeOf={placeOf}
       folded={folded.has("bots")}
       onFold={fold("bots")}
-      onAdd={() => openBoxAs("reviewer")}
       onOpen={actions.openProjectSettings}
     />
   );
@@ -282,7 +292,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                     if (row.kind === "remote") actions.openRemote(row.task.id);
                     else actions.openChat(row.chat.id);
                   }}
-                  step={stepOf(row, context)}
+                  step={stepOf(row)}
+                  work={workOf(row, context)}
                 />
               )}
               onFold={fold(id)}
@@ -392,13 +403,14 @@ interface TaskRowProps {
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
   step: Step | null;
+  work: Work | null;
 }
 
 /**
  * As Linear's. Its status is its group's heading's; where that's not its status (Recurring), its own's on it, and how often
  * it's asked again.
  */
-function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step }: TaskRowProps) {
+function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step, work }: TaskRowProps) {
   const line = (
     <div
       {...drag?.listeners}
@@ -417,21 +429,9 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step 
         onOpen();
       }}
     >
-      <span className="task-priority">
-        {row.kind === "local" && row.priority && (
-          <MoreMenu entries={priorityMenu(row.chat)} label={`Priority: ${PRIORITY_LABEL[row.priority]}`} className="row-button">
-            <PriorityIcon priority={row.priority} />
-          </MoreMenu>
-        )}
-      </span>
-      <span className="task-title">
-        {row.group !== row.status && <StatusIcon status={row.status} />}
-        {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {row.every && <span className="tag">{EVERY[row.every]}</span>}
-        {row.pr && <span className="tag">#{row.pr}</span>}
-        {row.place && <span className="tag task-place">{row.place}</span>}
-      </span>
-      <span className="task-step"><RowStep step={step} renaming={renaming} /></span>
+      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : work?.pr)}</span>
+      <RowTitle row={row} renaming={renaming} onRenamed={onRenamed} counts={work?.counts} />
+      <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
       <span className="task-time">{since(row.at)}</span>
       <span className="task-actions">
@@ -442,40 +442,40 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step 
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
-/** A task's next step (Send, Create PR), in its column right after its title's, shown on hover: not while it's renamed. */
-function RowStep({ step, renaming }: { step: Step | null; renaming: boolean }) {
-  if (!step || renaming) return null;
+/** Its title: its status where that's not its group's, how often, its PR's number, its project's name; its uncommitted lines at its end. */
+function RowTitle({ row, renaming, onRenamed, counts }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void; counts: ReactNode }) {
+  return (
+    <span className="task-title">
+      {row.group !== row.status && <StatusIcon status={row.status} />}
+      {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+      {row.every && <span className="tag">{EVERY[row.every]}</span>}
+      {row.pr && <span className="tag">#{row.pr}</span>}
+      {row.place && <span className="tag task-place">{row.place}</span>}
+      {counts}
+    </span>
+  );
+}
+
+/** Its priority, once it has one: a button its menu opens from (none on a task shared from elsewhere: it's not its to set). */
+function RowPriority({ row }: { row: Row }) {
+  return (
+    <span className="task-priority">
+      {row.kind === "local" && row.priority && (
+        <MoreMenu entries={priorityMenu(row.chat)} label={`Priority: ${PRIORITY_LABEL[row.priority]}`} className="row-button">
+          <PriorityIcon priority={row.priority} />
+        </MoreMenu>
+      )}
+    </span>
+  );
+}
+
+/** A backlog task's Send, before its title, shown on hover as its ⋯ is. */
+function RowStep({ step }: { step: Step }) {
   return (
     <Tip label={step.label}>
       <button type="button" className="row-button" aria-label={step.label} onClick={step.run}>
         {step.icon}
       </button>
     </Tip>
-  );
-}
-
-function RowPeople({ shared, person }: { shared: boolean | null; person: string | null }) {
-  const sharing = shared ? "Shared with team" : "Only you";
-  return (
-    <>
-      <span className="task-share">
-        {shared !== null && (
-          <Tip label={sharing}>
-            <span className="task-share-icon" role="img" aria-label={sharing}>
-              {shared ? <Users size={14} /> : <User size={14} />}
-            </span>
-          </Tip>
-        )}
-      </span>
-      <span className="task-person">
-        {person && (
-          <Tip label={person}>
-            <span className="task-avatar">
-              <Avatar name={person} />
-            </span>
-          </Tip>
-        )}
-      </span>
-    </>
   );
 }

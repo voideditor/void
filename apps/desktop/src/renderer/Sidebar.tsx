@@ -28,7 +28,7 @@ type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; s
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
- * the app's own rows; `shown`, the board shown.
+ * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too).
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: NewProjectKind | null; actions: SidebarActions }) {
   const { state, shown, pending, pendingShown, naming, actions } = props;

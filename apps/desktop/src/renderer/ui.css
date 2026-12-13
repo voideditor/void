@@ -534,8 +534,8 @@
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading, its title in where that
  * heading's name is (--title-in); every row the same columns: its title (its pull request's number after it; its state is
  * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; its ⋯ at
- * its end, on hover, as far in from its end as from its background's top and bottom (5). Its next step (a backlog one's Send,
- * a ready one's Create PR) is in a column of its own (24) right after its title's, on hover too.
+ * its end, on hover, as far in from its end as from its background's top and bottom (5). Its priority is in a column of its
+ * own (24) right after its title's; its next step (a backlog one's Send, on hover; what its pull request needs next) before it.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
@@ -576,19 +576,11 @@
   margin-left: auto;
 }
 
-/*
- * Its priority, a button its menu opens from, in the room before its title: its icon right under its group's heading's
- * state icon (8 before where the name starts, as that one is), not a grid column, so its title starts where every row's does.
- * With none, nothing's there (its menu, right-clicked, sets one).
- */
+/* Its priority, a button its menu opens from, in its column right after its title's; with none, nothing's there (its menu,
+   right-clicked, sets one). A bot's where it runs is there. */
 .task-priority {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--title-in, var(--inset-row)) - 8px - 14px - (var(--control-sm) - 14px) / 2);
   display: grid;
   place-items: center;
-  width: var(--control-sm);
 }
 
 /* Who sees it, quietly: the team (Users), or just them (User). */

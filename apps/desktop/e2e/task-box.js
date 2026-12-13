@@ -1,8 +1,8 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it); the task box opened out by ⇧↩ to what it makes (Run mode at first; Backlog, Recurring: a task
-// made now and again every hour, day or week, listed in the project's settings, removed there), a priority, its title's T (a
-// title once it's clicked: its first line's, unless typed; taken away by the T again or ⌫ in it emptied), who sees it and You.
+// sees a task, who made it); the task box opened out by ⇧↩ to a title (its first line's, unless typed), what it makes (Run
+// mode at first; Backlog, Recurring: a task made now and again every hour, day or week, listed in the project's settings,
+// removed there), a priority, who sees it and You.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -161,36 +161,23 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check((await menu())[0] === "Priority", "its right-click menu starts with Priority (where a row with none sets one)", await menu());
   await page.keyboard.press("Escape");
 
-  // ---- ⇧↩ opens the box out: a priority, its title's T and You (a title only once the T's clicked: its first line's, till
-  // one's typed); Backlog under it adds it
+  // ---- ⇧↩ opens the box out: a title atop (its first line's, till one's typed), a priority and You; Backlog under it adds it
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
   const props = page.locator(".kanban .composer-props");
   await props.waitFor({ timeout: 3000 });
   const title = page.locator(".kanban .composer-title");
-  const titleT = page.locator('.kanban .composer-props button[aria-label="Title"]');
   const opened = {
     titles: await title.count(),
-    props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()),
-    order: await props.evaluate((el) => [...el.children].filter((c) => c.matches(".pill, .icon-button")).map((c) => c.getAttribute("aria-label"))),
-    icon: await titleT.locator("svg").getAttribute("class"),
-    pressed: await titleT.getAttribute("aria-expanded"),
-  };
-  await titleT.click();
-  await title.waitFor({ timeout: 3000 });
-  await page.mouse.move(700, 300);
-  const withTitle = {
     placeholder: await title.getAttribute("placeholder"),
-    focused: await title.evaluate((el) => el === document.activeElement),
-    pressed: await titleT.getAttribute("aria-expanded"),
-    behind: await titleT.evaluate((el) => getComputedStyle(el).backgroundColor),
+    props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()),
+    ts: await props.locator('button[aria-label="Title"]').count(),
   };
   check(
-    opened.titles === 0 && same(opened.props, ["Priority", "You", "Run mode"]) && same(opened.order, ["Priority", "Title", "Made by you"]) && /lucide-type/.test(opened.icon ?? "") && opened.pressed === "false" &&
-      withTitle.placeholder === "Title" && withTitle.focused && withTitle.pressed === "true" && withTitle.behind !== "rgba(0, 0, 0, 0)",
-    "⇧↩ opens the box out: Priority, its title's T right of it, You, and what it makes (Run mode) right by Send; no title till the T's clicked: then it's there, “Title”, the cursor in it, the T pressed",
-    { opened, withTitle },
+    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["Priority", "You", "Run mode"]) && opened.ts === 0,
+    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); Priority, You, and what it makes (Run mode) right by Send",
+    opened,
   );
   await title.fill("Release notes");
   // Its Priority as the row's: no icon till one's picked; 2, High.
@@ -221,32 +208,21 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     (await until(async () => (await props.count()) === 0)) && (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await page.locator('.kanban .pill[aria-label="Makes"]').count()) === 0,
     "sent, the box is one line again, empty; nothing under it says what it makes (Run mode, till it's opened out)",
   );
-  // ---- its title taken away by its T again, or by ⌫ in it emptied: shrunk away, what's in it with it, the cursor back in
-  // the description, the box still out
-  const inBox = () => page.locator(box).evaluate((el) => el === document.activeElement);
+  // ---- opened out again: its title there at once, empty (what was in it went with what was sent); ⌫ in it, all empty, folds the box
   await page.press(box, "Shift+Enter");
   await props.waitFor({ timeout: 3000 });
-  const fresh = await title.count();
-  await titleT.click();
-  await title.fill("Draft name");
-  await titleT.click();
-  const byT = { gone: !!(await until(async () => (await title.count()) === 0, 3000)), pressed: await titleT.getAttribute("aria-expanded"), inBox: await inBox() };
-  await titleT.click();
-  await title.waitFor({ timeout: 3000 });
-  const after = await title.inputValue();
+  const fresh = { titles: await title.count(), value: await title.inputValue() };
   await title.press("Backspace");
-  const byKey = { gone: !!(await until(async () => (await title.count()) === 0, 3000)), out: await props.count(), inBox: await inBox() };
-  check(
-    fresh === 0 && byT.gone && byT.pressed === "false" && byT.inBox && after === "" && byKey.gone && byKey.out === 1 && byKey.inBox,
-    "sent, its title's gone too (opened again, none); its T again takes it away, what was in it with it (shown again, it's empty), as ⌫ in it emptied does, the box still out, the cursor back in the description",
-    { fresh, byT, after, byKey },
-  );
-  // Folded by its arrows and opened again at once (⇧↩ while it eases shut): its choices there, whole, once it's done.
+  fresh.folded = !!(await until(async () => (await props.count()) === 0, 3000));
+  check(fresh.titles === 1 && fresh.value === "" && fresh.folded, "opened out again, its title's there at once, empty; ⌫ in it, all empty, folds the box", fresh);
+  await page.press(box, "Shift+Enter");
+  await props.waitFor({ timeout: 3000 });
+  // Folded by its arrows and opened again at once (⇧↩ while it eases shut): its title and choices there, whole, once it's done.
   await page.locator(".kanban .composer-more").click();
   await page.press(box, "Shift+Enter");
   await sleep(600);
-  const reopened = await props.evaluate((el) => Math.round(el.getBoundingClientRect().height));
-  check(reopened >= 28, "folded and opened again while it eases shut, its choices are there, whole (not held at nothing)", reopened);
+  const reopened = { title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) };
+  check(reopened.title >= 20 && reopened.choices >= 28, "folded and opened again while it eases shut, its title and choices are there, whole (not held at nothing)", reopened);
   await page.locator(".kanban .composer-more").click();
   await until(async () => (await props.count()) === 0, 3000);
 
@@ -304,8 +280,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.mouse.move(from.x + 10, onto.y + onto.height / 2, { steps: 12 });
   await sleep(150);
   await page.mouse.up();
-  const dragged = await until(async () => same(await inGroup("recurring"), ["Update dependencies", "Check the logs"]), 5000);
-  check(!!dragged && typeof titled("Update dependencies")?.rank === "string", "dragged into order, as any task: first, its place kept", await inGroup("recurring"));
+  // In order at once; its place kept once it's saved.
+  const dragged = await until(async () => same(await inGroup("recurring"), ["Update dependencies", "Check the logs"]) && typeof titled("Update dependencies")?.rank === "string", 5000);
+  check(!!dragged, "dragged into order, as any task: first, its place kept", { order: await inGroup("recurring"), rank: titled("Update dependencies")?.rank });
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
   await page.keyboard.press("Escape");

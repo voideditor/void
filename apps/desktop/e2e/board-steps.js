@@ -1,7 +1,7 @@
-// A project's board (docs/design.md, The board): its groups in order, In PR among them; a task's next step right by its
-// title (a backlog one's Send, a ready one's Create PR while its branch has work and no pull request); and Bots, its PR
-// reviewers, whose + opens the box making one, where it runs beside what it makes (Local; Cloud off for now), and made,
-// it's a bot there, local. And the app's dark until a theme's picked.
+// A project's board (docs/design.md, The board): its groups in order, In PR among them; a task's next step before its
+// title (a backlog one's Send, on hover; a ready one's Create PR, shown always), its priority after it, its uncommitted lines
+// at its title's end; and Bots, its PR reviewers, one made in the box (its Makes, PR reviewer: Run locally, Cloud off for
+// now), a bot there then, local: where it runs, shared, who made it. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -42,6 +42,8 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"]]) {
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
+// The one in a pull request has lines not committed yet: three, in a new file.
+fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
 const later = new Date(Date.now() + 1000_000).toISOString();
 fs.writeFileSync(
@@ -125,44 +127,60 @@ const reviewers = () => {
   });
   check(/lucide-git-pull-request/.test(inPr.icon ?? "") && same(inPr.rows, ["Fix the totals"]), "In PR: a pull request's icon, its task in it", inPr);
 
-  // ---- a task's next step, right by its title, on hover: Send (a backlog one's), Create PR (a ready one's, its branch's work in no pull request)
+  // ---- a task's next step, before its title, under its group's heading's icon: Send (a backlog one's), on hover; Create
+  // PR (a ready one's, its branch's work in no pull request), always, green; its priority's column after its title
   const stepOf = async (title, name) => {
-    // Hidden till hovered, so not in the accessibility tree yet: by its name, not its role.
-    const button = row(title).locator(`button[aria-label="${name}"]`);
-    const hidden = await button.evaluate((b) => getComputedStyle(b).visibility);
+    // Send's hidden till hovered, so not in the accessibility tree yet: by its name, not its role.
+    const button = row(title).locator(`.task-step button[aria-label="${name}"]`);
+    const look = () =>
+      button.evaluate((b) => {
+        const r = b.closest(".task-row");
+        const icon = r.closest(".kanban-group").querySelector(".kanban-heading .status-icon").getBoundingClientRect();
+        const [own, title, priority] = [b, r.querySelector(".task-title"), r.querySelector(".task-priority")].map((el) => el.getBoundingClientRect());
+        const probe = document.createElement("span");
+        probe.style.color = "var(--pr-open)";
+        document.body.append(probe);
+        const green = getComputedStyle(probe).color;
+        probe.remove();
+        return { visibility: getComputedStyle(b).visibility, under: Math.round(own.left + own.width / 2 - (icon.left + icon.width / 2)), before: own.right <= title.left, priority: Math.round(priority.left - title.right), green: getComputedStyle(b).color === green };
+      });
+    const before = await look();
     await row(title).hover();
-    const shown = await button.evaluate((b) => {
-      const title = b.closest(".task-row").querySelector(".task-title").getBoundingClientRect();
-      return { visibility: getComputedStyle(b).visibility, x: Math.round(b.getBoundingClientRect().left), after: Math.round(b.getBoundingClientRect().left - title.right) };
-    });
-    return { hidden, ...shown, tip: await tipOf(button) };
+    return { hidden: before.visibility, ...(await look()), tip: await tipOf(button) };
   };
   const send = await stepOf("Write the docs", "Send");
-  check(send.hidden === "hidden" && send.visibility === "visible" && send.after === 10 && send.tip === "Send", "a backlog task's Send: in its column right after its title's (10 after it), shown on hover, its tooltip “Send”", send);
+  check(send.hidden === "hidden" && send.visibility === "visible" && Math.abs(send.under) <= 1 && send.before && send.priority === 10 && send.tip === "Send", "a backlog task's Send: before its title, under its heading's icon, shown on hover, its tooltip “Send”; its priority's column right after its title", send);
   const create = await stepOf("Add the receipt", "Create PR");
-  check(create.hidden === "hidden" && create.visibility === "visible" && create.after === 10 && create.x === send.x && create.tip === "Create PR", "a ready task's Create PR: there too, in line with Send, shown on hover", create);
+  check(create.hidden === "visible" && Math.abs(create.under) <= 1 && create.before && create.green && create.tip === "Create PR", "a ready task's Create PR: there too, shown always, green", create);
+  const inPrWork = await row("Fix the totals").evaluate((r) => {
+    const counts = r.querySelector(".task-title > .line-counts");
+    return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(r.querySelector(".task-title").getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, steps: r.querySelectorAll(".task-step button").length };
+  });
+  check(inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.steps === 0, "a task with lines not committed: +3 −0 at its title's end, no next step till they are", inPrWork);
   check((await row("Fix the totals").locator('button[aria-label="Create PR"]').count()) === 0, "none on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
 
-  // ---- Bots: its heading a group's (Bot), + always at its right where a row's ⋯ is; none yet
+  // ---- Bots: its heading a group's (Bot), nothing else on it; none yet
   await page.mouse.move(0, 0);
   const bots = await page.evaluate(() => {
     const group = document.querySelector('.kanban-group[data-group="bots"]');
-    const add = group?.querySelector('button[aria-label="New PR reviewer"]');
     return {
       icon: group?.querySelector(".kanban-heading svg.status-icon")?.getAttribute("class") ?? null,
       count: group?.querySelector(".kanban-count")?.textContent ?? null,
-      add: add ? getComputedStyle(add).visibility : null,
+      buttons: group?.querySelectorAll("button:not(.kanban-heading)").length ?? null,
       last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
     };
   });
-  check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.add === "visible" && bots.last, "Bots: a robot's head, its count, + always shown (no Done here: last)", bots);
-  const addTip = await tipOf(page.locator('.kanban-group[data-group="bots"] button[aria-label="New PR reviewer"]'));
-  check(addTip === "New PR reviewer", "its +'s tooltip: New PR reviewer", addTip);
+  check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.buttons === 0 && bots.last, "Bots: a robot's head and its count, no + (no Done here: last)", bots);
 
-  // ---- +: the box opened out, making a PR reviewer, where it runs beside it (Local; Cloud off), its description focused
-  await page.locator('.kanban-group[data-group="bots"] button[aria-label="New PR reviewer"]').click();
+  // ---- one made in the box, its Makes a PR reviewer: where it runs beside it (Run locally; Cloud off for now, Coming soon)
+  const desc = page.locator(".kanban .composer textarea");
+  await desc.click();
+  await desc.press("Shift+Enter");
   await page.locator(".kanban .composer-props").waitFor();
+  await page.locator('.kanban .pill[aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   const opened = await page.evaluate(() => {
     const kanban = document.querySelector(".kanban");
@@ -170,14 +188,10 @@ const reviewers = () => {
     return {
       makes: kanban.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null,
       segments: segments.map((s) => [s.getAttribute("aria-label"), s.dataset.state, s.disabled]),
-      focused: document.activeElement === kanban.querySelector(".composer textarea"),
     };
   });
-  check(
-    opened.makes === "PR reviewer" && same(opened.segments, [["Local", "on", false], ["Cloud coming soon", "off", true]]) && opened.focused,
-    "+ opens the box out, making a PR reviewer: Local picked, Cloud off for now; its description focused",
-    opened,
-  );
+  check(opened.makes === "PR reviewer" && same(opened.segments, [["Run locally", "on", false], ["Coming soon", "off", true]]), "the box making a PR reviewer: Run locally picked, Cloud off for now (Coming soon)", opened);
+  await desc.click();
   // Made: a bot of the project's, local, at once in Bots (named by its first line), no GitHub asked for.
   await page.keyboard.type("Check every change has a test");
   await page.keyboard.press("Enter");
@@ -188,13 +202,15 @@ const reviewers = () => {
     return {
       name: r?.querySelector(".label")?.textContent ?? null,
       shared: r?.querySelector(".task-share .task-share-icon")?.getAttribute("aria-label") ?? null,
-      where: r?.querySelector(".task-person .bot-where")?.getAttribute("aria-label") ?? null,
+      where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
+      // Who made it: the person cell a task's row has (empty here, signed out of the team).
+      person: !!r?.querySelector(".task-share + .task-person"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && same(bot, { name: "Check every change has a test", shared: "Shared with team", where: "Local", count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local PR reviewer of the project's, in Bots at once (its first line its name; shared, and Local beside that), GitHub not asked for",
+    made?.runs?.kind === "local" && same(bot, { name: "Check every change has a test", shared: "Shared with team", where: "Run locally", person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local PR reviewer of the project's, in Bots at once (its first line its name; where it runs, Run locally, where a task's priority is; then shared, and who made it), GitHub not asked for",
     { made, bot },
   );
   // Clicked, its project's settings, which list it.

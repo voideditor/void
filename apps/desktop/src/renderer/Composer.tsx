@@ -33,7 +33,7 @@ interface ComposerProps {
   dropping: boolean;
   /** Floats over the box: a next step, such as the task's Create PR. */
   suggestion?: ReactNode;
-  /** The task box's, opened out: along its bottom, left of Send, its pickers (`props`, there while it's out); atop the box, its title, once its T shows it (`head`); Just me by Send one line (`beside`). */
+  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;

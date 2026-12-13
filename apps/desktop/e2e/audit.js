@@ -232,10 +232,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.press(".kanban .composer textarea", "Shift+Enter");
   const box = await until(async () => (await page.locator(".kanban .composer-props").count()) === 1 && {
     titles: await page.locator(".kanban .composer-title").count(),
-    t: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
+    placeholder: await page.locator(".kanban .composer-title").getAttribute("placeholder"),
+    ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.titles === 0 && box.t === 1 && same(box.pills.map((p) => p.trim()), ["Priority", "You", "Run mode"]), "11. The task box, ⇧↩: a description, a priority and its title's T (no title till it's clicked), You, and what it makes (Run mode)", box);
+  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["Priority", "You", "Run mode"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run mode)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
@@ -288,17 +289,12 @@ const byId = (id) => saved().find((t) => t.id === id);
     return makes && send && { last, gap: Math.round(send.left - makes.right), level: Math.round(makes.top + makes.height / 2 - (send.top + send.height / 2)) };
   });
   check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Run mode) right by Send, at its left, the last of its choices", byRun);
-  // Opened out, the description is the box's whole width, as the title is (its T clicked): its scrollbar at the box's right.
-  const titleT = page.locator('.kanban .composer-props button[aria-label="Title"]');
-  await titleT.click();
-  await page.locator(".kanban .composer-title").waitFor({ timeout: 3000 });
+  // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
     const [title, text] = [r(".kanban .composer-title"), r(".kanban .composer textarea")];
     return { left: [Math.round(title.left), Math.round(text.left)], right: [Math.round(title.right), Math.round(text.right)] };
   });
-  await titleT.click();
-  await until(async () => (await page.locator(".kanban .composer-title").count()) === 0, 3000);
   check(wide.left[0] === wide.left[1] && Math.abs(wide.right[0] - wide.right[1]) <= 1, "48. Opened out, the description as wide as the title, the box's whole width (its scrollbar at the box's right)", wide);
   // Folded, ⇧↩ with nothing typed opens it out with no line put in (opened, ⇧↩ is a line, as anywhere); its arrows leave the
   // cursor in the description; a pill opened (its menu) is darker behind, its words as they were.
@@ -327,9 +323,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await desc.press("Backspace");
   const stayedOut = (await desc.inputValue()) === "Receipt" && (await page.locator(".kanban .composer-props").count()) === 1;
   await desc.fill("");
-  // Opened out, ⌫ in it folds it once it's fully empty: not while it has a name (its T clicked, one typed).
+  // Opened out, ⌫ in it folds it once it's fully empty: not while it has a name.
   const nameField = page.locator(".kanban .composer-title");
-  await titleT.click();
   await nameField.fill("Receipts");
   await desc.press("Backspace");
   const keptByName = (await nameField.count()) === 1;
@@ -457,12 +452,13 @@ const byId = (id) => saved().find((t) => t.id === id);
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
-    const title = b.closest(".task-row").querySelector(".task-title").getBoundingClientRect();
-    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, after: Math.round(b.getBoundingClientRect().left - title.right) };
+    const r = b.closest(".task-row");
+    const [own, title, icon] = [b, r.querySelector(".task-title"), r.closest(".kanban-group").querySelector(".kanban-heading .status-icon")].map((el) => el.getBoundingClientRect());
+    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, before: own.right <= title.left, under: Math.round(own.left + own.width / 2 - (icon.left + icon.width / 2)) };
   });
   check(
-    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 10,
-    "14. A backlog row's Send: the box's Send's icon, in its column right after its title's, its tooltip only “Send”",
+    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.before && Math.abs(startLook.under) <= 1,
+    "14. A backlog row's Send: the box's Send's icon, before its title (under its heading's icon), its tooltip only “Send”",
     { ...startLook, tip: startTip },
   );
   await start.click();
@@ -631,7 +627,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumbHover = (await style(".page-title .crumb", "backgroundColor")).backgroundColor;
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
-  check((await page.locator(".tree .row.selected").count()) === 0, "21. In a task, no project's row picked out in the sidebar");
+  const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
+  check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
   check(same(await tabs(), ["Swarm manager", "Agent 1", "Reviewer 1"]), "22. Spec Manager is the Swarm manager; its agents and reviewers as tabs", await tabs());
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
   const chatTop = await page.evaluate(() => ({

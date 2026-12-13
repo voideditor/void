@@ -348,7 +348,7 @@ const savedThreads = () =>
     "the board's groups' headings: each its caret at its left, then its icon, name and count; no PR Reviewers",
     headings,
   );
-  check((await page.locator(":is(.kanban, .sidebar) :is(.line-counts, .pr-action)").count()) === 0, "the board's rows show no line counts or next steps, nor the sidebar's");
+  check((await page.locator(".sidebar :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's rows show no line counts or next steps (a board's rows do: board-steps.js)");
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 
@@ -445,9 +445,9 @@ const savedThreads = () =>
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "ready", why: null, first: "task-priority" };
+  const ready = { group: "ready", why: null, first: "task-step" };
   check(
-    same(blogState, { group: "needs_you", why: null, first: "task-priority" }) && same(notesStates, { draft: ready, jot: ready }),
+    same(blogState, { group: "needs_you", why: null, first: "task-step" }) && same(notesStates, { draft: ready, jot: ready }),
     "their tasks' groups on their Kanbans have it: blog's chat waits on you, its task under Needs you (no words after its title: the group says it); notes' are Ready; no row has a mark at its left",
     { blogState, notesStates },
   );
@@ -478,9 +478,9 @@ const savedThreads = () =>
     await selected(),
   );
   await showTab("Plan the shop", "Agent 1");
-  check(same(await selected(), []), "on its tasks' pages, whichever of their tabs shows, no row's picked out (the title says the project)", await selected());
+  check(same(await selected(), ["shop"]), "on its tasks' pages, whichever of their tabs shows, its project's row is still the selected one", await selected());
   await openTask("Blog chat", "blog");
-  check(same(await selected(), []), "another project's task: none either", await selected());
+  check(same(await selected(), ["blog"]), "another project's task: that project's row, then", await selected());
   await page.locator(".sidebar-top .row-main", { hasText: "New task" }).click();
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
   check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New task: the shown project's board, its box ready; its row still the selected one", await selected());
@@ -519,7 +519,7 @@ const savedThreads = () =>
   await taskRow("Sketch an idea").click();
   const looseShown = await titleIs("Sketch an idea");
   const looseBack = await page.locator(".page-title .crumb").textContent({ timeout: 5000 }).catch(() => null);
-  check(looseShown && looseBack === "No project" && same(await selected(), []), "a chat in no project, opened there: no row picked out (its title says No project, the way back)", { looseShown, looseBack, selected: await selected() });
+  check(looseShown && looseBack === "No project" && same(await selected(), ["No project"]), "a chat in no project, opened there: No project's row the selected one (its title says No project too, the way back)", { looseShown, looseBack, selected: await selected() });
   await page.locator(".page-title .crumb").click();
   const backToLoose = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
@@ -594,8 +594,8 @@ const savedThreads = () =>
   );
   await dbRow.click();
   check(
-    (await shows("Refactor the DB")) && same(await selected(), []),
-    "clicking a task's row on the Kanban opens its chat; no project's row picked out while a task shows (its title says its project)",
+    (await shows("Refactor the DB")) && same(await selected(), ["shop"]),
+    "clicking a task's row on the Kanban opens its chat; its project's row stays the selected one while the task shows",
     { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), selected: await selected() },
   );
 
@@ -671,7 +671,7 @@ const savedThreads = () =>
   const wrapped = await shows("Plan the shop", chatOrder.at(-1));
   check(second && third && backOne && backTwo, "⇧⌘] / ⇧⌘[ and ⌃Tab / ⌃⇧Tab go through the worktree's chats in order, its task's tabs", chatOrder);
   check(wrapped, "and wrap around at the ends");
-  check(same(await selected(), []), "no project's row picked out, whichever of its chats shows", await selected());
+  check(same(await selected(), ["shop"]), "its project's row the selected one, whichever of its chats shows", await selected());
   await shortcut("N", "meta");
   const boxFocused = await page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
@@ -1050,7 +1050,7 @@ const savedThreads = () =>
   await blogRow.waitFor({ timeout: 15000 });
   check((await projectNames()).at(-1) === "blog", "adding it again puts it back, under the others", await projectNames());
   await openTask("Blog chat", "blog");
-  check((await titleIs("Blog chat")) && same(await selected(), []), "with its chats, on its Kanban", await selected());
+  check((await titleIs("Blog chat")) && same(await selected(), ["blog"]), "with its chats, on its Kanban; one shown, its row the selected one", await selected());
 
   // ---- a project, clicked, opens its Kanban, its new-chat page, with no placeholder rows in the sidebar
   const placeholders = () => page.locator(".tree .row .label", { hasText: /^New (worktree|chat)$/ }).count();

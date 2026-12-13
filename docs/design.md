@@ -240,7 +240,7 @@ window.
 
 A page opened from another in the main area (a task from its project's board) has Back at the very left of the bar under
 its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; one
-opened from All projects, "Back to All projects"). Its title bar starts
+opened from All projects, "Back to All projects"; one a link on another page opened, that page's title, "Back to Tests"). Its title bar starts
 with its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
@@ -254,8 +254,10 @@ reviews find fixed till they pass; or that, then merged. What it needs next floa
 on its kind's color), in chat mode and spec mode alike, once its agents are done (neither at work nor waiting on you) and
 it has no lines not committed: Merge branches while its agents' branches have work it hasn't; then Create PR (in the words
 of the way picked) till it has a pull request; then Submit review while comments on it are pending; then Merge PR. A spec stopped with
-work left has Resume there instead. Back (or ⌘W, or ⌘← with nothing in its box) goes back to the board
-it was opened from: All projects if it was opened there, else its own; the project's name, or its row in the sidebar,
+work left has Resume there instead. Back (or ⌘W, or ⌘← with nothing in its box) goes back to where the page was
+opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
+on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
+board: All projects if it was opened there, else its own. A board shown starts the way back again. The project's name, or its row in the sidebar,
 goes to its own board. ⌘← with anything in the box is the box's (to the line's start). Back keeps the page it left: ⌘→
 in the board's box, with nothing in it, goes forward to it again, till another page or board is shown (as a browser's
 forward). The tab bar under it starts with Back, 2 in from its left (as far
@@ -731,7 +733,8 @@ last change, as it's left, and as it closes; no Save button.
   own shown with that one), its words as they were typed, every line; then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, newest first, in that
   column, each run a row as Past Reviews' are (its verdict, its task's title, the commit and when), the title cut short
-  as the commit is; clicked, its task's page, on its Past Reviews, showing that run. With none yet, "No runs yet" in its
+  as the commit is; clicked, its task's page, on its Past Reviews, showing that run, its Back back to the bot's page, on
+  Runs ("Back to Tests"). With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (Changes, Files,
   Terminal, Browser, PR, CI, side chats, a new tab), + for a new tab, and at its right the button that shows or hides it

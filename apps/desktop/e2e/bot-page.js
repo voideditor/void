@@ -212,7 +212,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return [Math.round(box.left), Math.round(box.width), Math.round(box.height)];
   });
 
-  // ---- a run clicked: its task's page, on its Past Reviews, showing that run; Back from there, its board
+  // ---- a run clicked: its task's page, on its Past Reviews, showing that run; Back from there, the bot's page, on Runs, and
+  // from that, its board (e2e/back.js has the rest of the way back)
   await page.locator(".bot-page .bot-run").first().hover();
   await page.locator(".bot-page .bot-run").first().click();
   await page.locator('.past-review-chat[data-run="run-totals"] .message').first().waitFor({ timeout: 5000 });
@@ -242,7 +243,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "its bars as a task's: its project's name, its title, Back and its first tab where a task's are; its runs' rows where (and as big as) its task's Past Reviews' are",
     { botBars, taskBars, botRun, pastRow },
   );
+  const runBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
   await page.locator(".main-header .bar-back").click();
+  const backOnRuns = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
+  check(runBack === "Back to Tests" && !!backOnRuns, "Back from a run's task (“Back to Tests”): the bot's page, on Runs", { runBack, backOnRuns });
+  await page.locator(".bot-page .main-header .bar-back").click();
   await boardShown("demo");
 
   // ---- a bot with no runs yet: Runs says so, in its middle

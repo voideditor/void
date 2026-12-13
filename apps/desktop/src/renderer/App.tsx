@@ -149,13 +149,15 @@ function suggestionOf(shell: ShellModel, actions: ShellActions) {
 }
 
 /**
- * Back, at the very left of the bar under its title bar (docs/design.md, Back): to All projects if the page was opened from
- * there, else as the project's name over its title goes.
+ * Back, at the very left of the bar under its title bar (docs/design.md, Back): to the page a link on it opened this one
+ * from, if one did; else to All projects if the page was opened from there, else as the project's name over its title goes.
  */
-function Back({ shell: { back, allBoard, goBack } }: { shell: ShellModel }) {
-  const to = allBoard ? "All projects" : back?.name;
+function Back({ shell: { back, behind, allBoard, goBack } }: { shell: ShellModel }) {
+  // A page with neither (a shared task of a project not here) has none.
+  const board = back && (allBoard ? "All projects" : back.name);
+  const to = behind?.name ?? board;
   return (
-    back && (
+    to !== null && (
       <Tip label={`Back to ${to}`}>
         <button type="button" className="icon-button bar-back" aria-label={`Back to ${to}`} onClick={goBack}>
           <ArrowLeft size={16} />

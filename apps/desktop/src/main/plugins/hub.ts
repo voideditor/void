@@ -6,7 +6,7 @@ import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/type
 import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
 import { cancelled, listenForCallback, pluginOAuth, type SignIn } from "./auth";
-import type { Built } from "./registry";
+import { curatedLook, type Built } from "./registry";
 import type { PluginStore, SavedPlugin } from "./store";
 
 const mock = process.argv.includes("--mock-ai");
@@ -118,8 +118,10 @@ export class PluginHub {
     return conn?.state === "connected" ? conn.live : undefined;
   }
 
-  info({ id, name, title, description, icon, kind, where, tools }: SavedPlugin): PluginInfo {
-    return { id, name, title, description, icon, kind, where, status: statusOf(this.conns.get(id), tools) };
+  /** A curated one with its logo as the list has it now, though it was added before that changed. */
+  info({ id, name, title, description, icon, iconDark, kind, where, tools }: SavedPlugin): PluginInfo {
+    const look = curatedLook(name) ?? { icon, ...(iconDark !== undefined && { iconDark }) };
+    return { id, name, title, description, ...look, kind, where, status: statusOf(this.conns.get(id), tools) };
   }
 
   /** Since the app started, or since it was last closed. */

@@ -662,6 +662,12 @@ export interface PluginInput {
   required: boolean;
 }
 
+/**
+ * A plugin's icon's address, if it has one (see pluginIcon), a curated one's bundled logo ("logo:" and its slug); and its
+ * icon for dark's, where its server gives one of its own (an icon of the registry's with the theme dark).
+ */
+export type PluginIcons = { icon: string | null; iconDark?: string };
+
 /** An MCP server the registry lists that can be added: connected to on the web, or installed (a package run here, by `command`). */
 export type RegistryServer = {
   /** Its name in the registry, e.g. "io.github.upstash/context7": what it's added by. */
@@ -669,11 +675,9 @@ export type RegistryServer = {
   /** What it's called: its title, else its name's last part. */
   title: string;
   description: string;
-  /** Its icon's address, if it has one (see pluginIcon). */
-  icon: string | null;
   /** What it needs given before it's added. */
   inputs: PluginInput[];
-} & ({ add: "remote" } | { add: "package"; command: string });
+} & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
 export interface RegistryPage {
   servers: RegistryServer[];
@@ -704,13 +708,12 @@ export type PluginStatus =
   | { state: "failed"; error: string };
 
 /** A plugin: an MCP server whose tools the agent uses. */
-export interface PluginInfo {
+export interface PluginInfo extends PluginIcons {
   id: string;
   /** Its server's name in the registry; or, brought over from another app, its key there (ImportableServer's). */
   name: string;
   title: string;
   description: string;
-  icon: string | null;
   /** Reached on the web, or run on this computer. */
   kind: "remote" | "package";
   /** Its address, or the command that runs it. */

@@ -373,9 +373,36 @@
   object-fit: contain;
 }
 
-/* A bundled logo whose brand's color is near black: in --text, as it'd vanish on dark. */
+/* A bundled logo drawn in the text's color (a near-black brand's, as it'd vanish on dark; a brand's white, for dark): --text. */
 .logo.logo-mono {
   color: var(--text);
+}
+
+/* A bundled logo's mark, 14 in its square. */
+.logo svg {
+  width: 14px;
+  height: 14px;
+}
+
+/*
+ * A logo with its brand's own version for dark (ui/logo.ts's themed, a plugin's icon for dark): each only in its theme.
+ * After .logo, whose display these win over.
+ */
+@media (prefers-color-scheme: light) {
+  .logo-dark {
+    display: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+}
+
+/* A logo's ink on a paper of its own (Hermes's disc, Notion's block): the page's color, as if cut out of it. */
+.logo-ink {
+  fill: var(--bg);
 }
 
 /*

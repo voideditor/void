@@ -50,9 +50,8 @@ import xai from "@lobehub/icons-static-svg/icons/xai.svg?raw";
 import zhipu from "@lobehub/icons-static-svg/icons/zhipu.svg?raw";
 import { siGitlab } from "simple-icons";
 import type { ProviderStatus } from "../shared/types";
-
-/** An SVG without its <title>, which the browser would show as a native tooltip on hover. */
-export const untitled = (svg: string) => svg.replace(/<title>[^<]*<\/title>/g, "");
+import huggingfaceDark from "./assets/logos/huggingface-dark.svg?raw";
+import { themed } from "./ui/logo";
 
 /** A Simple Icons logo (CC0), drawn as Lobe Icons' are: 24 square, in the text's color. */
 const simple = (path: string) => `<svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="${path}"/></svg>`;
@@ -118,11 +117,22 @@ const ICONS: Record<string, string> = {
   zhipuai: zhipu,
 };
 
+/** Hermes's girl as Nous Research's seal for dark has her: in the page's color, on a disc in the icon's, it cutting her off below. */
+const onDisc = (svg: string) =>
+  `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><clipPath id="hermes-disc"><circle cx="12" cy="12" r="12"/></clipPath><circle cx="12" cy="12" r="12" fill="currentColor"/><g class="logo-ink" fill-rule="evenodd" clip-path="url(#hermes-disc)"><g transform="translate(1.2 2.4) scale(.9)">${svg.trim().replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g></g></svg>`;
+
+/**
+ * Its brand's own version for dark, where the mark in the text's color isn't it (docs/design.md, Logo), which reads as its
+ * negative there: Hermes's girl on Nous Research's disc, as its seal for dark has her; Hugging Face's monochrome logo
+ * (huggingface.co/brand), its face filled.
+ */
+const DARK: Record<string, string> = { hermes: onDisc(hermes), huggingface: huggingfaceDark };
+
 /** Longest first, so "google-vertex-anthropic" is Vertex's, not Google's. */
 const PREFIXES = Object.keys(ICONS).sort((a, b) => b.length - a.length);
-const UNTITLED = Object.fromEntries(Object.entries(ICONS).map(([id, svg]) => [id, untitled(svg)]));
+const MARKUP = Object.fromEntries(Object.entries(ICONS).map(([id, svg]) => [id, themed(svg, DARK[id])]));
 
-/** A provider's logo, 14 square; one with none known, its name's first letter on a square. */
+/** A provider's logo, 14 square, its own for dark where it has one; one with none known, its name's first letter on a square. */
 export function ProviderIcon({ provider }: { provider: ProviderStatus }) {
   const known = PREFIXES.find((id) => provider.id === id || provider.id.startsWith(`${id}-`));
   if (!known) {
@@ -132,5 +142,5 @@ export function ProviderIcon({ provider }: { provider: ProviderStatus }) {
       </span>
     );
   }
-  return <span className="provider-icon" aria-hidden dangerouslySetInnerHTML={{ __html: UNTITLED[known] ?? "" }} />;
+  return <span className="provider-icon" aria-hidden dangerouslySetInnerHTML={{ __html: MARKUP[known] ?? "" }} />;
 }

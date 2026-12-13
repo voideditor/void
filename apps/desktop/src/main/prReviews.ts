@@ -138,12 +138,15 @@ async function begin(repo: string, run: ReviewRun): Promise<void> {
 
 const worktreeOf = (chat: Thread): Worktree | null => (chat.worktreePath ? { path: chat.worktreePath, label: chat.worktreeLabel, branch: chat.worktreeLabel || null, isMain: false } : null);
 
-/** Done (its reply ended, or it never started): its verdict the one its chat gave, if it gave one; its worktree gone. */
+/**
+ * Done (its reply ended, or it never started): its worktree gone, then its verdict the one its chat gave, if it gave one. Till
+ * then it's going, so one the app quits meanwhile is settled, its worktree with it, as it opens again.
+ */
 async function finish(run: ReviewRun, worktree: Worktree | null): Promise<void> {
-  const given = (await store.thread(run.chat))?.review;
-  await reviewRuns.judge(run.id, () => (given && given.state !== "running" ? given : { state: "none" }));
   const repo = (await store.projects()).find((p) => p.id === run.projectId)?.path;
   if (repo && worktree) await deleteWorktree(repo, worktree).catch((err: unknown) => console.error("couldn't remove a review's worktree:", err));
+  const given = (await store.thread(run.chat))?.review;
+  await reviewRuns.judge(run.id, () => (given && given.state !== "running" ? given : { state: "none" }));
   emit("state:changed");
 }
 

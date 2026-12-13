@@ -6,14 +6,12 @@ description: "A few ideas regarding coding agent paradigms."
 
 
 
-This blog is about a new [spec-based](https://void-dispatch.com) paradigm we've been building.
 
+Coding agent paradigms are changing. 
 
-## The Old Paradigm
+Void introduces a new paradigm, and the goal of this blog is to illustrate how we got here.
 
-The old paradigm is to work with a chat, or many chats, to build your app.
-
-This was a common interface used at the end of 2025 - spin up 10+ agents at a time, each on its own worktree with an independent goal. Then merge them all together. There is a large speed advantage working with agents this way, but it comes with a cost: context sharding. If two agents overlap even slightly or a design changes, syncing the agents has a lot of overhead compared with just having one central dispatch agent.
+To start, let's discuss the old paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There is a large speed advantage working with agents this way, but it comes with a cost: context sharding. If two agents overlap even slightly, or a design changes, syncing the agents had a lot of complexity and overhead.
 
 <LabeledImage
   src="/full-duplex/parallel-agents.png"
@@ -21,11 +19,11 @@ This was a common interface used at the end of 2025 - spin up 10+ agents at a ti
   height="620"
   className="mx-auto mb-0 h-auto w-full rounded-lg"
   alt="Colored parallel agent paths branching, crossing, and reconnecting."
->My typical parallel agent workflow: spin up a ton of branches and merge them all together.</LabeledImage>
+>One of many instances where we spun up and merged together many parallel agents.</LabeledImage>
 
 
 
-It makes sense to re-abstract this paradigm so that context sharding isn't a problem. It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, and although PRs, CI, and even chats are all clunky, we must create abstractions on top of them rather than attempt to replace them. 
+Void was inspired by re-abstracting this paradigm so that context sharding isn't a problem. It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, and although PRs, CI, and even chats are all clunky, we must create abstractions on top of them rather than attempting to replace them. 
 
 
 

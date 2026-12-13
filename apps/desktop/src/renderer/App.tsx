@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
@@ -10,13 +9,14 @@ import { OpenAttachment } from "./attachmentFiles";
 import { textDataUrl } from "./attachments";
 import { agentKey, agentTabValue, MainTabs, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
+import { askVoidSwarm, useConnectingGitHub, WHY } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
 import { Kanban, TaskFacts } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { PrSuggestion } from "./prAction";
-import { accountQuery, answer, editThread, renameProject, save, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
+import { answer, editThread, renameProject, save, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import type { MenuEntry } from "./RightClickMenu";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
@@ -27,7 +27,6 @@ import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type AgentChat, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { Sidebar } from "./Sidebar";
-import { SignIn } from "./SignIn";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
 import { showError } from "./ui/ErrorPopups";
@@ -70,8 +69,6 @@ interface ChatProps {
 const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElement | null) => (sideShown && panes.side.find((t) => t.key === panes.shown)?.kind === "browser" ? chatPane : null);
 
 function Shell({ state }: { state: AppState }) {
-  // Each new project is a private repository on the user's GitHub: until they've signed in, the app is the page to sign in on.
-  const account = useQuery(accountQuery).data;
   const shell = useShell(state);
   const { actions, sideActions } = useShellActions(shell);
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
@@ -81,9 +78,6 @@ function Shell({ state }: { state: AppState }) {
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
   useTeamsRead(state.cloud);
-  // Signed out of GitHub (Settings' Disconnect): the page to sign in on, Settings shut, so signing in again is the app.
-  if (account?.signedIn === false && shell.settingsOpen) shell.setSettingsOpen(false);
-  if (account && !account.signedIn) return <SignIn account={account} />;
   const page = { shell, actions, suggestion: suggestionOf(shell, actions) };
   return (
     <>
@@ -128,13 +122,16 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
-function suggestionOf({ atPlace, task, skills }: ShellModel, actions: ShellActions) {
+function suggestionOf({ atPlace, task, skills, connectGitHub }: ShellModel, actions: ShellActions) {
   if (!atPlace || !task) return null;
   const { projectId, worktreePath } = task;
-  const withSkill = (text: string, id: SkillId) => {
-    const skill = skills?.find((k) => k.id === id);
-    actions.instructIn(projectId, worktreePath, text, skill ? [{ type: "file", mediaType: "text/markdown", filename: `${id}.md`, url: textDataUrl(skill.content, "text/markdown") }] : []);
-  };
+  // Its pull request's opened or merged by the agent, on GitHub: GitHub connected first, if it isn't.
+  const withSkill = (why: string, text: string, id: SkillId) =>
+    void connectGitHub(why).then((connected) => {
+      if (!connected) return;
+      const skill = skills?.find((k) => k.id === id);
+      actions.instructIn(projectId, worktreePath, text, skill ? [{ type: "file", mediaType: "text/markdown", filename: `${id}.md`, url: textDataUrl(skill.content, "text/markdown") }] : []);
+    });
   return (
     <PrSuggestion
       projectId={projectId}
@@ -142,8 +139,8 @@ function suggestionOf({ atPlace, task, skills }: ShellModel, actions: ShellActio
       branches={task.branches}
       actions={{
         mergeBranches: () => actions.mergeBranches(projectId, worktreePath),
-        createPr: () => withSkill("Create a PR", "create-pr"),
-        mergePr: (number) => withSkill(`Merge PR #${number}`, "merge-pr"),
+        createPr: () => withSkill(WHY.createPr, "Create a PR", "create-pr"),
+        mergePr: (number) => withSkill(WHY.mergePr, `Merge PR #${number}`, "merge-pr"),
       }}
     />
   );
@@ -262,14 +259,15 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, chatPane, onC
 }
 
 function SideColumn({ shell, toggles, actions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions }) {
-  const confirming = useConfirming();
+  const asking = useConfirming();
+  const connecting = useConnectingGitHub();
   return (
     <>
       <Separator className="split-handle" />
       <Panel id="side" defaultSize="45%" minSize="280px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
           {/* The page is a native view drawn over the app: it hides while a dialog's open. */}
-          <SidePanel panes={shell.panes} toggles={toggles} cwd={shell.cwd} projectId={shell.at?.projectId ?? null} browserVisible={!shell.settingsOpen && !confirming} actions={actions} />
+          <SidePanel panes={shell.panes} toggles={toggles} cwd={shell.cwd} projectId={shell.at?.projectId ?? null} browserVisible={!shell.settingsOpen && !asking && !connecting} actions={actions} />
         </Suspense>
       </Panel>
     </>
@@ -278,22 +276,31 @@ function SideColumn({ shell, toggles, actions }: { shell: ShellModel; toggles: R
 
 const setReviewer = (chat: Thread, on: boolean) => save(() => api.setReviewer(chat.id, on));
 
-/** A reviewer saved to its project's repo, one of every swarm's there, run here (local) or on every pull request (pr). */
-const saveReviewer = (chat: Thread, runs: "local" | "pr") =>
-  void updateState(() => api.saveReviewer(chat.id, runs)).catch((err: unknown) => showError("Couldn’t save it to the repo", err));
+/**
+ * A reviewer saved to its project's repo, one of every swarm's there, run here (local) or on every pull request (pr): there,
+ * GitHub connected first (reviewers find whose pull requests are whose by it), then void-swarm's access to the repo asked for.
+ */
+const saveReviewer = ({ connectGitHub, confirm, state }: ShellModel, chat: Thread, runs: "local" | "pr") =>
+  void (async () => {
+    const turningOn = runs === "pr" && !chat.cloudBot;
+    if (turningOn && !(await connectGitHub(WHY.reviewer))) return;
+    await updateState(() => api.saveReviewer(chat.id, runs));
+    if (turningOn) await askVoidSwarm(confirm, state.projects.find((p) => p.id === chat.projectId)?.repo ?? null);
+  })().catch((err: unknown) => showError("Couldn’t save it to the repo", err));
 
 /** A reviewer: saved to the repo (here, or with the cloud, on every pull request), or an agent again. An agent no one's written to yet: made a reviewer. */
-function agentMenu(chat: Thread, cloud: boolean): MenuEntry[] | undefined {
+function agentMenu(chat: Thread, shell: ShellModel): MenuEntry[] | undefined {
   if (chat.role === "agent" && chat.messages.length === 0) return [{ label: "Make reviewer", run: () => setReviewer(chat, true) }];
   if (chat.role !== "reviewer") return undefined;
   const saved = (runs: "local" | "pr") => !!chat.repoReviewer && runs === (chat.cloudBot ? "pr" : "local");
-  const runs: MenuEntry[] = [{ label: "Run on every swarm, here", checked: saved("local"), run: () => saveReviewer(chat, "local") }];
-  if (cloud) runs.push({ label: "Run on every pull request", checked: saved("pr"), run: () => saveReviewer(chat, "pr") });
+  const runs: MenuEntry[] = [{ label: "Run on every swarm, here", checked: saved("local"), run: () => saveReviewer(shell, chat, "local") }];
+  if (shell.state.cloud.available) runs.push({ label: "Run on every pull request", checked: saved("pr"), run: () => saveReviewer(shell, chat, "pr") });
   return [{ label: "Save to repo", submenu: runs }, { label: "Make agent", run: () => setReviewer(chat, false) }];
 }
 
 /** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
-function agentTabs({ agentChats, task, state, openThread }: ShellModel, actions: ShellActions): AgentTab[] {
+function agentTabs(shell: ShellModel, actions: ShellActions): AgentTab[] {
+  const { agentChats, task, openThread } = shell;
   const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
@@ -301,7 +308,7 @@ function agentTabs({ agentChats, task, state, openThread }: ShellModel, actions:
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path) : actions.remove(chat.id)),
     reviewer: chat.role === "reviewer" ? { cloud: !!chat.cloudBot, review: chat.review } : undefined,
-    menu: agentMenu(chat, state.cloud.available),
+    menu: agentMenu(chat, shell),
   });
   const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];

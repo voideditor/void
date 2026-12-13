@@ -416,6 +416,42 @@ Radix's. Centered on whole pixels, on `--bg`, outlined, `--radius-lg`, `--shadow
 Cancel first. One that asks for something has it between (`.alert-body`): a command to read (Code), labeled fields, 16
 under its words and 12 apart.
 
+### Connect GitHub — `ConnectGitHub`
+
+GitHub, one thing to connect, asked for only where it's used, never in getting started nor when a task's sent: Create PR
+and Merge PR (before the agent's asked), New GitHub Repo (named), a PR reviewer turned on for every pull request (with
+Void's servers there to save it), a chat whose agent's push failed for want of it (Notice), the PR pane (its Empty:
+"Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
+Settings › Account's Connect. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an
+alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
+shop-api repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
+GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
+("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
+it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
+we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it (Waiting, "Waiting
+for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's: "Your pull requests open
+as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work (primary: GitHub's page
+again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes and what asked goes on;
+Cancel or Escape, nothing does. A PR reviewer turned on for every pull request then asks "Give void-swarm access to
+acme/shop" (an alert, Later and Configure on GitHub, which opens void-swarm's page): the app can't see whether it has.
+
+### Device code — `.device-code`
+
+A one-time code to type on another site's page (GitHub's): `--font-mono` `--text-2xl` 600, spaced 0.1em, selectable; a
+line tall before it comes, so nothing moves as it does.
+
+### Waiting — `.waiting`
+
+Waiting on something done elsewhere (GitHub's page, Google's, in the browser): `LoaderCircle` (14, spinning), 6 before
+what's waited on, in `--muted`.
+
+### Notice — `.notice`
+
+In a chat, under the reply it's about, something only the user can do (GitHub isn't connected, its push failed for want
+of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
+and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
+("GitHub’s connected now. Try that again.").
+
 ### Page — `.page`
 
 The whole window, in place of the app (Settings), nothing dimmed: Radix's Dialog, so Escape closes it as Back does, once
@@ -609,10 +645,13 @@ tall with its icon (14) and words in `--muted`.
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
-  skills. Account: Email (Sign out at its right), then GitHub: the GitHub account linked to the Void account (`@login`),
-  which PR reviewers go by, or Connect (GitHub's sign-in in the browser; while it waits, Waiting for GitHub… and
-  Cancel); then GitHub Access, "We use this to listen to PR changes. We recommend All repos." (cut short on a narrow
-  page, said whole on hover), with Configure, GitHub's page for the repositories it can review, in the browser.
+  skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
+  GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
+  red: PR reviewers stop reviewing your pull requests; it unlinks the account, and signs out the GitHub CLI if Void
+  signed it in, never one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps); then
+  GitHub Access, "We use this to listen to PR changes. We recommend All repos." (cut short on a narrow page, said whole
+  on hover), with Configure, GitHub's page for the repositories it can review, in the browser. New projects has no
+  GitHub of its own.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
@@ -674,20 +713,14 @@ tall with its icon (14) and words in `--muted`.
   account (primary) side by side, all as wide as the column; and 16 under the form, in its middle, Already have an
   account? Log in (`--text-md` in `--muted`, Log in a link). Logging in is the same, its words saying so, its button
   Continue, Forgot password?, a link, in the middle 8 under them, and Don't have an account? Sign up under it. Its
-  code's step says "A code is on its way to" the email. GitHub's step says why it's asked for ("We only use this to
-  listen to your PRs and help set up any new projects."), its button GitHub's mark before Sign in with GitHub. A step
-  that's a field and its button (a code emailed, a new password) has them side by side; one that's only buttons, its
-  primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under it, the first one's words
+  code's step says "A code is on its way to" the email. Then AI connections; GitHub isn't a step: it's asked for where
+  it's used (Connect GitHub). A step that's a field and its button (a code emailed, a new password) has them side by
+  side; one that's only buttons, its primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under it, the first one's words
   in line with the fields; Back, and Cancel while Google's open in the browser, go back to where they came from. An
-  error is an error popup. GitHub's code, as Sign in has it, 32 under its title; its waiting line (`--text-md`) 16 under
-  its buttons. Step 3, AI connections, is the Plugins page's step (Connecting plugins, in the first run) as it draws
+  error is an error popup. AI connections is the Plugins page's step (Connecting plugins, in the first run) as it draws
   itself; taller than the window, it scrolls in the column, 40 from the window's top and bottom. From one screen to the
   next, the one before fades out (0.15s), then the next fades in (0.2s), never both at once (a view transition; at once
   for reduced motion). Only its top, the title bar's strip, moves the window.
-- **Sign in**: until there's a GitHub account, the whole window, which moves it as a bar does: in its middle, one under
-  the other 12 apart, a title (`--text-xl`, 600), a line in `--muted` (400 wide at most), and a large primary button.
-  Signing in, the code to enter on GitHub (`--font-mono`, `--text-2xl`) takes the line's place, with a line in `--muted`
-  after its button, a spinner before it, and Cancel (ghost) last.
 - **A name being made into something** (a new project, which can take a few seconds): its row keeps the name, a spinner
   (14, `--muted`) at its right, until the row it makes takes its place.
 

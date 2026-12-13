@@ -205,13 +205,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   );
   check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
   check(got.scrolled === 0 && same(got.chosen, ["Account"]), "chosen there, Account, the first, is at the page's top", got);
-  // Account's GitHub: the account linked to it, which PR reviewers go by; Connect links one (the checks' stand-in at once).
+  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with Disconnect,
+  // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
+  // stand-in at once), its @login again.
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
-  await gitHubRow.getByRole("button", { name: "Connect" }).waitFor({ timeout: 5000 });
-  check((await gitHubRow.locator(".setting-value").innerText()) === "", "Account: GitHub, with Connect while none's linked", await gitHubRow.innerText());
+  const gitHubShown = async () => ({ value: await gitHubRow.locator(".setting-value").innerText(), buttons: await gitHubRow.locator("button").allTextContents() });
+  await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }), "Account: GitHub, the account linked (@void-tester), with Disconnect", await gitHubShown());
+  await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+  await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor({ timeout: 5000 });
+  check(same(await gitHubShown(), { value: "Not connected", buttons: ["Connect"] }), "Disconnect, asked first: Not connected, with Connect", await gitHubShown());
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check((await gitHubRow.getByRole("button", { name: "Connect" }).count()) === 0, "Connect links it: its login, and no Connect", await gitHubRow.innerText());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }) && (await page.getByRole("alertdialog").count()) === 0, "Connect links it again: its login, with Disconnect", await gitHubShown());
   const reposRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub Access")') });
   check(
     (await reposRow.locator(".setting-value").innerText()) === "We use this to listen to PR changes. We recommend All repos." && (await reposRow.getByRole("button", { name: "Configure" }).count()) === 1,

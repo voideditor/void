@@ -195,7 +195,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     try {
-      await actions.makeTask({ target, send, files }, target, typed, how === "recurring" ? { ...task, kind: how, every } : { ...task, kind: how });
+      // GitHub not connected for a PR reviewer: nothing's made, and what was typed is back.
+      if (!(await actions.makeTask({ target, send, files }, target, typed, how === "recurring" ? { ...task, kind: how, every } : { ...task, kind: how }))) return box.write(typed);
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {

@@ -154,7 +154,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS },
+    // GitHub's page, while Void's authorized there, waits till the tour says it's approved (account.ts's stand-in).
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS, VOID_FAKE_GITHUB: "wait" },
     timeout: 30000,
   });
   const page = await app.firstWindow();
@@ -378,19 +379,57 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("settings-update");
   await page.keyboard.press("Escape");
 
-  // Signed out of GitHub: the page to sign in on, in place of the app; then, signing in, the code to enter there.
+  // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
+  // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,
+  // Not connected; Connect, another account picked on GitHub's page than the CLI's: said so; Use @octo, the row @octo.
+  const GH = path.join(WORK, "gh");
+  fs.mkdirSync(GH, { recursive: true });
   fs.writeFileSync(
     path.join(BIN, "gh"),
-    `#!/bin/sh\ncase "$1 $2" in\n  "auth token") exit 1 ;;\n  "auth login") echo "! First copy your one-time code: WDJB-MJHT" >&2; echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2; sleep 60 ;;\nesac\necho '[]'\n`,
+    `#!/bin/sh\nS="${GH}"\ncase "$1 $2" in\n  "auth token") [ -f "$S/signed-in" ] || exit 1; echo gho ;;\n  "config get") [ -f "$S/signed-in" ] || exit 1; echo octo ;;\n  "auth login") echo "! First copy your one-time code: WDJB-MJHT" >&2; echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2; while [ ! -f "$S/approved" ]; do sleep 0.1; done; touch "$S/signed-in" ;;\n  "auth setup-git") ;;\n  *) echo '[]' ;;\nesac\n`,
     { mode: 0o755 },
   );
+  const fakeAccount = path.join(DATA, "fake-account.json");
+  const account = () => JSON.parse(fs.readFileSync(fakeAccount, "utf8"));
+  /** The stand-in account changed as GitHub's page would: `approve` (done there), `pick` (another account). */
+  const onGitHub = (change) => fs.writeFileSync(fakeAccount, JSON.stringify({ ...account(), ...change }));
+  const { github: _linked, ...unlinked } = account();
+  fs.writeFileSync(fakeAccount, JSON.stringify(unlinked));
   await page.reload();
-  await page.locator(".sign-in").waitFor();
-  await shot("sign-in");
-  await page.getByRole("button", { name: "Sign in with GitHub" }).click();
-  await page.locator(".sign-in-code").waitFor();
-  await shot("sign-in-code");
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForSelector(".sidebar");
+  await page.locator('.sidebar-head button[aria-label="New project"]').click();
+  await page.getByRole("menuitem", { name: "New GitHub Repo" }).click();
+  await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
+  await page.keyboard.type("shop-api");
+  await page.keyboard.press("Enter");
+  const connecting = page.getByRole("alertdialog");
+  await connecting.waitFor();
+  await shot("connect-github");
+  await connecting.getByRole("button", { name: "Connect GitHub" }).click();
+  await connecting.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor();
+  await shot("connect-github-code");
+  fs.writeFileSync(path.join(GH, "approved"), "");
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  await shot("connect-github-authorize");
+  await connecting.getByRole("button", { name: "Cancel" }).click();
+  await connecting.waitFor({ state: "detached" });
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Account", exact: true }).click();
+  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
+  await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor();
+  await shot("settings-github");
+  onGitHub({ pick: "octo-personal" });
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  onGitHub({ approve: true });
+  await connecting.locator(".alert-description", { hasText: "Your pull requests" }).waitFor();
+  await shot("connect-github-accounts");
+  await connecting.getByRole("button", { name: "Use @octo" }).click();
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  onGitHub({ approve: true });
+  await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
+  await shot("settings-github-connected");
+  await page.keyboard.press("Escape");
 
   if (errors.length) console.log(errors.join("\n"));
   await app.close();

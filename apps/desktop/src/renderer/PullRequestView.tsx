@@ -6,6 +6,8 @@ import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { getChangeKey, type ChangeData, type FileData } from "react-diff-view";
 import type { DiffSide, PendingComment, PullRequestComment, PullRequestDetails, ReviewComment } from "../shared/types";
 import { api } from "./api";
+import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
+import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { ChangedFile, diffFiles } from "./DiffView";
 import { ago } from "./time";
@@ -15,8 +17,16 @@ import { usePendingComments, useSubmitReview } from "./queries";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
-/** A pull request's tab: choosing one, then the pull request much as GitHub shows it, with comments to write on its lines. */
+/**
+ * A pull request's tab: choosing one, then the pull request much as GitHub shows it, with comments to write on its lines. GitHub
+ * isn't connected (the GitHub CLI reads them): asked for in its place.
+ */
 export function PullRequestView({ url, projectId, onChoose }: { url: string | null; projectId: string | null; onChoose: (url: string) => void }) {
+  const { cli } = useGitHub();
+  const connect = useConnectGitHub();
+  if (cli && !cli.signedIn) {
+    return <EmptyState action={<button type="button" className="button primary" onClick={() => void connect()}>Connect GitHub</button>}>Connect GitHub to see this task’s pull requests</EmptyState>;
+  }
   return url ? <PullRequestPage url={url} projectId={projectId} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }
 

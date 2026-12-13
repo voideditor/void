@@ -1,10 +1,16 @@
-// GitHub: the app is the page to sign in on until there's an account, signing in through the GitHub CLI (a code to enter
-// on GitHub's page, copied and the page opened, then approved there; Cancel stops it), git then signing in with it too; and a
-// new project made as a private repository on it (New project's New GitHub Repo), in a folder of its name where new
-// projects go (Settings › New projects: the default, or one chosen), its first commit pushed, its row and page there at once
-// meanwhile, with no spinner. A folder there already, or GitHub refusing, says so, and leaves nothing made. Replies come from the mock model (--mock-ai); a stand-in GitHub CLI, first on
-// PATH, plays GitHub, with a bare repository for each one made.
-// Settings › New projects disconnects GitHub (the CLI signed out), and signing in again reconnects it.
+// GitHub, asked for only where it's used (docs/design.md, Connect GitHub): the app opens signed out of GitHub, with no page to
+// sign in on and nothing asking. Settings › New projects is where new projects and worktrees go (the default, or a folder chosen),
+// nothing of GitHub's; Settings › Account has GitHub as one row: Not connected, with Connect. New GitHub Repo, named, asks first
+// in a dialog, saying why: Cancel makes nothing. Connect GitHub: 1 of 2, the GitHub CLI's code (copied, GitHub's page opened),
+// approved there, git signed in with it too; 2 of 2, Void authorized on GitHub (the CLI's account suggested on its page), the
+// account linked; then the dialog closes and the repository's made: a private repository on GitHub, in a folder of its name
+// where new projects go, its first commit pushed, its row and page there at once meanwhile, with no spinner. A folder there
+// already, or GitHub refusing, says so, and leaves nothing made. Account's GitHub then reads @octo, with Disconnect: asked first,
+// it unlinks the account and signs out the GitHub CLI Void signed in; one signed in before Void is left signed in (Connect then
+// only asks to authorize Void). Another account picked on GitHub's page than the CLI's says so: Use @octo links the CLI's. One
+// that's another Void account's says so. Replies come from the mock model (--mock-ai); a stand-in GitHub CLI, first on PATH,
+// plays GitHub, with a bare repository for each one made; the account's a stand-in (account.ts), GitHub's page waiting till
+// it's approved here.
 // Usage: node e2e/github.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -43,8 +49,12 @@ const until = async (test, ms = 10000) => {
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, GH, REMOTES, HOME, CHOSEN, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Past the first run's Welcome (an email given), so what shows first is the page to sign in to GitHub on.
+// Past the first run's Welcome (an email given), signed in to Void, no GitHub account linked to it.
 fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
+fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-1", email: "t@example.com" }, profile: {}, devices: [] }));
+const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json"), "utf8"));
+/** The stand-in account changed as GitHub's page would: `approve` (done there), `pick` (another account), `taken`. */
+const onGitHub = (change) => fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ ...fake(), ...change }));
 // GitHub, standing in: signed out until a sign-in is approved (the file "approved"), then as octo. A repository made is a bare
 // one of its name, the folder's origin, to push to; one named Taken, GitHub refuses; Unpushable's origin isn't there to push to.
 fs.writeFileSync(
@@ -84,7 +94,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
     env: Object.fromEntries(
-      Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(
+      Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_FAKE_GITHUB: "wait" }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),
       ),
     ),
@@ -114,61 +124,23 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
       };
     });
 
-  // ---- signed out: the page to sign in on, in place of the app
-  const signIn = page.locator(".sign-in");
-  await signIn.waitFor({ timeout: 15000 });
-  check(
-    (await page.locator(".sidebar").count()) === 0 &&
-      (await signIn.locator("h1").textContent()) === "Sign in to GitHub" &&
-      (await signIn.getByRole("button", { name: "Sign in with GitHub" }).isVisible()),
-    "signed out of GitHub, the app is the page to sign in on: Sign in to GitHub, and its button",
-    await signIn.textContent(),
-  );
+  // ---- signed out of GitHub: the app as it is, no page to sign in on, nothing asking
+  const dialog = page.getByRole("alertdialog");
+  await page.locator(".sidebar").waitFor({ timeout: 15000 });
+  await sleep(500);
+  check((await page.locator(".sign-in").count()) === 0 && (await dialog.count()) === 0, "signed out of GitHub, the app opens as it is: no page to sign in on, nothing asking for GitHub");
   await shot("signed-out");
 
-  // ---- signing in: the code to enter on GitHub's page; its button copies it and opens the page
-  await signIn.getByRole("button", { name: "Sign in with GitHub" }).click();
-  await signIn.locator(".sign-in-code").waitFor({ timeout: 10000 });
-  await stubClipboard();
-  const coded = { code: await signIn.locator(".sign-in-code").textContent(), waiting: await signIn.locator(".sign-in-waiting").textContent() };
-  await signIn.getByRole("button", { name: "Copy code and open GitHub" }).click();
-  await sleep(300);
-  const handed = { copied: await page.evaluate(() => window.copied), opened: await app.evaluate(() => globalThis.opened) };
-  check(
-    coded.code === "WDJB-MJHT" && coded.waiting.includes("Waiting for you to approve it") && handed.copied === "WDJB-MJHT" && handed.opened === "https://github.com/login/device",
-    "signing in shows the code to enter on GitHub, waiting for it to be approved; its button copies the code and opens GitHub's page for it",
-    { coded, handed },
-  );
-  await shot("code");
-
-  // ---- Cancel: back to the start, nothing wrong said
-  await signIn.getByRole("button", { name: "Cancel" }).click();
-  await signIn.getByRole("button", { name: "Sign in with GitHub" }).waitFor({ timeout: 5000 });
-  await sleep(300);
-  check((await page.locator('.error-popup[data-state="open"]').count()) === 0 && !fs.existsSync(path.join(GH, "signed-in")), "Cancel stops it: back to Sign in with GitHub, no error (no popup), still signed out");
-
-  // ---- approved: the app, with git signed in too
-  await signIn.getByRole("button", { name: "Sign in with GitHub" }).click();
-  await signIn.locator(".sign-in-code").waitFor({ timeout: 10000 });
-  fs.writeFileSync(path.join(GH, "approved"), "");
-  await page.locator(".sidebar").waitFor({ timeout: 15000 });
-  check(
-    (await signIn.count()) === 0 && fs.existsSync(path.join(GH, "setup-git")) && calls().some((c) => c.startsWith("auth login --hostname github.com --git-protocol https --web")),
-    "approved on GitHub, the app shows, and git signs in to GitHub with the account too",
-    calls(),
-  );
-
-  // ---- Settings › New projects: named in its divider, its rows undivided: where new projects go (by default, for data of its own as here, a
-  // folder in it), where new worktrees go, and the GitHub account
+  // ---- Settings › New projects: where new projects and worktrees go, named in its divider, its rows undivided; nothing of GitHub's
   const settings = page.locator(".page.settings");
   const active = page.locator('.settings-section[data-state="active"]');
-  const openProjects = async () => {
-    await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+  const openSection = async (name, id) => {
+    if (!(await settings.count())) await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
     await settings.waitFor();
-    await page.locator(".page.settings .settings-nav-item", { hasText: /^New projects$/ }).click();
-    await until(async () => (await active.getAttribute("data-section")) === "projects", 3000);
+    await page.locator(".page.settings .settings-nav-item", { hasText: new RegExp(`^${name}$`) }).click();
+    await until(async () => (await active.getAttribute("data-section")) === id, 3000);
   };
-  await openProjects();
+  await openSection("New projects", "projects");
   const row = (label) => active.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
   const shown = async () => ({
     title: await active.locator(".divider").textContent(),
@@ -176,15 +148,14 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     name: await row("New project folder").locator(".folder-name").textContent(),
     path: await row("New project folder").locator(".folder-path").textContent(),
     worktrees: await row("New worktree folder").locator(".folder-name").textContent(),
-    account: await row("GitHub").locator(".setting-value").textContent(),
     reset: await row("New project folder").getByRole("button", { name: "Reset" }).count(),
     lines: await active.evaluate((el) => [...el.querySelectorAll(".setting")].filter((r) => getComputedStyle(r).borderTopWidth !== "0px").length),
   });
   const before = await shown();
   check(
-    before.title === "New projects" && same(before.labels, ["New project folder", "New worktree folder", "GitHub"]) && before.lines === 0 &&
-      before.name === "projects" && before.path === path.join(DATA, "projects") && before.worktrees === "worktrees" && before.account === "octo" && before.reset === 0,
-    "Settings › New projects, named in its divider, its rows undivided: the new project folder (the default: for data of its own, as the tests have, a folder in it), the new worktree folder, and the GitHub account",
+    before.title === "New projects" && same(before.labels, ["New project folder", "New worktree folder"]) && before.lines === 0 &&
+      before.name === "projects" && before.path === path.join(DATA, "projects") && before.worktrees === "worktrees" && before.reset === 0,
+    "Settings › New projects, named in its divider, its rows undivided: the new project folder (the default: for data of its own, as the tests have, a folder in it) and the new worktree folder; GitHub isn't here",
     before,
   );
   await shot("settings");
@@ -196,30 +167,18 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const after = await shown();
   check(after.name === "Code" && after.path === CHOSEN && after.reset === 1, "Choose folder…: another, with Reset to go back", after);
 
-  // ---- Disconnect: asked first; then the GitHub CLI's signed out, and the app's the page to sign in on again
-  await row("GitHub").getByRole("button", { name: "Disconnect" }).click();
-  const asked = page.getByRole("alertdialog");
-  await asked.waitFor({ timeout: 5000 });
-  const question = { title: await asked.locator(".alert-title").textContent(), action: await asked.getByRole("button", { name: "Disconnect" }).count() };
-  await asked.getByRole("button", { name: "Disconnect" }).click();
-  await signIn.waitFor({ timeout: 10000 });
-  check(
-    question.title === "Disconnect GitHub?" && question.action === 1 && calls().some((c) => c === "auth logout --hostname github.com --user octo") && (await page.locator(".sidebar").count()) === 0,
-    "Disconnect asks first; then the GitHub CLI's signed out, and the app's the page to sign in on",
-    { question, calls: calls().slice(-3) },
-  );
-  // Signed in again: the app, as it was, with Settings shut.
-  await signIn.getByRole("button", { name: "Sign in with GitHub" }).click();
-  await signIn.locator(".sign-in-code").waitFor({ timeout: 10000 });
-  fs.writeFileSync(path.join(GH, "approved"), "");
-  await page.locator(".sidebar").waitFor({ timeout: 15000 });
-  await sleep(300);
-  check(
-    (await signIn.count()) === 0 && fs.existsSync(path.join(GH, "signed-in")) && (await settings.count()) === 0,
-    "and signing in again brings the app back, Settings shut",
-  );
+  // ---- Settings › Account: GitHub, one row: Not connected, with Connect
+  await openSection("Account", "account");
+  const gitHubRow = row("GitHub");
+  const rowOf = async () => ({ value: await gitHubRow.locator(".setting-value").textContent(), buttons: await gitHubRow.locator("button").allTextContents() });
+  await until(async () => (await rowOf()).value === "Not connected", 5000);
+  const notConnected = await rowOf();
+  check(notConnected.value === "Not connected" && same(notConnected.buttons, ["Connect"]), "Settings › Account: GitHub, Not connected, with Connect", notConnected);
+  await shot("settings-account");
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
 
-  // ---- a new project: a folder of its name there, its README committed, a private repository of the name on GitHub, pushed
+  // ---- New GitHub Repo, named: GitHub asked for first, in a dialog saying why; Cancel makes nothing, asks nothing of GitHub
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const newProject = async (name) => {
     await page.locator('.sidebar-head button[aria-label="New project"]').click();
@@ -228,7 +187,56 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     await page.keyboard.type(name);
     await page.keyboard.press("Enter");
   };
+  const asked = async () => ({
+    title: await dialog.locator(".alert-title").textContent(),
+    words: await dialog.locator(".alert-description").textContent(),
+    buttons: (await dialog.locator("button").allTextContents()).map((b) => b.trim()),
+  });
   await newProject("Hello World");
+  await dialog.waitFor({ timeout: 5000 });
+  const ask = await asked();
+  check(
+    ask.title === "Connect GitHub" && ask.words === "We’ll make a new private Hello World repository on your GitHub." && same(ask.buttons, ["Cancel", "Connect GitHub"]),
+    "New GitHub Repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub.), Cancel and Connect GitHub",
+    ask,
+  );
+  check((await dialog.locator(".alert-buttons .button.primary svg").count()) === 1, "Connect GitHub, the primary button, with GitHub's mark before its words");
+  await shot("connect-ask");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await sleep(300);
+  check(!projects().some((p) => p.name === "Hello World") && (await projectRow("Hello World").count()) === 0 && !calls().some((c) => c.startsWith("repo create") || c.startsWith("auth login")), "Cancel: nothing made, and nothing asked of GitHub", calls());
+
+  // ---- again, Connect GitHub: 1 of 2, the GitHub CLI's code, copied and GitHub's page opened, approved there
+  await newProject("Hello World");
+  await dialog.getByRole("button", { name: "Connect GitHub" }).click();
+  await dialog.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor({ timeout: 10000 });
+  await stubClipboard();
+  const coded = { ...(await asked()), code: await dialog.locator(".device-code").textContent(), waiting: await dialog.locator(".waiting").textContent() };
+  check(
+    coded.words === "1 of 2 · Enter this code on GitHub" && coded.code === "WDJB-MJHT" && coded.waiting === "Waiting for you to approve it" && same(coded.buttons, ["Cancel", "Copy code and open GitHub"]),
+    "Connect GitHub: 1 of 2, the GitHub CLI's code to enter on GitHub, waiting for it to be approved; Cancel, and Copy code and open GitHub",
+    coded,
+  );
+  await shot("connect-code");
+  await dialog.getByRole("button", { name: "Copy code and open GitHub" }).click();
+  await sleep(300);
+  const handed = { copied: await page.evaluate(() => window.copied), opened: await app.evaluate(() => globalThis.opened) };
+  check(handed.copied === "WDJB-MJHT" && handed.opened === "https://github.com/login/device", "its button copies the code and opens GitHub's page for it", handed);
+  fs.writeFileSync(path.join(GH, "approved"), "");
+
+  // ---- 2 of 2: Void authorized on GitHub (its page, the CLI's account suggested), waiting till it's approved there
+  await until(async () => (await dialog.locator(".alert-description").textContent().catch(() => "")) === "2 of 2 · Authorize Void on GitHub so we can listen to PRs.", 10000);
+  const authorizing = { ...(await asked()), waiting: await dialog.locator(".waiting").textContent() };
+  check(
+    authorizing.words === "2 of 2 · Authorize Void on GitHub so we can listen to PRs." && authorizing.waiting === "Waiting for GitHub" && same(authorizing.buttons, ["Cancel", "Open GitHub"]),
+    "approved, 2 of 2: Authorize Void on GitHub, waiting for GitHub; Cancel, and Open GitHub",
+    authorizing,
+  );
+  check(fs.existsSync(path.join(GH, "setup-git")) && calls().some((c) => c.startsWith("auth login --hostname github.com --git-protocol https --web")), "and the GitHub CLI's signed in, git with it too", calls());
+  await shot("connect-authorize");
+  onGitHub({ approve: true });
+  await dialog.waitFor({ state: "detached", timeout: 10000 });
   // There at once, while it's made: its row, as a project's, with no spinner, and its page, named for it.
   const atOnce = await page
     .waitForFunction(
@@ -240,6 +248,10 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
       { timeout: 1000 },
     )
     .then(() => true, () => false);
+  check(fake().github === "octo", "authorized: the Void account's GitHub linked, the GitHub CLI's account (octo)", fake());
+  check(atOnce, "the dialog closed, the project's there at once: its row, as a project's, with no spinner, and its page, named for it");
+
+  // ---- a new project: a folder of its name there, its README committed, a private repository of the name on GitHub, pushed
   await projectRow("Hello World").waitFor({ timeout: 15000 });
   // Then it's made: its Kanban shows.
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "Hello World", null, { timeout: 15000 });
@@ -254,7 +266,6 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     asked: calls().find((c) => c.startsWith("repo create")),
     kanban: await page.locator(".kanban .board-title").textContent(),
   };
-  check(atOnce, "made, it's there at once: its row, as a project's, with no spinner, and its page, named for it");
   check(
     made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit" && made.branch === "main" && made.kanban === "Hello World",
     "New project: a folder of its name (as a repository's: Hello-World) in the folder chosen, a git repository on main with its README committed, and its Kanban shown",
@@ -306,6 +317,83 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     unpushed.said.startsWith("It’s made, and on GitHub, but pushing its first commit there didn’t work:") && unpushed.saved === path.join(CHOSEN, "Unpushable") && (await projectRow("Unpushable").count()) === 1,
     "made on GitHub but its first commit not pushed: the project's kept, its folder and origin with it, and that's said",
     unpushed,
+  );
+
+  // ---- Settings › Account: GitHub, @octo, with Disconnect: asked first; the account's GitHub unlinked, and the GitHub CLI, which Void
+  // signed in, signed out
+  await openSection("Account", "account");
+  await until(async () => (await rowOf()).value === "@octo", 5000);
+  const connected = await rowOf();
+  check(connected.value === "@octo" && same(connected.buttons, ["Disconnect"]), "Settings › Account: GitHub, @octo, with Disconnect", connected);
+  await shot("settings-connected");
+  const disconnect = async () => {
+    await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+    await dialog.waitFor({ timeout: 5000 });
+    const question = { title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent(), danger: await dialog.locator(".button.danger").textContent() };
+    await dialog.getByRole("button", { name: "Disconnect" }).click();
+    await until(async () => (await rowOf()).value === "Not connected", 5000);
+    return question;
+  };
+  const question = await disconnect();
+  check(
+    question.title === "Disconnect GitHub?" && question.words === "PR reviewers stop reviewing your pull requests until you connect it again." && question.danger === "Disconnect",
+    "Disconnect asks first: Disconnect GitHub?, what it stops, and Disconnect (red)",
+    question,
+  );
+  check(
+    fake().github === undefined && calls().includes("auth logout --hostname github.com --user octo") && !fs.existsSync(path.join(GH, "signed-in")) && same((await rowOf()).buttons, ["Connect"]),
+    "then the account's GitHub's unlinked, the GitHub CLI (Void signed it in) signed out, and the row's Not connected, with Connect",
+    { github: fake().github, calls: calls().slice(-3) },
+  );
+
+  // ---- a GitHub CLI signed in before Void: Connect only asks to authorize Void (no code, no numbers); Disconnect leaves it signed in
+  fs.writeFileSync(path.join(GH, "approved"), "");
+  fs.writeFileSync(path.join(GH, "signed-in"), "");
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await until(async () => (await dialog.locator(".alert-description").textContent().catch(() => "")) === "Authorize Void on GitHub so we can listen to PRs.", 10000);
+  check((await dialog.locator(".device-code").count()) === 0, "a GitHub CLI signed in already: Connect asks only to authorize Void on GitHub, unnumbered");
+  onGitHub({ approve: true });
+  await until(async () => (await rowOf()).value === "@octo", 10000);
+  const loggedOut = calls().filter((c) => c.startsWith("auth logout")).length;
+  await disconnect();
+  check(
+    calls().filter((c) => c.startsWith("auth logout")).length === loggedOut && fs.existsSync(path.join(GH, "signed-in")) && fake().github === undefined,
+    "Disconnect then unlinks the account's GitHub, and leaves the GitHub CLI, signed in before Void, signed in",
+    calls().slice(-3),
+  );
+
+  // ---- another account picked on GitHub's page than the CLI's: said so; Use @octo links the CLI's instead
+  onGitHub({ pick: "octo-personal" });
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await dialog.locator(".alert-description", { hasText: "Authorize Void" }).waitFor({ timeout: 10000 });
+  onGitHub({ approve: true });
+  await until(async () => (await dialog.locator(".alert-description").textContent().catch(() => "")).startsWith("Your pull requests"), 10000);
+  const two = await asked();
+  check(
+    two.words === "Your pull requests open as @octo, but Void has @octo-personal, so reviewers won’t see them." && same(two.buttons, ["Keep @octo-personal", "Use @octo"]),
+    "another account than the GitHub CLI's picked on GitHub's page: said so, with Keep @octo-personal and Use @octo",
+    two,
+  );
+  await shot("connect-accounts");
+  await dialog.getByRole("button", { name: "Use @octo" }).click();
+  await dialog.locator(".alert-description", { hasText: "Authorize Void" }).waitFor({ timeout: 10000 });
+  onGitHub({ approve: true });
+  await dialog.waitFor({ state: "detached", timeout: 10000 });
+  await until(async () => (await rowOf()).value === "@octo", 5000);
+  check(fake().github === "octo" && (await rowOf()).value === "@octo", "Use @octo: GitHub's page again, the CLI's account linked in its place", fake());
+
+  // ---- one that's another Void account's: said so, and nothing linked
+  await disconnect();
+  onGitHub({ taken: "octo" });
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await dialog.locator(".alert-description", { hasText: "Authorize Void" }).waitFor({ timeout: 10000 });
+  onGitHub({ approve: true });
+  const another = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t connect GitHub" }) });
+  await another.waitFor({ timeout: 10000 });
+  check(
+    (await another.locator(".error-popup-message").textContent()) === "That GitHub account is connected to another Void account." && (await dialog.count()) === 0 && fake().github === undefined && (await rowOf()).value === "Not connected",
+    "a GitHub account that's another Void account's: said so in an error popup (Couldn’t connect GitHub), the dialog gone, nothing linked",
+    { message: await another.locator(".error-popup-message").textContent(), github: fake().github },
   );
 
   // The two it was refused, and the one it couldn't push, reported as such (the last as an error shown); nothing else.

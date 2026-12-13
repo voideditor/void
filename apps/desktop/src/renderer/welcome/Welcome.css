@@ -128,18 +128,12 @@
   margin-left: -12px;
 }
 
-.welcome-copy .welcome-code {
-  margin-top: 32px;
-  color: var(--text);
-}
-
 .welcome-copy .welcome-waiting {
   margin-top: 16px;
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
 
-.welcome-command,
 .connect-step-go {
   align-self: flex-start;
   margin-top: 32px;

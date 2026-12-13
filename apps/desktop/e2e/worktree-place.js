@@ -136,6 +136,14 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     worktrees(),
   );
   check(fs.existsSync(path.join(firstAt, "deps", "lib.js")), "with the repository's ignored files copied");
+  // As git lists them (`git worktree list`, which before git 2.36, Ubuntu 22.04's 2.34 say, has no -z): else a repository's
+  // taken for a plain folder, its worktrees on no branch.
+  const listed = (await page.evaluate(() => window.api.getState())).projects.find((p) => p.name === "demo");
+  check(
+    listed?.git === true && listed.defaultBranch === "main" && listed.worktrees.some((w) => w.path === firstAt && w.branch === first?.worktreeLabel),
+    "the app lists the repository's worktrees, each on its branch",
+    listed && { git: listed.git, defaultBranch: listed.defaultBranch, worktrees: listed.worktrees.map((w) => [w.path, w.branch]) },
+  );
 
   // ---- Settings › Worktrees: the folder, and choosing another
   await openSettings();

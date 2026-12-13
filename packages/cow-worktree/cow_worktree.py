@@ -6,10 +6,11 @@ still inflates and writes every tracked file from scratch, and it gives you none
 of your gitignored files (node_modules, .env, build caches), so you reinstall and
 rebuild in every worktree.
 
-On a copy-on-write filesystem (APFS on macOS; btrfs/XFS on Linux) we can instead
-clone the source worktree's directory tree in O(metadata): the clone shares data
-blocks with the source until either side writes. Git is then used to verify the
-clone and fix up whatever differs, so the result is a normal worktree.
+On a copy-on-write filesystem (APFS on macOS; btrfs or XFS on Linux; ReFS, which Dev
+Drives are, on Windows) we can instead clone the source worktree's directory tree in
+O(metadata): the clone shares data blocks with the source until either side writes.
+Git is then used to verify the clone and fix up whatever differs, so the result is a
+normal worktree. Anywhere else (ext4, NTFS, another volume) it's a regular checkout.
 
     from cow_worktree import create_worktree
     create_worktree("my-feature")                    # new branch off the current HEAD
@@ -25,11 +26,14 @@ import errno
 import hashlib
 import logging
 import os
+import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 from typing import Iterable
 
@@ -76,14 +80,49 @@ def _warn(msg: str) -> None:
 
 
 # --------------------------------------------------------------------------- cloning
+#
+# Each platform has:
+#   _check_clonable(src, dest)  raises CloneUnsupported unless files can be CoW-cloned from
+#                               the source worktree into dest, before anything is cloned;
+#   _clone(src, dst, roots)     clones one file, symlink or whole directory tree to dst (which
+#                               doesn't exist yet); roots are the two worktrees' top folders;
+#   _ATOMIC                     whether a directory clone that fails leaves nothing behind.
+
+_PROBE = ".cow-worktree-probe"
+
+
+def _a_file(src: Path) -> str | None:
+    """Some regular file in the source worktree, to clone first as a probe."""
+    for root, _dirs, files in os.walk(src):
+        for name in files:
+            path = os.path.join(root, name)
+            if not os.path.islink(path):
+                return path
+    return None
+
+
+def _probe(src: Path, dest: Path, clone) -> None:
+    """Clone one of the source's files into dest and delete it again: a filesystem (or a
+    pair of volumes) that can't clone says so here, before any other work."""
+    path = _a_file(src)
+    if path is None:
+        return
+    probe = os.path.join(dest, f"{_PROBE}-{uuid.uuid4().hex}")
+    try:
+        clone(path, probe)
+    finally:
+        if os.path.lexists(probe):
+            os.unlink(probe)
+
 
 if sys.platform == "darwin":
     _libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
     _libc.clonefile.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint32)
     _libc.clonefile.restype = ctypes.c_int
     _CLONE_NOFOLLOW = 0x0001
+    _ATOMIC = True
 
-    def _clone(src: str, dst: str) -> None:
+    def _clone(src: str, dst: str, roots: tuple[Path, Path] | None = None) -> None:
         """APFS clonefile(2): a file, a symlink, or a whole directory tree in one atomic syscall.
 
         Apple's man page "strongly discourages" cloning directories (recommending
@@ -96,20 +135,259 @@ if sys.platform == "darwin":
             exc_type = CloneUnsupported if err in (errno.EXDEV, errno.ENOTSUP) else OSError
             raise exc_type(err, os.strerror(err), src)
 
-elif sys.platform.startswith("linux"):
+    def _check_clonable(src: Path, dest: Path) -> None:
+        _probe(src, dest, _clone)
 
-    def _clone(src: str, dst: str) -> None:
-        # UNTESTED sketch for btrfs / XFS (reflink=1) / bcachefs / ZFS 2.2+.
-        # There is no directory-clone syscall on Linux; cp clones file by file (FICLONE).
-        proc = subprocess.run(["cp", "-a", "--reflink=always", "--", src, dst],
-                              stderr=subprocess.PIPE, text=True)
+elif sys.platform.startswith("linux"):
+    # btrfs, XFS (made with reflink=1, mkfs.xfs's default since 2019), bcachefs, and ZFS 2.2+
+    # with block cloning on. Linux has no directory clone: cp clones file by file (FICLONE),
+    # keeping modes, times and links, much faster than Python could.
+    _ATOMIC = False
+
+    def _cp(src: str, dst: str, *flags: str) -> None:
+        proc = subprocess.run(["cp", *flags, "--reflink=always", "--", src, dst],
+                              stderr=subprocess.PIPE, encoding="utf-8", errors="replace")
         if proc.returncode != 0:
-            raise CloneUnsupported(errno.ENOTSUP, proc.stderr.strip(), src)
+            raise OSError(errno.EIO, proc.stderr.strip() or f"cp exited with {proc.returncode}", src)
+
+    def _clone(src: str, dst: str, roots: tuple[Path, Path] | None = None) -> None:
+        _cp(src, dst, "-a")
+
+    def _check_clonable(src: Path, dest: Path) -> None:
+        # Without this, cp on ext4 would go through a whole tree, failing file by file, before
+        # saying it can't (and a busybox cp has no --reflink at all).
+        try:
+            _probe(src, dest, _cp)
+        except OSError as exc:
+            raise CloneUnsupported(exc.errno or errno.ENOTSUP, exc.strerror or str(exc), exc.filename) from None
+
+elif sys.platform == "win32":
+    # ReFS, which Dev Drives are, clones blocks (FSCTL_DUPLICATE_EXTENTS_TO_FILE); NTFS can't.
+    # There's no directory clone, so files are cloned one by one, on threads (the kernel calls
+    # release the GIL), through \\?\ paths, as node_modules goes past 260 characters.
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+    from ctypes import wintypes as _w
+
+    _ATOMIC = False
+    _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _k32.CreateFileW.argtypes = (_w.LPCWSTR, _w.DWORD, _w.DWORD, ctypes.c_void_p, _w.DWORD, _w.DWORD, _w.HANDLE)
+    _k32.CreateFileW.restype = _w.HANDLE
+    _k32.DeviceIoControl.argtypes = (_w.HANDLE, _w.DWORD, ctypes.c_void_p, _w.DWORD, ctypes.c_void_p, _w.DWORD,
+                                     ctypes.POINTER(_w.DWORD), ctypes.c_void_p)
+    _k32.GetFileInformationByHandleEx.argtypes = (_w.HANDLE, ctypes.c_int, ctypes.c_void_p, _w.DWORD)
+    _k32.SetFileInformationByHandle.argtypes = (_w.HANDLE, ctypes.c_int, ctypes.c_void_p, _w.DWORD)
+    _k32.GetVolumeInformationByHandleW.argtypes = (_w.HANDLE, _w.LPWSTR, _w.DWORD, ctypes.POINTER(_w.DWORD),
+                                                   ctypes.POINTER(_w.DWORD), ctypes.POINTER(_w.DWORD), _w.LPWSTR, _w.DWORD)
+    _k32.CloseHandle.argtypes = (_w.HANDLE,)
+    for _f in (_k32.DeviceIoControl, _k32.GetFileInformationByHandleEx, _k32.SetFileInformationByHandle,
+               _k32.GetVolumeInformationByHandleW, _k32.CloseHandle):
+        _f.restype = _w.BOOL
+
+    _GENERIC_READ, _GENERIC_WRITE, _SHARE_ALL = 0x80000000, 0x40000000, 7
+    _CREATE_NEW, _OPEN_EXISTING = 1, 3
+    _FLAG_BACKUP_SEMANTICS, _FLAG_OPEN_REPARSE_POINT = 0x02000000, 0x00200000
+    _FILE_BASIC_INFO, _FILE_STANDARD_INFO, _FILE_END_OF_FILE_INFO = 0, 1, 6
+    _FSCTL_SET_SPARSE, _FSCTL_SET_REPARSE_POINT = 0x000900C4, 0x000900A4
+    _FSCTL_GET_INTEGRITY, _FSCTL_SET_INTEGRITY = 0x0009027C, 0x0009C280
+    _FSCTL_DUPLICATE_EXTENTS = 0x00098344
+    _SUPPORTS_BLOCK_REFCOUNTING = 0x08000000
+    _ATTR_DIRECTORY, _ATTR_SPARSE = 0x10, 0x200
+    _ATTRS_KEPT = 0x2027  # read-only, hidden, system, archive, not content indexed
+    _TAG_MOUNT_POINT = 0xA0000003  # a junction (pnpm's and npm's links, always absolute)
+
+    class _BasicInfo(ctypes.Structure):  # FILE_BASIC_INFO
+        _fields_ = [("CreationTime", ctypes.c_longlong), ("LastAccessTime", ctypes.c_longlong),
+                    ("LastWriteTime", ctypes.c_longlong), ("ChangeTime", ctypes.c_longlong),
+                    ("FileAttributes", _w.DWORD)]
+
+    class _Integrity(ctypes.Structure):  # FSCTL_GET_INTEGRITY_INFORMATION_BUFFER
+        _fields_ = [("ChecksumAlgorithm", _w.WORD), ("Reserved", _w.WORD), ("Flags", _w.DWORD),
+                    ("ChecksumChunkSizeInBytes", _w.DWORD), ("ClusterSizeInBytes", _w.DWORD)]
+
+    class _SetIntegrity(ctypes.Structure):  # FSCTL_SET_INTEGRITY_INFORMATION_BUFFER
+        _fields_ = [("ChecksumAlgorithm", _w.WORD), ("Reserved", _w.WORD), ("Flags", _w.DWORD)]
+
+    class _Extents(ctypes.Structure):  # DUPLICATE_EXTENTS_DATA
+        _fields_ = [("FileHandle", _w.HANDLE), ("SourceFileOffset", ctypes.c_longlong),
+                    ("TargetFileOffset", ctypes.c_longlong), ("ByteCount", ctypes.c_longlong)]
+
+    def _error(path: str) -> OSError:
+        code = ctypes.get_last_error()
+        return OSError(0, ctypes.FormatError(code).strip(), path, code)
+
+    def _open(path: str, access: int, disposition: int, flags: int = 0) -> int:
+        handle = _k32.CreateFileW(path, access, _SHARE_ALL, None, disposition, flags, None)
+        if handle is None or handle == _w.HANDLE(-1).value:
+            raise _error(path)
+        return handle
+
+    def _ioctl(handle: int, code: int, path: str, buf=None, size: int = 0, out=None, out_size: int = 0) -> None:
+        if not _k32.DeviceIoControl(handle, code, buf, size, out, out_size, ctypes.byref(_w.DWORD()), None):
+            raise _error(path)
+
+    def _long(path: str) -> str:
+        """An extended-length path (\\\\?\\C:\\...), which isn't limited to 260 characters."""
+        if path.startswith("\\\\?\\"):
+            return path
+        path = os.path.abspath(path)
+        return "\\\\?\\UNC\\" + path[2:] if path.startswith("\\\\") else "\\\\?\\" + path
+
+    def _short(path: str) -> str:
+        if path.startswith("\\\\?\\UNC\\"):
+            return "\\\\" + path[8:]
+        return path[4:] if path.startswith("\\\\?\\") else path
+
+    def _is_link(st: os.stat_result) -> bool:
+        return stat.S_ISLNK(st.st_mode) or st.st_reparse_tag == _TAG_MOUNT_POINT
+
+    class _StandardInfo(ctypes.Structure):  # FILE_STANDARD_INFO
+        _fields_ = [("AllocationSize", ctypes.c_longlong), ("EndOfFile", ctypes.c_longlong),
+                    ("NumberOfLinks", _w.DWORD), ("DeletePending", _w.BOOLEAN), ("Directory", _w.BOOLEAN)]
+
+    def _clone_file(src: str, dst: str) -> None:
+        """Block-clone one file, with its times and attributes. Its size and times are asked of the
+        file itself: a folder's listing can have a hardlinked file's (pnpm's) out of date."""
+        hs = _open(src, _GENERIC_READ, _OPEN_EXISTING)
+        try:
+            basic, standard = _BasicInfo(), _StandardInfo()
+            for kind, info in ((_FILE_BASIC_INFO, basic), (_FILE_STANDARD_INFO, standard)):
+                if not _k32.GetFileInformationByHandleEx(hs, kind, ctypes.byref(info), ctypes.sizeof(info)):
+                    raise _error(src)
+            size = standard.EndOfFile
+            hd = _open(dst, _GENERIC_READ | _GENERIC_WRITE, _CREATE_NEW)
+            try:
+                if size:
+                    integrity = _Integrity()
+                    _ioctl(hs, _FSCTL_GET_INTEGRITY, src, None, 0, ctypes.byref(integrity), ctypes.sizeof(integrity))
+                    # A clone must have its source's integrity setting, which can only be set while the
+                    # file's empty. (Dev Drives refuse it, having none.)
+                    same = _SetIntegrity(integrity.ChecksumAlgorithm, 0, integrity.Flags)
+                    _k32.DeviceIoControl(hd, _FSCTL_SET_INTEGRITY, ctypes.byref(same), ctypes.sizeof(same),
+                                         None, 0, ctypes.byref(_w.DWORD()), None)
+                    # Sparse while it's made as long as its source, so that allocates nothing.
+                    _ioctl(hd, _FSCTL_SET_SPARSE, dst)
+                    eof = ctypes.c_longlong(size)
+                    if not _k32.SetFileInformationByHandle(hd, _FILE_END_OF_FILE_INFO, ctypes.byref(eof), 8):
+                        raise _error(dst)
+                    # Whole clusters (the last one goes past the end), at most 4 GiB less one at a time.
+                    cluster = integrity.ClusterSizeInBytes or 4096
+                    end, step = -(-size // cluster) * cluster, (1 << 32) - cluster
+                    extents = _Extents(hs, 0, 0, 0)
+                    for offset in range(0, end, step):
+                        extents.SourceFileOffset = extents.TargetFileOffset = offset
+                        extents.ByteCount = min(step, end - offset)
+                        _ioctl(hd, _FSCTL_DUPLICATE_EXTENTS, dst, ctypes.byref(extents), ctypes.sizeof(extents))
+                    if not basic.FileAttributes & _ATTR_SPARSE:
+                        dense = ctypes.c_ubyte(0)
+                        _ioctl(hd, _FSCTL_SET_SPARSE, dst, ctypes.byref(dense), 1)
+                # Last, so nothing after it changes them: its times, and its read-only bit and the like.
+                basic.FileAttributes &= _ATTRS_KEPT
+                if not _k32.SetFileInformationByHandle(hd, _FILE_BASIC_INFO, ctypes.byref(basic), ctypes.sizeof(basic)):
+                    raise _error(dst)
+            finally:
+                _k32.CloseHandle(hd)
+        finally:
+            _k32.CloseHandle(hs)
+
+    def _make_junction(target: str, link: str) -> None:
+        """A junction at `link` (a new, empty folder made one) to `target`, a plain absolute path."""
+        os.mkdir(link)
+        sub, show = ("\\??\\" + target).encode("utf-16-le"), target.encode("utf-16-le")
+        names = sub + b"\0\0" + show + b"\0\0"
+        data = struct.pack("<HHHH", 0, len(sub), len(sub) + 2, len(show)) + names
+        raw = struct.pack("<IHH", _TAG_MOUNT_POINT, len(data), 0) + data
+        handle = _open(link, _GENERIC_WRITE, _OPEN_EXISTING, _FLAG_BACKUP_SEMANTICS | _FLAG_OPEN_REPARSE_POINT)
+        try:
+            _ioctl(handle, _FSCTL_SET_REPARSE_POINT, link, ctypes.create_string_buffer(raw, len(raw)), len(raw))
+        finally:
+            _k32.CloseHandle(handle)
+
+    def _clone_link(src: str, dst: str, st: os.stat_result, roots: tuple[Path, Path] | None) -> None:
+        target = os.readlink(src)
+        if st.st_reparse_tag != _TAG_MOUNT_POINT:
+            os.symlink(target, dst, target_is_directory=bool(st.st_file_attributes & _ATTR_DIRECTORY))
+            return
+        # A junction into the source worktree points at the same place in the clone instead, as
+        # a relative symlink would; it would otherwise share, say, node_modules/.pnpm with the source.
+        target = _short(target)
+        if roots is not None:
+            old, new = (_short(os.path.abspath(r)) for r in roots)
+            folded, prefix = os.path.normcase(target), os.path.normcase(old).rstrip("\\")
+            if folded == prefix or folded.startswith(prefix + "\\"):
+                target = new + target[len(prefix):]
+        _make_junction(target, dst)
+
+    def _clone_dir(src: str, dst: str, st: os.stat_result, roots: tuple[Path, Path] | None) -> None:
+        failed = threading.Event()
+
+        def clone_file(s: str, d: str) -> None:
+            if failed.is_set():
+                return
+            try:
+                _clone_file(s, d)
+            except BaseException:
+                failed.set()
+                raise
+
+        made: list[tuple[str, os.stat_result]] = []
+        with ThreadPoolExecutor() as pool:
+            jobs = []
+            try:
+                todo = [(src, dst, st)]
+                while todo and not failed.is_set():
+                    s, d, dst_st = todo.pop()
+                    os.mkdir(d)
+                    made.append((d, dst_st))
+                    with os.scandir(s) as it:
+                        for entry in it:
+                            est, to = entry.stat(follow_symlinks=False), os.path.join(d, entry.name)
+                            if _is_link(est):
+                                _clone_link(entry.path, to, est, roots)
+                            elif stat.S_ISDIR(est.st_mode):
+                                todo.append((entry.path, to, est))
+                            else:
+                                jobs.append(pool.submit(clone_file, entry.path, to))
+            except BaseException:
+                failed.set()
+                raise
+            for job in jobs:
+                job.result()
+        for d, dst_st in reversed(made):  # once filled, which changed their times
+            os.utime(d, ns=(dst_st.st_atime_ns, dst_st.st_mtime_ns))
+
+    def _clone(src: str, dst: str, roots: tuple[Path, Path] | None = None) -> None:
+        src, dst = _long(src), _long(dst)
+        st = os.lstat(src)
+        if _is_link(st):
+            _clone_link(src, dst, st, roots)
+        elif stat.S_ISDIR(st.st_mode):
+            _clone_dir(src, dst, st, roots)
+        else:
+            _clone_file(src, dst)
+
+    def _check_clonable(src: Path, dest: Path) -> None:
+        if os.stat(src).st_dev != os.stat(dest).st_dev:
+            raise CloneUnsupported(errno.EXDEV, "the new worktree would be on another drive", str(dest))
+        handle = _open(str(src), 0, _OPEN_EXISTING, _FLAG_BACKUP_SEMANTICS)
+        try:
+            flags, name = _w.DWORD(), ctypes.create_unicode_buffer(64)
+            if not _k32.GetVolumeInformationByHandleW(handle, None, 0, None, None, ctypes.byref(flags), name, 64):
+                raise _error(str(src))
+        finally:
+            _k32.CloseHandle(handle)
+        if not flags.value & _SUPPORTS_BLOCK_REFCOUNTING:
+            raise CloneUnsupported(errno.ENOTSUP, f"{name.value or 'this drive'} can't clone files (ReFS and Dev Drives can)",
+                                   str(src))
 
 else:
+    _ATOMIC = False
 
-    def _clone(src: str, dst: str) -> None:
+    def _clone(src: str, dst: str, roots: tuple[Path, Path] | None = None) -> None:
         raise CloneUnsupported(errno.ENOTSUP, "no copy-on-write clone support on this platform", src)
+
+    def _check_clonable(src: Path, dest: Path) -> None:
+        raise CloneUnsupported(errno.ENOTSUP, "no copy-on-write clone support on this platform", str(src))
 
 
 def _clone_tree(src: Path, dst: Path, skip: set[str]) -> None:
@@ -135,10 +413,12 @@ def _clone_tree(src: Path, dst: Path, skip: set[str]) -> None:
                 descend(r)
                 continue
             try:
-                _clone(entry.path, os.path.join(dst, r))
+                _clone(entry.path, os.path.join(dst, r), (src, dst))
             except CloneUnsupported:
                 raise
             except OSError as exc:
+                if not _ATOMIC:  # part of it may be there: create_worktree starts over without cloning
+                    raise
                 if is_dir:  # directory clones are atomic: nothing was created, so go piecewise
                     descend(r)
                 elif not (entry.is_file(follow_symlinks=False) or entry.is_symlink()):
@@ -149,6 +429,29 @@ def _clone_tree(src: Path, dst: Path, skip: set[str]) -> None:
             shutil.copystat(s, d, follow_symlinks=False)
 
     descend("")
+
+
+def _remove(path: str | os.PathLike) -> None:
+    """Delete a file, link or folder tree (with read-only files, on Windows), never following a
+    link: a symlink, or a junction, which os.unlink takes away without what it points at."""
+    def writable(func, p, _exc) -> None:
+        os.chmod(p, stat.S_IWRITE)
+        func(p)
+
+    if sys.platform == "win32":
+        path = _long(os.fspath(path))  # node_modules goes past 260 characters
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return
+    link = stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag", 0) == 0xA0000003  # a junction
+    if stat.S_ISDIR(st.st_mode) and not link:
+        handler = {"onexc" if sys.version_info >= (3, 12) else "onerror": writable} if sys.platform == "win32" else {}
+        shutil.rmtree(path, **handler)
+    else:
+        if sys.platform == "win32" and not st.st_mode & stat.S_IWRITE:
+            os.chmod(path, stat.S_IWRITE)
+        os.unlink(path)
 
 
 # --------------------------------------------------------------------------- index transplant
@@ -293,8 +596,11 @@ def _transplant_index(snapshot: tuple[bytes, int], src: Path, dst: Path, dst_ind
 
 def _worktrees(repo: Path) -> list[tuple[Path, str | None]]:
     """[(path, 'refs/heads/...' or None)] for every registered worktree."""
+    listed = _run_git(repo, "worktree", "list", "--porcelain", "-z")
+    # git before 2.36 (Ubuntu 22.04's is 2.34) has no -z: a line each, which a path can't have a newline in.
+    lines = listed.stdout.split("\0") if listed.returncode == 0 else _git(repo, "worktree", "list", "--porcelain").split("\n")
     out, cur = [], None
-    for line in _git(repo, "worktree", "list", "--porcelain", "-z").split("\0"):
+    for line in lines:
         if line.startswith("worktree "):
             cur = [Path(os.path.realpath(line[len("worktree "):])), None]
             out.append(cur)
@@ -395,16 +701,19 @@ def create_worktree(
             if wt_branch == f"refs/heads/{branch}":
                 raise WorktreeError(f"branch {branch!r} is already checked out at {wt}")
         checkout = ["checkout", "-q", branch]
+        plain = [], [branch]  # what `git worktree add` is told: before the path, and after it
     else:
         _git(src, "check-ref-format", "--branch", branch)
         remotes = [] if base is not None else _git(
             src, "for-each-ref", "--format=%(refname:short)", f"refs/remotes/*/{branch}").split()
         if len(remotes) == 1:
             checkout = ["checkout", "-q", "-b", branch, "--track", remotes[0]]
+            plain = ["--track", "-b", branch], [remotes[0]]
         else:
             if base is not None:  # fail fast; but hand git the name so e.g. origin/main sets upstream
                 _git(src, "rev-parse", "--verify", f"{base}^{{commit}}")
             checkout = ["checkout", "-q", "-b", branch, base or src_head]
+            plain = ["-b", branch], [base or src_head]
 
     main_wt = worktrees[0][0]
     dest = Path(path) if path is not None else main_wt.parent / f"{main_wt.name}.worktrees" / branch.replace("/", "-")
@@ -413,8 +722,18 @@ def create_worktree(
         raise WorktreeError(f"{dest} already exists and is not empty")
     lap("resolve")
 
-    # 1. Register the worktree (HEAD detached at the source's HEAD) without writing any files.
+    # 0. Where nothing can be cloned (ext4, NTFS, another volume), it's just `git worktree add`
+    #    (its hook run below, as for a clone).
     dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        _check_clonable(src, dest.parent)
+    except CloneUnsupported as exc:
+        _warn(f"copy-on-write cloning unavailable ({exc.strerror}); doing a regular checkout")
+        _git(src, "-c", "core.hooksPath=/dev/null", "worktree", "add", "-q", *plain[0], str(dest), *plain[1])
+        lap("worktree add")
+        return _post_checkout(dest, lap)
+
+    # 1. Register the worktree (HEAD detached at the source's HEAD) without writing any files.
     _git(src, "worktree", "add", "-q", "--no-checkout", "--detach", str(dest), src_head)
     try:
         src_index = _git(src, "rev-parse", "--path-format=absolute", "--git-path", "index").strip()
@@ -429,17 +748,21 @@ def create_worktree(
             skip = _skip_set(src, dest, include_ignored, exclude)
             _warn_about_virtualenvs(src, skip)
             _clone_tree(src, dest, skip)
-        except CloneUnsupported as exc:
-            _warn(f"copy-on-write cloning unavailable ({exc.strerror}); doing a regular checkout")
+        except OSError as exc:
+            # A file that couldn't be cloned (one in use, say): never worse than `git worktree
+            # add`, so start over without cloning.
+            _warn(f"couldn't clone {exc.filename or 'a file'} ({exc.strerror or exc}); doing a regular checkout")
             cloned = False
             for child in dest.iterdir():
                 if child.name != ".git":
-                    shutil.rmtree(child) if child.is_dir() and not child.is_symlink() else child.unlink()
+                    _remove(child)
         lap("clone")
         # 3. Build the index. Fast path: the source's index with its stat cache re-pointed
         #    at the clones. Fallback: the source HEAD's tree with an empty stat cache.
+        #    Not on Windows: Git for Windows records no inode or change time (its ctime is the
+        #    creation time), so an edit that kept a file's size and mtime couldn't be caught.
         transplanted = None
-        if cloned and snapshot is not None:
+        if cloned and snapshot is not None and sys.platform != "win32":
             transplanted = _transplant_index(snapshot, src, dest, dst_index, hash_name)
         if transplanted is None:
             _git(dest, "read-tree", src_head)
@@ -460,22 +783,58 @@ def create_worktree(
         #    below so that a failing hook can't fail (and tear down) a finished worktree.
         _git(dest, "-c", "core.hooksPath=/dev/null", *checkout)
         lap("checkout")
+        # 6. On another commit, what the source ignored that this one doesn't (its .gitignore
+        #    differs) would show as untracked here: gone, as `git worktree add` never made it.
+        if _git(dest, "rev-parse", "HEAD").strip() != src_head:
+            _git(dest, "clean", "-q", "-f", "-f", "-d")
+            lap("clean")
     except BaseException:
         _git(src, "worktree", "remove", "--force", "--force", str(dest), check=False)
-        shutil.rmtree(dest, ignore_errors=True)
+        try:
+            _remove(dest)
+        except OSError:
+            pass
         raise
 
-    # Same hook invocation as `git worktree add`: <null oid> <new HEAD> 1. Like git,
-    # a failing hook is reported but doesn't undo the worktree.
+    return _post_checkout(dest, lap)
+
+
+def _git_version() -> tuple[int, ...]:
+    """git's version: "git version 2.43.0", "2.39.5 (Apple Git-154)", "2.47.1.windows.1"."""
+    found = re.search(r"(\d+)\.(\d+)", _git(".", "version"))
+    return (int(found.group(1)), int(found.group(2))) if found else (0, 0)
+
+
+def _post_checkout(dest: Path, lap) -> Path:
+    """The post-checkout hook, as `git worktree add` runs it: <null oid> <new HEAD> 1. Like
+    git, a failing hook is reported but doesn't undo the worktree."""
     new_head = _git(dest, "rev-parse", "HEAD").strip()
     env = {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL_ENV}
-    hook = subprocess.run(["git", "hook", "run", "--ignore-missing", "post-checkout", "--",
-                           "0" * len(new_head), new_head, "1"], cwd=dest, env=env,
-                          stdout=2)  # keep our stdout clean: the CLI prints only the path
-    if hook.returncode != 0:
-        _warn(f"post-checkout hook exited with status {hook.returncode}")
+    args = ["0" * len(new_head), new_head, "1"]
+    if _git_version() >= (2, 36):
+        command = ["git", "hook", "run", "--ignore-missing", "post-checkout", "--", *args]
+    else:  # no `git hook` yet: the hook itself, from core.hooksPath (the worktree's own folder its start) or the repo's
+        hooks = _git(dest, "config", "core.hooksPath", check=False).strip() or _git(dest, "rev-parse", "--git-path", "hooks").strip()
+        hook = os.path.join(dest, os.path.expanduser(hooks), "post-checkout")
+        command = [hook, *args] if os.access(hook, os.X_OK) else None
+    if command:
+        try:
+            ran = subprocess.run(command, cwd=dest, env=env, stdout=2)  # keep our stdout clean: the CLI prints only the path
+        except OSError as exc:
+            _warn(f"couldn't run the post-checkout hook: {exc}")
+        else:
+            if ran.returncode != 0:
+                _warn(f"post-checkout hook exited with status {ran.returncode}")
     lap("hooks")
     return dest
+
+
+def _utf8_io() -> None:
+    """Paths come in and go out in UTF-8, as git's do: on Windows, piped, they'd be in its code
+    page (Claude Code's hook input too), or fail."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -489,6 +848,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="path (relative to the source worktree) not to clone; repeatable")
     ap.add_argument("-v", "--verbose", action="store_true", help="print a timing breakdown")
     args = ap.parse_args(argv)
+    _utf8_io()
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG, format="  %(message)s", stream=sys.stderr)
     timings: dict[str, float] = {}

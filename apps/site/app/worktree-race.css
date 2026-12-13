@@ -1,0 +1,116 @@
+/*
+ * Built for swarms (worktree-race.tsx): Void, then the default, one under the other; each its name over two rows, its creation
+ * time as a bar and its worktree's memory as boxes (all there from the start, unseen till they're filled, so nothing
+ * moves), each row its name, then its bar or boxes, then its total. Void's in white, the default's in gray; the default's
+ * bar three quarters of the way. No box round it: on the page.
+ */
+.race {
+  width: min(720px, 100%);
+  container-type: inline-size;
+}
+
+.race-way + .race-way {
+  margin-top: 36px;
+}
+
+.race-heading {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.race-row {
+  display: grid;
+  grid-template-areas: "name visual value";
+  grid-template-columns: 64px 1fr 72px;
+  align-items: center;
+  column-gap: 16px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.race-row + .race-row {
+  margin-top: 12px;
+}
+
+.race-way[data-ours] :is(.race-heading, .race-row) {
+  color: var(--text);
+}
+
+.race-value {
+  grid-area: value;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.race-track,
+.race-boxes {
+  grid-area: visual;
+}
+
+.race-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #1a1a1c;
+}
+
+.race-bar {
+  display: block;
+  width: calc(var(--done) * 100%);
+  height: 100%;
+  border-radius: inherit;
+  background: #48484c;
+}
+
+/* As many columns as fit, so the default's boxes run the row's width, and Void's are as big. */
+.race-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8px, 1fr));
+  gap: 2px;
+}
+
+/* Memory at the top of its boxes: its words level with their first row (a line's height, less a box, halved, above it). */
+.race-memory {
+  align-items: start;
+}
+
+.race-memory .race-boxes {
+  margin-top: calc((1.3em - 8px) / 2);
+}
+
+.race-box {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: #48484c;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.race-box[data-on] {
+  opacity: 1;
+}
+
+.race-way[data-ours] :is(.race-bar, .race-box) {
+  background: var(--text);
+}
+
+/* Back to its start (played again): nothing fades there. */
+.race.resetting * {
+  transition: none !important;
+}
+
+/* Narrow (as on a phone): a row's bar or boxes under its name and total. */
+@container (max-width: 480px) {
+  .race-row {
+    grid-template-areas: "name value" "visual visual";
+    grid-template-columns: 1fr auto;
+    row-gap: 8px;
+  }
+
+  .race-memory .race-boxes {
+    margin-top: 0;
+  }
+}

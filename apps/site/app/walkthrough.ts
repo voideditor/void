@@ -134,3 +134,65 @@ export function within(el: HTMLElement, rect: DOMRect) {
   const scale = box.width / el.offsetWidth || 1;
   return { x: (rect.left - box.left) / scale, y: (rect.top - box.top) / scale, width: rect.width / scale, height: rect.height / scale, scale };
 }
+
+/**
+ * Playback of a scene drawn for a moment of it (`draw`, ms from its start): its start (drawn at once), then each frame up to
+ * `end`, once it's a third in view, paused while it's out of view; with reduced motion, left as it's rendered (its end). Once
+ * it's played to its end, `ended`, and `replay` plays it again. (Self-steering's stars, stars.tsx; Built for swarms' race, worktree-race.tsx.)
+ */
+export function usePlayback(ref: RefObject<HTMLElement | null>, end: number, draw: (t: number) => void) {
+  const [ended, setEnded] = useState(false);
+  const [run, setRun] = useState(0);
+  const latest = useRef(draw);
+  latest.current = draw;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let t = 0;
+    let last = 0;
+    let raf = 0;
+    let running = false;
+    let started = run > 0;
+    setEnded(false);
+    // Back to its start with nothing animating there: what's taken, untaken at once.
+    el.classList.add("resetting");
+    latest.current(0);
+    let settle = requestAnimationFrame(() => (settle = requestAnimationFrame(() => el.classList.remove("resetting"))));
+    const tick = (now: number) => {
+      t = Math.min(end, t + Math.min(now - last, 50));
+      last = now;
+      latest.current(t);
+      if (t < end) raf = requestAnimationFrame(tick);
+      else {
+        running = false;
+        setEnded(true);
+      }
+    };
+    const play = () => {
+      if (running || t >= end) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    };
+    const pause = () => {
+      running = false;
+      cancelAnimationFrame(raf);
+    };
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        if (entry.intersectionRatio >= 0.35) started = true;
+        if (started && entry.isIntersecting) play();
+        else pause();
+      },
+      { threshold: [0, 0.35] },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(settle);
+    };
+  }, [ref, end, run]);
+  return { ended, replay: () => setRun((n) => n + 1) };
+}

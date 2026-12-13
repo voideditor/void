@@ -16,6 +16,7 @@ import datetime
 import json
 import os
 import platform
+import shutil
 import statistics
 import subprocess
 import sys
@@ -36,9 +37,13 @@ def git_worktree_add(repo: Path, dest: Path, branch: str, *config: str) -> None:
     run("git", *config, "worktree", "add", "-q", "-b", branch, str(dest), cwd=repo)
 
 
+# Cloning copies where the filesystem can (macOS's cp -c; GNU cp's reflinks), as other tools do.
+CP = ["cp", "-c", "-R"] if sys.platform == "darwin" else ["cp", "-a", "--reflink=auto"]
+
+
 def git_plus_cp(repo: Path, dest: Path, branch: str) -> None:
     git_worktree_add(repo, dest, branch, "-c", "checkout.workers=0")
-    run("cp", "-c", "-R", *[str(repo / p) for p in IGNORED if (repo / p).exists()], str(dest), cwd=repo)
+    run(*CP, *[str(repo / p) for p in IGNORED if (repo / p).exists()], str(dest), cwd=repo)
 
 
 # id -> (label, how to create a worktree). The ids are what the website keys on.
@@ -47,18 +52,20 @@ STRATEGIES = {
             lambda r, d, b: git_worktree_add(r, d, b)),
     "git-parallel": ("git worktree add, checkout.workers=0",
                      lambda r, d, b: git_worktree_add(r, d, b, "-c", "checkout.workers=0")),
-    "git-cp": ("git worktree add, checkout.workers=0, then cp -c -R the ignored dirs",
+    "git-cp": (f"git worktree add, checkout.workers=0, then {' '.join(CP)} the ignored dirs",
                git_plus_cp),
     "cow": ("create_worktree",
             lambda r, d, b: create_worktree(b, d, source=r)),
 }
+if sys.platform == "win32":  # which has no cp
+    del STRATEGIES["git-cp"]
 
 
 def free_bytes(path: Path) -> int:
-    subprocess.run(["sync"])
+    if hasattr(os, "sync"):
+        os.sync()
     time.sleep(0.3)
-    st = os.statvfs(path)
-    return st.f_bavail * st.f_frsize
+    return shutil.disk_usage(path).free
 
 
 def machine_description() -> str:

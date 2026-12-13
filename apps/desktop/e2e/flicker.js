@@ -500,8 +500,8 @@ function installRecorder() {
     await sleep(300);
   };
 
-  // The chat mode: the pill under its input box (Chat Mode or Specification Mode), which switches to the other.
-  const mode = async () => page.locator(".thread-composer .mode-pill:visible");
+  // The chat mode: the switch under its input box, its option for `name` ("Legacy", Chat; or "Spec").
+  const mode = async (name) => page.locator(".thread-composer .mode-switch:visible .segmented-item", { hasText: name === "Spec" ? "Spec" : "Chat" });
   /** The chat shown in `name` mode ("Legacy" or "Spec") before what's recorded: switched to it, unrecorded, if it isn't. */
   const inMode = async (name) => {
     const spec = name === "Spec";

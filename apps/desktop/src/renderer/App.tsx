@@ -322,7 +322,7 @@ function shownTabOf({ reviewsShown }: ShellModel, shownAgent: AgentChat | undefi
 }
 
 /**
- * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched by the pill under its input box: ModePill).
+ * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
  * Over a task, its agents' tabs, + for another.
  */
 function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {

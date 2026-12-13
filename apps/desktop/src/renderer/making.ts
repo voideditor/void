@@ -107,9 +107,10 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
 
 /**
  * A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
- * Agent N among the task's agents (its branches' too). Shown in the task's worktree till its own branch is made.
+ * Agent N among the task's agents (its branches' too), its origin's, in Spec mode if new agents start in it (`spec`). Shown in the task's
+ * worktree till its own branch is made.
  */
-export function agentBeingMade(state: AppState, manager: Thread, id: string, origin: Origin | undefined): Thread {
+export function agentBeingMade(state: AppState, manager: Thread, id: string, { origin, spec }: { origin: Origin | undefined; spec: boolean }): Thread {
   const { projectId, worktreePath, worktreeLabel, model } = manager;
   const branches = new Set(state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
   const ofTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
@@ -126,7 +127,7 @@ export function agentBeingMade(state: AppState, manager: Thread, id: string, ori
     createdAt: now,
     updatedAt: now,
     ...(model !== undefined && { model }),
-    mode: "legacy",
+    mode: spec ? "spec" : "legacy",
     role: "agent",
     ...origin,
     ...(teamId && { teamId }),

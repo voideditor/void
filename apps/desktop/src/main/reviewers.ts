@@ -87,8 +87,11 @@ export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | nul
   return { cwd: found.task, instructions: await specText(reviewer), spec, record: (review) => verdict(reviewer, review) };
 }
 
-/** A reviewer agent in a swarm (the Swarm Manager's start_reviewer): a chat in its worktree, beside its manager, its instructions its spec. */
-export async function makeReviewer(manager: Thread, instructions: string): Promise<Thread> {
+/**
+ * A reviewer agent in a swarm (the Swarm Manager's start_reviewer): a chat in its worktree, beside its manager, its instructions
+ * its spec; in Spec mode if new reviewers start in it (`spec`, Settings › Configurations).
+ */
+export async function makeReviewer(manager: Thread, instructions: string, spec: boolean): Promise<Thread> {
   const words = instructions.trim();
   const now = Date.now();
   const { projectId, worktreePath, worktreeLabel, model } = manager;
@@ -100,7 +103,7 @@ export async function makeReviewer(manager: Thread, instructions: string): Promi
     title: "Reviewer",
     createdAt: now,
     updatedAt: now,
-    mode: "legacy",
+    mode: spec ? "spec" : "legacy",
     role: "reviewer",
     ...(model !== undefined && { model }),
     ...(await origin(manager)),

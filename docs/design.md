@@ -204,10 +204,11 @@ in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the who
 
 ### Segmented — `Segmented`, `.segmented`
 
-One of a few, each an icon, picked where it is (none uses it for now: it was where a PR reviewer or a recurring task runs,
-Run locally, `Laptop`, or in the cloud, `Cloud`, which is out of the app for now): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
-one picked on `--selected`, in `--text`. One that can't be picked yet is disabled (40%), its tooltip
-saying so ("Coming soon"); each one's tooltip is its name.
+One of a few, picked where it is, one always picked (the one picked, clicked, stays so): Radix's ToggleGroup, as tall as
+a pill, each 24 tall, `--radius-xs`, in `--muted`, `--hover` pointed at; the one picked on `--selected`, in `--text`. Each an
+icon, 24 square, its tooltip its name; or `named` (a chat's mode: Chat, `MessageSquare`, and Spec, `ListChecks`), each its
+icon and its name, 6 apart, 8 in at each side as a pill's are, no tooltip (its name says it). One that can't be picked yet
+is disabled (40%), its tooltip saying so ("Coming soon").
 
 ### Split button — `SplitButton`, `.split-button`
 
@@ -695,9 +696,10 @@ last change, as it's left, and as it closes; no Save button.
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
-  priority and who made it (Project › title). Under its input box, at its left, its mode, a pill (`ModePill`): Chat Mode
-  (`MessageSquare`), a conversation, or Specification Mode (`ListChecks`), the chat as a spec, its items; clicked, the other,
-  shown at once, then saved (a side chat has none: it's a conversation).
+  priority and who made it (Project › title). Under its input box, at its left, its mode, a switch of its two (`ModeSwitch`,
+  a named Segmented): Chat (`MessageSquare`), a conversation, and Spec (`ListChecks`), the chat as a spec, its items, the one
+  it's in picked; the other picked, shown at once, then saved (a side chat has none: it's a conversation). In a narrow
+  chat it keeps its room: the model's pill beside it is cut short first, never over it.
   Under it, its tab bar: its tabs: its chat's, one, Swarm Manager
   whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
@@ -792,7 +794,10 @@ last change, as it's left, and as it closes; no Save button.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
-  alone, at the right). Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  alone, at the right). Configurations has, after Ask before running commands or changing files, a switch for each kind of
+  new chat, whether it starts in Spec mode: Swarm Managers start in Spec mode (on at first; where the one mode new chats
+  all started in was saved, as that was), Agents start in Spec mode and Reviewers start in Spec mode (off at first); a
+  chat's own switch (`ModeSwitch`) changes it after. Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the

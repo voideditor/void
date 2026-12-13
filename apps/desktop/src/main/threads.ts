@@ -4,7 +4,7 @@ import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { hasSpec, isSideChat, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/branches";
-import { defaultChatMode, isModel, nameTask, replyTo, specSent } from "./ai";
+import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
 import { setRanks } from "./cloud";
 import { store } from "./data";
@@ -120,7 +120,8 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
   if (task) return say(task.id, r.text);
-  const spec = (await defaultChatMode()) === "spec";
+  // A task of its own: its Swarm Manager's mode.
+  const spec = await startsInSpec("manager");
   const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
   if (!spec) replyTo(threadId);
   stateChanged();
@@ -170,7 +171,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin(manager)), messages: [] };
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
   });
 }

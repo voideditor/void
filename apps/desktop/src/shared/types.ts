@@ -647,9 +647,14 @@ export interface AiSettings {
   efforts: Partial<Record<string, Effort>>;
   /** The models whose fast mode is on, by their IDs. */
   fast: Partial<Record<string, boolean>>;
-  /** How chats work. */
+  /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
+  /** Whether a new chat starts in Spec mode, by who it is (Settings › Configurations): at first, Swarm Managers do. */
+  startInSpec: Record<ChatRole, boolean>;
 }
+
+/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), one of its agents, one of its reviewers. */
+export type ChatRole = "manager" | "agent" | "reviewer";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
 export interface PluginInput {

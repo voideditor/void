@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { isSideChat, type Thread, type Worktree } from "../../shared/types";
-import { replyFailed, replyingThreads, replyTo } from "../ai";
+import { replyFailed, replyingThreads, replyTo, startsInSpec } from "../ai";
 import { track } from "../analytics";
 import { exec } from "../children";
 import { createWorktree, listWorktrees } from "../git";
@@ -79,7 +79,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const worktree = await branchOf(store, repo, task, title);
         const now = Date.now();
         const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
+        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
         await store.saveThread(thread);
         track("branch_started");
         emit("state:changed");
@@ -141,7 +141,7 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
       execute: async ({ instructions }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
         if (!manager) throw new Error("This task has no Swarm Manager.");
-        const made = await makeReviewer(manager, instructions);
+        const made = await makeReviewer(manager, instructions, await startsInSpec("reviewer"));
         emit("state:changed");
         return { link: chatLink("Reviewer", made.id) };
       },

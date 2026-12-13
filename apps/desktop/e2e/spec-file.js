@@ -1,4 +1,4 @@
-// Chat mode, the default (docs/design.md, A chat's messages): a task started in it is plain messages, no spec file and no note
+// Chat mode (docs/design.md, A chat's messages; Swarm Managers set to start in it here): a task started in it is plain messages, no spec file and no note
 // (a reviewer's neither). What it was asked is its first message, a message as any other; a task name typed with it shows
 // atop it, bold, and the agent gets it first. In Spec mode, no note either. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/spec-file.js
@@ -44,6 +44,8 @@ git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// New tasks start in Chat mode here (they start in Spec at first).
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ startInSpec: { manager: false } }));
 fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
 
 const threads = () =>
@@ -64,14 +66,13 @@ const threads = () =>
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
-  // New tasks start in Chat mode.
-  // ---- a task started in Chat mode, the default: no spec file; what it was asked is its first message, a message
+  // ---- a task started in Chat mode (as set here): no spec file; what it was asked is its first message, a message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
   await page.fill(".kanban .composer-title", "Daily notes");
   await page.press(".kanban .composer textarea", "Enter");
   const chat = await until(() => threads().find((t) => t.messages?.[0]?.text?.includes("Write the notes")));
-  check(chat?.mode === "legacy" && chat?.messages[0]?.title === "Daily notes" && !fs.existsSync(path.join(DATA, "specs", chat?.id ?? "-", "spec.md")), "a task started in chat mode, the default, has no spec file; the name typed with it is its first message's", chat?.messages?.[0]);
+  check(chat?.mode === "legacy" && chat?.messages[0]?.title === "Daily notes" && !fs.existsSync(path.join(DATA, "specs", chat?.id ?? "-", "spec.md")), "a task started in chat mode has no spec file; the name typed with it is its first message's", chat?.messages?.[0]);
   const first = page.locator(".messages:not([hidden]) .message").first();
   await first.waitFor({ timeout: 10000 });
   await until(() => threads().find((t) => t.id === chat.id)?.messages.some((m) => m.role === "assistant"), 15000);
@@ -98,7 +99,7 @@ const threads = () =>
   check(bubbles.at(-1) === "Add a title too" && !fs.existsSync(path.join(DATA, "specs", chat.id, "spec.md")), "a later message shows as a bubble, as typed; no spec file", bubbles);
 
   // ---- Spec mode: no spec note
-  await page.locator(".thread-composer .mode-pill:visible", { hasText: "Chat Mode" }).click();
+  await page.locator(".thread-composer .mode-switch:visible .segmented-item", { hasText: "Spec" }).click();
   await until(async () => (await page.locator('.main-header .main-tab[data-view="spec"]').count()) === 1);
   check((await page.locator(".messages:not([hidden]) :is(.spec-note, .system-prompt-card, .instructions)").count()) === 0, "in Spec mode, the chat shows its spec's items: no spec note, no system prompt");
 

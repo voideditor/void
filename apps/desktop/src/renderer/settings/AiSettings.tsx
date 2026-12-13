@@ -3,7 +3,7 @@ import { Command } from "cmdk";
 import { ChevronLeft } from "lucide-react";
 import { RadioGroup, Switch } from "radix-ui";
 import { useEffect, useState } from "react";
-import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
+import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { Picker } from "../Picker";
@@ -202,7 +202,7 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** In Settings › Configurations: the default model, and whether to ask before commands and edits. */
+/** In Settings › Configurations: the default model, whether to ask before commands and edits, and whether new chats start in Spec mode. */
 export function ChatSettings() {
   const { settings, change } = useAiSettingsChange();
   if (!settings) return null;
@@ -227,6 +227,21 @@ export function ChatSettings() {
           <Switch.Thumb className="switch-thumb" />
         </Switch.Root>
       </label>
+      {STARTS.map(({ role, label }) => (
+        <label key={role} className="setting setting-switch">
+          <span>{label}</span>
+          <Switch.Root className="switch" checked={settings.startInSpec[role]} onCheckedChange={(on) => void change(() => api.setStartInSpec(role, on)).catch(() => {})}>
+            <Switch.Thumb className="switch-thumb" />
+          </Switch.Root>
+        </label>
+      ))}
     </>
   );
 }
+
+/** Whether each new chat starts in Spec mode, by who it is: at first, Swarm Managers do; agents and reviewers don't. */
+const STARTS: { role: ChatRole; label: string }[] = [
+  { role: "manager", label: "Swarm Managers start in Spec mode" },
+  { role: "agent", label: "Agents start in Spec mode" },
+  { role: "reviewer", label: "Reviewers start in Spec mode" },
+];

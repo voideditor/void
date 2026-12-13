@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
-import { isSideChat, type AgentThread, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
+import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useConfirm } from "./ConfirmDialog";
@@ -10,7 +10,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
-import { chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
 import { closeSide, isLoneNewTab, noPanes, openChat, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
@@ -469,7 +469,8 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const of = s.task?.worktreePath ?? s.taskRoot?.id;
   const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
   if (!of || !manager) return;
-  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), queryClient.getQueryData(chatOriginQuery.queryKey));
+  const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
+  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
   const done = startMaking(agent);
   openThread(agent.id);
   api.createAgent(of, agent.id).then(

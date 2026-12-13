@@ -736,12 +736,12 @@
   color: var(--a-faint);
 }
 
-/* A task's row: its status and title (its uncommitted lines at its end), its next step, its priority, who sees it, who made
-   it, when it last changed, then its ⋯' room. Its status's icon is under its heading's name. */
+/* A task's row: its status and title, its next step (72: Send, its uncommitted lines, or what it's ready for), its priority,
+   who sees it, who made it, when it last changed, then its ⋯' room. Its status's icon is under its heading's name. */
 .aw-task {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 24px 24px 14px 20px 32px 24px;
+  grid-template-columns: minmax(0, 1fr) 72px 24px 14px 20px 32px 24px;
   gap: 10px;
   align-items: center;
   height: 36px;
@@ -809,18 +809,17 @@
   text-overflow: ellipsis;
 }
 
-/* Its uncommitted lines, at its title's end: small, their digits tabular. */
-.aw-task-title > .aw-counts {
-  gap: 3px;
-  margin-left: auto;
-  font-size: 11px;
-}
-
-/* Its next step, in its column: Send (above), or once it's done, only to say so, what it's ready for: Ready to PR, a pull
-   request's arrow, green; Ready to Merge, its agents' branches into it, purple (Lucide's merge, turned to head right). */
+/* Its next step, in its column, at its right end: Send (above); its uncommitted lines (small, their digits tabular); or once
+   it's done, only to say so, what it's ready for: Ready to PR, a pull request's arrow, green; Ready to Merge, its agents'
+   branches into it, purple (Lucide's merge, turned to head right). */
 .aw-task-step {
   display: grid;
-  place-items: center;
+  place-items: center end;
+}
+
+.aw-task-step > .aw-counts {
+  gap: 3px;
+  font-size: 11px;
 }
 
 .aw-ready {
@@ -962,7 +961,7 @@
   animation: aw-pop 380ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 }
 
-.aw.live .aw-task-title > .aw-counts {
+.aw.live .aw-task-step > .aw-counts {
   animation: aw-fade 400ms ease-out backwards;
 }
 
@@ -1096,9 +1095,10 @@
     --title-in: 36px;
   }
 
-  /* A task's row: its status and title, its next step, who made it and when; its priority, who sees it and its ⋯ gone. */
+  /* A task's row: its status and title, its next step (as wide as what's in it), who made it and when; its priority, who
+     sees it and its ⋯ gone. */
   .aw-task {
-    grid-template-columns: minmax(0, 1fr) 24px 20px 32px;
+    grid-template-columns: minmax(0, 1fr) auto 20px 32px;
   }
 
   .aw-task > :is(.aw-task-priority, .aw-dim, .aw-row-button) {

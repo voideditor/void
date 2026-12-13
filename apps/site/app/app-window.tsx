@@ -155,24 +155,24 @@ export function Counts({ counts: [added, removed] }: { counts: [number, number] 
 /** What a done task (its work committed) is ready for: a pull request, or a merge (its agents' branches into it). */
 export type Ready = "pr" | "merge";
 
-/** Its sign, only to say so (its tooltip, the words): Ready to PR, a pull request's arrow, green; Ready to Merge, purple. */
+/** Its sign, only to say so: Ready to PR, a pull request's arrow, green; Ready to Merge, purple. */
 function ReadySign({ ready }: { ready: Ready }) {
   return ready === "pr" ? (
-    <span className="aw-ready pr" title="Ready to PR">
+    <span className="aw-ready pr">
       <LuGitPullRequestArrow />
     </span>
   ) : (
-    <span className="aw-ready merge" title="Ready to Merge">
+    <span className="aw-ready merge">
       <LuMerge />
     </span>
   );
 }
 
 /**
- * A task on its board, as the app has it: its status's icon (`pop`: changed as it plays), its title, and at its title's end
- * its uncommitted lines (`counts`, +N −M); then its next step's column: a backlog task's Send, shown while it's pointed at
- * (`.hover`, with its ⋯), or once it's done, what it's ready for; its priority's column (none set); who sees it (the team),
- * who made it, when it last changed.
+ * A task on its board, as the app has it: its status's icon (`pop`: changed as it plays), its title; then its next step's
+ * column, what's in it at its right end: a backlog task's Send, shown while it's pointed at (`.hover`, with its ⋯); a started
+ * one's uncommitted lines (`counts`, +N −M), or with none, what it's ready for once it's done; its priority's column (none
+ * set); who sees it (the team), who made it, when it last changed.
  */
 export function TaskRow({ title, person, time, status, pop, counts, ready, className, ...rest }: { title: string; person: string; time: string; status: Status; pop?: boolean; counts?: [number, number]; ready?: Ready; className?: string; style?: CSSProperties; "data-key"?: string }) {
   return (
@@ -180,7 +180,6 @@ export function TaskRow({ title, person, time, status, pop, counts, ready, class
       <span className="aw-task-title">
         <StatusIcon key={status} status={status} className={pop ? "pop" : undefined} />
         <span className="aw-task-label">{title}</span>
-        {counts && <Counts counts={counts} />}
       </span>
       <span className="aw-task-step">
         {status === "backlog" ? (
@@ -188,7 +187,7 @@ export function TaskRow({ title, person, time, status, pop, counts, ready, class
             <LuCircleArrowUp />
           </span>
         ) : (
-          ready && <ReadySign ready={ready} />
+          (counts && <Counts counts={counts} />) || (ready && <ReadySign ready={ready} />)
         )}
       </span>
       <span className="aw-task-priority" />

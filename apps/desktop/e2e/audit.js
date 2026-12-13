@@ -130,22 +130,27 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. The board: a row's priority only once it has one (none, nothing there); its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
     looks,
   );
-  // The board's statuses, in Linear's icons and colors: Working, Needs you (it waits on you), Ready, Backlog, Done.
+  // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, Backlog, Done.
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
       const icon = h.querySelector("svg.status-icon");
       return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
     }),
   );
-  const LINEAR = { Working: "working", "Needs you": "needs_you", Ready: "ready", Backlog: "backlog", Done: "done" };
-  // Needs you's, --busy: orange, light or dark.
-  const COLOR = { needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"], working: "rgb(242, 201, 76)", ready: "rgb(76, 183, 130)", done: "rgb(94, 106, 210)" };
-  const names = Object.keys(LINEAR);
+  const GROUPS = { Working: "working", "Needs you": "needs_you", Ready: "ready", Backlog: "backlog", Done: "done" };
+  // Light or dark: Needs you's --busy (orange), Working's --muted, Ready's --added (green), Done's --pr-merged (purple).
+  const COLOR = {
+    needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
+    working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    done: ["rgb(130, 80, 223)", "rgb(163, 113, 247)"],
+  };
+  const names = Object.keys(GROUPS);
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color]) => LINEAR[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
+      statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)),
-    "45. The board's groups, in Linear's icons and colors (Needs you's orange), in its order: Working, Needs you, Ready, Backlog, Done",
+    "45. The board's groups, each its icon in its color (Needs you's orange), in its order: Working, Needs you, Ready, Backlog, Done",
     statuses,
   );
   // A row with none: its priority's menu from its right-click menu's Priority.

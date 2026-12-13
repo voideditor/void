@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Play, User, Users } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleDashed, GitMerge, Play, Repeat, Timer, User, Users, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus, type TaskStatus } from "../shared/kanban";
@@ -24,8 +24,7 @@ import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
- * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team), in Linear's
- * icons: Working, an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, its pull request open or
+ * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): Working, an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, its pull request open or
  * not; Backlog, not started; Done, merged. Its groups, in this order, with Recurring (the recurring tasks, a section of their
  * own) before Done.
  */
@@ -34,35 +33,15 @@ type Status = (typeof GROUPS)[number][0];
 const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "ready", unassigned: "backlog", done: "done" };
 
 /**
- * Each status's icon as Linear draws it, 14 square: a ring (dashed, Backlog's), half or three quarters filled as it goes (Needs
- * you's as Working's, half: its color says it waits on you); Done's, a disc with a check cut out. Recurring's, the task box's
- * Recurring icon (lucide's Repeat, drawn at 14).
+ * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready a
+ * check, Backlog a dashed ring, Recurring the task box's Repeat, Done a merge.
  */
-const RING = <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="2" />;
-const HALF = <>{RING}<path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>;
-const DRAWN: Record<Status, ReactNode> = {
-  needs_you: HALF,
-  working: HALF,
-  ready: <>{RING}<path d="M7 7V3.5a3.5 3.5 0 1 1-3.5 3.5z" fill="currentColor" /></>,
-  backlog: <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="1.571 1.571" strokeDashoffset="0.785" />,
-  recurring: (
-    <g transform="scale(0.5833)" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m17 2 4 4-4 4" />
-      <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
-      <path d="m7 22-4-4 4-4" />
-      <path d="M21 13v1a4 4 0 0 1-4 4H3" />
-    </g>
-  ),
-  done: <path d="M7 0a7 7 0 1 0 0 14A7 7 0 0 0 7 0Zm4.1 5.1a.85.85 0 0 0-1.2-1.2L5.5 8.3 4.1 6.9a.85.85 0 0 0-1.2 1.2l2 2a.85.85 0 0 0 1.2 0Z" fill="currentColor" fillRule="evenodd" />,
-};
+const ICON: Record<Status, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, backlog: CircleDashed, recurring: Repeat, done: GitMerge };
 
 /** A status's icon, in its color (styles.css). */
 function StatusIcon({ status }: { status: Status }) {
-  return (
-    <svg className="status-icon" data-status={status} width="14" height="14" viewBox="0 0 14 14" aria-hidden>
-      {DRAWN[status]}
-    </svg>
-  );
+  const Icon = ICON[status];
+  return <Icon size={14} className="status-icon" data-status={status} aria-hidden />;
 }
 
 /**

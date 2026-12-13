@@ -36,10 +36,6 @@
   --pr-closed: #cf222e;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
-  /* A board's statuses, in Linear's colors (the same dark or light): Working, Ready, Done. */
-  --working: #f2c94c;
-  --ready: #4cb782;
-  --done: #5e6ad2;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */

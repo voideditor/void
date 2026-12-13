@@ -13,7 +13,7 @@ This blog is about a new [spec-based](https://void-dispatch.com) paradigm we've 
 
 The old paradigm is to work with a chat, or many chats, to build your app.
 
-This was the interface I used at the end of 2025. I would spin up 10+ agents at a time, each on its own worktree with an independent goal. Then I'd merge them all together. This kind of parallelization gave me a speed advantage, but at a large cost: context sharding. If two agents overlapped even slightly or I changed my mind about a design, I had to tell all the relevant agents about the new direction I was taking, which had a lot of overhead.
+This was a common interface used at the end of 2025 - spin up 10+ agents at a time, each on its own worktree with an independent goal. Then merge them all together. There is a large speed advantage working with agents this way, but it comes with a cost: context sharding. If two agents overlap even slightly or a design changes, syncing the agents has a lot of overhead compared with just having one central dispatch agent.
 
 <LabeledImage
   src="/full-duplex/parallel-agents.png"
@@ -25,20 +25,18 @@ This was the interface I used at the end of 2025. I would spin up 10+ agents at 
 
 
 
-It makes sense to re-abstract this paradigm so that context sharding isn't a problem. It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, and although PRs and CI (and chats!) are clunky, we must create abstractions on top of them. This is one of the key guiding principles for the spec idea, and why I built it instead of one of the other more creative ideas I've had.
+It makes sense to re-abstract this paradigm so that context sharding isn't a problem. It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, and although PRs, CI, and even chats are all clunky, we must create abstractions on top of them rather than attempt to replace them. 
 
 
 
 ## New Spec-Based Paradigm 
 
 
-One new paradigm people are starting to work on today is a single "dispatch" agent. You send messages to a toplevel agent who coordinates other agents.
+One new paradigm people are starting to work on today is a single "dispatch" agent. You send messages to a top-level agent who coordinates other agents.
 
-I tried this, but found myself wanting to work in more of a spec-driven development cycle. 
+We started using this approach to build software, but found ourselves wanting to work in more of a spec-driven development cycle. The ideal workflow would be: specify a task to the agent, review the changes on the fly as they are made, and interrupt with new specifications. This is *almost* a dispatch agent, but with a lot of interruption as the AI works, and a focus on the messages sent to the AI rather than the paragraphs of text it wrote back.
 
-The workflow I wanted was: ask the AI to build something, test it as it comes in, and interrupt with new specifications (new things you want, errors it made, etc). This is *almost* a dispatch agent, but with a lot of interruption as the AI works, and a focus on the messages I sent to the AI rather than the paragraphs of text it wrote back.
-
-We can upgrade a typical dispatch agent's chat to become spec-driven by making it look like this: 
+We can upgrade a typical dispatch agent's chat to become spec-driven by making it look like this:
 
 <Image
   src="/full-duplex/full-duplex.svg"
@@ -48,7 +46,7 @@ We can upgrade a typical dispatch agent's chat to become spec-driven by making i
 />
  
 
-User messages are spec items, and the top-level "dispatch" LLM works on each message and responds with a result. Implementing an app around this paradigm only requires 1 new thing: we want to give each user message an id so that the LLM can respond to each one.
+User messages are spec items, and the top-level "dispatch" LLM works on each message and responds with a result. Implementing an app around this paradigm only requires one new thing: giving each user message an id so that the LLM can respond to each one.
 
 We want this:
 
@@ -60,7 +58,7 @@ We want this:
   alt="User on the left, AI on the right. User sends a user request and AI returns a result (multiple chats at once). Both user request and result are marked new."
 />
 
-There is already a standardization for the reverse direction. Tools! Tools look like this:
+Notice that Tools are already a standardization for the reverse direction. Tools look like this:
 
 
 <Image
@@ -72,38 +70,13 @@ There is already a standardization for the reverse direction. Tools! Tools look 
 
 Before the standardization of Tools existed (which specified `id`s and JSON grammars), developers would implement tools by simply asking the LLM to output in the shape of a given schema, and parsing the result. 
 
-The user-side implementation is done using the same idea. 
-
-This spec idea is implemented on https://void-dispatch.com. I've loved working with it so far (though it's brand new), and I really like being able to see all my messages as the primary focus rather than the AI's responses.
+The user-side implementation of Spec mode in Void is done using the same idea.
 
 
-
-<Image
-  src="/full-duplex/spec-interface.png"
-  width="758"
-  height="1682"
-  className="mx-auto h-auto w-full max-w-[380px] rounded-lg"
-  alt="Void 2.0's Spec interface showing completed and active spec items, with an agent update and reply field."
-/>
-
-  
+Tests are a long-term specification of your project too. If progress is made from creating abstractions over the specifications of one's project, then it makes sense to create interfaces for managing them too. Void implements bots, a generalization of tests that run on pull requests. They are an intelligent version of CI, and integrate naturally into existing PR and CI pipelines.
 
 
-
-
-
-
-
-### Tests are Specs Too
-Tests are a long-term specification of your project too, so it makes sense to create a similar spec interface for them. I created an interface for the LLM to generate and cache a summary of all of the tests in the codebase (example below), and show which ones passed.
-
-<Image
-  src="/full-duplex/test-results.png"
-  width="760"
-  height="650"
-  className="mx-auto h-auto max-w-[380px] w-full rounded-lg"
-  alt="Three passing test suites: shared rules, server gameplay, and end-to-end browser tests."
-/>
+Swarm intelligence is new, and companies will soon be bottlenecked on their ability to manage end-to-end software factories that can take advantage of them reliably. We're very excited about this. 2026 was a relatively boring year in terms of AI interface evolution, but 2027 will not be.
 
 
 

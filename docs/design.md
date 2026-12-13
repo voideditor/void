@@ -20,8 +20,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
   `scroll-padding-block`), never under it. Checks measure it.
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
-  its row, its tab, its page. A chat (a task sent, an agent added, a task put in the backlog) is whole from its first frame, as it'll
-  be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
+  its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
+  its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. Never a spinner in the sidebar, a busy input box, or a screen that waits.

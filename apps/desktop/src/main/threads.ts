@@ -303,10 +303,15 @@ export const threadHandlers = {
     if (!isModel(model)) throw new Error("Unknown model.");
     return change(threadId, (thread) => void (thread.model = model));
   },
-  // A chat archived, or back: a task's own, its agents too (those of a task with no worktree, linked to it); and their side chats.
+  // A chat archived, or back: a task's own, its agents too (those of a task with no worktree, linked to it); and their side
+  // chats, back only those archived with it (not one closed before).
   archiveThread: async (threadId, archived) => {
+    const since = (await store.thread(threadId))?.archivedAt ?? 0;
     for (const id of await withItsOwn(threadId)) {
-      await store.update(id, (thread) => (archived ? void (thread.archivedAt = Date.now()) : delete thread.archivedAt));
+      await store.update(id, (thread) => {
+        if (archived) thread.archivedAt ??= Date.now();
+        else if (!thread.sideOf || (thread.archivedAt ?? 0) >= since) delete thread.archivedAt;
+      });
       if (archived) stopChat(id);
     }
     return loadState();

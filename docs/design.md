@@ -601,16 +601,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   board shows each as one of these. No column names, no tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide
   (`--text-md`): one line at first. What's typed is each board's own (its project and worktree), kept till it's sent, after a
-  restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
+  restart too; another board shows its own as it is, at once, never easing open. It's opened out, its choices shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
-  and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
-  way: the title grows in atop, the description to a few lines and the box's whole width, as wide as the title, its
-  scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); only opening or folding it yourself eases it (its arrows, a second line typed, ⌫ in it emptied, sent: folding, its title and choices shrink away as they grew in); nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
-  it'll be at once): a title atop (`--text-lg` 600; its placeholder "Task name,
-  generated if blank": left blank, the task's named by the default model (two to six words, a coding agent's in a turn with
-  no tools), its first line till then, the model's typing itself in where it shows (its row, its page's title: left to
-  right, 25ms a letter, 0.8s at most; none where motion's turned down); one typed is kept, as is one renamed since), the description a few lines at least, and along
-  its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name) and who's making it (You, your Avatar; only
+  and fully empty, no name either, ⌫ in its description folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
+  way: the description to a few lines and the box's whole width, its scrollbar at the box's right; the choices in along
+  its bottom, and its title atop if it's shown; Send stays at its bottom right); only opening or folding it yourself eases it (its arrows, a second line typed, ⌫ in it emptied, sent: folding, its title and choices shrink away as they grew in); nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
+  it'll be at once): the description a few lines at least, and along
+  its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name), its title's T right of it (`Type`, an
+  icon button, its tooltip "Title"; clicked, the title grows in atop, as wide as the description, `--text-lg` 600, its placeholder "Task
+  name", the cursor in it, the T pressed; clicked again, or ⌫ in the title emptied, it shrinks away, what's in it with it, the
+  cursor back in the description; folded with nothing in it, it's gone too; none typed, the task's named by the default
+  model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
+  where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
+  one typed is kept, as is one renamed since) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Run mode, `Play`, at first; Backlog,
   `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit on its pull requests, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,

@@ -1,5 +1,5 @@
-import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, Type, User, X } from "lucide-react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
@@ -9,6 +9,7 @@ import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
+import { useEasing, useTitleField } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
@@ -24,8 +25,6 @@ import { Keys } from "./ui/Keys";
 import { Segmented } from "./ui/Segmented";
 
 const NEW_WORKTREE = "__new_worktree__";
-/** How long the box takes to open out (styles.css: its title and choices growing in as long). */
-const EASE: KeyframeAnimationOptions = { duration: 200, easing: "ease" };
 
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
@@ -53,8 +52,9 @@ const PRIORITY_OPTIONS = [
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
 export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" } | { kind: "reviewer"; where: Where } | { kind: "recurring"; every: Every; where: Where });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind; where: Where };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run", where: "local" };
+/** `titled`: its title shown (by its T); not shown, it has none. */
+type Fields = { title: string; titled: boolean; priority: Priority | undefined; kind: Kind; where: Where };
+const NO_FIELDS: Fields = { title: "", titled: false, priority: undefined, kind: "run", where: "local" };
 
 /** The boards' box asked for from elsewhere (a board's Bots' +): opened out, making `kind`, its description focused. */
 const asked = new Set<(kind: Kind) => void>();
@@ -64,51 +64,12 @@ export const openBoxAs = (kind: Kind) => {
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-const heights = (from: number, to: number): Keyframe[] => [{ height: `${from}px`, minHeight: `${from}px` }, { height: `${to}px`, minHeight: `${to}px` }];
-
-/** Its height folded, measured as it'll be (not opened out); it stays there (fill) till its title and choices are gone. */
-function easeShut(textarea: HTMLTextAreaElement, grown: Iterable<HTMLElement>, from: number, onShut: () => void) {
-  const composer = textarea.closest(".composer-box");
-  composer?.classList.remove("opened");
-  const to = textarea.getBoundingClientRect().height;
-  composer?.classList.add("opened");
-  const shut: KeyframeAnimationOptions = { ...EASE, fill: "forwards" };
-  textarea.animate(heights(from, to), shut).finished.then(onShut, () => {});
-  for (const el of grown) el.animate([{ height: `${el.offsetHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }], shut);
-}
-
-/**
- * Opened by the user (its arrows, or a second line typed: `byUser`): its title and choices grow in from nothing and its
- * description eases from the height it had; folded by the user, the same backwards. Anything else (another board's draft
- * shown, coming back to one) is as it'll be at once. On .new-chat-box (`area`): react-dropzone's ref on .new-chat would win
- * over this one.
- */
-function useEasing(open: boolean, closing: boolean, onShut: () => void) {
-  const area = useRef<HTMLDivElement>(null);
-  const was = useRef({ open, closing, height: 0 });
-  const opening = useRef(false);
-  useLayoutEffect(() => {
-    const textarea = area.current?.querySelector("textarea");
-    if (!area.current || !textarea) return;
-    const height = textarea.getBoundingClientRect().height;
-    const grown = area.current.querySelectorAll<HTMLElement>(".composer-head, .composer-props");
-    if (open && !was.current.open && opening.current) {
-      textarea.animate(heights(was.current.height, height), EASE);
-      for (const el of grown) el.animate([{ height: "0px", opacity: 0 }, { height: `${el.offsetHeight}px`, opacity: 1 }], EASE);
-    } else if (closing && !was.current.closing) easeShut(textarea, grown, height, onShut);
-    else if (!closing && was.current.closing) for (const animation of textarea.getAnimations()) animation.cancel();
-    was.current = { open, closing, height };
-    opening.current = false;
-  });
-  return { area, byUser: () => void (opening.current = true) };
-}
-
 /**
  * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
  * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (its arrows, ⇧↩, a
  * second line typed), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it emptied; sent);
- * folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another place, all as
- * it'll be at once (`onMoved`).
+ * folded by the user, its title and choices still there, shrinking away, till it's eased shut (a title shown with nothing in
+ * it going with it). Its title only once its T shows it. At another place, all as it'll be at once (`onMoved`).
  */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
@@ -125,12 +86,15 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setClosing(false);
     onMoved();
   }
-  // Opened out, everything shown (its title, description and every choice): by its arrows, or while what's typed is more
-  // than a line, held open then (its arrows off); shown so too while it's eased shut.
+  // Opened out, its description and every choice shown (its title too, once its T shows it): by its arrows, or while what's
+  // typed is more than a line, held open then (its arrows off); shown so too while it's eased shut.
   const held = text.includes("\n");
   const open = openedOut || held;
+  // Folded, a title shown with nothing in it is gone (opened again, none till its T).
+  if (!open && !closing && fields.titled && !fields.title) setFields((was) => ({ ...was, titled: false }));
   const { area, byUser } = useEasing(open, closing, () => setClosing(false));
   const focus = () => area.current?.querySelector("textarea")?.focus();
+  const titleField = useTitleField(area, (titled) => setFields((was) => ({ ...was, titled, title: titled ? was.title : "" })), focus);
   useEffect(() => {
     const openAs = (kind: Kind) => {
       setFields((was) => ({ ...was, kind }));
@@ -156,7 +120,8 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     if (key) setDraft(key, typed);
   };
   return {
-    area, text, fields, held, open, shown: open || closing, fold, write,
+    area, text, fields, held, open, shown: open || closing, fold, write, titleField,
+    toggleTitle: () => (fields.titled ? titleField.hide() : titleField.show()),
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
@@ -175,9 +140,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
       write(typed);
     },
     /** With nothing typed, no name either: folded, ⇧↩ opens it out, putting no blank line in (opened out, it's a new line, as
-     * anywhere); opened out, ⌫ folds it. */
+     * anywhere); opened out, ⌫ in its description folds it (in its title, it takes the title away: TitleField). */
     keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (text || fields.title || !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) return;
+      if (text || fields.title || !(e.target instanceof HTMLTextAreaElement)) return;
       if (!open && e.key === "Enter" && e.shiftKey) {
         e.preventDefault();
         openOut();
@@ -192,9 +157,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 
 /**
  * The box at the bottom of every board, the same on each, that makes a task: one line at first (↩ runs it, ⌘↩ adds it to
- * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), a title
- * (generated if left blank), the description, a priority, who's making it and what it makes. While Just me's on (only the
- * board's ⋯ turns it on), it says so, its × turning it off.
+ * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), the
+ * description, a priority and its title's T (a title atop once it's clicked; none typed, the model names the task), who's
+ * making it and what it makes. While Just me's on (only the board's ⋯ turns it on), it says so, its × turning it off.
  */
 export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
@@ -254,8 +219,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           dropping={dragging}
           suggestion={suggestion}
-          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Task name, generated if blank" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <Choices fields={box.fields} onChange={box.change} every={every} onEvery={setEvery} me={state.cloud.me?.name} justMe={justMe.pill} />}
+          head={box.shown && box.fields.titled && <TitleField value={box.fields.title} onChange={(title) => box.change({ title })} onGone={box.titleField.hide} />}
+          props={box.shown && <Choices fields={box.fields} onChange={box.change} onTitle={box.toggleTitle} every={every} onEvery={setEvery} me={state.cloud.me?.name} justMe={justMe.pill} />}
           // Just me, while it's on: right by Send one line; opened out, left of what it makes.
           beside={!box.shown && justMe.pill}
           // Picking one here makes it the default, as in Settings.
@@ -300,7 +265,44 @@ function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onTo
   );
 }
 
-function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; every: Every; onEvery: (every: Every) => void; me: string | undefined; justMe: ReactNode }) {
+/** Its title, once its T shows it: atop the box; none typed, the model names the task. ⌫ in it emptied takes it away, as its T does. */
+function TitleField({ value, onChange, onGone }: { value: string; onChange: (title: string) => void; onGone: () => void }) {
+  return (
+    <input
+      className="composer-title"
+      aria-label="Title"
+      value={value}
+      placeholder="Task name"
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key !== "Backspace" || value) return;
+        e.preventDefault();
+        onGone();
+      }}
+    />
+  );
+}
+
+/** T, right of its Priority: shows its title, pressed while it's shown; clicked again, takes it away. */
+function TitleToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+  return (
+    <Tip label="Title">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="Title"
+        aria-expanded={shown}
+        // The cursor stays where it is till the title takes it (or, the title taken away, the description).
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={onToggle}
+      >
+        <Type size={14} />
+      </button>
+    </Tip>
+  );
+}
+
+function Choices({ fields, onChange, onTitle, every, onEvery, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; onTitle: () => void; every: Every; onEvery: (every: Every) => void; me: string | undefined; justMe: ReactNode }) {
   // Its keys by each: ↩ makes what's picked; ⌘↩ adds it to Backlog, whatever's picked.
   const keysOf = (kind: string) => {
     if (kind === fields.kind) return "↩";
@@ -317,6 +319,7 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
+      <TitleToggle shown={fields.titled} onToggle={onTitle} />
       <span className="pill static" aria-label="Made by you">
         <Avatar name={me ?? "You"} />
         <span className="pill-label">You</span>

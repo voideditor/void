@@ -12,7 +12,7 @@ volume) it's a plain `git worktree add`. No dependencies beyond Python 3.9+ and 
 ```bash
 python3 cow_worktree.py my-feature -v            # new branch off HEAD -> ../<repo>.worktrees/my-feature
 python3 cow_worktree.py existing-branch ~/wt/x   # existing local branch, or one that only exists on origin
-python3 cow_worktree.py my-feature --base origin/main --exclude .venv
+python3 cow_worktree.py my-feature --base origin/main --exclude dist
 ```
 
 To get a `cow-worktree` command instead, install the package with `pipx install .` (or
@@ -89,20 +89,26 @@ comparisons count): `create_worktree` took 1.0 s on btrfs and on XFS, `git workt
    (`FICLONE`), one per top-level entry; on Windows with `FSCTL_DUPLICATE_EXTENTS_TO_FILE`,
    on threads, re-pointing junctions into the source (pnpm's and npm's links, which are
    absolute) at the same place in the clone.
-4. **Index transplant.** Clones get new inode numbers and ctimes, so git's stat cache
+4. **Python virtualenvs** are re-pointed at the new worktree. A venv records its own absolute
+   path: in its scripts' shebangs, its `activate` scripts and `pyvenv.cfg`, and in editable
+   installs (`uv sync`, `pip install -e .`), whose `.pth` files, finders and `direct_url.json`
+   name the project's folder. In each ignored folder with a `pyvenv.cfg` (found while the clone
+   runs), wherever the clone names the source, it's rewritten to name the new worktree: its
+   scripts run its own Python, which imports the new worktree's code.
+5. **Index transplant.** Clones get new inode numbers and ctimes, so git's stat cache
    doesn't match them. Git would then re-hash every tracked file with its slow,
    collision-detecting SHA-1, which took 3 s for 320 MB here and erased the whole
    speedup. Instead, the source's index is copied, and each entry's cached stat data is
    re-pointed at the clone. This only happens for entries git itself would trust in the
    source: the source file's stat data still matches exactly *after* the clone, and the
    entry isn't "racy". Every other entry gets zeroed stat data, so git hashes just those.
-5. `git update-index --refresh` hashes only the entries the transplant couldn't vouch for.
-6. `git reset --hard` and `git clean -ffd` undo the source's uncommitted changes and drop
+6. `git update-index --refresh` hashes only the entries the transplant couldn't vouch for.
+7. `git reset --hard` and `git clean -ffd` undo the source's uncommitted changes and drop
    its untracked files, rewriting only files that actually differ. Ignored files stay.
-7. `git checkout [-b] <branch>` writes only the files that differ between the source's
+8. `git checkout [-b] <branch>` writes only the files that differ between the source's
    HEAD and the branch. On another commit, `git clean -ffd` then drops what the source
    ignored and the branch doesn't, which would otherwise show up as untracked.
-8. Finally, the `post-checkout` hook runs with the same arguments `git worktree add` would
+9. Finally, the `post-checkout` hook runs with the same arguments `git worktree add` would
    pass it.
 
 If a file can't be cloned partway through (one open without sharing, on Windows, say), it
@@ -113,7 +119,7 @@ starts over as a regular checkout and prints a warning: never worse than `git wo
 **Is it possible?** Yes. APFS (`clonefile(2)`), btrfs/XFS/bcachefs/ZFS 2.2+ (`FICLONE`
 reflinks) and ReFS can make files that share data blocks until either copy is written.
 The hard part isn't the cloning. It's convincing git that the clones are clean without
-re-reading them, which is step 4 above.
+re-reading them, which is step 5 above.
 
 **Is this already what git does?** Partly. Linked worktrees share the object database,
 refs and config, so history isn't duplicated. But `git worktree add` inflates and writes
@@ -143,10 +149,10 @@ CoW clones behave like independent real files, so isolation is exact and the sha
   `git worktree add`.
 - **Ignored files are a snapshot of the source.** That's what you want for dependencies
   and caches. But anything that records absolute paths either cross-wires or misses:
-  - **Python virtualenvs.** Script shebangs and editable installs (`uv sync`,
-    `pip install -e .`) point back at the *source* worktree, so tests quietly import the
-    wrong code. The tool warns about this. Exclude the venv and recreate it;
-    `uv sync` is fast because uv clones from its cache.
+  - **Python virtualenvs** are re-pointed at the new worktree (step 4), except Windows'
+    `Scripts\*.exe` launchers, which can't be rewritten. Those would still run the source's
+    Python, so the tool warns about them: recreate that venv. `uv sync` is fast because uv
+    clones from its cache.
   - CMake build dirs, which pin their source directory.
   - Some bundler caches. These just miss the cache.
 
@@ -201,7 +207,7 @@ Not verified yet: whether the Claude desktop app's per-session worktrees go thro
 ## Tests and benchmarks
 
 ```bash
-python3 -m unittest discover -s tests -v       # 30 tests, ~20 s (or `pnpm test` from the repo root)
+python3 -m unittest discover -s tests -v       # 47 tests, ~30 s (or `pnpm test` from the repo root)
 python3 bench/make_repo.py /tmp/cow-bench/repo  # add --tracked 100000 --ignored 150000 for a big one
 python3 bench/bench.py /tmp/cow-bench/repo --runs 3
 ```

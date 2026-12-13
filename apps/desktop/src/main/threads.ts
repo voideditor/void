@@ -345,5 +345,6 @@ export const threadHandlers = {
     if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");
     return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
   },
+  setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
 } satisfies Partial<Handlers>;

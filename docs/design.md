@@ -572,6 +572,14 @@ Content set apart in the page (a tool call, a todo list, a pull request's commen
 `--radius-md`; a head 28 tall with its icon (14) and words in `--muted` (`.block-head`, on `--bubble`, `--text-sm`, a line
 under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
+### Document — `MarkdownDoc`, `.doc`
+
+Markdown read and written in place, as a document (TipTap, its Markdown extension): it shows as a message's markdown does
+(`.markdown`: its headings, lists, code and quotes at their reading sizes), and what's typed becomes what it shows (`# ` a
+heading, `- ` a list, `**bold**`, `` `code` ``, `> ` a quote; a line break kept). Nothing around it, no box and no ring; the
+text cursor over it; room under its last line (48), a click there writing after it. Saved as markdown a moment (400ms)
+after its last change, as it's left, and as it closes; no Save button.
+
 ## Layouts
 
 - **The window**: the sidebar at the left; the chat, with its bar; the panes beside and under it, each with its bar. The
@@ -630,7 +638,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "Shared with team") and who made it (their Avatar), where a task's are; clicked, its page (A bot). No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each commit"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "This runs after PRs are made, e.g. “Make sure our tests are thoroughly updated based on the recent changes.”"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
   and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
@@ -717,8 +725,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
   (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +: Instructions, picked as it
-  opens, what it checks as it was typed (every line), to read and select, not to change, in a column as a chat's (720 at
-  most, in the middle, scrolled as it is), `--text-lg` in `--text`, as a message reads; then Runs (`History` before its
+  opens, what it checks, a Document, read and changed in place, in a column as a chat's (720 at most, in the middle,
+  scrolled as it is): titled Instructions (`# Instructions` over what was typed as it was made; one without a title of its
+  own shown with that one), its words as they were typed, every line; then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, newest first, in that
   column, each run a row as Past Reviews' are (its verdict, its task's title, the commit and when), the title cut short
   as the commit is; clicked, its task's page, on its Past Reviews, showing that run. With none yet, "No runs yet" in its

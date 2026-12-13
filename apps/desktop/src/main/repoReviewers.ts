@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { titled } from "../shared/instructions";
 import type { RepoReviewer } from "../shared/types";
-import { deleteBot } from "./cloud";
+import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile, store } from "./data";
 
 /**
@@ -28,10 +29,21 @@ const DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
 
 export const list = (): Promise<RepoReviewer[]> => file.read();
 
-/** Saved, named (else by its instructions' first line), as one that runs here: the cloud's off for now. */
+/**
+ * Saved, named (else by its instructions' first line), as one that runs here: the cloud's off for now. Its instructions a
+ * document, titled Instructions (A bot).
+ */
 export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions">[]): Promise<void> {
-  const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), runs: { kind: "local" } }));
+  const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), instructions: titled(r.instructions), runs: { kind: "local" } }));
   await file.change((all) => [...all, ...added]);
+}
+
+/** What it checks, changed on its page (A bot): its bot in the cloud's too, one it has. */
+export async function setInstructions(id: string, instructions: string): Promise<void> {
+  const saved = (await list()).find((r) => r.id === id);
+  if (!saved) return;
+  if (saved.runs.kind === "pr") await setBotInstructions(saved.runs.bot, instructions).catch(() => {});
+  await file.change((all) => all.map((r) => (r.id === id ? { ...r, instructions } : r)));
 }
 
 /** A new project's own: Code quality, UI quality and Flash. */

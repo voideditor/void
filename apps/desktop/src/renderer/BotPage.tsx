@@ -1,13 +1,17 @@
 import { History } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useRef, type ReactNode } from "react";
+import { titled } from "../shared/instructions";
 import type { AppState, RepoReviewer, ReviewRun, Thread } from "../shared/types";
+import { api } from "./api";
 import { TabItem } from "./ChatTabs";
 import { readRun, RunLine } from "./PastReviews";
+import { updateState } from "./queries";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { EmptyState } from "./ui/EmptyState";
+import { MarkdownDoc } from "./ui/MarkdownDoc";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
@@ -16,8 +20,8 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
- * from) and its tabs: Instructions, what it checks as it was typed; Runs, the tasks it reviewed, each opening its task's
- * Past Reviews on that run.
+ * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, each
+ * opening its task's Past Reviews on that run.
  */
 export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
@@ -37,7 +41,7 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
       ) : (
         <div className="messages">
           <div className="messages-inner">
-            <p className="bot-instructions">{bot.instructions}</p>
+            <MarkdownDoc key={bot.id} text={titled(bot.instructions)} label="Instructions" onSave={(text) => void updateState(() => api.setRepoReviewerInstructions(bot.id, text))} />
           </div>
         </div>
       )}

@@ -1832,6 +1832,21 @@
   animation: loading-in 0.3s ease-out 0.4s both;
 }
 
+/*
+ * A document read and written in place (docs/design.md, Document; ui/MarkdownDoc): a message's markdown (`.markdown`), written
+ * where it shows, with nothing around it (no box, no ring) and the text cursor over it; a list's items as tight as a
+ * message's; room under its last line, so a click there writes after it.
+ */
+.doc {
+  padding-bottom: 48px;
+  outline: none;
+  cursor: text;
+}
+
+.doc li > p {
+  margin: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .name-in,
   .error-popup,

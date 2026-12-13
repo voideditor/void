@@ -63,6 +63,8 @@ export interface Api {
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
+  /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
+  setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (Past Reviews). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */

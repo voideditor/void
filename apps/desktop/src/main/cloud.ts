@@ -308,6 +308,12 @@ export async function newBot(projectId: string, name: string, instructions: stri
   return ok(saved).id;
 }
 
+/** What a bot checks, changed on its page (A bot). */
+export async function setBotInstructions(botId: string, instructions: string): Promise<void> {
+  ok(await need().client.from("pr_bots").update({ system_prompt: instructions.trim() || "Review the pull request." }).eq("id", botId));
+  botsChanged();
+}
+
 export async function deleteBot(botId: string): Promise<void> {
   ok(await need().client.from("pr_bots").delete().eq("id", botId));
   botsChanged();

@@ -377,7 +377,7 @@
 
 /*
  * A bot's page (docs/design.md, A bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
- * column as a chat's: what it checks, as it was typed (every line), read as a message is and selectable; or its runs.
+ * column as a chat's: what it checks, a Document (ui.css), to read and change in place; or its runs.
  */
 .bot-page {
   display: flex;
@@ -385,13 +385,4 @@
   height: 100%;
   min-width: 0;
   background: var(--bg);
-}
-
-.bot-instructions {
-  margin: 0;
-  font-size: var(--text-lg);
-  line-height: var(--leading-lg);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  user-select: text;
 }

@@ -123,6 +123,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), tabs: box(".main-header"), back: box(".main-header .bar-back"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
+  /** Its Instructions as they show: the document's title, its words under it (each block's, a line break kept), and whether it's written in. */
+  const docOf = () =>
+    page.evaluate(() => {
+      const doc = document.querySelector(".bot-page .doc");
+      if (!doc) return null;
+      const [first, ...rest] = [...doc.children];
+      return { title: first?.matches("h1") ? first.innerText : null, body: rest.map((el) => el.innerText).filter(Boolean).join("\n\n"), editable: doc.contentEditable, size: getComputedStyle(doc).fontSize };
+    });
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name; Back, then its tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -143,26 +151,46 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
       adds: bot.querySelectorAll(".main-header .main-tab-add").length,
-      text: bot.querySelector(".bot-instructions")?.textContent ?? null,
-      lines: bot.querySelector(".bot-instructions") ? getComputedStyle(bot.querySelector(".bot-instructions")).whiteSpace : null,
       settings: document.querySelectorAll(".project-settings-modal").length,
       composer: bot.querySelectorAll(".composer, textarea").length,
     };
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], ["lucide-rotate-ccw-clock"]], picked: "Instructions", adds: 0, text: TESTS, lines: "pre-wrap", settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, Back first, then Instructions (picked) and Runs (History), what it checks as typed, every line; nothing to type in",
+    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], ["lucide-rotate-ccw-clock"]], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Tests, Back first, then Instructions (picked) and Runs (History); no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
   const botBars = await bars();
   const column = await page.evaluate(() => {
-    const text = document.querySelector(".bot-instructions").getBoundingClientRect();
+    const text = document.querySelector(".bot-page .doc").getBoundingClientRect();
     const inner = document.querySelector(".bot-page .messages-inner").getBoundingClientRect();
-    return { width: Math.round(inner.width), left: Math.round(text.left - inner.left), size: getComputedStyle(document.querySelector(".bot-instructions")).fontSize };
+    return { width: Math.round(inner.width), left: Math.round(text.left - inner.left) };
   });
-  check(column.width === 720 && column.left === 0 && column.size === "14px", "its instructions in a chat's column (720, in the middle), as a message reads (14)", column);
+  check(column.width === 720 && column.left === 0, "its instructions in a chat's column (720, in the middle)", column);
+  const shownDoc = await docOf();
+  check(
+    same(shownDoc, { title: "Instructions", body: TESTS, editable: "true", size: "14px" }),
+    "its Instructions a document to write in: titled Instructions (one saved without a title shown with it), what it checks under it as typed, as a message reads (14)",
+    shownDoc,
+  );
+
+  // ---- written in place: what's typed shows as it reads (`- ` a list), saved a moment on, as markdown, its title kept
+  await page.locator(".bot-page .doc p").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("- Lint it too");
+  const saved = await until(() => {
+    const now = reviewers().find((r) => r.id === "b-tests")?.instructions ?? "";
+    return /^[-*] Lint it too$/m.test(now) ? now : null;
+  }, 5000);
+  const list = await page.locator(".bot-page .doc ul > li").allInnerTexts();
+  check(
+    !!saved && saved.startsWith(`# Instructions\n\n${TESTS}`) && same(list, ["Lint it too"]),
+    "written in place: `- ` makes a list as it's typed; saved a moment on, as markdown, under its title (no Save button)",
+    { saved, list },
+  );
 
   // ---- Runs: the tasks it reviewed, newest first (its own runs only), each its verdict, its task, its commit and when
   await tab("Runs").click();
@@ -272,14 +300,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "Check the copy reads well", 10000);
   const made = reviewers().find((r) => r.name === "Check the copy reads well");
   const madePage = await page.evaluate(() => ({
-    text: document.querySelector(".bot-instructions")?.textContent ?? null,
     picked: document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent ?? null,
     back: document.querySelector(".bot-page .main-header .bar-back")?.getAttribute("aria-label") ?? null,
   }));
+  const madeDoc = await docOf();
   check(
-    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && same(madePage, { text: "Check the copy reads well\nNo jargon.", picked: "Instructions", back: "Back to demo" }),
-    "a PR reviewer made in the box: its page once it's made, on Instructions (its first line its name; what was typed, every line)",
-    { madeShown, made, madePage },
+    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "# Instructions\n\nCheck the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", back: "Back to demo" }) && madeDoc?.title === "Instructions" && madeDoc.body === "Check the copy reads well\nNo jargon.",
+    "a PR reviewer made in the box: its page once it's made, on Instructions, titled Instructions (its first line its name; what was typed under its title, every line)",
+    { madeShown, made, madePage, madeDoc },
   );
 
   // ---- removed in its project's settings while its page shows: its board shows

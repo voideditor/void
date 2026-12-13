@@ -112,7 +112,7 @@ const short = (sha) => sha.slice(0, 7);
   };
   const state = () => page.evaluate(() => window.api.getState());
   /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the defaults' do. */
-  const reviewersOf = async (projectId) => (await state()).repoReviewers.filter((r) => r.projectId === projectId).map((r) => [r.name, r.runs.kind, r.instructions.startsWith(START)]);
+  const reviewersOf = async (projectId) => (await state()).repoReviewers.filter((r) => r.projectId === projectId).map((r) => [r.name, r.runs.kind, r.instructions.startsWith(`# Instructions\n\n${START}`)]);
   const defaults = DEFAULTS.map((name) => [name, "local", true]);
   /** A commit's runs, once there are `count` and each is done. */
   const reviewedAll = (sha, count) =>

@@ -188,7 +188,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     <div className="new-chat" {...dropProps}>
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
-          placeholder={making === "reviewer" ? "What it checks on each commit" : "Start a new Chat"}
+          placeholder={making === "reviewer" ? "This runs after PRs are made, e.g. “Make sure our tests are thoroughly updated based on the recent changes.”" : "Start a new Chat"}
           // ⌘→ with nothing in it: the page Back left, again.
           onForward={ahead ? goForward : undefined}
           busy={busy}

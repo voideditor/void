@@ -1,5 +1,5 @@
 // Drives the built desktop app (hidden) against scratch repos and a scratch data dir: the sidebar, a row per project
-// (and the No project row, while there are chats in none) that opens its Kanban, no state dot, and its right-click menu;
+// (No project's, a project as any other, the chats saved in none its) that opens its Kanban, no state dot, its right-click menu;
 // the Kanban's groups (where each task's state shows) and task rows, their line counts, next steps and menus; and each
 // task's chats as tabs.
 // Usage: node e2e/sidebar.js [shots-prefix]
@@ -135,7 +135,7 @@ thread(null, "", "Jot down ideas", 960, { projectId: "p-notes" });
 thread(null, "", "Outline a talk", 970, { projectId: "p-notes" });
 // Replied to, as its agent ended it.
 thread(null, "", "Draft a post", 980, { projectId: "p-notes", reply: { id: randomUUID(), role: "assistant", text: "Here's a draft.", createdAt: 981, finished: true } });
-// Chats in no project, from before every chat was a project's: the No project row, and its Kanban.
+// Chats saved in no project, from before No project was a project: No project's, on its Kanban.
 thread(null, "", "Sketch an idea", 990, { projectId: null });
 thread(null, "", "Call the bank", 995, { projectId: null });
 const threadFile = (title) => path.join(DATA, "threads", `${ids[title]}.json`);
@@ -352,12 +352,12 @@ const savedThreads = () =>
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 
-  // ---- the sidebar lists projects only: a row each, and the No project row while there are chats in none, from just under
+  // ---- the sidebar lists projects only: a row each (No project's too, made at the start), from just under
   // Plugins; nothing under them (their tasks are on their Kanbans), and no New chat. At its top, Plugins; at its bottom, New
   // project and Settings.
   check(
     same(await projectNames(), ["shop", "blog", "notes", "No project"]),
-    "a row per project, in their order, then the No project row (there are chats in none): no task's or chat's rows",
+    "a row per project, in their order (No project, made at the start, last): no task's or chat's rows",
     await projectNames(),
   );
   const look = await page.evaluate(() => {
@@ -485,8 +485,8 @@ const savedThreads = () =>
   await page.locator(".kanban .new-chat").waitFor({ timeout: 5000 });
   check(same(await selected(), ["blog"]) && (await page.locator(".kanban .board-title").textContent()) === "blog", "New task: the shown project's board, its box ready; its row still the selected one", await selected());
 
-  // ---- chats in no project: the No project row, under the projects, opens their Kanban, each chat a task (no PR Reviewers; none
-  // shared, so each only on this Mac, and its box with no choice of it); a chat's page goes Back to it; with none left, the row goes
+  // ---- No project's row opens its Kanban, the chats saved in none its tasks (no PR Reviewers; none shared, so each only on
+  // this Mac, and its box with no choice of it); a chat's page goes Back to it; with none left, its row stays, as any project's
   await openKanban("No project");
   const noProject = await page.evaluate(() => ({
     title: document.querySelector(".kanban .board-title")?.textContent,
@@ -497,7 +497,7 @@ const savedThreads = () =>
   }));
   check(
     same(noProject, { title: "No project", tasks: ["Call the bank: none", "Sketch an idea: none"], menu: 1, filters: 1, selected: ["No project"] }),
-    "the No project row opens its Kanban, No project: each chat in no project a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
+    "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
     noProject,
   );
   // Its box is a project's: opened out, what it makes, a priority, who sees it and you (nothing in no project is shared; a
@@ -525,6 +525,16 @@ const savedThreads = () =>
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
     .then(() => true, () => false);
   check(backToLoose && same(await selected(), ["No project"]), "Back goes to No project's Kanban", await selected());
+  /** Whether `name`'s row's menu's Remove… can be chosen. */
+  const removeOn = async (name) => {
+    await projectRow(name).click({ button: "right" });
+    await page.getByRole("menu").waitFor();
+    const on = (await page.getByRole("menuitem", { name: "Remove…" }).getAttribute("data-disabled")) === null;
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "detached" });
+    return on;
+  };
+  check(!(await removeOn("No project")), "No project's Remove…, while it has tasks: off");
   // Deleted, from their rows' menus.
   const looseRow = projectRow("No project");
   for (const title of ["Sketch an idea", "Call the bank"]) {
@@ -535,7 +545,6 @@ const savedThreads = () =>
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
   }
-  const looseGone = await looseRow.waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   const emptied = await page.evaluate(() => ({
     title: document.querySelector(".kanban .board-title")?.textContent,
     tasks: document.querySelectorAll(".kanban .task-row").length,
@@ -543,10 +552,11 @@ const savedThreads = () =>
     selected: document.querySelectorAll(".sidebar .row.selected").length,
   }));
   check(
-    looseGone && same(await projectNames(), ["shop", "blog", "notes"]) && same(emptied, { title: "No project", tasks: 0, box: 1, selected: 0 }),
-    "with no chats left in no project, its row goes; its page stays No project's Kanban, empty, its box to start one; no row selected",
+    (await looseRow.count()) === 1 && same(await projectNames(), ["shop", "blog", "notes", "No project"]) && same(emptied, { title: "No project", tasks: 0, box: 1, selected: 1 }),
+    "with no tasks left in No project, its row stays, as any project's; its board, empty, its box to start one; its row picked out",
     { names: await projectNames(), ...emptied },
   );
+  check(await removeOn("No project"), "and its Remove… on, as any project's");
 
   // ---- on the board, a task's ⋯ at its row's end
   await openKanban("shop", { done: true });

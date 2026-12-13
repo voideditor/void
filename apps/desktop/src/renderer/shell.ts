@@ -52,8 +52,13 @@ function taskAt(project: Project | undefined, place: Target | null): Task | null
   return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
 }
 
-/** A chat's task's own chat, whose column beside it is the task's: in a repository, its swarm manager (its first with no role). */
+/**
+ * A chat's task's own chat, whose column beside it is the task's: an agent's of a task with no worktree, the one it links to;
+ * in a repository, its swarm manager (its first with no role).
+ */
 export function taskRootOf(state: AppState, chat: Thread): Thread {
+  const linked = chat.taskId ? state.threads.find((t) => t.id === chat.taskId) : undefined;
+  if (linked) return linked;
   const project = state.projects.find((p) => p.id === chat.projectId);
   const task = project?.git ? taskAt(project, chat) : null;
   return (task && chatsIn(state.threads, task.worktreePath).find((t) => !t.role)) || chat;
@@ -93,27 +98,33 @@ export interface AgentChat {
   chat: Thread;
 }
 
-/** A task's agents, oldest first: in its worktree, its chats but its own; on each of its branches, the first. */
-function agentsOf(threads: Thread[], task: Task, root: Thread): AgentChat[] {
+/**
+ * A task's agents, oldest first, every task's (so any can have more): in its worktree, its chats but its own, and on each of
+ * its branches, the first; a task with no worktree's (`task` none), those linked to its own chat.
+ */
+function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
+  const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
+  if (!task) return linked;
   return [
     ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
     ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
+    ...linked,
   ].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
 }
 
-/** A box's board: its project's (with a worktree picked in the box, that's the box's), or No project's; or every project's. */
+/** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */
 function boardOf(view: View, project: Project | undefined): Scope | null {
   if (view.kind === "all") return { kind: "all" };
   if (view.kind !== "new") return null;
-  return project ? { kind: "project", project } : { kind: "none" };
+  return project ? { kind: "project", project } : { kind: "all" };
 }
 
-/** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); none, none. */
+/** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); else the first. */
 function lastProject({ threads, projects }: AppState): Target {
-  let last: { at: number; projectId: string | null } = { at: 0, projectId: null };
+  let last: { at: number; projectId: string | null } = { at: 0, projectId: projects.at(0)?.id ?? null };
   for (const thread of threads) {
     const sent = thread.messages.reduce((at, m) => (m.role === "user" && m.createdAt > at ? m.createdAt : at), 0);
-    if (sent > last.at && (thread.projectId === null || projects.some((p) => p.id === thread.projectId))) last = { at: sent, projectId: thread.projectId };
+    if (sent > last.at && projects.some((p) => p.id === thread.projectId)) last = { at: sent, projectId: thread.projectId };
   }
   return projectTarget(last.projectId);
 }
@@ -130,14 +141,9 @@ function justMeOf(board: Scope | null): string | null {
   return board.kind === "project" ? board.project.id : board.kind;
 }
 
-/**
- * A page's board: its project's; a chat in no project's, No project's. Its name's before the page's title; Back goes to it,
- * unless the page was opened from All projects (goBack).
- */
-function backOf(view: View, project: Project | undefined, at: Target | null) {
-  if (view.kind === "new") return null;
-  if (project) return { name: project.name, target: projectTarget(project.id) };
-  return at?.projectId === null ? { name: "No project", target: projectTarget(null) } : null;
+/** A page's board: its project's. Its name's before the page's title; Back goes to it, unless the page was opened from All projects (goBack). */
+function backOf(view: View, project: Project | undefined) {
+  return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
 /**
@@ -147,14 +153,15 @@ function backOf(view: View, project: Project | undefined, at: Target | null) {
 function locate(state: AppState, view: View) {
   const at = placeOf(state, view);
   const project = state.projects.find((p) => p.id === at?.projectId);
-  const task = taskAt(project, at);
+  // A worktree's task, in a repository; any other's, its own chat's (taskRoot).
+  const task = project?.git ? taskAt(project, at) : null;
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
   const board = boardOf(view, project);
   const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project, at),
-    agentChats: taskRoot && project?.git && task ? agentsOf(state.threads, task, taskRoot) : null,
+    thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project),
+    agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder.
     cwd: at?.worktreePath ?? project?.path ?? null,
@@ -292,14 +299,10 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
   };
   return {
     markBox, startNew, openThread, showBoard, goBack, goForward,
-    /**
-     * The board of the chat shown, its box's input focused: its project's, or No project's while it's in the sidebar (a chat
-     * in none, not archived); else the first project's; with no projects yet, every project's, as at the start.
-     */
+    /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
     newTask: () => {
       const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
-      if (s.at?.projectId === null && s.state.threads.some((t) => t.projectId === null && !t.archivedAt)) showBoard(projectTarget(null));
-      else if (projectId) showBoard(projectTarget(projectId));
+      if (projectId) showBoard(projectTarget(projectId));
       else s.setView({ kind: "all" });
       requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
     },
@@ -324,10 +327,11 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
       if (tab?.chat) openThread(tab.chat.id);
       else if (next === NEW_TAB && s.view.kind !== "new") s.setView(boxAt(s.at));
     },
+    /** Any task's +: by its worktree; a task with none, by its own chat. */
     addAgent: () => {
-      const { task } = s;
-      if (!task) return;
-      void api.createAgent(task.worktreePath).then(({ state: next, threadId }) => {
+      const of = s.task?.worktreePath ?? s.taskRoot?.id;
+      if (!of) return;
+      void api.createAgent(of).then(({ state: next, threadId }) => {
         queryClient.setQueryData(stateKey, next);
         openThread(threadId);
       }, report);

@@ -1,6 +1,7 @@
-// With no projects yet, the app opens on every project's board (All projects, picked in the sidebar), saying Send a task to get started
-// as any board with none (docs/design.md, The sidebar; The board). A project added, its board; the last one removed,
-// All projects again; New task, with none, All projects too, its box ready to type in.
+// At first the app opens on No project's board (a project as any other, made at the start, the only one), saying Send a
+// task to get started as any board with none (docs/design.md, The sidebar; The board). A project added, its board; it
+// removed, No project's again; New task there, its box ready to type in. No project, with no tasks in it, removed (Remove…
+// on): All projects, no projects; New task there too; a task sent from its box, none picked, brings No project back, in it.
 // Usage: node e2e/empty.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -79,12 +80,20 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
     }));
   const boardOf = (title) => page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, title, { timeout: 15000 });
   const allProjects = { title: "All projects", all: true, empty: "Send a task to get started", states: 0 };
+  const noProject = { title: "No project", all: false, empty: "Send a task to get started", states: 0 };
+  const projectNames = () => page.locator(".tree .row .label").allTextContents();
+  const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
+  const newTask = async () => {
+    await page.locator(".sidebar-top .row-main", { hasText: "New task" }).click();
+    await page.waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 3000 }).catch(() => {});
+    return { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat textarea") ?? false) };
+  };
 
-  // ---- no projects yet: All projects, picked, Send a task to get started in its middle
-  await boardOf("All projects");
+  // ---- at first: No project's board (the only project), Send a task to get started in its middle
+  await boardOf("No project");
   const first = await board();
-  check(same(first, allProjects), "no projects: the app opens on All projects, picked in the sidebar, saying Send a task to get started", first);
-  check((await page.locator('.kanban .new-chat button[aria-label="Project"]').count()) === 1, "its box with the project picker, the way to a project");
+  check(same(first, noProject), "at first: No project's board, saying Send a task to get started", first);
+  check(same(await projectNames(), ["No project"]), "No project in the sidebar: a project as any other, the only one", await projectNames());
   await shot("no-projects");
 
   // ---- a project added (the sidebar's +, Existing GitHub Repo, a suggestion): its board, Send a task to get started
@@ -95,19 +104,46 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   const blog = await board();
   check(same(blog, { title: "blog", all: false, empty: "Send a task to get started", states: 0 }), "a project added, its board, Send a task to get started", blog);
 
-  // ---- the last project removed: All projects again
-  await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("blog")') }).click({ button: "right" });
+  // ---- it removed: No project's board again (the first project's)
+  await projectRow("blog").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove…" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await boardOf("All projects");
+  await boardOf("No project");
   const removed = await board();
-  check(same(removed, allProjects), "the last project removed, All projects again", removed);
+  check(same(removed, noProject), "the project removed, No project's board again", removed);
+
+  // ---- New task: No project's board, its box ready to type in
+  const fromNewTask = await newTask();
+  check(same(fromNewTask, { ...noProject, focused: true }), "New task: No project's board, its box ready to type in", fromNewTask);
+
+  // ---- No project, with no tasks in it, removed (its Remove… on, asked first): All projects, no projects
+  await projectRow("No project").click({ button: "right" });
+  const remove = page.getByRole("menuitem", { name: "Remove…" });
+  check((await remove.getAttribute("data-disabled")) === null, "No project's Remove…, with no tasks in it: on, as any project's");
+  await remove.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await boardOf("All projects");
+  const none = await board();
+  check(same(none, allProjects) && same(await projectNames(), []), "removed: All projects, picked in the sidebar, no projects", { ...none, names: await projectNames() });
+  check((await page.locator('.kanban .new-chat button[aria-label="Project"]').count()) === 1, "its box with the project picker, the way to a project");
 
   // ---- New task, with no projects: All projects, its box ready to type in
-  await page.locator(".sidebar-top .row-main", { hasText: "New task" }).click();
-  await page.waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 3000 }).catch(() => {});
-  const fromNewTask = { ...(await board()), focused: await page.evaluate(() => document.activeElement?.matches(".kanban .new-chat textarea") ?? false) };
-  check(same(fromNewTask, { ...allProjects, focused: true }), "New task, with no projects: All projects, its box ready to type in", fromNewTask);
+  const fromNone = await newTask();
+  check(same(fromNone, { ...allProjects, focused: true }), "New task, with no projects: All projects, its box ready to type in", fromNone);
+
+  // ---- a task sent from it, no project picked: No project back, the task in it
+  await page.fill(".kanban .new-chat textarea", "Plan the week");
+  await page.press(".kanban .new-chat textarea", "Enter");
+  const threadsDir = path.join(DATA, "threads");
+  let sent = null;
+  for (let i = 0; i < 150 && !sent; i++) {
+    await sleep(100);
+    const files = fs.existsSync(threadsDir) ? fs.readdirSync(threadsDir).filter((f) => f.endsWith(".json")) : [];
+    sent = files.map((f) => JSON.parse(fs.readFileSync(path.join(threadsDir, f), "utf8"))).find((t) => JSON.stringify(t.messages).includes("Plan the week")) ?? null;
+  }
+  await projectRow("No project").waitFor({ timeout: 5000 }).catch(() => {});
+  const back = JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "no-project");
+  check(sent?.projectId === "no-project" && !!back && !back.removedAt && same(await projectNames(), ["No project"]), "a task sent from its box, none picked: No project back, the task in it", { projectId: sent?.projectId, back, names: await projectNames() });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   check(mainErrors.length === 0, "nothing failed in the app", mainErrors);

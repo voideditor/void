@@ -211,9 +211,9 @@ window.
 ### Project › title — `.crumb`
 
 A page opened from another in the main area (a task from its project's board) has Back at the very left of the bar under
-its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; a
-chat in no project's, "Back to No project"; one opened from All projects, "Back to All projects"). Its title bar starts
-with its project's name (`.crumb`; No project's chats, "No project") just as its board's title bar has it, in the same
+its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; one
+opened from All projects, "Back to All projects"). Its title bar starts
+with its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
@@ -234,7 +234,7 @@ task sent from it: sending it turns Just me off again. While its board shows in 
 (`.app.incognito`: the page, the sidebar a shade deeper, the lines, the input box, hover and picked rows all of that hue,
 nothing plain white or black) and the task box says it (its Just me pill); nothing at the board's top does. Each task's
 row says who sees it, quietly, after its title (`.task-share`, 14 wide, `--faint`): the team (`Users`, "Shared with
-team"), or just them (`User`, "Only you"). A task that's never shared, in a project not on GitHub or in no project, says
+team"), or just them (`User`, "Only you"). A task that's never shared, in a project not on GitHub (No project's too), says
 nothing, and its board's filters count it as only yours.
 
 ### Tabs — `.tab`, `.tab-bar`
@@ -474,13 +474,13 @@ tall with its icon (14) and words in `--muted`.
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
   Projects, a heading that's a row of its own, as tall as a project's (its words `--text-xs`, `--faint`, in
   capitals, where the projects' names start; the whole row a button but its +: clicked, every project's tasks on one
-  board, "All projects", those in no project too, each row with its project's name ("No project" for those; a `.tag` at
+  board, "All projects", each row with its project's name (a `.tag` at
   its title's column's right end, every row's lined up there), and the task box as every board has it, with a project picker
-  right of its worktree's (a pill, as that is, `Folder` and its name, or `X` and No project; its list the projects, each
-  with `Folder`, then No project, then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there
+  right of its worktree's (a pill, as that is, `Folder` and its name; its list the projects, each
+  with `Folder` (No project one of them), then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there
   done as from the +; then, under Suggested, the repositories suggested, `Folder` their icons, one picked a project at
   once and picked, what's typed going with it): at first the
-  project a message was last sent in (else No project), what's sent there going in the one picked; picking one keeps the
+  project a message was last sent in (else the first), what's sent there going in the one picked; picking one keeps the
   board, and the worktree picker lists its worktrees; the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
   project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project: its name alone (no letter,
@@ -488,13 +488,16 @@ tall with its icon (14) and words in `--muted`.
   board; picked out only while its board shows (in one of its tasks, the title says which project); double-clicked, its
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others. Its menu, right-clicked or from
-  its ⋯: Rename; Settings… (the project's own settings, in a modal); Remove…. While there are chats in no project, No project is a row under the projects,
-  as theirs. At the bottom, Settings. Plugins is in Settings.
+  its ⋯: Rename; Settings… (the project's own settings, in a modal); Remove…. No project is a project as any other
+  (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
+  folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
+  before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
+  any project is, and a task sent with no project picked brings it back. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
-  title bar as a task's (`.page-title`, 40 over its line, its words level with the window's buttons, 13 down): its name (No
-  project's: "No project", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
+  title bar as a task's (`.page-title`, 40 over its line, its words level with the window's buttons, 13 down): its name
+  (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
   place; while Just me's on, the window violet (the task box says it; nothing up here does); nothing at its right; that
   bar moves the window. Under it, its header, every board's, with tasks or none: at the top right of its column (as far
   in as its tasks), kept there as they scroll, the same on every board and as tall on each, so nothing moves between them
@@ -556,8 +559,10 @@ tall with its icon (14) and words in `--muted`.
   Under it, its tab bar: its tabs: its chat's, one, Swarm manager
   whichever its mode (right-clicked: Chat mode, or Spec mode, which switches it, its name the same), then Agent 1, Agent 2…,
   oldest first, each with its ×, which deletes it after asking; then its reviewers';
-  then + at the very right (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's own worktree
-  (`Thread.role` "agent": nothing's made for it, so it's there at once, as its × takes it away at once), its tab shown,
+  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's
+  own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside its chat, linked to it
+  (`Thread.taskId`: in its row, deleted with it, taken along into the worktree Start makes) (`Thread.role` "agent":
+  nothing's made for it, so it's there at once, as its × takes it away at once), its tab shown,
   its chat ready to type in. Only the Swarm manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. An agent's tab, right-clicked: Make reviewer. A reviewer agent (`main/reviewers.ts`;
@@ -641,7 +646,7 @@ tall with its icon (14) and words in `--muted`.
   its bottom, Settings, the update button, while there's one, over it. New project (Projects' +) opens a menu (as
   right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing
   GitHub Repo lists, in the menu's place, the repositories suggested (the input box's project picker's, `Folder` their icons),
-  then Choose folder… (`FolderPlus`, the system's folder picker), which it opens at once when none are suggested. New GitHub Repo and Local then name it, in a row under the projects and No project; named, its row
+  then Choose folder… (`FolderPlus`, the system's folder picker), which it opens at once when none are suggested. New GitHub Repo and Local then name it, in a row under the projects; named, its row
   is there at once, as a project's, and its Kanban, quiet until it's made.
 - **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the rows' ⋯, in a
   row's height), in `--text` with the page's color for its icon, named by its tooltip.

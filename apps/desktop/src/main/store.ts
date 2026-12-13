@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import type { FileUIPart } from "ai";
 import { callText, itemIds } from "../shared/spec";
-import type { FolderSetting, Thread } from "../shared/types";
+import { NO_PROJECT, type FolderSetting, type Thread } from "../shared/types";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -50,6 +50,8 @@ function current(thread: Earlier): Thread {
     now.messages.push({ id: item.id, role: "user", text, ...(files.length > 0 && { parts: [...files, { type: "text", text }] }), createdAt: item.createdAt });
   }
   if (orgId) now.teamId ??= orgId;
+  // Before No project was a project: a chat in none is in it.
+  now.projectId ??= NO_PROJECT;
   const part = reviewer ? "reviewer" : role;
   return part ? { ...now, role: part === "subtask" ? "agent" : part } : now;
 }

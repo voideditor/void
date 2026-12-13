@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { ChevronsUpDown, Download, LoaderCircle, Plus, Settings, SquarePen } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import type { AppState, CloudState, NewProjectKind, Project } from "../shared/types";
+import { NO_PROJECT, type AppState, type CloudState, type NewProjectKind, type Project } from "../shared/types";
 import { api } from "./api";
 import type { Scope } from "./Kanban";
 import { NameInput } from "./NameInput";
@@ -37,7 +37,6 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
   const [renaming, setRenaming] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   const projectIds = useMemo(() => state.projects.map((p) => p.id), [state.projects]);
-  const freeform = useMemo(() => state.threads.some((t) => t.projectId === null && !t.archivedAt), [state.threads]);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const from = projectIds.indexOf(String(active.id));
     const to = over ? projectIds.indexOf(String(over.id)) : -1;
@@ -58,14 +57,9 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
             <div className="tree-projects">
               <SortableContext items={projectIds} strategy={verticalListSortingStrategy}>
                 {state.projects.map((p) => (
-                  <ProjectRow key={p.id} project={p} selected={shown?.kind === "project" && shown.project.id === p.id} renaming={renaming === p.id} setRenaming={setRenaming} actions={actions} />
+                  <ProjectRow key={p.id} project={p} selected={shown?.kind === "project" && shown.project.id === p.id} removable={removable(state, p.id)} renaming={renaming === p.id} setRenaming={setRenaming} actions={actions} />
                 ))}
               </SortableContext>
-              {freeform && (
-                <div className="group">
-                  <Row label="No project" selected={shown?.kind === "none"} onClick={() => actions.openKanban(null)} />
-                </div>
-              )}
               {pending.map((p) => (
                 <div key={p.key} className="group">
                   <Row label={p.name} selected={pendingShown === p.key} onClick={() => actions.openPendingProject(p.key)} />
@@ -118,13 +112,16 @@ function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void
   );
 }
 
-const ProjectRow = memo(function ProjectRow({ project, selected, renaming, setRenaming, actions }: { project: Project; selected: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
+/** Any project can be removed but No project while it has tasks (`main/projects.ts` removeProject). */
+const removable = (state: AppState, projectId: string) => projectId !== NO_PROJECT || !state.threads.some((t) => t.projectId === projectId && !t.archivedAt);
+
+const ProjectRow = memo(function ProjectRow({ project, selected, removable, renaming, setRenaming, actions }: { project: Project; selected: boolean; removable: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const sortable = useSortable({ id: project.id });
   const menu: MenuEntry[] = [
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Settings…", key: "s", run: () => actions.openProjectSettings(project.id) },
     "separator",
-    { label: "Remove…", run: () => actions.removeProject(project.id), danger: true },
+    { label: "Remove…", run: () => actions.removeProject(project.id), danger: true, disabled: !removable },
   ];
   const onRenamed = (name: string | null) => {
     setRenaming(null);

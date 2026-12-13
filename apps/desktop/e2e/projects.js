@@ -1,8 +1,8 @@
 // Projects, a row each in the sidebar, with a folder or none: New project (Local) named in place, made with a folder of
 // its own (a git repository; New GitHub Repo's on GitHub too, as github.js checks); its Existing GitHub Repo, the
 // repositories suggested in its menu's place; its settings (name, folder), the ⋯ on its row, and chats with no folder, in a
-// project without one (from before new projects had folders), its Kanban's tasks, or in no project (from before every chat
-// was a project's), No project's Kanban's. Replies come from the mock model (--mock-ai).
+// project without one (from before new projects had folders), its Kanban's tasks. No project, a project as any other (its
+// own repository, in the app's folder), the chats saved in none its. Replies come from the mock model (--mock-ai).
 // Usage: node e2e/projects.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -168,15 +168,15 @@ const threads = () =>
   const ways = await newProject("Local");
   check(same(ways, ["Existing GitHub Repo", "New GitHub Repo", "Local"]), "it's made from an existing GitHub repo, a new one, or locally", ways);
   const nameInput = page.locator(".tree .row-input");
-  /** The sidebar's list, top to bottom: each project's name, No project, then the one being typed ("…"). */
+  /** The sidebar's list, top to bottom: each project's name (No project's, a project), then the one being typed ("…"). */
   const inList = () => page.locator(".tree .tree-projects > .group").evaluateAll((groups) => groups.map((g) => (g.querySelector(".row-input") ? "…" : g.querySelector(".label")?.textContent)));
   await nameInput.waitFor();
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
-  check(same(await inList(), ["demo", "Research", "No project", "…"]), "its name is typed in place, under the projects and No project, with no dialog or page", await inList());
+  check(same(await inList(), ["demo", "Research", "No project", "…"]), "its name is typed in place, under the projects (No project one), with no dialog or page", await inList());
   check((await settings.count()) === 0 && (await page.locator(".new-chat").count()) === 1, "nothing else opens yet");
   await page.keyboard.press("Escape");
   await nameInput.waitFor({ state: "detached" });
-  check(same(await projectNames(), ["demo", "Research", "No project"]) && readJson("projects.json").length === 2, "Escape: no project");
+  check(same(await projectNames(), ["demo", "Research", "No project"]) && readJson("projects.json").length === 3, "Escape: no project made");
   await newProject("Local");
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
   await page.keyboard.type("My Notes");
@@ -185,7 +185,7 @@ const threads = () =>
   await projectRow("My Notes").waitFor({ timeout: 15000 });
   // Its row and page are there at once; then it's made, its Kanban shown.
   await kanbanOf("My Notes");
-  check(same(await projectNames(), ["demo", "Research", "My Notes", "No project"]), "Enter: the project, under the others (over No project)", await projectNames());
+  check(same(await projectNames(), ["demo", "Research", "No project", "My Notes"]), "Enter: the project, under the others", await projectNames());
   const made = readJson("projects.json").find((p) => p.name === "My Notes");
   const madeLog = made?.path ? execFileSync("git", ["log", "--format=%s"], { cwd: made.path, env }).toString().trim() : null;
   check(
@@ -234,7 +234,7 @@ const threads = () =>
   await page.getByRole("menuitem", { name: "Local" }).click({ timeout: 5000 });
   await nameInput.waitFor({ timeout: 5000 });
   await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
-  check(same(await inList(), ["demo", "Research", "My Notes", "No project", "…"]), "double-clicking the space under them opens New project's menu; Local starts a new one there, as New project does", await inList());
+  check(same(await inList(), ["demo", "Research", "No project", "My Notes", "…"]), "double-clicking the space under them opens New project's menu; Local starts a new one there, as New project does", await inList());
   await shot("double-click-naming");
   await page.keyboard.press("Escape");
   await nameInput.waitFor({ state: "detached" });
@@ -273,7 +273,7 @@ const threads = () =>
     .locator(".settings-nav-item")
     .evaluateAll((items) => items.map((el) => `${el.textContent}${el.firstElementChild?.matches("svg.lucide-package") ? " +box" : ""}`));
   check(
-    same(nav.slice(-3), ["demo +box", "Research +box", "My Notes +box"]) && nav.slice(0, -3).every((n) => !n.includes("+box")),
+    same(nav.slice(-4), ["demo +box", "Research +box", "No project +box", "My Notes +box"]) && nav.slice(0, -4).every((n) => !n.includes("+box")),
     "in settings, each project has a box icon before its name, and nothing else does",
     nav,
   );
@@ -293,42 +293,25 @@ const threads = () =>
     "a Kanban's box has no project picker (its project's the Kanban's); a worktree picked in it, the Kanban stays, the box set to start a chat there",
   );
 
-  // ---- a chat in no project: no folder, no tools that need one. Started on No project's Kanban, whose row is under the
-  // projects while there are chats in none (here, one from before)
+  // ---- No project: a project as any other, its own repository in the app's folder; the chat from before, saved in none, its.
+  // Its row opens its board, whose box is any project's (its worktrees' picker); a chat sent there gets a worktree, a terminal.
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
   check(
     same(await kanbanTasks(), [OLD]) && (await projectPicker.count()) === 0 && (await page.locator('.kanban .new-chat button[aria-label="Worktree"]').count()) === 1,
-    "the No project row opens its Kanban, the chat from before a task on it, whose box (every board's) starts another chat in no project: no project to pick, no worktrees in its picker",
+    "No project's row opens its board, the chat from before (saved in none) a task on it; its box as any project's, its worktrees' picker",
     await kanbanTasks(),
   );
-  const toolMessage = `/tool bash {"command": "touch ${TOUCHED}"}`;
-  await send(toolMessage, "Tool result");
-  await sleep(500);
-  const toolReply = await page.locator(".messages-inner > .reply").last().textContent();
-  const loose = threads().find((t) => t.title === toolMessage.slice(0, 80));
-  check(loose?.projectId === null && loose.worktreePath === null && loose.worktreeLabel === "", "saved with no project and no folder", loose && { projectId: loose.projectId, worktreePath: loose.worktreePath });
-  check(
-    !fs.existsSync(TOUCHED) && (await page.locator(".approval").count()) === 0 && /bash/.test(toolReply),
-    "it can't run commands: its model has no shell, and is told so",
-    { touched: fs.existsSync(TOUCHED), toolReply },
-  );
-  check(same(await toggles(), ["Side panel"]), "and only the side panel's button: no folder for a terminal", await toggles());
-  // Another, from No project's Kanban, Back on it.
-  await page.locator(".page-title .crumb").click();
-  await kanbanOf("No project");
   await send("hello plain");
-  check((await page.locator(".messages .run-button").count()) === 0, "a command in its reply gets no ▶: no terminal to run it in");
-  check(same(await projectNames(), ["demo", "Research", "My Notes", "No project"]), "chats in no project have a row of their own, No project, below the projects", await projectNames());
+  const plain = threads().find((t) => t.title === "hello plain");
+  check(plain?.projectId === "no-project" && !!plain.worktreePath, "a chat sent there: in No project, in a worktree of its own", plain && { projectId: plain.projectId, worktreePath: plain.worktreePath });
+  check(!!plain?.worktreePath && fs.existsSync(plain.worktreePath), "its worktree a folder on disk, as any repository's task's: its files and terminal there", plain?.worktreePath);
+  check(same(await projectNames(), ["demo", "Research", "No project", "My Notes"]), "No project among the projects, in their order", await projectNames());
   const loosePage = await shown();
-  check(
-    !(await selected("No project")) && same(loosePage, { title: "hello plain", tab: "Swarm manager", back: "No project" }),
-    "a chat in no project: its title starts with No project, the way back to it (no row picked out)",
-    loosePage,
-  );
+  check(same(loosePage, { title: "hello plain", tab: "Swarm manager", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
   await page.locator(".page-title .crumb").click();
   await kanbanOf("No project");
-  check(same((await kanbanTasks()).sort(), [toolMessage.slice(0, 80), "hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's Kanban, each of its chats a task", await kanbanTasks());
+  check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
 
   // ---- a chat in a project with no folder
   await projectRow("Research").locator(".row-main").click();
@@ -337,12 +320,25 @@ const threads = () =>
   await send("plan the launch");
   const planned = threads().find((t) => t.title === "plan the launch");
   check(planned?.projectId === saved.id && planned.worktreePath === null, "saved in the project, with no folder", planned && { projectId: planned.projectId, worktreePath: planned.worktreePath });
-  check(same(await toggles(), ["Side panel"]), "no terminal there either", await toggles());
+  check(same(await toggles(), ["Side panel"]), "the side panel's button alone, as every chat's", await toggles());
+  // No folder, no tools that need one.
+  const toolMessage = `/tool bash {"command": "touch ${TOUCHED}"}`;
+  await page.locator(".page-title .crumb").click();
+  await kanbanOf("Research");
+  await send(toolMessage, "Tool result");
+  await sleep(500);
+  const toolReply = await page.locator(".messages-inner > .reply").last().textContent();
+  check(
+    !fs.existsSync(TOUCHED) && (await page.locator(".approval").count()) === 0 && /bash/.test(toolReply),
+    "it can't run commands: its model has no shell, and is told so",
+    { touched: fs.existsSync(TOUCHED), toolReply },
+  );
+  check((await page.locator(".messages .run-button").count()) === 0, "a command in its reply gets no ▶: no terminal to run it in");
   await projectRow("demo").locator(".row-main").click();
   await kanbanOf("demo");
   await projectRow("Research").locator(".row-main").click();
   await kanbanOf("Research");
-  check((await selected("Research")) && same(await kanbanTasks(), ["plan the launch"]), "back on the project: its Kanban, its chat a task on it", await kanbanTasks());
+  check((await selected("Research")) && same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()), "back on the project: its Kanban, its chats tasks on it", await kanbanTasks());
   await taskRow("plan the launch").click();
   await titled("plan the launch");
   const plannedPage = await shown();
@@ -357,14 +353,14 @@ const threads = () =>
   await name.fill("Launch");
   await name.press("Enter");
   await projectRow("Launch").waitFor();
-  check(same(await projectNames(), ["demo", "Launch", "My Notes", "No project"]), "renaming it in its settings renames it in the sidebar", await projectNames());
+  check(same(await projectNames(), ["demo", "Launch", "No project", "My Notes"]), "renaming it in its settings renames it in the sidebar", await projectNames());
   check(readJson("projects.json").find((p) => p.id === saved.id)?.path === OTHER, "and its folder is saved");
   await closeRepoModal();
   check((await titled("plan the launch").then(() => true, () => false)) && (await shown()).back === "Launch", "its chat from before is still open, in it", await shown());
   await projectRow("Launch").locator(".row-main").click();
   await kanbanOf("Launch");
   check(
-    same(await kanbanTasks(), ["plan the launch"]) && (await page.locator('.kanban .new-chat button[aria-label="Worktree"]').count()) === 1,
+    same((await kanbanTasks()).sort(), ["plan the launch", toolMessage.slice(0, 80)].sort()) && (await page.locator('.kanban .new-chat button[aria-label="Worktree"]').count()) === 1,
     "its Kanban: its chat from before, still a task of its own; and now its box has a Worktree picker, for its folder's worktrees",
     await kanbanTasks(),
   );
@@ -399,7 +395,7 @@ const threads = () =>
   );
   await alert.getByRole("button", { name: "Remove" }).click();
   await projectRow("Launch").waitFor({ state: "detached", timeout: 5000 });
-  check(same(await projectNames(), ["demo", "My Notes", "No project"]) && fs.existsSync(path.join(DATA, "threads", `${planned.id}.json`)), "Remove takes it out of the app; its chat is still on disk", await projectNames());
+  check(same(await projectNames(), ["demo", "No project", "My Notes"]) && fs.existsSync(path.join(DATA, "threads", `${planned.id}.json`)), "Remove takes it out of the app; its chat is still on disk", await projectNames());
 
   // ---- New project's Existing GitHub Repo: with repositories to suggest (the folders Claude Code was used in, but the
   // projects'), the menu stays open, in its place the suggestions, a folder each, then Choose folder… (the system's folder
@@ -536,7 +532,7 @@ const threads = () =>
     return look;
   });
   check(
-    same(withSuggested.slice(-5), ["No project x", "New project plus", "—", "[Suggested]", "other-repo folder"]) && heading?.role !== "menuitem" && heading?.size === faint.size && heading?.color === faint.color,
+    same(withSuggested.slice(-4), ["New project plus", "—", "[Suggested]", "other-repo folder"]) && withSuggested.includes("No project folder") && !withSuggested.includes("No project x") && heading?.role !== "menuitem" && heading?.size === faint.size && heading?.color === faint.color,
     "on every project's board, the box's project picker lists, under Suggested (a group's name, as the guide's), the repositories suggested, a folder each",
     { withSuggested, heading, faint },
   );

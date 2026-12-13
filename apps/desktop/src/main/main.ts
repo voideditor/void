@@ -16,7 +16,7 @@ import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pluginHandlers } from "./plugins";
-import { projectHandlers, projectWorktreeStatus } from "./projects";
+import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { registerReviews, replyEnded } from "./reviewers";
 import { reviewHandlers } from "./reviews";
@@ -206,6 +206,8 @@ void app.whenReady().then(async () => {
   await registerAccount(store.dir);
   track("app_opened", { first_open: newInstall() && (await firstRun(store.dir)) });
   serveWidgets();
+  // No project, a project as any other, there before the window asks for any.
+  await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   serve(await handlers(analytics), (thread) => store.versionOf(thread));
   setMenu();
   createWindow();

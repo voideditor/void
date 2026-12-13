@@ -89,10 +89,12 @@ async function sharedTasks() {
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.
-    const roots = open.filter((t) => t.visibility === "shared" && (t.worktreePath === null || (!Object.hasOwn(branches, t.worktreePath) && first(t.worktreePath) === t)));
+    // A task with no worktree's agents link to its own chat (taskId): theirs, not tasks of their own.
+    const roots = open.filter((t) => t.visibility === "shared" && !t.taskId && (t.worktreePath === null || (!Object.hasOwn(branches, t.worktreePath) && first(t.worktreePath) === t)));
     return roots.map((root) => {
       const ofTask = Object.entries(branches).filter(([, task]) => task === root.worktreePath);
-      return { root, project, repo, agents: ofTask.flatMap(([branch]) => first(branch) ?? []).sort((a, b) => a.createdAt - b.createdAt) };
+      const linked = open.filter((t) => t.taskId === root.id);
+      return { root, project, repo, agents: [...ofTask.flatMap(([branch]) => first(branch) ?? []), ...linked].sort((a, b) => a.createdAt - b.createdAt) };
     });
   });
 }

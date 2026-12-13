@@ -328,7 +328,7 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * On every project's board, right of the worktree's, where what's sent goes: a project, No project, or New project, whose
+ * On every project's board, right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
  * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
  * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
  * going with it. At first, the project a message was last sent in.
@@ -348,12 +348,11 @@ function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[
   return (
     <PillMenu
       label="Project"
-      icon={picked ? <Folder size={14} /> : <X size={14} />}
+      icon={<Folder size={14} />}
       text={picked?.name ?? "No project"}
       onOpenChange={newProject.onOpenChange}
       entries={[
         ...projects.map((p): MenuEntry => ({ label: p.name, icon: <Folder size={14} />, checked: p === picked, run: pick(p.id) })),
-        { label: "No project", icon: <X size={14} />, checked: picked === null, run: pick(null) },
         { label: "New project", icon: <Plus size={14} />, submenu: newProject.entries },
         ...suggested,
       ]}

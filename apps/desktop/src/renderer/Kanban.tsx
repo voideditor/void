@@ -73,22 +73,25 @@ type Row = { key: string; title: string; group: Status; status: Status; every: E
   | { kind: "remote"; task: RemoteTask }
 );
 
-export type Scope = { kind: "project"; project: Project } | { kind: "none" } | { kind: "all" };
+export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 
 type Statuses = Record<string, WorktreeStatus>;
 
 const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.length > 0;
 
 /**
- * A project's tasks (null: the chats in no project's). In a repository, a task is a worktree the app made (not a task's
- * branch): its chats and its branches' agents'. Elsewhere, and for a chat without a folder (one in the backlog), each chat.
+ * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
+ * agents'. Elsewhere, and for a chat without a folder (one in the backlog), each chat, with the agents linked to it.
  */
-function tasksOf(state: AppState, project: Project | null, statuses: Statuses) {
+function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   const replying = new Set(state.replying);
-  const open = state.threads.filter((t) => t.projectId === (project?.id ?? null) && !t.archivedAt);
-  const worktrees = project?.path && project.git ? project.worktrees : null;
+  const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
+  const worktrees = project.path && project.git ? project.worktrees : null;
+  // Those not in a worktree of the project's: each a task, its agents with it (linked to its own chat).
+  const loose = open.filter((t) => !worktrees || t.worktreePath === null);
+  const ownTask = (t: Thread) => !t.taskId || !loose.some((r) => r.id === t.taskId);
   const groups: { chats: [Thread, ...Thread[]]; worktreePath: string | null }[] = [
-    ...open.filter((t) => !worktrees || t.worktreePath === null).map((t) => ({ chats: [t] satisfies [Thread], worktreePath: t.worktreePath })),
+    ...loose.filter(ownTask).map((t) => ({ chats: [t, ...loose.filter((a) => a.taskId === t.id)] satisfies [Thread, ...Thread[]], worktreePath: t.worktreePath })),
     ...(worktrees ?? []).flatMap((w) => {
       const own = chatsIn(open, w.path);
       const branches = worktrees?.filter((b) => b.task === w.path).flatMap((b) => chatsIn(open, b.path)) ?? [];
@@ -106,16 +109,15 @@ function tasksOf(state: AppState, project: Project | null, statuses: Statuses) {
 
 function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
   const me = state.cloud.me?.name ?? null;
-  const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? "No project") : null);
+  const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   // How often each recurring task's asked again: its task's in Recurring, as long as it repeats.
   const repeats = new Map(state.recurring.map((r) => [r.id, r.every]));
-  // A project's board, its tasks; No project's, those in none; every project's, all of them, those in none too.
-  const places: (Project | null)[] = scope === "project" ? projects : [...projects, null];
-  const tasks = places.flatMap((p) => tasksOf(state, p, statuses));
+  // A project's board, its tasks; every project's, all of them.
+  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
   const local = tasks.map(({ chat, worktreePath, group, at }): Row => {
     const every = (chat.recurringId && repeats.get(chat.recurringId)) || null;
     const status = STATUS[group];
-    // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's (no project's too), just its maker's.
+    // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const pr = (worktreePath && statuses[worktreePath]?.pr?.number) || null;
     return { kind: "local", chat, worktreePath, every, at, status, group: every ? "recurring" : status, key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
@@ -289,7 +291,6 @@ const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.
 function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actions }: { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions }) {
   const project = scope.kind === "project" ? scope.project : null;
   const [renaming, setRenaming] = useState(false);
-  const name = scope.kind === "all" ? "All projects" : "No project";
   return (
     <>
       <header className="bar page-title board-bar">
@@ -305,7 +306,7 @@ function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actio
           />
         ) : (
           <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
-            {project ? project.name : name}
+            {project ? project.name : "All projects"}
           </span>
         )}
       </header>

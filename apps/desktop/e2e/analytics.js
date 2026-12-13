@@ -148,7 +148,7 @@ const openConfigurations = async (page) => {
     check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the item's reply came and ended");
     // A pane, from a new tab beside the chat (its task's, opened from the project's Kanban, which its row in the sidebar
     // opens).
-    await page.locator(".tree .row-main").first().click().catch(() => {});
+    await page.locator(".tree .row-main", { hasText: "secret-repo" }).click().catch(() => {});
     await page.locator(".kanban .task-row", { hasText: PROMPT.split(" ")[0] }).first().click().catch(() => {});
     await page.locator(".thread-composer textarea, .spec-composer textarea, .composer textarea").first().waitFor({ timeout: 10000 }).catch(() => {});
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');

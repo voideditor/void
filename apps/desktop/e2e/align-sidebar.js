@@ -336,6 +336,7 @@ function kanbanRows() {
       // Its icon's middle.
       icon: icon && { cx: box(icon).cx, cy: box(icon).cy },
       label: words(heading.querySelector(":scope > .label")),
+      count: words(heading.querySelector(":scope > .kanban-count")),
     };
   });
   return { rows, headings };
@@ -628,9 +629,10 @@ function checkKanban(theme, { rows, headings }) {
       ...offBy(under.filter((r) => r.columns.length > 5).map((r) => [`${h.group}'s icon over ${named(r)}'s priority`, h.icon.cx, (r.columns[0] ?? 0) + 12])),
       ...(under.some((r) => h.icon.cx + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
+      ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 1 && heads.length === 0, at("each group's heading: its caret and icon on its name's lowercase letters' middle, in its middle; as tall and wide as its rows; their titles under its name, right of its icon"), heads);
+  check(shown.length > 1 && heads.length === 0, at("each group's heading: its caret and icon on its name's lowercase letters' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; their titles under its name, right of its icon"), heads);
 }
 
 /**

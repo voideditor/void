@@ -16,7 +16,8 @@ const unavailable = <p className="setting empty">Teams aren’t available right 
 
 /**
  * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it,
- * make a new invite link and take others out, and the others can leave it. Last, Create a new team.
+ * make a new invite link, take others out and (but the account's only team) delete it, and the others can leave it. Last,
+ * Create a new team.
  */
 export function TeamsSettings({ cloud }: { cloud: CloudState }) {
   if (!cloud.available || cloud.teams.length === 0) return unavailable;
@@ -24,7 +25,7 @@ export function TeamsSettings({ cloud }: { cloud: CloudState }) {
     <>
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
-          <TeamSettings team={team} me={cloud.me?.id} />
+          <TeamSettings team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} />
         </div>
       ))}
       <CreateTeam />
@@ -36,7 +37,7 @@ export function TeamsSettings({ cloud }: { cloud: CloudState }) {
 export function ShareSettings({ cloud }: { cloud: CloudState }) {
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return unavailable;
-  return <TeamSettings key={team.id} team={team} me={cloud.me?.id} />;
+  return <TeamSettings key={team.id} team={team} me={cloud.me?.id} deletable={false} />;
 }
 
 /** A team's members, and its invite link: read as the teams are known (TeamsSettings), so its rows are there as it opens. */
@@ -55,7 +56,7 @@ export function useTeamsRead(cloud: CloudState) {
   }, [client, ids]);
 }
 
-function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
+function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefined; deletable: boolean }) {
   const client = useQueryClient();
   const confirm = useConfirm();
   const owner = team.role === "owner";
@@ -72,6 +73,11 @@ function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
       await api.removeMember(team.id, userId);
       await client.invalidateQueries({ queryKey: ["team-members", team.id] });
     });
+  const deleteTeam = () =>
+    asked({ title: `Delete ${team.name}?`, description: "It goes for everyone in it, with its shared tasks and projects. This can’t be undone.", action: "Delete", danger: true }, `Couldn’t delete ${team.name}`, async () => {
+      await api.deleteTeam(team.id);
+      await client.invalidateQueries({ queryKey: stateKey });
+    });
   const leave = () =>
     asked({ title: `Leave ${team.name}?`, description: "You won’t see its shared tasks, until someone invites you again.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
       await api.leaveTeam(team.id);
@@ -80,7 +86,9 @@ function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
   return (
     <>
       {owner ? (
-        <NameSetting key={team.name} name={team.name} onRename={(name) => attempt("Couldn’t rename the team", () => api.renameTeam(team.id, name))} />
+        <NameSetting key={team.name} name={team.name} onRename={(name) => attempt("Couldn’t rename the team", () => api.renameTeam(team.id, name))}>
+          {deletable && <button type="button" className="button" onClick={deleteTeam}>Delete</button>}
+        </NameSetting>
       ) : (
         <Setting label="Name">
           <span className="setting-value">{team.name}</span>

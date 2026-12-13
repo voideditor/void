@@ -377,6 +377,11 @@ export function registerCloud(deps: Deps) {
       ok(await need().client.rpc("leave_org", { org: team }));
       await restart();
     },
+    // By one of its owners, while the account has another team: gone for everyone, with all of it (delete_org).
+    deleteTeam: async (team) => {
+      ok(await need().client.rpc("delete_org", { org: team }));
+      await restart();
+    },
     renameTeam: async (team, name) => {
       const s = need();
       ok(await s.client.rpc("rename_org", { org: team, name }));

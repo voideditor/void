@@ -329,7 +329,7 @@ svg {
  * middle of the row's or item's background. A task's other words with it, on its title's baseline;
  * a dialog's title, on its close button's middle.
  */
-:is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li, .kanban-heading) > :is(.label, .menu-key, .menu-value, .where),
+:is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li, .kanban-heading) > :is(.label, .menu-key, .menu-value, .where, .kanban-count),
 :is(.list-item, .task-title) > :is(.label, .list-detail),
 .task-title > .tag,
 .task-time,

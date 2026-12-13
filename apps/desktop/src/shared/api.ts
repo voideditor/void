@@ -43,6 +43,8 @@ export interface Api {
   teamMembers: (teamId: string) => Promise<TeamMember[]>;
   removeMember: (teamId: string, userId: string) => Promise<void>;
   leaveTeam: (teamId: string) => Promise<void>;
+  /** Its owners': the team gone for everyone, with its members, link, projects and shared tasks; not the account's only one. */
+  deleteTeam: (teamId: string) => Promise<void>;
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
   remoteTask: (taskId: string) => Promise<RemoteChat[]>;

@@ -22,9 +22,7 @@ const backPage = (done: string) =>
 
 type Columns<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 /** A table whose rows point at another's: its foreign key `Key`, from `From` to `Table`'s `To` (so a select can embed it). */
-type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & {
-  Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }];
-};
+type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & { Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }] };
 type Rpc<Args, Returns> = { Args: Args; Returns: Returns };
 type Nothing = Record<string, never>;
 export type TaskRow = {
@@ -67,6 +65,7 @@ type Database = {
       reset_invite: Rpc<{ org: string }, string>;
       remove_member: Rpc<{ org: string; person: string }, undefined>;
       leave_org: Rpc<{ org: string }, undefined>;
+      delete_org: Rpc<{ org: string }, undefined>;
       rename_org: Rpc<{ org: string; name: string }, undefined>;
       link_github: Rpc<Nothing, string | null>;
       device_seen: Rpc<Device, undefined>;

@@ -257,6 +257,9 @@ const threads = () =>
   check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
   check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("All providers")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
   await shot("filtered");
+  await railButton("OpenAI").click();
+  await sleep(300);
+  check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true", "clicked again, it stays on: no going back to every provider's by it (All providers does that)", await headings());
   await railButton("All providers").click();
   await until(async () => (await headings()).length === 4, 2000);
   const separators = await menu.locator("[cmdk-separator]").count();

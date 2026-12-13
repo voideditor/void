@@ -117,7 +117,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   );
 }
 
-/** The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's button on; clicked again, every one's. */
+/** The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's). */
 function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
@@ -133,7 +133,7 @@ function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: st
             className={clsx("icon-button small", filter === provider.id && "on")}
             aria-label={provider.name}
             aria-pressed={filter === provider.id}
-            onClick={() => onFilter(filter === provider.id ? null : provider.id)}
+            onClick={() => onFilter(provider.id)}
           >
             <ProviderIcon provider={provider} />
           </button>

@@ -387,8 +387,8 @@ Fast, no provider's name over its models (its icon beside the menu says whose th
 a separator between one provider's and the next's. With more than one provider, their icons (Provider icon) in a card of
 their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
-each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`), the
-picked model's provider's as it opens; All providers, every one's, as typing into its search turns on (a provider
+each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
+clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's, as typing into its search turns on (a provider
 clicked after, that one's). A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
 (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's

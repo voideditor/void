@@ -251,6 +251,15 @@ async function fakeCloud(seed) {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
       return `invite-${org.slice(-4)}`;
     },
+    // As supabase/migrations' delete_org: its owners', not the account's only team; everything of it goes with it.
+    delete_org: (who, { org }) => {
+      if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw Object.assign(new Error("Only the team’s owners can delete it."), { code: "42501", status: 403 });
+      if (!db.org_members.some((m) => m.user_id === who && m.org_id !== org)) throw Object.assign(new Error("It’s your only team, so you can’t delete it."), { code: "P0001", status: 400 });
+      remove("tasks", db.tasks.filter((t) => t.org_id === org).map((t) => t.id));
+      for (const table of ["projects", "pr_bots"]) db[table] = db[table].filter((r) => r.org_id !== org);
+      db.org_members = db.org_members.filter((m) => m.org_id !== org);
+      db.orgs = db.orgs.filter((o) => o.id !== org);
+    },
     set_task_ranks: (who, { ranks }) => {
       for (const { id, rank } of ranks) {
         const task = visible("tasks", who).find((t) => t.id === id && !t.deleted_at);

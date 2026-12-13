@@ -208,6 +208,33 @@ function framesOf([selector, ms]) {
   at = await page.evaluate(boxes, { label: ".sidebar-head-label", tip: ".tooltip" });
   check(near(at.tip.r, at.label.r) && at.tip.b <= at.label.y, "Projects' tooltip, All projects: over its row, its right edge at the row's", at);
 
+  // ---- Delete: by the name of a team it owns, while the account has another; asked first, then gone for everyone, another
+  // team shown. The account's only team (Side project, its owner's by then too) has none.
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await settings.waitFor();
+  const deletes = { owned: await team(ACME).getByRole("button", { name: "Delete" }).count(), joined: await team(SIDE).getByRole("button", { name: "Delete" }).count() };
+  check(same(deletes, { owned: 1, joined: 0 }), "Delete: by the name of the team it owns (it has another to be in), not by the one it was invited to's", deletes);
+  cloud.db.org_members.find((m) => m.org_id === SIDE && m.user_id === ME).role = "owner";
+  await team(ACME).getByRole("button", { name: "Delete" }).click();
+  const ask = page.locator(".alert");
+  await ask.waitFor();
+  const asked = await ask.locator(".alert-title").textContent();
+  await ask.getByRole("button", { name: "Delete" }).click();
+  await page.waitForFunction((side) => [...document.querySelectorAll(".team-settings")].map((el) => el.dataset.team).join() === side, SIDE, { timeout: 15000 }).catch(() => null);
+  const after = {
+    asked,
+    gone: !cloud.db.orgs.some((o) => o.id === ACME),
+    listed: await page.locator(".team-settings").evaluateAll((els) => els.map((el) => el.dataset.team)),
+    shown: await page.locator(".team-switcher .label").textContent(),
+    renamable: await team(SIDE).locator("input:not([readonly])").count(),
+    deletes: await team(SIDE).getByRole("button", { name: "Delete" }).count(),
+  };
+  check(
+    same(after, { asked: "Delete Acme?", gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
+    "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
+    after,
+  );
+
   check(errors.length === 0, "no errors in the console", errors);
   await app.close();
   cloud.close();

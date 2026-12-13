@@ -4,8 +4,11 @@ type SingleKind = "changes" | "ci" | "terminal";
 /** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
 
-/** A tab in the column beside the chat: a browser tab (`id` is its page's), a pull request (null until one's chosen), or a new tab. */
-export type SideTab = { key: string } & ({ kind: SingleKind | "new" } | { kind: "browser"; id: string } | { kind: "pr"; url: string | null } | Omit<FilesTab, "key">);
+/**
+ * A tab in the column beside the chat: a browser tab (`id` is its page's), a side chat (`id` is its chat's: docs/design.md, A
+ * side chat), a pull request (null until one's chosen), or a new tab.
+ */
+export type SideTab = { key: string } & ({ kind: SingleKind | "new" } | { kind: "browser" | "chat"; id: string } | { kind: "pr"; url: string | null } | Omit<FilesTab, "key">);
 
 /** What's open with a chat: its tabs in the column beside it, left to right, and the one shown. */
 export interface Panes {
@@ -56,6 +59,26 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
+/** A side chat's tab, by its chat's ID. */
+export const chatTab = (id: string): SideTab => ({ kind: "chat", key: `chat:${id}`, id });
+
+/** Shows the side chat `id`'s tab, added at the end if it isn't there. */
+export const openChat = (panes: Panes, id: string): Panes => show(panes, chatTab(id));
+
+/**
+ * The column's chat tabs, its side chats' (`ids`, oldest first): one made elsewhere or opened again added at the end, one
+ * closed or gone taken out (if it was in front, the one after it is then, else the one before; with none, the last).
+ */
+export function withChats(panes: Panes, ids: readonly string[]): Panes {
+  const kept = panes.side.filter((t) => t.kind !== "chat" || ids.includes(t.id));
+  const added = ids.filter((id) => !kept.some((t) => t.kind === "chat" && t.id === id)).map(chatTab);
+  if (kept.length === panes.side.length && added.length === 0) return panes;
+  const side = [...kept, ...added];
+  if (side.some((t) => t.key === panes.shown)) return { side, shown: panes.shown };
+  const i = panes.side.findIndex((t) => t.key === panes.shown);
+  return { side, shown: (kept.at(i) ?? kept.at(i - 1) ?? side.at(-1))?.key ?? null };
+}
+
 /** Whether `key` is the column's only tab, a new tab: closing it closes the column instead. */
 export const isLoneNewTab = (panes: Panes, key: string) => panes.side.length === 1 && panes.side[0]?.key === key && panes.side[0].kind === "new";
 
@@ -81,6 +104,10 @@ export function chooseSide(panes: Panes, key: string, kind: SingleKind | "pr" | 
 }
 
 export const chooseBrowser = (panes: Panes, key: string, id: string): Panes => replace(panes, key, { kind: "browser", key: `browser:${id}`, id });
+
+/** A new tab becomes the side chat `id`'s; or, the chat couldn't be made, its tab a new tab again. */
+export const chooseChat = (panes: Panes, key: string, id: string): Panes => replace(panes, key, chatTab(id));
+export const unchooseChat = (panes: Panes, id: string): Panes => replace(panes, chatTab(id).key, tabOf("new"));
 
 export const choosePullRequest = (panes: Panes, key: string, url: string): Panes => ({ ...panes, side: panes.side.map((t) => (t.key === key && t.kind === "pr" ? { ...t, url } : t)) });
 

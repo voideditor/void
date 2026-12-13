@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
-import type { Thread, Worktree } from "../../shared/types";
+import { isSideChat, type Thread, type Worktree } from "../../shared/types";
 import { replyFailed, replyingThreads, replyTo } from "../ai";
 import { track } from "../analytics";
 import { exec } from "../children";
@@ -36,7 +36,8 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
     const layout = await store.layout();
     return (await listWorktrees(repo)).filter((w) => layout.branches[w.path] === task);
   };
-  const chatsIn = async (worktree: string) => (await store.threads()).filter((t) => t.worktreePath === worktree && !t.archivedAt).sort((a, b) => b.updatedAt - a.updatedAt);
+  // A side chat is no branch's agent's (docs/design.md, A side chat).
+  const chatsIn = async (worktree: string) => (await store.threads()).filter((t) => t.worktreePath === worktree && !t.archivedAt && !isSideChat(t)).sort((a, b) => b.updatedAt - a.updatedAt);
   const info = async (w: Awaited<ReturnType<typeof branches>>[number]) => {
     const chats = await chatsIn(w.path);
     const last = chats.at(0);

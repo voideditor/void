@@ -259,7 +259,7 @@ export type Theme = "system" | "light" | "dark";
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
 /** A pane opened, as usage data names it: a side tab chosen from the New tab, or the Tests tab. */
-export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests";
+export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
 export interface FolderSetting {
@@ -345,6 +345,8 @@ export interface Thread {
   agentSession?: { agent: string; id: string };
   /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
   role?: Role;
+  /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
+  sideOf?: string;
   /** A reviewer's last verdict: reviewing, passed or failed (what it found, in a line; for a fail, in full), or none given. */
   review?: Review;
   /** A reviewer that runs on every pull request (in the cloud), not here: its bot there (cloud.ts). */
@@ -379,13 +381,17 @@ export interface Recurring {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a plain chat, in the task's worktree, no spec); a reviewer (it only
- * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts).
+ * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's, no spec); a reviewer (it only
+ * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts); a side chat (a
+ * plain chat in the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own).
  */
-export type Role = "agent" | "reviewer";
+export type Role = "agent" | "reviewer" | "side";
 
 /** Has a spec file in chat mode: only a reviewer, its instructions. A task's chat is plain messages, its first what it was asked. */
 export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role === "reviewer";
+
+/** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
+export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
 
 /**
  * A reviewer saved to a project's repo: a reviewer agent in every swarm of the project's, as a tab, running there once the

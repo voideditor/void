@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
 import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { hasSpec, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { hasSpec, isSideChat, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/branches";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent } from "./ai";
 import { messageKind, track } from "./analytics";
@@ -179,6 +179,32 @@ function saveAgent(id: string, task: string): Promise<void> {
 /** The agents of a task with no worktree: those linked to its own chat. */
 const agentsLinkedTo = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId);
 
+/** What goes with a chat archived or deleted: it, its agents (a task with no worktree's, linked to it), and their side chats. */
+async function withItsOwn(threadId: string): Promise<string[]> {
+  const threads = await store.threads();
+  const ids = [threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)];
+  return [...ids, ...threads.filter((t) => t.sideOf !== undefined && ids.includes(t.sideOf)).map((t) => t.id)];
+}
+
+/** Side chats made one at a time, each numbered after those before it. */
+const makingSideChats = oneAtATime();
+
+/**
+ * A side chat saved, as `id` (docs/design.md, A side chat): a plain chat in the column beside `beside`, in its worktree, with
+ * its model, Chat N among its side chats.
+ */
+function saveSideChat(id: string, beside: string): Promise<void> {
+  return makingSideChats(async () => {
+    const chat = await store.need(beside);
+    if (chat.worktreePath === null || chat.archivedAt || isSideChat(chat)) throw new Error("A side chat goes beside a chat with a worktree.");
+    const { projectId, worktreePath, worktreeLabel, model } = chat;
+    const others = (await store.threads()).filter((t) => t.sideOf === beside && !t.archivedAt);
+    const now = Date.now();
+    const thread: Thread = { id, projectId, worktreePath, worktreeLabel, title: `Chat ${others.length + 1}`, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "side", sideOf: beside, ...(await origin(chat)), messages: [] };
+    await store.saveThread(thread);
+  });
+}
+
 /**
  * A branch whose agent was deleted as a chat (its × clicked as it was made, before its tab knew its branch): deleted too, if
  * nothing else is there and it has nothing of its own (no commit its task hasn't, nothing uncommitted).
@@ -237,6 +263,14 @@ export const threadHandlers = {
     await saving;
     return { state: await loadState(), threadId: id };
   },
+  // New side chat, in the column beside the chat `beside` (the page shows it at once): a plain chat in its worktree.
+  createSideChat: async (beside, given) => {
+    const id = newId(given);
+    const saving = saveSideChat(id, beside);
+    store.makes(id, saving);
+    await saving;
+    return { state: await loadState(), threadId: id };
+  },
   sendMessage: async (threadId, value, attached) => {
     const { withFiles } = await send(threadId, value, attached);
     // The user wrote in a task: its reviews have their rounds again.
@@ -269,9 +303,9 @@ export const threadHandlers = {
     if (!isModel(model)) throw new Error("Unknown model.");
     return change(threadId, (thread) => void (thread.model = model));
   },
-  // A task's own chat archived, or back: its agents too (those of a task with no worktree, linked to it).
+  // A chat archived, or back: a task's own, its agents too (those of a task with no worktree, linked to it); and their side chats.
   archiveThread: async (threadId, archived) => {
-    for (const id of [threadId, ...(await agentsLinkedTo(threadId)).map((t) => t.id)]) {
+    for (const id of await withItsOwn(threadId)) {
       await store.update(id, (thread) => (archived ? void (thread.archivedAt = Date.now()) : delete thread.archivedAt));
       if (archived) stopChat(id);
     }
@@ -286,11 +320,11 @@ export const threadHandlers = {
     if (mode !== was) for (const t of await store.threads()) if (!t.mode) await store.update(t.id, (saved) => void (saved.mode ??= was));
     return loadState();
   },
-  // A task's own chat deleted: its agents too (linked to it), as a worktree's task goes with its chats; an agent's, its
-  // branch too if it's left with nothing (dropUnusedBranch).
+  // A task's own chat deleted: its agents too (linked to it), as a worktree's task goes with its chats, and their side
+  // chats; an agent's, its branch too if it's left with nothing (dropUnusedBranch).
   deleteThread: async (threadId) => {
     const thread = await store.need(threadId);
-    for (const id of [threadId, ...(await agentsLinkedTo(threadId)).map((t) => t.id)]) {
+    for (const id of await withItsOwn(threadId)) {
       stopChat(id);
       await store.deleteThread(id);
     }

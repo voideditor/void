@@ -2,8 +2,8 @@ import clsx from "clsx";
 import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panels";
-import type { AppState, ChatMode, SkillId, Thread, UserRequest } from "../shared/types";
+import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
+import { isSideChat, type AppState, type ChatMode, type SkillId, type Thread, type UserRequest } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { textDataUrl } from "./attachments";
@@ -26,6 +26,7 @@ import { ProjectSettingsModal } from "./settings/ProjectSettings";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type AgentChat, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
+import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
@@ -58,6 +59,8 @@ interface PageProps {
 interface ChatProps {
   sideActions: SideActions;
   kept: ReturnType<typeof useKeptChats>;
+  /** The side chats kept drawn (SideChats.tsx): the one in front goes in its column. */
+  sideKept: ReturnType<typeof useKeptChats>;
   chatPane: HTMLDivElement | null;
   onChatPane: (pane: HTMLDivElement | null) => void;
 }
@@ -77,6 +80,7 @@ function Shell({ state }: { state: AppState }) {
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
+  const sideKept = useKeptChats(shownSideChat(shell), state.threads);
   useTeamsRead(state.cloud);
   const page = { shell, actions, suggestion: suggestionOf(shell, actions) };
   return (
@@ -88,13 +92,14 @@ function Shell({ state }: { state: AppState }) {
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
           <main className="main">
-            <Page {...page} sideActions={sideActions} kept={kept} chatPane={chatPane} onChatPane={onChatPane} />
+            <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} chatPane={chatPane} onChatPane={onChatPane} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
                 <KeptThreads {...page} kept={kept} />
               </PopupBoundary.Provider>
             </OpenAttachment.Provider>
+            <KeptSideChats shell={shell} actions={actions} kept={sideKept} />
           </main>
         </Panel>
       </Group>
@@ -103,13 +108,17 @@ function Shell({ state }: { state: AppState }) {
   );
 }
 
+/** The board's state: no side chats, which are no task's rows (docs/design.md, A side chat). */
+const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
+
 function Page(props: PageProps & ChatProps) {
   const { shell, actions, suggestion } = props;
   const { view, board, box } = shell;
+  const boards = useMemo(() => boardState(shell.state), [shell.state]);
   switch (view.kind) {
     case "new":
     case "all":
-      return board && box && <Kanban state={shell.state} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
+      return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
     case "making-project":
@@ -212,10 +221,13 @@ function Toggles({ shown, onToggle }: { shown: boolean; onToggle: () => void }) 
   );
 }
 
-function ChatPage({ shell, actions, suggestion, sideActions, kept, chatPane, onChatPane }: PageProps & ChatProps) {
+function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, chatPane, onChatPane }: PageProps & ChatProps) {
   const { state, thread, agentThread, taskRoot, sideShown } = shell;
   const toggles = <Toggles shown={sideShown} onToggle={shell.toggleSide} />;
   const named = taskRoot ?? agentThread;
+  // The column's width, its tab's own (docs/design.md, The side column).
+  const split = useGroupRef();
+  useSideWidth(split, shell);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
@@ -223,7 +235,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, chatPane, onC
         <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New chat"} />
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
-      <Group orientation="horizontal" className="main-split">
+      <Group orientation="horizontal" className="main-split" groupRef={split} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && layout.side !== undefined && shell.sizeSide(layout.side)}>
         {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
         <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
           <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -244,22 +256,35 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, chatPane, onC
             </Group>
           </PopupBoundary.Provider>
         </Panel>
-        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} />}
+        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} />}
       </Group>
     </OpenAttachment.Provider>
   );
 }
 
-function SideColumn({ shell, toggles, actions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions }) {
+function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats> }) {
   const asking = useConfirming();
   const connecting = useConnectingGitHub();
+  const { thread } = shell;
+  // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
+  const canChat = !!thread && thread.worktreePath !== null && !thread.making;
   return (
     <>
       <Separator className="split-handle" />
-      <Panel id="side" defaultSize="45%" minSize="280px">
+      <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="280px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
           {/* The page is a native view drawn over the app: it hides while a dialog's open. */}
-          <SidePanel panes={shell.panes} toggles={toggles} cwd={shell.cwd} projectId={shell.at?.projectId ?? null} browserVisible={!shell.settingsOpen && !asking && !connecting} actions={actions} />
+          <SidePanel
+            panes={shell.panes}
+            toggles={toggles}
+            cwd={shell.cwd}
+            projectId={shell.at?.projectId ?? null}
+            browserVisible={!shell.settingsOpen && !asking && !connecting}
+            actions={actions}
+            chats={shell.sideChats}
+            canChat={canChat}
+            chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
+          />
         </Suspense>
       </Panel>
     </>
@@ -349,7 +374,8 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  const onBranches = state.threads.filter((t) => state.replying.includes(t.id) && task?.branches.some((b) => b.path === t.worktreePath)).length;
+  // A side chat on a branch is no agent of the task's (docs/design.md, A side chat).
+  const onBranches = state.threads.filter((t) => state.replying.includes(t.id) && !isSideChat(t) && task?.branches.some((b) => b.path === t.worktreePath)).length;
   const agentsRunning = thread ? (state.subagents[thread.id] ?? 0) + (thread.worktreePath === task?.worktreePath ? onBranches : 0) : 0;
   // A backlog task starts as it's written to: its worktree first, then what was sent.
   const sendTo = (chat: Thread, request: () => Promise<AppState>) =>

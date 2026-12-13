@@ -44,9 +44,11 @@ interface ThreadViewProps {
   agentsRunning: number;
   since: number | undefined;
   onMakeReviewer: () => void;
+  /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
+  autoFocus?: boolean;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, onMakeReviewer }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, onMakeReviewer, autoFocus = true }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -109,6 +111,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           placeholder={spec ? "Add to the spec" : "Reply"}
           onStop={replying ? () => void stop() : undefined}
           onBack={onBack}
+          autoFocus={autoFocus}
           suggestion={resumable ? resume : suggestion}
           onSubmit={submit}
           trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}

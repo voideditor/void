@@ -829,23 +829,23 @@ function installTimer() {
       const text = `Speed worktree ${i}`;
       await page.fill(".new-chat .composer textarea", text);
       await sleep(100);
-      // Answered by its page, at once (quiet until the chat's made), named for it; then the task's page itself.
-      const [pending, shown] = await timed(
+      // Answered by the chat's page, at once, whole, named for it (its worktree's made meanwhile); made, its reply's first words.
+      const [shown, replied] = await timed(
         key("Enter"),
         [
-          (title) => document.querySelector(".page-pending .bar-title")?.textContent === title,
-          (title) => !document.querySelector(".page-pending") && !!document.querySelector(".thread") && document.querySelector(".page-title .bar-title")?.textContent === title,
+          (title) => !!document.querySelector(".chat-place .thread-composer") && document.querySelector(".page-title .bar-title")?.textContent === title,
+          () => !!document.querySelector(".chat-place .thread .reply .markdown"),
         ],
         text,
       );
-      answered.push(pending);
-      madeIn.push(shown);
+      answered.push(shown);
+      madeIn.push(replied);
       await quiet();
       await idle();
     }
     within("a project's Kanban, from its row", pages, SWITCH);
-    within("a new worktree's chat, sent: answered, its page there at once", answered, SWITCH);
-    within("a new worktree's chat, made (it waits on git)", madeIn, GIT);
+    within("a new worktree's chat, sent: its page there at once, whole", answered, SWITCH);
+    within("a new worktree's chat, made: its reply begins (it waits on git)", madeIn, GIT);
 
     const menus = [];
     const projectsAnswered = [];

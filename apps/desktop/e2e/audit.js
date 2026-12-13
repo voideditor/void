@@ -500,12 +500,14 @@ const byId = (id) => saved().find((t) => t.id === id);
       plus: Math.round(box(head.querySelector('button[aria-label="New project"]')).width),
       height: Math.round(box(head).height),
       picked: getComputedStyle(head, "::before").backgroundColor,
-      words: getComputedStyle(head).color === getComputedStyle(document.querySelector(".kanban .board-title")).color,
+      // Its word, a section label's: as dark as the rows', in no capitals.
+      words: getComputedStyle(head.querySelector(".sidebar-head-label")).color === getComputedStyle(document.querySelector(".tree .row .label")).color,
+      capitals: getComputedStyle(head.querySelector(".sidebar-head-label")).textTransform,
     };
   });
   check(
-    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 34 && headRow.picked !== "rgba(0, 0, 0, 0)" && !headRow.words,
-    "40. The Projects heading's a row, as a project's: all of it clicks but its +; all of it picked out while every project's tasks show, its words not darkened",
+    headRow.button >= headRow.row - headRow.plus - 8 && headRow.height === 34 && headRow.picked !== "rgba(0, 0, 0, 0)" && headRow.words && headRow.capitals === "none",
+    "40. The Projects heading's a row, as a project's: all of it clicks but its +; all of it picked out while every project's tasks show, its word as dark as the rows', no capitals",
     headRow,
   );
   // Every project's board has the box too: a task sent there goes in the project its picker has, at first the one a message

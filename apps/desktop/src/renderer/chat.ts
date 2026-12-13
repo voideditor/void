@@ -3,8 +3,13 @@ import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../shared/specState";
 import type { Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
+import { whenMade } from "./making";
 
-/** The main process replies to the thread as saved (the user's message is saved before it asks), streaming chunks back over IPC. */
+/**
+ * The main process replies to the thread as saved (the user's message is saved before it asks), streaming chunks back over
+ * IPC: a chat being made (making.ts), once it's saved. One that couldn't be made, no reply, as if stopped (its making says
+ * why).
+ */
 const transport: ChatTransport<UIMessage> = {
   async sendMessages({ chatId, abortSignal }) {
     let off = () => {};
@@ -24,6 +29,7 @@ const transport: ChatTransport<UIMessage> = {
       await api.reply(chatId);
     } catch (err) {
       off();
+      if (!(await whenMade(chatId))) throw new DOMException("No reply", "AbortError");
       throw new Error(errorMessage(err));
     }
     return stream;
@@ -54,8 +60,13 @@ function asSaved(thread: Thread): Chat<UIMessage> | null {
   return chat;
 }
 
-/** Replies in the chat as saved, whose last message the main process added. */
-export const replyAsSaved = (thread: Thread) => void asSaved(thread)?.regenerate();
+/** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
+export async function replyToSaved(threadId: string): Promise<void> {
+  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
+  for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
+  if (saved?.messages.at(-1)?.role === "user") void asSaved(saved)?.regenerate();
+}
 
 /** Asks again for the reply that failed: to the user's message; or, cut off partway, going on from what of it was saved. */
 export const retryReply = (thread: Thread) => void asSaved(thread)?.sendMessage();

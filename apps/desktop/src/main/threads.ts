@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import path from "node:path";
 import type { FileUIPart } from "ai";
+import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { hasSpec, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent } from "./ai";
@@ -17,12 +17,11 @@ import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./reviewers";
 import { appendSpec, ensureSpec, readSpec } from "./specFiles";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
-import type { StoredProject } from "./store";
+import { isThreadId, type StoredProject } from "./store";
 
 /** A message's text and files (data URLs only): with a file, the text can be empty. */
 function message(value: string, given: FileUIPart[] = []) {
-  if (given.some((file) => !file.url.startsWith("data:"))) throw new Error("Couldn’t attach that file.");
-  const files = given.map(({ mediaType, filename, url }): FileUIPart => ({ type: "file", mediaType, url, ...(filename !== undefined && { filename }) }));
+  const files = savedFiles(given);
   const text = value.trim();
   if (!text && files.length === 0) throw new Error("Message is empty.");
   return { text, files };
@@ -48,22 +47,19 @@ const placeOf = (worktree: Worktree | null) => ({ worktreePath: worktree?.path ?
 /** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
 function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   const given = input.title?.trim() ?? "";
-  const name = text || path.parse(files[0]?.filename ?? "").name;
-  return { given, title: (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80), branch: input.worktreeName?.trim() || given || name };
+  const name = namedAfter(text, files);
+  return { given, title: chatTitle(given, name), branch: input.worktreeName?.trim() || given || name };
 }
 
-/** What a new chat has only if it's given it: its model, its place in the backlog, its team (a project's), priority and recurring task. */
-const givenOf = (input: CreateThreadInput, inProject: boolean, backlog: boolean): Pick<Thread, "model" | "mode" | "unassigned" | "visibility" | "priority" | "recurringId"> => ({
-  ...(isModel(input.model) && { model: input.model }),
-  mode: input.spec ? "spec" : "legacy",
-  ...(backlog && { unassigned: true }),
-  ...(inProject && input.visibility && { visibility: input.visibility }),
-  ...(input.priority && { priority: input.priority }),
-  ...(input.recurringId ? { recurringId: input.recurringId } : {}),
-});
+/** A new chat's ID: the one the page gave it (it shows the chat at once, as it's made), else a new one. */
+function newId(given: string | undefined): string {
+  if (given === undefined) return randomUUID();
+  if (!isThreadId(given)) throw new Error("That’s not a chat’s ID.");
+  return given;
+}
 
-/** A new chat (in a project with a folder, a task in a new worktree), saved; a spec's first reply asked for. Its id. */
-export async function createThread(input: CreateThreadInput): Promise<string> {
+/** A new chat saved (in a project with a folder, a task in a new worktree, made first), with what it was made of. */
+async function saveChat(id: string, input: CreateThreadInput) {
   const { text, files } = message(input.text, input.files);
   const names = namesOf(input, text, files);
   // None picked: No project's, as any project's (made, or back, if it isn't there).
@@ -75,7 +71,7 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
   const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch);
   const now = Date.now();
   const thread: Thread = {
-    id: randomUUID(),
+    id,
     projectId,
     ...placeOf(worktree),
     title: names.title,
@@ -86,12 +82,22 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
     messages: [{ ...userMessage(text, files, now, []), ...(names.given !== "" && { title: names.given }) }],
   };
   await store.saveThread(thread);
+  return { thread, worktree, given: names.given, text, files, fresh, backlog };
+}
+
+/** A new chat (in a project with a folder, a task in a new worktree), saved; a spec's first reply asked for. Its id. */
+export async function createThread(input: CreateThreadInput): Promise<string> {
+  const saving = saveChat(newId(input.id), input);
+  // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
+  if (input.id !== undefined) store.makes(input.id, saving);
+  const { thread, worktree, given, text, files, fresh, backlog } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
-  if (fresh && names.given === "" && text) void nameByModel(thread.id, thread.title, text);
+  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
   if (fresh && worktree) await repoReviewers.forNewSwarm(thread);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
-  // A chat's first reply is asked for by the window that made it.
-  if (input.spec && !backlog) replyTo(thread.id);
+  // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
+  // made otherwise, here.
+  if (input.spec && !backlog && input.id === undefined) replyTo(thread.id);
   return thread.id;
 }
 
@@ -134,6 +140,21 @@ async function send(threadId: string, value: string, attached: FileUIPart[] | un
 
 const change = (threadId: string, edit: (thread: Thread) => void) => stated(store.update(threadId, edit));
 
+/** A task's new agent saved, as `id`: a plain chat in its worktree (a task with none, linked to its own chat), with its model. */
+async function saveAgent(id: string, task: string): Promise<void> {
+  const threads = (await store.threads()).filter((t) => !t.archivedAt);
+  const inWorktree = threads.filter((t) => t.worktreePath === task);
+  const manager = inWorktree.find((t) => !t.role) ?? threads.find((t) => t.id === task && t.worktreePath === null);
+  if (!manager) throw new Error("Task not found.");
+  const { projectId, worktreePath, worktreeLabel, model } = manager;
+  const inTask = worktreePath === null ? threads.filter((t) => t.taskId === manager.id) : inWorktree;
+  const now = Date.now();
+  const title = `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`;
+  const place = { worktreePath, worktreeLabel, ...(worktreePath === null && { taskId: manager.id }) };
+  const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin(manager)), messages: [] };
+  await store.saveThread(thread);
+}
+
 /** The agents of a task with no worktree: those linked to its own chat. */
 const agentsLinkedTo = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId).map((t) => t.id);
 
@@ -141,6 +162,10 @@ export const threadHandlers = {
   createThread: async (input) => {
     const threadId = await createThread(input);
     return { state: await loadState(), threadId };
+  },
+  chatOrigin: async () => {
+    const { creator, deviceId } = await origin();
+    return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
   // A backlog task, started (Start, or a message sent to it): in a worktree of its own (in a repository), a task as any.
   startThread: async (threadId) => {
@@ -166,19 +191,13 @@ export const threadHandlers = {
   },
   // A task's +, any task's: a plain chat beside its own, with its model, there at once. `task`, its worktree; a task with
   // none (no project's, a folder's that isn't a repository's, a backlog one's), its own chat's ID, which its agents link to.
-  createAgent: async (task) => {
-    const threads = (await store.threads()).filter((t) => !t.archivedAt);
-    const inWorktree = threads.filter((t) => t.worktreePath === task);
-    const manager = inWorktree.find((t) => !t.role) ?? threads.find((t) => t.id === task && t.worktreePath === null);
-    if (!manager) throw new Error("Task not found.");
-    const { projectId, worktreePath, worktreeLabel, model } = manager;
-    const inTask = worktreePath === null ? threads.filter((t) => t.taskId === manager.id) : inWorktree;
-    const now = Date.now();
-    const title = `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`;
-    const place = { worktreePath, worktreeLabel, ...(worktreePath === null && { taskId: manager.id }) };
-    const thread: Thread = { id: randomUUID(), projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin(manager)), messages: [] };
-    await store.saveThread(thread);
-    return { state: await loadState(), threadId: thread.id };
+  createAgent: async (task, given) => {
+    const id = newId(given);
+    const saving = saveAgent(id, task);
+    // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
+    store.makes(id, saving);
+    await saving;
+    return { state: await loadState(), threadId: id };
   },
   sendMessage: async (threadId, value, attached) => {
     const { withFiles } = await send(threadId, value, attached);

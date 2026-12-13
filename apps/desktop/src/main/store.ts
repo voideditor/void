@@ -56,7 +56,7 @@ function current(thread: Earlier): Thread {
   return part ? { ...now, role: part === "subtask" ? "agent" : part } : now;
 }
 
-const isThreadId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
+export const isThreadId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
 const missing = (err: unknown) => err instanceof Error && "code" in err && err.code === "ENOENT";
 /** A file system call's error handler: `none` for a file or folder that isn't there; any other error thrown again. */
 const orNone =
@@ -75,6 +75,8 @@ export class Store {
   private version = 0;
   /** Each thread file's writes, one after another, so what's kept is what's on disk. */
   private writes = new Map<string, Promise<unknown>>();
+  /** Threads being made, by the IDs the page gave them (it shows each at once): until one's saved, what's asked of it waits. */
+  private making = new Map<string, Promise<void>>();
 
   constructor(readonly dir: string) {}
 
@@ -102,8 +104,23 @@ export class Store {
     return threads.filter((thread) => thread !== null);
   }
 
+  /** The thread `id` is being made till `saved` settles: reading, changing or deleting it till then waits for it. */
+  makes(id: string, saved: Promise<unknown>): void {
+    const done: Promise<void> = saved
+      .then(
+        () => {},
+        () => {},
+      )
+      .finally(() => {
+        if (this.making.get(id) === done) this.making.delete(id);
+      });
+    this.making.set(id, done);
+  }
+
   /** A thread, a copy of its own to change and save. */
   async thread(id: string): Promise<Thread | null> {
+    const making = this.making.get(id);
+    if (making) await making;
     const thread = isThreadId(id) ? await this.read(`${id}.json`) : null;
     return thread && structuredClone(thread);
   }
@@ -117,6 +134,9 @@ export class Store {
 
   /** Changes a saved thread, serialized with every other write of the app's files (replies too), so none is lost: what `change` returns. */
   update<T>(id: string, change: (thread: Thread) => T): Promise<T> {
+    const making = this.making.get(id);
+    // One being made, once it's saved: waited for outside the queue, which its making may need.
+    if (making) return making.then(() => this.update(id, change));
     return serialized(async () => {
       const thread = await this.need(id);
       const result = change(thread);
@@ -142,6 +162,8 @@ export class Store {
 
   async deleteThread(id: string): Promise<void> {
     if (!isThreadId(id)) return;
+    const making = this.making.get(id);
+    if (making) await making;
     const name = `${id}.json`;
     await this.writing(name, async () => {
       await rm(this.file("threads", name), { force: true });

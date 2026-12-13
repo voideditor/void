@@ -20,8 +20,11 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
   `scroll-padding-block`), never under it. Checks measure it.
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a project) shows at once, as it will be: its row, its
-  tab, its page with its title, which is quiet (`.page-loading`) until it's there; a task started moves on the Kanban at
-  once. Never a spinner in the sidebar, a busy input box, or a screen that waits.
+  tab, its page. A chat (a task sent, an agent added, a task put in the backlog) is whole from its first frame, as it'll
+  be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
+  its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
+  on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
+  frame. Never a spinner in the sidebar, a busy input box, or a screen that waits.
 
 ## Tokens
 
@@ -601,7 +604,8 @@ tall with its icon (14) and words in `--muted`.
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's
   own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside its chat, linked to it
   (`Thread.taskId`: in its row, deleted with it, taken along into the worktree Start makes) (`Thread.role` "agent":
-  nothing's made for it, so it's there at once, as its × takes it away at once), its tab shown,
+  nothing's made for it, so its tab and chat are there in the frame + is clicked, as they'll be saved, as its × takes it
+  away at once), its tab shown,
   its chat ready to type in. Only the Swarm manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. An agent's tab, right-clicked: Make reviewer. A reviewer agent (`main/reviewers.ts`;

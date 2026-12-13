@@ -1,16 +1,15 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import type { AgentThread, AppCommand, BrowserState, CreateThreadInput, NewProjectKind, Project, Thread } from "../shared/types";
+import type { AgentThread, AppCommand, BrowserState, NewProjectKind, Project, Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
-import { NEW_TAB } from "./ChatTabs";
-import { askVoidSwarm, WHY } from "./ConnectGitHub";
+import { makeTask } from "./boxTasks";
+import { WHY } from "./ConnectGitHub";
 import { closeFileTab } from "./fileDrafts";
-import { firstLine, type NewTask } from "./NewChat";
+import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
-import { draftKey, draftOf, setDraft } from "./newChatDrafts";
-import { addProject, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell, type View } from "./shell";
+import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell } from "./shell";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
@@ -30,88 +29,6 @@ const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 const address = (url: string) => URL.parse(url)?.href ?? url;
 
 const reopened = ({ archivedAt: _, ...chat }: Thread): Thread => chat;
-
-/** An optional prop, left out while it has no value. */
-function some<K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> {
-  const prop: Partial<Record<K, V>> = {};
-  if (value !== null && value !== undefined) prop[key] = value;
-  return prop;
-}
-
-/** A chat started from a box: its page at once, quiet while its worktree and chat are made, the box emptied for the next. */
-function startChat(s: Shell, target: Target, input: CreateThreadInput, title: string) {
-  const from = s.view;
-  const spec = !!input.spec;
-  const starting: View = { kind: "starting", title, target, spec };
-  s.setView(starting);
-  void (async () => {
-    try {
-      // The chat's code too, so the chat shows with its first reply started, not a frame before.
-      const [{ state: next, threadId }, { chatFor }] = await Promise.all([api.createThread(input), import("./chat")]);
-      queryClient.setQueryData(stateKey, next);
-      void queryClient.invalidateQueries({ queryKey: ["status", target.projectId] });
-      const made = next.threads.find((t) => t.id === threadId);
-      // Its task keeps the column its board had (shown if it was), and the boards' is closed and empty again.
-      const owner = made ? taskRootOf(next, made).id : threadId;
-      s.setSides((all) => {
-        const boards = all[NEW_TAB] ?? closedSide;
-        return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
-      });
-      if (from.kind === "new") s.markBox(from.target, false);
-      if (s.viewNow.current === starting) s.openThread(threadId);
-      if (made && !spec) void chatFor(made).regenerate();
-    } catch (err) {
-      // Back where it was started, what was typed back in its box (unless something else has been typed there since).
-      if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
-      if (s.viewNow.current === starting) s.setView(from);
-      report(err);
-    }
-  })();
-}
-
-/** What a box makes: on every project's board, in the project picked in it (or none). False: nothing (GitHub not connected for a PR reviewer). */
-async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<boolean> {
-  const { text, task } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
-  const input = { ...target, text, files: box.files, spec: s.aiSettings?.mode === "spec", ...made, ...some("model", s.aiSettings?.model) };
-  // A PR reviewer or a recurring task: a project's.
-  const inProject = () => {
-    if (!target.projectId) throw new Error("PR reviewers and recurring tasks are a project's: make one on its board.");
-    return target.projectId;
-  };
-  switch (task.kind) {
-    case "run":
-      startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, task.title || box.send?.worktreeName || firstLine(text));
-      return true;
-    case "backlog": {
-      queryClient.setQueryData(stateKey, (await api.createThread({ ...input, start: false })).state);
-      if (box.files.length) s.setView((current) => (current?.kind === "new" ? { ...current, files: [] } : current));
-      return true;
-    }
-    case "reviewer":
-      return makeReviewer(s, inProject(), task.title, text);
-    // A recurring task: a task as any other, made now (opened, as one run is), and again every hour, day or week.
-    case "recurring": {
-      const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, every: task.every, ...made });
-      queryClient.setQueryData(stateKey, next);
-      if (threadId) s.openThread(threadId);
-      return true;
-    }
-  }
-}
-
-/**
- * A PR reviewer: GitHub connected first (reviewers find whose pull requests are whose by it); made, its project's settings,
- * which list them, open, and void-swarm's access to the repository's asked for. Not connected, nothing's made: false.
- */
-async function makeReviewer(s: Shell, projectId: string, name: string, instructions: string): Promise<boolean> {
-  // Void's servers out of reach, saving it says so: GitHub isn't asked for first.
-  if (s.state.cloud.available && !(await s.connectGitHub(WHY.reviewer))) return false;
-  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "pr" }));
-  s.setProjectSettingsFor(projectId);
-  await askVoidSwarm(s.confirm, s.state.projects.find((p) => p.id === projectId)?.repo ?? null);
-  return true;
-}
 
 async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
   const [messages, { chatFile }] = await Promise.all([api.readAgentThread(agentThread.agent, agentThread.id), import("./chatFile")]);
@@ -397,15 +314,6 @@ function typeIntoChat(event: KeyboardEvent) {
   if (box && !box.disabled) box.focus();
 }
 
-/** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
-async function replyAsSaved(threadId: string) {
-  const chat = await import("./chat");
-  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
-  for (let waited = 0; chat.replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
-  if (saved?.messages.at(-1)?.role === "user") chat.replyAsSaved(saved);
-}
-
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
   window.addEventListener(type, handler, capture);
   return () => window.removeEventListener(type, handler, capture);
@@ -446,7 +354,7 @@ export function useShellActions(s: Shell) {
       on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
-      on("chat:reply", (threadId) => void replyAsSaved(threadId).catch(report)),
+      on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),
@@ -464,6 +372,8 @@ export function useShellActions(s: Shell) {
       listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
     ];
     void queryClient.invalidateQueries({ queryKey: stateKey });
+    // Read as the window opens (again after signing in), for the chats it makes.
+    void queryClient.prefetchQuery(chatOriginQuery);
     return () => {
       for (const off of offs) off();
     };

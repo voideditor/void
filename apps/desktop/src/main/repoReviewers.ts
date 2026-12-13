@@ -1,114 +1,69 @@
 import { randomUUID } from "node:crypto";
-import type { RepoReviewer, Thread } from "../shared/types";
-import { deleteBot, newBot } from "./cloud";
-import { dataFile, store as appStore } from "./data";
-import { userMessage } from "./messages";
-import { origin } from "./origin";
-import { writeSpec } from "./specFiles";
-import type { Store } from "./store";
+import { titled } from "../shared/instructions";
+import type { RepoReviewer } from "../shared/types";
+import { deleteBot, setBotInstructions } from "./cloud";
+import { dataFile, store } from "./data";
 
 /**
- * Reviewers saved to their projects' repos (repo-reviewers.json): each one copied into every swarm of its project (made as the
- * swarm is), running there once its other agents finish, or on every pull request (its bot in the cloud).
+ * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
+ * tasks, a pull request or not, made before it or after, here (prReviews.ts). Those that reviewed every pull request in the
+ * cloud (pr, its bot) are listed still, but none's made while the cloud's off.
  */
 const file = dataFile<RepoReviewer[]>("repo-reviewers.json", () => []);
-type Runs = RepoReviewer["runs"]["kind"];
 
-/** A swarm's copy of a saved reviewer: which it is, and its bot if it runs on every pull request. */
-const linkOf = (saved: RepoReviewer) => ({ repoReviewer: saved.id, ...(saved.runs.kind === "pr" && { cloudBot: saved.runs.bot }) });
-const runsAs = async (r: Pick<RepoReviewer, "projectId" | "name" | "instructions">, runs: Runs): Promise<RepoReviewer["runs"]> =>
-  runs === "pr" ? { kind: "pr", bot: await newBot(r.projectId, r.name, r.instructions) } : { kind: "local" };
-const dropBot = async (r: RepoReviewer) => {
-  if (r.runs.kind === "pr") await deleteBot(r.runs.bot).catch(() => {});
-};
-const copies = async (id: string) => (await appStore.threads()).filter((t) => t.repoReviewer === id);
-const link = (threadId: string, saved: RepoReviewer) =>
-  appStore.update(threadId, (t) => {
-    delete t.cloudBot;
-    Object.assign(t, linkOf(saved));
-  });
-const find = async (id: string) => (await file.read()).find((r) => r.id === id);
-
-/** A reviewer agent in a swarm: a chat in its worktree, beside its manager, its instructions its spec. */
-export async function makeReviewer(store: Store, manager: Thread, instructions: string, saved?: RepoReviewer): Promise<Thread> {
-  const words = instructions.trim();
-  const now = Date.now();
-  const { projectId, worktreePath, worktreeLabel, model } = manager;
-  const thread: Thread = {
-    id: randomUUID(),
-    projectId,
-    worktreePath,
-    worktreeLabel,
-    title: "Reviewer",
-    createdAt: now,
-    updatedAt: now,
-    mode: "legacy",
-    role: "reviewer",
-    ...(model !== undefined && { model }),
-    ...(saved && linkOf(saved)),
-    ...(await origin(manager)),
-    // What it checks: its first message, as a task's is (and its spec file, which its reviews read).
-    messages: words ? [userMessage(words, [], now, [])] : [],
-  };
-  await writeSpec(thread.id, `${words}\n`);
-  await store.saveThread(thread);
-  return thread;
-}
-
-/** A project's swarms going on: each its manager, its worktree's first chat with no role (not an agent's branch's, nor archived). */
-async function swarmManagers(projectId: string): Promise<Thread[]> {
-  const [threads, layout] = await Promise.all([appStore.threads(), appStore.layout()]);
-  const managers = new Map<string, Thread>();
-  for (const t of [...threads].sort((a, b) => a.createdAt - b.createdAt)) {
-    const where = t.worktreePath;
-    if (t.projectId !== projectId || !where || t.role || t.archivedAt || t.unassigned) continue;
-    if (!Object.hasOwn(layout.branches, where) && !layout.archivedWorktrees.includes(where) && !managers.has(where)) managers.set(where, t);
-  }
-  return [...managers.values()];
-}
+/** What every new project starts with: three reviewers of each commit, each sure its tests cover what it's for. */
+const DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
+  {
+    name: "Code quality",
+    instructions: "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
+  },
+  {
+    name: "UI quality",
+    instructions: "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
+  },
+  {
+    name: "Flash",
+    instructions: "Ensure tests exist (and relevant ones were run) to show that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
+  },
+];
 
 export const list = (): Promise<RepoReviewer[]> => file.read();
 
 /**
- * Saved (named, else by its instructions' first line), from a swarm's reviewer (`from`, which becomes a copy) or from words alone;
- * every other swarm of the project's gets a copy.
+ * Saved, named (else by its instructions' first line), as one that runs here: the cloud's off for now. Its instructions a
+ * document, titled Instructions (A bot).
  */
-export async function add(input: Omit<RepoReviewer, "id" | "runs"> & { runs: Runs }, from?: Thread): Promise<void> {
-  const name = input.name.trim() || (input.instructions.split("\n")[0] ?? "").slice(0, 60);
-  const saved: RepoReviewer = { id: randomUUID(), projectId: input.projectId, name, instructions: input.instructions, runs: await runsAs({ ...input, name }, input.runs) };
-  // Its copy linked first: once the list has it, its copy says so.
-  if (from) await link(from.id, saved);
-  await file.change((all) => [...all, saved]);
-  for (const manager of await swarmManagers(input.projectId)) if (manager.worktreePath !== from?.worktreePath) await makeReviewer(appStore, manager, saved.instructions, saved);
+export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions">[]): Promise<void> {
+  const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), instructions: titled(r.instructions), runs: { kind: "local" } }));
+  await file.change((all) => [...all, ...added]);
 }
 
-/** Its bot made or gone, and each copy running so. */
-export async function setRuns(id: string, runs: Runs): Promise<void> {
-  const saved = await find(id);
-  if (!saved || saved.runs.kind === runs) return;
-  await dropBot(saved);
-  const next: RepoReviewer = { ...saved, runs: await runsAs(saved, runs) };
-  await file.change((all) => all.map((r) => (r.id === id ? next : r)));
-  for (const t of await copies(id)) await link(t.id, next);
-}
-
-/** Taken off its repo: its bot gone; its copies that never ran go, the others stay theirs alone. */
-export async function remove(id: string): Promise<void> {
-  const saved = await find(id);
+/** What it checks, changed on its page (A bot): its bot in the cloud's too, one it has. */
+export async function setInstructions(id: string, instructions: string): Promise<void> {
+  const saved = (await list()).find((r) => r.id === id);
   if (!saved) return;
-  await dropBot(saved);
+  if (saved.runs.kind === "pr") await setBotInstructions(saved.runs.bot, instructions).catch(() => {});
+  await file.change((all) => all.map((r) => (r.id === id ? { ...r, instructions } : r)));
+}
+
+/** A new project's own: Code quality, UI quality and Flash. */
+export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS.map((r) => ({ ...r, projectId })));
+
+/** A project's reviewers that run here. */
+export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local");
+
+/** Taken off its project: a bot it had in the cloud gone; a task's reviewer agents copied from it (before they weren't) that never ran go, the others stay theirs alone. */
+export async function remove(id: string): Promise<void> {
+  const saved = (await list()).find((r) => r.id === id);
+  if (!saved) return;
+  if (saved.runs.kind === "pr") await deleteBot(saved.runs.bot).catch(() => {});
   await file.change((all) => all.filter((r) => r.id !== id));
-  for (const t of await copies(id)) {
-    if (t.messages.length === 0) await appStore.deleteThread(t.id);
+  for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) {
+    if (t.messages.length === 0) await store.deleteThread(t.id);
     else
-      await appStore.update(t.id, (thread) => {
+      await store.update(t.id, (thread) => {
         delete thread.repoReviewer;
         delete thread.cloudBot;
       });
   }
-}
-
-/** A new swarm's copies of its project's saved reviewers. */
-export async function forNewSwarm(manager: Thread): Promise<void> {
-  for (const saved of (await file.read()).filter((r) => r.projectId === manager.projectId)) await makeReviewer(appStore, manager, saved.instructions, saved);
 }

@@ -16,6 +16,8 @@ interface ComposerProps {
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Sends what's typed as soon as it's drawn. */
   autoSubmit?: boolean | undefined;
+  /** Takes the focus as it's drawn (unless told not to). */
+  autoFocus?: boolean | undefined;
   busy: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
@@ -31,7 +33,7 @@ interface ComposerProps {
   dropping: boolean;
   /** Floats over the box: a next step, such as the task's Create PR. */
   suggestion?: ReactNode;
-  /** The task box's, opened out: atop the box, its title; along its bottom, left of Send, its pickers (`props`); Just me by Send one line (`beside`). */
+  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
@@ -41,7 +43,7 @@ interface ComposerProps {
 }
 
 export function Composer(composer: ComposerProps) {
-  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
+  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
   const { onRemoveFile, dropping, suggestion, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "That didn’t work");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -68,7 +70,7 @@ export function Composer(composer: ComposerProps) {
     >
       {suggestion && <div className="composer-suggestion">{suggestion}</div>}
       <div
-        className={clsx("composer-box", dropping && "dropping", head && "opened")}
+        className={clsx("composer-box", dropping && "dropping", props && "opened")}
         // Clicking around the text still puts the cursor in it.
         onMouseDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -83,7 +85,7 @@ export function Composer(composer: ComposerProps) {
           rows={1}
           value={text}
           placeholder={placeholder}
-          autoFocus
+          autoFocus={autoFocus}
           readOnly={busy}
           onChange={(e) => {
             onTextChange(e.target.value);

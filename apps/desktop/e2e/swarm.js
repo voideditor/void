@@ -1,6 +1,8 @@
-// A task's swarm (docs/design.md, A task): its Swarm manager's tab, and + for an agent, a plain chat in the task's worktree
-// (no spec, nothing made for it), there and gone at once, no page swapped in meanwhile and nothing frozen. + on every task:
-// a backlog one's agent linked to its chat, in its row, deleted with it, and taken along when it's started. A backlog task's
+// A task's swarm (docs/design.md, A task): its Swarm Manager's tab, and + for an agent, a plain chat on a branch of its own
+// off the task's (a worktree of its own; no spec), its tab there at once, no page swapped in meanwhile and nothing frozen,
+// and its × taking its branch away. The Swarm Manager's reviewers, run as it likes; neither theirs nor an agent's tab
+// switches one to the other, or copies it into other swarms. + on every task: a backlog one's agent linked to its chat, in
+// its row, deleted with it, and on a branch of its own once it's started. A backlog task's
 // Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
@@ -65,6 +67,12 @@ const NOTE = chat(5, "Draft the release note", { unassigned: true });
 for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const byId = (id) => saved().find((t) => t.id === id);
+/** The task each branch is (`layout.branches`: a branch's worktree, its task's), and a worktree's last commit. */
+const branches = () => {
+  const file = path.join(DATA, "sidebar.json");
+  return (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).branches) || {};
+};
+const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env, encoding: "utf8" }).trim();
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -110,18 +118,25 @@ const byId = (id) => saved().find((t) => t.id === id);
   await sleep(500);
   await seen();
 
-  // ---- +: an agent, a plain chat in the task's worktree, its tab there and shown at once; no spec, nothing swapped in
+  // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
+  // is made); no spec, nothing swapped in
   const started = Date.now();
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
   const took = Date.now() - started;
   const made = await seen();
-  const agent = saved().find((t) => t.role === "agent");
   check((await shownTab()) === "Agent 1" && took < 400, "+: its tab, Agent 1, shown at once", { took, tabs: await tabs() });
   check(made.loading === 0 && made.long.every((ms) => ms < 200), "nothing swapped in meanwhile (no loading page), nothing held the page up", made);
-  check(!!agent && agent.worktreePath === TASK && agent.mode === "legacy" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat in the task's own worktree, with no spec of its own", agent && { worktreePath: agent.worktreePath, mode: agent.mode });
+  const agent = await until(() => saved().find((t) => t.role === "agent"), 15000);
+  check(
+    !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^agent-1-/.test(agent.worktreeLabel),
+    "its worktree its own: a branch of the task's, off its last commit, named after it (agent-1-…)",
+    agent && { worktreePath: agent.worktreePath, worktreeLabel: agent.worktreeLabel, task: branches()[agent.worktreePath] },
+  );
+  check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
+  check(!!agent && agent.mode === "legacy" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });
   await page.locator(".messages:not([hidden])").waitFor();
-  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm manager's has)");
+  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm Manager's has)");
 
   // ---- its ×, asked first: gone at once, nothing held up
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
@@ -131,11 +146,27 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   await until(async () => !(await tabs()).includes("Agent 1"), 3000);
   const gone = { took: Date.now() - asked, ...(await seen()) };
-  check(!(await tabs()).includes("Agent 1") && gone.took < 400 && gone.long.every((ms) => ms < 200) && !byId(agent.id), "×, Delete: its tab and chat gone at once, nothing held up", gone);
-  check((await shownTab()) === "Swarm manager", "and its task's Swarm manager shows");
+  check(!(await tabs()).includes("Agent 1") && gone.took < 400 && gone.long.every((ms) => ms < 200), "×, Delete: its tab gone at once, nothing held up", gone);
+  check((await shownTab()) === "Swarm Manager", "and its task's Swarm Manager shows");
+  const kept = () => execFileSync("git", ["branch", "--list", agent.worktreeLabel], { cwd: REPO, env, encoding: "utf8" }).trim();
+  const swept = await until(() => !byId(agent.id) && !fs.existsSync(agent.worktreePath) && !kept() && !(agent.worktreePath in branches()), 10000);
+  check(!!swept, "and its chat and its branch deleted meanwhile: its worktree's folder, its branch and its mark", { chat: !!byId(agent.id), folder: fs.existsSync(agent.worktreePath), kept: kept() });
   console.log(`  + took ${took}ms, × ${gone.took}ms (as Playwright sees it, its own few ms in it)`);
 
-  // ---- the Swarm manager adds a reviewer agent (start_reviewer): a tab with a magnifier, its instructions what it was told
+  // ---- + and its × at once, before its branch is made (its tab then deletes it as a chat): nothing left behind
+  const agentBranches = () => execFileSync("git", ["branch", "--list", "agent-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
+  await page.locator('.main-header button[aria-label="New agent"]').click();
+  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  // Asked as a chat ("Agent 1") while its branch is being made, as a branch (its name) once it's made.
+  const question = await page.locator(".alert").innerText();
+  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  await until(async () => !(await tabs()).includes("Agent 1"), 5000);
+  console.log(`  asked: ${question.split("\n")[0]}`);
+  const left = () => ({ agents: saved().filter((t) => t.role === "agent").length, marked: Object.values(branches()).filter((task) => task === TASK).length, git: agentBranches() });
+  const clean = await until(() => same(left(), { agents: 0, marked: 0, git: "" }), 15000);
+  check(!!clean && (await shownTab()) === "Swarm Manager", "+ and its × at once: its chat and its branch both gone, nothing left behind", left());
+
+  // ---- the Swarm Manager adds a reviewer agent (start_reviewer): a tab with a magnifier, its instructions what it was told
   await page.fill(".thread-composer textarea", '/tool start_reviewer {"instructions":"Check that nothing logs a secret."}');
   await page.press(".thread-composer textarea", "Enter");
   const reviewer = await until(() => saved().find((t) => t.role === "reviewer"), 15000);
@@ -143,7 +174,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const told = reviewer ? fs.readFileSync(path.join(DATA, "specs", reviewer.id, "spec.md"), "utf8") : null;
   check(
     !!reviewer && reviewer.worktreePath === TASK && told === "Check that nothing logs a secret.\n" && (await tabs()).includes("Reviewer 1") && (await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).locator(".reviewer-icon").count()) === 1,
-    "the Swarm manager's start_reviewer: a reviewer agent in its task, its tab Reviewer 1 with a magnifier, its instructions as told",
+    "the Swarm Manager's start_reviewer: a reviewer agent in its task, its tab Reviewer 1 with a magnifier, its instructions as told",
     { reviewer: reviewer && { role: reviewer.role, worktreePath: reviewer.worktreePath }, told, tabs: await tabs() },
   );
 
@@ -161,7 +192,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await addAgent(NOTE.title);
   const noted = await until(() => saved().find((t) => t.taskId === NOTE.id));
   check(
-    !!noted && noted.role === "agent" && noted.worktreePath === null && noted.projectId === "p-demo" && same(await tabs(), ["Swarm manager", "Agent 1"]),
+    !!noted && noted.role === "agent" && noted.worktreePath === null && noted.projectId === "p-demo" && same(await tabs(), ["Swarm Manager", "Agent 1"]),
     "a backlog task's + (no worktree yet): an agent linked to its chat, its tab Agent 1, shown",
     { noted: noted && { role: noted.role, worktreePath: noted.worktreePath }, tabs: await tabs() },
   );
@@ -181,67 +212,69 @@ const byId = (id) => saved().find((t) => t.id === id);
   // another's swarm, nor shown under another's row)
   await page.locator(".page-title .crumb").click();
   await row("Show a receipt on the checkout page").hover();
-  await row("Show a receipt on the checkout page").getByRole("button", { name: "Start" }).click();
+  await row("Show a receipt on the checkout page").getByRole("button", { name: "Send" }).click();
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
-  const went = await until(() => !!receipt && byId(receiptAgent?.id)?.worktreePath === receipt.worktreePath && byId(receiptAgent.id));
-  check(!!went && !went.taskId, "and its agent, made in the backlog, goes with it into its worktree", went && { worktreePath: went.worktreePath, taskId: went.taskId });
+  const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
+  check(
+    !!went && !went.taskId && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
+    "and its agent, made in the backlog, goes with it, on a branch of its own off its worktree",
+    went && { worktreePath: went.worktreePath, taskId: went.taskId },
+  );
   await row("Write the privacy policy").hover();
-  await row("Write the privacy policy").getByRole("button", { name: "Start" }).click();
+  await row("Write the privacy policy").getByRole("button", { name: "Send" }).click();
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(rowsLook.subs === 0 && rowsLook.branches === 0, "on the board, each a row of its own: none under another's, no branch", rowsLook);
-  // The checkout's own tabs: its Swarm manager and reviewer, nothing of the receipt's.
+  // The checkout's own tabs: its Swarm Manager and reviewer, nothing of the receipt's.
   await row("Build the checkout page").click();
   await until(async () => (await tabs()).includes("Reviewer 1"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Reviewer 1"]), "the checkout's tabs: its Swarm manager and its reviewer, no tab of the receipt's", await tabs());
+  check(same(await tabs(), ["Swarm Manager", "Reviewer 1"]), "the checkout's tabs: its Swarm Manager and its reviewer, no tab of the receipt's", await tabs());
 
-  // ---- the Swarm manager runs its reviewers now, as often as it likes: their verdicts back to it
+  // ---- the Swarm Manager runs its reviewers now, as often as it likes: their verdicts back to it
   fs.writeFileSync(path.join(TASK, "receipt.md"), "A receipt after paying.\n");
-  await page.locator(".main-header .main-tab", { hasText: "Swarm manager" }).click();
+  await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
   await page.fill(".thread-composer textarea", "/tool run_reviewers {}");
   await page.press(".thread-composer textarea", "Enter");
   const verdict = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK)?.review?.state === "passed", 20000);
   const back = await until(() => JSON.stringify(byId(MANAGER.id)?.messages.at(-1) ?? "").includes("passed"), 10000);
-  check(!!verdict && !!back, "run_reviewers: its reviewer reviews the work now, and its verdict (passed) comes back to the Swarm manager", byId(MANAGER.id)?.messages.at(-1));
+  check(!!verdict && !!back, "run_reviewers: its reviewer reviews the work now, and its verdict (passed) comes back to the Swarm Manager", byId(MANAGER.id)?.messages.at(-1));
 
-  // ---- a reviewer saved to the repo, to run on every swarm here: the other swarm gets it too, as a tab
+  // ---- a reviewer's tab, right-clicked: no menu (nothing saves it to the repo, nor makes it an agent); the other swarms get
+  // no copy of it
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Save to repo" }).hover();
-  await page.locator(".menu .menu-item", { hasText: "Run on every swarm, here" }).click();
-  const repo = await until(() => {
-    const file = path.join(DATA, "repo-reviewers.json");
-    const all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
-    return all.length === 1 && all[0];
-  });
-  const copy = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === byId(POLICY.id)?.worktreePath));
-  check(!!repo && repo.runs.kind === "local" && repo.instructions === "Check that nothing logs a secret." && !!copy && copy.repoReviewer === repo.id, "Save to repo › Run on every swarm, here: saved, and the other swarm gets a copy", { repo, copy: copy && { repoReviewer: copy.repoReviewer } });
+  const reviewerMenu = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+  if (reviewerMenu) await page.keyboard.press("Escape");
+  check(!reviewerMenu, "a reviewer's tab, right-clicked: no menu (no Save to repo, no Make agent)");
   await page.locator(".page-title .crumb").click();
   await row("Write the privacy policy").click();
-  await until(async () => (await tabs()).includes("Reviewer 1"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Reviewer 1"]), "its tab there", await tabs());
+  await plus.waitFor({ timeout: 10000 });
+  await sleep(500);
+  check(same(await tabs(), ["Swarm Manager"]) && !saved().some((t) => t.role === "reviewer" && t.worktreePath === byId(POLICY.id)?.worktreePath), "another swarm: its Swarm Manager alone, no copy of the reviewer", await tabs());
 
-  // ---- a new agent, before it's written to: made a reviewer agent, from its chat's quiet line
+  // ---- a new agent, before it's written to: an agent, with nothing in its chat or on its tab to make it a reviewer
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
-  await page.locator(".messages:not([hidden]) .make-reviewer").click();
-  await until(async () => (await tabs()).includes("Reviewer 2"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Reviewer 1", "Reviewer 2"]) && (await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "Make it a reviewer agent: its tab Reviewer 2, its instructions to type as messages (no note)", await tabs());
+  await page.locator(".messages:not([hidden])").waitFor();
+  await page.locator(".main-tab-item", { hasText: "Agent 1" }).click({ button: "right" });
+  const agentMenu = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+  if (agentMenu) await page.keyboard.press("Escape");
+  check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && (await page.locator(".make-reviewer").count()) === 0 && !agentMenu, "a new agent: no line in its chat to make it a reviewer, no menu on its tab", { tabs: await tabs(), agentMenu });
   await page.locator(".page-title .crumb").click();
 
   // ---- its tabs, each picked: that one shown, and its chat; then quickly, one after another: the last one's
   await row("Build the checkout page").click();
   await until(async () => (await tabs()).includes("Reviewer 1"));
   const showing = () => page.evaluate(() => document.querySelector(".chat-place .thread")?.getAttribute("data-chat") ?? null);
-  const ids = { "Swarm manager": MANAGER.id, "Reviewer 1": saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK)?.id };
+  const ids = { "Swarm Manager": MANAGER.id, "Reviewer 1": saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK)?.id };
   const picked = [];
-  for (const label of ["Reviewer 1", "Swarm manager", "Reviewer 1"]) {
+  for (const label of ["Reviewer 1", "Swarm Manager", "Reviewer 1"]) {
     await page.locator(".main-header .main-tab", { hasText: label }).click();
     await until(async () => (await shownTab()) === label && (await showing()) === ids[label], 3000);
     picked.push([label, (await shownTab()) === label && (await showing()) === ids[label]]);
   }
-  for (const label of ["Swarm manager", "Reviewer 1", "Swarm manager", "Reviewer 1"]) await page.locator(".main-header .main-tab", { hasText: label }).click();
+  for (const label of ["Swarm Manager", "Reviewer 1", "Swarm Manager", "Reviewer 1"]) await page.locator(".main-header .main-tab", { hasText: label }).click();
   await until(async () => (await showing()) === ids["Reviewer 1"], 3000);
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Reviewer 1" && (await showing()) === ids["Reviewer 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
@@ -249,7 +282,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   // ---- the sidebar's Projects: every project's tasks, each with its project's name
   await page.locator(".sidebar-head-label").click();
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "All projects");
-  const all = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => [r.dataset.title, r.querySelector(".task-title > .tag:last-child")?.textContent ?? null]));
+  const all = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => [r.dataset.title, r.querySelector(".task-title > .task-place")?.textContent ?? null]));
   check(
     all.some(([t, p]) => t === "Redo the landing" && p === "site") && all.some(([t, p]) => t === "Build the checkout page" && p === "demo") && (await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true",
     "Projects, clicked: every project's tasks on one board, each with its project's name; Projects picked out",
@@ -287,8 +320,22 @@ const byId = (id) => saved().find((t) => t.id === id);
     await plus.waitFor({ timeout: 10000 });
     await plus.click();
     await until(async () => (await shownTab()) === "Agent 1", 3000);
-    const helper = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "no-project"));
-    check(!!helper && helper.worktreePath === tidy.worktreePath, "its +: an agent in its worktree, as any task's", helper && { worktreePath: helper.worktreePath });
+    const helper = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "no-project"), 15000);
+    check(!!helper && helper.worktreePath !== tidy.worktreePath && branches()[helper.worktreePath] === tidy.worktreePath, "its +: an agent on a branch of its own, as any task's", helper && { worktreePath: helper.worktreePath });
+
+    // ---- Delete…, on its row: the task, and its agent's branch with it (asked, the branch counted), no task of its own left
+    await page.locator(".page-title .crumb").click();
+    const title = byId(tidy.id).title;
+    await row(title).hover();
+    await row(title).getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    const warned = await page.locator(".alert").innerText();
+    await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+    const cleared = await until(() => !byId(tidy.id) && !byId(helper?.id) && !fs.existsSync(helper?.worktreePath ?? "") && !fs.existsSync(tidy.worktreePath) && !(helper?.worktreePath in branches()), 15000);
+    await sleep(300);
+    const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
+    const left = { task: !!byId(tidy.id), taskFolder: fs.existsSync(tidy.worktreePath), agent: !!byId(helper?.id), agentFolder: fs.existsSync(helper?.worktreePath ?? ""), marks: branches(), popups: await page.locator(".error-popup").allInnerTexts() };
+    check(!!cleared && warned.includes("its agents’ branch") && !rows.includes("Agent 1") && !rows.includes(title), "Delete… a task: its agent's branch with it (the alert says so), no task left of either", { warned, rows, left });
   }
 
   check(logs.length === 0, "no errors", logs);

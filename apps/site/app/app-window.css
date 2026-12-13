@@ -666,9 +666,10 @@
   font-size: 12px;
 }
 
-/* A board: its tasks in groups, each its heading (its caret, its state's icon, its name and count) over its rows; the box
-   that makes a task at its foot. */
+/* A board: its tasks in two groups, In progress and Backlog, then Bots, each its heading (its caret, its icon, its name and
+   count) over its rows; the box that makes a task at its foot. */
 .aw-groups {
+  position: relative;
   flex: 1;
   min-height: 0;
   padding: 14px 28px 16px;
@@ -679,10 +680,16 @@
   margin-top: 16px;
 }
 
-/* Its rows' titles start where its heading's name does: past its caret, its icon and their gaps. */
+/* Its rows start where its heading's name does (a task's status's icon under it): past its caret, its icon and their gaps. */
 .aw-group {
   --title-in: 50px;
   position: relative;
+}
+
+/* Its rows, each in its place by its order. */
+.aw-rows {
+  display: flex;
+  flex-direction: column;
 }
 
 .aw-heading {
@@ -710,31 +717,31 @@
   font-weight: normal;
 }
 
-.aw-group-icon {
-  color: var(--a-faint);
-}
-
-.aw-group-icon.needs_you {
-  color: var(--a-busy);
-}
-
-.aw-group-icon.working {
+/* A status's icon, before a task's title (and a group's, on its heading), in its color: what's working gray and still (what's
+   at work shows in its rows, not a spinner), what needs you orange, Ready (In PR and Done the same check) green, Backlog
+   faint; In progress and Bots gray. */
+.aw-status {
   color: var(--a-muted);
 }
 
-.aw-group-icon:is(.ready, .in_pr) {
+.aw-status.needs_you {
+  color: var(--a-busy);
+}
+
+.aw-status.ready {
   color: var(--a-added);
 }
 
-.aw-group-icon.done {
-  color: var(--a-merged);
+.aw-status.backlog {
+  color: var(--a-faint);
 }
 
-/* A task's row: its title (its tags after it), who sees it, who made it, when it last changed, then its buttons' room. */
+/* A task's row: its status and title, its next step (72: Send, its uncommitted lines, or what it's ready for), its priority,
+   who sees it, who made it, when it last changed, then its ⋯' room. Its status's icon is under its heading's name. */
 .aw-task {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px 20px 32px 24px;
+  grid-template-columns: minmax(0, 1fr) 72px 24px 14px 20px 32px 24px;
   gap: 10px;
   align-items: center;
   height: 36px;
@@ -742,26 +749,26 @@
   border-radius: 8px;
 }
 
-/* A board with no tasks: the line alone in its middle, as the app's empty state is. */
-.aw-groups:has(> .aw-empty) {
-  display: flex;
-}
-
+/* A board with no tasks: the line in its middle, over all of it (Bots, its only group then, at its top), as the app's is. */
 .aw-empty {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: center;
   margin: 0;
   color: var(--a-muted);
+  pointer-events: none;
 }
 
-/* A row's button (a backlog task's Start), its room kept while it's hidden: shown while the row's pointed at, on its hover. */
+/* A row's buttons (a backlog task's Send, after its title; its ⋯, at its end), their room kept while they're hidden: shown
+   while the row's pointed at, on its hover; Send, pointed at, on its own background. */
 .aw-row-button {
   display: grid;
   place-items: center;
   width: 24px;
   height: 24px;
+  border-radius: 4px;
   color: var(--a-muted);
 }
 
@@ -771,12 +778,21 @@
   visibility: hidden;
 }
 
+.aw .aw-task-step .aw-row-button svg {
+  width: 16px;
+  height: 16px;
+}
+
 .aw .aw-task.hover .aw-row-button svg {
   visibility: visible;
 }
 
 .aw-task.hover::before {
   background: var(--a-hover);
+}
+
+.aw-task.hover .aw-task-step .aw-row-button {
+  background: var(--a-selected);
 }
 
 .aw-task-title {
@@ -793,22 +809,31 @@
   text-overflow: ellipsis;
 }
 
-.aw-tag {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--a-hover);
-  color: var(--a-muted);
-  font-size: 12px;
-  line-height: 18px;
+/* Its next step, in its column, at its right end: Send (above); its uncommitted lines (small, their digits tabular); or once
+   it's done, only to say so, what it's ready for: Ready to PR, a pull request's arrow, green; Ready to Merge, its agents'
+   branches into it, purple (Lucide's merge, turned to head right). */
+.aw-task-step {
+  display: grid;
+  place-items: center end;
 }
 
-.aw .aw-tag svg {
-  width: 12px;
-  height: 12px;
+.aw-task-step > .aw-counts {
+  gap: 3px;
+  font-size: 11px;
+}
+
+.aw-ready {
+  display: grid;
+  place-items: center;
+  color: var(--a-added);
+}
+
+.aw-ready.merge {
+  color: var(--a-merged);
+}
+
+.aw-ready.merge svg {
+  transform: rotate(90deg);
 }
 
 .aw-time {
@@ -839,35 +864,21 @@
   color: var(--a-text, #efede9);
 }
 
-/* A task's test agent, on its row after its title: a flask while it runs (how many of its tests it's run), then a green
-   check and how many passed, or a red cross and how many failed; a spinner while what failed is fixed. */
-.aw-test {
-  font-variant-numeric: tabular-nums;
-}
-
-.aw .aw-test .aw-test-icon,
-.aw .aw-test.fixing svg {
-  color: var(--a-busy);
-}
-
-.aw .aw-test.passed svg {
-  color: var(--a-added);
-}
-
-.aw-test.failed,
-.aw .aw-test.failed svg {
-  color: var(--a-removed);
-}
-
 /* A task's row: its own stacking, so what's behind it (its hover, its light) stays behind it. */
 .aw-task {
   isolation: isolate;
 }
 
-/* A task moving to another group, as it passes over the rows between. */
+/* A task moving up to the top (started, or just changed), as it passes over the rows between. */
 .aw-task.passing {
   z-index: 2;
   background: var(--a-bg);
+}
+
+/* A task queued from the box, its row carrying its title up from there into its place: over what it passes (on the page's
+   color, given it as it leaves the box). */
+.aw-task.rising {
+  z-index: 2;
 }
 
 /* What lit a task that just came in, behind it, 1 in from its top and bottom. */
@@ -890,9 +901,9 @@
   padding-left: 12px;
 }
 
-/* The walkthroughs, playing: what comes in, coming in; what opens, opening. A task's spec isn't cut at its foot, so a sent
-   item can move up into it from the input box. */
-.aw.live .aw-spec {
+/* The walkthroughs, playing: what comes in, coming in; what opens, opening. A task's spec and a board's tasks aren't cut at
+   their foot, so what's sent can move up into them from the input box. */
+.aw.live :is(.aw-spec, .aw-groups) {
   overflow: visible;
 }
 
@@ -929,9 +940,9 @@
   animation: aw-fade 400ms ease-out both;
 }
 
+/* A teammate's task coming in: fading in once the rows under it have made room, lit a moment. */
 .aw.live .aw-task.fresh {
-  overflow: hidden;
-  animation: aw-task-in 450ms ease-out backwards;
+  animation: aw-fade 400ms 300ms ease-out backwards;
 }
 
 .aw.live .aw-task.fresh::before {
@@ -944,16 +955,14 @@
   animation: aw-fade 350ms ease-out both;
 }
 
-/* A test agent's tag, coming in or changing as it plays (not one there from the start): popping in. */
-.aw.live .aw-test.pop {
+/* On a task's row, what changes as it plays: its status's icon (not the one it came in with), what it's ready for, popping
+   in; its uncommitted lines, fading in. */
+.aw.live :is(.aw-status.pop, .aw-ready) {
   animation: aw-pop 380ms cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
 }
 
-@keyframes aw-task-in {
-  from {
-    height: 0;
-    opacity: 0;
-  }
+.aw.live .aw-task-step > .aw-counts {
+  animation: aw-fade 400ms ease-out backwards;
 }
 
 @keyframes aw-lit {
@@ -1086,11 +1095,13 @@
     --title-in: 36px;
   }
 
+  /* A task's row: its status and title, its next step (as wide as what's in it), who made it and when; its priority, who
+     sees it and its ⋯ gone. */
   .aw-task {
-    grid-template-columns: minmax(0, 1fr) 20px 32px 24px;
+    grid-template-columns: minmax(0, 1fr) auto 20px 32px;
   }
 
-  .aw-task > .aw-dim {
+  .aw-task > :is(.aw-task-priority, .aw-dim, .aw-row-button) {
     display: none;
   }
 }

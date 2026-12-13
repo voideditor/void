@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { Select } from "radix-ui";
 import { useState, type ReactNode } from "react";
 import { usePopupBounds, type Align } from "./popups";
+import { Keys } from "./ui/Keys";
 
 interface Option {
   value: string;
@@ -37,7 +38,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
       <Select.ItemText asChild>
         <span className="label">{label}</span>
       </Select.ItemText>
-      {keys && <kbd className="menu-key" aria-hidden>{keys}</kbd>}
+      {keys && <Keys keys={keys} className="menu-key" hidden />}
     </Select.Item>
   );
   return (

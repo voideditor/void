@@ -198,14 +198,14 @@ const server = http.createServer((req, res) => {
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   /** The title of the task whose page shows (its first chat's). */
   const taskShown = () => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent ?? null);
-  /** The shown task's tab over its chat: its own chat's (Swarm manager), or an agent's. */
+  /** The shown task's tab over its chat: its own chat's (Swarm Manager), or an agent's. */
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
   const open = async (label, title) => {
-    const tab = AGENTS[title] ?? "Swarm manager";
+    const tab = AGENTS[title] ?? "Swarm Manager";
     await projectRow.locator(".row-main").click();
     await page.locator(`.kanban .task-row[data-title="${NAMES[label]}"]`).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, NAMES[label]);
-    if (tab !== "Swarm manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Swarm Manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await until(async () => (await shownTab()) === tab);
   };
   const replying = (t) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id);
@@ -422,7 +422,7 @@ const server = http.createServer((req, res) => {
   await open("other", "Other work");
   await app.evaluate(() => globalThis.notes[0].emit("click"));
   check(
-    !!(await until(async () => (await taskShown()) === "Read the docs" && (await shownTab()) === "Swarm manager")),
+    !!(await until(async () => (await taskShown()) === "Read the docs" && (await shownTab()) === "Swarm Manager")),
     "clicking one opens its chat",
     { task: await taskShown(), tab: await shownTab() },
   );

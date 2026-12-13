@@ -4,6 +4,7 @@ import Downloads, { DownloadButton, GitHubButton } from "./downloads";
 import SpecDemo from "./spec-demo";
 import TasksDemo from "./tasks-demo";
 import Stars from "./stars";
+import WorktreeRace from "./worktree-race";
 
 export default async function Home() {
   const stars = await gitHubStars();
@@ -20,7 +21,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Swarm-driven development</h2>
         <p className="feature-line">
-          Send many messages at a time to each task&rsquo;s Swarm manager. Managers create subagents and background tasks on your behalf, and they
+          Send many messages at a time to each task&rsquo;s Swarm Manager. Managers create subagents and background tasks on your behalf, and they
           only elevate the items that matter.
         </p>
         <div className="showcase-frame">
@@ -38,8 +39,16 @@ export default async function Home() {
         </div>
       </section>
       <section className="feature">
-        <h2>Reach the stars.</h2>
-        <p className="feature-line">Automatic testing mechanisms that steer your agents, without manually reviewing a single line of code.</p>
+        <h2>Built for swarms</h2>
+        <p className="feature-line">
+          Void implements a new copy-on-write protocol for starting worktrees, so you can create swarms 6x faster and with 20x less
+          disk usage.
+        </p>
+        <WorktreeRace />
+      </section>
+      <section className="feature">
+        <h2>Self-steering</h2>
+        <p className="feature-line">Void comes with automatic testing mechanisms that steer your agents, without manually reviewing a single line of code.</p>
         <Stars design="steps" />
       </section>
       <section className="closing">

@@ -7,6 +7,7 @@ import SiteHeader from "./site-header";
 import "./globals.css";
 import "./app-window.css";
 import "./stars.css";
+import "./worktree-race.css";
 
 export const metadata: Metadata = {
   title: "Void",

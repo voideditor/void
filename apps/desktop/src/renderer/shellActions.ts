@@ -1,15 +1,18 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import type { AgentThread, AppCommand, BrowserState, CreateThreadInput, NewProjectKind, Project, Thread } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type NewProjectKind, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
-import { NEW_TAB } from "./ChatTabs";
+import { textDataUrl } from "./attachments";
+import { makeTask } from "./boxTasks";
+import { WHY } from "./ConnectGitHub";
 import { closeFileTab } from "./fileDrafts";
-import { firstLine, type NewTask } from "./NewChat";
+import { startDeleting } from "./making";
+import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
-import { draftKey, draftOf, setDraft } from "./newChatDrafts";
-import { addProject, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell, type View } from "./shell";
+import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { botPage, boxAt, closedSide, showing, type Box, type Shell } from "./shell";
+import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
@@ -29,77 +32,6 @@ const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 const address = (url: string) => URL.parse(url)?.href ?? url;
 
 const reopened = ({ archivedAt: _, ...chat }: Thread): Thread => chat;
-
-/** An optional prop, left out while it has no value. */
-function some<K extends string, V>(key: K, value: V | null | undefined): Partial<Record<K, V>> {
-  const prop: Partial<Record<K, V>> = {};
-  if (value !== null && value !== undefined) prop[key] = value;
-  return prop;
-}
-
-/** A chat started from a box: its page at once, quiet while its worktree and chat are made, the box emptied for the next. */
-function startChat(s: Shell, target: Target, input: CreateThreadInput, title: string) {
-  const from = s.view;
-  const spec = !!input.spec;
-  const starting: View = { kind: "starting", title, target, spec };
-  s.setView(starting);
-  void (async () => {
-    try {
-      // The chat's code too, so the chat shows with its first reply started, not a frame before.
-      const [{ state: next, threadId }, { chatFor }] = await Promise.all([api.createThread(input), import("./chat")]);
-      queryClient.setQueryData(stateKey, next);
-      void queryClient.invalidateQueries({ queryKey: ["status", target.projectId] });
-      const made = next.threads.find((t) => t.id === threadId);
-      // Its task keeps the column its board had (shown if it was), and the boards' is closed and empty again.
-      const owner = made ? taskRootOf(next, made).id : threadId;
-      s.setSides((all) => {
-        const boards = all[NEW_TAB] ?? closedSide;
-        return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
-      });
-      if (from.kind === "new") s.markBox(from.target, false);
-      if (s.viewNow.current === starting) s.openThread(threadId);
-      if (made && !spec) void chatFor(made).regenerate();
-    } catch (err) {
-      // Back where it was started, what was typed back in its box (unless something else has been typed there since).
-      if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
-      if (s.viewNow.current === starting) s.setView(from);
-      report(err);
-    }
-  })();
-}
-
-/** What a box makes: on every project's board, in the project picked in it (or none). */
-async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }) {
-  const { text, task } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
-  const input = { ...target, text, files: box.files, spec: s.aiSettings?.mode === "spec", ...made, ...some("model", s.aiSettings?.model) };
-  // A PR reviewer or a recurring task: a project's.
-  const inProject = () => {
-    if (!target.projectId) throw new Error("PR reviewers and recurring tasks are a project's: make one on its board.");
-    return target.projectId;
-  };
-  switch (task.kind) {
-    case "run":
-      return startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, task.title || box.send?.worktreeName || firstLine(text));
-    case "backlog": {
-      queryClient.setQueryData(stateKey, (await api.createThread({ ...input, start: false })).state);
-      if (box.files.length) s.setView((current) => (current?.kind === "new" ? { ...current, files: [] } : current));
-      return;
-    }
-    // A PR reviewer: made, and its project's settings, which list them, open.
-    case "reviewer": {
-      const projectId = inProject();
-      await updateState(() => api.addRepoReviewer({ projectId, name: task.title, instructions: text, runs: "pr" }));
-      return s.setProjectSettingsFor(projectId);
-    }
-    // A recurring task: a task as any other, made now (opened, as one run is), and again every hour, day or week.
-    case "recurring": {
-      const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, every: task.every, ...made });
-      queryClient.setQueryData(stateKey, next);
-      if (threadId) s.openThread(threadId);
-    }
-  }
-}
 
 async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
   const [messages, { chatFile }] = await Promise.all([api.readAgentThread(agentThread.agent, agentThread.id), import("./chatFile")]);
@@ -170,10 +102,13 @@ function projectActions(s: Shell) {
       if ("name" in what) return s.setNaming(what.name);
       void addProject(what.add).then((projectId) => projectId && s.startNew(projectTarget(projectId)));
     },
-    /** The new project's name, typed in the sidebar's list (null, none). */
+    /** The new project's name, typed in the sidebar's list (null, none); one on GitHub, made once GitHub's connected. */
     nameProject: (name: string | null) => {
+      const how = s.naming;
       s.setNaming(null);
-      if (name && s.naming) createProject(s, name, s.naming);
+      if (!name || !how) return;
+      if (how === "local") return createProject(s, name, how);
+      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && createProject(s, name, how));
     },
     /** Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. */
     removeProject: (projectId: string) =>
@@ -191,34 +126,54 @@ function projectActions(s: Shell) {
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
+    /** A bot's row, clicked: its page (docs/design.md, A bot). */
+    openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
     openSettings: () => s.setSettingsOpen(true),
-    openApiKeys: () => {
-      s.setSettingsSection("providers");
-      s.setSettingsOpen(true);
-    },
+    openApiKeys: () => s.settingsAt("providers"),
     openShare: () => s.setInviting(true),
+    /** Invite people…'s Create a new team: Settings › Team, as far down as its Create a new team. */
+    openNewTeam: () => s.settingsAt("new-team"),
     newTask: s.newTask,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,
   };
 }
 
+/** A next step a task's agent's asked to do (Create PR, Merge PR #n): why it needs GitHub, what it's told, its skill. */
+export interface Ask {
+  why: string;
+  text: string;
+  /** Each attached, as built in or as the user changed it. */
+  skills: SkillId[];
+}
+
+/** The task's agent asked to do `ask`, its skills attached: GitHub connected first, if it isn't. */
+const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => void) => (projectId: string, worktreePath: string, ask: Ask) =>
+  void s.connectGitHub(ask.why).then((connected) => {
+    if (!connected) return;
+    const skills = (s.skills ?? []).filter((k) => ask.skills.includes(k.id));
+    instructIn(projectId, worktreePath, ask.text, skills.map((k) => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown") })));
+  }, report);
+
+/**
+ * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
+ * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
+ */
+const instructing = (s: Shell) => (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
+  const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt && !isSideChat(t);
+  const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
+  const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
+  if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
+  // In either mode: the agent gets it in its reply going, or in one of its own.
+  void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
+};
+
 function taskActions(s: Shell) {
-  /**
-   * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
-   * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
-   */
-  const instructIn = (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
-    const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt;
-    const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
-    const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
-    if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
-    // In either mode: the agent gets it in its reply going, or in one of its own.
-    void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
-  };
+  const instructIn = instructing(s);
   return {
     instructIn,
+    askWithSkill: askWithSkill(s, instructIn),
     mergeBranches: (projectId: string, task: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
@@ -241,30 +196,39 @@ function taskActions(s: Shell) {
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),
+    /** A task's Delete…: it and its branches (its agents') gone at once, asked first, as their folders are deleted. */
     deleteWorktree: (projectId: string, worktreePath: string) =>
       void (async () => {
         const label = await deletion(s, projectId, worktreePath);
         if (label === null) return;
+        const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path) ?? [];
+        s.setView((current) => (showing(s.state, current, projectId, worktreePath) ? boxAt(projectTarget(projectId)) : current));
+        const done = startDeleting([worktreePath, ...branches]);
         try {
-          const { state: next, deleted } = await api.deleteWorktree(projectId, worktreePath);
+          const { state: next } = await api.deleteWorktree(projectId, worktreePath);
           queryClient.setQueryData(stateKey, next);
-          if (deleted) s.setView((current) => (showing(s.state, current, projectId, worktreePath) ? boxAt(projectTarget(projectId)) : current));
         } catch (err) {
           void queryClient.invalidateQueries({ queryKey: stateKey });
           showError(`Couldn’t delete “${label}”`, err);
         } finally {
+          done();
           void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
         }
       })().catch(report),
-    /** An agent on a branch's ×: its branch deleted, asking first; if it was shown, its task's own chat shows. */
+    /** An agent on a branch's ×: its branch deleted, asking first, its tab gone at once; if it was shown, its task's own chat shows. */
     removeAgent: (projectId: string, branch: string) =>
       void (async () => {
         const { thread, taskRoot } = s;
         if ((await deletion(s, projectId, branch)) === null) return;
-        const { state: next } = await api.deleteWorktree(projectId, branch);
-        queryClient.setQueryData(stateKey, next);
-        void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
         if (thread?.worktreePath === branch && taskRoot) s.openThread(taskRoot.id);
+        const done = startDeleting([branch]);
+        try {
+          const { state: next } = await api.deleteWorktree(projectId, branch);
+          queryClient.setQueryData(stateKey, next);
+        } finally {
+          done();
+          void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
+        }
       })().catch(report),
     openChat: (threadId: string) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
@@ -324,11 +288,8 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       );
     },
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
-    /** What a chat's agent opens beside it, in its task's column, wherever the user is when it does. */
-    openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => {
-      const chat = s.state.threads.find((t) => t.id === threadId);
-      s.openBeside(change, chat ? taskRootOf(s.state, chat).id : threadId);
-    },
+    /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
     continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, null, [file]),
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
@@ -383,15 +344,6 @@ function typeIntoChat(event: KeyboardEvent) {
   if (box && !box.disabled) box.focus();
 }
 
-/** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
-async function replyAsSaved(threadId: string) {
-  const chat = await import("./chat");
-  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
-  for (let waited = 0; chat.replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
-  if (saved?.messages.at(-1)?.role === "user") chat.replyAsSaved(saved);
-}
-
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
   window.addEventListener(type, handler, capture);
   return () => window.removeEventListener(type, handler, capture);
@@ -412,14 +364,19 @@ export function useShellActions(s: Shell) {
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
   const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id) });
   const sideActions = useStableCallbacks({
-    show: (key: string) => s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key })),
+    /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
+    show: (key: string) => {
+      s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key }));
+      if (s.panes.side.some((t) => t.key === key && t.kind === "chat")) focusSideChat();
+    },
     update: (change: (panes: Panes) => Panes) => s.updatePanes(change),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made first, for the task shown now, wherever the user is by then. */
+    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
     openBrowser: (key: string) => {
       const owner = s.sideKey;
       void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
     },
+    newChat: (key: string) => newSideChat(s, key),
   });
   useEffect(() => {
     const offs = [
@@ -432,7 +389,7 @@ export function useShellActions(s: Shell) {
       on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
-      on("chat:reply", (threadId) => void replyAsSaved(threadId).catch(report)),
+      on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),
@@ -450,6 +407,8 @@ export function useShellActions(s: Shell) {
       listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
     ];
     void queryClient.invalidateQueries({ queryKey: stateKey });
+    // Read as the window opens (again after signing in), for the chats it makes.
+    void queryClient.prefetchQuery(chatOriginQuery);
     return () => {
       for (const off of offs) off();
     };

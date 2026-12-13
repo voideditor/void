@@ -82,6 +82,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar");
   await page.emulateMedia({ colorScheme: null });
+  // Its colors are light's (the app's dark till a theme's picked).
+  await page.evaluate(() => window.api.setTheme("light"));
   const shot = async (name) => {
     if (!PREFIX) return;
     await sleep(300);
@@ -127,7 +129,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".side").waitFor();
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option").allInnerTexts();
-  check(same(options, ["Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering changes, files, the terminal, the browser, a PR review and CI Overview", options);
+  check(same(options, ["New Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");

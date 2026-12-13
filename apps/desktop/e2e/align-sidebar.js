@@ -4,7 +4,7 @@
 // project and Settings is on their ⋯' column, at their right, in a row's height. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
-// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their titles under its name and
+// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their state's icons under its name and
 // their priorities under its icon.
 // The title bar, the header's buttons under it, menus, tooltips, the Kanban box's suggestions, dialogs and Settings sit on
 // whole pixels, their icons on their words' lowercase letters too; renaming in place keeps the name where it was.
@@ -164,7 +164,7 @@ const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
-  // Nothing in its task waits on the user (which would put it under Todo, not In Progress, as its replies do): a message sent
+  // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
   // in a spec is an item of its own, which leaves another's question open.
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
@@ -315,6 +315,8 @@ function kanbanRows() {
       // Who sees it, between who made it and when: the team, or just them.
       ghost: box(row.querySelector(":scope > .task-share svg")),
       label: text(title?.querySelector(":scope > .label")),
+      // Its state's icon, before its title.
+      status: box(title?.querySelector(":scope > .status-icon")),
       number: text(title?.querySelector(":scope > .tag")),
       person: box(row.querySelector(":scope > .task-person .avatar")),
       personName: text(row.querySelector(":scope > .task-person .label")),
@@ -336,6 +338,7 @@ function kanbanRows() {
       // Its icon's middle.
       icon: icon && { cx: box(icon).cx, cy: box(icon).cy },
       label: words(heading.querySelector(":scope > .label")),
+      count: words(heading.querySelector(":scope > .kanban-count")),
     };
   });
   return { rows, headings };
@@ -371,6 +374,8 @@ function menus() {
       icon: box(iconOf(item)),
       label: text(item.querySelector(".label")),
       key: text(item.querySelector(".menu-key")),
+      drawn: [...item.querySelectorAll(".menu-key .key-drawn svg")].map(box),
+      glyphs: item.querySelector(".menu-key")?.textContent.match(/[⌘⇧⌥↩]/g)?.length ?? 0,
     })),
   }));
 }
@@ -379,7 +384,7 @@ function tooltips() {
   const { box, text } = window.__align;
   return [...document.querySelectorAll(".tooltip")].map((tip) => {
     const lines = tip.querySelector(".tip-list") ? [...tip.querySelector(".tip-list").children].map(text) : [text(tip)];
-    return { content: tip.textContent.slice(0, 40), box: box(tip), lines, keys: text(tip.querySelector(".tip-keys")) };
+    return { content: tip.textContent.slice(0, 40), box: box(tip), lines, keys: text(tip.querySelector(".tip-keys")), drawn: [...tip.querySelectorAll(".tip-keys .key-drawn svg")].map(box), glyphs: tip.querySelector(".tip-keys")?.textContent.match(/[⌘⇧⌥↩]/g)?.length ?? 0 };
   });
 }
 
@@ -398,6 +403,17 @@ function newChat() {
   );
 }
 
+/** A project's Settings…: its folder's row (its icons, its name, its label) and its environment variables' rows. */
+function projectSettings() {
+  const { box, text } = window.__align;
+  const m = document.querySelector(".project-settings-modal");
+  const folder = m.querySelector(".project-folder-setting");
+  return {
+    folder: folder && { icons: [...folder.querySelectorAll(":scope > svg, :scope > .icon-button svg")].map(box), name: text(folder.querySelector(".folder-name")), label: text(folder.closest(".setting").querySelector(".setting-label")) },
+    envVars: [...m.querySelectorAll('[data-setting="Env variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
+  };
+}
+
 function dialogs() {
   const { box, text, iconOf } = window.__align;
   const alert = document.querySelector(".alert");
@@ -409,7 +425,6 @@ function dialogs() {
     const top = s.getBoundingClientRect().top - view.getBoundingClientRect().top;
     return top > -1 && top < padding + 1;
   });
-  const folder = page?.querySelector(".project-folder-setting");
   const head = m?.querySelector(".connect-head");
   return {
     alert: alert && { box: box(alert), buttons: [...alert.querySelectorAll(".alert-buttons .button")].map(box) },
@@ -420,8 +435,6 @@ function dialogs() {
       sidebar: box(document.querySelector(".sidebar")),
       nav: [...m.querySelectorAll(".settings-nav-item")].map((i) => ({ box: box(i), icon: box(iconOf(i)), label: text(i.querySelector(".label")) })),
       closed: [...(page?.querySelectorAll(".archived li") ?? [])].map((li) => ({ label: text(li.querySelector(".label")), svgs: [...li.querySelectorAll(".icon-button svg")].map(box) })),
-      folder: folder && { icons: [...folder.querySelectorAll(":scope > svg, :scope > .icon-button svg")].map(box), name: text(folder.querySelector(".folder-name")), label: text(folder.closest(".setting").querySelector(".setting-label")) },
-      envVars: [...(page?.querySelectorAll('[data-setting="Env variables"] .setting-list li') ?? [])].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
       back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-label"))?.left },
       methods: [...m.querySelectorAll(".connect-method")].map((l) => ({ radio: box(l.querySelector(".radio")), label: text(l.querySelector(":scope > span")) })),
     },
@@ -549,7 +562,7 @@ function checkSidebar(theme, { rows, head, heading, update }) {
  * middle, in their rows' middle; their smaller words (why it waits, the PR's number, when) and line counts' digits on their
  * names' baseline; all on whole pixels; a next step a button's size; names, places and every column each at one edge. Each
  * group's heading: its caret and icon on its name's lowercase letters' middle, in its background's middle; as tall and
- * wide as its rows; their titles under its name, right of its icon (their state is its).
+ * wide as its rows; their state's icons under its name (their titles after them), right of its icon.
  */
 function checkKanban(theme, { rows, headings }) {
   const at = (what) => `${theme}: ${what}`;
@@ -605,7 +618,8 @@ function checkKanban(theme, { rows, headings }) {
     const under = rows.filter((r) => r.group === h.group);
     const middle = (h.background.y + h.background.b) / 2;
     return [
-      ...offCenter([[`${h.group}'s caret`, h.caret, h.label], [`${h.group}'s icon`, h.icon, h.label]]),
+      // On its name's capitals' middle (Needs you, Ready: what the eye goes by), not its lowercase letters' as a row's.
+      ...offBy([[`${h.group}'s caret off its name's capitals' middle`, h.caret.cy, h.label.capMid], [`${h.group}'s icon off its name's capitals' middle`, h.icon.cy, h.label.capMid]]),
       ...offBy([[`${h.group}'s caret off its middle`, h.caret.cy, middle], [`${h.group}'s icon off its middle`, h.icon.cy, middle]], 0.01),
       ...offBy(
         under.flatMap((r) => [
@@ -614,15 +628,15 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows in under its name: their titles start where its name does; its own icon (by its middle) left of them, in a
-      // column of its own, right over their priorities' icons (each in the middle of its 24).
-      ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s title`, h.label.left, r.label?.left ?? 0])),
-      ...offBy(under.filter((r) => r.columns.length > 5).map((r) => [`${h.group}'s icon over ${named(r)}'s priority`, h.icon.cx, (r.columns[0] ?? 0) + 12])),
+      // Its rows in under its name: their state's icons start where its name does, their titles after them; its own icon (by
+      // its middle) left of them.
+      ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s state`, h.label.left, r.status?.x ?? 0])),
       ...(under.some((r) => h.icon.cx + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
+      ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 1 && heads.length === 0, at("each group's heading: its caret and icon on its name's lowercase letters' middle, in its middle; as tall and wide as its rows; their titles under its name, right of its icon"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: its caret and icon on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; their titles under its name, right of its icon"), heads);
 }
 
 /**
@@ -656,12 +670,17 @@ function checkBars(theme, { title, header, side }, open) {
   check(over.length === 0, at("over them, the title bar: 8 taller, on whole pixels, no buttons in it but a task's priority, the header right under it"), over);
 }
 
-/** A menu's entries: on whole pixels down, icons on their words' lowercase letters, keys and numbers on their baseline. */
+/**
+ * A menu's entries: on whole pixels down, icons on their words' lowercase letters, keys and numbers on their baseline, a
+ * drawn key (⌘ ⇧ ⌥ ↩: Keys) on the words' lowercase letters as an icon is (a font's ↩ sat high on its baseline).
+ */
 function checkMenu(theme, name, list) {
   const off = [];
   for (const m of list) {
     off.push(...offPixels([["menu", m.box, "xyh"], ...m.items.map((i) => [`"${i.name}"`, i.box, "xyh"]), ...m.items.map((i) => [`"${i.name}" icon`, i.icon])]));
     off.push(...offCenter(m.items.map((i) => [`"${i.name}" icon`, i.icon, i.label])));
+    off.push(...offCenter(m.items.flatMap((i) => i.drawn.map((d, n) => [`"${i.name}" drawn key ${n + 1}`, d, i.label]))));
+    off.push(...m.items.filter((i) => i.glyphs !== i.drawn.length).map((i) => `"${i.name}": ${i.glyphs - i.drawn.length} of ⌘ ⇧ ⌥ ↩ typed, not drawn`));
     off.push(...offBy(m.items.flatMap((i) => [[`"${i.name}" key`, i.key?.baseline, i.label?.baseline], [`"${i.name}" icon off its middle`, i.icon?.cy, i.box.cy, 0.01]])));
   }
   check(list.length > 0 && off.length === 0, `${theme}: ${name}: entries on whole pixels, icons on their words' lowercase letters, keys on their baseline`, off);
@@ -674,6 +693,8 @@ function checkTips(theme, name, list) {
     off.push(...offPixels([[`"${t.content}"`, t.box, "yh"]]));
     if (t.lines.length === 1) off.push(...offBy([[`"${t.content}" capitals' middle − its middle`, t.lines[0].capMid, t.box.cy]]));
     off.push(...offBy([[`"${t.content}" keys' baseline`, t.keys?.baseline, t.lines[0]?.baseline]]));
+    off.push(...offCenter(t.drawn.map((d, n) => [`"${t.content}" drawn key ${n + 1}`, d, t.lines[0]])));
+    if (t.glyphs !== t.drawn.length) off.push(`"${t.content}": ${t.glyphs - t.drawn.length} of ⌘ ⇧ ⌥ ↩ typed, not drawn`);
   }
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
@@ -698,6 +719,16 @@ function checkNewChat(theme, nc) {
  * Settings, a page: on whole pixels; its column the sidebar's width and edge, Back at its top 12 over the rest, its arrow on
  * its word's middle and in line with the sections' names; icons on their words.
  */
+function checkProjectSettings(theme, s) {
+  const off = [];
+  if (s.folder) {
+    off.push(...offCenter(s.folder.icons.map((icon, i) => [`folder icon ${i}`, icon, s.folder.name])));
+    off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
+  }
+  for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
+  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: a project's Settings… on whole pixels, its icons on their words' lowercase letters`, off);
+}
+
 function checkSettings(theme, page, s) {
   const off = [
     ...offPixels([["page", s.box], ["Back", s.pageBack.box, "xyh"], ["Back's arrow", s.pageBack.icon], ...s.nav.map((i) => [`"${i.label.text}"`, i.box, "xyh"]), ...s.nav.map((i) => [`"${i.label.text}" icon`, i.icon])]),
@@ -709,11 +740,6 @@ function checkSettings(theme, page, s) {
     ]),
     ...offCenter(s.closed.flatMap((c) => c.svgs.map((svg, i) => [`"${c.label.text}" button ${i}`, svg, c.label]))),
   ];
-  if (s.folder) {
-    off.push(...offCenter(s.folder.icons.map((icon, i) => [`folder icon ${i}`, icon, s.folder.name])));
-    off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
-  }
-  for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
   if (s.back) off.push(...offCenter([["back", s.back.svg, s.back.title]]), ...offBy([["back icon's left − the page's names'", s.back.svg.x, s.back.column]]));
   for (const m of s.methods) off.push(...offCenter([[`"${m.label.text}" radio`, m.radio, m.label]]), ...offPixels([[`"${m.label.text}" radio`, m.radio, "yh"]]));
   check(off.length === 0, `${theme}: Settings (${page}) on whole pixels, Back 12 over the sections, its icons, radios and arrows on their words' lowercase letters`, off);
@@ -768,7 +794,7 @@ function checkSettings(theme, page, s) {
     await taskRow(title).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
     if (tab) await page.locator(".main-header .main-tab", { hasText: tab }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab ?? "Swarm manager" }).waitFor();
+    await page.locator(".main-header .main-tab-item.selected", { hasText: tab ?? "Swarm Manager" }).waitFor();
   };
   /** The tooltips shown on hovering it: away and back again, a few times, as one doesn't always open at once. */
   /** `locator`'s tooltip, hovered; `within`, hovered first, for a button that shows only while its row is. */
@@ -820,7 +846,7 @@ function checkSettings(theme, page, s) {
 
     // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.closest(".kanban-group")?.dataset.group, T.plan.title)) === "in_progress");
+    await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.closest(".kanban-group")?.dataset.group, T.plan.title)) === "working");
     await away();
     await sleep(200);
     checkKanban(theme, await page.evaluate(kanbanRows));
@@ -842,6 +868,12 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
+    // The box opened out, its Makes: ↩ by Run mode, ⌘↩ by Backlog.
+    await page.fill(".kanban .composer textarea", "Line one");
+    await page.press(".kanban .composer textarea", "Shift+Enter");
+    await page.locator(".kanban .composer-props").waitFor();
+    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer button[aria-label="Makes"]')));
+    await page.fill(".kanban .composer textarea", "");
     checkMenu(
       theme,
       "a project's ⋯ menu",
@@ -928,11 +960,16 @@ function checkSettings(theme, page, s) {
     await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
-    await page.locator(".settings-nav-item", { hasText: "demo" }).click();
-    await page.locator('.settings-page:not([data-state=inactive]) [data-setting="Env variables"] .setting-list li').first().waitFor();
-    checkSettings(theme, "a project's", (await page.evaluate(dialogs)).settings);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
+    // A project's own settings: its Settings… (its row's right-click menu, S), a dialog of their own.
+    await page.locator(".tree .row", { has: page.locator('.row-main > .label:text-is("demo")') }).click({ button: "right" });
+    await page.locator('[role="menu"]').waitFor();
+    await page.keyboard.press("s");
+    await page.locator('.project-settings-modal [data-setting="Env variables"] .setting-list li').first().waitFor();
+    checkProjectSettings(theme, await page.evaluate(projectSettings));
+    await page.keyboard.press("Escape");
+    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   }
 
   // ---- at an odd window size, dialogs are still on whole pixels, their edges crisp

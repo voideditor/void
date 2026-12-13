@@ -40,11 +40,11 @@ interface ModelPickerProps {
 }
 
 /**
- * The model replies come from, in a composer, by provider (searched, with many), its providers' icons in a column at
- * the menu's left (All providers first), one clicked its models alone, the picked model's provider's as it opens (typed
- * in its search, every one's); a name cut short, said whole in a tooltip; under them, what that model can be told,
- * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a
- * way to Settings instead.
+ * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
+ * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first), one clicked
+ * its models alone, the picked model's provider's as it opens (typed in its search, every one's); a name cut short, said
+ * whole in a tooltip; under them, what that model can be told, disabled where it can't: how hard it thinks (Effort, a menu
+ * of its levels) and its fast mode. With no provider yet, a way to Settings instead.
  */
 export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
@@ -102,8 +102,11 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
               {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} onSearch={() => setFilter(null)} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
-            <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
-            <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
+            {/* One row: Fast at its left, Effort the rest. */}
+            <div className="model-menu-tune">
+              <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
+              <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
+            </div>
           </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -111,7 +114,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   );
 }
 
-/** The providers' icons, a column at the menu's left: one clicked, its models alone, its icon's button on; clicked again, every one's. */
+/** The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's). */
 function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
@@ -127,7 +130,7 @@ function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: st
             className={clsx("icon-button small", filter === provider.id && "on")}
             aria-label={provider.name}
             aria-pressed={filter === provider.id}
-            onClick={() => onFilter(filter === provider.id ? null : provider.id)}
+            onClick={() => onFilter(provider.id)}
           >
             <ProviderIcon provider={provider} />
           </button>
@@ -241,12 +244,12 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
   );
 }
 
-/** The model's fast mode, on or off: a lightning bolt where a check would be, filled while it's on; the menu stays open. Disabled where it has none. */
+/** The model's fast mode, on or off: a lightning bolt, filled while it's on; the menu stays open. Disabled where it has none. */
 function FastToggle({ model, on, disabled }: { model: ModelOption; on: boolean; disabled: boolean }) {
   return (
     <DropdownMenu.CheckboxItem className="menu-item" checked={on} disabled={disabled} onCheckedChange={(next) => setFast(model.id, next)} onSelect={stayOpen}>
       <span className="label">Fast</span>
-      <Zap size={12} className="menu-check" fill={on ? "currentColor" : "none"} aria-hidden />
+      <Zap size={12} className="menu-icon" fill={on ? "currentColor" : "none"} aria-hidden />
     </DropdownMenu.CheckboxItem>
   );
 }

@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { TaskStatus } from "../shared/kanban";
 import { NO_PROJECT, type BotColor, type CodeKind, type SetupState, type Team } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
+import { gitHubHandlers, signOutOurCli } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { fakeEncryptor, safeStorageEncryptor, type Encryptor } from "./secrets";
 import { jsonFile, readJson, writeJson } from "./store";
@@ -20,6 +21,8 @@ const backPage = (done: string) =>
   `<!doctype html><meta charset="utf-8"><title>Void</title><body style="margin:0;display:grid;place-items:center;height:100vh;background:#141416;color:#ececf0;font:15px/22px system-ui,sans-serif"><p>${done} You can close this tab and go back to Void.</p>`;
 
 type Columns<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
+/** A table whose rows point at another's: its foreign key `Key`, from `From` to `Table`'s `To` (so a select can embed it). */
+type Pointing<Row, Key extends string, From extends string[], Table extends string, To extends string[]> = Omit<Columns<Row>, "Relationships"> & { Relationships: [{ foreignKeyName: Key; columns: From; isOneToOne: false; referencedRelation: Table; referencedColumns: To }] };
 type Rpc<Args, Returns> = { Args: Args; Returns: Returns };
 type Nothing = Record<string, never>;
 export type TaskRow = {
@@ -48,11 +51,9 @@ type Database = {
       profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean }>;
       devices: Columns<{ id: string; install_id: string }>;
       projects: Columns<{ id: string; org_id: string; repo: string; name: string }>;
-      tasks: Omit<Columns<TaskRow>, "Relationships"> & {
-        Relationships: [{ foreignKeyName: "tasks_project"; columns: ["project_id", "org_id"]; isOneToOne: false; referencedRelation: "projects"; referencedColumns: ["id", "org_id"] }];
-      };
-      task_chats: Columns<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }>;
-      messages: Columns<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }>;
+      tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
+      task_chats: Pointing<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
+      messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
       pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
     };
     Views: Nothing;
@@ -64,6 +65,7 @@ type Database = {
       reset_invite: Rpc<{ org: string }, string>;
       remove_member: Rpc<{ org: string; person: string }, undefined>;
       leave_org: Rpc<{ org: string }, undefined>;
+      delete_org: Rpc<{ org: string }, undefined>;
       rename_org: Rpc<{ org: string; name: string }, undefined>;
       link_github: Rpc<Nothing, string | null>;
       device_seen: Rpc<Device, undefined>;
@@ -84,8 +86,11 @@ const SAID: Partial<Record<string, string>> = {
   otp_expired: "That code is wrong or has expired.",
   over_email_send_rate_limit: "Too many emails: wait a minute, then try again.",
   email_address_invalid: "That isn’t an email address.",
+  identity_already_exists: "That GitHub account is connected to another Void account.",
+  single_identity_not_deletable: "It’s how you sign in to Void, so it can’t be disconnected.",
 };
-const said = (code: string | undefined, message = "") => new Error((code && SAID[code]) || message);
+/** In words a person knows if it's one of SAID's; its code, and what Supabase said, kept on it. */
+const said = (code: string | undefined, message = "") => Object.assign(new Error((code && SAID[code]) || message), { code, supabase: message });
 
 /** A Supabase answer's data; its error thrown, in words a person knows if it's one of SAID's. */
 export function ok<T>(response: { data: T; error: null } | { error: { message: string; code?: string | undefined } }): T {
@@ -100,6 +105,8 @@ let backend: Backend;
 let seeded = false;
 let accountChanged = (): void => {};
 let stopBrowser = (): void => {};
+/** The page a sign-in in the browser waits on, to open again (GitHub's Open GitHub). */
+let browserPage: string | null = null;
 /** Resolves once Cancel, or another sign-in begun in its place, ends the one going in the browser. */
 const cancelled = () => {
   stopBrowser();
@@ -123,6 +130,7 @@ async function inBrowser(start: (redirectTo: string) => Promise<{ url: string }>
     const address = server.address();
     const page = await Promise.race([start(`http://127.0.0.1:${typeof address === "object" ? address?.port : address}${CALLBACK_PATH}`), cancel]);
     if (page === "cancelled") return false;
+    browserPage = page.url;
     void shell.openExternal(page.url);
     const at = await Promise.race([back, cancel]);
     if (at === "cancelled") return false;
@@ -134,12 +142,20 @@ async function inBrowser(start: (redirectTo: string) => Promise<{ url: string }>
     }
     const error = at.searchParams.get("error_description") ?? at.searchParams.get("error");
     const code = at.searchParams.get("code");
-    if (error || !code) throw new Error(error ?? failed);
+    if (error || !code) throw said(at.searchParams.get("error_code") ?? undefined, error ?? failed);
     await exchange(code);
     return true;
   } finally {
+    browserPage = null;
     server.close();
   }
+}
+
+/** The GitHub account picked on GitHub's page is this Void account's already (Supabase: "Identity is already linked"): nothing to link. */
+function linkedHere(err: unknown): true {
+  const words = err instanceof Error && "supabase" in err ? String(err.supabase) : "";
+  if (err instanceof Error && "code" in err && err.code === "identity_already_exists" && /already linked/i.test(words) && !/another/i.test(words)) return true;
+  throw err;
 }
 
 /** Its session kept in account.json, encrypted, so it survives restarts. */
@@ -191,8 +207,18 @@ function supabase(dir: string, encryptor: Encryptor) {
     forgot: async (email: string): Promise<void> => void ok(await auth.resetPasswordForEmail(email)),
     newPassword: async (password: string): Promise<void> => void ok(await auth.updateUser({ password })),
     google: () => inBrowser(async (redirectTo) => ok(await auth.signInWithOAuth({ provider: "google", options: { redirectTo, skipBrowserRedirect: true } })), exchange, "Signed in.", "Google didn’t sign you in."),
-    /** Links a GitHub account to the account (its GitHub identity: verified, as the app's own GitHub sign-in isn't). */
-    gitHub: () => inBrowser(async (redirectTo) => ok(await auth.linkIdentity({ provider: "github", options: { redirectTo, skipBrowserRedirect: true } })), exchange, "GitHub connected.", "GitHub didn’t connect."),
+    /**
+     * Links a GitHub account to the account (its GitHub identity: verified, as the GitHub CLI's login isn't): GitHub's account
+     * picker first, `hint` (the GitHub CLI's) suggested on it.
+     */
+    gitHub: (hint: string | null) =>
+      inBrowser(async (redirectTo) => ok(await auth.linkIdentity({ provider: "github", options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account", ...(hint ? { login: hint } : {}) } } })), exchange, "GitHub connected.", "GitHub didn’t connect."),
+    /** Its GitHub identities unlinked: all, or (`keepNewest`) all but the one linked last, so there's one at a time. */
+    unlinkGitHub: async (keepNewest: boolean) => {
+      const linked = (ok(await auth.getUserIdentities())?.identities ?? []).filter((i) => i.provider === "github");
+      linked.sort((a, b) => Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? ""));
+      for (const identity of keepNewest ? linked.slice(1) : linked) ok(await auth.unlinkIdentity(identity));
+    },
     signOut: async () => {
       const { error } = await auth.signOut();
       if (error) throw said(error.code, error.message);
@@ -212,8 +238,10 @@ function supabase(dir: string, encryptor: Encryptor) {
 
 /**
  * For the checks (--mock-ai): no network, the account kept in fake-account.json for them to read. Signed in to start with on
- * data used before (theirs is seeded). Any password but "wrong" signs in; the emailed code is 123456; Google signs in at once,
- * or with VOID_FAKE_GOOGLE=wait never comes back (but for Cancel), or with =fail fails.
+ * data used before (theirs is seeded), GitHub linked (void-tester). Any password but "wrong" signs in; the emailed code is
+ * 123456; Google signs in at once, or with VOID_FAKE_GOOGLE=wait never comes back (but for Cancel), or with =fail fails.
+ * GitHub links at once the account suggested (the GitHub CLI's) or another the checks `pick`; with VOID_FAKE_GITHUB=wait,
+ * once they `approve` it (or Cancel); =fail fails; one `taken` is another Void account's.
  */
 function standIn(dir: string, setUpBefore: boolean): Backend {
   interface Fake {
@@ -223,13 +251,23 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     pending?: { email: string; kind: CodeKind };
     known?: string[];
     github?: string;
+    pick?: string;
+    approve?: boolean;
+    taken?: string;
   }
-  const fake = jsonFile<Fake>(() => path.join(dir, "fake-account.json"), () => ({ user: setUpBefore ? { id: randomUUID(), email: "someone@example.com" } : null, profile: {}, devices: [] }));
+  const fake = jsonFile<Fake>(() => path.join(dir, "fake-account.json"), () => ({ user: setUpBefore ? { id: randomUUID(), email: "someone@example.com" } : null, profile: {}, devices: [], ...(setUpBefore ? { github: "void-tester" } : {}) }));
   const edit = async (change: (f: Fake) => Fake): Promise<void> => {
     await fake.change(change);
   };
   const signedIn = (email: string) => ({ pending: _done, ...f }: Fake): Fake => ({ ...f, user: { id: f.user?.email === email ? f.user.id : randomUUID(), email }, known: [...new Set([...(f.known ?? []), email])] });
   const pending = (kind: CodeKind) => (email: string) => edit((f) => ({ ...f, pending: { email, kind } }));
+  /** GitHub's page, waiting: true once the checks approve it, false once it's cancelled. */
+  const approved = async () => {
+    const cancel = cancelled();
+    while (!(await fake.read()).approve) if ((await Promise.race([cancel, new Promise((wait) => setTimeout(wait, 100))])) === "cancelled") return false;
+    stopBrowser = () => {};
+    return true;
+  };
   return {
     current: async () => (await fake.read()).user,
     signIn: async (email, password) => {
@@ -259,11 +297,16 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
       await edit(signedIn("google-user@example.com"));
       return true;
     },
-    gitHub: async () => {
+    gitHub: async (hint) => {
       if (process.env.VOID_FAKE_GITHUB === "fail") throw new Error("GitHub didn’t connect.");
-      await edit((f) => ({ ...f, github: "void-tester" }));
+      if (process.env.VOID_FAKE_GITHUB === "wait" && !(await approved())) return false;
+      const { pick, taken } = await fake.read();
+      const login = pick ?? hint ?? "void-tester";
+      if (login === taken) throw said("identity_already_exists", "Identity is already linked to another user");
+      await edit(({ pick: _picked, approve: _approved, ...f }) => ({ ...f, github: login }));
       return true;
     },
+    unlinkGitHub: (keepNewest) => (keepNewest ? Promise.resolve() : edit(({ github: _gone, ...f }) => f)),
     signOut: () => edit((f) => ({ ...f, user: null })),
     analytics: (enabled) => edit((f) => ({ ...f, profile: { ...f.profile, analytics_enabled: enabled } })),
     linkGitHub: async () => (await fake.read()).github ?? null,
@@ -328,6 +371,30 @@ export async function registerAccount(dir: string): Promise<void> {
   await Promise.race([signedIn(), new Promise((wait) => setTimeout(wait, 1500))]);
 }
 
+/** The GitHub account linked to the Void account (its GitHub identity), which PR reviewers go by: one at a time. */
+const gitHubLink = {
+  gitHubLinked: () => backend.linkGitHub(),
+  connectGitHub: async () => {
+    if (!(await currentAccount())) throw new Error("Sign in to Void first.");
+    if (!(await backend.gitHub((await gitHubHandlers.gitHubAccount()).login).catch(linkedHere))) return null;
+    // One GitHub account at a time: the one this replaced, if it did, goes (still linked, it's harmless: the newest counts).
+    await backend.unlinkGitHub(true).catch((err: unknown) => console.error("couldn't unlink the GitHub account before:", err instanceof Error ? err.message : err));
+    const login = await backend.linkGitHub();
+    if (!login) throw new Error("GitHub didn’t connect.");
+    return login;
+  },
+  cancelGitHub: () => stopBrowser(),
+  reopenSignIn: async () => {
+    if (browserPage) await shell.openExternal(browserPage);
+  },
+  // The account's GitHub unlinked (its profile cleared: PR reviewers stop going by it), and the GitHub CLI signed out if Void signed it in.
+  disconnectGitHub: async () => {
+    await backend.unlinkGitHub(false);
+    await backend.linkGitHub();
+    await signOutOurCli();
+  },
+} satisfies Partial<Handlers>;
+
 /** Getting started, shown instead of the app, in the dark theme: call it after the saved theme's applied, before the window opens. */
 export async function registerSetup(dir: string) {
   const suggestedEmail = await emailGiven(dir);
@@ -373,15 +440,7 @@ export async function registerSetup(dir: string) {
     },
     signInWithGoogle: async () => ((await backend.google()) ? signedInState() : null),
     cancelGoogle: () => stopBrowser(),
-    gitHubLinked: () => backend.linkGitHub(),
-    connectGitHub: async () => {
-      if (!(await currentAccount())) throw new Error("Sign in to Void first.");
-      if (!(await backend.gitHub())) return null;
-      const login = await backend.linkGitHub();
-      if (!login) throw new Error("GitHub didn’t connect.");
-      return login;
-    },
-    cancelGitHub: () => stopBrowser(),
+    ...gitHubLink,
     signOut: async () => {
       await backend.signOut();
       identify(null);

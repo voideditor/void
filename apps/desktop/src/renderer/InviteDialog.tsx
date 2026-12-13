@@ -5,10 +5,11 @@ import { ShareSettings } from "./settings/ShareSettings";
 
 /**
  * Invite people… (the team switcher's): the team's settings in a dialog, as Settings › Team has them (its name, renamed in
- * place by its owners; its invite link to copy, and New link; its members, and Leave; Create a team). Escape, Done or a
- * click outside closes it; Done has the focus as it opens (Enter closes it), the link's field none till it's clicked.
+ * place by its owners; its invite link to copy, and New link; its members, and Leave); at the buttons' left, Create a new
+ * team, which shows it in Settings › Team. Escape, Done or a click outside closes it; Done has the focus as it opens
+ * (Enter closes it), the link's field none till it's clicked.
  */
-export function InviteDialog({ cloud, onClose }: { cloud: CloudState; onClose: () => void }) {
+export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState; onClose: () => void; onNewTeam: () => void }) {
   const team = cloud.teams.find((t) => t.id === cloud.currentTeam);
   const done = useRef<HTMLButtonElement>(null);
   if (!team) return null;
@@ -29,6 +30,9 @@ export function InviteDialog({ cloud, onClose }: { cloud: CloudState; onClose: (
             <ShareSettings cloud={cloud} />
           </div>
           <div className="alert-buttons">
+            <button type="button" className="link alert-aside" onClick={onNewTeam}>
+              Create a new team
+            </button>
             <Dialog.Close ref={done} className="button primary">
               Done
             </Dialog.Close>

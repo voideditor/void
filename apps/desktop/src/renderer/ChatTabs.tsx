@@ -6,6 +6,7 @@ import type { AgentThread, Review } from "../shared/types";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
+import { Keys } from "./ui/Keys";
 
 /** The boards' column's key (theirs, beside a box: it goes with the chat the box starts). */
 export const NEW_TAB = "new";
@@ -30,37 +31,42 @@ export interface AgentTab {
 
 export const agentTabValue = (key: string) => `agent:${key}`;
 
-/** A reviewer's icon (docs/design.md, A task): a magnifier, checked once it passed the work, crossed once it failed it, turning while it reviews. */
+/** A task's Past Reviews' tab (docs/design.md, Past Reviews). */
+export const PAST_REVIEWS = "past-reviews";
+
+/** A reviewer's icon (docs/design.md, A task; a PR review's too): a magnifier, checked once it passed the work, crossed once it failed it, turning while it reviews. */
 const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"] };
-function reviewerIcon(review: Review | undefined) {
+export function reviewerIcon(review: Review | undefined) {
   const verdict = review?.state ?? "none";
   const [Icon, label] = VERDICTS[verdict];
   return <Icon size={14} className={clsx(verdict === "running" && "spin", "reviewer-icon")} data-verdict={verdict} aria-label={label} />;
 }
 
 /**
- * Across the chat's header: the chat's tab, for its mode (Swarm manager, whatever its mode, over a chat of the app's: `manager`);
- * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
+ * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
+ * over a task (docs/design.md, A task), its agents' tabs, then Past Reviews (with any: `onPastReviews`), then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, onChange, agents = [], onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, menu, onChange, agents = [], onPastReviews, onAddAgent }: {
   mode: MainView;
-  /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
+  /** The tab shown: the chat's, an agent's (`agentTabValue`), or Past Reviews (PAST_REVIEWS). */
   view: string;
   manager?: boolean;
   menu?: MenuEntry[] | undefined;
   onChange: (view: MainView) => void;
   agents?: AgentTab[] | undefined;
+  onPastReviews?: (() => void) | undefined;
   onAddAgent?: (() => void) | undefined;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm manager", onPick: () => onChange(mode), menu },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
+    ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its tests" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past reviews" {...scrollbar.events}>
         {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries }) => {
           const tab = (
             <TabItem
@@ -77,7 +83,7 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (
-          <Tip label={<>New agent<span className="tip-keys">⌘T</span></>}>
+          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>}>
             <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
           </Tip>
         )}
@@ -100,8 +106,11 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   onClose?: (() => void) | undefined;
 }
 
-/** Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it goes on its box. */
-function TabItem({ value, label, icon, after, selected, onPick, onClose, ...trigger }: TabItemProps) {
+/**
+ * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
+ * goes on its box. A bot's page's tabs are these too (BotPage).
+ */
+export function TabItem({ value, label, icon, after, selected, onPick, onClose, ...trigger }: TabItemProps) {
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>

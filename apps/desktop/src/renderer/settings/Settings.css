@@ -278,6 +278,11 @@
   margin-top: 8px;
 }
 
+/* Settings › Team's teams, each its rows, apart from the one before it. */
+.team-settings + .team-settings {
+  margin-top: 16px;
+}
+
 /* Its words on the values' line: in by the button's padding and border no more. */
 .setting.share-new > .button.ghost {
   margin-left: -13px;

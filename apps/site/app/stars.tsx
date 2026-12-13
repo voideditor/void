@@ -1,11 +1,12 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { LuCheck, LuCrosshair, LuSearch, LuX } from "react-icons/lu";
 import { Avatar, ME, MORGAN, Replay } from "./app-window";
+import { usePlayback } from "./walkthrough";
 
 /*
- * Reach the stars: suns (drawn in CSS, stars.css), and spaceships flying out from one to take the rest, a tree of them. A
+ * Self-steering's stars: suns (drawn in CSS, stars.css), and spaceships flying out from one to take the rest, a tree of them. A
  * ship that's steered heads a little off course; what steers agents in Void (a spec's items, reviewer agents, tasks
  * from the board, tests that fail) shows over its way, then drops straight into it as it passes under; and it turns back,
  * straight at its sun's middle. Every ship flies at the same speed the whole way; nothing grows or shrinks. A scene is laid out in
@@ -252,64 +253,6 @@ function pointAt(f: Flight, s: number) {
   const came = direction(points, Math.max(1, i - 1));
   const angle = came + wrap(direction(points, i) - came) * k;
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: (angle * 180) / Math.PI };
-}
-
-/** Playback: the scene's start (drawn at once), then each frame, once it's a third in view, paused while it's out of view. */
-function usePlayback(ref: RefObject<HTMLElement | null>, end: number, draw: (t: number) => void) {
-  const [ended, setEnded] = useState(false);
-  const [run, setRun] = useState(0);
-  const latest = useRef(draw);
-  latest.current = draw;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let t = 0;
-    let last = 0;
-    let raf = 0;
-    let running = false;
-    let started = run > 0;
-    setEnded(false);
-    // Back to its start with nothing animating there: what's taken, untaken at once.
-    el.classList.add("resetting");
-    latest.current(0);
-    let settle = requestAnimationFrame(() => (settle = requestAnimationFrame(() => el.classList.remove("resetting"))));
-    const tick = (now: number) => {
-      t = Math.min(end, t + Math.min(now - last, 50));
-      last = now;
-      latest.current(t);
-      if (t < end) raf = requestAnimationFrame(tick);
-      else {
-        running = false;
-        setEnded(true);
-      }
-    };
-    const play = () => {
-      if (running || t >= end) return;
-      running = true;
-      last = performance.now();
-      raf = requestAnimationFrame(tick);
-    };
-    const pause = () => {
-      running = false;
-      cancelAnimationFrame(raf);
-    };
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry) return;
-        if (entry.intersectionRatio >= 0.35) started = true;
-        if (started && entry.isIntersecting) play();
-        else pause();
-      },
-      { threshold: [0, 0.35] },
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(raf);
-      cancelAnimationFrame(settle);
-    };
-  }, [ref, end, run]);
-  return { ended, replay: () => setRun((n) => n + 1) };
 }
 
 /** A spaceship, pointing along +x: its fins, its hull (lit above, shaded below), its cockpit, its engine. */

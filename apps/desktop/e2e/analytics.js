@@ -131,6 +131,9 @@ const openConfigurations = async (page) => {
     const { app, page, logs } = await launch();
     // Getting started: logged in (the stand-in account), GitHub signed in already (the stand-in CLI), AI connections gone past.
     await page.waitForSelector(".welcome");
+    // It opens on signing up: Log in, under the form.
+    await page.locator(".welcome").getByRole("button", { name: "Log in", exact: true }).click();
+    await page.locator(".welcome").getByRole("button", { name: "Forgot password?", exact: true }).waitFor();
     await page.locator('.welcome input[placeholder="Email"]').fill(EMAIL);
     await page.locator('.welcome input[placeholder="Password"]').fill("a-good-password");
     await page.locator(".welcome").getByRole("button", { name: "Continue", exact: true }).click();

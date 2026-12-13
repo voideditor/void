@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import type { CloudState, Team } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
@@ -11,20 +11,57 @@ import { stateKey } from "../queries";
 import { NameSetting, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
-/** Settings › Team: the team picked in the sidebar; its owners rename it, make a new invite link and take others out. */
-export function ShareSettings({ cloud }: { cloud: CloudState }) {
-  const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
-  // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
-  if (!cloud.available || !team) return <p className="setting empty">Teams aren’t available right now</p>;
-  return <TeamSettings key={team.id} team={team} me={cloud.me?.id} />;
+// Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
+const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
+
+/**
+ * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it,
+ * make a new invite link, take others out and (but the account's only team) delete it, and the others can leave it. Last,
+ * Create a new team.
+ */
+export function TeamsSettings({ cloud }: { cloud: CloudState }) {
+  if (!cloud.available || cloud.teams.length === 0) return unavailable;
+  return (
+    <>
+      {cloud.teams.map((team) => (
+        <div key={team.id} className="team-settings" data-team={team.id}>
+          <TeamSettings team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} />
+        </div>
+      ))}
+      <CreateTeam />
+    </>
+  );
 }
 
-function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
+/** Invite people…'s: the team picked in the sidebar's settings, as Settings › Team has them. */
+export function ShareSettings({ cloud }: { cloud: CloudState }) {
+  const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
+  if (!cloud.available || !team) return unavailable;
+  return <TeamSettings key={team.id} team={team} me={cloud.me?.id} deletable={false} />;
+}
+
+/** A team's members, and its invite link: read as the teams are known (TeamsSettings), so its rows are there as it opens. */
+export const teamMembersQuery = (teamId: string) => queryOptions({ queryKey: ["team-members", teamId], queryFn: () => api.teamMembers(teamId) });
+export const inviteLinkQuery = (teamId: string) => queryOptions({ queryKey: ["invite-link", teamId], queryFn: () => api.inviteLink(teamId), staleTime: Infinity });
+
+/** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
+export function useTeamsRead(cloud: CloudState) {
+  const client = useQueryClient();
+  const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
+  useEffect(() => {
+    for (const id of ids.split(" ").filter(Boolean)) {
+      void client.prefetchQuery(teamMembersQuery(id));
+      void client.prefetchQuery(inviteLinkQuery(id));
+    }
+  }, [client, ids]);
+}
+
+function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefined; deletable: boolean }) {
   const client = useQueryClient();
   const confirm = useConfirm();
   const owner = team.role === "owner";
-  const link = useQuery({ queryKey: ["invite-link", team.id], queryFn: () => api.inviteLink(team.id), staleTime: Infinity }).data;
-  const members = useQuery({ queryKey: ["team-members", team.id], queryFn: () => api.teamMembers(team.id) }).data ?? [];
+  const link = useQuery(inviteLinkQuery(team.id)).data;
+  const members = useQuery(teamMembersQuery(team.id)).data ?? [];
   const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
   const asked = (question: Confirmation, failed: string, action: () => Promise<unknown>) => void confirm(question).then((yes) => yes && attempt(failed, action));
   const reset = () =>
@@ -36,6 +73,11 @@ function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
       await api.removeMember(team.id, userId);
       await client.invalidateQueries({ queryKey: ["team-members", team.id] });
     });
+  const deleteTeam = () =>
+    asked({ title: `Delete ${team.name}?`, description: "It goes for everyone in it, with its shared tasks and projects. This can’t be undone.", action: "Delete", danger: true }, `Couldn’t delete ${team.name}`, async () => {
+      await api.deleteTeam(team.id);
+      await client.invalidateQueries({ queryKey: stateKey });
+    });
   const leave = () =>
     asked({ title: `Leave ${team.name}?`, description: "You won’t see its shared tasks, until someone invites you again.", action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
       await api.leaveTeam(team.id);
@@ -44,7 +86,9 @@ function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
   return (
     <>
       {owner ? (
-        <NameSetting key={team.name} name={team.name} onRename={(name) => attempt("Couldn’t rename the team", () => api.renameTeam(team.id, name))} />
+        <NameSetting key={team.name} name={team.name} onRename={(name) => attempt("Couldn’t rename the team", () => api.renameTeam(team.id, name))}>
+          {deletable && <button type="button" className="button" onClick={deleteTeam}>Delete</button>}
+        </NameSetting>
       ) : (
         <Setting label="Name">
           <span className="setting-value">{team.name}</span>
@@ -66,12 +110,11 @@ function TeamSettings({ team, me }: { team: Team; me: string | undefined }) {
           {owner && member.userId !== me && <button type="button" className="button" onClick={() => remove(member.userId, member.name)}>Remove</button>}
         </Setting>
       ))}
-      <CreateTeam />
     </>
   );
 }
 
-/** Create a team: its name typed in place of the button; made, it's the team picked, its maker its owner. */
+/** Create a new team: its name typed in place of the button; made, it's the team picked, its maker its owner. */
 function CreateTeam() {
   const client = useQueryClient();
   const [naming, setNaming] = useState(false);
@@ -88,7 +131,7 @@ function CreateTeam() {
       {naming ? (
         <NameInput className="share-new-name" label="New team’s name" placeholder="New team’s name" value="" onDone={create} />
       ) : (
-        <button type="button" className="button ghost" onClick={() => setNaming(true)}>Create a team</button>
+        <button type="button" className="button ghost" onClick={() => setNaming(true)}>Create a new team</button>
       )}
     </Setting>
   );

@@ -1,5 +1,5 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
@@ -9,6 +9,7 @@ import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
+import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
@@ -20,10 +21,10 @@ import type { ShellActions } from "./shellActions";
 import type { Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
+import { Keys } from "./ui/Keys";
+import { Segmented } from "./ui/Segmented";
 
 const NEW_WORKTREE = "__new_worktree__";
-/** How long the box takes to open out (styles.css: its title and choices growing in as long). */
-const EASE: KeyframeAnimationOptions = { duration: 200, easing: "ease" };
 
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
@@ -33,6 +34,13 @@ const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
   recurring: { label: "Recurring", icon: <Repeat size={14} /> },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
+/** Where a PR reviewer or a recurring task runs: on this computer, or in the cloud (off for now). */
+export type Where = "local" | "cloud";
+const WHERE = [
+  { value: "local", label: "Run locally", icon: <Laptop size={14} /> },
+  { value: "cloud", label: "Coming soon", icon: <Cloud size={14} />, disabled: true },
+] satisfies { value: Where; label: string; icon: ReactNode; disabled?: boolean }[];
+const runsSomewhere = (kind: Kind) => kind === "reviewer" || kind === "recurring";
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
 const isEvery = (value: string): value is Every => Object.hasOwn(EVERY, value);
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
@@ -42,51 +50,15 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; every: Every });
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" } | { kind: "reviewer"; where: Where } | { kind: "recurring"; every: Every; where: Where });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
+type Fields = { title: string; priority: Priority | undefined; kind: Kind; where: Where };
+const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run", where: "local" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-const heights = (from: number, to: number): Keyframe[] => [{ height: `${from}px`, minHeight: `${from}px` }, { height: `${to}px`, minHeight: `${to}px` }];
-
-/** Its height folded, measured as it'll be (not opened out); it stays there (fill) till its title and choices are gone. */
-function easeShut(textarea: HTMLTextAreaElement, grown: Iterable<HTMLElement>, from: number, onShut: () => void) {
-  const composer = textarea.closest(".composer-box");
-  composer?.classList.remove("opened");
-  const to = textarea.getBoundingClientRect().height;
-  composer?.classList.add("opened");
-  const shut: KeyframeAnimationOptions = { ...EASE, fill: "forwards" };
-  textarea.animate(heights(from, to), shut).finished.then(onShut, () => {});
-  for (const el of grown) el.animate([{ height: `${el.offsetHeight}px`, opacity: 1 }, { height: "0px", opacity: 0 }], shut);
-}
-
-/**
- * Opened by the user (its arrows, or a second line typed: `byUser`): its title and choices grow in from nothing and its
- * description eases from the height it had; folded by the user, the same backwards. Anything else (another board's draft
- * shown, coming back to one) is as it'll be at once. On .new-chat-box (`area`): react-dropzone's ref on .new-chat would win
- * over this one.
- */
-function useEasing(open: boolean, closing: boolean, onShut: () => void) {
-  const area = useRef<HTMLDivElement>(null);
-  const was = useRef({ open, closing, height: 0 });
-  const opening = useRef(false);
-  useLayoutEffect(() => {
-    const textarea = area.current?.querySelector("textarea");
-    if (!area.current || !textarea) return;
-    const height = textarea.getBoundingClientRect().height;
-    const grown = area.current.querySelectorAll<HTMLElement>(".composer-head, .composer-props");
-    if (open && !was.current.open && opening.current) {
-      textarea.animate(heights(was.current.height, height), EASE);
-      for (const el of grown) el.animate([{ height: "0px", opacity: 0 }, { height: `${el.offsetHeight}px`, opacity: 1 }], EASE);
-    } else if (closing && !was.current.closing) easeShut(textarea, grown, height, onShut);
-    else if (!closing && was.current.closing) for (const animation of textarea.getAnimations()) animation.cancel();
-    was.current = { open, closing, height };
-    opening.current = false;
-  });
-  return { area, byUser: () => void (opening.current = true) };
-}
+/** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
+const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
 
 /**
  * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
@@ -150,9 +122,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
       write(typed);
     },
     /** With nothing typed, no name either: folded, ⇧↩ opens it out, putting no blank line in (opened out, it's a new line, as
-     * anywhere); opened out, ⌫ folds it. */
+     * anywhere); opened out, ⌫ in its description or title folds it. */
     keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (text || fields.title || !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)) return;
+      if (text || fields.title || !ownField(e.target)) return;
       if (!open && e.key === "Enter" && e.shiftKey) {
         e.preventDefault();
         openOut();
@@ -168,8 +140,8 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 /**
  * The box at the bottom of every board, the same on each, that makes a task: one line at first (↩ runs it, ⌘↩ adds it to
  * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), a title
- * (generated if left blank), the description, a priority, who's making it and what it makes. While Just me's on (only the
- * board's ⋯ turns it on), it says so, its × turning it off.
+ * (none typed, the model names the task), the description, a priority, who's making it and what it makes. While Just me's
+ * on (only the board's ⋯ turns it on), it says so, its × turning it off.
  */
 export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
@@ -194,8 +166,14 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     box.write("");
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
+    const { where } = box.fields;
+    const made = (kind: Kind, t: typeof task): NewTask => {
+      if (kind === "recurring") return { ...t, kind, every, where };
+      return kind === "reviewer" ? { ...t, kind, where } : { ...t, kind };
+    };
     try {
-      await actions.makeTask({ target, send, files }, target, typed, how === "recurring" ? { ...task, kind: how, every } : { ...task, kind: how });
+      // GitHub not connected for a PR reviewer: nothing's made, and what was typed is back.
+      if (!(await actions.makeTask({ target, send, files }, target, typed, made(how, task)))) return box.write(typed);
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -210,7 +188,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     <div className="new-chat" {...dropProps}>
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
-          placeholder={making === "reviewer" ? "What it checks on each pull request" : "Describe a task"}
+          placeholder={making === "reviewer" ? "This runs after PRs are made, e.g. “Make sure our tests are thoroughly updated based on the recent changes.”" : "Start a new Chat"}
           // ⌘→ with nothing in it: the page Back left, again.
           onForward={ahead ? goForward : undefined}
           busy={busy}
@@ -223,7 +201,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           dropping={dragging}
           suggestion={suggestion}
-          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Task name, generated if blank" onChange={(e) => box.change({ title: e.target.value })} />}
+          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <Choices fields={box.fields} onChange={box.change} every={every} onEvery={setEvery} me={state.cloud.me?.name} justMe={justMe.pill} />}
           // Just me, while it's on: right by Send one line; opened out, left of what it makes.
           beside={!box.shown && justMe.pill}
@@ -252,7 +230,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
 
 function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onToggle: () => void }) {
   return (
-    <Tip label={open ? "Collapse" : <>Expand<span className="tip-keys">⇧↩</span></>}>
+    <Tip label={open ? "Collapse" : <>Expand<Keys keys="⇧↩" className="tip-keys" /></>}>
       <button
         type="button"
         className="icon-button composer-more"
@@ -302,6 +280,7 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
           options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}
           onChange={(value) => isKind(value) && onChange({ kind: value })}
         />
+        {runsSomewhere(fields.kind) && <Segmented label="Runs" value={fields.where} segments={WHERE} onChange={(where) => onChange({ where })} />}
       </span>
     </>
   );

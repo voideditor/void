@@ -1,151 +1,156 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { LuCheck, LuFlaskConical, LuX } from "react-icons/lu";
-import { GroupHeading, ME, MORGAN, Pointer, Replay, Sidebar, Spinner, TaskBox, TaskRow, TitleBar, movePointer, pressPointer, type Group } from "./app-window";
-import { Script, ending, useWalkthrough, within } from "./walkthrough";
+import { GroupHeading, ME, MORGAN, Pointer, Replay, Sidebar, TaskBox, TaskRow, TitleBar, movePointer, pressPointer, type Ready, type Status } from "./app-window";
+import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
-/** The board's tasks: yours, sent from its box as it plays, then your teammate's, added as it goes. */
-const TASKS: Record<string, { title: string; person: string; time: string }> = {
-  pay: { title: "Add Apple Pay to checkout", person: ME, time: "now" },
-  webhooks: { title: "Stripe webhooks retry on 5xx", person: ME, time: "now" },
-  dark: { title: "Dark mode for settings", person: ME, time: "now" },
-  node: { title: "Upgrade to Node 22", person: MORGAN, time: "now" },
-  alt: { title: "Alt text for product images", person: MORGAN, time: "now" },
+/** The board's tasks: yours, queued from its box as it plays; your teammate's, coming in as they start them. */
+const TASKS: Record<string, { title: string; person: string }> = {
+  pay: { title: "Add Apple Pay to checkout", person: ME },
+  webhooks: { title: "Stripe webhooks retry on 5xx", person: ME },
+  dark: { title: "Dark mode for settings", person: ME },
+  search: { title: "Rate-limit the search API", person: ME },
+  node: { title: "Upgrade to Node 22", person: MORGAN },
+  alt: { title: "Alt text for product images", person: MORGAN },
 };
 
-/** A task's test agent: running its tests (how many it's run of how many), done (passed, or how many failed), or fixing what failed. */
-type Test = { state: "testing"; done: number; total: number } | { state: "passed"; total: number } | { state: "failed"; failed: number } | { state: "fixing"; failed: number };
-
-/** The board's groups, in its order (In PR and Done left out). */
-type Shown = Extract<Group, "needs_you" | "working" | "ready" | "backlog">;
+/** The board's two groups of tasks: In progress, every started task; Backlog, those not started yet. (Bots, after them.) */
+type Shown = "in_progress" | "backlog";
 
 /** The window at a moment of the walkthrough. */
 interface Frame {
-  /** What's in the board's box, to be sent; and the send button, pressed. */
+  /** What's in the board's box, to be sent. */
   typed: string;
-  pressed: boolean;
-  /** Each group's tasks, in the board's order. */
+  /** Each group's tasks, in the board's order: newest first by when each was started (or queued), each kept there. */
   groups: Record<Shown, string[]>;
-  /** Tasks that just came in, lit a moment. */
-  fresh: string[];
-  /** Each task's test agent, on its row. */
-  tests: Record<string, Test>;
-  /** The user's pointer: on its way to a backlog task's Start, over it (its row pointed at), pressing it; off; gone. */
-  pointer: { kind: "start"; key: string; phase: "in" | "over" | "press" } | { kind: "out" } | null;
+  /** Each task's status; its uncommitted lines (+N −M) while it has any; once it's done, what it's ready for. */
+  status: Record<string, Status>;
+  counts: Record<string, [number, number]>;
+  ready: Record<string, Ready>;
+  /** Your teammate's task that just came in, lit a moment. */
+  fresh: string | null;
+  /**
+   * The user's pointer: on its way to a backlog task's Send; still there, as the next one slides under it; over it (its row
+   * pointed at); pressing it. Off; gone.
+   */
+  pointer: { key: string; phase: "in" | "still" | "over" | "press" } | "out" | null;
 }
 
 /** Empty: no tasks yet. */
-const START: Frame = { typed: "", pressed: false, groups: { needs_you: [], working: [], ready: [], backlog: [] }, fresh: [], tests: {}, pointer: null };
+const START: Frame = { typed: "", groups: { in_progress: [], backlog: [] }, status: {}, counts: {}, ready: {}, fresh: null, pointer: null };
 
 const copy = (frame: Frame): Frame => ({
   ...frame,
-  groups: { needs_you: [...frame.groups.needs_you], working: [...frame.groups.working], ready: [...frame.groups.ready], backlog: [...frame.groups.backlog] },
-  fresh: [...frame.fresh],
-  tests: Object.fromEntries(Object.entries(frame.tests).map(([key, test]) => [key, { ...test }])),
-  pointer: frame.pointer && { ...frame.pointer },
+  groups: { in_progress: [...frame.groups.in_progress], backlog: [...frame.groups.backlog] },
+  status: { ...frame.status },
+  counts: { ...frame.counts },
+  ready: { ...frame.ready },
+  pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }),
 });
 
-/** The board's tasks, group by group, in order: what changes as one moves to another group. */
-const layout = (frame: Frame) => Object.values(frame.groups).map((keys) => keys.join()).join("|");
+/** The board's tasks, group by group, in order: what changes as one comes in, is started, or moves up. */
+const layout = (frame: Frame) => `${frame.groups.in_progress.join()}|${frame.groups.backlog.join()}`;
+
+/** A task at the top of In progress, as one just started is (the newest first); it keeps that place as it changes. */
+const toTop = (frame: Frame, key: string) => {
+  frame.groups.backlog = frame.groups.backlog.filter((k) => k !== key);
+  frame.groups.in_progress = [key, ...frame.groups.in_progress.filter((k) => k !== key)];
+};
 
 /**
- * The walkthrough, in milliseconds from its start. The board starts empty. You send three tasks from its box, one after
- * another: the first queued (to Backlog), the others at work at once, each at the top of Working. Your teammate adds one.
- * You start the queued one (its Start, pointed at and pressed): it's at the top of Working. Then they move by themselves,
- * out of the order they started in: one's done, down to Ready, its tests running there and passing; the one you queued
- * needs you, up to Needs you at the top; your teammate adds another; the rest are done as the first was, till what's left
- * is the one that needs you and the one just added.
+ * The walkthrough, in milliseconds from its start (about 29s). The board starts empty. You queue three tasks from its box
+ * (⌘↩), one after another, each whole in the box, then up into the top of Backlog. Your teammate's first comes in, at work,
+ * in In progress. You start yours, the first queued first: the pointer to its Send, pressed; each, started, moves up to the
+ * top of In progress, and the next slides under the pointer. Then they go by themselves, all at once, the lines each has
+ * changed and not committed (+N −M) growing: your teammate's second comes in; Stripe's agent asks you something (its icon
+ * orange); your teammate's first is done (its check); you queue another as they work; Apple Pay is done, its work
+ * committed, Ready to PR; dark mode is done, Ready to Merge (its agents' branches into it). Each keeps its place as it
+ * changes, the board's newest first by when each was started: only its icon, and what's after its title, tell.
  */
 function script() {
   const s = new Script<Frame>();
   s.time = 1000;
-  // Sent from the box: what's typed there whole, the button pressed, then the task on the board, `to` its group's top.
-  const send = (key: string, to: Shown) => {
-    s.after(500, (f) => void (f.typed = TASKS[key]?.title ?? ""));
-    s.after(800, (f) => void (f.pressed = true));
-    s.after(120, (f) => {
+  // Queued from the box: what's typed there whole, `pause` after it's empty, then sent (⌘↩) to the top of Backlog.
+  const queue = (key: string, pause: number) => {
+    s.after(pause, (f) => void (f.typed = TASKS[key]?.title ?? ""));
+    s.after(900, (f) => {
       f.typed = "";
-      f.pressed = false;
-      f.groups[to].unshift(key);
-      f.fresh = [key];
+      f.groups.backlog.unshift(key);
+      f.status[key] = "backlog";
     });
   };
-  send("pay", "backlog");
-  send("webhooks", "working");
-  send("dark", "working");
-  // Your teammate adds one: at the top of Working.
-  s.after(1300, (f) => {
-    f.groups.working.unshift("node");
-    f.fresh = ["node"];
-  });
-  // You start the queued one: to its Start, over it (its row pointed at, Start shown), pressed; it's at work, and Backlog's gone.
-  s.after(900, (f) => void (f.pointer = { kind: "start", key: "pay", phase: "in" }));
-  s.after(1100, (f) => void (f.pointer = { kind: "start", key: "pay", phase: "over" }));
-  s.after(500, (f) => void (f.pointer = { kind: "start", key: "pay", phase: "press" }));
-  s.after(300, (f) => {
-    f.groups.backlog = f.groups.backlog.filter((k) => k !== "pay");
-    f.groups.working.unshift("pay");
-    f.fresh = [];
-    f.pointer = { kind: "out" };
-  });
+  // Your teammate's, started on their computer: at the top of In progress, at work, lit a moment.
+  const arrive = (key: string) => (f: Frame) => {
+    toTop(f, key);
+    f.status[key] = "working";
+    f.fresh = key;
+  };
+  // A backlog task started by its Send (the pointer over it, `over` after it got there, pressing it): it's at work, at the
+  // top of In progress; the pointer stays for the `next`, sliding under it (pointed at once it's there), or goes.
+  const start = (key: string, next: string | null, over: number) => {
+    s.after(over, (f) => void (f.pointer = { key, phase: "over" }));
+    s.after(450, (f) => void (f.pointer = { key, phase: "press" }));
+    s.after(300, (f) => {
+      toTop(f, key);
+      f.status[key] = "working";
+      f.pointer = next ? { key: next, phase: "still" } : "out";
+    });
+  };
+  queue("pay", 600);
+  queue("webhooks", 500);
+  queue("dark", 500);
+  s.after(1000, arrive("node"));
+  // Once it's in and the rest have made room: the pointer in from the foot to the first queued's Send.
+  s.after(800, (f) => void (f.pointer = { key: "pay", phase: "in" }));
+  start("pay", "webhooks", 1100);
+  start("webhooks", "dark", 500);
+  start("dark", null, 500);
   s.after(900, (f) => void (f.pointer = null));
-  // A task done: it moves down to the top of Ready, and its tests run by themselves there, `tick` apart, then pass.
-  const done = (key: string, at: number, total: number, tick: number) => {
+
+  // Their uncommitted lines as they go, the board looking again every few seconds.
+  const lines = (key: string, at: number, counts: [number, number]) => s.at(at, (f) => void (f.counts[key] = counts));
+  lines("pay", 10200, [8, 1]);
+  lines("pay", 12800, [31, 4]);
+  lines("pay", 15600, [64, 9]);
+  lines("pay", 18800, [97, 12]);
+  lines("webhooks", 11600, [5, 2]);
+  lines("webhooks", 13900, [18, 3]);
+  lines("dark", 13200, [12, 3]);
+  lines("dark", 16200, [46, 11]);
+  lines("dark", 19400, [118, 29]);
+  lines("dark", 23600, [164, 37]);
+  s.at(14400, arrive("alt"));
+  // Stripe's agent asks you something: its icon orange, in its place; what it's changed so far still there.
+  s.at(15500, (f) => void (f.status.webhooks = "needs_you"));
+  // Your teammate's first is done: its check (nothing more on a teammate's row), in its place.
+  s.at(17600, (f) => void (f.status.node = "ready"));
+  // You queue another as they work: Backlog's back.
+  s.time = 19200;
+  queue("search", 500);
+  // Done, its work committed: its check, in its place, and what it's ready for in place of its lines.
+  const done = (key: string, at: number, ready: Ready) =>
     s.at(at, (f) => {
-      f.groups.working = f.groups.working.filter((k) => k !== key);
-      f.groups.ready.unshift(key);
+      f.status[key] = "ready";
+      delete f.counts[key];
+      f.ready[key] = ready;
     });
-    for (let k = 0; k <= 8; k++) s.at(at + 700 + k * tick, (f) => void (f.tests[key] = { state: "testing", done: Math.round((total * k) / 8), total }));
-    s.at(at + 700 + 8 * tick + 250, (f) => void (f.tests[key] = { state: "passed", total }));
-    return at + 700 + 8 * tick + 250;
-  };
-  // Out of the order they started in: the last you sent is done first; the queued one needs you; your teammate adds another;
-  // then the rest at work are done, one after the other.
-  const first = s.time + 900;
-  done("dark", first, 46, 350);
-  s.at(first + 1600, (f) => {
-    f.groups.working = f.groups.working.filter((k) => k !== "pay");
-    f.groups.needs_you.unshift("pay");
-  });
-  s.at(first + 2900, (f) => {
-    f.groups.working.unshift("alt");
-    f.fresh = ["alt"];
-  });
-  done("webhooks", first + 3800, 31, 350);
-  const last = done("node", first + 5600, 22, 300);
-  s.at(last + 1800, () => {});
+  done("pay", 22800, "pr");
+  done("dark", 26400, "merge");
+  s.at(29000, () => {});
   return s.sorted();
 }
 
 const END = ending(START, script(), copy);
 
-const GROUP_LABEL: Record<Shown, string> = { needs_you: "Needs you", working: "Working", ready: "Ready", backlog: "Backlog" };
+const GROUP_LABEL: Record<Shown, string> = { in_progress: "In progress", backlog: "Backlog" };
 
 /**
- * A task's test agent, after its title: running (a flask, how many of its tests it's run), passed, failed, or fixing what
- * failed. `pop`: it came in as the walkthrough played (not there from its start), so it pops in.
- */
-function TestTag({ test, pop }: { test: Test; pop: boolean }) {
-  const [icon, words] = {
-    testing: [<LuFlaskConical key="i" className="aw-test-icon" />, test.state === "testing" ? `Testing ${test.done}/${test.total}` : ""],
-    passed: [<LuCheck key="i" />, test.state === "passed" ? `${test.total} passed` : ""],
-    failed: [<LuX key="i" />, test.state === "failed" ? `${test.failed} failed` : ""],
-    fixing: [<Spinner key="i" />, test.state === "fixing" ? `Fixing ${test.failed} failed` : ""],
-  }[test.state];
-  return (
-    <span className={`aw-tag aw-test ${test.state}${pop ? " pop" : ""}`}>
-      {icon}
-      {words}
-    </span>
-  );
-}
-
-/**
- * Task-based: a project's board, as the app has it, from empty. Tasks sent from its box are there at once (queued in
- * Backlog till they're started, or at work), shared with your team, whose new tasks come in as they make them; then they
- * move by themselves: the one that needs you up to the top, those done down to Ready, where their tests run by
- * themselves, what they find landing on each task's row.
+ * Task-based: a project's board, as the app has it, from empty. Tasks queued from its box move up into its Backlog, and
+ * started from there, into In progress, the only move a task makes; shared with your team, whose tasks come in as they
+ * start them. Each task's status is an icon by its title, changing in place as its agent goes (Working, Needs you, its
+ * check once it's done); its uncommitted lines while it works; once it's done and its work's committed, what it's ready for
+ * (Ready to PR, Ready to Merge). Each keeps its place as it changes, newest first by when it was started. Then Bots, its PR
+ * reviewers, folded.
  */
 export default function TasksDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -153,9 +158,13 @@ export default function TasksDemo() {
   const pointerRef = useRef<HTMLSpanElement>(null);
   /** Where the pointer is, in the window's pixels. */
   const aim = useRef({ x: 0, y: 0 });
-  /** Where each task's row was, before the board's order changed (none came or went): each moves from there to its new place. */
-  const tops = useRef<Map<string, number> | null>(null);
-  /** What moves as the board's order changes: its tasks' rows, and its groups' headings (keyed by their group). */
+  /**
+   * The board, before it changed: where each task's row and each group's heading was (each moves from there to its new
+   * place); the task that moved to the top (started); the one just queued from the box, and where what
+   * was typed there was as it was sent (it moves up from there).
+   */
+  const was = useRef<{ tops: Map<string, number>; moved: string | null; sent: { key: string; rect: DOMRect } | null } | null>(null);
+  /** What moves as the board changes: its tasks' rows, and its groups' headings (keyed by their group). */
   const rows = (win: HTMLElement) => [...win.querySelectorAll<HTMLElement>(".aw-task[data-key], .aw-group[data-group] > .aw-heading")];
   const keyOf = (el: HTMLElement) => el.dataset.key ?? `group:${el.parentElement?.dataset.group ?? ""}`;
   const { frame, live, ended, replay } = useWalkthrough(windowRef, {
@@ -165,46 +174,66 @@ export default function TasksDemo() {
     copy,
     before: (next, shown) => {
       const win = windowRef.current;
-      const same = Object.values(next.groups).flat().sort().join() === Object.values(shown.groups).flat().sort().join();
-      if (win && same && layout(next) !== layout(shown)) tops.current = new Map(rows(win).map((row) => [keyOf(row), within(win, row.getBoundingClientRect()).y]));
+      if (!win || layout(next) === layout(shown)) return;
+      const first = next.groups.in_progress[0];
+      const sent = next.groups.backlog.find((key) => !shown.status[key]);
+      const said = typedRef.current?.querySelector(".aw-said");
+      was.current = {
+        tops: new Map(rows(win).map((row) => [keyOf(row), within(win, row.getBoundingClientRect()).y])),
+        moved: first && shown.status[first] && shown.groups.in_progress[0] !== first ? first : null,
+        sent: sent && said ? { key: sent, rect: said.getBoundingClientRect() } : null,
+      };
     },
   });
 
   const order = layout(frame);
-  // Moved: a task going to another group goes from where it was to its place, the others closing up and opening for it.
+  // The board changed: a task queued moves up from the box into its place; one started moves from where it was to the top,
+  // over the rows between; the rest make way first, so it moves into room.
   useLayoutEffect(() => {
     const win = windowRef.current;
-    const was = tops.current;
-    tops.current = null;
-    if (!win || !was) return;
+    const change = was.current;
+    was.current = null;
+    if (!win || !change) return;
     for (const row of rows(win)) {
       const key = keyOf(row);
-      const from = was.get(key);
-      const to = within(win, row.getBoundingClientRect()).y;
-      if (from === undefined || Math.abs(from - to) < 1) continue;
-      const animation = row.animate([{ transform: `translateY(${from - to}px)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)" });
-      // A task going to another group passes over the rows between: over them, on the page's color, till it's there.
-      if (Math.abs(from - to) > 40 && row.matches(".aw-task")) {
-        row.classList.add("passing");
-        animation.finished.then(() => row.classList.remove("passing"), () => row.classList.remove("passing"));
+      const label = row.querySelector<HTMLElement>(".aw-task-label");
+      if (key === change.sent?.key && label) {
+        // Its row carries its title up, over the rows it passes, on the page's color once it's out of the box; its icon, who
+        // and when showing as it gets there.
+        row.classList.add("rising");
+        const done = () => row.classList.remove("rising");
+        rise(win, change.sent.rect, label, row.querySelectorAll(".aw-status, :scope > :not(.aw-task-title)"), row).finished.then(done, done);
+        row.animate([{ backgroundColor: "transparent" }, { backgroundColor: "var(--a-bg)", offset: 0.15 }, { backgroundColor: "var(--a-bg)" }], { duration: 650 });
+        continue;
       }
+      const top = change.tops.get(key);
+      const to = within(win, row.getBoundingClientRect()).y;
+      if (top === undefined || Math.abs(top - to) < 1) continue;
+      if (key !== change.moved) {
+        row.animate([{ transform: `translateY(${top - to}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
+        continue;
+      }
+      // Over the rows between, on the page's color, till it's there.
+      row.classList.add("passing");
+      const done = () => row.classList.remove("passing");
+      row.animate([{ transform: `translateY(${top - to}px)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)" }).finished.then(done, done);
     }
   }, [order]);
 
-  // The pointer: in from the foot to a backlog task's Start, pressing it; off down to the right.
-  const pointerKey = frame.pointer ? `${frame.pointer.kind}:${"phase" in frame.pointer ? frame.pointer.phase : ""}:${"key" in frame.pointer ? frame.pointer.key : ""}` : "";
+  // The pointer: in from the foot to a backlog task's Send, pressing it; still as the next slides under it; off down to the right.
+  const p = frame.pointer;
+  const pointerKey = p === null || p === "out" ? String(p) : `${p.key}:${p.phase}`;
   useLayoutEffect(() => {
     const win = windowRef.current;
     const pointer = pointerRef.current;
-    const p = frame.pointer;
     if (!win || !pointer) return;
     // Gone with its walkthrough: played again, the pointer comes in from the foot again.
     if (!p) return void (aim.current = { x: 0, y: 0 });
-    if (p.kind === "out") return void movePointer(pointer, aim.current, { x: aim.current.x + 110, y: aim.current.y + 140 }, 800, [1, 0]);
+    if (p === "out") return void movePointer(pointer, aim.current, { x: aim.current.x + 110, y: aim.current.y + 140 }, 800, [1, 0]);
     if (p.phase === "in") {
-      const button = win.querySelector(`.aw-task[data-key="${p.key}"] .aw-row-button`);
-      if (!button) return;
-      const r = within(win, button.getBoundingClientRect());
+      const send = win.querySelector(`.aw-task[data-key="${p.key}"] .aw-task-step .aw-row-button`);
+      if (!send) return;
+      const r = within(win, send.getBoundingClientRect());
       // Its tip just past the icon's middle, so the icon shows.
       const to = { x: r.x + r.width / 2 + 3, y: r.y + r.height / 2 + 3 };
       movePointer(pointer, { x: win.offsetWidth * 0.7, y: win.offsetHeight + 12 }, to, 1100);
@@ -212,15 +241,15 @@ export default function TasksDemo() {
     } else if (p.phase === "press") pressPointer(pointer, aim.current);
   }, [pointerKey]);
 
-  const pointedAt = frame.pointer?.kind === "start" && frame.pointer.phase !== "in" ? frame.pointer.key : null;
-  const groups = (Object.keys(frame.groups) as Shown[]).filter((group) => frame.groups[group].length > 0);
+  const pointedAt = p && p !== "out" && (p.phase === "over" || p.phase === "press") ? p.key : null;
+  const groups = (["in_progress", "backlog"] as const).filter((group) => frame.groups[group].length > 0);
   return (
     <>
       <div
         ref={windowRef}
         className={`aw board${live ? " live" : ""}`}
         role="img"
-        aria-label="Void: tasks sent to an empty board, one queued then started, a teammate adding theirs, the one that needs you rising to the top, and a test agent on each task that's done"
+        aria-label="Void: tasks queued from the box into an empty board's Backlog and started there, a teammate's coming in, each task's status an icon that changes in place, its uncommitted lines while its agent works, and Ready to PR or Ready to Merge once it's done"
       >
         <Sidebar projects={["web", "api", "mobile"]} board="web" />
         <TitleBar project="web" />
@@ -230,18 +259,27 @@ export default function TasksDemo() {
             {groups.map((group) => (
               <section key={group} className="aw-group" data-group={group}>
                 <GroupHeading group={group} label={GROUP_LABEL[group]} count={frame.groups[group].length} />
-                {frame.groups[group].map((key) => {
-                  const task = TASKS[key];
-                  if (!task) return null;
-                  const test = frame.tests[key];
-                  const classes = [frame.fresh.includes(key) && "fresh", pointedAt === key && "hover"].filter(Boolean).join(" ");
-                  const tags = test && <TestTag key={test.state} test={test} pop={!START.tests[key]} />;
-                  return <TaskRow key={key} data-key={key} title={task.title} person={task.person} time={task.time} start={group === "backlog"} className={classes} tags={tags} />;
-                })}
+                <div className="aw-rows">
+                  {/* Each in its place in the board's order (`order`), its node never moved: moved, its animations would start again. */}
+                  {Object.keys(TASKS).map((key) => {
+                    const task = TASKS[key];
+                    const status = frame.status[key];
+                    const place = frame.groups[group].indexOf(key);
+                    if (!task || !status || place === -1) return null;
+                    const classes = [frame.fresh === key && "fresh", pointedAt === key && "hover"].filter(Boolean).join(" ");
+                    // Its icon pops as it changes: yours from Backlog's, your teammate's from Working's.
+                    const pop = status !== (task.person === ME ? "backlog" : "working");
+                    return <TaskRow key={key} data-key={key} style={{ order: place }} title={task.title} person={task.person} time="now" status={status} pop={pop} counts={frame.counts[key]} ready={frame.ready[key]} className={classes} />;
+                  })}
+                </div>
               </section>
             ))}
+            {/* Then Bots, its PR reviewers: the three every project starts with, folded. */}
+            <section className="aw-group" data-group="bots">
+              <GroupHeading group="bots" label="Bots" count={3} folded />
+            </section>
           </div>
-          <TaskBox typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} />
+          <TaskBox typed={frame.typed} typedRef={typedRef} />
         </main>
         <Pointer pointerRef={pointerRef} />
       </div>

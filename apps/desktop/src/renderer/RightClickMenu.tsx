@@ -4,6 +4,7 @@ import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
+import { Keys } from "./ui/Keys";
 
 /**
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
@@ -67,22 +68,22 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       >
         {entry.icon}
         <span className="label">{entry.label}</span>
-        {entry.key && (
-          <kbd className="menu-key" aria-hidden>
-            {entry.key.toUpperCase()}
-          </kbd>
-        )}
+        {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
       </kit.Item>
     );
   };
   const content = {
     className: "menu",
     ...bounds,
-    // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its keys come here).
+    // An entry's key chooses it, as a click would, in the menu it's pressed in: this one, or a submenu (shown elsewhere, its
+    // keys come here). A submenu open from the entry the focus is on (opened by the pointer: the focus stays on its entry)
+    // takes them first, as it's the one shown.
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
-      const menu = event.target instanceof Element ? event.target.closest('[role="menu"]') : null;
-      const found = menu?.querySelector<HTMLElement>(`[data-key="${CSS.escape(event.key.toLowerCase())}"]`);
+      const at = event.target instanceof Element ? event.target : null;
+      const opened = at?.getAttribute("aria-expanded") === "true" ? document.getElementById(at.getAttribute("aria-controls") ?? "") : null;
+      const keyed = `[data-key="${CSS.escape(event.key.toLowerCase())}"]`;
+      const found = opened?.querySelector<HTMLElement>(keyed) ?? at?.closest('[role="menu"]')?.querySelector<HTMLElement>(keyed);
       if (!found) return;
       event.preventDefault();
       found.click();

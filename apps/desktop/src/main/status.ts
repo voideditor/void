@@ -102,7 +102,7 @@ export async function defaultBranchOf(repo: string): Promise<string | null> {
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
 /** Where the worktree's branch left `baseBranch` (its task's, or the default one). */
-async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
+export async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
   for (const ref of baseBranch ? [baseBranch, `origin/${baseBranch}`] : []) {
     const base = await git(worktree, "merge-base", "HEAD", ref).then((out) => out.trim(), () => "");
     if (base) return base;

@@ -57,9 +57,9 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
-// Anthropic's models as models.dev has them, so Opus has its fast mode in the model menu.
+// Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
 const MODELS = path.join(WORK, "models.json");
-const opus = { name: "Claude Opus 5.5", tool_call: true, experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
+const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
 fs.writeFileSync(MODELS, JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", env: ["ANTHROPIC_API_KEY"], npm: "@ai-sdk/anthropic", models: { "claude-opus-5-5": opus } } }));
 const at = Date.now() - 3600_000;
 const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
@@ -74,6 +74,55 @@ thread(SPEC, WT2, "fix-totals", "Fix totals", { mode: "spec" });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
+// Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
+// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat, kept
+// out of the app's chats, its worktree gone once it was done. Code quality passed the totals' earlier (a commit since
+// rebased away, so nothing's reviewed again while the tour runs).
+const BOTS = {
+  "Code quality": "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
+  "UI quality": "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
+  Flash: "Ensure tests exist (and relevant ones were run) to show that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
+};
+const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, randomUUID()]));
+fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
+const RECEIPT = git(WT, "rev-parse", "HEAD").trim();
+const RECEIPT_DIFF = git(WT, "diff", `${RECEIPT}^1`, RECEIPT);
+const REVIEWS = [
+  ["Flash", { state: "passed", summary: "The checkout's screens show whole, at once" }],
+  ["UI quality", { state: "passed", summary: "Its one screen is checked light and dark" }],
+  ["Code quality", { state: "failed", summary: "Nothing tests an empty cart", critique: "`checkout` throws on an empty cart, but no test covers it: add one to `test/checkout.test.js`, and run it." }],
+];
+// Code quality's of the totals', the oldest.
+const TOTALS_RUN = {
+  id: randomUUID(),
+  reviewerId: BOT_IDS["Code quality"],
+  reviewer: "Code quality",
+  projectId: "p-shop",
+  task: WT2,
+  commit: { sha: "3f9a2c17d0b4e5a6c7d8e9f0a1b2c3d4e5f6a7b8", subject: "Round totals to cents" },
+  review: { state: "passed", summary: "Its rounding is tested" },
+  at,
+  chat: randomUUID(),
+};
+fs.writeFileSync(
+  path.join(DATA, "review-runs.json"),
+  JSON.stringify([
+    TOTALS_RUN,
+    ...REVIEWS.map(([reviewer, review], i) => {
+      const id = randomUUID();
+      const chat = randomUUID();
+      const asked = `[text 1] Review commit ${RECEIPT.slice(0, 7)} (“Checkout returns a receipt”) against your instructions. Its changes:\n\n\`\`\`\`diff\n${RECEIPT_DIFF}\n\`\`\`\`\n\nEnd with finish_review.`;
+      const verdict = { verdict: review.state === "passed" ? "pass" : "fail", summary: review.summary, ...(review.critique && { critique: review.critique }) };
+      const said = review.state === "passed" ? "It passes." : "It fails: an empty cart isn't tested.";
+      const parts = [{ type: "step-start" }, { type: "tool-finish_review", toolCallId: `call-${i}`, state: "output-available", input: verdict, output: `Recorded: ${said}` }, { type: "text", text: said }];
+      thread(chat, path.join(DATA, "review-worktrees", "shop", `review-${RECEIPT.slice(0, 7)}-${i}`), `review-${RECEIPT.slice(0, 7)}-${i}`, `${reviewer} · ${RECEIPT.slice(0, 7)}`, {
+        reviewRun: id,
+        messages: [{ id: randomUUID(), role: "user", text: asked, createdAt: at + i }, { id: randomUUID(), role: "assistant", text: said, parts, createdAt: at + i + 1 }],
+      });
+      return { id, reviewerId: BOT_IDS[reviewer], reviewer, projectId: "p-shop", task: WT, commit: { sha: RECEIPT, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
+    }),
+  ]),
+);
 
 // Plugins: a registry, and MCP servers, on this computer: Notes, added and connected (its tools); Calendar, added, its
 // server asking to sign in; Tracker, added, unreachable; and a server set up in another app (a Claude Code file).
@@ -154,7 +203,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   const app = await electron.launch({
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
-    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS },
+    // GitHub's page, while Void's authorized there, waits till the tour says it's approved (account.ts's stand-in).
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS, VOID_FAKE_GITHUB: "wait" },
     timeout: 30000,
   });
   const page = await app.firstWindow();
@@ -215,13 +265,26 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
   }
   // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
-  if (!ONLY.length || ONLY.includes("kanban-box")) {
+  if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
+    // What it makes, by Send, picked from: Run mode (↩), Backlog (⌘↩), PR reviewer, Recurring.
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]").first().waitFor();
+    await sleep(300);
+    await shot("kanban-makes");
+    // A PR reviewer picked: where it runs beside it, Local (Cloud off for now); then Run mode again.
+    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
+    await page.locator(".kanban .composer .segmented").waitFor();
+    await page.mouse.move(0, 400);
+    await sleep(300);
+    await shot("kanban-reviewer");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Run mode" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }
@@ -231,12 +294,35 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
   await shot("kanban-worktree");
+  // A bot's page, its row on the board clicked: what it checks, as typed (Instructions); then the tasks it reviewed (Runs).
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+    await page.locator(".bot-page .doc").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot");
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+    await page.locator(".bot-page .bot-run").first().waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-runs");
+  }
 
   await openTask("Add the checkout flow");
   await page.locator(".thread-composer textarea").waitFor();
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
+  // The task's Past Reviews: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("past-review"))) {
+    await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+    await page.locator(".past-reviews .past-review").first().waitFor();
+    await shot("past-reviews");
+    await page.locator(".past-reviews .past-review").first().click();
+    await page.locator(".past-review-chat .message").first().waitFor();
+    await shot("past-review");
+    await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
+    await page.locator(".thread-composer textarea").waitFor();
+  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
@@ -276,6 +362,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("side-pr");
   await open("CI");
   await shot("side-ci");
+  // A side chat, in the column: asked something, its reply in it.
+  if (!ONLY.length || ONLY.includes("side-chat")) {
+    await open("New Side Chat");
+    const side = await page.evaluate(() => document.querySelector('[data-pane="side"] .thread')?.dataset.chat);
+    await page.fill('[data-pane="side"] .thread-composer textarea', "What does checkout() return for an empty cart?");
+    await page.press('[data-pane="side"] .thread-composer textarea', "Enter");
+    await until(() => replying(side), 4000);
+    await until(async () => !(await replying(side)), 30000);
+    await sleep(400);
+    await shot("side-chat");
+  }
   await page.click('.panel-toggles button[aria-label="Side panel"]');
 
   await openTask("Fix totals");
@@ -297,6 +394,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
+  // Its settings (the board's ⋯ › Settings…): its PR reviewers, the three every new project starts with.
+  if (!ONLY.length || ONLY.includes("project-settings")) {
+    await page.locator(".board-more").click();
+    await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
+    await page.locator(".project-settings-modal").waitFor();
+    await shot("project-settings");
+    await page.keyboard.press("Escape");
+    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  }
 
   // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens
   // the system's folder picker.
@@ -322,7 +428,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   // registry's, Install's and a key's dialogs; then a plugin's tool asking in a chat.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "Plugins", exact: true }).click();
-  await page.locator('.plugin-row[data-plugin="io.github.github/github-mcp-server"]').waitFor();
+  await page.locator('.plugin-row[data-plugin="app.linear/linear"]').waitFor();
   await until(async () => (await page.locator('.plugin-row[data-plugin="notes"] .list-detail').textContent()) === "2 tools" && (await page.locator('.plugin-row[data-plugin="tracker"] button:text-is("Retry")').count()) > 0);
   await sleep(1500);
   await shot("plugins");
@@ -378,19 +484,57 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("settings-update");
   await page.keyboard.press("Escape");
 
-  // Signed out of GitHub: the page to sign in on, in place of the app; then, signing in, the code to enter there.
+  // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
+  // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,
+  // Not connected; Connect, another account picked on GitHub's page than the CLI's: said so; Use @octo, the row @octo.
+  const GH = path.join(WORK, "gh");
+  fs.mkdirSync(GH, { recursive: true });
   fs.writeFileSync(
     path.join(BIN, "gh"),
-    `#!/bin/sh\ncase "$1 $2" in\n  "auth token") exit 1 ;;\n  "auth login") echo "! First copy your one-time code: WDJB-MJHT" >&2; echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2; sleep 60 ;;\nesac\necho '[]'\n`,
+    `#!/bin/sh\nS="${GH}"\ncase "$1 $2" in\n  "auth token") [ -f "$S/signed-in" ] || exit 1; echo gho ;;\n  "config get") [ -f "$S/signed-in" ] || exit 1; echo octo ;;\n  "auth login") echo "! First copy your one-time code: WDJB-MJHT" >&2; echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2; while [ ! -f "$S/approved" ]; do sleep 0.1; done; touch "$S/signed-in" ;;\n  "auth setup-git") ;;\n  *) echo '[]' ;;\nesac\n`,
     { mode: 0o755 },
   );
+  const fakeAccount = path.join(DATA, "fake-account.json");
+  const account = () => JSON.parse(fs.readFileSync(fakeAccount, "utf8"));
+  /** The stand-in account changed as GitHub's page would: `approve` (done there), `pick` (another account). */
+  const onGitHub = (change) => fs.writeFileSync(fakeAccount, JSON.stringify({ ...account(), ...change }));
+  const { github: _linked, ...unlinked } = account();
+  fs.writeFileSync(fakeAccount, JSON.stringify(unlinked));
   await page.reload();
-  await page.locator(".sign-in").waitFor();
-  await shot("sign-in");
-  await page.getByRole("button", { name: "Sign in with GitHub" }).click();
-  await page.locator(".sign-in-code").waitFor();
-  await shot("sign-in-code");
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForSelector(".sidebar");
+  await page.locator('.sidebar-head button[aria-label="New project"]').click();
+  await page.getByRole("menuitem", { name: "New GitHub Repo" }).click();
+  await page.waitForFunction(() => document.activeElement?.matches(".tree .row-input"));
+  await page.keyboard.type("shop-api");
+  await page.keyboard.press("Enter");
+  const connecting = page.getByRole("alertdialog");
+  await connecting.waitFor();
+  await shot("connect-github");
+  await connecting.getByRole("button", { name: "Connect GitHub" }).click();
+  await connecting.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor();
+  await shot("connect-github-code");
+  fs.writeFileSync(path.join(GH, "approved"), "");
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  await shot("connect-github-authorize");
+  await connecting.getByRole("button", { name: "Cancel" }).click();
+  await connecting.waitFor({ state: "detached" });
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Account", exact: true }).click();
+  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
+  await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor();
+  await shot("settings-github");
+  onGitHub({ pick: "octo-personal" });
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  onGitHub({ approve: true });
+  await connecting.locator(".alert-description", { hasText: "Your pull requests" }).waitFor();
+  await shot("connect-github-accounts");
+  await connecting.getByRole("button", { name: "Use @octo" }).click();
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  onGitHub({ approve: true });
+  await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
+  await shot("settings-github-connected");
+  await page.keyboard.press("Escape");
 
   if (errors.length) console.log(errors.join("\n"));
   await app.close();
@@ -413,11 +557,11 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     };
     await sleep(800);
     await capture("welcome");
-    // Then signing up instead, from its link under the form.
-    await welcome.locator(".welcome").getByRole("button", { name: "Sign up", exact: true }).click();
-    await welcome.locator(".welcome").getByRole("button", { name: "Create account", exact: true }).waitFor();
+    // Then logging in instead, from its link under the form.
+    await welcome.locator(".welcome").getByRole("button", { name: "Log in", exact: true }).click();
+    await welcome.locator(".welcome").getByRole("button", { name: "Forgot password?", exact: true }).waitFor();
     await sleep(300);
-    await capture("welcome-sign-up");
+    await capture("welcome-log-in");
     await first.close();
   }
 })().catch((err) => {

@@ -98,8 +98,7 @@ const threads = () =>
   check(bubbles.at(-1) === "Add a title too" && !fs.existsSync(path.join(DATA, "specs", chat.id, "spec.md")), "a later message shows as a bubble, as typed; no spec file", bubbles);
 
   // ---- Spec mode: no spec note
-  await page.locator(".main-tab", { hasText: "Swarm manager" }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Spec mode" }).click();
+  await page.locator(".thread-composer .mode-pill:visible", { hasText: "Chat Mode" }).click();
   await until(async () => (await page.locator('.main-header .main-tab[data-view="spec"]').count()) === 1);
   check((await page.locator(".messages:not([hidden]) :is(.spec-note, .system-prompt-card, .instructions)").count()) === 0, "in Spec mode, the chat shows its spec's items: no spec note, no system prompt");
 

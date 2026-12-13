@@ -2,16 +2,17 @@ import clsx from "clsx";
 import { AlertDialog } from "radix-ui";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 
-/** `action`: the button that goes ahead, red if `danger`. */
+/** `action`: the button that goes ahead, red if `danger`; `cancel`, the one that doesn't (Cancel, unless it says otherwise). */
 export interface Confirmation {
   title: string;
   description: string;
   action: string;
   danger?: boolean;
+  cancel?: string;
 }
 
 /** Resolves true if its action was chosen. */
-type Confirm = (question: Confirmation) => Promise<boolean>;
+export type Confirm = (question: Confirmation) => Promise<boolean>;
 
 const ConfirmContext = createContext<Confirm>(async () => false);
 export const useConfirm = () => useContext(ConfirmContext);
@@ -49,7 +50,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <AlertDialog.Title className="alert-title">{question?.title}</AlertDialog.Title>
             <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>
             <div className="alert-buttons">
-              <AlertDialog.Cancel className="button">Cancel</AlertDialog.Cancel>
+              <AlertDialog.Cancel className="button">{question?.cancel ?? "Cancel"}</AlertDialog.Cancel>
               <AlertDialog.Action className={clsx("button", question?.danger ? "danger" : "primary")} onClick={() => answer(true)}>
                 {question?.action}
               </AlertDialog.Action>

@@ -28,7 +28,7 @@ type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; s
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
- * the app's own rows; `shown`, the board shown.
+ * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too).
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: NewProjectKind | null; actions: SidebarActions }) {
   const { state, shown, pending, pendingShown, naming, actions } = props;
@@ -87,7 +87,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
 function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void; project: NewProject }) {
   return (
     <div className="sidebar-head">
-      <Tip label="All projects">
+      <Tip label="All projects" align="end">
         <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
           Projects
         </button>
@@ -234,7 +234,7 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
         </div>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu team-menu" align="start" sideOffset={4} {...bounds}>
+        <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
             <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
               <span className="label">{o.name}</span>

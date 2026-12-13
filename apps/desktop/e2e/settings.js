@@ -184,8 +184,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "projects", "project:p-shop", "project:p-blog", "project:no-project"]),
-    "every section, in the sidebar's order, the projects' last (No project's one)",
+    same(got.sections.map((s) => s.id), ["account", "share", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "projects"]),
+    "every section, in the sidebar's order, New projects last: no project's own (those are its Settings…'s)",
     got.sections.map((s) => s.id),
   );
   check(
@@ -205,13 +205,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   );
   check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
   check(got.scrolled === 0 && same(got.chosen, ["Account"]), "chosen there, Account, the first, is at the page's top", got);
-  // Account's GitHub: the account linked to it, which PR reviewers go by; Connect links one (the checks' stand-in at once).
+  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with Disconnect,
+  // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
+  // stand-in at once), its @login again.
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
-  await gitHubRow.getByRole("button", { name: "Connect" }).waitFor({ timeout: 5000 });
-  check((await gitHubRow.locator(".setting-value").innerText()) === "", "Account: GitHub, with Connect while none's linked", await gitHubRow.innerText());
+  const gitHubShown = async () => ({ value: await gitHubRow.locator(".setting-value").innerText(), buttons: await gitHubRow.locator("button").allTextContents() });
+  await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }), "Account: GitHub, the account linked (@void-tester), with Disconnect", await gitHubShown());
+  await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+  await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor({ timeout: 5000 });
+  check(same(await gitHubShown(), { value: "Not connected", buttons: ["Connect"] }), "Disconnect, asked first: Not connected, with Connect", await gitHubShown());
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check((await gitHubRow.getByRole("button", { name: "Connect" }).count()) === 0, "Connect links it: its login, and no Connect", await gitHubRow.innerText());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }) && (await page.getByRole("alertdialog").count()) === 0, "Connect links it again: its login, with Disconnect", await gitHubShown());
   const reposRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub Access")') });
   check(
     (await reposRow.locator(".setting-value").innerText()) === "We use this to listen to PR changes. We recommend All repos." && (await reposRow.getByRole("button", { name: "Configure" }).count()) === 1,
@@ -293,20 +300,21 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(!!(await atTop("configurations", "Configurations")), "opened again, it's at the section last in view", await layout());
 
   // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
-  // A window a little taller here: the last skill's in view at the page's end, over the projects' sections (No project's too).
+  // A window a little taller here: the last skill's in view at the page's end, over the last few sections (Closed chats on).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
   await sleep(300);
   await page.evaluate(() => {
     const view = document.querySelector(".page.settings .settings-page");
     view.scrollTop = view.scrollHeight;
   });
-  check(await chosen("No project"), "scrolled by hand to the page's end: the last section's chosen", await layout());
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Configurations$/ }).click();
-  check(!!(await atTop("configurations", "Configurations")), "chosen in the sidebar again, back up the page");
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^shop$/ }).click();
+  check(await chosen("New projects"), "scrolled by hand to the page's end: the last section's chosen", await layout());
+  // (Plugins: far enough up the page that its top can be the page's.)
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Plugins$/ }).click();
+  check(!!(await atTop("plugins", "Plugins")), "chosen in the sidebar again, back up the page");
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Closed chats$/ }).click();
   await sleep(500);
   got = await layout();
-  check(got.end && inView(got, "project:p-shop") && same(got.chosen, ["shop"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
+  check(got.end && inView(got, "archived") && same(got.chosen, ["Closed chats"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
   // something done in the page then, a skill opened over it: nothing moves but the skill
   const prompted = page.locator('.page.settings .skill[data-skill="system-prompt"]');
   const was = (await prompted.locator(".skill-trigger").boundingBox()).y;
@@ -314,11 +322,11 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await prompted.locator("textarea").waitFor({ timeout: 5000 });
   await sleep(400);
   const now = (await prompted.locator(".skill-trigger").boundingBox()).y;
-  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["shop"]), "a skill opened over it there: it stays where it was, not scrolled away to the project, which stays chosen", { was, now, chosen: (await layout()).chosen });
+  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "a skill opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
   await prompted.locator(".skill-trigger").click();
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
-  await scrollTo("configurations", -0.9);
-  check(await chosen("Configurations"), "scrolled from there by hand: the one across the line chosen again", await layout());
+  await scrollTo("plugins", -0.9);
+  check(await chosen("Plugins"), "scrolled from there by hand: the one across the line chosen again", await layout());
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   await sleep(300);
 

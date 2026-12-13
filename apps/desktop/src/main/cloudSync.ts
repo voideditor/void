@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { taskStatus } from "../shared/kanban";
-import type { Team, Thread, WorktreeStatus } from "../shared/types";
+import { isSideChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { exec } from "./children";
 import { store } from "./data";
@@ -32,8 +32,17 @@ export interface Deps {
 
 type LocalTask = Awaited<ReturnType<typeof sharedTasks>>[number];
 type Query = PromiseLike<{ data: unknown; error: null } | { error: { message: string } }>;
+type Ids = PromiseLike<{ data: { id: string }[]; error: null } | { error: { message: string } }>;
 
-/** What was last sent of each row, as JSON, so only what changed goes again: tasks, each task's chats, each chat's messages. */
+/** The most rows Supabase's API gives at once (its max_rows), so what the cloud has is read a page at a time. */
+const PAGE = 1000;
+/** Rows taken down at once: their ids are in the request's URL, which its gateway takes only so long. */
+const GONE_AT_ONCE = 100;
+
+/**
+ * What was last sent of each row, as JSON, so only what changed goes again: tasks, each task's chats, each chat's messages
+ * ("" for a row the cloud had as this run first sent them, keptOf).
+ */
 const sentTasks = new Map<string, string>();
 const sentChats = new Map<string, Map<string, string>>();
 const sentMessages = new Map<string, Map<string, string>>();
@@ -46,6 +55,8 @@ const goingSince = new Map<string, { id: string; at: number }>();
 const projectRows = new Map<string, Promise<string>>();
 const repos = new Map<string, Promise<string | null>>();
 const statuses = new Map<string, { at: number; status: Promise<Record<string, WorktreeStatus>> }>();
+/** What's gone wrong sharing, as it was last said: a round's (""), or a task's (its id). */
+const wrong = new Map<string, unknown>();
 let sending = false;
 
 export const why = (err: unknown) => (err instanceof Error ? err.message : err);
@@ -78,14 +89,15 @@ export async function gitHubProjects() {
 /** Sent again from scratch: all of it (another account's, perhaps, to what it can see), or which tasks are up (another team's). */
 export function forgetSent(all: boolean): void {
   lastSharing = null;
-  if (all) for (const kept of [sentTasks, sentChats, sentMessages, goingSince, projectRows]) kept.clear();
+  if (all) for (const kept of [sentTasks, sentChats, sentMessages, goingSince, projectRows, wrong]) kept.clear();
 }
 
 /** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's kanbanTasks), in projects on GitHub. */
 async function sharedTasks() {
   const [threads, { branches }, projects] = await Promise.all([store.threads(), store.layout(), gitHubProjects()]);
   return projects.flatMap(({ project, repo }) => {
-    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt);
+    // A side chat is no task's, nor any of its chats (docs/design.md, A side chat).
+    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.
@@ -119,8 +131,20 @@ function forgetChat(id: string): void {
   goingSince.delete(id);
 }
 
-function keptOf(sent: Map<string, Map<string, string>>, id: string): Map<string, string> {
-  const kept = sent.get(id) ?? new Map<string, string>();
+/**
+ * What was last sent of a task's chats, or a chat's messages; as this run first sends them, what the cloud has of them (`read`,
+ * a page): sent by a run before, each goes again, or is taken down if it's gone here, as its place may be one here needs (a
+ * message's seq: a reply cut off as the app quit, a message since gone, those after it a place on).
+ */
+async function keptOf(sent: Map<string, Map<string, string>>, id: string, read: (from: number, to: number) => Ids): Promise<Map<string, string>> {
+  const known = sent.get(id);
+  if (known) return known;
+  const kept = new Map<string, string>();
+  for (let from = 0; ; from += PAGE) {
+    const rows = ok(await read(from, from + PAGE - 1));
+    for (const row of rows) kept.set(row.id, "");
+    if (rows.length < PAGE) break;
+  }
   sent.set(id, kept);
   return kept;
 }
@@ -129,9 +153,10 @@ function keptOf(sent: Map<string, Map<string, string>>, id: string): Map<string,
 async function sync<R extends { id: string }>(kept: Map<string, string>, rows: R[], upsert: (rows: R[]) => Query, remove?: (ids: string[]) => Query): Promise<string[]> {
   const ids = new Set(rows.map((row) => row.id));
   const gone = remove ? [...kept.keys()].filter((id) => !ids.has(id)) : [];
-  if (remove && gone.length > 0) {
-    ok(await remove(gone));
-    for (const id of gone) kept.delete(id);
+  for (let i = 0; remove && i < gone.length; i += GONE_AT_ONCE) {
+    const some = gone.slice(i, i + GONE_AT_ONCE);
+    ok(await remove(some));
+    for (const id of some) kept.delete(id);
   }
   const fresh = rows.filter((row) => kept.get(row.id) !== JSON.stringify(row));
   if (fresh.length > 0) ok(await upsert(fresh));
@@ -176,8 +201,19 @@ function statusOf(deps: Deps, projectId: string): Promise<Record<string, Worktre
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
   if (sending || !s?.current) return;
   sending = true;
-  await upload(s, deps).catch((err: unknown) => console.error("couldn't share:", why(err)));
+  await tried("", "couldn't share:", upload(s, deps));
   sending = false;
+}
+
+/** `work` done; or what went wrong said, once: not again on every round (each 1.5 s) while it goes wrong the same way. */
+async function tried(key: string, what: string, work: Promise<void>): Promise<void> {
+  try {
+    await work;
+    wrong.delete(key);
+  } catch (err) {
+    if (wrong.get(key) !== why(err)) console.error(what, why(err));
+    wrong.set(key, why(err));
+  }
 }
 
 async function upload(s: Session, deps: Deps): Promise<void> {
@@ -189,7 +225,7 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   lastSharing = !ask || (await takeDown(s, sharing)) ? sharing : null;
   const replying = new Set(deps.replying());
   for (const task of tasks) {
-    if (sharing.has(task.root.id)) await sendTask(s, task, { deps, replying }).catch((err: unknown) => console.error("couldn't share a task:", why(err)));
+    if (sharing.has(task.root.id)) await tried(task.root.id, "couldn't share a task:", sendTask(s, task, { deps, replying }));
   }
 }
 
@@ -236,10 +272,12 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   const { client } = s;
   await sync(sentTasks, [task], (rows) => client.from("tasks").upsert(rows));
   const chatRows = chats.map((chat, i) => ({ id: chat.id, task_id: root.id, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat) }));
-  const gone = await sync(keptOf(sentChats, root.id), chatRows, (rows) => client.from("task_chats").upsert(rows), (ids) => client.from("task_chats").delete().in("id", ids));
+  const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
+  const gone = await sync(keptChats, chatRows, (rows) => client.from("task_chats").upsert(rows), (ids) => client.from("task_chats").delete().in("id", ids));
   for (const id of gone) forgetChat(id);
   for (const chat of chats) {
-    await sync(keptOf(sentMessages, chat.id), messageRows(chat, deps, replying), (rows) => client.from("messages").upsert(rows), (ids) => client.from("messages").delete().in("id", ids));
+    const kept = await keptOf(sentMessages, chat.id, (from, to) => client.from("messages").select("id").eq("chat_id", chat.id).order("id").range(from, to));
+    await sync(kept, messageRows(chat, deps, replying), (rows) => client.from("messages").upsert(rows), (ids) => client.from("messages").delete().in("id", ids));
   }
   // Last, so nothing else waits on it.
   await sendRank(s, root);

@@ -17,8 +17,8 @@
 .bar.page-title > .crumb:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row):hover:not(:disabled),
-.list-item.task-row:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row):hover:not(:disabled),
+.list-item:is(.task-row, .bot-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -373,9 +373,36 @@
   object-fit: contain;
 }
 
-/* A bundled logo whose brand's color is near black: in --text, as it'd vanish on dark. */
+/* A bundled logo drawn in the text's color (a near-black brand's, as it'd vanish on dark; a brand's white, for dark): --text. */
 .logo.logo-mono {
   color: var(--text);
+}
+
+/* A bundled logo's mark, 14 in its square. */
+.logo svg {
+  width: 14px;
+  height: 14px;
+}
+
+/*
+ * A logo with its brand's own version for dark (ui/logo.ts's themed, a plugin's icon for dark): each only in its theme.
+ * After .logo, whose display these win over.
+ */
+@media (prefers-color-scheme: light) {
+  .logo-dark {
+    display: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .logo-light {
+    display: none;
+  }
+}
+
+/* A logo's ink on a paper of its own (Hermes's disc, Notion's block): the page's color, as if cut out of it. */
+.logo-ink {
+  fill: var(--bg);
 }
 
 /*
@@ -402,7 +429,7 @@
   min-width: 0;
 }
 
-/* On or off, changed where it is: Radix's Switch (a setting's), or its look in a menu's checkbox item (a model's Fast). */
+/* On or off, changed where it is: Radix's Switch (a setting's). */
 .switch {
   position: relative;
   display: inline-flex;
@@ -410,8 +437,6 @@
   align-items: center;
   width: 32px;
   height: 18px;
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-full);
   background: var(--selected);
 }
@@ -535,13 +560,15 @@
 /*
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading, its title in where that
  * heading's name is (--title-in); every row the same columns: its title (its pull request's number after it; its state is
- * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; Start (a
- * backlog task's) and its ⋯ at its end, on hover, as far in from its end as from its background's top and bottom (5).
+ * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; its ⋯ at
+ * its end, on hover, as far in from its end as from its background's top and bottom (5). Right after its title, each in a
+ * column of its own: its next step (72: a backlog one's Send, on hover; else its +N −M, or what it's ready for), then its
+ * priority (24).
  */
-.list-item.task-row {
+.list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px 20px 32px 76px;
+  grid-template-columns: minmax(0, 1fr) 72px 24px 14px 20px 32px 76px;
   gap: 10px;
   height: auto;
   min-height: 36px;
@@ -577,19 +604,11 @@
   margin-left: auto;
 }
 
-/*
- * Its priority, a button its menu opens from, in the room before its title: its icon right under its group's heading's
- * state icon (8 before where the name starts, as that one is), not a grid column, so its title starts where every row's does.
- * With none, nothing's there (its menu, right-clicked, sets one).
- */
+/* Its priority, a button its menu opens from, in its column right after its title's; with none, nothing's there (its menu,
+   right-clicked, sets one). A bot's where it runs is there. */
 .task-priority {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--title-in, var(--inset-row)) - 8px - 14px - (var(--control-sm) - 14px) / 2);
   display: grid;
   place-items: center;
-  width: var(--control-sm);
 }
 
 /* Who sees it, quietly: the team (Users), or just them (User). */
@@ -805,6 +824,44 @@
   min-width: 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* When, at a list item's right end. */
+.list-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/*
+ * A block of content set apart in the page (docs/design.md, Block): outlined; a head 28 tall, its icon and words in --muted
+ * on --bubble, then its body.
+ */
+.block {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-md);
+  padding: 4px 10px;
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.block-head:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.block-body {
+  padding: 8px 10px;
 }
 
 /*
@@ -1137,6 +1194,63 @@
   padding-left: 6px;
 }
 
+/* An icon at an entry's right end, saying what it is: the model menu's Fast, its bolt (filled while it's on). */
+.menu-icon {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/*
+ * A button with its choices beside it (SplitButton): one pill, as tall as a pill, its words then its arrow (`ChevronDown`, 12),
+ * a line between them; on --banner-create, its words --on-banner, as the suggestion over the input box is (a task's Create
+ * PR). Pointed at, or its menu open, each half a little lighter.
+ */
+.split-button {
+  display: inline-flex;
+  flex: none;
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--banner-create);
+  color: var(--on-banner);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+.split-button > button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+}
+
+.split-button-main {
+  padding: 0 10px 0 12px;
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+
+.split-button-more {
+  width: 24px;
+  border-left: 1px solid color-mix(in srgb, var(--on-banner) 30%, transparent);
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+
+.split-button > button:hover,
+.split-button > button[data-state="open"] {
+  background: color-mix(in srgb, var(--on-banner) 12%, transparent);
+}
+
+/* A task's header's Create PR, at its right, before its facts (its priority, its maker). */
+.page-title > .pr-button {
+  margin-left: auto;
+}
+
+.page-title > .pr-button + .task-facts {
+  margin-left: 8px;
+}
+
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
    data-disabled=""; cmdk marks every item, "true" or "false". */
 .menu-item:is([data-disabled=""], [data-disabled="true"]) {
@@ -1144,18 +1258,27 @@
 }
 
 /*
- * The model menu: its providers' icons in a column at its left (a filter: one on, its models alone), a line between, then
- * its models and what the one picked can be told under them, in `--text-sm`. One size, whatever's picked (or as much as
- * there's room for): its models, scrolled if need be, fill what's over Effort and Fast.
+ * The model menu: its models and what the one picked can be told under them, in `--text-sm`; outlined, no shadow. One size,
+ * whatever's picked (or as much as there's room for): its models, scrolled if need be, fill what's over Effort and Fast.
+ * Its providers float beside it (`.model-menu-rail`).
  */
 .model-menu {
+  position: relative;
   display: flex;
-  gap: 4px;
   width: 240px;
   height: min(280px, var(--radix-dropdown-menu-content-available-height));
+  box-shadow: none;
   font-size: var(--text-sm);
   /* Outlined only, as its Effort levels are: no shadow. */
   box-shadow: none;
+}
+
+/* Under its models, one row: Fast at its left (as wide as it is, its bolt after its word), Effort the rest (its level and
+   chevron at its right end). */
+.model-menu-tune {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px;
 }
 
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */
@@ -1164,14 +1287,29 @@
   height: var(--control-sm);
 }
 
+/*
+ * Its providers' icons (a filter: one on, its models alone): a card of their own floating at its left, 4 apart, outlined as
+ * it is, from its first model (just under its search) down only as far as its icons go, never past its bottom (scrolled
+ * then). Its top and height are the menu's 4 in, and its search's 24 and the 4 under it.
+ */
 .model-menu-rail {
+  position: absolute;
+  top: 4px;
+  right: calc(100% + 5px);
   display: flex;
-  flex: none;
   flex-direction: column;
   gap: 2px;
-  padding-right: 4px;
-  border-right: 1px solid var(--border);
+  max-height: calc(100% - 3px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--input);
   overflow-y: auto;
+}
+
+.model-menu:has(.command-input) .model-menu-rail {
+  top: calc(var(--control-sm) + 8px);
+  max-height: calc(100% - var(--control-sm) - 7px);
 }
 
 .model-menu-main {
@@ -1210,6 +1348,7 @@
 .menu.effort-menu {
   width: 112px;
   min-width: 0;
+  box-shadow: none;
   font-size: var(--text-sm);
   box-shadow: none;
 }
@@ -1377,6 +1516,65 @@
   opacity: 0.6;
 }
 
+/* Segmented: a few icons, one picked where it is (a PR reviewer's Local or Cloud), as tall as a pill: each 24 square, the
+   one picked on --selected; one that can't be picked yet at 40%, its tooltip still there. */
+.segmented {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--control-md);
+}
+
+.segmented-hold {
+  display: inline-flex;
+}
+
+.segmented-item {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+
+.segmented-item:enabled:hover {
+  background: var(--hover);
+}
+
+.segmented-item[data-state="on"] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.segmented-item:disabled {
+  opacity: 0.4;
+}
+
+/* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
+   icon beside words is, each's character kept, unseen. */
+.keys {
+  font: inherit;
+}
+
+.keys > * + * {
+  margin-left: 1px;
+}
+
+.key-drawn > svg {
+  vertical-align: middle;
+}
+
+.key-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Dialogs (Radix's): over a dimmed page; an alert over everything, Settings included. Neither is part of the window's drag
    area: what's drawn over a part that drags the window (the Welcome screen is one) drags it too, unless it says it doesn't. */
 .overlay {
@@ -1412,10 +1610,9 @@
   -webkit-app-region: no-drag;
 }
 
-/* A dialog's title, Settings' and the sign-in page's, a pull request's. */
+/* A dialog's title, Settings', a pull request's. */
 .alert-title,
 .modal-title,
-.sign-in-title,
 .pr-title {
   margin: 0;
   font-size: var(--text-xl);
@@ -1457,6 +1654,67 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
+}
+
+/* A link beside a dialog's buttons, at their left (Invite people…'s Create a new team): on their line, as far left as the words over it. */
+.alert-buttons .alert-aside {
+  align-self: center;
+  margin-right: auto;
+}
+
+/* GitHub's one-time code, to type on its page (Connect GitHub's first step): large, in the code face, spaced, selectable; a
+   line tall before it comes, so nothing moves as it does. */
+.device-code {
+  min-height: var(--leading-2xl);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-2xl);
+  letter-spacing: 0.1em;
+  user-select: text;
+}
+
+/* Waiting on something done elsewhere (GitHub's page, Google's, in the browser): a spinner, then what's waited on, in --muted. */
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* In a chat, something only the user can do (GitHub isn't connected): an outlined block, its icon, its title and a detail
+   under it, and its one button at its right. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.notice > svg {
+  flex: none;
+}
+
+.notice-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-title,
+.notice-detail {
+  margin: 0;
+}
+
+.notice-title {
+  font-weight: var(--weight-medium);
+}
+
+.notice-detail {
+  color: var(--muted);
 }
 
 .modal {
@@ -1572,6 +1830,29 @@
   place-items: center;
   color: var(--faint);
   animation: loading-in 0.3s ease-out 0.4s both;
+}
+
+/*
+ * A document read and written in place (docs/design.md, Document; ui/MarkdownDoc): a message's markdown (`.markdown`), written
+ * where it shows, on `--bubble` (a block in the page, so it shows it's to write in), `--radius-lg`, 16 by 20 in, at least
+ * 240 tall (a click under its last line writes after it); no ring; the text cursor over it. Its inline code on `--input`, so
+ * it shows on the block; a list's items as tight as a message's.
+ */
+.doc {
+  min-height: 240px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--bubble);
+  outline: none;
+  cursor: text;
+}
+
+.markdown.doc :not(pre) > code {
+  background: var(--input);
+}
+
+.doc li > p {
+  margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -64,8 +64,8 @@ export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSett
 
 const removing = (what: string, call: () => Promise<unknown>) => () => void call().catch((err: unknown) => showError(`Couldn’t remove ${what}`, err));
 
-/** Saved as it loses focus (Enter); empty or the same, put back. */
-export function NameSetting({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+/** Saved as it loses focus (Enter); empty or the same, put back. `children`, after it (a team's Delete). */
+export function NameSetting({ name, onRename, children }: { name: string; onRename: (name: string) => void; children?: ReactNode }) {
   const done = (input: HTMLInputElement) => {
     const typed = input.value.replace(/\s+/g, " ").trim();
     if (typed && typed !== name) onRename(typed);
@@ -75,6 +75,7 @@ export function NameSetting({ name, onRename }: { name: string; onRename: (name:
     <label className="setting">
       <span className="setting-label">Name</span>
       <input defaultValue={name} onBlur={(e) => done(e.currentTarget)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      {children}
     </label>
   );
 }
@@ -120,12 +121,12 @@ function RepoSettings({ projectId }: { projectId: string }) {
     <>
       <ListSetting
         label="Reviewers"
-        empty="None yet: save one from a reviewer agent’s tab"
+        empty="None yet: pick PR reviewer under a task box"
         items={[
           ...saved.map((r) => ({
             id: r.id,
             name: r.name,
-            detail: r.runs.kind === "pr" ? "on every pull request" : "on every swarm, here",
+            detail: r.runs.kind === "pr" ? "on every pull request" : "on each commit in a task",
             icon: <Search size={14} />,
             onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
           })),

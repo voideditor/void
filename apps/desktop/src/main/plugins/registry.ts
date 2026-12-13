@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { z } from "zod";
-import type { PluginInfo, PluginInput, RegistryPage, RegistryServer } from "../../shared/types";
+import type { PluginIcons, PluginInfo, PluginInput, RegistryPage, RegistryServer } from "../../shared/types";
 
 /** GitHub's mirror of the official MCP Registry: sorted by its repositories' stars. */
 const REGISTRY = (process.env.VOID_MCP_REGISTRY || "https://api.mcp.github.com").replace(/\/$/, "");
@@ -28,7 +28,7 @@ const PackageSchema = z.object({
   runtimeArguments: Inputs,
 });
 const RemoteSchema = z.object({ type: z.string(), url: Text, headers: Inputs, variables: z.record(z.string(), InputSchema).optional() });
-/** server.json, as far as the app reads it; `logo`: a curated one's Simple Icons slug (renderer/plugins/logos.ts). */
+/** server.json, as far as the app reads it; `logo`: a curated one's bundled logo's slug (renderer/plugins/logos.ts). */
 const ServerJsonSchema = z.object({
   name: z.string().min(1),
   title: Text,
@@ -63,15 +63,11 @@ interface AddPlan {
 
 /**
  * Each maker's own server, picked by hand: one on the web whose sign-in the app can do (auth.ts), that takes a key, or needs
- * none; or one that runs on the user's computer ("npm:", its package, run with npx, and its arguments). Its logo's Simple
- * Icons slug, or its icon's address; the headers it takes.
+ * none; or one that runs on the user's computer ("npm:", its package, run with npx, and its arguments). Its bundled logo's
+ * slug (Simple Icons', or its own: Exa's), or its icon's address; the headers it takes.
  */
 const CURATED = (
   [
-    // GitHub's takes no OAuth an app can register for: a personal access token.
-    ["io.github.github/github-mcp-server", "GitHub", "Repositories, issues, pull requests and Actions", "https://api.githubcopilot.com/mcp/", "github", [
-      { name: "Authorization", value: "Bearer {Personal access token}", description: "One made in GitHub’s settings, under Developer settings", isSecret: true, isRequired: true },
-    ]],
     ["app.linear/linear", "Linear", "Issues, projects and cycles", "https://mcp.linear.app/mcp", "linear"],
     ["com.notion/mcp", "Notion", "Pages, databases and comments", "https://mcp.notion.com/mcp", "notion"],
     ["io.github.getsentry/sentry-mcp", "Sentry", "Errors, traces and releases", "https://mcp.sentry.dev/mcp", "sentry"],
@@ -110,7 +106,7 @@ const CURATED = (
     ["io.github.buildkite/buildkite-mcp-server", "Buildkite", "Pipelines, builds and test runs", "https://mcp.buildkite.com/mcp", "buildkite"],
     ["com.airtable/mcp", "Airtable", "Bases, tables and records", "https://mcp.airtable.com/mcp", "airtable"],
     ["com.zapier/mcp", "Zapier", "Actions in thousands of apps", "https://mcp.zapier.com/api/v1/connect", "zapier"],
-    ["ai.exa/exa", "Exa", "Web search and pages’ contents", "https://mcp.exa.ai/mcp", { src: "https://exa.ai/images/logo/exa-logomark-blue.svg" }],
+    ["ai.exa/exa", "Exa", "Web search and pages’ contents", "https://mcp.exa.ai/mcp", "exa"],
   ] satisfies [name: string, title: string, description: string, where: string, look: string | { src: string }, headers?: Input[]][]
 ).map(([name, title, description, where, look, headers]): ServerJson => {
   const [, identifier, args = ""] = /^npm:(\S+)(.*)$/.exec(where) ?? [];
@@ -181,11 +177,27 @@ export async function serverNamed(name: string, kind?: AddPlan["kind"]): Promise
   return server;
 }
 
-/** As a plugin shows it: its title (else its name's last part), its description, and a curated one's bundled logo ("logo:" and its slug), else an http(s) icon, one for any theme first. */
-export function aboutOf(server: ServerJson): Pick<PluginInfo, "name" | "title" | "description" | "icon"> {
+/** As a plugin shows it: its title (else its name's last part), its description, and its icon (lookOf). */
+export function aboutOf(server: ServerJson): Pick<PluginInfo, "name" | "title" | "description"> & PluginIcons {
+  return { name: server.name, title: server.title?.trim() || server.name.split("/").pop() || server.name, description: server.description?.trim() ?? "", ...lookOf(server) };
+}
+
+/**
+ * A curated one's bundled logo ("logo:" and its slug, its own for dark in it), else an http(s) icon: one for any theme (else
+ * light's) first, and its icon for dark, where it gives one of its own.
+ */
+function lookOf(server: ServerJson): PluginIcons {
+  if (server.logo) return { icon: `logo:${server.logo}` };
   const icons = (server.icons ?? []).filter((icon) => /^https?:\/\//.test(icon.src ?? ""));
-  const icon = server.logo ? `logo:${server.logo}` : ((icons.find((i) => !i.theme) ?? icons.at(0))?.src ?? null);
-  return { name: server.name, title: server.title?.trim() || server.name.split("/").pop() || server.name, description: server.description?.trim() ?? "", icon };
+  const icon = icons.find((i) => !i.theme) ?? icons.find((i) => i.theme === "light") ?? icons.at(0);
+  const dark = icons.find((i) => i.theme === "dark" && i !== icon)?.src;
+  return { icon: icon?.src ?? null, ...(dark !== undefined && { iconDark: dark }) };
+}
+
+/** A curated one's look as the list has it now, though it was added before that changed (Exa's logo, now bundled). */
+export function curatedLook(name: string): PluginIcons | undefined {
+  const server = curatedNamed(name);
+  return server && lookOf(server);
 }
 
 type Command = (id: string, version: string | null, runtime: string[], env: string[]) => string[];

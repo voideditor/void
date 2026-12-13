@@ -38,8 +38,11 @@ export function KeptChats({ boxes, kept, children }: { boxes: Map<string, HTMLDi
 const scrolled = new WeakMap<Element, { top: number; bottom: boolean }>();
 const scrollerOf = (box: HTMLElement) => box.querySelector<HTMLElement>(".messages:not([hidden])");
 
-/** Where the shown chat's box goes: in the page, the others out of it, each back where it was scrolled once it's back. */
-export function ChatPlace({ box }: { box: HTMLDivElement | null }) {
+/**
+ * Where the shown chat's box goes: in the page, the others out of it, each back where it was scrolled once it's back; its input
+ * box taking the focus (`focus`: a side chat's takes it once it's picked).
+ */
+export function ChatPlace({ box, focus = true }: { box: HTMLDivElement | null; focus?: boolean }) {
   const place = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = place.current;
@@ -51,12 +54,12 @@ export function ChatPlace({ box }: { box: HTMLDivElement | null }) {
     const was = scrolled.get(box);
     const scroll = scrollerOf(box);
     if (was && scroll) scrollQuietly(scroll, was.bottom ? scroll.scrollHeight - scroll.clientHeight : was.top);
-    box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
+    if (focus) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
     // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled.
     return () => {
       const scroll = scrollerOf(box);
       if (scroll) scrolled.set(box, { top: scroll.scrollTop, bottom: scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 1 });
     };
-  }, [box]);
+  }, [box, focus]);
   return <div className="chat-place" ref={place} />;
 }

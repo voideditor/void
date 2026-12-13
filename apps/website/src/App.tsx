@@ -136,7 +136,7 @@ export default function App() {
               <span className="comment"># no dependencies beyond Python 3.9+ and git</span>
               {"\n"}git clone {REPO_URL} ~/void
               {"\n\n"}
-              <span className="comment"># then, inside any git repo on an APFS disk</span>
+              <span className="comment"># then, inside any git repo</span>
               {"\n"}python3 ~/void/packages/cow-worktree/cow_worktree.py my-feature -v
             </code>
           </pre>
@@ -145,7 +145,10 @@ export default function App() {
               Prefer a command? <code>pipx install ~/void/packages/cow-worktree</code> gives you{" "}
               <code>cow-worktree my-feature</code>.
             </li>
-            <li>macOS with APFS only for now. Anywhere else it falls back to a normal checkout.</li>
+            <li>
+              Clones on APFS (macOS), btrfs or XFS (Linux), and ReFS or a Dev Drive (Windows). Anywhere else
+              it's a normal checkout.
+            </li>
             <li>
               On tiny repos plain git is faster: the extra steps cost a few hundred milliseconds up front and pay
               off as the repo grows.

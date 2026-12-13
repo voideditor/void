@@ -5,11 +5,11 @@
 // middle under them, and Don't have an account? Sign up under the form; Continue with Google primary, and only the strip along
 // the top moving the window. A wrong password says so, in an error popup: what failed, and
 // why. Sign up: a new account's email is confirmed with the code emailed (its Back, back to signing up; a wrong code says
-// so), then, GitHub signed in already, the app opens, in its own theme again, getting started kept as done, the account
+// so), then the app opens (GitHub isn't asked for here: where it's used), in its own theme again, getting started kept as done, the account
 // keeping this computer and that it shares analytics (on unless turned off). Opened again, straight in. Settings › Account signs out, back to it;
 // signing up with that email again says to log in; Google signs in at once. Google, waiting in the browser: Cancel goes
 // back to where it came from, quietly; Google failing goes back, saying so. A forgotten password is chosen anew with a code
-// (each one's Back, back a view). Signed out of GitHub, its step comes after signing in. And someone who used the app before
+// (each one's Back, back a view). Signed out of GitHub, nothing asks for it: the app opens. And someone who used the app before
 // (projects on file) goes straight in. Step 3, AI connections, where the app has it, is gone past with nothing brought over.
 // Usage: node e2e/welcome.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -122,6 +122,16 @@ const pastConnections = async (page) => {
     await page.emulateMedia({ colorScheme: null });
     const theme = await app.evaluate(({ nativeTheme }) => ({ source: nativeTheme.themeSource, dark: nativeTheme.shouldUseDarkColors }));
     await titled(page, WELCOME);
+    // A first run opens on signing up; its link under the form goes to logging in, where the look's measured (its Forgot password?).
+    const opening = { words: await words(page), buttons: await buttons(page), switch: await switchLine(page) };
+    check(
+      opening.words === SIGN_UP && JSON.stringify(opening.buttons) === JSON.stringify(["Continue with Google", "Create account", "Log in"]) && opening.switch === "Already have an account? Log in",
+      "a first run opens on signing up: Continue with Google, or an email and a password with Create account; Already have an account? Log in",
+      opening,
+    );
+    await shot(app, "welcome");
+    await button(page, "Log in").click();
+    await worded(page, LOG_IN);
     const look = await page.evaluate(() => {
       const art = document.querySelector(".welcome-art");
       const { data } = art.getContext("2d").getImageData(0, 0, art.width, art.height);
@@ -182,7 +192,7 @@ const pastConnections = async (page) => {
       "only the strip along the window's top moves it, not the rest of the screen",
       look.drags,
     );
-    await shot(app, "welcome");
+    await shot(app, "log-in");
 
     check(await button(page, "Continue").isDisabled(), "Continue waits for an email and a password");
     await field(page, "Email").fill(EMAIL);
@@ -214,7 +224,7 @@ const pastConnections = async (page) => {
     await field(page, "Password").fill("a-good-password");
     await button(page, "Create account").click();
     await titled(page, "Check your email");
-    check((await words(page)) === `A code’s on its way to ${EMAIL}.`, "a new account: its code's on its way, to the email given", await words(page));
+    check((await words(page)) === `A code is on its way to ${EMAIL}.`, "a new account: its code's on its way, to the email given", await words(page));
     await button(page, "Back").click();
     check(!!(await worded(page, SIGN_UP)), "the code's Back: back to signing up", await words(page));
     await button(page, "Create account").click();
@@ -225,13 +235,13 @@ const pastConnections = async (page) => {
     check((await error(page)) === "That code is wrong or has expired.", "a wrong code says so", await error(page));
     await field(page, "Code").fill("123456");
     await button(page, "Continue").click();
-    // GitHub's signed in (the stand-in CLI): its step's skipped; AI connections gone past, the app.
+    // No GitHub step (it's asked for where it's used); AI connections gone past, the app.
     await pastConnections(page);
     const opened = await until(async () => (await shown(page)) === "app");
-    check(opened === true, "the code right, GitHub signed in already: the app opens", await shown(page));
+    check(opened === true, "the code right: the app opens", await shown(page));
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
     const kept = JSON.parse(fs.readFileSync(path.join(FRESH, "getting-started.json"), "utf8"));
-    check(kept.done === true && saved(FRESH).privacy === false && after === "system", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own", { kept, saved: saved(FRESH), after });
+    check(kept.done === true && saved(FRESH).privacy === false && after === "dark", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own (dark, none picked)", { kept, saved: saved(FRESH), after });
     const account = await until(() => {
       const f = fake(FRESH);
       return f.user?.email === EMAIL && f.profile.analytics_enabled === true && f.devices.length === 1 && f;
@@ -252,10 +262,8 @@ const pastConnections = async (page) => {
     await shot(app, "settings-account");
     await row.getByRole("button", { name: "Sign out" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
-    check(!!(await worded(page, LOG_IN)) && (await title(page)) === WELCOME, "signed out: back to logging in", { title: await title(page), words: await words(page) });
+    check(!!(await worded(page, SIGN_UP)) && (await title(page)) === WELCOME, "signed out: back to getting started, on signing up", { title: await title(page), words: await words(page) });
     check(fake(FRESH).user === null, "signed out of the account", fake(FRESH).user);
-    await button(page, "Sign up").click();
-    await worded(page, SIGN_UP);
     await field(page, "Email").fill(EMAIL);
     await field(page, "Password").fill("a-good-password");
     await button(page, "Create account").click();
@@ -271,7 +279,7 @@ const pastConnections = async (page) => {
   // ---- Google, in the browser: Cancel goes back to where it came from, with nothing to say; failing, back, saying so
   {
     const { app, page, logs } = await launch(GOOGLE, { google: "wait" });
-    await worded(page, LOG_IN);
+    await worded(page, SIGN_UP);
     await button(page, "Continue with Google").click();
     await until(() => waiting(page));
     const asked = { title: await title(page), words: await words(page), line: await page.locator(".welcome .welcome-waiting").innerText(), buttons: await buttons(page) };
@@ -282,26 +290,26 @@ const pastConnections = async (page) => {
     );
     await shot(app, "google");
     await button(page, "Cancel").click();
-    check(!!(await worded(page, LOG_IN)), "Cancel: back to logging in", await words(page));
+    check(!!(await worded(page, SIGN_UP)), "Cancel: back to signing up", await words(page));
     await sleep(500);
     check((await noted(page)) === 0 && (await waiting(page)) === 0, "with nothing to say, and not waiting", { note: await noted(page) });
-    await button(page, "Sign up").click();
-    await worded(page, SIGN_UP);
+    await button(page, "Log in").click();
+    await worded(page, LOG_IN);
     await button(page, "Continue with Google").click();
     await until(() => waiting(page));
     await button(page, "Cancel").click();
-    check(!!(await worded(page, SIGN_UP)) && (await noted(page)) === 0, "from signing up, Cancel goes back to signing up", await words(page));
+    check(!!(await worded(page, LOG_IN)) && (await noted(page)) === 0, "from logging in, Cancel goes back to logging in", await words(page));
     check(logs.length === 0, "no errors", logs);
     await app.close();
   }
   {
     const { app, page, logs } = await launch(GOOGLE, { google: "fail" });
-    await worded(page, LOG_IN);
+    await worded(page, SIGN_UP);
     await button(page, "Continue with Google").click();
     const failed = await error(page);
     check(
-      failed === "Google didn’t sign you in." && (await words(page)) === LOG_IN && (await waiting(page)) === 0 && (await button(page, "Continue with Google").isEnabled()),
-      "Google failing: back to logging in, saying so, Continue with Google there to try again",
+      failed === "Google didn’t sign you in." && (await words(page)) === SIGN_UP && (await waiting(page)) === 0 && (await button(page, "Continue with Google").isEnabled()),
+      "Google failing: back to signing up, saying so, Continue with Google there to try again",
       { failed, words: await words(page) },
     );
     await shot(app, "google-failed");
@@ -312,9 +320,11 @@ const pastConnections = async (page) => {
     await app.close();
   }
 
-  // ---- a forgotten password, chosen anew with a code; then GitHub signed out: its step, after signing in
+  // ---- a forgotten password, chosen anew with a code; then, GitHub signed out, the app all the same
   {
     const { app, page, logs } = await launch(SIGNED_OUT, { bin: NO_GITHUB });
+    await worded(page, SIGN_UP);
+    await button(page, "Log in").click();
     await worded(page, LOG_IN);
     await button(page, "Forgot password?").click();
     await titled(page, "Forgot your password?");
@@ -333,10 +343,16 @@ const pastConnections = async (page) => {
     check(!!(await titled(page, "Choose a new password")), "a forgotten password: a code emailed, then a new password", await title(page));
     await field(page, "New password").fill("another-good-one");
     await button(page, "Continue").click();
-    check(!!(await titled(page, "Your GitHub")), "signed in, with GitHub signed out: its step", await title(page));
-    const github = await buttons(page);
-    check(JSON.stringify(github) === JSON.stringify(["Sign in with GitHub"]), "Sign in with GitHub", github);
-    await shot(app, "github");
+    // Titles shown on the way in: none GitHub's.
+    const seen = new Set();
+    await until(async () => {
+      const now = await page.evaluate(() => ({ title: document.querySelector(".welcome h1")?.innerText.replace(/\s+/g, " ") ?? null, past: !!document.querySelector(".sidebar, .welcome-connections") }));
+      if (now.title) seen.add(now.title);
+      return now.past;
+    });
+    await pastConnections(page);
+    const opened = await until(async () => (await shown(page)) === "app");
+    check(opened === true && ![...seen].some((t) => /GitHub/.test(t)) && (await page.locator(".sign-in").count()) === 0, "signed in, with GitHub signed out: no GitHub step, and the app opens (no page to sign in to GitHub on)", { opened, seen: [...seen] });
     check(logs.length === 0, "no errors", logs);
     await app.close();
   }

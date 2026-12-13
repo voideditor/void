@@ -5,13 +5,14 @@ The core of the [Void](../../README.md) monorepo: the copy-on-write worktrees it
 `create_worktree(branch)`: a git worktree made by **copy-on-write cloning** an existing
 worktree instead of checking every file out. You get the tracked files *and* the
 gitignored state (`node_modules`, `.env`, build caches) in a fraction of the time
-`git worktree add` takes, using almost no extra disk. It runs on macOS/APFS today; a
-Linux reflink path is sketched but untested. No dependencies beyond Python 3.9+ and git.
+`git worktree add` takes, using almost no extra disk. It clones on macOS (APFS), Linux
+(btrfs, XFS) and Windows (ReFS, which Dev Drives are); anywhere else (ext4, NTFS, another
+volume) it's a plain `git worktree add`. No dependencies beyond Python 3.9+ and git.
 
 ```bash
 python3 cow_worktree.py my-feature -v            # new branch off HEAD -> ../<repo>.worktrees/my-feature
 python3 cow_worktree.py existing-branch ~/wt/x   # existing local branch, or one that only exists on origin
-python3 cow_worktree.py my-feature --base origin/main --exclude .venv
+python3 cow_worktree.py my-feature --base origin/main --exclude dist
 ```
 
 To get a `cow-worktree` command instead, install the package with `pipx install .` (or
@@ -66,39 +67,59 @@ Takeaways:
   checkout, every file has an mtime close to the index's, so git has to re-check those
   "racily clean" entries.
 
+**On Linux** (the medium repo, in Docker on the same Mac, on loopback filesystems, so only the
+comparisons count): `create_worktree` took 1.0 s on btrfs and on XFS, `git worktree add` 1.2–1.3 s
+(0.5–0.9 s with `checkout.workers=0`); 2–40 MB of extra disk against 360–380 MB; a first
+`git status` of 15–19 ms against 140–280 ms. On ext4, which can't clone, it took as long as
+`git worktree add`, being that.
+
 ## How it works
 
+0. It clones one of the source's files next to `<dest>` and deletes it again. If that fails
+   (another volume, or ext4, NTFS and other filesystems that can't clone), it runs a plain
+   `git worktree add` instead, and prints a warning.
 1. `git worktree add --no-checkout --detach <dest> <source HEAD>` registers the worktree
    without writing any files.
 2. It reads a snapshot of the source worktree's index.
 3. It clones the source worktree into `<dest>` with **one `clonefile(2)` per top-level
    entry**. Each call clones a whole directory tree atomically. It descends only into
    directories that contain something to skip: `.git`, other worktrees nested inside
-   (like `.claude/worktrees/*`), submodules, and your `exclude`s.
-4. **Index transplant.** Clones get new inode numbers and ctimes, so git's stat cache
+   (like `.claude/worktrees/*`), submodules, and your `exclude`s. Linux and Windows have no
+   directory clone, so there it goes file by file: on Linux with `cp -a --reflink=always`
+   (`FICLONE`), one per top-level entry; on Windows with `FSCTL_DUPLICATE_EXTENTS_TO_FILE`,
+   on threads, re-pointing junctions into the source (pnpm's and npm's links, which are
+   absolute) at the same place in the clone.
+4. **Python virtualenvs** are re-pointed at the new worktree. A venv records its own absolute
+   path: in its scripts' shebangs, its `activate` scripts and `pyvenv.cfg`, and in editable
+   installs (`uv sync`, `pip install -e .`), whose `.pth` files, finders and `direct_url.json`
+   name the project's folder. In each ignored folder with a `pyvenv.cfg` (found while the clone
+   runs), wherever the clone names the source, it's rewritten to name the new worktree: its
+   scripts run its own Python, which imports the new worktree's code.
+5. **Index transplant.** Clones get new inode numbers and ctimes, so git's stat cache
    doesn't match them. Git would then re-hash every tracked file with its slow,
    collision-detecting SHA-1, which took 3 s for 320 MB here and erased the whole
    speedup. Instead, the source's index is copied, and each entry's cached stat data is
    re-pointed at the clone. This only happens for entries git itself would trust in the
    source: the source file's stat data still matches exactly *after* the clone, and the
    entry isn't "racy". Every other entry gets zeroed stat data, so git hashes just those.
-5. `git update-index --refresh` hashes only the entries the transplant couldn't vouch for.
-6. `git reset --hard` and `git clean -ffd` undo the source's uncommitted changes and drop
+6. `git update-index --refresh` hashes only the entries the transplant couldn't vouch for.
+7. `git reset --hard` and `git clean -ffd` undo the source's uncommitted changes and drop
    its untracked files, rewriting only files that actually differ. Ignored files stay.
-7. `git checkout [-b] <branch>` writes only the files that differ between the source's
-   HEAD and the branch.
-8. Finally, the `post-checkout` hook runs with the same arguments `git worktree add` would
+8. `git checkout [-b] <branch>` writes only the files that differ between the source's
+   HEAD and the branch. On another commit, `git clean -ffd` then drops what the source
+   ignored and the branch doesn't, which would otherwise show up as untracked.
+9. Finally, the `post-checkout` hook runs with the same arguments `git worktree add` would
    pass it.
 
-If cloning isn't possible (another volume or a non-APFS filesystem), it falls back to a
-normal checkout and prints a warning.
+If a file can't be cloned partway through (one open without sharing, on Windows, say), it
+starts over as a regular checkout and prints a warning: never worse than `git worktree add`.
 
 ## FAQ
 
 **Is it possible?** Yes. APFS (`clonefile(2)`), btrfs/XFS/bcachefs/ZFS 2.2+ (`FICLONE`
 reflinks) and ReFS can make files that share data blocks until either copy is written.
 The hard part isn't the cloning. It's convincing git that the clones are clean without
-re-reading them, which is step 4 above.
+re-reading them, which is step 5 above.
 
 **Is this already what git does?** Partly. Linked worktrees share the object database,
 refs and config, so history isn't duplicated. But `git worktree add` inflates and writes
@@ -122,14 +143,16 @@ CoW clones behave like independent real files, so isolation is exact and the sha
 
 ## Caveats
 
-- **Needs the same APFS volume.** Linux reflinks are sketched but untested, and ext4 has no
-  reflinks at all. Both cases fall back to a normal checkout.
+- **Needs the same volume, on a filesystem that clones:** APFS; btrfs, XFS (made with
+  `reflink=1`, mkfs.xfs's default since 2019), bcachefs, ZFS 2.2+ with block cloning on;
+  ReFS or a Dev Drive. ext4 and NTFS can't, so there (and across volumes) it's a plain
+  `git worktree add`.
 - **Ignored files are a snapshot of the source.** That's what you want for dependencies
   and caches. But anything that records absolute paths either cross-wires or misses:
-  - **Python virtualenvs.** Script shebangs and editable installs (`uv sync`,
-    `pip install -e .`) point back at the *source* worktree, so tests quietly import the
-    wrong code. The tool warns about this. Exclude the venv and recreate it;
-    `uv sync` is fast because uv clones from its cache.
+  - **Python virtualenvs** are re-pointed at the new worktree (step 4), except Windows'
+    `Scripts\*.exe` launchers, which can't be rewritten. Those would still run the source's
+    Python, so the tool warns about them: recreate that venv. `uv sync` is fast because uv
+    clones from its cache.
   - CMake build dirs, which pin their source directory.
   - Some bundler caches. These just miss the cache.
 
@@ -144,7 +167,8 @@ CoW clones behave like independent real files, so isolation is exact and the sha
   field regardless of `core.checkStat` and `core.trustCtime`, and it never trusts racy or
   size-0 entries. The tests cover stat-preserving edits, racy entries and index v4.
   A split index or sparse checkout falls back to letting git hash everything, which is
-  correct but slower. To re-verify everything yourself: `git read-tree HEAD && git status`.
+  correct but slower. So does Windows, always: Git for Windows records no inode or change
+  time, so an edit that kept a file's size and mtime couldn't be told apart. To re-verify everything yourself: `git read-tree HEAD && git status`.
 - **Not carried over:** uncommitted or untracked work (same as `git worktree add`), submodule
   checkouts (left uninitialized, same as `git worktree add`), and sparse-checkout settings.
 - **If you write your own version,** don't copy the index and run `git reset --hard`. Reset
@@ -183,7 +207,7 @@ Not verified yet: whether the Claude desktop app's per-session worktrees go thro
 ## Tests and benchmarks
 
 ```bash
-python3 -m unittest discover -s tests -v       # 23 tests, ~15 s (or `pnpm test` from the repo root)
+python3 -m unittest discover -s tests -v       # 47 tests, ~30 s (or `pnpm test` from the repo root)
 python3 bench/make_repo.py /tmp/cow-bench/repo  # add --tracked 100000 --ignored 150000 for a big one
 python3 bench/bench.py /tmp/cow-bench/repo --runs 3
 ```

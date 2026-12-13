@@ -1,8 +1,11 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
+import type { ReviewRun } from "./reviewRuns";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
+/** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
+export type { ReviewRun } from "./reviewRuns";
 
 export interface Worktree {
   path: string;
@@ -102,8 +105,8 @@ export interface PendingComment {
   body: string;
 }
 
-/** One of the app's skills: what it has an agent do for one of its buttons. */
-export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees";
+/** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
+export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
 
 /** A skill as the app uses it: as built in, or as the user changed it in Settings. */
 export interface Skill {
@@ -259,7 +262,7 @@ export type Theme = "system" | "light" | "dark";
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
 /** A pane opened, as usage data names it: a side tab chosen from the New tab, or the Tests tab. */
-export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests";
+export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
 export interface FolderSetting {
@@ -320,6 +323,8 @@ export interface Thread {
   mode?: ChatMode;
   /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
   unassigned?: true;
+  /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
+  startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
@@ -333,6 +338,8 @@ export interface Thread {
   visibility?: Visibility;
   /** Who made it, as its Kanban row names them: their Void account, and the name shown for it. Never changes. */
   creator?: { id: string; name: string };
+  /** The window's own, shown while it's made (renderer/making.ts): never saved. */
+  making?: true;
   /** The computer it's on: the app's install id there (`devices.install_id`). */
   deviceId?: string;
   /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
@@ -343,6 +350,8 @@ export interface Thread {
   agentSession?: { agent: string; id: string };
   /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
   role?: Role;
+  /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
+  sideOf?: string;
   /** A reviewer's last verdict: reviewing, passed or failed (what it found, in a line; for a fail, in full), or none given. */
   review?: Review;
   /** A reviewer that runs on every pull request (in the cloud), not here: its bot there (cloud.ts). */
@@ -353,6 +362,8 @@ export interface Thread {
   reviewing?: boolean;
   reviewedWork?: string;
   reviewRound?: number;
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its task's Past Reviews shows it. */
+  reviewRun?: string;
   messages: Message[];
 }
 
@@ -377,17 +388,22 @@ export interface Recurring {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a plain chat, in the task's worktree, no spec); a reviewer (it only
- * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts).
+ * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's, no spec); a reviewer (it only
+ * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts); a side chat (a
+ * plain chat in the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own).
  */
-export type Role = "agent" | "reviewer";
+export type Role = "agent" | "reviewer" | "side";
 
 /** Has a spec file in chat mode: only a reviewer, its instructions. A task's chat is plain messages, its first what it was asked. */
 export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role === "reviewer";
 
+/** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
+export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
+
 /**
- * A reviewer saved to a project's repo: a reviewer agent in every swarm of the project's, as a tab, running there once the
- * swarm's other agents finish (local), or on every pull request (pr: its bot, in the team's cloud, as Andrew's run).
+ * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each commit in its project's tasks, a pull request or
+ * not, here, in a worktree of its own (local); or every pull request in the team's cloud (pr: its bot), which is off for now
+ * (none's made, those made before are listed).
  */
 export interface RepoReviewer {
   id: string;
@@ -397,8 +413,9 @@ export interface RepoReviewer {
   runs: { kind: "local" } | { kind: "pr"; bot: string };
 }
 
-/** A reviewer's verdict (Thread.review). */
+/** A reviewer's verdict (Thread.review, ReviewRun.review). */
 export type Review = { state: "running" | "none" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+
 
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
 export type Team = { id: string; name: string; role: "owner" | "member" };
@@ -431,6 +448,8 @@ export interface RemoteTask {
   creatorName: string;
   prNumber: number | null;
   prUrl: string | null;
+  /** When it was made (its place on the board, not dragged yet), and when it last changed (what its row says). */
+  createdAt: number;
   updatedAt: number;
   /** Where it is on its board, as the team dragged it (Thread's rank); null, not dragged yet. */
   rank: string | null;
@@ -490,6 +509,8 @@ export interface AppState {
   recurring: Recurring[];
   /** The projects' reviewers saved to their repos. */
   repoReviewers: RepoReviewer[];
+  /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
+  reviewRuns: ReviewRun[];
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */
@@ -516,14 +537,12 @@ export interface AgentThread {
 /** What can be reordered by dragging; each kind only within its parent. */
 export type SortableKind = "project" | "worktree";
 
-/** A repo the user has used with another coding agent, offered as a project. */
-export interface Suggestion {
-  /** The repo's main worktree. */
-  path: string;
-  label: string;
-}
+/** A repo the user has used with another coding agent, offered as a project: its main worktree (`path`), and its name. */
+export interface Suggestion { path: string; label: string }
 
 export interface CreateThreadInput {
+  /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
+  id?: string;
   /** null: not in a project, and no folder. */
   projectId: string | null;
   /** In a project with a folder, `null` creates a new worktree for the thread; otherwise always `null`. */
@@ -594,13 +613,8 @@ export interface ProviderChoice {
   methods: [ConnectOption, ...ConnectOption[]];
 }
 
-/** A provider replies can come from now. */
-export interface ProviderStatus {
-  id: string;
-  name: string;
-  /** How it's signed in: "API key ••••1234", "AWS profile work · us-west-2", "$OPENROUTER_API_KEY", "Running on this computer". */
-  how: string;
-}
+/** A provider replies can come from now, and `how` it's signed in: "API key ••••1234", "AWS profile work · us-west-2", "$OPENROUTER_API_KEY", "Running on this computer". */
+export type ProviderStatus = { id: string; name: string; how: string };
 
 /** How hard a model thinks before it answers: not at all ("none", for models that can skip it) up to its most ("max"). */
 export type Effort = "none" | "low" | "medium" | "high" | "xhigh" | "max";
@@ -648,6 +662,12 @@ export interface PluginInput {
   required: boolean;
 }
 
+/**
+ * A plugin's icon's address, if it has one (see pluginIcon), a curated one's bundled logo ("logo:" and its slug); and its
+ * icon for dark's, where its server gives one of its own (an icon of the registry's with the theme dark).
+ */
+export type PluginIcons = { icon: string | null; iconDark?: string };
+
 /** An MCP server the registry lists that can be added: connected to on the web, or installed (a package run here, by `command`). */
 export type RegistryServer = {
   /** Its name in the registry, e.g. "io.github.upstash/context7": what it's added by. */
@@ -655,11 +675,9 @@ export type RegistryServer = {
   /** What it's called: its title, else its name's last part. */
   title: string;
   description: string;
-  /** Its icon's address, if it has one (see pluginIcon). */
-  icon: string | null;
   /** What it needs given before it's added. */
   inputs: PluginInput[];
-} & ({ add: "remote" } | { add: "package"; command: string });
+} & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
 export interface RegistryPage {
   servers: RegistryServer[];
@@ -685,19 +703,17 @@ export interface PluginTool {
 export type PluginStatus =
   | { state: "connecting" }
   | { state: "connected"; tools: PluginTool[] }
-  | { state: "sign-in" }
-  | { state: "signing-in" }
+  | { state: "sign-in" } | { state: "signing-in" }
   | { state: "keys"; inputs: PluginInput[]; error?: string }
   | { state: "failed"; error: string };
 
 /** A plugin: an MCP server whose tools the agent uses. */
-export interface PluginInfo {
+export interface PluginInfo extends PluginIcons {
   id: string;
   /** Its server's name in the registry; or, brought over from another app, its key there (ImportableServer's). */
   name: string;
   title: string;
   description: string;
-  icon: string | null;
   /** Reached on the web, or run on this computer. */
   kind: "remote" | "package";
   /** Its address, or the command that runs it. */

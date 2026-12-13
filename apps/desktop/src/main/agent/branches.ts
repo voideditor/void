@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
-import type { Thread } from "../../shared/types";
+import { isSideChat, type Thread, type Worktree } from "../../shared/types";
 import { replyFailed, replyingThreads, replyTo } from "../ai";
 import { track } from "../analytics";
 import { exec } from "../children";
@@ -11,9 +11,8 @@ import { emit } from "../ipc";
 import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
-import { makeReviewer } from "../repoReviewers";
 import { pendingRequests } from "../requests";
-import { messageReviewer, reviewersOf, runReviewers } from "../reviewers";
+import { makeReviewer, messageReviewer, reviewersOf, runReviewers } from "../reviewers";
 import type { Store } from "../store";
 import { clip } from "../tasks";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -36,7 +35,8 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
     const layout = await store.layout();
     return (await listWorktrees(repo)).filter((w) => layout.branches[w.path] === task);
   };
-  const chatsIn = async (worktree: string) => (await store.threads()).filter((t) => t.worktreePath === worktree && !t.archivedAt).sort((a, b) => b.updatedAt - a.updatedAt);
+  // A side chat is no branch's agent's (docs/design.md, A side chat).
+  const chatsIn = async (worktree: string) => (await store.threads()).filter((t) => t.worktreePath === worktree && !t.archivedAt && !isSideChat(t)).sort((a, b) => b.updatedAt - a.updatedAt);
   const info = async (w: Awaited<ReturnType<typeof branches>>[number]) => {
     const chats = await chatsIn(w.path);
     const last = chats.at(0);
@@ -47,6 +47,20 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
     return { branch: w.label, worktree: w.path, chat: last?.title ?? "", link, state, lastReply, commitsAhead: Number(ahead.trim()) || 0, uncommitted: status.split("\n").filter(Boolean).length };
   };
   return { branches, chatsIn, list: async () => Promise.all((await branches()).map(info)) };
+}
+
+/**
+ * A branch of the task's (docs/design.md, A task): a worktree off its last commit, named after `title`, made by the
+ * copy-on-write tool, and marked as the task's (`layout.branches`), which shows it among the task's.
+ */
+export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
+  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task });
+  await serialized(async () => {
+    const layout = await store.layout();
+    layout.branches[worktree.path] = task;
+    await store.saveLayout(layout);
+  });
+  return worktree;
 }
 
 /** A swarm manager's branches (each a worktree off the task's last commit, an agent of its own working there) and reviewers. */
@@ -62,12 +76,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         prompt: z.string().describe("Everything its agent needs to do it; it can't see this chat"),
       }),
       execute: async ({ title, prompt }) => {
-        const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), task);
-        await serialized(async () => {
-          const layout = await store.layout();
-          layout.branches[worktree.path] = task;
-          await store.saveLayout(layout);
-        });
+        const worktree = await branchOf(store, repo, task, title);
         const now = Date.now();
         const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
         const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
@@ -78,7 +87,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         return { branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
-    ...reviewerTools(ctx, store, task, chatsIn),
+    ...reviewerTools(ctx, task, chatsIn),
     list_branches: tool({
       description:
         "This task's branches: for each, whether its agent is working, waiting on the user, done, or failed (message it to try again); its last reply; the commits it has that this branch doesn't; its uncommitted files; and its chat's link, for what you tell the user of it.",
@@ -123,16 +132,16 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
 }
 
 /** The task's reviewer agents: adding one, following them, having them review, and talking to them. */
-function reviewerTools(ctx: ToolContext, store: Store, task: string, chatsIn: (worktree: string) => Promise<Thread[]>) {
+function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: string) => Promise<Thread[]>) {
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished, it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, and can have it review every pull request too. Gives its chat's link.",
+        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished, it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier. Gives its chat's link.",
       inputSchema: z.object({ instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"') }),
       execute: async ({ instructions }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
-        if (!manager) throw new Error("This task has no Swarm manager.");
-        const made = await makeReviewer(store, manager, instructions);
+        if (!manager) throw new Error("This task has no Swarm Manager.");
+        const made = await makeReviewer(manager, instructions);
         emit("state:changed");
         return { link: chatLink("Reviewer", made.id) };
       },

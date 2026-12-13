@@ -1,5 +1,5 @@
 // Spec mode, driven through the mock model (--mock-ai) in the built app, hidden: the header's
-// mode tab, Chat or Swarm manager, switched from its right-click menu; the chat as the spec, each message "[text n] …" an item (or more about item n),
+// mode tab, Chat or Swarm Manager, switched from its right-click menu; the chat as the spec, each message "[text n] …" an item (or more about item n),
 // and "[revoke n]" and "[done n]" what's done with one; each item's state read from the chat (the
 // agent's item_status, the user's actions), shown as done or revoked, as an orange dot while
 // something waits on the user about it (done or not), and else in the works while a reply's going and
@@ -70,7 +70,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
   execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-// Its chats show as conversations (Chat) until it picks Swarm manager.
+// Its chats show as conversations (Chat) until it picks Swarm Manager.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
 const CHAT = randomUUID();
 const at = Date.now() - 60_000;
@@ -187,17 +187,16 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await openTask("Plan the app");
   await page.locator(".messages .message", { hasText: "Plan the app" }).waitFor();
 
-  // ---- the chat's header, at its left: Back, then its tabs side by side, its mode's (Chat, or Swarm manager) and Tests, then +
+  // ---- the chat's header, at its left: Back, then its tabs side by side, its mode's (Chat, or Swarm Manager) and Tests, then +
   // (a new agent); Chat at first
   const toggle = page.locator(".main-header .main-tab-list");
   const onItem = () => toggle.locator('.main-tab[data-state="active"]').innerText();
-  // What it shows: its conversation (chat) or its spec; its name is Swarm manager either way.
+  // What it shows: its conversation (chat) or its spec; its name is Swarm Manager either way.
   const onView = () => toggle.locator('.main-tab[data-state="active"]').getAttribute("data-view");
-  /** Switches the chat's mode, "Chat" or "Spec": its tab's right-click menu. */
+  /** Switches the chat's mode, "Chat" or "Spec": the pill under its input box, which says the mode it's in. */
   const switchTo = async (mode) => {
-    await toggle.locator(".main-tab").first().click({ button: "right" });
-    await page.locator(".menu .menu-item", { hasText: `${mode} mode` }).click();
-    await page.locator(".menu").waitFor({ state: "detached" });
+    const pill = page.locator(".thread-composer .mode-pill:visible");
+    if ((await pill.innerText()).trim() !== (mode === "Spec" ? "Specification Mode" : "Chat Mode")) await pill.click();
   };
   const placed = await page.evaluate(() => {
     const header = document.querySelector(".main-header").getBoundingClientRect();
@@ -218,16 +217,16 @@ const status = (id, state) => ["item_status", { id, status: state }];
     };
   });
   check(
-    (await onItem()) === "Swarm manager" && (await onView()) === "chat" && same(placed.order, ["Swarm manager", "+"]) && placed.allLeft && placed.inRow && placed.back,
+    (await onItem()) === "Swarm Manager" && (await onView()) === "chat" && same(placed.order, ["Swarm Manager", "+"]) && placed.allLeft && placed.inRow && placed.back,
     "its project › its title in the title bar, Back first under it; the chat's header has its mode's tab and + side by side at its left, on Chat",
     { on: await onItem(), placed },
   );
   await switchTo("Spec");
   await until(() => saved().mode === "spec", 3000);
-  await until(async () => (await onItem()) === "Swarm manager", 3000);
+  await until(async () => (await onItem()) === "Swarm Manager", 3000);
   check(
-    (await onItem()) === "Swarm manager" && saved().mode === "spec" && settingsFile().mode === "legacy",
-    "Spec mode, from its tab's right-click menu, switches it, its tab Swarm manager, and is remembered (the chat's own: new chats still start in chat mode)",
+    (await onItem()) === "Swarm Manager" && saved().mode === "spec" && settingsFile().mode === "legacy",
+    "Spec mode, from its tab's right-click menu, switches it, its tab Swarm Manager, and is remembered (the chat's own: new chats still start in chat mode)",
     { on: await onItem(), chat: saved().mode, settings: settingsFile() },
   );
   await page.locator(".spec").waitFor({ timeout: 5000 }).catch(() => {});

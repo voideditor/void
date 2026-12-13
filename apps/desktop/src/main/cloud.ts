@@ -84,6 +84,9 @@ function readKept(): Kept | null {
   }
 }
 
+/** Signed in to an account with teams, the cloud reached: what a chat's AI reads its team's tasks with (teamChats.ts). */
+export const cloudSession = (): Session | null => session;
+
 /** The cloud's, as it's last said; till it's reached as the app starts, as it was last time (kept). */
 export const cloudState = (): CloudState => {
   const known = session ?? kept;
@@ -100,6 +103,8 @@ export const remoteTasks = (): RemoteTask[] =>
     creatorName: names.get(row.creator_id) ?? "Someone",
     prNumber: row.pr_number,
     prUrl: row.pr_url,
+    // As its creator's app made it (cloudSync.ts); a row without it, when it last changed.
+    createdAt: Date.parse(row.created_at) || Date.parse(row.updated_at),
     updatedAt: Date.parse(row.updated_at),
     rank: row.rank,
   }));
@@ -289,6 +294,7 @@ async function botsOf(projectId: string): Promise<PrBot[]> {
   return rows.map((r) => ({ id: r.id, name: r.name, color: r.color, systemPrompt: r.system_prompt, enabled: r.enabled }));
 }
 
+/** A PR reviewer's bot in the team's cloud: none's made while that's off (repoReviewers.ts makes each one that runs here). */
 export async function newBot(projectId: string, name: string, instructions: string): Promise<string> {
   const taken = new Set((await botsOf(projectId)).map((b) => b.color));
   const color = BOT_COLORS.find((c) => !taken.has(c)) ?? BOT_COLORS[0];
@@ -300,6 +306,12 @@ export async function newBot(projectId: string, name: string, instructions: stri
   if (saved.error?.code === "23505") throw new Error(`Another of this project’s bots is ${color}: pick another color.`);
   botsChanged();
   return ok(saved).id;
+}
+
+/** What a bot checks, changed on its page (A bot). */
+export async function setBotInstructions(botId: string, instructions: string): Promise<void> {
+  ok(await need().client.from("pr_bots").update({ system_prompt: instructions.trim() || "Review the pull request." }).eq("id", botId));
+  botsChanged();
 }
 
 export async function deleteBot(botId: string): Promise<void> {
@@ -372,6 +384,11 @@ export function registerCloud(deps: Deps) {
     },
     leaveTeam: async (team) => {
       ok(await need().client.rpc("leave_org", { org: team }));
+      await restart();
+    },
+    // By one of its owners, while the account has another team: gone for everyone, with all of it (delete_org).
+    deleteTeam: async (team) => {
+      ok(await need().client.rpc("delete_org", { org: team }));
       await restart();
     },
     renameTeam: async (team, name) => {

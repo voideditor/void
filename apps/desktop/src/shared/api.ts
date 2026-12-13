@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -22,6 +22,8 @@ export interface Api {
   /** What deleting the worktree would delete, to ask about first. */
   worktreeDeletion: (projectId: string, worktreePath: string) => Promise<{ label: string; detail: string }>;
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
+  /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
+  chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
   /** Starts a backlog task as a task of its own: in a new worktree of its own (in a repository), its agent at work. */
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
@@ -31,8 +33,10 @@ export interface Api {
   /** Made now and again every hour, day or week: its task, made now, too. */
   addRecurring: (recurring: Omit<Recurring, "id" | "nextAt">) => Promise<{ state: AppState; threadId: string | null }>;
   deleteRecurring: (id: string) => Promise<AppState>;
-  /** A new agent for the task at `task` (its worktree): a plain chat there. */
-  createAgent: (task: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
+  createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
+  createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   switchTeam: (teamId: string) => Promise<void>;
   /** Makes a team, its maker its owner, and shows it: its id. */
   createTeam: (name: string) => Promise<string>;
@@ -43,6 +47,8 @@ export interface Api {
   teamMembers: (teamId: string) => Promise<TeamMember[]>;
   removeMember: (teamId: string, userId: string) => Promise<void>;
   leaveTeam: (teamId: string) => Promise<void>;
+  /** Its owners': the team gone for everyone, with its members, link, projects and shared tasks; not the account's only one. */
+  deleteTeam: (teamId: string) => Promise<void>;
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
   remoteTask: (taskId: string) => Promise<RemoteChat[]>;
@@ -55,14 +61,14 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[]) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
-  /** An agent made the task's reviewer (on), or an agent again. */
-  setReviewer: (threadId: string, on: boolean) => Promise<AppState>;
-  /** A reviewer saved to its project's repo, running in every swarm there (local) or on every pull request (pr). */
-  saveReviewer: (threadId: string, runs: "local" | "pr") => Promise<AppState>;
-  /** A repo reviewer from words alone (the board's task box). */
+  /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
-  /** Its swarms' copies that never ran go; the others stay theirs. */
+  /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
+  setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
+  /** Its reviews stay its tasks' (Past Reviews). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
+  /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
+  reviewChat: (runId: string) => Promise<Message[]>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
@@ -132,9 +138,16 @@ export interface Api {
   cancelGoogle: () => Promise<void>;
   /** The GitHub login linked to the Void account, which PR reviewers go by. */
   gitHubLinked: () => Promise<string | null>;
-  /** In the browser: its login once it's back; null once cancelled (cancelGitHub). */
+  /**
+   * In the browser, GitHub's account picker first (the GitHub CLI's suggested): its login once it's back, the one linked before
+   * unlinked; null once cancelled (cancelGitHub).
+   */
   connectGitHub: () => Promise<string | null>;
   cancelGitHub: () => Promise<void>;
+  /** While a sign-in waits in the browser (GitHub's, Google's), its page opened again. */
+  reopenSignIn: () => Promise<void>;
+  /** The Void account's GitHub unlinked, and the GitHub CLI signed out if Void signed it in (one signed in before Void stays). */
+  disconnectGitHub: () => Promise<void>;
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
@@ -196,7 +209,6 @@ export interface Api {
   signInToGitHub: () => Promise<GitHubAccount>;
   /** signInToGitHub rejects with an AbortError. */
   cancelGitHubSignIn: () => Promise<void>;
-  signOutOfGitHub: () => Promise<GitHubAccount>;
   /** The curated plugins matching `search`, then the MCP registry's, a page at a time (`cursor`). */
   pluginRegistry: (search: string, cursor: string | null) => Promise<RegistryPage>;
   /** An icon (an https address) as a data: URL; null if it can't be read. */

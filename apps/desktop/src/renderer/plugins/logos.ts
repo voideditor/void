@@ -1,8 +1,14 @@
 import {
-  siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGithub, siGitlab,
+  siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGitlab,
   siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
   siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
 } from "simple-icons";
+import datadogDark from "../assets/logos/datadog-dark.svg?raw";
+import exaDark from "../assets/logos/exa-dark.svg?raw";
+import exa from "../assets/logos/exa.svg?raw";
+import notionDark from "../assets/logos/notion-dark.svg?raw";
+import postmanDark from "../assets/logos/postman-dark.svg?raw";
+import { themed } from "../ui/logo";
 
 /** Relative luminance, 0 (black) to 1 (white). */
 const luminance = (hex: string) =>
@@ -11,11 +17,44 @@ const luminance = (hex: string) =>
     return sum + weight * (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   }, 0);
 
-/** The curated plugins' logos, from Simple Icons (CC0); a brand color that's near black would vanish on dark: drawn in --text instead. */
-export const LOGOS: Record<string, { path: string; color: string | null }> = Object.fromEntries(
-  [
-    siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGithub, siGitlab,
-    siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
-    siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
-  ].map((icon) => [icon.slug, { path: icon.path, color: luminance(icon.hex) < 0.05 ? null : `#${icon.hex}` }]),
-);
+/** A Simple Icons mark (CC0), 24 square, in `fill`; over `under`, where its brand fills what it leaves out. */
+const mark = (path: string, fill: string, under = "") => `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${under}<path fill="${fill}" d="${path}"/></svg>`;
+
+/**
+ * Its brand's own version for dark, where the mark as it's drawn on light isn't it (docs/design.md, Logo): Atlassian's blue
+ * for dark (@atlaskit/logo's); Datadog's Bits, white, its logo for dark (its press kit's); Notion's block, white, as its
+ * favicon; Postman's astronaut and Zapier's wordmark, white, as Postman's logomark and Zapier's favicon have them.
+ */
+const DARK: Record<string, string> = {
+  atlassian: mark(siAtlassian.path, "#357DE8"),
+  datadog: datadogDark,
+  notion: notionDark,
+  postman: postmanDark,
+  zapier: mark(siZapier.path, `#${siZapier.hex}`, '<rect x="1" y="1" width="22" height="22" rx="3" fill="#fff"/>'),
+};
+
+/** A bundled logo: its markup, both versions where it has one for dark; `mono` where it's drawn in the text's color. */
+export interface BundledLogo {
+  markup: string;
+  mono: boolean;
+}
+
+const bundled = (light: string, dark?: string): BundledLogo => {
+  const markup = themed(light, dark);
+  return { markup, mono: markup.includes("currentColor") };
+};
+
+/**
+ * The curated plugins' logos, by slug: Simple Icons' (CC0), a brand color that's near black (it'd vanish on dark) in the
+ * text's instead; Exa's logomark (its own, from its logo kit).
+ */
+export const LOGOS: Record<string, BundledLogo> = {
+  ...Object.fromEntries(
+    [
+      siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGitlab,
+      siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
+      siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
+    ].map((icon) => [icon.slug, bundled(mark(icon.path, luminance(icon.hex) < 0.05 ? "currentColor" : `#${icon.hex}`), DARK[icon.slug])]),
+  ),
+  exa: bundled(exa, exaDark),
+};

@@ -8,9 +8,10 @@ const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HT
 /**
  * A tooltip on `children` (which takes a ref), while it's pointed at or focused from the keyboard: not when a menu it opened
  * closes and gives it focus back. Its portal's there only while it's open: a long chat has hundreds. `cut`: only while
- * `children`' words are cut short, to say them whole (a menu's long model name).
+ * `children`' words are cut short, to say them whole (a menu's long model name). `align`: "end", its right edge at
+ * `children`' (over a row as wide as the sidebar, as Projects is).
  */
-export function Tip({ label, side = "top", cut = false, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; cut?: boolean; children: ReactElement }) {
+export function Tip({ label, side = "top", align = "center", cut = false, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   // Radix types it a button; whatever it is, its words are measured.
   const trigger = useRef<HTMLButtonElement>(null);
@@ -22,7 +23,7 @@ export function Tip({ label, side = "top", cut = false, children }: { label: Rea
       </Tooltip.Trigger>
       {open && (
         <Tooltip.Portal>
-          <Tooltip.Content className="tooltip" side={side} sideOffset={6} {...bounds}>
+          <Tooltip.Content className="tooltip" side={side} align={align} sideOffset={6} {...bounds}>
             {label}
           </Tooltip.Content>
         </Tooltip.Portal>

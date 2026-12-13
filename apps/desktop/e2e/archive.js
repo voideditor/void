@@ -1,6 +1,6 @@
 // Drives the built desktop app (hidden) through its own calls, against scratch repos and a scratch data dir: archiving
 // moves a worktree's folder into .archived beside it, and restoring moves it back. A task with its branches, a branch on its
-// own, an archived task deleted, one archived before archiving moved them, and one whose place is taken meanwhile; the
+// own, an archived task deleted (its branches with it), one archived before archiving moved them, and one whose place is taken meanwhile; the
 // sidebar's Archive, and Settings' Restore and Delete, are sidebar.js's. Usage: node e2e/archive.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -98,19 +98,22 @@ const at = (dir, archived) => {
   got = lists(await call("archiveWorktree", "p", T, true));
   check(at(T, true) && at(B1, true) && at(B2, true) && same(got.archived, [W, B1, B2, T].sort()), "then its task: it and its other branch move too", got);
 
-  // An archived task deleted: its branches stay archived, each its own; one restored, back where it was.
+  // An archived task deleted: its branches (its agents') with it, archived as they are; asked about all of them.
   const asked = await call("worktreeDeletion", "p", T);
-  check(asked.label === "task-1" && asked.detail === "This worktree has the task-1 branch, and its 1 chat. Are you sure you want to delete them? This is irreversible.", "deleting an archived task asks about its branch and chat", asked);
+  check(
+    asked.label === "task-1" && asked.detail === "This worktree has the task-1 branch, and its 1 chat, and its agents’ 2 branches. Are you sure you want to delete them? This is irreversible.",
+    "deleting an archived task asks about its branch, its chat and its agents' branches",
+    asked,
+  );
   const deleted = await call("deleteWorktree", "p", T);
   got = lists(deleted);
   check(deleted.deleted && !fs.existsSync(T) && !fs.existsSync(away(T)) && git(repo, "branch", "--list", "task-1") === "" && !fs.existsSync(path.join(DATA, "threads", "aaaaaaaa-0000-4000-8000-000000000001.json")), "Delete deletes the archived task's folder, branch and chat", listed());
-  check(same(got.archived, [W, B1, B2].sort()) && at(B1, true) && at(B2, true), "its branches stay archived, in .archived", got);
-  got = lists(await call("archiveWorktree", "p", B1, false));
-  check(at(B1, false) && same(got.shown, ["b-1", "x"]) && same(got.archived, [W, B2].sort()), "a branch of a deleted task restores on its own", got);
+  const wentToo = (dir, branch) => !fs.existsSync(dir) && !fs.existsSync(away(dir)) && git(repo, "branch", "--list", branch) === "";
+  check(wentToo(B1, "b-1") && wentToo(B2, "b-2") && same(got.archived, [W]) && same(got.shown, ["x"]), "its branches deleted with it, from .archived", got);
 
   // One archived before: restoring it just shows it again; deleting another archived before, where it is.
   got = lists(await call("archiveWorktree", "p", W, false));
-  check(at(W, false) && same(got.shown, ["b-1", "loose", "x"]), "one archived before archiving moved them restores where it is", got);
+  check(at(W, false) && same(got.shown, ["loose", "x"]), "one archived before archiving moved them restores where it is", got);
 
   // Restoring one whose place has been taken meanwhile: it says so, and stays archived.
   await call("archiveWorktree", "p", X, true);

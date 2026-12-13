@@ -34,7 +34,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cow_worktree import WorktreeError, _git, _git_ok, _worktrees, create_worktree  # noqa: E402
+from cow_worktree import WorktreeError, _git, _git_ok, _utf8_io, _worktrees, create_worktree  # noqa: E402
 
 
 def _main_worktree(path: str | Path) -> Path:
@@ -98,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="branch from origin/HEAD (Claude Code's default) or from the current HEAD")
     sub.add_parser("remove", help="WorktreeRemove hook")
     args = ap.parse_args(argv)
+    _utf8_io()
     event = json.load(sys.stdin)
     try:
         if args.cmd == "create":

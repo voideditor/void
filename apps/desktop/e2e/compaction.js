@@ -105,11 +105,11 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
    * agent (Mid, Unknown) by that row, then its tab over the chat.
    */
   const open = async (title) => {
-    const tab = { Long: "Swarm manager", Mid: "Agent 1", Unknown: "Agent 2" }[title];
+    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Long"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
-    if (tab !== "Swarm manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
+    if (tab !== "Swarm Manager") await page.locator(".main-header .main-tab", { hasText: tab }).click();
     await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
     await page.locator(".thread-composer textarea").waitFor();
   };

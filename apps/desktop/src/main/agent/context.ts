@@ -17,6 +17,13 @@ export interface PromptContext {
   specFile: string | null;
   lead: TaskLead | null;
   review: ReviewAccess | null;
+  /** Signed in to a team: its shared tasks are the agent's to read. */
+  team: TeamPrompt | null;
+}
+
+/** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */
+export interface TeamPrompt {
+  scan: string | null;
 }
 
 /** What every tool knows of the chat it's working for. */
@@ -46,11 +53,15 @@ export interface TaskLead {
   teamId?: string;
 }
 
-/** A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. */
+/**
+ * A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. A PR reviewer's review of a
+ * `commit` (prReviews.ts) reads a worktree of its own, off that commit, and has no spec.
+ */
 export interface ReviewAccess {
   cwd: string;
   instructions: string;
   spec: string;
+  commit?: { sha: string; subject: string };
   record: (verdict: Review) => Promise<void>;
 }
 

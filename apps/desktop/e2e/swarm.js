@@ -282,7 +282,7 @@ const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env
   // ---- the sidebar's Projects: every project's tasks, each with its project's name
   await page.locator(".sidebar-head-label").click();
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "All projects");
-  const all = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => [r.dataset.title, r.querySelector(".task-title > .tag:last-child")?.textContent ?? null]));
+  const all = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => [r.dataset.title, r.querySelector(".task-title > .task-place")?.textContent ?? null]));
   check(
     all.some(([t, p]) => t === "Redo the landing" && p === "site") && all.some(([t, p]) => t === "Build the checkout page" && p === "demo") && (await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "true",
     "Projects, clicked: every project's tasks on one board, each with its project's name; Projects picked out",

@@ -340,7 +340,7 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   await openTask("App chat");
   // The column beside the chat starts closed, as each task's does: these checks are about the chat at full width.
   check((await page.locator(".side").count()) === 0, "the chat's column starts closed");
-  check(JSON.stringify(await selectedRows()) === JSON.stringify([]), "no project's row picked out on a task's page (its title says its project)", await selectedRows());
+  check(JSON.stringify(await selectedRows()) === JSON.stringify(["demo"]), "on a task's page, its project's row is the one picked out", await selectedRows());
   const everything = await page.evaluate(() => window.api.getAgentThreads("p-demo"));
   const named = (title) => everything.filter((t) => t.agent === "claude" && t.title === title);
   check(named("Explain the parser").length === 1, "a Claude Code session resumed into a log of its own shows once", named("Explain the parser"));

@@ -328,8 +328,9 @@ started one's readiness, shown always, only to say so (its tooltip; clicking it 
 done (neither at work nor waiting on you) and it has no lines not committed: Ready to PR (`GitPullRequestArrow`,
 `--pr-open`), its work committed and no pull request yet; Ready to Merge (`GitMerge`, `--pr-merged`), its pull request
 open (none while a review's comments wait to be posted), or its agents' branches with work it hasn't (`Merge`). Lines not
-committed are there instead, shown always (+N −M, `--text-xs`, `--added` and `--removed`, its digits tabular); the column
-is 72 wide, what's in it at its right end. Its priority is in a column of its own (24) after its next step's, so every row's
+committed are there instead, shown always (+N −M, `--text-xs`, `--added` and `--removed`, its digits tabular; its tooltip,
+Changes); the column is 72 wide, what's in it at its right end.
+Its priority is in a column of its own (24) after its next step's, so every row's
 lines up there, once it has one (a button, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium,
 Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there
 (its right-click menu's Priority sets one). Then who sees it (14: Just me),

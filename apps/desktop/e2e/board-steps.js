@@ -171,6 +171,12 @@ const reviewers = () => {
     "a task with lines not committed: +3 −0 in its next step's column, at its right end, shown always; ready for nothing till they're committed",
     inPrWork,
   );
+  // The pointer off Ready to PR first (its tooltip, open as it's left there, over the row above).
+  await page.mouse.move(0, 0);
+  await page.waitForFunction(() => !document.querySelector('[role="tooltip"]'), null, { timeout: 3000 }).catch(() => {});
+  const countsTip = await tipOf(row("Fix the totals").locator(".task-step > .line-counts"));
+  await page.mouse.move(0, 0);
+  check(countsTip === "Changes", "pointed at, +3 −0 says what it is: Changes", countsTip);
   check((await row("Fix the totals").locator('[aria-label="Ready to PR"]').count()) === 0, "no Ready to PR on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
 

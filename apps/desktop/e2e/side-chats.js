@@ -259,6 +259,14 @@ function installRecorder() {
   const replied = await sayInSide(chat1.id, '/tool bash {"command":"pwd"}');
   check(!!replied && toolOutput(chat1.id).includes(TASK), "it replies in the Swarm manager's worktree", toolOutput(chat1.id));
   check((await page.locator('[data-pane="side"] .reply').count()) > 0 && (await page.locator(".conversation .messages-inner .message").count()) === 1, "its reply's in the column, the Swarm manager's chat as it was", { side: await page.locator('[data-pane="side"] .reply').count() });
+  // A plain chat, though it's in the task's own worktree: not its lead (no branches of its own to start).
+  const replies = (id) => byId(id)?.messages.filter((m) => m.role === "assistant") ?? [];
+  const asked = replies(chat1.id).length;
+  await page.locator('[data-pane="side"] .thread-composer textarea').fill("/system");
+  await page.locator('[data-pane="side"] .thread-composer textarea').press("Enter");
+  await until(async () => replies(chat1.id).length > asked && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), chat1.id)), 20000);
+  const prompt = replies(chat1.id).at(-1)?.text ?? "";
+  check(/coding agent in Void/.test(prompt) && !/you lead it/.test(prompt), "a plain chat, not the task's lead: none of the Swarm manager's branches in its prompt", prompt.slice(0, 400));
 
   // ---- another: Chat 2, beside Chat 1
   await newTab();
@@ -303,11 +311,20 @@ function installRecorder() {
   await until(async () => (await sideChat()).id === chat2.id);
   check((await shownTab()) === "Swarm manager" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
 
-  // ---- archived with its chat, and back
+  // ---- archived with its chat, and back with it; one closed before stays closed
+  await page.locator('.side-tab[data-side-tab="chat"]', { hasText: "Chat 2" }).hover();
+  await page.locator('button[aria-label="Close Chat 2"]').click();
+  await until(() => !!byId(chat2.id)?.archivedAt);
   await page.evaluate((id) => window.api.archiveThread(id, true), MANAGER.id);
   const archived = sideChatsOf(MANAGER.id).every((t) => !!t.archivedAt);
   await page.evaluate((id) => window.api.archiveThread(id, false), MANAGER.id);
-  check(archived && sideChatsOf(MANAGER.id).every((t) => !t.archivedAt), "its chat archived, its side chats are too; back, they're back", sideChatsOf(MANAGER.id).map((t) => t.archivedAt ?? null));
+  check(
+    archived && !byId(MANAGER.id)?.archivedAt && !byId(chat1.id)?.archivedAt && !!byId(chat2.id)?.archivedAt,
+    "its chat archived, its side chats are too; back, those archived with it are back, the one closed before still closed",
+    sideChatsOf(MANAGER.id).map((t) => [t.title, t.archivedAt ?? null]),
+  );
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
+  await until(() => !byId(chat2.id)?.archivedAt);
 
   // ---- after a restart: its side chats are its column's tabs again
   await app.close();

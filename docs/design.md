@@ -555,8 +555,8 @@ tall with its icon (14) and words in `--muted`.
   row has none of its own, its priority's right under it), its name (500) and its count (`--faint`); its rows' titles start
   where its name does. The groups are Linear's statuses, its
   names and icons (`StatusIcon`: a ring, dashed for Backlog, filled a half or three quarters as it goes; Done a disc with a
-  check cut out) in its colors: Needs You (Linear's Todo), it waits on you (a ring, `--busy`, orange); In Progress, an agent's at work on it (half,
-  `--in-progress`, yellow); In Review, its agents are done, its pull request open or not (three quarters, `--in-review`,
+  check cut out) in its colors, in this order: In Progress, an agent's at work on it (half, `--in-progress`, yellow); Needs
+  You (Linear's Todo), it waits on you (a ring, `--busy`, orange); In Review, its agents are done, its pull request open or not (three quarters, `--in-review`,
   green); Backlog, not started (dashed, `--faint`); Recurring, the recurring tasks, a section of their own (lucide's `Repeat`,
   the task box's Recurring icon, `--muted`): each a task as any other (its row a task's: its priority, dragged into order,
   opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on

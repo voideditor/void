@@ -24,12 +24,12 @@ import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
- * Linear's statuses, as the board shows a task's (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): Needs
- * You (Linear's Todo), it waits on you; In Progress, an agent's at work on it; In Review, its agents are done, its pull request open or not;
+ * Linear's statuses, as the board shows a task's (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): In
+ * Progress, an agent's at work on it; Needs You (Linear's Todo), it waits on you; In Review, its agents are done, its pull request open or not;
  * Backlog, not started; Done, merged. Its groups, in this order, with Recurring (the recurring tasks, a section of their
  * own) before Done.
  */
-const GROUPS = [["needs_you", "Needs You"], ["in_progress", "In Progress"], ["in_review", "In Review"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
+const GROUPS = [["in_progress", "In Progress"], ["needs_you", "Needs You"], ["in_review", "In Review"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
 type Status = (typeof GROUPS)[number][0];
 const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "in_progress", ready: "in_review", in_pr: "in_review", unassigned: "backlog", done: "done" };
 

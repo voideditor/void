@@ -130,14 +130,14 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. The board: a row's priority only once it has one (none, nothing there); its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
     looks,
   );
-  // Linear's statuses, its names and icons, in its colors: Needs You (Linear's Todo: waits on you), In Progress, In Review, Backlog, Done.
+  // Linear's statuses, its names and icons, in its colors: In Progress, Needs You (Linear's Todo: waits on you), In Review, Backlog, Done.
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
       const icon = h.querySelector("svg.status-icon");
       return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
     }),
   );
-  const LINEAR = { "Needs You": "needs_you", "In Progress": "in_progress", "In Review": "in_review", Backlog: "backlog", Done: "done" };
+  const LINEAR = { "In Progress": "in_progress", "Needs You": "needs_you", "In Review": "in_review", Backlog: "backlog", Done: "done" };
   // Needs You's, --busy: orange, light or dark.
   const COLOR = { needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"], in_progress: "rgb(242, 201, 76)", in_review: "rgb(76, 183, 130)", done: "rgb(94, 106, 210)" };
   const names = Object.keys(LINEAR);
@@ -145,7 +145,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     statuses.length > 1 &&
       statuses.every(([name, status, color]) => LINEAR[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)),
-    "45. The board's groups are Linear's statuses, its names and icons in its colors (Needs You's orange), in its order: Needs You, In Progress, In Review, Backlog, Done",
+    "45. The board's groups are Linear's statuses, its names and icons in its colors (Needs You's orange), in its order: In Progress, Needs You, In Review, Backlog, Done",
     statuses,
   );
   // A row with none: its priority's menu from its right-click menu's Priority.

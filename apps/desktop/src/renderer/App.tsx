@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react"
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
+import { taskStatus } from "../shared/kanban";
 import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -16,7 +17,7 @@ import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
 import { PrButton, prActionsOf, PrSuggestion, type PrPlace } from "./prAction";
-import { answer, editThread, renameProject, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
+import { answer, editThread, renameProject, setProjectFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
@@ -129,12 +130,14 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
-/** The shown task, for its pull request's next step: its place, and whether its chats (its agents' too) are all done. */
+/** The shown task, for its pull request's next step: its place, and whether its chats (its agents' too) are all done, none waiting on you. */
 function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
   if (!atPlace || !task) return null;
   const paths = [task.worktreePath, ...task.branches.map((b) => b.path)];
-  const done = !state.threads.some((t) => t.worktreePath !== null && paths.includes(t.worktreePath) && state.replying.includes(t.id));
-  return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done };
+  const chats = state.threads.filter((t) => t.worktreePath !== null && paths.includes(t.worktreePath) && !t.archivedAt);
+  // Its agents done, as its row on the board says: neither at work nor waiting on you.
+  const status = taskStatus(chats, { replying: new Set(state.replying), requests: state.requests, subagents: state.subagents });
+  return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done: status !== "working" && status !== "needs_you" };
 }
 
 function suggestionOf(shell: ShellModel, actions: ShellActions) {
@@ -297,7 +300,7 @@ function agentTabs(shell: ShellModel, actions: ShellActions): AgentTab[] {
   return [...all.filter((a) => !reviewing(a)).map((a, i) => toTab(a, `Agent ${i + 1}`)), ...all.filter(reviewing).map((a, i) => toTab(a, `Reviewer ${i + 1}`))];
 }
 
-/** The header's chat (over a task with one of its agents shown, the task's own: its Swarm manager), and the mode it shows. */
+/** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const chat = shownAgent ? taskRoot : thread;
@@ -314,13 +317,12 @@ function shownTabOf({ reviewsShown }: ShellModel, shownAgent: AgentChat | undefi
 }
 
 /**
- * The chat's tab, Swarm manager over a chat of the app's, for its mode; right-clicked, its other mode (with no chat of the
- * app's shown, the mode new chats start in). Over a task, its agents' tabs, + for another.
+ * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched by the pill under its input box: ModePill).
+ * Over a task, its agents' tabs, + for another.
  */
 function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
   const { shownAgent, chat, foreign, mode } = headerOf(shell);
   const tab = mode === "spec" ? "spec" : "chat";
-  const other = mode === "spec" ? "legacy" : "spec";
   /** Its own mode, shown at once, then saved; new chats keep starting in the app's (chat, unless it's changed there). */
   const show = (manager: Thread, picked: ChatMode) => {
     if (shownAgent || shell.reviewsShown) shell.openThread(manager.id);
@@ -331,7 +333,6 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
       manager={!foreign}
       mode={tab}
       view={shownTabOf(shell, shownAgent, tab)}
-      menu={foreign ? undefined : [{ label: other === "spec" ? "Spec mode" : "Chat mode", run: () => (chat ? show(chat, other) : setChatMode(other)) }]}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
       {...(shell.agentChats && { agents: agentTabs(shell, actions), onAddAgent: shell.addAgent })}
       {...(shell.reviewRuns.length > 0 && { onPastReviews: () => shell.openReviews(null) })}
@@ -377,6 +378,7 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
                 onOpenSettings={actions.openApiKeys}
                 onBack={shell.goBack}
+                onModeChange={(mode) => editThread(chat.id, () => api.setThreadMode(chat.id, mode), (t) => ({ ...t, mode }))}
                 suggestion={shown ? suggestion : undefined}
               />
             </Suspense>

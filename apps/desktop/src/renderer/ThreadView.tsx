@@ -10,6 +10,7 @@ import { api, errorMessage } from "./api";
 import { useFileDrop } from "./attachments";
 import { chatFor, retryReply } from "./chat";
 import { Composer, FileChip } from "./Composer";
+import { ModePill } from "./ModePill";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { Markdown } from "./Markdown";
@@ -45,9 +46,11 @@ interface ThreadViewProps {
   since: number | undefined;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
+  /** Its mode switched, from the pill under its input box (ModePill); none, no pill (a side chat's). */
+  onModeChange?: ((mode: ChatMode) => void) | undefined;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, autoFocus = true }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, autoFocus = true, onModeChange }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -114,7 +117,9 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           suggestion={resumable ? resume : suggestion}
           onSubmit={submit}
           trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
-        />
+        >
+          <ModePill spec={spec} onChange={onModeChange} />
+        </Composer>
       </div>
     </div>
   );

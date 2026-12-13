@@ -12,7 +12,7 @@ import { defaultBranchOf, diffSince } from "./status";
 
 /**
  * A task's reviewers (docs/design.md, A task): agents of its that only read. Once its other chats have all finished and its
- * work has changed, each is given the work ("Round N") and ends with finish_review; what fails goes to its Swarm manager, round
+ * work has changed, each is given the work ("Round N") and ends with finish_review; what fails goes to its Swarm Manager, round
  * after round, till they pass or it's had ROUNDS (counted again from the user's next message in the task).
  */
 const ROUNDS = 3;
@@ -43,7 +43,7 @@ async function chatsOf(task: string): Promise<Thread[]> {
   return (await store.threads()).filter(inTask).sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/** The task a chat's in (its worktree, or a branch's task), its chats, and its Swarm manager: its first chat with no role. */
+/** The task a chat's in (its worktree, or a branch's task), its chats, and its Swarm Manager: its first chat with no role. */
 async function taskOf(thread: Thread) {
   // A side chat's no part of its task's reviews: its replies start no round, and what's written in it resets none.
   if (!thread.worktreePath || isSideChat(thread)) return null;
@@ -87,7 +87,7 @@ export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | nul
   return { cwd: found.task, instructions: await specText(reviewer), spec, record: (review) => verdict(reviewer, review) };
 }
 
-/** A reviewer agent in a swarm (the Swarm manager's start_reviewer): a chat in its worktree, beside its manager, its instructions its spec. */
+/** A reviewer agent in a swarm (the Swarm Manager's start_reviewer): a chat in its worktree, beside its manager, its instructions its spec. */
 export async function makeReviewer(manager: Thread, instructions: string): Promise<Thread> {
   const words = instructions.trim();
   const now = Date.now();
@@ -135,7 +135,7 @@ async function round(task: string, root: Thread, reviewers: Thread[]): Promise<v
   await startReviews(reviewers, `Round ${count}\n\n${askFor(work)}`);
 }
 
-/** What failed goes to the Swarm manager (a reviewer that gave no verdict: none). */
+/** What failed goes to the Swarm Manager (a reviewer that gave no verdict: none). */
 async function reviewed(root: Thread, chats: Thread[], reviewers: Thread[]): Promise<void> {
   await store.update(root.id, (t) => void (t.reviewing = false));
   for (const r of reviewers) if (r.review?.state === "running") await verdict(r, { state: "none" });
@@ -150,7 +150,7 @@ export async function userWrote(threadId: string): Promise<void> {
   if (root?.reviewRound) await store.update(root.id, (t) => void (t.reviewRound = 0));
 }
 
-/** A task's reviewers, as its Swarm manager sees them. */
+/** A task's reviewers, as its Swarm Manager sees them. */
 export async function reviewersOf(task: string) {
   const chats = await chatsOf(task);
   const going = new Set(replies.replying());
@@ -170,7 +170,7 @@ export async function messageReviewer(task: string, name: string, text: string):
   await replies.say(reviewer.id, text);
 }
 
-/** The Swarm manager's ask, as often as it likes: its reviewers that run here (those named, else all) given the work now, and once each has answered, their verdicts. */
+/** The Swarm Manager's ask, as often as it likes: its reviewers that run here (those named, else all) given the work now, and once each has answered, their verdicts. */
 export async function runReviewers(task: string, names: string[] | undefined, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
   const chats = await chatsOf(task);
   const picked = chats.filter((t) => runsHere(t) && (!names?.length || names.includes(nameOf(t, chats))));

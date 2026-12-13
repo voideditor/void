@@ -127,13 +127,13 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   };
   /** The task shown, by its name (its chat's): its page's title, its agents' tabs' too. */
   const shownChat = () => page.locator(".page-title .bar-title").innerText({ timeout: 2000 }).catch(() => null);
-  // The task's tab shown: its chat's (Swarm manager), or its agent's (Agent 1), which has no row of its own.
+  // The task's tab shown: its chat's (Swarm Manager), or its agent's (Agent 1), which has no row of its own.
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText({ timeout: 2000 }).catch(() => null);
-  /** A task, from the Kanban: its row there, clicked, shows its chat (Swarm manager). */
+  /** A task, from the Kanban: its row there, clicked, shows its chat (Swarm Manager). */
   const showChat = async (title) => {
     await showKanban();
     await taskRow(title).click();
-    await until(async () => (await shownChat()) === title && (await shownTab()) === "Swarm manager");
+    await until(async () => (await shownChat()) === title && (await shownTab()) === "Swarm Manager");
   };
   const openAgent = async () => {
     await showChat("Plan the work");
@@ -210,14 +210,14 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     "the task's row opens its chat, with no tabs over it",
     await shownChat(),
   );
-  check(!(await projectSelected()), "its project's row isn't picked out (its title says the project)");
+  check(await projectSelected(), "its project's row is the one picked out, as on its board");
 
   // ---- the agent's tab (its branch's chat) opens its chat, with its reply; the page stays the task's
   await openAgent();
   await page.locator(".reply:visible", { hasText: "Write the page" }).first().waitFor({ timeout: 8000 });
   check(
-    (await shownChat()) === "Plan the work" && !(await projectSelected()),
-    "the agent's tab opens its chat, on its branch; the page stays the task's (no project's row picked out)",
+    (await shownChat()) === "Plan the work" && (await projectSelected()),
+    "the agent's tab opens its chat, on its branch; the page stays the task's (its project's row still picked out)",
     await shownChat(),
   );
   check(
@@ -343,7 +343,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const suggestion = page.locator('.composer-suggestion .pr-suggestion[data-kind="branches"]');
   await suggestion.waitFor({ timeout: 15000 });
   await sleep(500);
-  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
+  check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
   check((await suggestion.innerText()).trim() === "Merge 1 branch", "suggested over the input box: Merge 1 branch", await suggestion.innerText());
   const sideAfter = await page.locator(".side .side-tab").allInnerTexts();
@@ -367,7 +367,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   check(!!merged, "Merge branches asks the task's chat to merge its branches, review, and open the task's PR", savedThreads().filter((t) => t.worktreePath === TASK).map((t) => t.messages.at(-1)?.text));
   const sent = merged?.messages.find((m) => isMergeMessage(m.text));
   check(sent && !sent.parts?.some((p) => p.type === "file"), "as the message itself, with nothing attached", sent?.parts);
-  check((await shownChat()) === merged?.title && (await shownTab()) === "Swarm manager", "in the task's chat shown", { chat: await shownChat(), tab: await shownTab() });
+  check((await shownChat()) === merged?.title && (await shownTab()) === "Swarm Manager", "in the task's chat shown", { chat: await shownChat(), tab: await shownTab() });
   if (merged) await until(async () => merged && saved(merged).messages.at(-1).role === "assistant" && !(await replying(merged.id)), 20000);
   const skills = await page.evaluate(() => window.api.skills());
   const skill = skills.find((s) => s.id === "merge-worktrees");

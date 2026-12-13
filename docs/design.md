@@ -251,9 +251,9 @@ while its next step's Create PR, a green Split button: Create PR, PR & Fix or PR
 PR & Auto-fix results; PR, Auto-fix, Auto-merge; the one picked kept, this Mac's), which asks its agent to make its pull
 request that way (the Create PR skill attached; for PR & Merge, Merge PR's too): just made; made, then what its checks and
 reviews find fixed till they pass; or that, then merged. What it needs next floats over its input box (`.pr-suggestion`,
-on its kind's color), in chat mode and spec mode alike: Merge branches while its agents' branches have work it hasn't;
-then Create PR (in the words of the way picked) till it has a pull request, its lines not committed too once its agents are
-all done (the skill commits them); then Submit review while comments on it are pending; then Merge PR. A spec stopped with
+on its kind's color), in chat mode and spec mode alike, once its agents are done (neither at work nor waiting on you) and
+it has no lines not committed: Merge branches while its agents' branches have work it hasn't; then Create PR (in the words
+of the way picked) till it has a pull request; then Submit review while comments on it are pending; then Merge PR. A spec stopped with
 work left has Resume there instead. Back (or ⌘W, or ⌘← with nothing in its box) goes back to the board
 it was opened from: All projects if it was opened there, else its own; the project's name, or its row in the sidebar,
 goes to its own board. ⌘← with anything in the box is the box's (to the line's start). Back keeps the page it left: ⌘→
@@ -324,11 +324,11 @@ buttons), every row's columns the same, 10 apart: its status's icon (Status icon
 request's number (`.tag`); nothing says why it waits on you (its icon does: Needs you). Right after its title, in a
 column of its own (24) left of its priority's, so every row's lines up there, its next step: a
 backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"), a hover button, which starts it; a
-started one's what its pull request needs next, as the suggestion over its input box has it (Merge branches, `Merge`;
-Create PR, `GitPullRequestArrow`; Submit review, `MessageSquare`; Merge PR, `GitMerge`; its name its tooltip), shown
-always, its icon in its kind's color (`--pr-open`; a review's `--busy`; merging, `--pr-merged`), which does it as that
-does; none while its worktree has uncommitted lines: they're at its title's right end then (+N −M, `--text-xs`, `--added`
-and `--removed`, its digits tabular). Its priority is in a column of its own (24) after its next step's, so every row's
+started one's readiness, shown always, only to say so (its tooltip; clicking it is clicking the row), once its agents are
+done (neither at work nor waiting on you) and it has no lines not committed: Ready to PR (`GitPullRequestArrow`,
+`--pr-open`), its work committed and no pull request yet; Ready to Merge (`GitMerge`, `--pr-merged`), its pull request
+open (none while a review's comments wait to be posted), or its agents' branches with work it hasn't (`Merge`). Lines not
+committed are at its title's right end instead (+N −M, `--text-xs`, `--added` and `--removed`, its digits tabular). Its priority is in a column of its own (24) after its next step's, so every row's
 lines up there, once it has one (a button, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium,
 Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there
 (its right-click menu's Priority sets one). Then who sees it (14: Just me),
@@ -360,8 +360,8 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 
 A task's status, lucide's icon for it at 14, in its color, at its row's left, before its title: Working's `Timer`
 (`--muted`, still: what's at work shows in its rows, not in a spinner); Needs you's `CircleAlert` (`--busy`, orange, as all
-that waits on you is); Ready's `CircleCheck` (`--added`); In PR's `GitPullRequest` (`--pr-open`); Backlog's
-`CircleDashed` (`--faint`); Done's `GitMerge` (`--pr-merged`). A group's heading has its own: In progress's `CircleDot`
+that waits on you is); Ready's, In PR's and Done's the one `CircleCheck` (`--added`); Backlog's `CircleDashed`
+(`--faint`). A group's heading has its own: In progress's `CircleDot`
 (`--muted`), Backlog's, and Bots' `Bot` (`--muted`).
 
 ### Facepile — `.facepile`
@@ -675,29 +675,31 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   before are still listed.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
-  priority and who made it (Project › title).
-  Under it, its tab bar: its tabs: its chat's, one, Swarm manager
-  whichever its mode (right-clicked: Chat mode, or Spec mode, which switches it, its name the same), then Agent 1, Agent 2…,
+  priority and who made it (Project › title). Under its input box, at its left, its mode, a pill (`ModePill`): Chat Mode
+  (`MessageSquare`), a conversation, or Specification Mode (`ListChecks`), the chat as a spec, its items; clicked, the other,
+  shown at once, then saved (a side chat has none: it's a conversation).
+  Under it, its tab bar: its tabs: its chat's, one, Swarm Manager
+  whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
   then Past Reviews, once its PR reviewers have reviewed any of its commits (Past Reviews);
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
-  its own, as the Swarm manager's start_branch makes one (a worktree off the task's last commit, cloned by the copy-on-write
+  its own, as the Swarm Manager's start_branch makes one (a worktree off the task's last commit, cloned by the copy-on-write
   tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
   commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Send makes the
   task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
-  its chat ready to type in. Only the Swarm manager and reviewers have specs: an agent's chat has no Spec
-  note, and its prompt no spec file. An agent the Swarm manager starts on a branch of its own (start_branch) is a plain
+  its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
+  note, and its prompt no spec file. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
-  else. A reviewer agent (`main/reviewers.ts`), which the Swarm manager adds (start_reviewer, from what it checks), comes
+  else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
   cloud was off, to review every PR there. Atop its chat, "Reviewer agents run after other agents finish" (`.reviewer-hint`, a
   magnifier, `--muted`), then its instructions, its first message (what's typed to it later, more of them). Once the
   task's other chats have all finished and its work's changed since, each reviewer is given it ("Round N", the diff since
   its base branch), reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails goes
-  to the Swarm manager as a message, up to 3 rounds from the user's last message in the task; the Swarm manager also runs
+  to the Swarm Manager as a message, up to 3 rounds from the user's last message in the task; the Swarm Manager also runs
   them whenever it likes (run_reviewers, their verdicts back to it), lists them (list_reviewers) and talks to them
   (message_reviewer). Past Reviews, picked, shows the task's PR reviewers' runs in its chat's place (Past Reviews). No Past chats: a closed chat is reopened from Settings ›
   Closed chats. In Chat mode, the chat works from a spec file (`specs/<chat>/spec.md` in the app's folder): its first
@@ -708,7 +710,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   side chat in one is no tab of the task's (A side chat).
 - **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (Changes, Files,
   Terminal, Browser, PR, CI, side chats, a new tab), + for a new tab, and at its right the button that shows or hides it
-  (⌥⌘B). Every tab of a task's (Swarm manager, each agent, each reviewer) has its own, as every chat outside a task does
+  (⌥⌘B). Every tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
   (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
   terminal and browser tabs; its width (dragged, kept for that tab; at first 45%); and its folder, that tab's worktree (an
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
@@ -724,7 +726,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:
   saved, its messages, its input box (its model, at first its tab's chat's; permissions), replying in its tab's chat's
   worktree, inset as a pane's content is. Not an agent: no tab in the task's bar, no row or status on the board, no count
-  in "N subagents running", nothing the Swarm manager's tools list. Its × (⌘W, the column's tab in front) closes it, as a
+  in "N subagents running", nothing the Swarm Manager's tools list. Its × (⌘W, the column's tab in front) closes it, as a
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
@@ -787,7 +789,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (ghost), which becomes an input for its name: Enter makes it, theirs, and shows it. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
-  with Swarm manager and its agents' tabs (no ×,
+  with Swarm Manager and its agents' tabs (no ×,
   no +), its spec's items without their buttons, or an agent's chat; no input box and no column beside it.
 - **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks (`main/teamChats.ts`): the
   tasks, by teammate, repository, status or since when (`list_team_tasks`), what was said in them (`search_team_chats`),

@@ -42,10 +42,8 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"]]) {
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// Lines not committed yet: three in a new file in the one in a pull request, one in the ready one's (its agent's done: its
-// Create PR's still there, the PR's skill committing them).
+// Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are).
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
-fs.writeFileSync(path.join(READY, "todo.md"), "receipt totals\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
 const later = new Date(Date.now() + 1000_000).toISOString();
 fs.writeFileSync(
@@ -125,13 +123,13 @@ const reviewers = () => {
   await until(async () => (await statusOf("Fix the totals")).status === "in_pr", 15000);
   check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups in order: In progress, Backlog, then Bots", await headings());
   const inPr = await statusOf("Fix the totals");
-  check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-git-pull-request/.test(inPr.icon ?? ""), "its pull request open: In progress, a pull request's icon before its title", inPr);
+  check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-circle-check/.test(inPr.icon ?? ""), "its pull request open: In progress, the check before its title (Ready's, In PR's and Done's one icon)", inPr);
 
   // ---- a task's next step, in its column right after its title's, left of its priority's: Send (a backlog one's), on hover;
-  // Create PR (a ready one's, its branch's work in no pull request), always, green
+  // Ready to PR (a ready one's, its branch's work committed, in no pull request), always, green, only to say so
   const stepOf = async (title, name) => {
     // Send's hidden till hovered, so not in the accessibility tree yet: by its name, not its role.
-    const button = row(title).locator(`.task-step button[aria-label="${name}"]`);
+    const button = row(title).locator(`.task-step [aria-label="${name}"]`);
     const look = () =>
       button.evaluate((b) => {
         const r = b.closest(".task-row");
@@ -149,14 +147,15 @@ const reviewers = () => {
   };
   const send = await stepOf("Write the docs", "Send");
   check(send.hidden === "hidden" && send.visibility === "visible" && send.after === 10 && send.priority === 10 && send.tip === "Send", "a backlog task's Send: in its column right after its title's (10 after it), left of its priority's, shown on hover, its tooltip “Send”", send);
-  const create = await stepOf("Add the receipt", "Create PR");
-  check(create.hidden === "visible" && create.after === 10 && create.x === send.x && create.green && create.tip === "Create PR", "a ready task's Create PR: there too, in line with Send, shown always, green", create);
+  const create = await stepOf("Add the receipt", "Ready to PR");
+  const passive = await row("Add the receipt").locator(".task-step button").count();
+  check(create.hidden === "visible" && create.after === 10 && create.x === send.x && create.green && create.tip === "Ready to PR" && passive === 0, "a ready task's Ready to PR: there too, in line with Send, shown always, green; only to say so (no button)", { ...create, passive });
   const inPrWork = await row("Fix the totals").evaluate((r) => {
     const counts = r.querySelector(".task-title > .line-counts");
-    return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(r.querySelector(".task-title").getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, steps: r.querySelectorAll(".task-step button").length };
+    return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(r.querySelector(".task-title").getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, steps: r.querySelectorAll(".task-step > *").length };
   });
-  check(inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.steps === 0, "a task with lines not committed: +3 −0 at its title's end, no next step till they are", inPrWork);
-  check((await row("Fix the totals").locator('button[aria-label="Create PR"]').count()) === 0, "none on one whose pull request's open");
+  check(inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.steps === 0, "a task with lines not committed: +3 −0 at its title's end, ready for nothing till they are", inPrWork);
+  check((await row("Fix the totals").locator('[aria-label="Ready to PR"]').count()) === 0, "no Ready to PR on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
 
   // ---- a ready task's header: a green Create PR, its arrow the ways to make one (Just PR; PR & Auto-fix results; PR,

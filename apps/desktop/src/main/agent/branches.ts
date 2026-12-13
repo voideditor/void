@@ -140,7 +140,7 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
       inputSchema: z.object({ instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"') }),
       execute: async ({ instructions }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
-        if (!manager) throw new Error("This task has no Swarm manager.");
+        if (!manager) throw new Error("This task has no Swarm Manager.");
         const made = await makeReviewer(manager, instructions);
         emit("state:changed");
         return { link: chatLink("Reviewer", made.id) };

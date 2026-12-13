@@ -24,7 +24,7 @@ export function reviewerTools(ctx: WorktreeContext, review: ReviewAccess): ToolS
           return "Recorded: it passes.";
         }
         await review.record({ state: "failed", summary, ...(critique ? { critique } : {}) });
-        return review.commit ? "Recorded: it fails." : "Recorded: it fails. What you found goes to the task's Swarm manager.";
+        return review.commit ? "Recorded: it fails." : "Recorded: it fails. What you found goes to the task's Swarm Manager.";
       },
     }),
   };

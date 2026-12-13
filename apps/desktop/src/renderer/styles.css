@@ -740,8 +740,8 @@ svg {
 
 /*
  * A task's next step, in its column right after its title's, left of its priority: a backlog task's Send shows on hover, as
- * its ⋯ does; what its pull request needs next, always, its icon in its kind's color (as the suggestion over its input box
- * has it: Create PR green, Submit review amber, Merge PR and merging branches purple; by attribute, as there).
+ * its ⋯ does; what a started one's ready for (RowReady), always, only to say so, its icon in its kind's color: Ready to PR
+ * green, Ready to Merge (its pull request, its agents' branches) purple; by attribute, as the suggestion's are.
  */
 .task-step {
   display: grid;
@@ -754,11 +754,11 @@ svg {
 }
 
 .pr-step {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
   color: var(--pr-open);
-}
-
-.pr-step[data-kind="review"] {
-  color: var(--busy);
 }
 
 .pr-step[data-kind="merge"],
@@ -774,8 +774,8 @@ svg {
 }
 
 /* A status's icon, on a task's row (and a group's, on its heading), in its color: what needs you orange, what's working gray
-   and still (what's at work shows in its rows, not in a spinner), Ready green, In PR its pull request's open green, Backlog
-   faint, In progress and Bots gray, Done its pull request's merged purple. */
+   and still (what's at work shows in its rows, not in a spinner), Ready, In PR and Done the one green check, Backlog faint,
+   In progress and Bots gray. */
 .status-icon {
   flex: none;
   color: var(--muted);
@@ -790,7 +790,7 @@ svg {
 }
 
 .status-icon[data-status="in_pr"] {
-  color: var(--pr-open);
+  color: var(--added);
 }
 
 .status-icon[data-status="backlog"] {
@@ -798,7 +798,7 @@ svg {
 }
 
 .status-icon[data-status="done"] {
-  color: var(--pr-merged);
+  color: var(--added);
 }
 
 /* Under it, its pills' line on the sidebar's bottom row's (Settings') middle: 8 over the window's bottom, as Settings is 5

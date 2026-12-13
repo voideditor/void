@@ -701,12 +701,10 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
-  // Uncommitted changes, its agent done and no pull request yet: Create PR still, its skill committing them (with its pull
-  // request open, or its agent at work, there'd be nothing).
+  // Uncommitted changes hide the suggestion: ready for nothing till they're committed.
   fs.writeFileSync(path.join(FRESH, "notes.md"), "fresh work, changed\n");
-  await sleep(3000);
-  const withChanges = await suggestion.innerText({ timeout: 5000 }).catch(() => null);
-  check(withChanges === "Create PR", "with uncommitted changes, its agent done and no pull request yet: Create PR still", withChanges);
+  await until(async () => (await suggestion.count()) === 0, 10000);
+  check((await suggestion.count()) === 0, "with uncommitted changes, there's no suggestion", await suggestion.innerText({ timeout: 500 }).catch(() => null));
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

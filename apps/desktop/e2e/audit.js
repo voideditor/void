@@ -139,8 +139,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     }),
   );
   const GROUPS = { "In progress": "in_progress", Backlog: "backlog", Bots: "bots" };
-  // Light or dark: In progress's and Bots' --muted; a row's Needs you --busy (orange), Working --muted, Ready --added and In
-  // PR --pr-open (green), Done --pr-merged (purple).
+  // Light or dark: In progress's and Bots' --muted; a row's Needs you --busy (orange), Working --muted, Ready, In PR and Done
+  // the one check, --added (green).
   const COLOR = {
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -148,7 +148,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     in_pr: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
-    done: ["rgb(130, 80, 223)", "rgb(163, 113, 247)"],
+    done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
   };
   const names = Object.keys(GROUPS);
   const rowIcons = await page.evaluate(() => [...document.querySelectorAll(".kanban .task-row")].map((r) => {
@@ -636,7 +636,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
   const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
   check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
-  check(same(await tabs(), ["Swarm manager", "Agent 1", "Reviewer 1"]), "22. Spec Manager is the Swarm manager; its agents and reviewers as tabs", await tabs());
+  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Reviewer 1"]), "22. Spec Manager is the Swarm Manager; its agents and reviewers as tabs", await tabs());
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
   const chatTop = await page.evaluate(() => ({
     prompt: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,
@@ -648,7 +648,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
   await sleep(300);
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "25. No quote-like note anywhere: a reviewer's instructions are a message too");
-  await page.locator(".main-tab-item", { hasText: "Swarm manager" }).click();
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).click();
   // Tabs: pointed at, --hover behind it, as rows; shown, --selected; nothing bolder or darker; their × only pointed at.
   const tab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   const tabLook = () => tab.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el.querySelector(".main-tab")).color, weight: getComputedStyle(el.querySelector(".main-tab")).fontWeight, x: el.querySelector(".main-tab-close") ? getComputedStyle(el.querySelector(".main-tab-close")).opacity : null, line: getComputedStyle(el, "::after").content }));
@@ -682,7 +682,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(async () => (await shownTab()) === "Agent 2", 3000);
   const took = Date.now() - made;
   check((await shownTab()) === "Agent 2" && took < 400 && (await page.locator(".page-loading").count()) === 0, "29. A new agent's tab there at once, nothing swapped in", { took });
-  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec (the Swarm manager and reviewers have)");
+  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec (the Swarm Manager and reviewers have)");
   check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it a reviewer");
   /** A tab, right-clicked: its menu's entries, none if none opens. */
   const tabMenu = async (label) => {

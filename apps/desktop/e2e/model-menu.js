@@ -151,9 +151,11 @@ const threads = () =>
       await menu.waitFor({ state: "detached", timeout: 2000 });
     });
   };
-  /** Picks the chat's model in its menu, searched (with this many); the menu stays open, so it's closed after. */
+  /** Picks the chat's model in its menu, searched (with this many) among every provider's; the menu stays open, so it's closed after. */
   const pickModel = async (name) => {
     await openMenu();
+    // The search keeps the provider picked: every one's, first.
+    await menu.locator('.model-menu-rail button[aria-label="All providers"]').click();
     await menu.locator("input[cmdk-input]").fill(name);
     await menu.locator("[cmdk-item]").filter({ hasText: new RegExp(`^${name}$`) }).click();
     await until(async () => (await pillText()).startsWith(name), 3000);
@@ -278,13 +280,16 @@ const threads = () =>
   await sleep(1200);
   const tips = await page.locator(".tooltip").allInnerTexts();
   check(!tips.includes("DeepSeek V4"), "a whole name, hovered: no tooltip", tips);
-  // Typed into, on DeepSeek's: every provider's searched, All providers on; a provider clicked then, that one's, as more's typed.
+  // Typed into, on DeepSeek's: its models alone searched, DeepSeek still on (no Claude among them: No models found); a
+  // provider clicked then, its models searched for the same, as more's typed.
   const query = menu.locator("input[cmdk-input]");
   await query.fill("claude");
-  await until(async () => (await pressed("All providers")) === "true", 2000);
-  const found = await headings();
-  check((await pressed("All providers")) === "true" && found.includes("Anthropic"), "typed into on DeepSeek's: every provider's searched, All providers on", found);
+  await sleep(300);
+  const onDeepSeek = { deepseek: await pressed("DeepSeek"), all: await pressed("All providers"), items: await menu.locator("[cmdk-item]").count(), none: await menu.locator(".command-empty").count() };
+  check(same(onDeepSeek, { deepseek: "true", all: "false", items: 0, none: 1 }), "typed into on DeepSeek's: its models alone searched, DeepSeek still on (no Claude there: No models found)", onDeepSeek);
   await railButton("Anthropic").click();
+  await sleep(300);
+  check((await query.inputValue()) === "claude" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models searched for the same", { query: await query.inputValue(), headings: await headings() });
   // Back in the search, its caret at the end (a Mac's End key doesn't take it there).
   await query.focus();
   await query.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));

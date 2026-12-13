@@ -453,8 +453,9 @@ a separator between one provider's and the next's. With more than one provider, 
 their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
 each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
-clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's, as typing into its search turns on (a provider
-clicked after, that one's). A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
+clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's. Its search
+searches the models shown, the provider picked's (every one's on All providers): typing never changes which is picked,
+and another clicked, its models are searched for the same. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
 (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's
 levels, opening upward, its last level with Effort, the one picked by its background; then Fast, a checkbox item with a

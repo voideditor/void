@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
-import { isSideChat, type AgentThread, type AppState, type NewProjectKind, type Project, type Thread, type Worktree } from "../shared/types";
+import { isSideChat, type AgentThread, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useConfirm } from "./ConfirmDialog";
@@ -33,11 +33,19 @@ export type View =
   | { kind: "thread"; threadId: string; reviews?: { run: string | null } }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string }
+  // A bot's page (docs/design.md, A bot), on one of its tabs.
+  | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
   // `pick`, the project its box's picker has (or no project); till one's picked, the one last written to.
   | { kind: "all"; pick?: Target };
 
 export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPart[] = []): View => ({ kind: "new", target, send, files });
+
+/** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
+export type BotTab = "instructions" | "runs";
+
+/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions. */
+export const botPage = (bot: RepoReviewer, tab: BotTab = "instructions"): View => ({ kind: "bot", projectId: bot.projectId, botId: bot.id, tab });
 
 /** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
 interface Side {
@@ -86,15 +94,17 @@ function placeOf(state: AppState, view: View): Target | null {
       const projectId = state.remoteTasks.find((t) => t.id === view.taskId)?.projectId;
       return projectId ? projectTarget(projectId) : null;
     }
+    case "bot":
+      return projectTarget(view.projectId);
     case "making-project":
     case "all":
       return null;
   }
 }
 
-/** Whether `view` is in the project, and at `worktreePath` (or in its task) if it's given. */
+/** Whether `view` is in the project, and at `worktreePath` (or in its task) if it's given (a bot's page, at none). */
 export function showing(state: AppState, view: View | null, projectId: string, worktreePath?: string) {
-  const where = view && (view.kind === "new" || view.kind === "thread" || view.kind === "agent") ? placeOf(state, view) : null;
+  const where = view && ["new", "thread", "agent", "bot"].includes(view.kind) ? placeOf(state, view) : null;
   if (where?.projectId !== projectId) return false;
   return worktreePath === undefined || where.worktreePath === worktreePath || taskAt(state.projects.find((p) => p.id === projectId), where)?.worktreePath === worktreePath;
 }
@@ -177,7 +187,8 @@ function locate(state: AppState, view: View) {
     thread, at, task, taskRoot, board, here, box, justMeFor: justMeOf(board), back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     ...reviewsOf(state, view, task),
-    atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
+    // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
+    atPlace: view.kind === "new" ? isPlace(view.target, state.projects) : view.kind !== "bot",
     cwd: folderOf(at, thread, project),
   };
 }
@@ -230,6 +241,15 @@ function useNav() {
   return { chosenView: nav.view, allBoard: nav.allBoard, ahead: nav.ahead, setView, setAhead };
 }
 
+/**
+ * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
+ * once the bot's gone (removed in its project's settings), its project's board.
+ */
+function shownView(chosen: View | null, botGone: boolean, firstProject: string | undefined): View {
+  if (chosen?.kind === "bot" && botGone) return boxAt(projectTarget(chosen.projectId));
+  return chosen ?? (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" });
+}
+
 function useShellState(state: AppState) {
   const { chosenView, allBoard, ahead, setView, setAhead } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -247,7 +267,8 @@ function useShellState(state: AppState) {
   // Until the user picks something, a new task on the first project's board; with no projects yet, every project's board
   // (its box's picker the way to one).
   const firstProject = state.projects.at(0)?.id;
-  const view = useMemo((): View => chosenView ?? (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" }), [chosenView, firstProject]);
+  const botGone = chosenView?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosenView.botId);
+  const view = useMemo((): View => shownView(chosenView, botGone, firstProject), [chosenView, botGone, firstProject]);
   // What's shown, for what's made: it shows what it made only if what was shown as it was made still is.
   const viewNow = useRef(view);
   useLayoutEffect(() => {

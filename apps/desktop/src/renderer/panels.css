@@ -321,14 +321,15 @@
 
 /*
  * A reviewer's verdict (docs/design.md, A task; a PR review's, Past Reviews): a magnifier, a check (--added) once it passed
- * the work, a cross (--removed) once it failed it. On a tab, 6 before its words.
+ * the work, a cross (--removed) once it failed it. On a tab, 6 before its words, as any icon on a tab is (a bot's Runs').
  */
-.reviewer-icon {
+.reviewer-icon,
+.tab-icon {
   flex: none;
   color: var(--muted);
 }
 
-.main-tab > .reviewer-icon {
+.main-tab > :is(.reviewer-icon, .tab-icon) {
   margin-right: 6px;
 }
 
@@ -348,9 +349,10 @@
 /*
  * A task's Past Reviews (docs/design.md, Past Reviews), in its chat's place, its column: its runs, list items 2 apart, each's
  * reviewer whole and its commit cut short. One opened, atop its chat: back (its icon on the column's edge, as a provider's
- * form's), then what its row says, as the row has it.
+ * form's), then what its row says, as the row has it. A bot's Runs, the same rows, each's task's title cut short as its
+ * commit is.
  */
-.messages-inner.past-reviews-list {
+.messages-inner:is(.past-reviews-list, .bot-runs) {
   gap: 2px;
 }
 
@@ -371,4 +373,25 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+/*
+ * A bot's page (docs/design.md, A bot), in the board's place as a task's is: its title bar, its tab bar, then its tab, in a
+ * column as a chat's: what it checks, as it was typed (every line), read as a message is and selectable; or its runs.
+ */
+.bot-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.bot-instructions {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }

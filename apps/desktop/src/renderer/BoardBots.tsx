@@ -7,7 +7,7 @@ import { Caret } from "./ui/Caret";
 /**
  * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
  * task here (`Laptop`) or every pull request in the cloud (`Cloud`). Its heading as a group's, `Bot` its icon (one's made in
- * the box, its Makes a PR reviewer). A bot, clicked, its project's settings, where it's changed or removed.
+ * the box, its Makes a PR reviewer). A bot, clicked, its page (BotPage).
  */
 export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   bots: RepoReviewer[];
@@ -17,7 +17,7 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   placeOf: (projectId: string) => string | null;
   folded: boolean;
   onFold: () => void;
-  onOpen: (projectId: string) => void;
+  onOpen: (bot: RepoReviewer) => void;
 }) {
   return (
     <section className="kanban-group" data-group="bots">
@@ -30,7 +30,7 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
       {!folded && (
         <div className="kanban-rows">
           {bots.map((bot) => (
-            <BotRow key={bot.id} bot={bot} place={placeOf(bot.projectId)} me={me} onOpen={() => onOpen(bot.projectId)} />
+            <BotRow key={bot.id} bot={bot} place={placeOf(bot.projectId)} me={me} onOpen={() => onOpen(bot)} />
           ))}
         </div>
       )}

@@ -7,6 +7,7 @@ import { taskStatus } from "../shared/kanban";
 import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { BotPage } from "./BotPage";
 import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
@@ -121,6 +122,8 @@ function Page(props: PageProps & ChatProps) {
       return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
+    case "bot":
+      return <BotPage shell={shell} view={view} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />;
     case "making-project":
       return <PendingPage view={view} {...props} />;
     case "thread":

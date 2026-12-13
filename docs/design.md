@@ -383,7 +383,8 @@ place, only to read (no input box), in the same column: a back button to the lis
 Reviews", its icon on the column's edge, as a provider's form has one; the tab, clicked again, goes back too), then what
 its row says; what it found, a Block (its verdict's icon and its line; for a fail, all of it under them); then its review
 chat: the commit's diff it was given, what it read, its finish_review. Its chat is read as its row's pointed at, so it
-shows whole as it's clicked; one not read yet by then is quiet (Page loading) till it is.
+shows whole as it's clicked; one not read yet by then is quiet (Page loading) till it is. A bot's Runs are these rows
+too, its task's title where its reviewer's name is (A bot).
 
 ### Page loading — `.page-loading`
 
@@ -623,8 +624,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`; one's made
   in the box, its Makes a PR reviewer); each bot a row as a task's is, its name where a title is, where it runs where a
   task's priority is (`Laptop`, "Run locally"; `Cloud`, "Run in cloud"), then shared (every bot's the team's: `Users`,
-  "Shared with team") and who made it (their Avatar), where a task's are; clicked, its project's settings (where it's
-  changed or removed). No column names, no tabs; the column
+  "Shared with team") and who made it (their Avatar), where a task's are; clicked, its page (A bot). No column names, no
+  tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each commit"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
@@ -650,8 +651,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository), the model and permissions; nothing says what
   it makes (Run mode, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
   a PR reviewer or a recurring task is a project's). Enter makes it as picked: Run mode starts a task and opens it; Backlog adds it
-  to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer or a recurring task opens the project's
-  settings, which list them. A recurring
+  to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer opens its page once it's made (A bot); a
+  recurring task opens its task, as Run mode does. A recurring
   task is made now, as a task started, then again each hour, day or week while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
@@ -707,8 +708,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   message starts it, what's typed later is added under Follow-ups, and each save tells the agent the lines that changed.
   Atop the chat, the only thing there (the system prompt and instruction files aren't shown in chats, specs or tests: the
   app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. Each of its tabs (Swarm
-  manager, each agent, each reviewer) has its own column beside it, its folder that tab's worktree (The side column); a
+  Manager, each agent, each reviewer) has its own column beside it, its folder that tab's worktree (The side column); a
   side chat in one is no tab of the task's (A side chat).
+- **A bot** (`BotPage`): one of a project's PR reviewers (its board's Bots), a page as a task's is: what its row opens,
+  and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
+  out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
+  (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +: Instructions, picked as it
+  opens, what it checks as it was typed (every line), to read and select, not to change, in a column as a chat's (720 at
+  most, in the middle, scrolled as it is), `--text-lg` in `--text`, as a message reads; then Runs (`History` before its
+  word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, newest first, in that
+  column, each run a row as Past Reviews' are (its verdict, its task's title, the commit and when), the title cut short
+  as the commit is; clicked, its task's page, on its Past Reviews, showing that run. With none yet, "No runs yet" in its
+  middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (Changes, Files,
   Terminal, Browser, PR, CI, side chats, a new tab), + for a new tab, and at its right the button that shows or hides it
   (⌥⌘B). Every tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does

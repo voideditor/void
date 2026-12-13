@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
-import type { CreateThreadInput } from "../shared/types";
+import type { AppState, CreateThreadInput } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { askVoidSwarm, WHY } from "./ConnectGitHub";
@@ -8,7 +8,7 @@ import { startMaking, startReply, taskBeingMade } from "./making";
 import { firstLine, type NewTask, type Where } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
-import { closedSide, taskRootOf, type Box, type Shell } from "./shell";
+import { botPage, closedSide, taskRootOf, type Box, type Shell } from "./shell";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -108,19 +108,24 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
 }
 
 /**
- * A PR reviewer (named by its first line, if it's not named), shown at once in its board's Bots. Local, it reviews every
- * commit in its project's tasks on this computer. In the cloud (off for now), GitHub's connected first (reviewers
- * find whose pull requests are whose by it), then void-swarm's access to the repository's asked for; not connected,
- * nothing's made: false.
+ * A PR reviewer (named by its first line, if it's not named), in its board's Bots, its page opened once it's made (A bot).
+ * Local, it reviews every commit in its project's tasks on this computer. In the cloud (off for now), GitHub's connected
+ * first (reviewers find whose pull requests are whose by it), then void-swarm's access to the repository's asked for; not
+ * connected, nothing's made: false.
  */
 async function makeReviewer(s: Shell, projectId: string, { name, instructions, where }: { name: string; instructions: string; where: Where }): Promise<boolean> {
+  const from = s.view;
+  const had = new Set(s.state.repoReviewers.map((r) => r.id));
   if (where === "local") {
     await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local" }));
-    return true;
+  } else {
+    // Void's servers out of reach, saving it says so: GitHub isn't asked for first.
+    if (s.state.cloud.available && !(await s.connectGitHub(WHY.reviewer))) return false;
+    await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "pr" }));
+    await askVoidSwarm(s.confirm, s.state.projects.find((p) => p.id === projectId)?.repo ?? null);
   }
-  // Void's servers out of reach, saving it says so: GitHub isn't asked for first.
-  if (s.state.cloud.available && !(await s.connectGitHub(WHY.reviewer))) return false;
-  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "pr" }));
-  await askVoidSwarm(s.confirm, s.state.projects.find((p) => p.id === projectId)?.repo ?? null);
+  // The project's bot that wasn't there before: its page, if the board it was made on still shows.
+  const made = queryClient.getQueryData<AppState>(stateKey)?.repoReviewers.find((r) => r.projectId === projectId && !had.has(r.id));
+  if (made && s.viewNow.current === from) s.setView(botPage(made));
   return true;
 }

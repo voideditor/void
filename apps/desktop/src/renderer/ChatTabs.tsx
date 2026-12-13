@@ -106,8 +106,11 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   onClose?: (() => void) | undefined;
 }
 
-/** Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it goes on its box. */
-function TabItem({ value, label, icon, after, selected, onPick, onClose, ...trigger }: TabItemProps) {
+/**
+ * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
+ * goes on its box. A bot's page's tabs are these too (BotPage).
+ */
+export function TabItem({ value, label, icon, after, selected, onPick, onClose, ...trigger }: TabItemProps) {
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>

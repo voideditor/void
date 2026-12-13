@@ -1,7 +1,8 @@
 // A project's board (docs/design.md, The board): its groups in order; a task's next step in its column after its title,
 // left of its priority (a backlog one's Send, on hover; a ready one's Create PR, shown always), its uncommitted lines at its
 // title's end; and Bots, its PR reviewers, one made in the box (its Makes, PR reviewer: Run locally, Cloud off for
-// now), a bot there then, local: where it runs, shared, who made it. And the app's dark until a theme's picked.
+// now), its page opened (bot-page.js has the rest of it), then a bot there, local: where it runs, shared, who made it;
+// clicked, its page. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -225,10 +226,12 @@ const reviewers = () => {
   });
   check(opened.makes === "PR reviewer" && same(opened.segments, [["Run locally", "on", false], ["Coming soon", "off", true]]), "the box making a PR reviewer: Run locally picked, Cloud off for now (Coming soon)", opened);
   await desc.click();
-  // Made: a bot of the project's, local, at once in Bots (named by its first line), no GitHub asked for.
+  // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");
   await page.keyboard.press("Enter");
   const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.instructions.includes("Check every change has a test")), 10000);
+  const itsPage = await until(() => page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null), 5000);
+  await page.locator(".bot-page .main-header .bar-back").click();
   await until(async () => (await page.locator(".bot-row").count()) === 1);
   const bot = await page.evaluate(() => {
     const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');
@@ -242,14 +245,14 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && same(bot, { name: "Check every change has a test", shared: "Shared with team", where: "Run locally", person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local PR reviewer of the project's, in Bots at once (its first line its name; where it runs, Run locally, where a task's priority is; then shared, and who made it), GitHub not asked for",
-    { made, bot },
+    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", where: "Run locally", person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local PR reviewer of the project's, its page opened (its first line its name); back on its board, in Bots (where it runs, Run locally, where a task's priority is; then shared, and who made it), GitHub not asked for",
+    { made, itsPage, bot },
   );
-  // Clicked, its project's settings, which list it.
+  // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
-  const listed = await until(() => page.getByText("Check every change has a test").count().then((n) => n > 1), 5000);
-  check(!!listed, "a bot clicked: its project's settings, it among them");
+  const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Check every change has a test", 5000);
+  check(!!botOpened && (await page.locator(".project-settings-modal").count()) === 0, "a bot clicked: its page, not its project's settings");
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

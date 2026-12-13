@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type NewProjectKind, type Project, type SkillId, type Thread } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type NewProjectKind, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { textDataUrl } from "./attachments";
@@ -11,7 +11,7 @@ import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
 import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { boxAt, closedSide, showing, type Box, type Shell } from "./shell";
+import { botPage, boxAt, closedSide, showing, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
@@ -126,6 +126,8 @@ function projectActions(s: Shell) {
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
+    /** A bot's row, clicked: its page (docs/design.md, A bot). */
+    openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
     openSettings: () => s.setSettingsOpen(true),
     openApiKeys: () => s.settingsAt("providers"),

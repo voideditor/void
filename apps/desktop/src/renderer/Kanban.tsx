@@ -162,7 +162,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-type BoardActions = Pick<ShellActions, "openChat" | "openRemote" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+type BoardActions = Pick<ShellActions, "openChat" | "openRemote" | "openBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
 
 interface MenuContext {
   projects: Project[];
@@ -259,7 +259,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       placeOf={placeOf}
       folded={folded.has("bots")}
       onFold={fold("bots")}
-      onOpen={actions.openProjectSettings}
+      onOpen={actions.openBot}
     />
   );
   return (

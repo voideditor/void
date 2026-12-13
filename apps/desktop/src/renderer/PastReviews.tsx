@@ -14,12 +14,15 @@ import { ago } from "./time";
 /** A review's chat as saved: read again once it's done (its verdict in, its reply saved), as it stays from then on. */
 const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state], queryFn: () => api.reviewChat(run.id) });
 
-/** What a run's row says: its verdict, its reviewer, the commit, and when. */
-function RunLine({ run }: { run: ReviewRun }) {
+/** A run's review chat, read ahead (as its row's pointed at), so it shows whole as it's opened. */
+export const readRun = (run: ReviewRun) => void queryClient.prefetchQuery(chatQuery(run));
+
+/** What a run's row says: its verdict, its reviewer (`name`: on a bot's page, its task's), the commit, and when. */
+export function RunLine({ run, name = run.reviewer }: { run: ReviewRun; name?: string }) {
   return (
     <>
       {reviewerIcon(run.review)}
-      <span className="label">{run.reviewer}</span>
+      <span className="label">{name}</span>
       <span className="list-detail">{`${run.commit.sha.slice(0, 7)} ${run.commit.subject}`}</span>
       <span className="list-time">{ago(run.at, true)}</span>
     </>
@@ -34,12 +37,11 @@ function RunLine({ run }: { run: ReviewRun }) {
 export function PastReviews({ runs, shown, onShow }: { runs: ReviewRun[]; shown: string | null; onShow: (run: string | null) => void }) {
   const picked = runs.find((r) => r.id === shown);
   if (picked) return <ReviewChat key={picked.id} run={picked} onBack={() => onShow(null)} />;
-  const read = (run: ReviewRun) => void queryClient.prefetchQuery(chatQuery(run));
   return (
     <div className="messages past-reviews">
       <div className="messages-inner past-reviews-list">
         {runs.map((run) => (
-          <button key={run.id} type="button" className="list-item past-review" data-run={run.id} onPointerEnter={() => read(run)} onFocus={() => read(run)} onClick={() => onShow(run.id)}>
+          <button key={run.id} type="button" className="list-item past-review" data-run={run.id} onPointerEnter={() => readRun(run)} onFocus={() => readRun(run)} onClick={() => onShow(run.id)}>
             <RunLine run={run} />
           </button>
         ))}

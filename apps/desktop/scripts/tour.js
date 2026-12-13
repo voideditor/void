@@ -74,8 +74,17 @@ thread(SPEC, WT2, "fix-totals", "Fix totals", { mode: "spec" });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
-// The checkout's PR reviewers' reviews of its commit (Past Reviews): two passed it, Code quality failed it; each its chat,
-// kept out of the app's chats, its worktree gone once it was done.
+// Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
+// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat, kept
+// out of the app's chats, its worktree gone once it was done. Code quality passed the totals' earlier (a commit since
+// rebased away, so nothing's reviewed again while the tour runs).
+const BOTS = {
+  "Code quality": "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
+  "UI quality": "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
+  Flash: "Ensure tests exist (and relevant ones were run) to show that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
+};
+const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, randomUUID()]));
+fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
 const RECEIPT = git(WT, "rev-parse", "HEAD").trim();
 const RECEIPT_DIFF = git(WT, "diff", `${RECEIPT}^1`, RECEIPT);
 const REVIEWS = [
@@ -83,10 +92,23 @@ const REVIEWS = [
   ["UI quality", { state: "passed", summary: "Its one screen is checked light and dark" }],
   ["Code quality", { state: "failed", summary: "Nothing tests an empty cart", critique: "`checkout` throws on an empty cart, but no test covers it: add one to `test/checkout.test.js`, and run it." }],
 ];
+// Code quality's of the totals', the oldest.
+const TOTALS_RUN = {
+  id: randomUUID(),
+  reviewerId: BOT_IDS["Code quality"],
+  reviewer: "Code quality",
+  projectId: "p-shop",
+  task: WT2,
+  commit: { sha: "3f9a2c17d0b4e5a6c7d8e9f0a1b2c3d4e5f6a7b8", subject: "Round totals to cents" },
+  review: { state: "passed", summary: "Its rounding is tested" },
+  at,
+  chat: randomUUID(),
+};
 fs.writeFileSync(
   path.join(DATA, "review-runs.json"),
-  JSON.stringify(
-    REVIEWS.map(([reviewer, review], i) => {
+  JSON.stringify([
+    TOTALS_RUN,
+    ...REVIEWS.map(([reviewer, review], i) => {
       const id = randomUUID();
       const chat = randomUUID();
       const asked = `[text 1] Review commit ${RECEIPT.slice(0, 7)} (“Checkout returns a receipt”) against your instructions. Its changes:\n\n\`\`\`\`diff\n${RECEIPT_DIFF}\n\`\`\`\`\n\nEnd with finish_review.`;
@@ -97,9 +119,9 @@ fs.writeFileSync(
         reviewRun: id,
         messages: [{ id: randomUUID(), role: "user", text: asked, createdAt: at + i }, { id: randomUUID(), role: "assistant", text: said, parts, createdAt: at + i + 1 }],
       });
-      return { id, reviewerId: randomUUID(), reviewer, projectId: "p-shop", task: WT, commit: { sha: RECEIPT, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
+      return { id, reviewerId: BOT_IDS[reviewer], reviewer, projectId: "p-shop", task: WT, commit: { sha: RECEIPT, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
     }),
-  ),
+  ]),
 );
 
 // Plugins: a registry, and MCP servers, on this computer: Notes, added and connected (its tools); Calendar, added, its
@@ -272,6 +294,18 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
   await shot("kanban-worktree");
+  // A bot's page, its row on the board clicked: what it checks, as typed (Instructions); then the tasks it reviewed (Runs).
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+    await page.locator(".bot-page .bot-instructions").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot");
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+    await page.locator(".bot-page .bot-run").first().waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-runs");
+  }
 
   await openTask("Add the checkout flow");
   await page.locator(".thread-composer textarea").waitFor();

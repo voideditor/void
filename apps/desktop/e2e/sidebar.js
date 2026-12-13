@@ -503,7 +503,7 @@ const savedThreads = () =>
   // Its box is a project's: opened out, what it makes, a priority, who sees it and you (nothing in no project is shared; a
   // recurring task's listed in its project's settings, so none here).
   await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-title").waitFor({ timeout: 3000 });
+  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();

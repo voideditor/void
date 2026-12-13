@@ -905,8 +905,9 @@ svg {
 
 /*
  * The board's task box (NewChat): one grid, one line or opened out (its arrows, or a second line), so opening it only grows
- * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
- * along its bottom, all at once; Send at its bottom right throughout (nothing jumps). Folded, it's one line again at once.
+ * it, up: its description to a few lines and the box's whole width, its choices from nothing along its bottom (its title
+ * from nothing atop, if its T shows it), all at once; Send at its bottom right throughout (nothing jumps). Folded, it's one
+ * line again at once.
  */
 .new-chat .composer-box {
   display: grid;
@@ -957,7 +958,7 @@ svg {
   grid-column: 1 / 3;
 }
 
-/* What grows in from nothing as the box is opened out (NewChat animates it then, and only then). */
+/* What grows in from nothing as the box is opened out, and its title as its T shows it (NewChat animates them then, and only then). */
 .composer-head,
 .composer-props {
   min-height: 0;

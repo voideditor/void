@@ -230,23 +230,24 @@ const byId = (id) => saved().find((t) => t.id === id);
   // ---- The task box
   await page.fill(".kanban .composer textarea", "Add a receipt page");
   await page.press(".kanban .composer textarea", "Shift+Enter");
-  const box = await until(async () => (await page.locator(".kanban .composer-title").count()) === 1 && {
-    title: await page.locator(".kanban .composer-title").getAttribute("placeholder"),
+  const box = await until(async () => (await page.locator(".kanban .composer-props").count()) === 1 && {
+    titles: await page.locator(".kanban .composer-title").count(),
+    t: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.title === "Task name, generated if blank" && same(box.pills.map((p) => p.trim()), ["Priority", "You", "Run mode"]), "11. The task box, ⇧↩: a title (generated if left blank, as it says), a description, a priority, You, and what it makes (Run mode)", box);
+  check(!!box && box.titles === 0 && box.t === 1 && same(box.pills.map((p) => p.trim()), ["Priority", "You", "Run mode"]), "11. The task box, ⇧↩: a description, a priority and its title's T (no title till it's clicked), You, and what it makes (Run mode)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
   });
   // More than a line, it's opened out and its arrows can't fold it; one line again (a line taken back), it stays out, and
-  // its arrows fold it (eased: its title's gone once that's done).
+  // its arrows fold it (eased: its choices gone once that's done).
   arrow.offWhileLines = await page.locator(".kanban .composer-more").isDisabled();
   await page.fill(".kanban .composer textarea", "Add a receipt page");
   await sleep(250);
-  arrow.staysOutOneLine = (await page.locator(".kanban .composer-title").count()) === 1;
+  arrow.staysOutOneLine = (await page.locator(".kanban .composer-props").count()) === 1;
   await page.locator(".kanban .composer-more").click();
-  arrow.foldsByArrows = !!(await until(async () => (await page.locator(".kanban .composer-title").count()) === 0, 3000));
+  arrow.foldsByArrows = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
   arrow.closed = await page.locator(".kanban .composer-more svg").getAttribute("class");
   arrow.makesClosed = await page.locator('.kanban .pill[aria-label="Makes"]').count();
   // Pointed at: what its tooltip says; clicked, open; clicked, folded; clicked, open again, a line added and taken away.
@@ -254,14 +255,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".kanban .composer-more").hover();
   const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   await page.locator(".kanban .composer-more").click();
-  arrow.opens = !!(await until(async () => (await page.locator(".kanban .composer-title").count()) === 1, 3000));
+  arrow.opens = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 1, 3000));
   await page.locator(".kanban .composer-more").click();
-  arrow.folds = !!(await until(async () => (await page.locator(".kanban .composer-title").count()) === 0, 3000));
+  arrow.folds = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
   await page.locator(".kanban .composer-more").click();
   await page.fill(".kanban .composer textarea", "Add a receipt page\nWith its total");
   await page.fill(".kanban .composer textarea", "Add a receipt page");
   await sleep(200);
-  arrow.staysOpen = (await page.locator(".kanban .composer-title").count()) === 1;
+  arrow.staysOpen = (await page.locator(".kanban .composer-props").count()) === 1;
   check(
     arrow.arrow && /lucide-maximize-2/.test(arrow.closed ?? "") && /lucide-minimize-2/.test(arrow.open ?? "") && /⇧↩/.test(tip ?? "") &&
       arrow.offWhileLines && arrow.staysOutOneLine && arrow.foldsByArrows && arrow.opens && arrow.folds && arrow.staysOpen,
@@ -287,22 +288,27 @@ const byId = (id) => saved().find((t) => t.id === id);
     return makes && send && { last, gap: Math.round(send.left - makes.right), level: Math.round(makes.top + makes.height / 2 - (send.top + send.height / 2)) };
   });
   check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Run mode) right by Send, at its left, the last of its choices", byRun);
-  // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
+  // Opened out, the description is the box's whole width, as the title is (its T clicked): its scrollbar at the box's right.
+  const titleT = page.locator('.kanban .composer-props button[aria-label="Title"]');
+  await titleT.click();
+  await page.locator(".kanban .composer-title").waitFor({ timeout: 3000 });
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
     const [title, text] = [r(".kanban .composer-title"), r(".kanban .composer textarea")];
     return { left: [Math.round(title.left), Math.round(text.left)], right: [Math.round(title.right), Math.round(text.right)] };
   });
+  await titleT.click();
+  await until(async () => (await page.locator(".kanban .composer-title").count()) === 0, 3000);
   check(wide.left[0] === wide.left[1] && Math.abs(wide.right[0] - wide.right[1]) <= 1, "48. Opened out, the description as wide as the title, the box's whole width (its scrollbar at the box's right)", wide);
   // Folded, ⇧↩ with nothing typed opens it out with no line put in (opened, ⇧↩ is a line, as anywhere); its arrows leave the
   // cursor in the description; a pill opened (its menu) is darker behind, its words as they were.
   const desc = page.locator(".kanban .composer textarea");
   await desc.fill("");
   await page.locator(".kanban .composer-more").click();
-  await until(async () => (await page.locator(".kanban .composer-title").count()) === 0, 3000);
+  await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000);
   const keptFocus = await desc.evaluate((el) => document.activeElement === el);
   await desc.press("Shift+Enter");
-  const openedEmpty = { title: await until(async () => (await page.locator(".kanban .composer-title").count()) === 1, 3000), value: await desc.inputValue() };
+  const openedEmpty = { out: await until(async () => (await page.locator(".kanban .composer-props").count()) === 1, 3000), value: await desc.inputValue() };
   const pill = page.locator('.kanban .pill[aria-label="Priority"]');
   const pillWords = () => pill.evaluate((el) => getComputedStyle(el).color);
   const closedWords = await pillWords();
@@ -319,20 +325,21 @@ const byId = (id) => saved().find((t) => t.id === id);
   await desc.fill("Receipt\n");
   await desc.press("End");
   await desc.press("Backspace");
-  const stayedOut = (await desc.inputValue()) === "Receipt" && (await page.locator(".kanban .composer-title").count()) === 1;
+  const stayedOut = (await desc.inputValue()) === "Receipt" && (await page.locator(".kanban .composer-props").count()) === 1;
   await desc.fill("");
-  // Opened out, ⌫ in it folds it once it's fully empty: not while it has a name.
+  // Opened out, ⌫ in it folds it once it's fully empty: not while it has a name (its T clicked, one typed).
   const nameField = page.locator(".kanban .composer-title");
+  await titleT.click();
   await nameField.fill("Receipts");
   await desc.press("Backspace");
   const keptByName = (await nameField.count()) === 1;
   await nameField.fill("");
   await desc.press("Backspace");
-  const foldedEmpty = !!(await until(async () => (await nameField.count()) === 0, 3000));
+  const foldedEmpty = !!(await until(async () => (await page.locator(".kanban .composer-props").count()) === 0, 3000));
   await desc.press("Shift+Enter");
-  await nameField.waitFor({ timeout: 3000 });
+  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   check(
-    keptFocus && !!openedEmpty.title && openedEmpty.value === "" && lineIn === "\n" && stayedOut && keptByName && foldedEmpty && closedWords === openWords,
+    keptFocus && !!openedEmpty.out && openedEmpty.value === "" && lineIn === "\n" && stayedOut && keptByName && foldedEmpty && closedWords === openWords,
     "53. ⇧↩ in an empty box opens it out, no line put in; opened, ⇧↩ puts a line in (taken back, it stays out), and ⌫ folds it only once it's fully empty (no name either); its arrows keep the cursor in the description; a pill opened doesn't darken its words",
     { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
   );
@@ -393,7 +400,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   };
   const textarea = page.locator(".kanban .composer textarea");
   await page.locator(".kanban .composer-more").click();
-  await until(async () => (await page.locator(".kanban .composer-title").count()) === 0);
+  await until(async () => (await page.locator(".kanban .composer-props").count()) === 0);
   await textarea.fill("Write the release notes for the next version, with every change since the last one, grouped by what it's for");
   await textarea.press("End");
   await sleep(300);

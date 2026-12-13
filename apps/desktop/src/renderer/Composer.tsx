@@ -33,7 +33,7 @@ interface ComposerProps {
   dropping: boolean;
   /** Floats over the box: a next step, such as the task's Create PR. */
   suggestion?: ReactNode;
-  /** The task box's, opened out: atop the box, its title; along its bottom, left of Send, its pickers (`props`); Just me by Send one line (`beside`). */
+  /** The task box's, opened out: along its bottom, left of Send, its pickers (`props`, there while it's out); atop the box, its title, once its T shows it (`head`); Just me by Send one line (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
@@ -70,7 +70,7 @@ export function Composer(composer: ComposerProps) {
     >
       {suggestion && <div className="composer-suggestion">{suggestion}</div>}
       <div
-        className={clsx("composer-box", dropping && "dropping", head && "opened")}
+        className={clsx("composer-box", dropping && "dropping", props && "opened")}
         // Clicking around the text still puts the cursor in it.
         onMouseDown={(e) => {
           if (e.target !== e.currentTarget) return;

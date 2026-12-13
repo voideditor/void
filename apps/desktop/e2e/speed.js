@@ -11,7 +11,11 @@
 // 150ms and 400ms; and what waits on git (a new worktree, a new project) has its click answered (its page
 // there at once) within a switch's limits, then what's made within 3s and 8s. And resizing, the window or a panel's edge dragged a step a
 // frame beside a chat of 500 messages and the 6000-line file or the changes' diffs: each frame at
-// 34ms and 200ms.
+// 34ms and 200ms. And pointing right after a switch (a project's row, its board; Projects, every
+// project's; a task's tab; a tab beside its chat; the window back from the background): the pointer
+// moved over rows or tabs from the click on, each move's wait for a frame showing what's under it
+// pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
+// two; a moment of pointing showing nothing, the main thread or the page's held, fails).
 // Usage: node e2e/speed.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -48,6 +52,13 @@ const MAKE = { median: 150, worst: 400 };
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
 const GIT = { median: 3000, worst: 8000 };
+/**
+ * The pointer moved right after a switch: the longest a move waits for a frame to show it, what's under it drawn pointed at, in
+ * the second after the switch is drawn. A frame or two; a moment where pointing shows nothing fails.
+ */
+const POINT = { median: 50, worst: 150 };
+/** How long the window's in the background before it's back: longer than anything that's polled waits to be read again. */
+const AWAY = 6000;
 
 // ---- the data: 8 projects of 6 worktrees (and a branch), 3 or more chats in each, long chats, a big file and a big diff
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -259,6 +270,39 @@ function installTimer() {
       watch.start = start;
     },
     result: () => (watch && watch.start !== null && watch.ends.every((end) => end) ? watch.ends.map((end) => end - watch.start) : null),
+    /** When the last of the frames showing what was asked for was made. */
+    drawn: () => (watch && watch.ends.every((end) => end) ? Math.max(...watch.ends) : null),
+  };
+}
+
+/**
+ * In the page: each frame once the pointer's moved, the last move it's had (when it was made: the test sends each with its
+ * time) and whether the row or tab under it (one of `targets`) is drawn pointed at, its background there; that frame made,
+ * the task after it.
+ */
+function installPointer() {
+  let last = null;
+  let watched = null;
+  addEventListener("mousemove", (e) => (last = { at: performance.timeOrigin + e.timeStamp, x: e.clientX, y: e.clientY }), true);
+  const frame = (w) => {
+    if (watched !== w) return;
+    if (last) {
+      const under = document.elementFromPoint(last.x, last.y)?.closest(w.targets);
+      const shown = !!under?.matches(":hover") && [null, "::before"].some((pseudo) => getComputedStyle(under, pseudo).backgroundColor !== "rgba(0, 0, 0, 0)");
+      const entry = { at: last.at, shown, drawn: null };
+      w.frames.push(entry);
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => (entry.drawn = performance.timeOrigin + performance.now());
+      channel.port2.postMessage(null);
+    }
+    requestAnimationFrame(() => frame(w));
+  };
+  window.pointer = {
+    watch(targets) {
+      const w = (watched = { targets, frames: [] });
+      requestAnimationFrame(() => frame(w));
+    },
+    frames: () => watched.frames,
   };
 }
 
@@ -749,6 +793,122 @@ function installTimer() {
     within("a section of Settings", times.flat(), SWITCH);
     await page.keyboard.press("Escape");
     await page.waitForFunction(closedNow);
+  }
+
+  // ---- pointing right after a switch: a project's row (its board; Projects, every project's), a task's tab, a tab beside its
+  // chat, and the window back from the background. From the click (or the window's return) on, the pointer's moved back and
+  // forth over two rows or tabs, a move each 25ms; each made once the switch is drawn shows at once, what's under the pointer
+  // drawn pointed at, not after a moment of nothing (a burst of git started for every worktree held the main thread, which
+  // passes the window's input on to the page). For each switch, the longest a move waited, in the second after it's drawn.
+  {
+    await page.evaluate(installPointer);
+    const clock = () => performance.timeOrigin + performance.now();
+    const middle = async (locator) => {
+      const box = await locator.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    /**
+     * `act` made ready (a press; or what brings the window back), then made, the pointer moved back and forth between `points`
+     * meanwhile: once `done` shows (or at once, without it), for a second, the longest a move waited for a frame that showed
+     * it over one of `targets`, pointed at.
+     */
+    const pointing = async (act, targets, points, done, arg) => {
+      await page.evaluate((t) => pointer.watch(t), targets);
+      const made = await act();
+      if (done) await page.evaluate(`timer.watch([() => (${done})(${JSON.stringify(arg)})], false)`);
+      const start = clock();
+      const making = made();
+      const moves = [];
+      while (clock() < start + (done ? 1500 : 1000)) {
+        const at = clock();
+        const { x, y } = points[moves.length % 2];
+        void cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, timestamp: at / 1000 });
+        moves.push(at);
+        await sleep(25);
+      }
+      await making;
+      const from = done ? await (await page.waitForFunction(() => timer.drawn(), null, { timeout: 60000, polling: 50 })).jsonValue() : start;
+      await sleep(200);
+      const frames = await page.evaluate(() => pointer.frames());
+      const waits = moves
+        .filter((at) => at >= from && at < from + 1000)
+        .map((at) => {
+          const frame = frames.find((f) => f.at >= at - 5 && f.shown && f.drawn !== null);
+          return frame ? Math.round(frame.drawn - at) : Infinity;
+        });
+      await idle();
+      // None made once it was drawn (it took longer than the moves went on): as long as can be.
+      return waits.length > 0 ? Math.max(...waits) : Infinity;
+    };
+    const ROWS = ".kanban .task-row";
+    // Its 2nd and 4th rows, where they are on each project's board (each has 6 tasks), and on every project's.
+    await toKanban("proj3");
+    const rows = [await middle(page.locator(ROWS).nth(1)), await middle(page.locator(ROWS).nth(3))];
+    const boards = [];
+    for (const name of ["proj1", "proj2", "proj4", "proj6"]) boards.push(await pointing(() => clickOn(projectRow(name)), ROWS, rows, kanbanShown, name));
+    within("a project's row, the pointer moved over its board at once: the longest wait", boards, POINT);
+    const all = [];
+    for (const name of ["proj5", "proj7", "proj3"]) {
+      await toKanban(name);
+      all.push(await pointing(() => clickOn(page.locator(".sidebar-head-label")), ROWS, rows, kanbanShown, "All projects"));
+    }
+    within("Projects (every project's board), the pointer moved over it at once: the longest wait", all, POINT);
+    // A task's tabs, its own (Swarm Manager) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
+    const TABS = ".main-header .main-tab-item";
+    await show(heavyA);
+    const tabs = [await middle(page.locator(TABS, { hasText: "Agent 2" })), await middle(page.locator(TABS, { hasText: "Agent 3" }))];
+    const tabbed = [];
+    for (const thread of [heavyB, heavyA, heavyB, heavyA]) {
+      const tab = page.locator(".main-header .main-tab", { hasText: where(thread)[1] });
+      tabbed.push(await pointing(() => clickOn(tab), TABS, tabs, chatShown, [...where(thread), lastSaid(thread)]));
+    }
+    within("a task's tab (a chat of 500 messages), the pointer moved over its tabs at once: the longest wait", tabbed, POINT);
+    // Beside the chat of 500 messages with its diff of 6000 lines: Changes and Files; the pointer over its terminal's tab and a
+    // CI tab, opened for it (its + shows nothing pointed at).
+    const SIDE = ".side-tab";
+    await show(heavyC);
+    await click(page.locator('.side-tabs button[aria-label="New tab"]'));
+    await click(page.locator('.side-new-option:has-text("CI")'));
+    await page.waitForFunction(sideShown, "ci");
+    await click(sideTab("files"));
+    await page.waitForFunction(sideShown, "files");
+    await idle();
+    const side = [await middle(sideTab("terminal").first()), await middle(sideTab("ci"))];
+    const sided = [];
+    for (const kind of ["changes", "files", "changes", "files"]) sided.push(await pointing(() => clickOn(sideTab(kind)), SIDE, side, sideShown, kind));
+    within("a tab beside the chat (Changes, Files), the pointer moved over the others at once: the longest wait", sided, POINT);
+    // The window in the background a while, then back, on every project's board or a task's page: the pointer over rows or tabs
+    // as it comes back. The checks' window is never shown, so its page is never really hidden: the page's told so (as the
+    // system tells it), and the main process hears the window's blur and focus.
+    const away = async () => {
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit("blur"));
+      await page.evaluate(() => {
+        for (const [key, value] of [["visibilityState", "hidden"], ["hidden", true]]) Object.defineProperty(document, key, { configurable: true, get: () => value });
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+        dispatchEvent(new FocusEvent("blur"));
+      });
+      await sleep(AWAY);
+      return () =>
+        Promise.all([
+          page.evaluate(() => {
+            delete document.visibilityState;
+            delete document.hidden;
+            document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+            dispatchEvent(new FocusEvent("focus"));
+          }),
+          app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].emit("focus")),
+        ]);
+    };
+    const returned = [];
+    for (let i = 0; i < 2; i++) {
+      await click(page.locator(".sidebar-head-label"));
+      await page.waitForFunction(kanbanShown, "All projects");
+      await idle();
+      returned.push(await pointing(away, ROWS, rows));
+      await show(heavyA);
+      returned.push(await pointing(away, TABS, tabs));
+    }
+    within("the window back from the background, the pointer moved at once: the longest wait", returned, POINT);
   }
 
   // ---- the Kanban box's worktree picker: a worktree picked, the Kanban stays, its box set to it

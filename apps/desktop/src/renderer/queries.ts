@@ -95,7 +95,12 @@ export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn
 export const linkedQuery = queryOptions({ queryKey: ["github-linked"], queryFn: () => api.gitHubLinked() });
 /** Who a chat made now is made by (main/origin.ts): read as the window opens, so a chat sent shows as it'll be saved. */
 export const chatOriginQuery = queryOptions({ queryKey: ["chat-origin"], queryFn: () => api.chatOrigin(), staleTime: 0 });
-export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId) });
+/**
+ * How often a project's git status is read again while it's shown (its board, a task's page), a git command or more for each
+ * of its worktrees. Read since, it's fresh: shown again meanwhile (another of a task's tabs, its board again), it isn't read again.
+ */
+export const STATUS_EVERY = 5000;
+export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId), staleTime: STATUS_EVERY });
 export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
   queryOptions({
     queryKey: ["agent-thread", thread.agent, thread.id],
@@ -104,7 +109,7 @@ export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
   });
 
 export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
-  return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, staleTime: 0, refetchInterval: 5000, refetchOnWindowFocus: true }).data;
+  return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;
 }
 
 export function useAppUpdate(): AppUpdate | null {

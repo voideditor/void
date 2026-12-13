@@ -1,8 +1,9 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
-import { useEffect, useInsertionEffect, useLayoutEffect, useReducer, useState } from "react";
+import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, on } from "./api";
+import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
 // Data only changes through the app's own calls, which update the cache; git status polls. Kept, not dropped once unseen
@@ -30,9 +31,12 @@ function useDrawnWithChanges(queryKey: QueryKey) {
 /** The team shown's chats alone (each's the team it was made in): every board, the sidebar and a task's page show those. */
 const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.threads.filter((t) => (t.teamId ?? null) === state.cloud.currentTeam) });
 
+/** The state, the chats being made in it as they'll be saved (making.ts). */
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
-  return useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam }).data;
+  const making = useMaking();
+  const state = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam }).data;
+  return useMemo(() => state && withMaking(state, making), [state, making]);
 }
 
 const isState = (data: unknown): data is AppState => typeof data === "object" && data !== null && "threads" in data;
@@ -87,6 +91,8 @@ export function openWhenRead(client: QueryClient, file: string, open: () => void
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
+/** Who a chat made now is made by (main/origin.ts): read as the window opens, so a chat sent shows as it'll be saved. */
+export const chatOriginQuery = queryOptions({ queryKey: ["chat-origin"], queryFn: () => api.chatOrigin(), staleTime: 0 });
 export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId) });
 export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
   queryOptions({

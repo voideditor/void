@@ -116,7 +116,6 @@ function Page(props: PageProps & ChatProps) {
       return board && box && <Kanban state={shell.state} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
-    case "starting":
     case "making-project":
       return <PendingPage view={view} {...props} />;
     case "thread":
@@ -187,21 +186,14 @@ function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
   );
 }
 
-function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: "starting" | "making-project" }> }) {
-  const tab = view.kind === "starting" && view.spec ? "spec" : "chat";
+/** A project being made: its page at once, its name over it, quiet until it's made. */
+function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: "making-project" }> }) {
   return (
     <div className="page-pending">
       <header className="bar page-title">
-        <Crumb shell={shell} />
-        <span className="bar-title">{view.kind === "starting" ? view.title : (shell.makingProjects.find((p) => p.key === view.key)?.name ?? "")}</span>
+        <span className="bar-title">{shell.makingProjects.find((p) => p.key === view.key)?.name ?? ""}</span>
       </header>
-      {view.kind === "starting" && (
-        <header className="bar main-header">
-          <Back shell={shell} />
-          <MainTabs manager mode={tab} view={tab} onChange={() => {}} />
-        </header>
-      )}
-      <div className="page-loading" role="status" aria-label={view.kind === "starting" ? "Starting it" : "Making it"}>
+      <div className="page-loading" role="status" aria-label="Making it">
         <LoaderCircle size={14} className="spin" />
       </div>
     </div>

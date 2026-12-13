@@ -1,15 +1,17 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import type { AgentThread, AppCommand, BrowserState, CreateThreadInput, NewProjectKind, Project, Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { NEW_TAB } from "./ChatTabs";
 import { closeFileTab } from "./fileDrafts";
-import { firstLine, type NewTask } from "./NewChat";
+import { startMaking, startReply, taskBeingMade } from "./making";
+import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
-import { addProject, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell, type View } from "./shell";
+import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell } from "./shell";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
@@ -37,35 +39,60 @@ function some<K extends string, V>(key: K, value: V | null | undefined): Partial
   return prop;
 }
 
-/** A chat started from a box: its page at once, quiet while its worktree and chat are made, the box emptied for the next. */
-function startChat(s: Shell, target: Target, input: CreateThreadInput, title: string) {
+/** A new task, as it'll be saved (making.ts), given an ID of its own: thrown for what it can't be, before anything's shown. */
+const newTask = (s: Shell, input: CreateThreadInput) => taskBeingMade(s.state, { ...input, id: crypto.randomUUID() }, queryClient.getQueryData(chatOriginQuery.queryKey));
+
+/**
+ * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
+ * made (its worktree's made meanwhile); the box emptied for the next. If it can't be made, back to the box, what was typed
+ * back in it.
+ */
+function startChat(s: Shell, target: Target, input: CreateThreadInput) {
   const from = s.view;
-  const spec = !!input.spec;
-  const starting: View = { kind: "starting", title, target, spec };
-  s.setView(starting);
-  void (async () => {
-    try {
-      // The chat's code too, so the chat shows with its first reply started, not a frame before.
-      const [{ state: next, threadId }, { chatFor }] = await Promise.all([api.createThread(input), import("./chat")]);
+  const chat = newTask(s, input);
+  const done = startMaking(chat);
+  // Its task keeps the column its board had (shown if it was), and the boards' is closed and empty again.
+  const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
+  s.setSides((all) => {
+    const boards = all[NEW_TAB] ?? closedSide;
+    return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
+  });
+  if (from.kind === "new") s.markBox(from.target, false);
+  s.openThread(chat.id);
+  // Asked to make it first, so its reply, asked for with its page, waits in the main process till it's saved.
+  const making = api.createThread({ ...input, id: chat.id });
+  startReply(chat);
+  making.then(
+    ({ state: next }) => {
       queryClient.setQueryData(stateKey, next);
-      void queryClient.invalidateQueries({ queryKey: ["status", target.projectId] });
-      const made = next.threads.find((t) => t.id === threadId);
-      // Its task keeps the column its board had (shown if it was), and the boards' is closed and empty again.
-      const owner = made ? taskRootOf(next, made).id : threadId;
-      s.setSides((all) => {
-        const boards = all[NEW_TAB] ?? closedSide;
-        return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
-      });
-      if (from.kind === "new") s.markBox(from.target, false);
-      if (s.viewNow.current === starting) s.openThread(threadId);
-      if (made && !spec) void chatFor(made).regenerate();
-    } catch (err) {
-      // Back where it was started, what was typed back in its box (unless something else has been typed there since).
+      done(true);
+      void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
+    },
+    (err: unknown) => {
+      // What was typed back in its box (unless something else has been typed there since), shown as the chat goes.
       if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
-      if (s.viewNow.current === starting) s.setView(from);
+      const shown = s.viewNow.current;
+      if (shown.kind === "thread" && shown.threadId === chat.id) flushSync(() => s.setView(from));
+      done(false);
       report(err);
-    }
-  })();
+    },
+  );
+}
+
+/** A backlog task: its row on the board at once, as it'll be saved, the box's files gone with what was typed (back if it fails). */
+async function addBacklog(s: Shell, box: Box, input: CreateThreadInput) {
+  const chat = newTask(s, input);
+  const done = startMaking(chat);
+  const files = (to: FileUIPart[]) => s.setView((current) => (current?.kind === "new" ? { ...current, files: to } : current));
+  if (box.files.length) files([]);
+  try {
+    queryClient.setQueryData(stateKey, (await api.createThread({ ...input, id: chat.id })).state);
+    done(true);
+  } catch (err) {
+    done(false);
+    if (box.files.length) files(box.files);
+    throw err;
+  }
 }
 
 /** What a box makes: on every project's board, in the project picked in it (or none). */
@@ -80,12 +107,9 @@ async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string
   };
   switch (task.kind) {
     case "run":
-      return startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, task.title || box.send?.worktreeName || firstLine(text));
-    case "backlog": {
-      queryClient.setQueryData(stateKey, (await api.createThread({ ...input, start: false })).state);
-      if (box.files.length) s.setView((current) => (current?.kind === "new" ? { ...current, files: [] } : current));
-      return;
-    }
+      return startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) });
+    case "backlog":
+      return addBacklog(s, box, { ...input, start: false });
     // A PR reviewer: made, and its project's settings, which list them, open.
     case "reviewer": {
       const projectId = inProject();
@@ -383,15 +407,6 @@ function typeIntoChat(event: KeyboardEvent) {
   if (box && !box.disabled) box.focus();
 }
 
-/** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
-async function replyAsSaved(threadId: string) {
-  const chat = await import("./chat");
-  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
-  for (let waited = 0; chat.replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
-  if (saved?.messages.at(-1)?.role === "user") chat.replyAsSaved(saved);
-}
-
 function listen<K extends keyof WindowEventMap>(type: K, handler: (event: WindowEventMap[K]) => void, capture = false) {
   window.addEventListener(type, handler, capture);
   return () => window.removeEventListener(type, handler, capture);
@@ -432,7 +447,7 @@ export function useShellActions(s: Shell) {
       on("browser:opened", (threadId, id) => actions.openBesideChat(threadId, (p) => openBrowser(p, id))),
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
-      on("chat:reply", (threadId) => void replyAsSaved(threadId).catch(report)),
+      on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),
@@ -450,6 +465,8 @@ export function useShellActions(s: Shell) {
       listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
     ];
     void queryClient.invalidateQueries({ queryKey: stateKey });
+    // Read as the window opens (again after signing in), for the chats it makes.
+    void queryClient.prefetchQuery(chatOriginQuery);
     return () => {
       for (const off of offs) off();
     };

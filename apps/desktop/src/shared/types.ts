@@ -333,6 +333,8 @@ export interface Thread {
   visibility?: Visibility;
   /** Who made it, as its Kanban row names them: their Void account, and the name shown for it. Never changes. */
   creator?: { id: string; name: string };
+  /** The window's own, shown while it's made (renderer/making.ts): never saved. */
+  making?: true;
   /** The computer it's on: the app's install id there (`devices.install_id`). */
   deviceId?: string;
   /** The team it was made in (an agent's, its task's): shown only while that team is, and shared with it (cloud.ts). */
@@ -524,6 +526,8 @@ export interface Suggestion {
 }
 
 export interface CreateThreadInput {
+  /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
+  id?: string;
   /** null: not in a project, and no folder. */
   projectId: string | null;
   /** In a project with a folder, `null` creates a new worktree for the thread; otherwise always `null`. */

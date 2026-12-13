@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -22,6 +22,8 @@ export interface Api {
   /** What deleting the worktree would delete, to ask about first. */
   worktreeDeletion: (projectId: string, worktreePath: string) => Promise<{ label: string; detail: string }>;
   createThread: (input: CreateThreadInput) => Promise<{ state: AppState; threadId: string }>;
+  /** Who a chat made now is made by, and on which computer (main/origin.ts): the page shows one being made as it'll be saved. */
+  chatOrigin: () => Promise<Pick<Thread, "creator" | "deviceId">>;
   /** Starts a backlog task as a task of its own: in a new worktree of its own (in a repository), its agent at work. */
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
@@ -31,8 +33,8 @@ export interface Api {
   /** Made now and again every hour, day or week: its task, made now, too. */
   addRecurring: (recurring: Omit<Recurring, "id" | "nextAt">) => Promise<{ state: AppState; threadId: string | null }>;
   deleteRecurring: (id: string) => Promise<AppState>;
-  /** A new agent for the task at `task` (its worktree): a plain chat there. */
-  createAgent: (task: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
+  createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   switchTeam: (teamId: string) => Promise<void>;
   /** Makes a team, its maker its owner, and shows it: its id. */
   createTeam: (name: string) => Promise<string>;

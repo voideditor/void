@@ -1,13 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
+import { flushSync } from "react-dom";
 import type { AgentThread, AppState, NewProjectKind, Project, Thread, Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useConfirm } from "./ConfirmDialog";
 import type { Scope } from "./Kanban";
+import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
-import { queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
+import { chatOriginQuery, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
 import { closeSide, isLoneNewTab, noPanes, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
@@ -20,13 +22,15 @@ export interface Box {
   files: FileUIPart[];
 }
 
-/** What the page shows. Being made (a chat, a project), a page shows at once, quiet until what's made takes its place. */
+/**
+ * What the page shows. A chat being made shows at once as it'll be (making.ts); a project being made, a page of its own at
+ * once, quiet until the project takes its place.
+ */
 export type View =
   | ({ kind: "new" } & Box)
   | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string }
-  | { kind: "starting"; title: string; target: Target; spec: boolean }
   | { kind: "making-project"; key: string }
   // `pick`, the project its box's picker has (or no project); till one's picked, the one last written to.
   | { kind: "all"; pick?: Target };
@@ -67,7 +71,6 @@ export function taskRootOf(state: AppState, chat: Thread): Thread {
 function placeOf(state: AppState, view: View): Target | null {
   switch (view.kind) {
     case "new":
-    case "starting":
       return view.target;
     case "thread": {
       const chat = state.threads.find((t) => t.id === view.threadId);
@@ -163,8 +166,9 @@ function locate(state: AppState, view: View) {
     thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
-    // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder.
-    cwd: at?.worktreePath ?? project?.path ?? null,
+    // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder, or while a
+    // chat's own worktree is being made.
+    cwd: at?.worktreePath ?? (thread?.making ? null : project?.path) ?? null,
   };
 }
 
@@ -327,14 +331,29 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
       if (tab?.chat) openThread(tab.chat.id);
       else if (next === NEW_TAB && s.view.kind !== "new") s.setView(boxAt(s.at));
     },
-    /** Any task's +: by its worktree; a task with none, by its own chat. */
+    /**
+     * Any task's +: by its worktree (a task with none, by its own chat), its tab and chat at once, as they'll be saved
+     * (making.ts). If it can't be made, its task's own chat again.
+     */
     addAgent: () => {
       const of = s.task?.worktreePath ?? s.taskRoot?.id;
-      if (!of) return;
-      void api.createAgent(of).then(({ state: next, threadId }) => {
-        queryClient.setQueryData(stateKey, next);
-        openThread(threadId);
-      }, report);
+      const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
+      if (!of || !manager) return;
+      const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), queryClient.getQueryData(chatOriginQuery.queryKey));
+      const done = startMaking(agent);
+      openThread(agent.id);
+      api.createAgent(of, agent.id).then(
+        ({ state: next }) => {
+          queryClient.setQueryData(stateKey, next);
+          done(true);
+        },
+        (err: unknown) => {
+          const shown = s.viewNow.current;
+          if (shown.kind === "thread" && shown.threadId === agent.id) flushSync(() => openThread(manager.id));
+          done(false);
+          report(err);
+        },
+      );
     },
   };
 }

@@ -223,13 +223,36 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
+  // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
+  const TIPS = { "Run mode": "Send now", Backlog: "Write now, but don’t start yet", "PR reviewer": "Starts an agent to review new pull requests", Recurring: "Creates a Chat that runs every interval" };
   const kinds = await (async () => {
     await page.locator('.kanban .pill[aria-label="Makes"]').click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
+    const tips = {};
+    for (const label of got) {
+      const item = page.locator(".select-menu .menu-item", { hasText: label });
+      await item.hover();
+      let seen = [];
+      await until(async () => {
+        seen = await page.locator(".tooltip").allInnerTexts();
+        return seen.length === 1 && seen[0] === TIPS[label];
+      }, 3000);
+      const [box, tip, list] = await Promise.all([item.boundingBox(), page.locator(".tooltip").first().boundingBox().catch(() => null), page.locator(".select-menu").boundingBox()]);
+      // Beside the menu (at its right where there's room, else its left), 6 from its edge; level with the item.
+      const gap = tip && list && (tip.x >= list.x + list.width ? tip.x - (list.x + list.width) : list.x - (tip.x + tip.width));
+      const off = tip && box && Math.abs(tip.y + tip.height / 2 - (box.y + box.height / 2));
+      tips[label] = { text: seen.join(" | "), gap: gap === null ? null : Math.round(gap), off: off === null ? null : Math.round(off), highlighted: await item.evaluate((el) => el.hasAttribute("data-highlighted")) };
+    }
     await page.keyboard.press("Escape");
-    return got;
+    const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
+    return { got, tips, shut: !!shut };
   })();
-  check(same(kinds, ["Run mode", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Run mode, Backlog, PR reviewer, Recurring", kinds);
+  check(same(kinds.got, ["Run mode", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Run mode, Backlog, PR reviewer, Recurring", kinds.got);
+  check(
+    Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
+    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Send now; Write now, but don’t start yet; Starts an agent to review new pull requests; Creates a Chat that runs every interval. Escape with one showing shuts the menu",
+    kinds,
+  );
   await pick("Makes", "Backlog");
   await page.press(box, "Enter");
   const added = await until(() => titled("Release notes"));

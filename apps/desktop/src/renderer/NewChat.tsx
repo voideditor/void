@@ -27,11 +27,12 @@ import { Segmented } from "./ui/Segmented";
 const NEW_WORKTREE = "__new_worktree__";
 
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
-const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
-  run: { label: "Run mode", icon: <Play size={14} /> },
-  backlog: { label: "Backlog", icon: <CircleDashed size={14} /> },
-  reviewer: { label: "PR reviewer", icon: <Search size={14} /> },
-  recurring: { label: "Recurring", icon: <Repeat size={14} /> },
+// Each its tooltip in Makes' menu: what it makes.
+const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
+  run: { label: "Run mode", icon: <Play size={14} />, tip: "Send now" },
+  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Write now, but don’t start yet" },
+  reviewer: { label: "PR reviewer", icon: <Search size={14} />, tip: "Starts an agent to review new pull requests" },
+  recurring: { label: "Recurring", icon: <Repeat size={14} />, tip: "Creates a Chat that runs every interval" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** Where a PR reviewer or a recurring task runs: on this computer, or in the cloud (off for now). */

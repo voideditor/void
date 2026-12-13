@@ -1175,6 +1175,12 @@
   border-radius: var(--radius-xs);
 }
 
+/* What an entry's tooltip is on (Picker's `tip`): all of it, over what's in it. */
+.menu-item-tip {
+  position: absolute;
+  inset: 0;
+}
+
 /* An entry that opens more beside it. */
 .menu-sub-chevron {
   margin-left: auto;

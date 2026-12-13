@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
-import { usePopupBounds } from "./popups";
+import { MENU_INSET, usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
 import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
@@ -26,9 +26,8 @@ const LISTED = 10;
 /** Effort's levels' menu, as wide as `.effort-menu` is: room for it is kept at the model menu's right. */
 const LEVELS_WIDTH = 112;
 
-/** Effort's levels' rows (`--control-sm`), and how far a menu's first row is from its edge (its padding and border). */
+/** Effort's levels' rows (`--control-sm`). */
 const LEVEL_ROW = 24;
-const MENU_INSET = 5;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 

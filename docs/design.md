@@ -436,7 +436,10 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (a section label: `--text-xs` in `--faint`, its weight the items'; a menu's
-`heading` entry), as the project picker's Suggested is. An item can lead to more in the menu's own place (its entries
+`heading` entry), as the project picker's Suggested is. An item whose name doesn't say what it does has a tooltip
+while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu-item-tip`), as Makes' do: beside the
+menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
+with one showing as without. An item can lead to more in the menu's own place (its entries
 change, it stays open), as Existing GitHub Repo does, or beside it (a submenu, a `ChevronRight` at its right), as New
 project does in a menu of other things. A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
@@ -471,8 +474,8 @@ unseen (a screen reader's, the page's text).
 ### Tooltip — `.tooltip`
 
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60% (Keys). Only
-where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
-no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
+where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain, as said
+aloud, no colons ("Expand ⇧↩", "Only you", "Filter by person", "Write now, but don’t start yet"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
@@ -656,7 +659,9 @@ last change, as it's left, and as it closes; no Save button.
   `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit in its tasks, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
-  again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog), and, a PR reviewer or a recurring
+  again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
+  makes in its tooltip (Menu): "Send now", "Write now, but don’t start yet", "Starts an agent to review new pull
+  requests", "Creates a Chat that runs every interval"), and, a PR reviewer or a recurring
   task picked, where it runs right after it (Segmented: Run locally, picked; Cloud, off for now: "Coming soon"). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with
   team"; an × that turns it off, no tooltip of its own), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys

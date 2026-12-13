@@ -57,14 +57,14 @@ new, and GitHub's for pull requests.
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. PR Reviewers (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
 `--bot-purple`, `--bot-pink`) have the color their makers pick, one bot to a color in a project: on their robot, their
-badges and the tag their comments start with. A board's statuses keep Linear's: `--in-progress` (yellow), `--in-review`
+badges and the tag their comments start with. A board's statuses keep Linear's colors: `--working` (yellow), `--ready`
 (green) and `--done` (indigo), the same light or dark.
 
 ### Type
 
 The system font, `--ui-font`; code in `--font-mono`. Seven sizes, each with its line for text that wraps. One line of text
 in a row is centered by the row on the page's 1.45, which, with words beside icons lifted 1px, puts its lowercase letters
-on the icons' middle; a board's group's heading (Needs You, In Review: capitals the eye goes by) isn't lifted, its
+on the icons' middle; a board's group's heading (Needs You, Working: capitals the eye goes by) isn't lifted, its
 capitals on its caret's and icon's middle, its count on its name's baseline.
 
 | Size | Px / line | For |
@@ -323,7 +323,7 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 ### Status icon — `StatusIcon`, `.status-icon`
 
 A board's status, as Linear draws it, 14 square: a ring 2 wide; Backlog's dashed (`--faint`); Needs You's empty, in `--busy` (orange, as all that waits on you is);
-In Progress's half filled (`--in-progress`) and In Review's three quarters (`--in-review`), the fill a disc in the ring
+Working's half filled (`--working`) and Ready's three quarters (`--ready`), the fill a disc in the ring
 with a gap around it; Done, a disc with a check cut out (`--done`). On a group's heading (and on a recurring task's row, the last task it made's).
 
 ### Facepile — `.facepile`
@@ -553,11 +553,10 @@ tall with its icon (14) and words in `--muted`.
   pointed at; 16 under the group before it, right on its rows), a button that folds or opens it, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its status's icon (14, its color; a
   row has none of its own, its priority's right under it), its name (500) and its count (`--faint`); its rows' titles start
-  where its name does. The groups are Linear's statuses, its
-  names and icons (`StatusIcon`: a ring, dashed for Backlog, filled a half or three quarters as it goes; Done a disc with a
-  check cut out) in its colors, in this order: In Progress, an agent's at work on it (half, `--in-progress`, yellow); Needs
-  You (Linear's Todo), it waits on you (a ring, `--busy`, orange); In Review, its agents are done, its pull request open or not (three quarters, `--in-review`,
-  green); Backlog, not started (dashed, `--faint`); Recurring, the recurring tasks, a section of their own (lucide's `Repeat`,
+  where its name does. The groups, in Linear's icons (`StatusIcon`: a ring, dashed for Backlog, filled a half or three
+  quarters as it goes; Done a disc with a check cut out) and colors, in this order: Working, an agent's at work on it (half,
+  `--working`, yellow); Needs You, it waits on you (a ring, `--busy`, orange); Ready, its agents are done, its pull request
+  open or not (three quarters, `--ready`, green); Backlog, not started (dashed, `--faint`); Recurring, the recurring tasks, a section of their own (lucide's `Repeat`,
   the task box's Recurring icon, `--muted`): each a task as any other (its row a task's: its priority, dragged into order,
   opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on
   it, and how often (a `.tag`: Every day); its menu also Stop repeating (as its × in the project's settings: a task as

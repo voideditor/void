@@ -24,14 +24,14 @@ import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
- * Linear's statuses, as the board shows a task's (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): In
- * Progress, an agent's at work on it; Needs You (Linear's Todo), it waits on you; In Review, its agents are done, its pull request open or not;
- * Backlog, not started; Done, merged. Its groups, in this order, with Recurring (the recurring tasks, a section of their
+ * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team), in Linear's
+ * icons: Working, an agent's at work on it; Needs You, it waits on you; Ready, its agents are done, its pull request open or
+ * not; Backlog, not started; Done, merged. Its groups, in this order, with Recurring (the recurring tasks, a section of their
  * own) before Done.
  */
-const GROUPS = [["in_progress", "In Progress"], ["needs_you", "Needs You"], ["in_review", "In Review"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
+const GROUPS = [["working", "Working"], ["needs_you", "Needs You"], ["ready", "Ready"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
 type Status = (typeof GROUPS)[number][0];
-const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "in_progress", ready: "in_review", in_pr: "in_review", unassigned: "backlog", done: "done" };
+const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "ready", unassigned: "backlog", done: "done" };
 
 /**
  * Each status's icon as Linear draws it, 14 square: a ring (dashed, Backlog's), half or three quarters filled as it goes; Done's,
@@ -40,8 +40,8 @@ const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "i
 const RING = <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="2" />;
 const DRAWN: Record<Status, ReactNode> = {
   needs_you: RING,
-  in_progress: <>{RING}<path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>,
-  in_review: <>{RING}<path d="M7 7V3.5a3.5 3.5 0 1 1-3.5 3.5z" fill="currentColor" /></>,
+  working: <>{RING}<path d="M7 3.5a3.5 3.5 0 0 1 0 7z" fill="currentColor" /></>,
+  ready: <>{RING}<path d="M7 7V3.5a3.5 3.5 0 1 1-3.5 3.5z" fill="currentColor" /></>,
   backlog: <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="1.571 1.571" strokeDashoffset="0.785" />,
   recurring: (
     <g transform="scale(0.5833)" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

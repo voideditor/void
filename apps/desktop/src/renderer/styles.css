@@ -328,7 +328,7 @@ svg {
  * letters' middle is a pixel under the icons'. Up a pixel, it's on it, and the icons stay in the
  * middle of the row's or item's background. A task's other words with it, on its title's baseline;
  * a dialog's title, on its close button's middle. Not a board's group's heading: its name's capitals
- * (Needs You, In Review) are what the eye centers its caret and icon on, as their line has them.
+ * (Needs You, Ready) are what the eye centers its caret and icon on, as their line has them.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title) > :is(.label, .list-detail),
@@ -723,7 +723,7 @@ svg {
   font-weight: normal;
 }
 
-/* A status's icon, a group's (and on a recurring task, the last task it made's), in Linear's colors: Backlog gray, In Progress yellow, In Review green, Done indigo; but Needs You in --busy, orange, as everything that waits on the user is. */
+/* A status's icon, a group's (and on a recurring task, the last task it made's), in Linear's colors: Backlog gray, Working yellow, Ready green, Done indigo; but Needs You in --busy, orange, as everything that waits on the user is. */
 .status-icon {
   color: var(--muted);
 }
@@ -736,12 +736,12 @@ svg {
   color: var(--faint);
 }
 
-.status-icon[data-status="in_progress"] {
-  color: var(--in-progress);
+.status-icon[data-status="working"] {
+  color: var(--working);
 }
 
-.status-icon[data-status="in_review"] {
-  color: var(--in-review);
+.status-icon[data-status="ready"] {
+  color: var(--ready);
 }
 
 .status-icon[data-status="done"] {

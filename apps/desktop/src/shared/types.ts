@@ -102,8 +102,8 @@ export interface PendingComment {
   body: string;
 }
 
-/** One of the app's skills: what it has an agent do for one of its buttons. */
-export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees";
+/** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
+export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
 
 /** A skill as the app uses it: as built in, or as the user changed it in Settings. */
 export interface Skill {

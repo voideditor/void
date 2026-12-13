@@ -57,9 +57,9 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
-// Anthropic's models as models.dev has them, so Opus has its fast mode in the model menu.
+// Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
 const MODELS = path.join(WORK, "models.json");
-const opus = { name: "Claude Opus 5.5", tool_call: true, experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
+const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
 fs.writeFileSync(MODELS, JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", env: ["ANTHROPIC_API_KEY"], npm: "@ai-sdk/anthropic", models: { "claude-opus-5-5": opus } } }));
 const at = Date.now() - 3600_000;
 const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>

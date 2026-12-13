@@ -2,7 +2,7 @@ import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, Shapes, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
-import { ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, X } from "lucide-react";
+import { ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Checkbox, Collapsible, RadioGroup } from "radix-ui";
 import { useState, type ReactElement, type ReactNode } from "react";
 import type { Question, RequestAnswer, UserRequest } from "../shared/types";
@@ -89,6 +89,11 @@ const questions: Describe = (i) => {
   const first = str(all.at(0)?.question) || "Asked you something";
   return named(MessageCircleQuestion, all.length > 1 ? `${first} (+${all.length - 1} more)` : first);
 };
+/** The team's tasks, or one teammate's, in a repository if it says one. */
+const teamTasks: Describe = (i) => {
+  const whose = `${str(i.teammate) ? `${str(i.teammate)}'s` : "the team's"} tasks${str(i.repo) && ` in ${str(i.repo)}`}`;
+  return step(Users, "List", clip(whose), whose);
+};
 const itemStatus: Describe = (i) => {
   const done = i.status === "done" || i.status === "irrelevant";
   return named(done ? CircleCheck : LoaderCircle, `Item ${typeof i.id === "number" ? i.id : str(i.id)} ${done ? "done" : "in progress"}`);
@@ -153,6 +158,9 @@ const TOOLS: [string, Describe][] = [
     return query ? step(MessagesSquare, "Look for", `chats about ${clip(query)}`, `chats about ${query}`) : step(MessagesSquare, "List", "chats");
   }],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
+  ["list_team_tasks", teamTasks],
+  ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
+  ["read_team_chat", () => step(Users, "Read", "a team chat")],
   ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
   ["list_branches", () => step(GitBranch, "Check", "on the branches")],
   ["wait_for_branches", () => step(Hourglass, "Wait for", "the branches")],

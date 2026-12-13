@@ -38,7 +38,11 @@ const DELTA = path.join(WORK, "demo-delta");
 // The spec's: a task of its own, its mode its own (an agent's, another chat in a task's worktree, is its task's).
 const SPECS = path.join(WORK, "demo-specs");
 const ADDED = path.join(WORK, "added");
+// A project whose folder goes before a task's sent in it: its task can't be made.
+const LOST = path.join(WORK, "lost");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The chats as saved. */
+const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 let failures = 0;
 function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1500)}`}`);
@@ -78,13 +82,15 @@ for (const tree of [ALPHA, GAMMA]) {
   );
   fs.writeFileSync(path.join(tree, ".void", "test-state.json"), JSON.stringify({ unit: { state: "passed" }, "e2e/sidebar": { state: "failed", message: "It broke." } }));
 }
-// A repository to add as a project, from its folder.
-fs.mkdirSync(ADDED);
-fs.writeFileSync(path.join(ADDED, "README.md"), "# Added\n");
-git(ADDED, "init", "-qb", "main");
-git(ADDED, "add", ".");
-git(ADDED, "commit", "-qm", "init");
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-notes", name: "notes" }]));
+// A repository to add as a project, from its folder; another, a project's, to lose.
+for (const [dir, name] of [[ADDED, "Added"], [LOST, "Lost"]]) {
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, "README.md"), `# ${name}\n`);
+  git(dir, "init", "-qb", "main");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "init");
+}
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-notes", name: "notes" }, { id: "p-lost", name: "lost", path: LOST }]));
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: ALPHA } }));
@@ -213,8 +219,16 @@ function installRecorder() {
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
       // The Kanban's box: where it goes, what's typed, the other agents' chats it suggests.
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
-      // What's being made's page, there at once, quiet until it's made: its title.
+      // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
+      // A page's bars: Back, the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
+      back: rect(document.querySelector(".bar-back")),
+      add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
+      toggle: rect(document.querySelector(".panel-toggles")),
+      facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
+      // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
+      buttons: [...(document.querySelector(".chat-place .composer, .kanban .new-chat .composer")?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).join(","),
+      placeholder: document.querySelector(".chat-place .composer textarea, .kanban .new-chat .composer textarea")?.placeholder ?? null,
     });
   };
   const probe = document.createElement("div");
@@ -349,7 +363,7 @@ function installRecorder() {
   const short = (frames) =>
     frames.map(
       (f) =>
-        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
+        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.back ? " back" : ""}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
     );
   const noBar = (bars) => bars.every((b) => !b);
 
@@ -419,20 +433,19 @@ function installRecorder() {
   /**
    * As `show`, for what goes on arriving once it's shown (a shell's first lines, a reply streaming
    * in): each frame is as before, or, from the first that isn't, as after but for `changing`; and
-   * a chat, from then on, at its bottom in every frame. What's being made (`pending`, its title) shows
-   * its page at once, quiet until it's made: frames of that page alone may come between.
+   * a chat, from then on, at its bottom in every frame. The frames from the first that changed.
    */
-  const arrive = async (what, act, isShown, changing, pending = null) => {
+  const arrive = async (what, act, isShown, changing) => {
     const { frames, bars } = await record(act, isShown);
     const strip = (f) => JSON.stringify({ ...f, ...Object.fromEntries(changing.map((k) => [k, null])) });
     const first = JSON.stringify(frames[0]);
-    let at = frames.findIndex((f) => JSON.stringify(f) !== first);
-    while (pending && at > 0 && at < frames.length - 1 && frames[at].pending === pending) at++;
+    const at = frames.findIndex((f) => JSON.stringify(f) !== first);
     const after = at > 0 ? frames.slice(at) : [];
     const odd = after.filter((f) => strip(f) !== strip(frames.at(-1)));
     check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1)));
     check(after.every((f) => f.gap === null || f.gap <= 1), `${what}: at its bottom in every frame`, short(after.filter((f) => f.gap > 1)));
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
+    return after;
   };
   /** A task's row on the Kanban shown, by its title (its first chat's): clicked, its page. */
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
@@ -731,13 +744,16 @@ function installRecorder() {
     (text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.replace(/^\[text \d+\] /, "") === text,
     text,
   ];
-  /** A spec shows, `text` its last item. */
-  const itemGoing = (text) => [(text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .spec-item .spec-text")].at(-1)?.textContent === text, text];
+  /** A spec shows, `text` its first item, its reply done. */
+  const specReplied = (text) => [
+    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
+    text,
+  ];
   // What changes as a reply streams in.
   const streaming = ["count", "content", "top", "gap", "open"];
 
-  // A new worktree's page, from its project's row, clicked (its Kanban); its chat, sent: its page at once, then the chat, a spec,
-  // its message the first item.
+  // A new worktree's page, from its project's row, clicked (its Kanban); its chat, sent: its page at once, whole, as it's made
+  // (its worktree's made meanwhile), a spec with the message its first item; then its reply.
   const project = projectRow("demo");
   /** The Kanban shows, its box's pickers settled: on `worktree`, if given; the Kanban of `project`, if given, whose row's there. */
   const newPage = (worktree, project) => [
@@ -752,14 +768,73 @@ function installRecorder() {
   await show("a project's row, clicked: its Kanban", await click(project), newPage("New worktree", null));
   await page.fill(".new-chat .composer textarea", "Make the first page");
   await sleep(300);
-  await arrive(
-    "a new worktree's chat, sent: its page at once, then made, a spec with the message its first item",
-    () => page.press(".new-chat .composer textarea", "Enter"),
-    itemGoing("Make the first page"),
-    streaming,
-    "Make the first page",
-  );
+  {
+    // From its first frame as it'll be once made, but for its reply (the input box's Stop, then its send button, among it).
+    const after = await arrive(
+      "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
+      () => page.press(".new-chat .composer textarea", "Enter"),
+      specReplied("Make the first page"),
+      [...streaming, "said", "buttons"],
+    );
+    const [first] = after;
+    check(
+      !!first && first.title === "Make the first page" && !!first.back && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
+      "a new worktree's chat, sent: its first frame has Back, its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
+      short(after.slice(0, 1)),
+    );
+    // Its reply, asked for with its page, waited for the chat to be saved: it replied, and no error showed.
+    const errors = await page.locator(".error-popup").allInnerTexts();
+    const replied = saved().find((t) => t.title === "Make the first page")?.messages.some((m) => m.role === "assistant");
+    check(!!replied && errors.length === 0, "a new worktree's chat, sent: its reply, asked for at once, given once it's saved, no error", { replied, errors });
+  }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
+
+  // A message sent in a chat as it's made (its worktree still being made): it waits, and goes in once the chat's saved, the
+  // spec's second item; no error.
+  await (await click(projectRow("demo")))();
+  await page.waitForFunction(...newPage("New worktree", null));
+  await page.fill(".new-chat .composer textarea", "Make the second page");
+  await page.press(".new-chat .composer textarea", "Enter");
+  await page.locator(".chat-place .thread-composer textarea").waitFor();
+  const early = !saved().some((t) => t.title === "Make the second page");
+  await page.fill(".chat-place .thread-composer textarea", "Add a footer");
+  await page.press(".chat-place .thread-composer textarea", "Enter");
+  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-item").length >= 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => !document.querySelector('.chat-place button[aria-label="Stop"]'), null, { timeout: 60000 });
+  {
+    const told = saved().find((t) => t.title === "Make the second page")?.messages.filter((m) => m.role === "user").map((m) => m.text);
+    const errors = await page.locator(".error-popup").allInnerTexts();
+    check(
+      early && told?.join(" | ") === "[text 1] Make the second page | [text 2] Add a footer" && errors.length === 0,
+      "a message sent in a chat as it's made: it waits, and goes in once the chat's saved (the spec's second item), no error",
+      { sentBeforeSaved: early, told, errors },
+    );
+  }
+
+  // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
+  const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
+  await sleep(300);
+  await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
+  await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
+
+  // A task added to the backlog (⌘Enter in the board's box): its row on the board in the frame the box empties, the board's
+  // other tasks staying as they are, it among them as it's saved.
+  await (await click(projectRow("demo")))();
+  await page.waitForFunction(...newPage("New worktree", null));
+  await page.fill(".new-chat .composer textarea", "Plan the launch");
+  await sleep(300);
+  {
+    const listed = () => !!document.querySelector('.kanban .task-row[data-title="Plan the launch"]') && document.querySelector(".new-chat .composer textarea")?.value === "";
+    const { frames } = await record(() => page.press(".new-chat .composer textarea", "Meta+Enter"), listed);
+    const has = (f) => (f.tasks ?? "").split("|").includes("Plan the launch");
+    const typed = (f) => (f.page ?? "").includes('"Plan the launch"');
+    const at = frames.findIndex(has);
+    check(
+      at > 0 && frames.every((f) => has(f) !== typed(f)) && frames.slice(at).every((f) => f.tasks === frames.at(-1).tasks),
+      "a task added to the backlog: its row on the board in the frame the box empties, and there as it's saved",
+      short(frames.filter((f, i) => has(f) === typed(f) || (i >= at && f.tasks !== frames.at(-1).tasks))),
+    );
+  }
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();
@@ -813,6 +888,30 @@ function installRecorder() {
   await menuItem("Delete").click();
   await page.locator('.alert button:has-text("Delete")').waitFor();
   await show("a task deleted, from its row's ⋯ on the Kanban: its row goes", await click(page.locator('.alert button:has-text("Delete")')), () => !!document.querySelector(".kanban .new-chat") && !document.querySelector('.kanban .task-row[data-title="Delta one"]'));
+
+  // A task sent in a project whose folder's gone: its page at once; then, as it can't be made, its board again as it was,
+  // what was typed back in its box; one error (why), and nothing left of it.
+  fs.rmSync(LOST, { recursive: true, force: true });
+  await (await click(projectRow("lost")))();
+  await page.waitForFunction(...kanban("lost"));
+  await page.fill(".new-chat .composer textarea", "Make it anyway");
+  await sleep(300);
+  {
+    const { frames } = await record(
+      () => page.press(".new-chat .composer textarea", "Enter"),
+      () => !!document.querySelector(".error-popup") && document.querySelector(".new-chat .composer textarea")?.value === "Make it anyway",
+    );
+    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page]);
+    const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
+    const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
+    check(
+      order.join(" ") === "board chat board",
+      "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box",
+      short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1])),
+    );
+    const errors = await page.locator(".error-popup").allInnerTexts();
+    check(errors.length === 1 && errors[0].includes("isn’t there any more") && !saved().some((t) => t.title === "Make it anyway"), "a task that can't be made: one error, saying why, and no chat left of it", { errors });
+  }
 
   closing = true;
   await app.close();

@@ -117,6 +117,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.locator(".new-chat textarea").fill("make a video");
   await page.locator(".new-chat textarea").press("Enter");
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
+  // Shown at once, as it's made; saved once its worktree's made.
+  await until(async () => chatMode() !== undefined, 20000);
   check(same(await header(), ["Swarm manager*"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, the default), what it was asked its first message, with Swarm manager (no Tests tab)", {
     header: await header(),
     chat: chatMode(),

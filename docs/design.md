@@ -204,9 +204,9 @@ in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the who
 
 ### Segmented — `Segmented`, `.segmented`
 
-One of a few, each an icon, picked where it is (where a PR reviewer or a recurring task runs: Run locally, `Laptop`;
-Run in cloud, `Cloud`): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
-one picked on `--selected`, in `--text`. One that can't be picked yet (Cloud, for now) is disabled (40%), its tooltip
+One of a few, each an icon, picked where it is (none uses it for now: it was where a PR reviewer or a recurring task runs,
+Run locally, `Laptop`, or in the cloud, `Cloud`, which is out of the app for now): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
+one picked on `--selected`, in `--text`. One that can't be picked yet is disabled (40%), its tooltip
 saying so ("Coming soon"); each one's tooltip is its name.
 
 ### Split button — `SplitButton`, `.split-button`
@@ -505,8 +505,7 @@ we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's
 for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's: "Your pull requests open
 as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work (primary: GitHub's page
 again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes and what asked goes on;
-Cancel or Escape, nothing does. A PR reviewer turned on for every pull request then asks "Give void-swarm access to
-acme/shop" (an alert, Later and Configure on GitHub, which opens void-swarm's page): the app can't see whether it has.
+Cancel or Escape, nothing does.
 
 ### Device code — `.device-code`
 
@@ -640,7 +639,7 @@ last change, as it's left, and as it closes; no Save button.
   then, among the others); deleted, it's gone, not made again. Then Bots, its project's PR reviewers (every
   project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`; one's made
   in the box, its Makes a PR reviewer); each bot a row as a task's is, its name where a title is, where it runs where a
-  task's priority is (`Laptop`, "Run locally"; `Cloud`, "Run in cloud"), then shared (every bot's the team's: `Users`,
+  task's priority is (`Laptop`, "Run locally"), then shared (every bot's the team's: `Users`,
   "Shared with team") and who made it (their Avatar), where a task's are; clicked, its page (A bot). No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
@@ -661,8 +660,8 @@ last change, as it's left, and as it closes; no Save button.
   `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
   again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
   makes in its tooltip (Menu): "Send now", "Write now, but don’t start yet", "Starts an agent to review new pull
-  requests", "Creates a Chat that runs every interval"), and, a PR reviewer or a recurring
-  task picked, where it runs right after it (Segmented: Run locally, picked; Cloud, off for now: "Coming soon"). Just me isn't a choice here: only while it's on (the board's ⋯
+  requests", "Creates a Chat that runs every interval"); a PR reviewer or a recurring task runs on this computer, nothing
+  to pick (the cloud's out of the app for now). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with
   team"; an × that turns it off, no tooltip of its own), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
@@ -676,8 +675,8 @@ last change, as it's left, and as it closes; no Save button.
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
-  Reviewers (its PR reviewers, and the team's from elsewhere: a magnifier, its name, where it runs, "on each commit in a
-  task" here or "on every pull request" in the cloud, ×), Recurring (each: its title, how often, ×), Memories and Skills
+  Reviewers (its PR reviewers: a magnifier, its name, "on each commit in a task", ×), Recurring (each: its title, how
+  often, ×), Memories and Skills
   ("Coming soon").
 - **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
   a name and what it checks, its instructions. Every new project starts with three, however it's made (new, an added
@@ -692,8 +691,8 @@ last change, as it's left, and as it closes; no Save button.
   reads the worktree (it can't write or run anything) and ends with finish_review; its verdict and feedback are a run of
   that reviewer on that task (Past Reviews; an agent's commit, its task's), and its worktree goes once it's done. They take
   turns, the app's in one queue: newest commits first (a chat with many old ones holds up no new one), two at once.
-  Reviewing in the cloud (on every pull request, the team's bot) is off for now: nothing makes or runs one, and those made
-  before are still listed.
+  Reviewing in the cloud (on every pull request, the team's bot) is out of the app for now: nothing makes, shows or runs
+  one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
   priority and who made it (Project › title). Under its input box, at its left, its mode, a pill (`ModePill`): Chat Mode
@@ -786,10 +785,9 @@ last change, as it's left, and as it closes; no Save button.
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
-  red: PR reviewers stop reviewing your pull requests; it unlinks the account, and signs out the GitHub CLI if Void
-  signed it in, never one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps); then
-  GitHub Access, "We use this to listen to PR changes. We recommend All repos." (cut short on a narrow page, said whole
-  on hover), with Configure, GitHub's page for the repositories it can review, in the browser. New projects has no
+  red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
+  signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
+  Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
   GitHub of its own.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one

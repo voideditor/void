@@ -224,7 +224,7 @@ const reviewers = () => {
   });
   check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.buttons === 0 && bots.last, "Bots: a robot's head and its count, no + (no Done here: last)", bots);
 
-  // ---- one made in the box, its Makes a PR reviewer: where it runs beside it (Run locally; Cloud off for now, Coming soon)
+  // ---- one made in the box, its Makes a PR reviewer: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
   await desc.click();
   await desc.press("Shift+Enter");
@@ -235,13 +235,13 @@ const reviewers = () => {
   await sleep(300);
   const opened = await page.evaluate(() => {
     const kanban = document.querySelector(".kanban");
-    const segments = [...kanban.querySelectorAll(".composer .segmented .segmented-item")];
     return {
       makes: kanban.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null,
-      segments: segments.map((s) => [s.getAttribute("aria-label"), s.dataset.state, s.disabled]),
+      where: kanban.querySelectorAll(".composer .segmented").length,
+      cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
     };
   });
-  check(opened.makes === "PR reviewer" && same(opened.segments, [["Run locally", "on", false], ["Coming soon", "off", true]]), "the box making a PR reviewer: Run locally picked, Cloud off for now (Coming soon)", opened);
+  check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");

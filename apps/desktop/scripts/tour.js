@@ -277,9 +277,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // A PR reviewer picked: where it runs beside it, Local (Cloud off for now); then Run mode again.
+    // A PR reviewer picked; then Run mode again.
     await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator(".kanban .composer .segmented").waitFor();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");

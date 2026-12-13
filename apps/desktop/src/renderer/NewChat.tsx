@@ -1,4 +1,4 @@
-import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
@@ -22,7 +22,6 @@ import type { Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 import { Keys } from "./ui/Keys";
-import { Segmented } from "./ui/Segmented";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -35,13 +34,6 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   recurring: { label: "Recurring", icon: <Repeat size={14} />, tip: "Creates a Chat that runs every interval" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
-/** Where a PR reviewer or a recurring task runs: on this computer, or in the cloud (off for now). */
-export type Where = "local" | "cloud";
-const WHERE = [
-  { value: "local", label: "Run locally", icon: <Laptop size={14} /> },
-  { value: "cloud", label: "Coming soon", icon: <Cloud size={14} />, disabled: true },
-] satisfies { value: Where; label: string; icon: ReactNode; disabled?: boolean }[];
-const runsSomewhere = (kind: Kind) => kind === "reviewer" || kind === "recurring";
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
 const isEvery = (value: string): value is Every => Object.hasOwn(EVERY, value);
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
@@ -51,10 +43,10 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" } | { kind: "reviewer"; where: Where } | { kind: "recurring"; every: Every; where: Where });
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; every: Every });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind; where: Where };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run", where: "local" };
+type Fields = { title: string; priority: Priority | undefined; kind: Kind };
+const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
@@ -167,14 +159,9 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     box.write("");
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const { where } = box.fields;
-    const made = (kind: Kind, t: typeof task): NewTask => {
-      if (kind === "recurring") return { ...t, kind, every, where };
-      return kind === "reviewer" ? { ...t, kind, where } : { ...t, kind };
-    };
+    const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, every } : { ...t, kind });
     try {
-      // GitHub not connected for a PR reviewer: nothing's made, and what was typed is back.
-      if (!(await actions.makeTask({ target, send, files }, target, typed, made(how, task)))) return box.write(typed);
+      await actions.makeTask({ target, send, files }, target, typed, made(how, task));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -280,7 +267,6 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
           options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}
           onChange={(value) => isKind(value) && onChange({ kind: value })}
         />
-        {runsSomewhere(fields.kind) && <Segmented label="Runs" value={fields.where} segments={WHERE} onChange={(where) => onChange({ where })} />}
       </span>
     </>
   );

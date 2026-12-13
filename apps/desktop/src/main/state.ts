@@ -115,7 +115,8 @@ export function loadState(): Promise<AppState> {
       cloud: cloudState(),
       remoteTasks: remoteTasks(),
       recurring: inShown(recurrings),
-      repoReviewers: inShown(reviewers),
+      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own.
+      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local")),
       reviewRuns: inShown(runs),
     });
   });

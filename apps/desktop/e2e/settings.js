@@ -219,12 +219,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
   check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }) && (await page.getByRole("alertdialog").count()) === 0, "Connect links it again: its login, with Disconnect", await gitHubShown());
-  const reposRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub Access")') });
-  check(
-    (await reposRow.locator(".setting-value").innerText()) === "We use this to listen to PR changes. We recommend All repos." && (await reposRow.getByRole("button", { name: "Configure" }).count()) === 1,
-    "then GitHub Access: why (PR changes) and what to pick (All repos), with Configure (GitHub's page for it)",
-    await reposRow.innerText(),
-  );
+  // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
+  const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-label').allInnerTexts();
+  check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
   await shot("providers");
 
   // ---- chosen in the sidebar: scrolled to its top, and chosen

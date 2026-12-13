@@ -109,7 +109,7 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
 
 /**
  * A PR reviewer (named by its first line, if it's not named), shown at once in its board's Bots. Local, it reviews every
- * commit on its project's pull requests on this computer. In the cloud (off for now), GitHub's connected first (reviewers
+ * commit in its project's tasks on this computer. In the cloud (off for now), GitHub's connected first (reviewers
  * find whose pull requests are whose by it), then void-swarm's access to the repository's asked for; not connected,
  * nothing's made: false.
  */

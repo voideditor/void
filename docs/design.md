@@ -604,7 +604,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the
   board shows each as one of these. No column names, no tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each pull request"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each commit"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
   and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
@@ -616,7 +616,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one typed is kept, as is one renamed since), the description a few lines at least, and along
   its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Run mode, `Play`, at first; Backlog,
-  `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit on its pull requests, the title
+  `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit in its tasks, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
   again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog), and, a PR reviewer or a recurring
@@ -634,19 +634,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
-  Reviewers (its PR reviewers, and the team's from elsewhere: a magnifier, its name, where it runs, "on each commit to a
-  PR" here or "on every pull request" in the cloud, ×), Recurring (each: its title, how often, ×), Memories and Skills
+  Reviewers (its PR reviewers, and the team's from elsewhere: a magnifier, its name, where it runs, "on each commit in a
+  task" here or "on every pull request" in the cloud, ×), Recurring (each: its title, how often, ×), Memories and Skills
   ("Coming soon").
 - **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
   a name and what it checks, its instructions. Every new project starts with three, however it's made (new, an added
   folder, No project): Code quality, UI quality and Flash, each's instructions "Ensure tests exist (and relevant ones were
-  run) to …". Each new commit on a task's branch whose pull request is open (its newest, on GitHub), made after the reviewer
-  was, is reviewed by each of them, once: in a worktree of its own off that commit (the copy-on-write tool's, in the app's
-  folder, never shown as one of the project's), a review chat there, its reviewer's instructions its system prompt and the
-  commit's diff its message, which reads the worktree (it can't write or run anything) and ends with finish_review; its
-  verdict and feedback are a run of that reviewer on that task (Past Reviews), and its worktree goes once it's done. At
-  most three review at once; nothing runs for a branch with no pull request open. Reviewing in the cloud (on every pull
-  request, the team's bot) is off for now: nothing makes or runs one, and those made before are still listed.
+  run) to …". Every commit in a task (not an archived one) is reviewed by each of them, once, a pull request or not: those
+  made before the reviewer was, and each one after. A task's commits are its chats' (a side chat's are its chat's: it works
+  in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
+  task's own, the default branch), nor the default branch here or on origin, merges aside. One reviewer never reviews a
+  commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
+  in a worktree of its own off that commit (the copy-on-write tool's, in the app's folder, never shown as one of the
+  project's), a review chat there, its reviewer's instructions its system prompt and the commit's diff its message, which
+  reads the worktree (it can't write or run anything) and ends with finish_review; its verdict and feedback are a run of
+  that reviewer on that task (Past Reviews; an agent's commit, its task's), and its worktree goes once it's done. They take
+  turns, the app's in one queue: newest commits first (a chat with many old ones holds up no new one), two at once.
+  Reviewing in the cloud (on every pull request, the team's bot) is off for now: nothing makes or runs one, and those made
+  before are still listed.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
   priority and who made it (Project › title).

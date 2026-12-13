@@ -1,9 +1,11 @@
 // PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): every new project starts with three (Code quality,
-// UI quality, Flash), however it's made. A commit on a task's branch with a pull request open gets one review per reviewer,
-// each in a worktree of its own off that commit, removed once it's done; none for a commit made before the reviewer was, and
-// none for a branch with no pull request. Each is a run on its task, listed in its Past Reviews tab with its verdict (the
-// mock fails a commit that says "do not ship"), and opens to what it found and its review chat. A fake gh says which pull
-// requests are open; nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
+// UI quality, Flash), however it's made. Every commit in a task gets one review per reviewer, a pull request or not, made
+// before the reviewer was or after: its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree
+// of its own off that commit, removed once it's done. They take turns in one queue, newest commits first, two at once. No
+// reviewer reviews a commit twice: not once it's merged into another branch, nor once its task's deleted. Each is a run on
+// its task, listed in its Past Reviews tab with its verdict (the mock fails a commit that says "do not ship"), and opens to
+// what it found and its review chat. A fake gh says feature's pull request is open (no other branch has one); nothing
+// reaches GitHub. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/pr-reviews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -21,10 +23,12 @@ const REPO = path.join(WORK, "demo");
 const SITE = path.join(WORK, "site");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
 const SOLO = path.join(HOME, ".void", "worktrees", "demo", "solo");
+const IDLE = path.join(HOME, ".void", "worktrees", "demo", "idle");
 const REVIEWS = path.join(DATA, "review-worktrees");
 const GH_LOG = path.join(WORK, "gh.log");
 const START = "Ensure tests exist (and relevant ones were run) to ";
 const DEFAULTS = ["Code quality", "UI quality", "Flash"];
+const ALL = [...DEFAULTS, "Docs"].sort();
 
 let failures = 0;
 function check(ok, what, got) {
@@ -44,10 +48,11 @@ for (const repo of [REPO, SITE]) {
   git(repo, "add", ".");
   git(repo, "commit", "-qm", "init");
 }
-// On GitHub (a remote that's never fetched: it only says where the repository is); its tasks' branches feature and solo.
+// On GitHub (a remote that's never fetched: it only says where the repository is); its tasks' branches feature, solo and idle.
 git(REPO, "remote", "add", "origin", "git@github.com:acme/demo.git");
 git(REPO, "worktree", "add", "-qb", "feature", TASK);
 git(REPO, "worktree", "add", "-qb", "solo", SOLO);
+git(REPO, "worktree", "add", "-qb", "idle", IDLE);
 /** A commit in `cwd` writing `text` to `file`: its sha. */
 const commit = (cwd, file, text, subject, extra = {}) => {
   fs.writeFileSync(path.join(cwd, file), text);
@@ -55,7 +60,7 @@ const commit = (cwd, file, text, subject, extra = {}) => {
   execFileSync("git", ["commit", "-qm", subject], { cwd, env: { ...env, ...extra } });
   return git(cwd, "rev-parse", "HEAD");
 };
-// Made an hour before any reviewer: never reviewed.
+// Made an hour before the project, or any reviewer of its, was.
 const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
 const before = commit(TASK, "notes.md", "Notes to come\n", "Start the notes", { GIT_AUTHOR_DATE: hourAgo, GIT_COMMITTER_DATE: hourAgo });
 // A fake gh: feature's pull request is open (in demo's repository); no other branch has one, and no other folder any.
@@ -84,6 +89,7 @@ const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
 const reviewers = () => readJson(path.join(DATA, "repo-reviewers.json"), []);
 const thread = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
 const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
+const short = (sha) => sha.slice(0, 7);
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -108,6 +114,20 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
   /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the defaults' do. */
   const reviewersOf = async (projectId) => (await state()).repoReviewers.filter((r) => r.projectId === projectId).map((r) => [r.name, r.runs.kind, r.instructions.startsWith(START)]);
   const defaults = DEFAULTS.map((name) => [name, "local", true]);
+  /** A commit's runs, once there are `count` and each is done. */
+  const reviewedAll = (sha, count) =>
+    until(() => {
+      const all = runs().filter((r) => r.commit.sha === sha);
+      return all.length === count && all.every((r) => r.review.state !== "running") && all;
+    }, 40000);
+  const names = (all) => (all || []).map((r) => r.reviewer).sort();
+  // How many review at once, at most, as the runs say: looked at throughout.
+  let most = 0;
+  const sampling = setInterval(() => {
+    try {
+      most = Math.max(most, runs().filter((r) => r.review.state === "running").length);
+    } catch {}
+  }, 20);
 
   // ---- every new project starts with three PR reviewers, however it's made: No project (made as the app first opens), a
   // folder added, a new one; one made elsewhere (site) has none
@@ -123,12 +143,27 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
     words,
   );
 
-  // ---- two tasks of demo's: feature, its pull request open; solo, none
-  await page.evaluate(({ projectId, TASK, SOLO }) => Promise.all([window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), window.api.createThread({ projectId, worktreePath: SOLO, text: "Tidy alone" })]), { projectId, TASK, SOLO });
-  await sleep(7000);
-  check(runs().length === 0, "the commit made before the reviewers were: not reviewed", runs());
+  // ---- three tasks of demo's: feature (its pull request open), solo and idle (none). Feature's commit, made an hour before
+  // the project and its reviewers were: reviewed by each once there's a chat on its branch
+  await page.evaluate(
+    ({ projectId, TASK, SOLO, IDLE }) =>
+      Promise.all([
+        window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }),
+        window.api.createThread({ projectId, worktreePath: SOLO, text: "Tidy alone" }),
+        window.api.createThread({ projectId, worktreePath: IDLE, text: "Plan quietly" }),
+      ]),
+    { projectId, TASK, SOLO, IDLE },
+  );
+  const beforeRuns = await reviewedAll(before, 3);
+  check(
+    !!beforeRuns && same(names(beforeRuns), [...DEFAULTS].sort()) && beforeRuns.every((r) => r.task === TASK && r.commit.subject === "Start the notes" && r.review.state === "passed"),
+    "a commit made before its reviewers were: reviewed by each of them, once they are (its run: reviewer, commit, verdict)",
+    beforeRuns,
+  );
 
   // ---- a commit on feature: one review per reviewer, each in a worktree of its own off the commit, gone once it's done
+  // (each commit a second after the one before: they're timed in seconds)
+  await sleep(1100);
   const first = commit(TASK, "notes.md", "Ready to read\n", "Add the notes");
   const seen = new Map();
   /** A review's worktree as it's seen while it's there (it goes as the review's done, maybe between two looks). */
@@ -147,10 +182,10 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
     }
     const all = runs().filter((r) => r.commit.sha === first);
     return all.length === 3 && all.every((r) => r.review.state !== "running") && all;
-  }, 30000);
+  }, 40000);
   check(
-    !!firstRuns && same(firstRuns.map((r) => r.reviewer).sort(), [...DEFAULTS].sort()) && firstRuns.every((r) => r.task === TASK && r.commit.subject === "Add the notes" && r.review.state === "passed"),
-    "a commit on a branch with its pull request open: one review per reviewer, each passing it (its run: reviewer, commit, verdict)",
+    !!firstRuns && same(names(firstRuns), [...DEFAULTS].sort()) && firstRuns.every((r) => r.task === TASK && r.commit.subject === "Add the notes" && r.review.state === "passed"),
+    "a later commit: one review per reviewer, each passing it",
     firstRuns,
   );
   const places = [...seen.values()];
@@ -168,33 +203,54 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
   const gone = await until(() => places.every((p) => !fs.existsSync(p.where)) && places.every((p) => !worktreeList().includes(p.where)) && git(REPO, "branch", "--list", "review-*") === "", 15000);
   check(!!gone, "done, each review's worktree is removed: its folder, git's record of it and its branch", { left: places.filter((p) => fs.existsSync(p.where)).map((p) => p.where), branches: git(REPO, "branch", "--list", "review-*") });
   const shownWorktrees = (await state()).projects.find((p) => p.id === projectId)?.worktrees.map((w) => w.path) ?? [];
-  check(same([...shownWorktrees].sort(), [SOLO, TASK].sort()), "the project's worktrees: its tasks' alone, none left of a review's", shownWorktrees);
+  check(same([...shownWorktrees].sort(), [IDLE, SOLO, TASK].sort()), "the project's worktrees: its tasks' alone, none left of a review's", shownWorktrees);
   check(!(await state()).threads.some((t) => t.reviewRun), "and no review chat among the app's chats (the state's threads)");
 
-  // ---- a commit on solo (no pull request): nothing reviews it
+  // ---- a commit on solo, which has no pull request: reviewed all the same
+  await sleep(1100);
   const lone = commit(SOLO, "tidy.md", "Tidied\n", "Tidy alone");
-  await sleep(7000);
-  check(!runs().some((r) => r.commit.sha === lone), "a commit on a branch with no pull request: no review", runs().filter((r) => r.commit.sha === lone));
+  const loneRuns = await reviewedAll(lone, 3);
+  check(!!loneRuns && same(names(loneRuns), [...DEFAULTS].sort()) && loneRuns.every((r) => r.task === SOLO && r.review.state === "passed"), "a commit on a branch with no pull request: reviewed by each all the same", loneRuns);
 
-  // ---- a reviewer added now (asked to run in the cloud, which is off: it runs here) never reviews the commit before it
+  // ---- a reviewer added now (asked to run in the cloud, which is off: it runs here) reviews every commit made before it
+  // was, newest first: solo's, then feature's two
   await page.evaluate((projectId) => window.api.addRepoReviewer({ projectId, name: "Docs", instructions: "Check the notes read well.", runs: "pr" }), projectId);
   const docs = reviewers().find((r) => r.name === "Docs");
   check(docs?.runs.kind === "local", "a reviewer added asking for the cloud: it runs here (the cloud's off)", docs);
-  await sleep(7000);
-  check(!runs().some((r) => r.reviewer === "Docs"), "nor reviews the commit made before it was", runs().filter((r) => r.reviewer === "Docs"));
-
-  // ---- the next commit, reviewed by all four; it says do not ship, so each fails it
-  const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
-  const heldRuns = await until(() => {
-    const all = runs().filter((r) => r.commit.sha === held);
-    return all.length === 4 && all.every((r) => r.review.state !== "running") && all;
+  const docsRuns = await until(() => {
+    const all = runs().filter((r) => r.reviewer === "Docs");
+    return all.length === 3 && all.every((r) => r.review.state !== "running") && all;
   }, 40000);
-  check(
-    !!heldRuns && same(heldRuns.map((r) => r.reviewer).sort(), [...DEFAULTS, "Docs"].sort()) && heldRuns.every((r) => r.review.state === "failed" && r.review.summary === "It says do not ship"),
-    "the next commit: reviewed by all four, each failing it (what it found kept)",
-    heldRuns,
-  );
-  check(runs().filter((r) => r.commit.sha === first).length === 3 && !runs().some((r) => r.commit.sha === before), "still one review per reviewer per commit, none of the one before them", runs().map((r) => [r.reviewer, r.commit.subject]));
+  check(!!docsRuns && same(docsRuns.map((r) => r.commit.sha), [lone, first, before]), "it reviews each commit made before it was, newest first (they take turns in one queue)", docsRuns && docsRuns.map((r) => r.commit.subject));
+
+  // ---- an agent of feature's (+), on a branch of its own: its commit is reviewed by all four, as a run on feature's task;
+  // merged into feature's branch, it's not reviewed again, nor is the merge
+  const { threadId: agentId } = await page.evaluate((task) => window.api.createAgent(task), TASK);
+  const AGENT = await until(() => thread(agentId)?.worktreePath, 15000);
+  check(!!AGENT && AGENT !== TASK && fs.existsSync(AGENT), "the agent works in a worktree of its own", AGENT);
+  await sleep(1100);
+  const side = commit(AGENT, "side.md", "From the side\n", "Add a side note");
+  const sideRuns = await reviewedAll(side, 4);
+  check(!!sideRuns && same(names(sideRuns), ALL) && sideRuns.every((r) => r.task === TASK && r.review.state === "passed"), "an agent's commit, on its own branch: reviewed by all four, each a run on its task", sideRuns);
+  git(TASK, "merge", "-q", "--no-ff", "-m", "Merge the side note", git(AGENT, "rev-parse", "--abbrev-ref", "HEAD"));
+  const merge = git(TASK, "rev-parse", "HEAD");
+  const counted = runs().length;
+  await sleep(7000);
+  check(runs().length === counted && !runs().some((r) => r.commit.sha === merge), "merged into its task's branch: not reviewed again, nor the merge", runs().slice(counted).map((r) => [r.reviewer, r.commit.subject]));
+
+  // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it
+  await sleep(1100);
+  const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
+  const heldRuns = await reviewedAll(held, 4);
+  check(!!heldRuns && same(names(heldRuns), ALL) && heldRuns.every((r) => r.review.state === "failed" && r.review.summary === "It says do not ship"), "the next commit: reviewed by all four, each failing it (what it found kept)", heldRuns);
+
+  // ---- every commit reviewed once by each reviewer, none twice (idle's task has none of its own); two at once, never more
+  await sleep(6000);
+  clearInterval(sampling);
+  const times = {};
+  for (const r of runs()) times[`${r.reviewer} · ${r.commit.subject}`] = (times[`${r.reviewer} · ${r.commit.subject}`] ?? 0) + 1;
+  check(runs().length === 20 && Object.keys(times).length === 20 && !runs().some((r) => r.task === IDLE), "each of the five commits reviewed once by each of the four reviewers: twenty runs, none twice; none of idle's task", times);
+  check(most === 2, "two review at once, never more", most);
 
   // ---- Past Reviews: on feature's task, after its tabs; newest first, each its verdict, reviewer, commit and when
   const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
@@ -202,29 +258,36 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
   };
+  const openTask = async (title) => {
+    await board();
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
+  };
+  const listedRuns = () =>
+    page.locator(".past-reviews .past-review").evaluateAll((all) =>
+      all.map((r) => ({ verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, name: r.querySelector(".label")?.textContent, commit: r.querySelector(".list-detail")?.textContent, when: r.querySelector(".list-time")?.textContent })),
+    );
   await board();
   const rows = await until(async () => {
     const titles = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
-    return titles.length === 2 && titles;
+    return titles.length === 3 && titles;
   }, 10000);
-  check(same([...(rows || [])].sort(), ["Tidy alone", "Write the notes"]), "the board: the two tasks, no review as a task of its own", rows);
-  await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
-  await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
+  check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
+  await openTask("Write the notes");
   await until(async () => (await tabs()).includes("Past Reviews"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Past Reviews"]), "its tab bar: Swarm manager, then Past Reviews", await tabs());
+  check(same(await tabs(), ["Swarm manager", "Agent 1", "Past Reviews"]), "its tab bar: Swarm manager, its agent, then Past Reviews", await tabs());
   await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
-  const listed = await page.locator(".past-reviews .past-review").evaluateAll((all) =>
-    all.map((r) => ({ verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, name: r.querySelector(".label")?.textContent, commit: r.querySelector(".list-detail")?.textContent, when: r.querySelector(".list-time")?.textContent })),
-  );
-  const short = (sha) => sha.slice(0, 7);
+  const listed = await listedRuns();
+  const commitOf = (sha, subject) => `${short(sha)} ${subject}`;
   check(
-    listed.length === 7 &&
-      listed.slice(0, 4).every((r) => r.verdict === "failed" && r.commit === `${short(held)} Hold the notes`) &&
-      listed.slice(4).every((r) => r.verdict === "passed" && r.commit === `${short(first)} Add the notes`) &&
-      same([...new Set(listed.map((r) => r.name))].sort(), [...DEFAULTS, "Docs"].sort()) &&
+    listed.length === 16 &&
+      listed.slice(0, 4).every((r) => r.verdict === "failed" && r.commit === commitOf(held, "Hold the notes")) &&
+      listed.slice(4, 8).every((r) => r.verdict === "passed" && r.commit === commitOf(side, "Add a side note")) &&
+      listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
+      same([...new Set(listed.map((r) => r.name))].sort(), ALL) &&
       listed.every((r) => /ago|just now/.test(r.when ?? "")),
-    "Past Reviews: its runs newest first, each its verdict (failed, passed), reviewer, commit and when",
+    "Past Reviews: its runs newest first (its agent's commit's too), each its verdict (failed, passed), reviewer, commit and when",
     listed,
   );
   const selected = await page.locator(".main-header .main-tab-item.selected .label").innerText();
@@ -253,17 +316,32 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
   await page.locator(".past-review-chat").waitFor({ timeout: 3000 });
   await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 3000 });
-  check(backed === 7 && (await page.locator(".past-review-chat").count()) === 0, "back, by its button or the tab clicked again: the list");
+  check(backed === 16 && (await page.locator(".past-review-chat").count()) === 0, "back, by its button or the tab clicked again: the list");
   await page.locator(".main-header .main-tab", { hasText: "Swarm manager" }).click();
   await page.locator(".thread-composer textarea").waitFor({ timeout: 3000 });
   check((await page.locator(".past-reviews").count()) === 0, "the Swarm manager's tab: its chat again");
 
-  // ---- solo's task: no reviews, no Past Reviews
-  await board();
-  await page.locator('.kanban .task-row[data-title="Tidy alone"]').click();
-  await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
+  // ---- solo's task, with no pull request: its Past Reviews, its commit's four. Idle's, with no commit: none, no tab
+  await openTask("Tidy alone");
+  await until(async () => (await tabs()).includes("Past Reviews"), 5000);
+  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
+  const solos = await listedRuns();
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Past Reviews, its commit reviewed by all four", solos);
+  await openTask("Plan quietly");
   await sleep(300);
-  check(same(await tabs(), ["Swarm manager"]), "a task with no reviews: no Past Reviews tab", await tabs());
+  check(same(await tabs(), ["Swarm manager"]), "a task with no commit of its own: no reviews, no Past Reviews tab", await tabs());
+
+  // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
+  git(IDLE, "merge", "-q", "--ff-only", "solo");
+  const deleted = await page.evaluate(({ projectId, SOLO }) => window.api.deleteWorktree(projectId, SOLO).then((r) => r.deleted), { projectId, SOLO });
+  await sleep(7000);
+  const remembered = readJson(path.join(DATA, "reviewed-commits.json"), []);
+  check(
+    deleted && !runs().some((r) => r.commit.sha === lone) && reviewers().filter((r) => r.projectId === projectId).every((r) => remembered.includes(`${r.id} ${lone}`)) && runs().length === 16,
+    "a reviewed commit taken into another task's branch, its own task deleted (its runs with it): not reviewed again",
+    { deleted, lone: runs().filter((r) => r.commit.sha === lone).map((r) => [r.reviewer, r.task]), remembered: remembered.length, runs: runs().length },
+  );
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

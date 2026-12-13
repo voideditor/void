@@ -8,12 +8,23 @@ import * as repoReviewers from "./repoReviewers";
 
 /**
  * The PR reviewers' reviews (review-runs.json; docs/design.md, PR reviewers), oldest first: each a reviewer's run of a commit
- * on a task's branch (prReviews.ts runs them), its verdict and feedback, and its review chat: a thread of its own, kept out
- * of the state's threads (Thread.reviewRun), in a worktree of its own off the commit (in the app's folder) till it's done.
+ * in a task, one of its chats' (prReviews.ts runs them), its verdict and feedback, and its review chat: a thread of its own,
+ * kept out of the state's threads (Thread.reviewRun), in a worktree of its own off the commit (in the app's folder) till it's
+ * done.
  */
 const file = dataFile<ReviewRun[]>("review-runs.json", () => []);
+/** The commits each reviewer reviewed in tasks deleted since (`keyOf` each), their runs gone with them. */
+const forgotten = dataFile<string[]>("reviewed-commits.json", () => []);
 
 export const list = (): Promise<ReviewRun[]> => file.read();
+
+/** What a reviewer reviews once: a commit (by its sha), whichever branches have it. */
+export const keyOf = (reviewerId: string, sha: string): string => `${reviewerId} ${sha}`;
+
+/** The commits each reviewer has reviewed or is reviewing (`keyOf` each): `runs`', and those in tasks deleted since. */
+export async function reviewed(runs: ReviewRun[]): Promise<Set<string>> {
+  return new Set([...(await forgotten.read()), ...runs.map((r) => keyOf(r.reviewerId, r.commit.sha))]);
+}
 
 export async function add(run: ReviewRun): Promise<void> {
   await file.change((all) => [...all, run]);
@@ -24,10 +35,11 @@ export async function judge(id: string, change: (was: Review) => Review): Promis
   await file.change((all) => all.map((r) => (r.id === id ? { ...r, review: change(r.review) } : r)));
 }
 
-/** A task's, gone with it (its worktree deleted): their chats too. */
+/** A task's, gone with it (its worktree deleted): their chats too. That they were is kept, so none's reviewed again (`reviewed`). */
 export async function forget(task: string): Promise<void> {
   const gone = (await list()).filter((r) => r.task === task);
   if (gone.length === 0) return;
+  await forgotten.change((keys) => [...new Set([...keys, ...gone.map((r) => keyOf(r.reviewerId, r.commit.sha))])]);
   await file.change((all) => all.filter((r) => r.task !== task));
   for (const run of gone) await store.deleteThread(run.chat);
 }

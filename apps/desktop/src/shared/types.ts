@@ -399,9 +399,9 @@ export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role ==
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
 
 /**
- * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each new commit on a task's branch with a pull request
- * open, here, in a worktree of its own (local); or on every pull request in the team's cloud (pr: its bot), which is off
- * for now (none's made, those made before are listed).
+ * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each commit in its project's tasks, a pull request or
+ * not, here, in a worktree of its own (local); or every pull request in the team's cloud (pr: its bot), which is off for now
+ * (none's made, those made before are listed).
  */
 export interface RepoReviewer {
   id: string;

@@ -226,8 +226,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".kanban .composer-more").click();
   await until(async () => (await props.count()) === 0, 3000);
 
-  // ---- Recurring: a task as any other (in Recurring on the board, after Backlog), made now and opened, as a run task is,
-  // then asked its words again every hour, day or week. Its row a task's (its priority, its status on it, dragged into
+  // ---- Recurring: a task as any other (In progress on the board, its row saying how often), made now and opened, as a run
+  // task is, then asked its words again every hour, day or week. Its row a task's (its priority, its status on it, dragged into
   // order, its menu, Stop repeating in it); the project's settings list it, their × stopping it too; deleted, it's gone.
   const recur = async (title, every) => {
     await page.locator(".kanban .composer-more").click();
@@ -250,26 +250,25 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
   );
   await recur("Check the logs", "Every day");
-  const sectionOf = () =>
+  // Recurring tasks are among the others In progress (no group of their own), each row saying how often.
+  const repeatingOf = () =>
     page.evaluate(() => {
-      const group = document.querySelector('.kanban-group[data-group="recurring"]');
-      const groups = [...document.querySelectorAll(".kanban-group")].map((g) => g.dataset.group);
+      const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => /^Every /.test(r.querySelector(".task-title > .tag")?.textContent ?? ""));
       return {
-        after: groups.indexOf("recurring") === groups.indexOf("backlog") + 1,
-        heading: group?.querySelector(".kanban-heading .label")?.textContent ?? null,
-        rows: [...(group?.querySelectorAll(".task-row") ?? [])].map((r) => `${r.dataset.title}${r.querySelector(".task-title > .tag") ? ` · ${r.querySelector(".task-title > .tag").textContent}` : ""}`),
-        status: group?.querySelectorAll(".task-row .task-title > .status-icon").length ?? 0,
-        priority: group?.querySelectorAll(".task-row .task-priority button").length ?? 0,
-        elsewhere: [...document.querySelectorAll('.kanban-group:not([data-group="recurring"]) .task-row')].map((r) => r.dataset.title),
+        groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
+        rows: rows.map((r) => `${r.dataset.title} · ${r.querySelector(".task-title > .tag").textContent}`),
+        status: rows.filter((r) => r.querySelector(".task-title > .status-icon")).length,
+        priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
+        recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
       };
     });
   const section = await until(async () => {
-    const got = await sectionOf();
+    const got = await repeatingOf();
     return got.rows.length === 2 && got;
   }, 5000);
   check(
-    !!section && section.after && section.heading === "Recurring" && same(section.rows, ["Check the logs · Every day", "Update dependencies · Every week"]) && section.status === 2 && section.priority === 0 && !section.elsewhere.some((t) => t === "Check the logs" || t === "Update dependencies"),
-    "on the board, Recurring after Backlog: each a task's row, as any (no priority set, so none shown; newest first), how often, its status on it; in no other group",
+    !!section && same(section.groups, ["in_progress"]) && same(section.rows, ["Check the logs · Every day", "Update dependencies · Every week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 0,
+    "on the board, In progress among the others (no Recurring group): each a task's row, as any (no priority set, so none shown; newest first), how often, its status before its title",
     section,
   );
   const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();
@@ -281,8 +280,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await sleep(150);
   await page.mouse.up();
   // In order at once; its place kept once it's saved.
-  const dragged = await until(async () => same(await inGroup("recurring"), ["Update dependencies", "Check the logs"]) && typeof titled("Update dependencies")?.rank === "string", 5000);
-  check(!!dragged, "dragged into order, as any task: first, its place kept", { order: await inGroup("recurring"), rank: titled("Update dependencies")?.rank });
+  const twoOf = async () => (await inGroup("in_progress")).filter((t) => t === "Update dependencies" || t === "Check the logs");
+  const dragged = await until(async () => same(await twoOf(), ["Update dependencies", "Check the logs"]) && typeof titled("Update dependencies")?.rank === "string", 5000);
+  check(!!dragged, "dragged into order, as any task: before the other, its place kept", { order: await twoOf(), rank: titled("Update dependencies")?.rank });
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
   await page.keyboard.press("Escape");
@@ -296,13 +296,13 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const stopped = await until(() => recurring().length === 1, 5000);
   await page.keyboard.press("Escape");
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
-  const kept = await until(async () => !(await inGroup("recurring")).includes("Update dependencies") && (await shown()).includes("Update dependencies"), 5000);
+  const kept = await until(async () => (await row("Update dependencies").locator(".task-title > .tag").count()) === 0 && (await shown()).includes("Update dependencies"), 5000);
   check(same(inSettings, ["Check the logs every day", "Update dependencies every week"]) && !!stopped && !!kept, "the project's settings list them; × stops one repeating: its task stays, among the others", { inSettings, left: recurring() });
   await row("Check the logs").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Stop repeating" }).click();
   const none = await until(() => recurring().length === 0, 5000);
-  const gone = await until(async () => (await page.locator('.kanban-group[data-group="recurring"]').count()) === 0 && (await shown()).includes("Check the logs"), 5000);
-  check(!!none && !!gone, "its menu's Stop repeating: no longer asked again; Recurring gone, the task among the others", recurring());
+  const gone = await until(async () => (await row("Check the logs").locator(".task-title > .tag").count()) === 0 && (await shown()).includes("Check the logs"), 5000);
+  check(!!none && !!gone, "its menu's Stop repeating: no longer asked again; its row says how often no more, the task among the others", recurring());
   await recur("Rotate the keys", "Every hour");
   await row("Rotate the keys").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Delete…" }).click();

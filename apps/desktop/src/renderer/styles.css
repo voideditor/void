@@ -779,9 +779,9 @@ svg {
   font-weight: normal;
 }
 
-/* A status's icon, a group's (and on a recurring task, the last task it made's), in its color: what needs you orange, what's
-   working gray and still (what's at work shows in its rows, not in a spinner), Ready green, In PR its pull request's open
-   green, Backlog faint, Recurring and Bots gray, Done its pull request's merged purple. */
+/* A status's icon, on a task's row (and a group's, on its heading), in its color: what needs you orange, what's working gray
+   and still (what's at work shows in its rows, not in a spinner), Ready green, In PR its pull request's open green, Backlog
+   faint, In progress and Bots gray, Done its pull request's merged purple. */
 .status-icon {
   flex: none;
   color: var(--muted);

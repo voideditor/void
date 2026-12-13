@@ -326,25 +326,24 @@ const savedThreads = () =>
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- the board's groups, where the app opens (the first project's): Done folded at first; each heading its caret, icon,
-  // name and count; the rows show no line counts or next steps of their own (a task's next step is the pill in it), nor do
-  // the sidebar's
+  // ---- the board's groups, where the app opens (the first project's): In progress, Backlog, Bots (no Done: a merged task
+  // stays In progress, its icon saying so); each heading its caret, icon, name and count; the sidebar's rows show no line
+  // counts or next steps
   await loginRow.waitFor({ timeout: 15000 });
-  await page.locator('.kanban .kanban-group[data-group="done"] > .kanban-heading[aria-expanded="false"]').click({ timeout: 15000 });
-  await doneOpened();
-  await longRow.waitFor();
-  check((await longRow.evaluate((el) => el.closest(".kanban-group").dataset.group)) === "done", "merged into main, the docs' task is under Done, folded at first");
+  await longRow.waitFor({ timeout: 15000 });
+  const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.querySelector(".task-title > .status-icon")?.dataset.status ?? null }));
+  check(same(docsTask, { group: "in_progress", status: "done" }), "merged into main, the docs' task stays In progress, its icon Done's (no group of its own)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
       count: h.querySelector(".kanban-count")?.textContent ?? null,
       caret: !!h.querySelector(":scope > .caret:first-child"),
       icon: !!h.querySelector(".status-icon"),
-      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row").length),
+      rows: String(h.closest(".kanban-group").querySelectorAll(".task-row, .bot-row").length),
     })),
   );
   check(
-    headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    headings.some((h) => h.name === "In progress") && !headings.some((h) => h.name === "Done") && headings.every((h) => h.caret && h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
     "the board's groups' headings: each its caret at its left, then its icon, name and count; no PR Reviewers",
     headings,
   );
@@ -439,16 +438,16 @@ const savedThreads = () =>
   const dots = () => page.evaluate(() => [...document.querySelectorAll(".tree .row")].map((r) => r.querySelectorAll(".row-main > :not(.mark, .label)").length));
   /** A task's state on the Kanban shown, by its name: its group, why it waits on you (if it does), and its row's first column. */
   const stateOf = (title) =>
-    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className }));
+    taskRow(title).evaluate((r) => ({ group: r.closest(".kanban-group")?.dataset.group, status: r.querySelector(".task-title > .status-icon")?.dataset.status ?? null, why: r.querySelector(".task-why")?.textContent ?? null, first: r.firstElementChild?.className }));
   check(same(await dots(), [0, 0, 0, 0]), "no project's row has a state dot: its place, before its name, stays empty (blog's chat waits on you)", await dots());
   await openKanban("blog");
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "ready", why: null, first: "task-step" };
+  const ready = { group: "in_progress", status: "ready", why: null, first: "task-step" };
   check(
-    same(blogState, { group: "needs_you", why: null, first: "task-step" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks' groups on their Kanbans have it: blog's chat waits on you, its task under Needs you (no words after its title: the group says it); notes' are Ready; no row has a mark at its left",
+    same(blogState, { group: "in_progress", status: "needs_you", why: null, first: "task-step" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the icon before their names, all In progress: blog's chat waits on you (Needs you's; no words after its title); notes' are Ready",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -457,18 +456,19 @@ const savedThreads = () =>
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   await openKanban("shop");
   /** The group a task's row is under on the Kanban shown, by its name. */
-  const groupOf = (title) => page.evaluate((t) => [...document.querySelectorAll(".kanban .task-row")].find((r) => r.dataset.title === t)?.closest(".kanban-group")?.dataset.group ?? null, title);
-  /** Waits up to `ms` for a task's row on the Kanban shown to be under `group`; then the group it's under. */
+  // A task's state on the Kanban shown: its row's icon, before its title.
+  const groupOf = (title) => page.evaluate((t) => [...document.querySelectorAll(".kanban .task-row")].find((r) => r.dataset.title === t)?.querySelector(".task-title > .status-icon")?.dataset.status ?? null, title);
+  /** Waits up to `ms` for a task's row on the Kanban shown to say `group` (its icon's); then what it says. */
   const groupSoon = async (title, group, ms) => {
     for (const end = Date.now() + ms; Date.now() < end && (await groupOf(title)) !== group; ) await page.waitForTimeout(100);
     return groupOf(title);
   };
   const busy = await groupSoon("Refactor the DB", "working", 5000);
-  check(busy === "working" && same(await dots(), [0, 0, 0, 0]), "a reply in progress: its task's under Working on the Kanban; its project's row, still nothing", { busy, dots: await dots() });
+  check(busy === "working" && same(await dots(), [0, 0, 0, 0]), "a reply in progress: its task's icon Working's on the Kanban; its project's row, still nothing", { busy, dots: await dots() });
   await away();
   await shot("in-progress.png", { x: 0, y: 0, width: 1200, height: 780 });
   const doneAway = await groupSoon("Refactor the DB", "ready", 20000);
-  check(doneAway === "ready", "done while it's not shown: out of Working, back under Ready", doneAway);
+  check(doneAway === "ready", "done while it's not shown: its icon Ready's again", doneAway);
 
   // ---- a project's row is the selected one while anything of it shows: its Kanban, its tasks' pages, whichever of their tabs
   await openKanban("shop");

@@ -1174,6 +1174,55 @@
   color: var(--muted);
 }
 
+/*
+ * A button with its choices beside it (SplitButton): one pill, as tall as a pill, its words then its arrow (`ChevronDown`, 12),
+ * a line between them; on --banner-create, its words --on-banner, as the suggestion over the input box is (a task's Create
+ * PR). Pointed at, or its menu open, each half a little lighter.
+ */
+.split-button {
+  display: inline-flex;
+  flex: none;
+  height: var(--control-md);
+  border-radius: var(--radius-full);
+  background: var(--banner-create);
+  color: var(--on-banner);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  -webkit-app-region: no-drag;
+}
+
+.split-button > button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+}
+
+.split-button-main {
+  padding: 0 10px 0 12px;
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+
+.split-button-more {
+  width: 24px;
+  border-left: 1px solid color-mix(in srgb, var(--on-banner) 30%, transparent);
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+
+.split-button > button:hover,
+.split-button > button[data-state="open"] {
+  background: color-mix(in srgb, var(--on-banner) 12%, transparent);
+}
+
+/* A task's header's Create PR, at its right, before its facts (its priority, its maker). */
+.page-title > .pr-button {
+  margin-left: auto;
+}
+
+.page-title > .pr-button + .task-facts {
+  margin-left: 8px;
+}
+
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
    data-disabled=""; cmdk marks every item, "true" or "false". */
 .menu-item:is([data-disabled=""], [data-disabled="true"]) {

@@ -113,8 +113,9 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // A task's state is its group's heading's: not on its row too.
-      onRows: document.querySelectorAll(".kanban .task-row .status-icon").length,
+      // A task's state is on its row, an icon before its title; its group's heading has its own.
+      onRows: document.querySelectorAll(".kanban .task-row .task-title > .status-icon").length,
+      rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".status-icon")),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
@@ -122,12 +123,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   check(
     looks.noPriority &&
-      looks.onRows === 0 &&
+      looks.rows > 0 && looks.onRows === looks.rows &&
       looks.onHeadings &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
+    "3. The board: a row's priority only once it has one (none, nothing there); its state an icon before its title, on every row; a heading pointed at on a background (--hover), as its rows are, the others on none",
     looks,
   );
   // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
@@ -137,24 +138,30 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
     }),
   );
-  const GROUPS = { Working: "working", "Needs you": "needs_you", Ready: "ready", "In PR": "in_pr", Backlog: "backlog", Recurring: "recurring", Bots: "bots", Done: "done" };
-  // Light or dark: Needs you's --busy (orange), Working's and Bots' --muted, Ready's --added and In PR's --pr-open (green),
-  // Done's --pr-merged (purple).
+  const GROUPS = { "In progress": "in_progress", Backlog: "backlog", Bots: "bots" };
+  // Light or dark: In progress's and Bots' --muted; a row's Needs you --busy (orange), Working --muted, Ready --added and In
+  // PR --pr-open (green), Done --pr-merged (purple).
   const COLOR = {
+    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     in_pr: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
-    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(130, 80, 223)", "rgb(163, 113, 247)"],
   };
   const names = Object.keys(GROUPS);
+  const rowIcons = await page.evaluate(() => [...document.querySelectorAll(".kanban .task-row")].map((r) => {
+    const icon = r.querySelector(".task-title")?.firstElementChild;
+    return icon?.matches(".status-icon") ? [icon.dataset.status, getComputedStyle(icon).color] : [null, null];
+  }));
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
-      statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)),
-    "45. The board's groups, each its icon in its color (Needs you's orange), in its order: Working, Needs you, Ready, In PR, Backlog, Recurring, Bots, Done",
-    statuses,
+      statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color))) &&
+      statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
+      rowIcons.length > 0 && rowIcons.every(([status, color]) => status !== null && (!COLOR[status] || COLOR[status].includes(color))),
+    "45. The board's two groups and Bots, each its icon in its color, in order: In progress, Backlog, Bots; every task's row its status's icon before its title, in its color (Needs you's orange)",
+    { statuses, rowIcons },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });

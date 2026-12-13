@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, GitMerge, GitPullRequest, Repeat, Timer, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, CircleDot, GitMerge, GitPullRequest, Timer, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus, type TaskStatus } from "../shared/kanban";
@@ -28,32 +28,36 @@ import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
- * A task's status as the board shows it (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): Working, an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, no pull
- * request yet; In PR, its pull request open; Backlog, not started; Done, merged. Its groups, in this order, with Recurring
- * (the recurring tasks, a section of their own) and then Bots (BoardBots: its PR reviewers) before Done.
+ * A task's status (its TaskStatus, shared/kanban.ts: worked out, and shared with the team), an icon at its row's left: Working,
+ * an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, no pull request yet; In PR, its pull
+ * request open; Backlog, not started; Done, merged.
  */
-const GROUPS = [["working", "Working"], ["needs_you", "Needs you"], ["ready", "Ready"], ["in_pr", "In PR"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["done", "Done"]] as const;
-type Status = (typeof GROUPS)[number][0];
+type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "done";
 const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
+
+/** The board's groups: two, so a task moves once, when it's started; then Bots (BoardBots: its PR reviewers). */
+const GROUPS = [["in_progress", "In progress"], ["backlog", "Backlog"]] as const;
+type GroupId = (typeof GROUPS)[number][0];
+const groupOf = (status: Status): GroupId => (status === "backlog" ? "backlog" : "in_progress");
 
 /**
  * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready a
- * check, In PR a pull request, Backlog a dashed ring, Recurring the task box's Repeat, Done a merge.
+ * check, In PR a pull request, Backlog a dashed ring, Done a merge; In progress's heading, a ring with a dot.
  */
-const ICON: Record<Status, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: GitPullRequest, backlog: CircleDashed, recurring: Repeat, done: GitMerge };
+const ICON: Record<Status | GroupId, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: GitPullRequest, backlog: CircleDashed, done: GitMerge, in_progress: CircleDot };
 
-/** A status's icon, in its color (styles.css). */
-function StatusIcon({ status }: { status: Status }) {
+/** A status's icon (or a group's), in its color (styles.css). */
+function StatusIcon({ status }: { status: Status | GroupId }) {
   const Icon = ICON[status];
   return <Icon size={14} className="status-icon" data-status={status} aria-hidden />;
 }
 
 /**
  * A task of this computer's (its swarm manager's chat, which it opens), or one shared with the team from elsewhere (only to
- * read). `status`, its own; `group`, where it shows: its status, or Recurring for one that repeats (`every`). `shared`
- * null: a task never shared.
+ * read). `status`, its own; `group`, where it shows: Backlog till it's started, then In progress. `shared` null: a task never
+ * shared.
  */
-type Row = { key: string; title: string; group: Status; status: Status; every: Every | null; at: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; pr: number | null; place: string | null } & (
+type Row = { key: string; title: string; group: GroupId; status: Status; every: Every | null; at: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; pr: number | null; place: string | null } & (
   | { kind: "local"; chat: Thread; worktreePath: string | null }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -95,7 +99,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
 function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
   const me = state.cloud.me?.name ?? null;
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // How often each recurring task's asked again: its task's in Recurring, as long as it repeats.
+  // How often each recurring task's asked again: its row says so, as long as it repeats.
   const repeats = new Map(state.recurring.map((r) => [r.id, r.every]));
   // A project's board, its tasks; every project's, all of them.
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
@@ -105,11 +109,11 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const pr = (worktreePath && statuses[worktreePath]?.pr?.number) || null;
-    return { kind: "local", chat, worktreePath, every, at, status, group: every ? "recurring" : status, key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
+    return { kind: "local", chat, worktreePath, every, at, status, group: groupOf(status), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: STATUS[task.status], status: STATUS[task.status], every: null, at: task.updatedAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, pr: task.prNumber, place: placeOf(task.projectId) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], every: null, at: task.updatedAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, pr: task.prNumber, place: placeOf(task.projectId) }));
   return [...local, ...remote].sort(byOrder);
 }
 
@@ -205,7 +209,7 @@ function workOf(row: Row, { projects, statuses, actions }: MenuContext): Work | 
   const project = projects.find((p) => p.id === row.chat.projectId);
   if (!project) return null;
   const unmerged = project.worktrees.filter((w) => w.task === task && statuses[w.path]?.merge === "unmerged").length;
-  return { counts: <LineCounts status={statuses[task]} />, pr: <RowPrStep status={statuses[task]} unmerged={unmerged} actions={prActionsOf(actions, project.id, task)} /> };
+  return { counts: <LineCounts status={statuses[task]} />, pr: <RowPrStep work={{ status: statuses[task], unmerged, done: row.status !== "working" }} actions={prActionsOf(actions, project.id, task)} /> };
 }
 
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
@@ -230,7 +234,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [folded, setFolded] = useState<ReadonlySet<Status | "bots">>(() => new Set(["done"]));
+  const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set());
   // Each board's filter: who made the tasks shown (none picked, everyone), kept as it's left.
   const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
   const scopeKey = project?.id ?? scope.kind;
@@ -244,9 +248,9 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const me = state.cloud.me?.name ?? null;
   const people = [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
-  const fold = (id: Status | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
+  const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' PR reviewers, between the task groups and Done (one's made in the box: its Makes, PR reviewer).
+  // Its projects' PR reviewers, after its tasks (one's made in the box: its Makes, PR reviewer).
   const bots = (
     <BoardBots
       key="bots"
@@ -264,8 +268,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
           {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
-          {groups.flatMap(({ id, label, rows: inGroup }) => [
-            ...(id === "done" ? [bots] : []),
+          {groups.map(({ id, label, rows: inGroup }) => (
             <Group
               key={id}
               id={id}
@@ -297,9 +300,9 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                 />
               )}
               onFold={fold(id)}
-            />,
-          ])}
-          {!groups.some((g) => g.id === "done") && bots}
+            />
+          ))}
+          {bots}
         </div>
       </div>
       {composer}
@@ -407,8 +410,8 @@ interface TaskRowProps {
 }
 
 /**
- * As Linear's. Its status is its group's heading's; where that's not its status (Recurring), its own's on it, and how often
- * it's asked again.
+ * As Linear's: its status an icon at its left, before its title (its group, In progress or Backlog, says only whether it's
+ * started), and how often it's asked again if it repeats.
  */
 function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step, work }: TaskRowProps) {
   const line = (
@@ -442,11 +445,11 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
-/** Its title: its status where that's not its group's, how often, its PR's number, its project's name; its uncommitted lines at its end. */
+/** Its title: its status before it, then how often, its PR's number, its project's name; its uncommitted lines at its end. */
 function RowTitle({ row, renaming, onRenamed, counts }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void; counts: ReactNode }) {
   return (
     <span className="task-title">
-      {row.group !== row.status && <StatusIcon status={row.status} />}
+      <StatusIcon status={row.status} />
       {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
       {row.every && <span className="tag">{EVERY[row.every]}</span>}
       {row.pr && <span className="tag">#{row.pr}</span>}

@@ -15,7 +15,7 @@ import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
-import { prActionsOf, PrSuggestion } from "./prAction";
+import { PrButton, prActionsOf, PrSuggestion, type PrPlace } from "./prAction";
 import { answer, editThread, renameProject, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
@@ -129,9 +129,17 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
-function suggestionOf({ atPlace, task }: ShellModel, actions: ShellActions) {
+/** The shown task, for its pull request's next step: its place, and whether its chats (its agents' too) are all done. */
+function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
   if (!atPlace || !task) return null;
-  return <PrSuggestion projectId={task.projectId} task={task.worktreePath} branches={task.branches} actions={prActionsOf(actions, task.projectId, task.worktreePath)} />;
+  const paths = [task.worktreePath, ...task.branches.map((b) => b.path)];
+  const done = !state.threads.some((t) => t.worktreePath !== null && paths.includes(t.worktreePath) && state.replying.includes(t.id));
+  return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done };
+}
+
+function suggestionOf(shell: ShellModel, actions: ShellActions) {
+  const place = prPlaceOf(shell);
+  return place && <PrSuggestion place={place} actions={prActionsOf(actions, place.projectId, place.task)} />;
 }
 
 /**
@@ -205,6 +213,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
   const { state, thread, agentThread, taskRoot, sideShown } = shell;
   const toggles = <Toggles shown={sideShown} onToggle={shell.toggleSide} />;
   const named = taskRoot ?? agentThread;
+  const prPlace = prPlaceOf(shell);
   // The column's width, its tab's own (docs/design.md, The side column).
   const split = useGroupRef();
   useSideWidth(split, shell);
@@ -213,6 +222,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
       <header className="bar page-title">
         <Crumb shell={shell} />
         <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New chat"} />
+        {prPlace && <PrButton place={prPlace} actions={prActionsOf(actions, prPlace.projectId, prPlace.task)} />}
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <Group orientation="horizontal" className="main-split" groupRef={split} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && layout.side !== undefined && shell.sizeSide(layout.side)}>

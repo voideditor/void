@@ -142,15 +142,16 @@ function projectActions(s: Shell) {
 export interface Ask {
   why: string;
   text: string;
-  skill: SkillId;
+  /** Each attached, as built in or as the user changed it. */
+  skills: SkillId[];
 }
 
-/** The task's agent asked to do `ask`, its skill attached: GitHub connected first, if it isn't. */
+/** The task's agent asked to do `ask`, its skills attached: GitHub connected first, if it isn't. */
 const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => void) => (projectId: string, worktreePath: string, ask: Ask) =>
   void s.connectGitHub(ask.why).then((connected) => {
     if (!connected) return;
-    const skill = s.skills?.find((k) => k.id === ask.skill);
-    instructIn(projectId, worktreePath, ask.text, skill ? [{ type: "file", mediaType: "text/markdown", filename: `${ask.skill}.md`, url: textDataUrl(skill.content, "text/markdown") }] : []);
+    const skills = (s.skills ?? []).filter((k) => ask.skills.includes(k.id));
+    instructIn(projectId, worktreePath, ask.text, skills.map((k) => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown") })));
   }, report);
 
 /**

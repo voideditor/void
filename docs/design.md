@@ -201,6 +201,14 @@ Run in cloud, `Cloud`): Radix's ToggleGroup, as tall as a pill, each 24 square, 
 one picked on `--selected`, in `--text`. One that can't be picked yet (Cloud, for now) is disabled (40%), its tooltip
 saying so ("Coming soon"); each one's tooltip is its name.
 
+### Split button — `SplitButton`, `.split-button`
+
+A button with its choices beside it, one pill as tall as a pill (`--control-md`, `--radius-full`, `--text-sm`, 500): its
+words, then its arrow (`ChevronDown`, 12) after a line, on `--banner-create` in `--on-banner` (a task's Create PR, as the
+suggestion over its input box is); each half a little lighter pointed at, or its menu open. Clicked, it does the one picked,
+saying so; its arrow opens a menu of them (the one picked by its background, as every menu's), and picking one changes
+what it does and says.
+
 ### Pill — `.pill`
 
 A picker's button where there's no room for a field (the model, the effort, a worktree): 28 tall, `--radius-sm`, its
@@ -230,7 +238,15 @@ place, the same size and color (as Linear has a project's name over an issue), a
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "Priority" alone, no icon: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Back (or ⌘W, or ⌘← with nothing in its box) goes back to the board
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Before them,
+while its next step's Create PR, a green Split button: Create PR, PR & Fix or PR & Merge, as picked from its arrow (Just PR;
+PR & Auto-fix results; PR, Auto-fix, Auto-merge; the one picked kept, this Mac's), which asks its agent to make its pull
+request that way (the Create PR skill attached; for PR & Merge, Merge PR's too): just made; made, then what its checks and
+reviews find fixed till they pass; or that, then merged. What it needs next floats over its input box (`.pr-suggestion`,
+on its kind's color), in chat mode and spec mode alike: Merge branches while its agents' branches have work it hasn't;
+then Create PR (in the words of the way picked) till it has a pull request, its lines not committed too once its agents are
+all done (the skill commits them); then Submit review while comments on it are pending; then Merge PR. A spec stopped with
+work left has Resume there instead. Back (or ⌘W, or ⌘← with nothing in its box) goes back to the board
 it was opened from: All projects if it was opened there, else its own; the project's name, or its row in the sidebar,
 goes to its own board. ⌘← with anything in the box is the box's (to the line's start). Back keeps the page it left: ⌘→
 in the board's box, with nothing in it, goes forward to it again, till another page or board is shown (as a browser's
@@ -296,8 +312,8 @@ what it's in, by its ID (models.dev's providers', the coding agents', Hermes's N
 
 A task on its project's board, as Linear has one: a row 36 tall at least (`--text-md`), as wide as its group's heading,
 its title in where that heading's name is, its ⋯ as far in from its end as from its background's top and bottom (Hover
-buttons), every row's columns the same, 10 apart: its title, cut short, then its pull request's number (`.tag`); no
-status of its own, nor why it waits on you (its group's heading says it, Needs you). Before its title, right under its
+buttons), every row's columns the same, 10 apart: its status's icon (Status icon), then its title, cut short, then its pull
+request's number (`.tag`); nothing says why it waits on you (its icon does: Needs you). Before them, right under its
 heading's status icon (8 before where the title starts, as that icon is before the heading's name), its next step: a
 backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"), a hover button, which starts it; a
 started one's what its pull request needs next, as the suggestion over its input box has it (Merge branches, `Merge`;
@@ -334,11 +350,11 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 
 ### Status icon — `StatusIcon`, `.status-icon`
 
-A board's status, lucide's icon for it at 14, in its color: Working's `Timer` (`--muted`, still: what's at work shows in its
-rows, not in a spinner); Needs you's `CircleAlert` (`--busy`, orange, as all that waits on you is); Ready's `CircleCheck`
-(`--added`); In PR's `GitPullRequest` (`--pr-open`); Backlog's `CircleDashed` (`--faint`); Recurring's `Repeat`, the task
-box's (`--muted`); Bots' `Bot` (`--muted`); Done's `GitMerge` (`--pr-merged`). On a group's heading (and on a recurring
-task's row, the last task it made's).
+A task's status, lucide's icon for it at 14, in its color, at its row's left, before its title: Working's `Timer`
+(`--muted`, still: what's at work shows in its rows, not in a spinner); Needs you's `CircleAlert` (`--busy`, orange, as all
+that waits on you is); Ready's `CircleCheck` (`--added`); In PR's `GitPullRequest` (`--pr-open`); Backlog's
+`CircleDashed` (`--faint`); Done's `GitMerge` (`--pr-merged`). A group's heading has its own: In progress's `CircleDot`
+(`--muted`), Backlog's, and Bots' `Bot` (`--muted`).
 
 ### Facepile — `.facepile`
 
@@ -587,22 +603,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   scrolled, a column at most 1100 wide in the middle (28 in at least), its tasks (Task row) from the top, in groups, each
   its heading over them, a row as they are (36 tall, as wide, its background 1 in from its top and bottom, `--hover`
   pointed at; 16 under the group before it, right on its rows), a button that folds or opens it, nothing of it out in the
-  column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its status's icon (14, its color; a
-  row has none of its own, its priority's right under it), its name (500) and its count (`--faint`); its rows' titles start
-  where its name does. The groups, each with its icon (`StatusIcon`), in this order: Working, an agent's at work on it;
-  Needs you, it waits on you; Ready, its agents are done, no pull request yet; In PR, its pull request open; Backlog, not
-  started; Recurring, the recurring tasks, a section of their own: each a task as any other (its row a task's: its priority, dragged into order,
-  opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on
-  it, and how often (a `.tag`: Every day); its menu also Stop repeating (as its × in the project's settings: a task as
-  any then, among the others); deleted, it's gone, not made again; then Bots, its project's PR reviewers (every
+  column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its icon (14, its color), its name
+  (500) and its count (`--faint`); its rows' titles start where its name does. Two groups, so a task moves once, when it's
+  started: In progress (`CircleDot`), every started task, then Backlog (`CircleDashed`), those not started yet; a task's
+  status, as it's worked out and shared with the team (`TaskStatus`: working, needs you, ready, in PR, backlog, done), is an
+  icon at its row's left (Status icon), not a group. A recurring task is a task as any other (its row a task's: its
+  priority, dragged into order, opened, its whole menu), asked its words again in its chat every hour, day or week, its row
+  saying how often (a `.tag`: Every day); its menu also Stop repeating (as its × in the project's settings: a task as any
+  then, among the others); deleted, it's gone, not made again. Then Bots, its project's PR reviewers (every
   project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`; one's made
   in the box, its Makes a PR reviewer); each bot a row as a task's is, its name where a title is, where it runs where a
   task's priority is (`Laptop`, "Run locally"; `Cloud`, "Run in cloud"), then shared (every bot's the team's: `Users`,
   "Shared with team") and who made it (their Avatar), where a task's are; clicked, its project's settings (where it's
-  changed or removed); Done, merged
-  (`--pr-merged`; folded at first). A task's state as it's
-  worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the
-  board shows each as one of these. No column names, no tabs; the column
+  changed or removed). No column names, no tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "Start a new Chat" (a PR reviewer's, "What it checks on each pull request"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds

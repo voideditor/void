@@ -589,30 +589,31 @@ async function replyFailed(page, words) {
   await send(page, "Status check ".repeat(40));
   await page.waitForSelector('button[aria-label="Stop"]');
   await projectRow.locator(".row-main").click();
-  const groupIs = (want, timeout) =>
+  // Its status, the icon before its name (its group's In progress, as it's started).
+  const statusIs = (want, timeout) =>
     page
-      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.closest(".kanban-group")?.dataset.group === want, want, { timeout, polling: 100 })
+      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"] .task-title > .status-icon')?.dataset.status === want, want, { timeout, polling: 100 })
       .then(() => true, () => false);
-  const working = await groupIs("working", 5000);
+  const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
   const marks = await taskRow.evaluate((row) => {
     const title = [...row.querySelector(".task-title").children];
     return {
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
-      // Before its name: only where it is (its place).
-      before: title.slice(0, title.findIndex((el) => el.matches(".label"))).map((el) => el.className),
+      // Before its name: only its status.
+      before: title.slice(0, title.findIndex((el) => el.matches(".label"))).map((el) => el.dataset.status ?? el.getAttribute("class")),
       spinners: row.querySelectorAll(".spin, .activity").length,
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "working", first: "task-step", before: [], spinners: 0 }),
-    `status: its task's under Working on the Kanban while the agent's reply streams, its row's first column its next step's, nothing turning, nothing before its name (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-step", before: ["working"], spinners: 0 }),
+    `status: its task's In progress on the Kanban while the agent's reply streams, Working's icon before its name, its row's first column its next step's, nothing turning (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
-  const finished = await groupIs("ready", 20000);
+  const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
-  check(finished && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's out of Working, Ready, the project's row still with nothing");
+  check(finished && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's icon Ready's (still In progress), the project's row still with nothing");
 
   await app.close();
 

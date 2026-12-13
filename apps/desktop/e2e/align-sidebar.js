@@ -4,7 +4,7 @@
 // project and Settings is on their ⋯' column, at their right, in a row's height. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
-// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their titles under its name and
+// edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their state's icons under its name and
 // their priorities under its icon.
 // The title bar, the header's buttons under it, menus, tooltips, the Kanban box's suggestions, dialogs and Settings sit on
 // whole pixels, their icons on their words' lowercase letters too; renaming in place keeps the name where it was.
@@ -315,6 +315,8 @@ function kanbanRows() {
       // Who sees it, between who made it and when: the team, or just them.
       ghost: box(row.querySelector(":scope > .task-share svg")),
       label: text(title?.querySelector(":scope > .label")),
+      // Its state's icon, before its title.
+      status: box(title?.querySelector(":scope > .status-icon")),
       number: text(title?.querySelector(":scope > .tag")),
       person: box(row.querySelector(":scope > .task-person .avatar")),
       personName: text(row.querySelector(":scope > .task-person .label")),
@@ -560,7 +562,7 @@ function checkSidebar(theme, { rows, head, heading, update }) {
  * middle, in their rows' middle; their smaller words (why it waits, the PR's number, when) and line counts' digits on their
  * names' baseline; all on whole pixels; a next step a button's size; names, places and every column each at one edge. Each
  * group's heading: its caret and icon on its name's lowercase letters' middle, in its background's middle; as tall and
- * wide as its rows; their titles under its name, right of its icon (their state is its).
+ * wide as its rows; their state's icons under its name (their titles after them), right of its icon.
  */
 function checkKanban(theme, { rows, headings }) {
   const at = (what) => `${theme}: ${what}`;
@@ -626,16 +628,16 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows in under its name: their titles start where its name does; its own icon (by its middle) left of them, in a
-      // column of its own, right over their priorities' icons (each in the middle of its 24).
-      ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s title`, h.label.left, r.label?.left ?? 0])),
+      // Its rows in under its name: their state's icons start where its name does, their titles after them; its own icon (by
+      // its middle) left of them, in a column of its own, right over their next steps' places (each in the middle of its 24).
+      ...offBy(under.map((r) => [`${h.group}'s name over ${named(r)}'s state`, h.label.left, r.status?.x ?? 0])),
       ...offBy(under.filter((r) => r.columns.length > 5).map((r) => [`${h.group}'s icon over ${named(r)}'s priority`, h.icon.cx, (r.columns[0] ?? 0) + 12])),
       ...(under.some((r) => h.icon.cx + 7 > (r.label?.left ?? 0)) ? [`${h.group}'s icon not left of its rows' titles`] : []),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 1 && heads.length === 0, at("each group's heading: its caret and icon on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; their titles under its name, right of its icon"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: its caret and icon on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; their titles under its name, right of its icon"), heads);
 }
 
 /**

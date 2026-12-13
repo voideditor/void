@@ -42,8 +42,10 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"]]) {
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// The one in a pull request has lines not committed yet: three, in a new file.
+// Lines not committed yet: three in a new file in the one in a pull request, one in the ready one's (its agent's done: its
+// Create PR's still there, the PR's skill committing them).
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
+fs.writeFileSync(path.join(READY, "todo.md"), "receipt totals\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
 const later = new Date(Date.now() + 1000_000).toISOString();
 fs.writeFileSync(
@@ -116,16 +118,14 @@ const reviewers = () => {
   const theme = await page.evaluate(async () => ({ saved: await window.api.getTheme(), dark: matchMedia("(prefers-color-scheme: dark)").matches }));
   check(theme.saved === "dark" && theme.dark, "no theme picked yet: the app's dark", theme);
 
-  // ---- the groups, in order: a task with its pull request open In PR, its own group again
+  // ---- the groups, in order: In progress (every started task, its status an icon before its title), Backlog, then Bots
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
-  await until(async () => (await headings()).includes("In PR"), 15000);
-  check(same(await headings(), ["Ready", "In PR", "Backlog", "Bots"]), "its groups in order: Ready, In PR (its pull request open), Backlog, then Bots", await headings());
-  const inPr = await page.evaluate(() => {
-    const group = document.querySelector('.kanban-group[data-group="in_pr"]');
-    return { icon: group?.querySelector(".kanban-heading svg.status-icon")?.getAttribute("class") ?? null, rows: [...(group?.querySelectorAll(".task-row") ?? [])].map((r) => r.dataset.title) };
-  });
-  check(/lucide-git-pull-request/.test(inPr.icon ?? "") && same(inPr.rows, ["Fix the totals"]), "In PR: a pull request's icon, its task in it", inPr);
+  const statusOf = (title) => row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, status: r.querySelector(".task-title > .status-icon")?.dataset.status ?? null, icon: r.querySelector(".task-title > .status-icon")?.getAttribute("class") ?? null }));
+  await until(async () => (await statusOf("Fix the totals")).status === "in_pr", 15000);
+  check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups in order: In progress, Backlog, then Bots", await headings());
+  const inPr = await statusOf("Fix the totals");
+  check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-git-pull-request/.test(inPr.icon ?? ""), "its pull request open: In progress, a pull request's icon before its title", inPr);
 
   // ---- a task's next step, before its title, under its group's heading's icon: Send (a backlog one's), on hover; Create
   // PR (a ready one's, its branch's work in no pull request), always, green; its priority's column after its title
@@ -159,6 +159,37 @@ const reviewers = () => {
   check(inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.steps === 0, "a task with lines not committed: +3 −0 at its title's end, no next step till they are", inPrWork);
   check((await row("Fix the totals").locator('button[aria-label="Create PR"]').count()) === 0, "none on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
+
+  // ---- a ready task's header: a green Create PR, its arrow the ways to make one (Just PR; PR & Auto-fix results; PR,
+  // Auto-fix, Auto-merge); one picked, it says so (PR & Fix), over the input box too, and it's kept; clicked, its agent's
+  // asked that way, GitHub connected first
+  await row("Add the receipt").click();
+  const prButton = page.locator(".page-title .pr-button");
+  await prButton.waitFor({ timeout: 5000 });
+  const look = await prButton.evaluate((b) => {
+    const probe = document.createElement("span");
+    probe.style.background = "var(--banner-create)";
+    document.body.append(probe);
+    const green = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { words: b.querySelector(".split-button-main")?.textContent ?? null, green: getComputedStyle(b).backgroundColor === green, facts: b.nextElementSibling?.matches(".task-facts") ?? false };
+  });
+  await prButton.locator(".split-button-more").click();
+  const ways = await page.locator(".menu .menu-item .label").allInnerTexts();
+  await page.locator(".menu .menu-item", { hasText: "PR & Auto-fix results" }).click();
+  await until(async () => (await prButton.locator(".split-button-main").textContent()) === "PR & Fix", 3000);
+  const picked = { button: await prButton.locator(".split-button-main").textContent(), over: await page.locator(".pr-suggestion .label").textContent({ timeout: 3000 }).catch(() => null), kept: await page.evaluate(() => localStorage.getItem("void.pr-mode")) };
+  check(look.words === "Create PR" && look.green && look.facts && same(ways, ["Just PR", "PR & Auto-fix results", "PR, Auto-fix, Auto-merge"]), "a ready task's header: Create PR, green, before its facts; its arrow: Just PR, PR & Auto-fix results, PR, Auto-fix, Auto-merge", { look, ways });
+  check(same(picked, { button: "PR & Fix", over: "PR & Fix", kept: "fix" }), "PR & Auto-fix results picked: the button says PR & Fix, as the suggestion over the input box does; kept", picked);
+  await prButton.locator(".split-button-main").click();
+  const said = await until(() => {
+    const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TASKS[0].id}.json`), "utf8"));
+    return t.messages.find((m) => m.role === "user" && m.text.includes("Create a PR, then watch its checks and reviews"));
+  }, 10000);
+  const skills = (said?.parts ?? []).filter((part) => part.type === "file").map((part) => part.filename);
+  check(!!said && same(skills, ["create-pr.md"]), "clicked: its agent's asked to make it that way, the Create PR skill attached", { text: said?.text, skills });
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- Bots: its heading a group's (Bot), nothing else on it; none yet
   await page.mouse.move(0, 0);

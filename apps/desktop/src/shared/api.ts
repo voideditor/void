@@ -35,6 +35,8 @@ export interface Api {
   deleteRecurring: (id: string) => Promise<AppState>;
   /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
   createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
+  /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */
+  createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   switchTeam: (teamId: string) => Promise<void>;
   /** Makes a team, its maker its owner, and shows it: its id. */
   createTeam: (name: string) => Promise<string>;

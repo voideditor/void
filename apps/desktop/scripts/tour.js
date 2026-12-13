@@ -328,6 +328,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("side-pr");
   await open("CI");
   await shot("side-ci");
+  // A side chat, in the column: asked something, its reply in it.
+  if (!ONLY.length || ONLY.includes("side-chat")) {
+    await open("New side chat");
+    const side = await page.evaluate(() => document.querySelector('[data-pane="side"] .thread')?.dataset.chat);
+    await page.fill('[data-pane="side"] .thread-composer textarea', "What does checkout() return for an empty cart?");
+    await page.press('[data-pane="side"] .thread-composer textarea', "Enter");
+    await until(() => replying(side), 4000);
+    await until(async () => !(await replying(side)), 30000);
+    await sleep(400);
+    await shot("side-chat");
+  }
   await page.click('.panel-toggles button[aria-label="Side panel"]');
 
   await openTask("Fix totals");

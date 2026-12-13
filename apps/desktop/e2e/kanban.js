@@ -3,8 +3,8 @@
 // opens it; ⌘Enter adds it to the board (its Backlog), whose rows have Start on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Swarm manager, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
-// asking). The sidebar has New task at its top, Projects (with + for a new one) a row each, Settings at
-// its bottom.
+// asking), each tab with a column beside it of its own. The sidebar has New task at its top, Projects (with + for a new one) a
+// row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -442,12 +442,24 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-tab", { hasText: "Swarm manager" }).click();
   await until(async () => (await shownTab()) === "Swarm manager");
   check((await shownTab()) === "Swarm manager", "Swarm manager shows the task's chat again");
-  // Opened over the Swarm manager, the column's open over the task's agents too: it's the task's.
+  // Opened over the Swarm manager, the column's the Swarm manager's own: the agent's is its own, hidden, and the Swarm
+  // manager's is open again as it was left (docs/design.md, The side column).
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
-  check((await side()).shown, "opened over the Swarm manager, the column stays open over the task's agent", await side());
+  await page.waitForTimeout(200);
+  const agentColumn = await side();
+  await page.locator(".main-tab", { hasText: "Swarm manager" }).click();
+  await until(async () => (await shownTab()) === "Swarm manager" && (await side()).shown);
+  const managerColumn = await side();
+  check(
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }),
+    "opened over the Swarm manager, the column's its own: the agent's is its own, hidden; the Swarm manager's open again as it was left",
+    { agentColumn, managerColumn },
+  );
+  await page.locator(".main-tab", { hasText: "Agent 1" }).click();
+  await until(async () => (await shownTab()) === "Agent 1");
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
   await page.locator(".alert").waitFor();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();

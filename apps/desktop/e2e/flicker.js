@@ -8,13 +8,14 @@
 // content and where it's scrolled, and the column beside it, as they were before or as they are
 // after. So do a chat's Chat and Tests tabs (another agent's too, and Refresh, which goes to the
 // spec with its item in it), Legacy and Spec, deleting the chat shown (an agent's tab's ×), each kind of tab
-// beside the chat chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
+// beside the chat (a side chat too) chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
 // messages, and what's made: a new worktree's page, its chat sent and the worktree made, a worktree picked in
 // the Kanban's box, a project, one from its
 // folder; and archiving or deleting a task from its row's ⋯ on the Kanban. What the user opens opens where it is: the
 // chat doesn't move for it. A chat keeping to its bottom does so in every frame, without macOS's
 // scrollbar showing, as it does for a script's scroll. In light and dark, at a few widths, with the
-// column beside the chat open and closed (each task's own, and each chat's outside one: opened in each).
+// column beside the chat open and closed (each tab's own, and each chat's outside one: opened in each task's own chat's and
+// one agent's, the other agents' kept closed, so tabs shown one after another have theirs open and closed).
 // Usage: node e2e/flicker.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -516,8 +517,9 @@ function installRecorder() {
   const testsShown = (count) => [(n) => document.querySelectorAll(".tests-view .test-suite").length === n && !!document.querySelector(".tests-view .tests-refresh"), count];
 
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
-  const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"]];
-  const VIEWS = { changes: ".review .review-lines > *", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, > .empty-state" };
+  // A side chat (New side chat) last: its chat and its input box there from its first frame, as it's made.
+  const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "New side chat"]];
+  const VIEWS = { changes: ".review .review-lines > *", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, > .empty-state", chat: ".thread .thread-composer textarea" };
   const front = (kind) => [
     ([kind, view]) =>
       document.querySelector(".side-tab.selected")?.dataset.sideTab === kind &&
@@ -670,9 +672,12 @@ function installRecorder() {
     if ((await page.locator(".side").count()) > 0) await sideTabs(label, n === 1);
   };
 
-  /** Each task's column, and each chat's outside one, starts closed: opened (on a new tab), or closed again, in each the passes show. */
+  /**
+   * Each tab's column, and each chat's outside one, starts closed: opened (on a new tab), or closed again, in each task's own
+   * chat the passes show, and in Alpha two (the other agents' stay closed: theirs are their own).
+   */
   const columns = async (opened) => {
-    for (const title of ["Alpha one", "Beta chat", "Spec chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
+    for (const title of ["Alpha one", "Alpha two", "Beta chat", "Spec chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
       if ((await page.locator(".side").count()) > 0 !== opened) await page.click('.panel-toggles button[aria-label="Side panel"]');
       await page.waitForFunction((opened) => !!document.querySelector(".side .side-tab") === opened, opened);

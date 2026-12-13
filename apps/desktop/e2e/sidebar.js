@@ -703,8 +703,8 @@ const savedThreads = () =>
   await shortcut("Tab", "control");
   check(await shows("Plan the shop", chatOrder[0]), "and ⌃Tab goes from it to the worktree's first chat");
 
-  // ---- each task has its own column beside its chats, closed with no tabs to start: its chats share it; another task's is its
-  // own; a Kanban has none
+  // ---- each tab has its own column beside its chat, closed with no tabs to start: a task's agent's is its own, as another
+  // task's is (docs/design.md, The side column); a Kanban has none
   // The terminal, and the kinds of tab open beside the chat.
   const openPanes = () =>
     page.evaluate(() =>
@@ -720,19 +720,19 @@ const savedThreads = () =>
   const withTerminal = await openPanes();
   check(
     JSON.stringify(atStart) === '{"panes":[],"pressed":"false"}' && JSON.stringify(withTerminal) === '["terminal"]',
-    "a task's column starts closed, with no tabs; ⌘J opens it with just the terminal's",
+    "a tab's column starts closed, with no tabs; ⌘J opens it with just the terminal's",
     { atStart, withTerminal },
   );
-  // Its agent's chat (Pick a theme), on its tab.
+  // Its agent's chat (Pick a theme), on its tab: its own column, hidden; opened there, CI in its new tab.
   await showTab("Plan the shop", "Agent 1");
   await page.waitForTimeout(200);
-  const otherChat = await openPanes();
-  await page.click('.side-tabs button[aria-label="New tab"]');
+  const otherChat = await sideOf();
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.click('.side-new-option:has-text("CI")');
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
   await showTab("Plan the shop");
   await page.waitForTimeout(200);
-  const backToFirst = await openPanes();
+  const backToFirst = await sideOf();
   await showTab("Refactor the DB");
   await page.waitForTimeout(200);
   const otherTask = await sideOf();
@@ -740,8 +740,8 @@ const savedThreads = () =>
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
   const backToSecond = await sideOf();
   check(
-    JSON.stringify(otherChat) === '["terminal"]' && JSON.stringify(backToFirst) === '["ci","terminal"]' && JSON.stringify(backToSecond) === '{"panes":["ci","terminal"],"pressed":"true"}',
-    "the task's chats share it: switching between them shows its tabs, as they were left in any of them",
+    JSON.stringify(otherChat) === '{"panes":[],"pressed":"false"}' && JSON.stringify(backToFirst) === '{"panes":["terminal"],"pressed":"true"}' && JSON.stringify(backToSecond) === '{"panes":["ci"],"pressed":"true"}',
+    "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Swarm manager's is open; switching between them shows each one's as it was left there",
     { otherChat, backToFirst, backToSecond },
   );
   check(JSON.stringify(otherTask) === '{"panes":[],"pressed":"false"}', "another task's column is its own: closed, with no tabs, though this one's is open", otherTask);
@@ -762,11 +762,11 @@ const savedThreads = () =>
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 }).catch(() => {});
   check(
     JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await openPanes()) === '["terminal"]',
-    "a chat's agent opening the terminal opens its tab beside that chat (in its task's column), not the one shown",
+    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column), not the one shown",
     { whileElsewhere, then: await openPanes() },
   );
   // Closed again, for what follows: the columns opened here (⌥⌘B).
-  for (const [task, label] of [["Add login", "Agent 1"], ["Plan the shop"]]) {
+  for (const [task, label] of [["Add login", "Agent 1"], ["Plan the shop", "Agent 1"], ["Plan the shop"]]) {
     await showTab(task, label);
     if ((await page.locator("[data-pane]").count()) > 0) await shortcut("B", "meta", "alt");
     await page.waitForFunction(() => document.querySelectorAll("[data-pane]").length === 0, null, { timeout: 5000 });
@@ -992,10 +992,9 @@ const savedThreads = () =>
   await page.getByRole("menuitem", { name: "Delete…" }).click();
   await alert.getByRole("button", { name: "Delete" }).click();
   await dbRow.waitFor({ state: "detached", timeout: 15000 });
-  // Its row's gone at once; its folder, branch and chat as they're deleted.
-  for (let end = Date.now() + 15000; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
-    if (!fs.existsSync(db) && git(shop, "branch", "--list", "db-refactor") === "" && !fs.existsSync(threadFile("Refactor the DB"))) break;
-  }
+  // Its row's gone at once; its folder, its branch and its chat as they're deleted.
+  const deleted = () => !fs.existsSync(db) && git(shop, "branch", "--list", "db-refactor") === "" && !worktreeBranches(shop).includes("db-refactor") && !fs.existsSync(threadFile("Refactor the DB"));
+  for (let waited = 0; waited < 10000 && !deleted(); waited += 100) await page.waitForTimeout(100);
   check(!fs.existsSync(db), "Delete removes its folder");
   check(git(shop, "branch", "--list", "db-refactor") === "" && !worktreeBranches(shop).includes("db-refactor"), "and its branch");
   check(!fs.existsSync(threadFile("Refactor the DB")), "and its chat");

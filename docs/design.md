@@ -19,9 +19,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled); what's
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
   `scroll-padding-block`), never under it. Checks measure it.
-- **Nothing waits to show.** What's made (a chat, a task, an agent, a project) shows at once, as it will be: its row, its
-  tab, its page. A chat (a task sent, an agent added, a task put in the backlog) is whole from its first frame, as it'll
-  be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
+- **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
+  its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
+  its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. Never a spinner in the sidebar, a busy input box, or a screen that waits.
@@ -105,7 +105,8 @@ menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
 ### Space
 
 Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) in from its edge, so a list's words line
-up with a bar's title. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
+up with a bar's title. A chat's messages and input box are 32 in from its pane's sides; a side chat's, in the column beside
+it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 
 ### Elevation
 
@@ -671,8 +672,30 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Closed chats. In Chat mode, the chat works from a spec file (`specs/<chat>/spec.md` in the app's folder): its first
   message starts it, what's typed later is added under Follow-ups, and each save tells the agent the lines that changed.
   Atop the chat, the only thing there (the system prompt and instruction files aren't shown in chats, specs or tests: the
-  app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. The column beside it as a chat's, but the task's own, its agents' tabs sharing it.
-- **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in pairs 12 apart.
+  app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. Each of its tabs (Swarm
+  manager, each agent, each reviewer) has its own column beside it, its folder that tab's worktree (The side column); a
+  side chat in one is no tab of the task's (A side chat).
+- **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (Changes, Files,
+  Terminal, Browser, PR, CI, side chats, a new tab), + for a new tab, and at its right the button that shows or hides it
+  (⌥⌘B). Every tab of a task's (Swarm manager, each agent, each reviewer) has its own, as every chat outside a task does
+  (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
+  terminal and browser tabs; its width (dragged, kept for that tab; at first 45%); and its folder, that tab's worktree (an
+  agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
+  Another tab shown shows its column as it was left there, in the frame it's clicked, never another's; a tab made (+)
+  starts with its own, hidden, with no tabs. What a chat's agent opens beside it (a terminal, a page) opens in its own
+  tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
+  Closed chats, they're back in it.
+- **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New side chat
+  (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
+  and CI (without a folder, Browser and PR alone).
+- **A side chat** (New side chat; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
+  tab in the New tab's place, named Chat 1, Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
+  before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:
+  saved, its messages, its input box (its model, at first its tab's chat's; permissions), replying in its tab's chat's
+  worktree, inset as a pane's content is. Not an agent: no tab in the task's bar, no row or status on the board, no count
+  in "N subagents running", nothing the Swarm manager's tools list. Its × (⌘W, the column's tab in front) closes it, as a
+  chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
+  goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
   field, then its parts, each its name in a divider: Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,

@@ -3,10 +3,10 @@ import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shar
 import { NO_PROJECT, type AppState, type CreateThreadInput, type Thread } from "../shared/types";
 
 /**
- * The chats being made (a task sent, its worktree being made; an agent added): each shown at once, whole, as it'll be saved
- * (shared/newChat.ts), until the state has it. What's asked of one (its reply too) waits in the main process till it's
- * saved (Store's `makes`). And the worktrees being deleted (a task, its branches; an agent's branch): gone at once, their
- * chats too, while their folders are deleted.
+ * The chats being made (a task sent, its worktree being made; an agent or a side chat added): each shown at once, whole, as
+ * it'll be saved (shared/newChat.ts), until the state has it. What's asked of one (its reply too) waits in the main process
+ * till it's saved (Store's `makes`). And the worktrees being deleted (a task, its branches; an agent's branch): gone at once,
+ * their chats too, while their folders are deleted.
  */
 export interface InFlight {
   making: readonly Thread[];
@@ -128,6 +128,34 @@ export function agentBeingMade(state: AppState, manager: Thread, id: string, ori
     ...(model !== undefined && { model }),
     mode: "legacy",
     role: "agent",
+    ...origin,
+    ...(teamId && { teamId }),
+    messages: [],
+    making: true,
+  };
+}
+
+/**
+ * A side chat (docs/design.md, A side chat), as the main process will save it (main/threads.ts saveSideChat): a plain chat in
+ * the column beside `chat`, in its worktree, with its model, Chat N among its side chats.
+ */
+export function sideChatBeingMade(state: AppState, chat: Thread, id: string, origin: Origin | undefined): Thread {
+  const { projectId, worktreePath, worktreeLabel, model } = chat;
+  const others = state.threads.filter((t) => t.sideOf === chat.id && !t.archivedAt);
+  const teamId = chat.teamId ?? state.cloud.currentTeam;
+  const now = Date.now();
+  return {
+    id,
+    projectId,
+    worktreePath,
+    worktreeLabel,
+    title: `Chat ${others.length + 1}`,
+    createdAt: now,
+    updatedAt: now,
+    ...(model !== undefined && { model }),
+    mode: "legacy",
+    role: "side",
+    sideOf: chat.id,
     ...origin,
     ...(teamId && { teamId }),
     messages: [],

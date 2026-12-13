@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import type { AgentThread, AppCommand, BrowserState, NewProjectKind, Project, SkillId, Thread } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type NewProjectKind, type Project, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { textDataUrl } from "./attachments";
@@ -11,7 +11,8 @@ import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
 import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { boxAt, closedSide, showing, taskRootOf, type Box, type Shell } from "./shell";
+import { boxAt, closedSide, showing, type Box, type Shell } from "./shell";
+import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
@@ -157,7 +158,7 @@ const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: st
  * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
  */
 const instructing = (s: Shell) => (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
-  const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt;
+  const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt && !isSideChat(t);
   const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
   const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
   if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
@@ -284,11 +285,8 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       );
     },
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
-    /** What a chat's agent opens beside it, in its task's column, wherever the user is when it does. */
-    openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => {
-      const chat = s.state.threads.find((t) => t.id === threadId);
-      s.openBeside(change, chat ? taskRootOf(s.state, chat).id : threadId);
-    },
+    /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
+    openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
     continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, null, [file]),
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
@@ -363,14 +361,19 @@ export function useShellActions(s: Shell) {
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
   const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id) });
   const sideActions = useStableCallbacks({
-    show: (key: string) => s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key })),
+    /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
+    show: (key: string) => {
+      s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key }));
+      if (s.panes.side.some((t) => t.key === key && t.kind === "chat")) focusSideChat();
+    },
     update: (change: (panes: Panes) => Panes) => s.updatePanes(change),
     close: s.closeSideTab,
-    /** The new tab `key` a browser tab, its page made first, for the task shown now, wherever the user is by then. */
+    /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
     openBrowser: (key: string) => {
       const owner = s.sideKey;
       void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
     },
+    newChat: (key: string) => newSideChat(s, key),
   });
   useEffect(() => {
     const offs = [

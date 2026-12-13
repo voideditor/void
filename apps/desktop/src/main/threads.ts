@@ -15,7 +15,7 @@ import { noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./reviewers";
-import { appendSpec, ensureSpec, readSpec } from "./specFiles";
+import { appendSpec, ensureSpec } from "./specFiles";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
 import { isThreadId, type StoredProject } from "./store";
 
@@ -93,7 +93,6 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
   const { thread, worktree, given, text, files, fresh, backlog } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
   if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
-  if (fresh && worktree) await repoReviewers.forNewSwarm(thread);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
@@ -173,10 +172,9 @@ export const threadHandlers = {
     if (!thread.unassigned) return loadState();
     const project = await liveProject(thread.projectId);
     const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
-    const started = await store.update(threadId, (t) => {
+    await store.update(threadId, (t) => {
       Object.assign(t, placeOf(worktree), { updatedAt: Date.now() });
       delete t.unassigned;
-      return t;
     });
     // Its agents, made while it waited, go with it.
     for (const id of await agentsLinkedTo(threadId)) {
@@ -185,7 +183,6 @@ export const threadHandlers = {
         if (worktree) delete t.taskId;
       });
     }
-    if (worktree) await repoReviewers.forNewSwarm(started);
     replyTo(threadId);
     return loadState();
   },
@@ -263,32 +260,10 @@ export const threadHandlers = {
     return { state: await loadState(), threadId: (await store.threads()).find((t) => t.recurringId === id)?.id ?? null };
   },
   deleteRecurring: (id) => stated(recurring.remove(id)),
-  // An agent made a reviewer (it works from its instructions, its chat's spec file), or an agent again.
-  setReviewer: async (threadId, on) => {
-    const thread = await store.update(threadId, (t) => {
-      if (on) return Object.assign(t, { role: "reviewer", mode: "legacy" } satisfies Partial<Thread>);
-      t.role = "agent";
-      delete t.review;
-      delete t.cloudBot;
-      delete t.repoReviewer;
-      return t;
-    });
-    if (on) await ensureSpec(thread);
-    return loadState();
-  },
-  // A swarm's reviewer saved to its project's repo (one of every swarm's there), or moved between here and every pull request.
-  saveReviewer: async (threadId, runs) => {
-    const thread = await store.need(threadId);
-    if (thread.role !== "reviewer" || !thread.projectId) throw new Error("Only a reviewer can be saved to its repo.");
-    const saved = thread.repoReviewer && (await repoReviewers.list()).find((r) => r.id === thread.repoReviewer);
-    if (saved) return stated(repoReviewers.setRuns(saved.id, runs));
-    const instructions = ((await readSpec(thread.id)) ?? "").trim();
-    if (!instructions) throw new Error("Say what it checks first: its instructions are empty.");
-    return stated(repoReviewers.add({ projectId: thread.projectId, name: "", instructions, runs }, thread));
-  },
-  addRepoReviewer: ({ projectId, name, instructions, runs }) => {
+  // One that runs here, whatever it's asked to run as: the cloud's off for now.
+  addRepoReviewer: ({ projectId, name, instructions }) => {
     if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");
-    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim(), runs }));
+    return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
   },
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
 } satisfies Partial<Handlers>;

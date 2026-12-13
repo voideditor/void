@@ -59,14 +59,12 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[]) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
-  /** An agent made the task's reviewer (on), or an agent again. */
-  setReviewer: (threadId: string, on: boolean) => Promise<AppState>;
-  /** A reviewer saved to its project's repo, running in every swarm there (local) or on every pull request (pr). */
-  saveReviewer: (threadId: string, runs: "local" | "pr") => Promise<AppState>;
-  /** A repo reviewer from words alone (the board's task box). */
+  /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
-  /** Its swarms' copies that never ran go; the others stay theirs. */
+  /** Its reviews stay its tasks' (Past Reviews). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
+  /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
+  reviewChat: (runId: string) => Promise<Message[]>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;

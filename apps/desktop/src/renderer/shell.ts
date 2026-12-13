@@ -29,7 +29,8 @@ export interface Box {
  */
 export type View =
   | ({ kind: "new" } & Box)
-  | { kind: "thread"; threadId: string }
+  // `reviews`, its task's Past Reviews in the chat's place: their list, or one's chat (`run`).
+  | { kind: "thread"; threadId: string; reviews?: { run: string | null } }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string }
   | { kind: "making-project"; key: string }
@@ -150,6 +151,11 @@ function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
+/** A task's PR reviewers' reviews of its commits, newest first; and its Past Reviews, if they're shown (View's `reviews`). */
+function reviewsOf(state: AppState, view: View, task: Task | null) {
+  return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [], reviewsShown: view.kind === "thread" ? (view.reviews ?? null) : null };
+}
+
 /**
  * What a page shows, and where: its chat, its place and its task (docs/design.md, A task), the task's agents (null outside
  * a task's chats); its board and box (and the project its Just me is for), and the board it goes back to.
@@ -166,6 +172,7 @@ function locate(state: AppState, view: View) {
   return {
     thread, at, task, taskRoot, board, box, justMeFor: justMeOf(board), back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
+    ...reviewsOf(state, view, task),
     atPlace: view.kind !== "new" || isPlace(view.target, state.projects),
     // The terminal's folder: what's shown's (a new worktree's repository's checkout); none without a folder, or while a
     // chat's own worktree is being made.
@@ -359,6 +366,9 @@ function pages(s: ShellState, { updatePanes }: ReturnType<typeof sideColumn>) {
   };
 }
 
+/** The task shown's Past Reviews, in its own chat's place: their list (`run` null), or a review's chat. */
+const reviewsAt = (s: ShellState) => (run: string | null) => s.taskRoot && s.setView({ kind: "thread", threadId: s.taskRoot.id, reviews: { run } });
+
 /** Settings, open on `section`, Invite people… shut (its Create a new team leads there). */
 const settingsAt = (s: ShellState) => (section: SettingsSection) => {
   s.setInviting(false);
@@ -370,7 +380,7 @@ export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
-  return { ...s, ...side, ...pages(s, side), settingsAt: settingsAt(s), confirm: useConfirm(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), openReviews: reviewsAt(s), settingsAt: settingsAt(s), confirm: useConfirm(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

@@ -53,11 +53,15 @@ export interface TaskLead {
   teamId?: string;
 }
 
-/** A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. */
+/**
+ * A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. A PR reviewer's review of a
+ * `commit` (prReviews.ts) reads a worktree of its own, off that commit, and has no spec.
+ */
 export interface ReviewAccess {
   cwd: string;
   instructions: string;
   spec: string;
+  commit?: { sha: string; subject: string };
   record: (verdict: Review) => Promise<void>;
 }
 

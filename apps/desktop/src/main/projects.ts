@@ -12,7 +12,9 @@ import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktre
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { serialized } from "./layout";
+import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
+import { addDefaults } from "./repoReviewers";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, stopChat } from "./state";
 import { branchCommits, defaultBranchOf, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
@@ -75,11 +77,12 @@ async function deleteTask(projectId: string, where: string): Promise<boolean> {
   return deleted;
 }
 
-/** A deleted worktree's chats gone with it, and its marks in the layout: its branches tasks of their own, archived if it was. */
+/** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout: its branches tasks of their own, archived if it was. */
 async function forget(where: string, worktree: Worktree | undefined, chats: Thread[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
   await stopRepeating(chats);
+  await forgetTask(where);
   await editLayout((layout) => {
     // One whose folder was in .archived was marked archived at the path it went back to.
     const home = worktree ? archivedFrom(worktree.path) : null;
@@ -150,7 +153,8 @@ async function baseBranchOf(worktreePath: string): Promise<string | null> {
 
 /**
  * No project: a project as any other, its own local repository in the app's folder (its tasks' worktrees, agents, files and
- * terminal as any project's), made the first time the app runs without it on file; chats saved in none are its (store.ts).
+ * terminal as any project's, and its PR reviewers), made the first time the app runs without it on file; chats saved in none
+ * are its (store.ts).
  */
 export async function ensureNoProject(): Promise<void> {
   if ((await store.projects()).some((p) => p.id === NO_PROJECT)) return;
@@ -166,6 +170,7 @@ export async function ensureNoProject(): Promise<void> {
       },
     ));
   await serialized(async () => store.saveProjects([...(await store.projects()), { id: NO_PROJECT, name: "No project", ...(made && { path: folder }) }]));
+  await addDefaults(NO_PROJECT);
 }
 
 /** Where a task sent with no project picked goes: No project, made if it isn't on file, back if it was removed (as any project added again). */
@@ -199,9 +204,12 @@ export const projectHandlers = {
     const projects = await store.projects();
     let project = projects.find((p) => p.path === root);
     if (!project || project.removedAt) {
+      // Added again, it has the reviewers it had; new, it starts with its own.
+      const fresh = !project;
       if (project) delete project.removedAt;
       else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
       await store.saveProjects(projects);
+      if (fresh) await addDefaults(project.id);
       track("project_added", { how: "existing_folder" });
     }
     return { state: await loadState(), projectId: project.id };
@@ -213,6 +221,7 @@ export const projectHandlers = {
     const { pushError } = await createProjectRepo(name, folder, how !== "local");
     const project: StoredProject = { id: randomUUID(), name, path: folder };
     await serialized(async () => store.saveProjects([...(await store.projects()), project]));
+    await addDefaults(project.id);
     track("project_added", { how: "new_project" });
     const error = pushError === null ? {} : { error: `It’s made, and on GitHub, but pushing its first commit there didn’t work: ${pushError}` };
     return { state: await loadState(), projectId: project.id, ...error };

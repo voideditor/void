@@ -331,7 +331,8 @@ svg {
  * (Needs you, Ready) are what the eye centers its caret and icon on, as their line has them.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
-:is(.list-item, .task-title) > :is(.label, .list-detail),
+:is(.list-item, .task-title, .past-review-run) > :is(.label, .list-detail, .list-time),
+.block-head > .label,
 .task-title > .tag,
 .task-time,
 .modal-title,

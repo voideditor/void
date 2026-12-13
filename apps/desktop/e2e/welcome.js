@@ -241,7 +241,7 @@ const pastConnections = async (page) => {
     check(opened === true, "the code right: the app opens", await shown(page));
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
     const kept = JSON.parse(fs.readFileSync(path.join(FRESH, "getting-started.json"), "utf8"));
-    check(kept.done === true && saved(FRESH).privacy === false && after === "system", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own", { kept, saved: saved(FRESH), after });
+    check(kept.done === true && saved(FRESH).privacy === false && after === "dark", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own (dark, none picked)", { kept, saved: saved(FRESH), after });
     const account = await until(() => {
       const f = fake(FRESH);
       return f.user?.email === EMAIL && f.profile.analytics_enabled === true && f.devices.length === 1 && f;

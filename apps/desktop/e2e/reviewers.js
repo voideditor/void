@@ -135,9 +135,33 @@ const chat = (id) => saved().find((t) => t.id === id);
   const kept = fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8").includes("Check that nothing says do not ship.");
   check(kept && (await page.locator(".messages:not([hidden]) .message", { hasText: "Check that nothing says do not ship." }).count()) === 1, "its instructions, its first message: shown as one, kept as what it checks", fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8"));
 
+  // ---- a side chat beside the Swarm manager, the work changed meanwhile: its reply ending gives the reviewer no round (a side
+  // chat's no part of its task's reviews). The task's own chats quiet first, so no reply of theirs ends meanwhile.
+  await until(async () => !(await replying(ROOT)) && !(await replying(agent.id)), 15000);
+  await sleep(500);
+  fs.writeFileSync(path.join(TASK, "notes.md"), "do not ship this yet\n");
+  await tab("Swarm manager").click();
+  await page.locator('button[aria-label="Side panel"]').click();
+  await page.locator('.side-tabs button[aria-label="New tab"]').click();
+  await page.locator(".side-new-option", { hasText: "New side chat" }).click();
+  const sideBox = page.locator('[data-pane="side"] .thread-composer textarea');
+  await sideBox.fill("Look over the notes");
+  await sideBox.press("Enter");
+  const sideChat = await until(() => saved().find((t) => t.role === "side" && t.messages.some((m) => m.role === "assistant")), 15000);
+  await until(async () => !!sideChat && !(await replying(sideChat.id)), 15000);
+  await sleep(1500);
+  check(
+    !!sideChat && !chat(agent.id)?.messages.some((m) => m.text.includes("Round 1")),
+    "a side chat's reply ending, the work changed: no round for the reviewer",
+    { side: !!sideChat, reviewer: chat(agent.id)?.messages.map((m) => m.text.slice(0, 40)) },
+  );
+  // Its tab closed (archived with it), the column shut: the Swarm manager's chat alone, as before.
+  await page.locator('button[aria-label="Close Chat 1"]').click();
+  await page.locator('button[aria-label="Side panel"]').click();
+  await until(async () => (await page.locator('[data-pane="side"] .thread-composer').count()) === 0, 5000);
+
   // ---- its task's other chats done, and its work changed: Round 1, its diff; it fails what says "do not ship"; that goes
   // to the Swarm manager
-  fs.writeFileSync(path.join(TASK, "notes.md"), "do not ship this yet\n");
   await tab("Swarm manager").click();
   await send("Write the notes down");
   const round = await until(() => chat(agent.id)?.messages.find((m) => m.role === "user" && m.text.includes("Round 1")));

@@ -432,13 +432,12 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const restored = (await state()).projects[0];
   check(restored.worktrees.find((w) => w.path === BRANCH)?.task === TASK && restored.worktrees.some((w) => w.path === TASK), "restoring it brings its branch back, still its", restored.worktrees.map((w) => w.label));
 
-  // ---- deleting a task leaves its branch, a task of its own
+  // ---- deleting a task deletes its branch with it (its agent's)
   await page.evaluate((task) => window.api.deleteWorktree("p-demo", task), TASK);
   const afterDelete = (await state()).projects[0];
-  const freed = afterDelete.worktrees.find((w) => w.path === BRANCH);
-  check(!fs.existsSync(TASK) && !!freed && !freed.task && !(BRANCH in layout().branches), "deleting a task leaves its branch, a task of its own", {
+  check(!fs.existsSync(TASK) && !fs.existsSync(BRANCH) && !afterDelete.worktrees.some((w) => w.path === BRANCH) && !(BRANCH in layout().branches), "deleting a task deletes its branch with it", {
     task: fs.existsSync(TASK),
-    freed,
+    branch: fs.existsSync(BRANCH),
     branches: layout().branches,
   });
 

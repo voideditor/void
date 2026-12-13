@@ -200,7 +200,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item.task-row,
+.list-item:is(.task-row, .bot-row),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -208,7 +208,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item.task-row::before,
+.list-item:is(.task-row, .bot-row)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -217,7 +217,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item.task-row::before,
+.list-item:is(.task-row, .bot-row)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -634,14 +634,22 @@ svg {
  * the padding above and below them (4 under the filters, 16 over the box), so its line is in the board's very middle.
  */
 .kanban-tasks:has(> .empty-state) {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   margin-bottom: 0;
 }
 
+/* Over all of it, Bots (its only group then) at its top and clickable through it. */
 .kanban-tasks > .empty-state {
-  margin: -4px 0 -16px;
+  position: absolute;
+  inset: -4px 0 -16px;
+  pointer-events: none;
+}
+
+.kanban-tasks > .empty-state + .kanban-group > .kanban-head > .kanban-heading {
+  margin-top: 0;
 }
 
 /* Its rows' titles start where its headings' names do: past a caret, an icon and their gaps (12, 14, 8 each), 8 in. */

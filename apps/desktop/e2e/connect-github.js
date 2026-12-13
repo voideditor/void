@@ -134,7 +134,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   });
   const dialog = page.getByRole("alertdialog");
 
-  // ---- a PR reviewer, Void's servers out of reach: saving says so, as before; GitHub isn't asked for first
+  // ---- a PR reviewer, made here (Local; the cloud's off for now): Void's servers out of reach, it's made all the same, GitHub not asked for
   const box = ".kanban .composer textarea";
   await page.locator(box).waitFor();
   await page.fill(box, "Check the cart's totals");
@@ -142,13 +142,19 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
+  // The picker gives its button the focus back as it closes: then the description's, for Enter.
+  await sleep(300);
   await page.press(box, "Enter");
-  const refused = page.locator('.error-popup[data-state="open"]');
-  const refusedSaid = await refused.waitFor({ timeout: 10000 }).then(() => refused.locator(".error-popup-message").textContent(), () => null);
+  const reviewers = () => {
+    const file = path.join(DATA, "repo-reviewers.json");
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
+  };
+  await until(() => reviewers().some((r) => r.instructions === "Check the cart's totals"));
+  const madeHere = reviewers().find((r) => r.instructions === "Check the cart's totals");
   check(
-    refusedSaid === "Can’t reach Void’s servers right now, so the bot can’t be saved." && (await dialog.count()) === 0,
-    "a PR reviewer, Void's servers out of reach: says so, as before, with no Connect GitHub first",
-    refusedSaid,
+    madeHere?.runs?.kind === "local" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
+    "a PR reviewer, Void's servers out of reach: made here all the same (Local), no error, no Connect GitHub",
+    madeHere,
   );
 
   // ---- the chat: under its last reply, whose push failed for want of GitHub, a card saying so, with Connect GitHub

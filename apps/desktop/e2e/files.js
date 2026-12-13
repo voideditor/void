@@ -82,6 +82,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   await page.waitForSelector(".sidebar");
   await page.emulateMedia({ colorScheme: null });
+  // Its colors are light's (the app's dark till a theme's picked).
+  await page.evaluate(() => window.api.setTheme("light"));
   const shot = async (name) => {
     if (!PREFIX) return;
     await sleep(300);

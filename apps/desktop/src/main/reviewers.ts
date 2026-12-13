@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Review, Thread } from "../shared/types";
+import { isSideChat, type Review, type Thread } from "../shared/types";
 import type { ReviewAccess } from "./agent/context";
 import { exec } from "./children";
 import { store } from "./data";
@@ -36,16 +36,17 @@ const runsHere = (t: Thread) => isReviewer(t) && !t.cloudBot;
 const nameOf = (reviewer: Thread, chats: Thread[]) => `Reviewer ${chats.filter(isReviewer).findIndex((t) => t.id === reviewer.id) + 1}`;
 const verdict = (reviewer: Thread, review: Review) => store.update(reviewer.id, (t) => void (t.review = review));
 
-/** A task's chats, oldest first: those in its worktree, and those on its branches. */
+/** A task's chats, oldest first: those in its worktree, and those on its branches (not a side chat). */
 async function chatsOf(task: string): Promise<Thread[]> {
   const { branches } = await store.layout();
-  const inTask = (t: Thread) => !t.archivedAt && t.worktreePath !== null && (t.worktreePath === task || branches[t.worktreePath] === task);
+  const inTask = (t: Thread) => !t.archivedAt && !isSideChat(t) && t.worktreePath !== null && (t.worktreePath === task || branches[t.worktreePath] === task);
   return (await store.threads()).filter(inTask).sort((a, b) => a.createdAt - b.createdAt);
 }
 
 /** The task a chat's in (its worktree, or a branch's task), its chats, and its Swarm manager: its first chat with no role. */
 async function taskOf(thread: Thread) {
-  if (!thread.worktreePath) return null;
+  // A side chat's no part of its task's reviews: its replies start no round, and what's written in it resets none.
+  if (!thread.worktreePath || isSideChat(thread)) return null;
   const task = (await store.layout()).branches[thread.worktreePath] ?? thread.worktreePath;
   const chats = await chatsOf(task);
   return { task, chats, root: chats.find((t) => t.worktreePath === task && !t.role) };

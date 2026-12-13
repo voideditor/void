@@ -179,22 +179,22 @@ const reviewers = () => {
     opened,
   );
   // Made: a bot of the project's, local, at once in Bots (named by its first line), no GitHub asked for.
-  await page.keyboard.type("Ensure tests exist for every change");
+  await page.keyboard.type("Check every change has a test");
   await page.keyboard.press("Enter");
-  const made = await until(() => reviewers().find((r) => r.instructions.includes("Ensure tests exist")), 10000);
+  const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.instructions.includes("Check every change has a test")), 10000);
   await until(async () => (await page.locator(".bot-row").count()) === 1);
   const bot = await page.evaluate(() => {
     const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');
     return { name: r?.querySelector(".label")?.textContent ?? null, where: r?.querySelector(".task-share-icon")?.getAttribute("aria-label") ?? null, count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent };
   });
   check(
-    made?.runs?.kind === "local" && made.projectId === "p-demo" && same(bot, { name: "Ensure tests exist for every change", where: "Local", count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && same(bot, { name: "Check every change has a test", where: "Local", count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "sent: a local PR reviewer of the project's, in Bots at once (its first line its name, Local), GitHub not asked for",
     { made, bot },
   );
   // Clicked, its project's settings, which list it.
   await page.locator(".bot-row").click();
-  const listed = await until(() => page.getByText("Ensure tests exist for every change").count().then((n) => n > 1), 5000);
+  const listed = await until(() => page.getByText("Check every change has a test").count().then((n) => n > 1), 5000);
   check(!!listed, "a bot clicked: its project's settings, it among them");
 
   check(logs.length === 0, "no errors", logs);

@@ -49,7 +49,7 @@ function BotRow({ bot, place, onOpen }: { bot: RepoReviewer; place: string | nul
   const where = local ? "Local" : "Cloud";
   return (
     <div
-      className="list-item task-row bot-row"
+      className="list-item bot-row"
       role="button"
       tabIndex={0}
       data-bot={bot.name}

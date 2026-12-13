@@ -17,8 +17,8 @@
 .bar.page-title > .crumb:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row):hover:not(:disabled),
-.list-item.task-row:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row):hover:not(:disabled),
+.list-item:is(.task-row, .bot-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -537,7 +537,7 @@
  * its end, on hover, as far in from its end as from its background's top and bottom (5). Its next step (a backlog one's Send,
  * a ready one's Create PR) is in a column of its own (24) right after its title's, on hover too.
  */
-.list-item.task-row {
+.list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 24px 14px 20px 32px 76px;

@@ -240,15 +240,18 @@ async function replyFailed(page, words) {
   };
   const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const themeSource = () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
+  // None picked yet: dark, Dark shown as picked, nothing saved.
+  const shownTheme = await page.locator('button[aria-label="Theme"]').textContent();
+  check((await themeSource()) === "dark" && shownTheme?.includes("Dark") && !fs.existsSync(path.join(DATA, "appearance.json")), "theme: dark till one's picked, Dark shown, nothing saved", { shownTheme, source: await themeSource() });
+  await pickTheme("Light");
+  await page.waitForFunction(() => !matchMedia("(prefers-color-scheme: dark)").matches);
+  check((await background()) === "rgb(255, 255, 255)", "theme: Light turns it light", await background());
   await pickTheme("Dark");
   await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   check((await background()) === "rgb(25, 24, 23)", "theme: Dark turns the app dark", await background());
   await page.waitForTimeout(300);
   check((await themeSource()) === "dark" && readJson("appearance.json").theme === "dark", "theme: for the whole app (menus, dialogs too), and remembered");
   await shot(app, "3c-settings-dark.png");
-  await pickTheme("Light");
-  await page.waitForFunction(() => !matchMedia("(prefers-color-scheme: dark)").matches);
-  check((await background()) === "rgb(255, 255, 255)", "theme: Light turns it light", await background());
   await pickTheme("System");
   await page.waitForTimeout(300);
   check((await themeSource()) === "system" && readJson("appearance.json").theme === "system", "theme: System follows the system again");

@@ -804,6 +804,14 @@ def _post_checkout(dest: Path, lap) -> Path:
     return dest
 
 
+def _utf8_io() -> None:
+    """Paths come in and go out in UTF-8, as git's do: on Windows, piped, they'd be in its code
+    page (Claude Code's hook input too), or fail."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Create a git worktree by copy-on-write cloning the current one.")
     ap.add_argument("branch", help="existing or new branch name")
@@ -815,6 +823,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="path (relative to the source worktree) not to clone; repeatable")
     ap.add_argument("-v", "--verbose", action="store_true", help="print a timing breakdown")
     args = ap.parse_args(argv)
+    _utf8_io()
     if args.verbose:
         logging.basicConfig(level=logging.DEBUG, format="  %(message)s", stream=sys.stderr)
     timings: dict[str, float] = {}

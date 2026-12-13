@@ -65,7 +65,7 @@ def git(cwd, *args, check=True) -> str:
     env.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",  # isolate from the user's config
                GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
                GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com")
-    p = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True)
+    p = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, encoding="utf-8")  # not Windows' code page
     if check and p.returncode != 0:
         raise AssertionError(f"git {args} failed: {p.stderr}")
     return p.stdout
@@ -415,7 +415,7 @@ class CowWorktreeTest(unittest.TestCase):
         payload = {"session_id": "abc123", "transcript_path": "/dev/null", "cwd": str(cwd or self.repo),
                    "hook_event_name": "WorktreeCreate" if cmd == "create" else "WorktreeRemove", **event}
         return subprocess.run([sys.executable, str(self.HOOK), cmd, *extra], input=json.dumps(payload),
-                              capture_output=True, text=True, cwd=cwd or self.repo)
+                              capture_output=True, encoding="utf-8", cwd=cwd or self.repo)
 
     def test_claude_hook_create_reopen_and_remove(self):
         res = self.run_hook("create", {"name": "bold-oak-a3f2"})

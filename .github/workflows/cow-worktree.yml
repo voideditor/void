@@ -39,7 +39,7 @@ jobs:
         if: matrix.fs == 'btrfs' || matrix.fs == 'xfs'
         run: |
           sudo apt-get install -y -qq btrfs-progs xfsprogs >/dev/null
-          truncate -s 2G "$RUNNER_TEMP/fs.img"
+          truncate -s 4G "$RUNNER_TEMP/fs.img"
           if [ "${{ matrix.fs }}" = btrfs ]; then sudo mkfs.btrfs -q "$RUNNER_TEMP/fs.img"; else sudo mkfs.xfs -q -m reflink=1 "$RUNNER_TEMP/fs.img"; fi
           sudo mkdir /mnt/cow && sudo mount -o loop "$RUNNER_TEMP/fs.img" /mnt/cow && sudo chown "$USER" /mnt/cow
           echo "TMPDIR=/mnt/cow" >> "$GITHUB_ENV"
@@ -67,3 +67,15 @@ jobs:
         env:
           COW_WORKTREE_EXPECT_CLONES: ${{ matrix.clones }}
         run: python -m unittest discover -s tests -v
+
+      # Only for a commit that asks, with [bench] in its message: the benchmark's medium repo (20k tracked files, 40k in
+      # node_modules) on this filesystem, its table in the run's summary.
+      - name: Benchmark
+        if: contains(github.event.head_commit.message, '[bench]')
+        continue-on-error: true
+        shell: bash
+        working-directory: packages/cow-worktree
+        run: |
+          dir="$(python -c 'import tempfile; print(tempfile.gettempdir())')/bench"
+          python bench/make_repo.py "$dir/repo" >/dev/null
+          { echo "### ${{ matrix.fs }}"; python bench/bench.py "$dir/repo" --runs 3; } | tee -a "$GITHUB_STEP_SUMMARY"

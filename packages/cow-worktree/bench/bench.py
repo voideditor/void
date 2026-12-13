@@ -16,6 +16,7 @@ import datetime
 import json
 import os
 import platform
+import shutil
 import statistics
 import subprocess
 import sys
@@ -56,13 +57,15 @@ STRATEGIES = {
     "cow": ("create_worktree",
             lambda r, d, b: create_worktree(b, d, source=r)),
 }
+if sys.platform == "win32":  # which has no cp
+    del STRATEGIES["git-cp"]
 
 
 def free_bytes(path: Path) -> int:
-    subprocess.run(["sync"])
+    if hasattr(os, "sync"):
+        os.sync()
     time.sleep(0.3)
-    st = os.statvfs(path)
-    return st.f_bavail * st.f_frsize
+    return shutil.disk_usage(path).free
 
 
 def machine_description() -> str:

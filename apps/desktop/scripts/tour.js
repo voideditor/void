@@ -286,7 +286,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".past-reviews .past-review").first().click();
     await page.locator(".past-review-chat .message").first().waitFor();
     await shot("past-review");
-    await page.locator(".main-header .main-tab", { hasText: "Swarm manager" }).click();
+    await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
     await page.locator(".thread-composer textarea").waitFor();
   }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its

@@ -43,7 +43,7 @@ export function reviewerIcon(review: Review | undefined) {
 }
 
 /**
- * Across the chat's header: the chat's tab, for its mode (Swarm manager, whatever its mode, over a chat of the app's: `manager`);
+ * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then Past Reviews (with any: `onPastReviews`), then + for another (⌘T).
  */
 export function MainTabs({ mode, view, manager = false, menu, onChange, agents = [], onPastReviews, onAddAgent }: {
@@ -60,7 +60,7 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm manager", onPick: () => onChange(mode), menu },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
     ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
   ];

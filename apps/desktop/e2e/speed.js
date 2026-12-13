@@ -198,8 +198,8 @@ const AGENTS = new Map([
   [fixAgent, ["Heavy A", "Agent 4"]],
   ...doomed.map((t) => [t, ["proj0 t2 c0", "Agent 3"]]),
 ]);
-/** Where the chat shows: its task's page (titled for its first chat), and its tab over the chat (Swarm manager, its own; an agent's). */
-const where = (thread) => AGENTS.get(thread) ?? [thread.title, "Swarm manager"];
+/** Where the chat shows: its task's page (titled for its first chat), and its tab over the chat (Swarm Manager, its own; an agent's). */
+const where = (thread) => AGENTS.get(thread) ?? [thread.title, "Swarm Manager"];
 /** What the chats in no project go by: their row in the sidebar, their Kanban's title. */
 const NONE = "No project";
 /** The project a chat's in, as its row in the sidebar names it: NONE's, for one in none. */
@@ -441,7 +441,7 @@ function installTimer() {
     const first = [];
     for (const t of [heavyA, heavyB, heavyC, heavyD]) first.push(await show(t));
     within("a chat of 500 messages, shown the first time", first, LONG_FIRST);
-    // In the same task: its own tab (Swarm manager), or its agent's.
+    // In the same task: its own tab (Swarm Manager), or its agent's.
     await show(heavyB);
     const [c, d] = await rounds(4, [opening(heavyA, page.locator(".main-header .main-tab", { hasText: where(heavyA)[1] })), opening(heavyB)]);
     within("a chat of 500 messages, in the same task: its own tab, or its agent's", [...c, ...d], LONG);
@@ -530,12 +530,9 @@ function installTimer() {
 
   // ---- in a chat: Spec and Legacy (the chat drawn whole again, at its bottom), a group of tool calls
   {
-    // The chat mode, from its tab's right-click menu (Swarm manager's, showing it as a spec or a conversation): Chat mode
-    // (Legacy), or Spec mode, timed from its click.
-    const mode = (name) => async () => {
-      await page.locator(".main-header .main-tab").first().click({ button: "right" });
-      return clickOn(page.locator(".menu .menu-item", { hasText: name === "Legacy" ? "Chat mode" : "Spec mode" }));
-    };
+    // The chat mode, from the pill under its input box (Chat Mode or Specification Mode, which switches to the other),
+    // timed from its click.
+    const mode = () => () => clickOn(page.locator(".thread-composer .mode-pill:visible"));
     const spec = () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item");
     await show(lightC);
     let [a, b] = await rounds(3, [[mode("Spec"), spec], [mode("Legacy"), chatWhole, whole(lightC)]]);

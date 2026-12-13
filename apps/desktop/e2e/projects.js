@@ -306,7 +306,7 @@ const threads = () =>
   check(!!plain?.worktreePath && fs.existsSync(plain.worktreePath), "its worktree a folder on disk, as any repository's task's: its files and terminal there", plain?.worktreePath);
   check(same(await projectNames(), ["demo", "Research", "No project", "My Notes"]), "No project among the projects, in their order", await projectNames());
   const loosePage = await shown();
-  check(same(loosePage, { title: "hello plain", tab: "Swarm manager", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
+  check(same(loosePage, { title: "hello plain", tab: "Swarm Manager", back: "No project" }), "its chat: its title starts with No project, the way back to it", loosePage);
   await page.locator(".page-title .crumb").click();
   await kanbanOf("No project");
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
@@ -340,7 +340,7 @@ const threads = () =>
   await taskRow("plan the launch").click();
   await titled("plan the launch");
   const plannedPage = await shown();
-  check(same(plannedPage, { title: "plan the launch", tab: "Swarm manager", back: "Research" }) && !(await selected("Research")), "its task's row opens it, its project in its title (its row in the sidebar not picked out)", plannedPage);
+  check(same(plannedPage, { title: "plan the launch", tab: "Swarm Manager", back: "Research" }) && (await selected("Research")), "its task's row opens it, its project in its title (its row in the sidebar still picked out)", plannedPage);
 
   // ---- giving it a folder later: its chats from before stay, its Kanban's tasks
   await projectSettings("Research");

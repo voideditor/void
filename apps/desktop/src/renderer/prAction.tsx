@@ -34,21 +34,27 @@ interface Work {
 }
 
 /**
- * With lines not committed, Create PR once its agents are done and it has no pull request (the PR's skill commits them),
- * else nothing. Otherwise: Merge branches while it has `unmerged` branches with work it hasn't taken in; then Create PR (in
- * the words of the way picked to make one: PR & Fix, PR & Merge) till its branch has a pull request; then Submit review
- * while comments on it are pending; then Merge PR. Nothing once it's merged.
+ * Nothing while its agents are at work or wait on you, nor while it has lines not committed (its row's +N −M). Else: Merge
+ * branches while it has `unmerged` branches with work it hasn't taken in; then Create PR till its branch has a pull request;
+ * then Submit review while comments on it are pending; then Merge PR. Nothing once it's merged.
  */
-function nextStep({ status, unmerged, pending, done }: Work, mode: PrMode, actions: PrActions & { submit: () => void }): Step | null {
-  if (!status) return null;
-  const create: Step = { kind: "create", icon: GitPullRequestArrow, label: PR_MODES[mode].label, run: actions.createPr };
-  if (status.added + status.removed > 0) return done && status.merge !== "pr-open" ? create : null;
-  if (unmerged > 0) return { kind: "branches", icon: Merge, label: `Merge ${plural(unmerged, "branch", "branches")}`, run: actions.mergeBranches };
-  if (status.merge === "unmerged") return create;
-  const pr = status.merge === "pr-open" ? status.pr : undefined;
-  if (!pr) return null;
-  if (pending > 0) return { kind: "review", icon: MessageSquare, label: `Submit review · ${plural(pending, "comment", "comments")}`, run: actions.submit };
-  return { kind: "merge", icon: GitMerge, label: `Merge PR #${pr.number}`, run: () => actions.mergePr(pr.number) };
+function kindOf({ status, unmerged, pending, done }: Work): Step["kind"] | null {
+  if (!status || !done || status.added + status.removed > 0) return null;
+  if (unmerged > 0) return "branches";
+  if (status.merge === "unmerged") return "create";
+  if (status.merge !== "pr-open" || !status.pr) return null;
+  return pending > 0 ? "review" : "merge";
+}
+
+/** Its next step (kindOf), as the task's page has it: its icon, its name (Create PR in the words of the way picked to make one: PR & Fix, PR & Merge) and what doing it does. */
+function nextStep(work: Work, mode: PrMode, actions: PrActions & { submit: () => void }): Step | null {
+  const kind = kindOf(work);
+  const pr = work.status?.pr;
+  if (kind === "branches") return { kind, icon: Merge, label: `Merge ${plural(work.unmerged, "branch", "branches")}`, run: actions.mergeBranches };
+  if (kind === "create") return { kind, icon: GitPullRequestArrow, label: PR_MODES[mode].label, run: actions.createPr };
+  if (kind === "review") return { kind, icon: MessageSquare, label: `Submit review · ${plural(work.pending, "comment", "comments")}`, run: actions.submit };
+  if (kind === "merge" && pr) return { kind, icon: GitMerge, label: `Merge PR #${pr.number}`, run: () => actions.mergePr(pr.number) };
+  return null;
 }
 
 /**
@@ -117,18 +123,29 @@ export function PrButton({ place, actions }: { place: PrPlace; actions: PrAction
   return <SplitButton className="pr-button" value={mode} choices={WAYS} menuLabel="Ways to make it" onChange={setPrMode} onClick={step.run} />;
 }
 
+/** On the board, only to say: Ready to PR, or Ready to Merge (its pull request, or its agents' branches into it). */
+const READY: Partial<Record<Step["kind"], { label: string; icon: LucideIcon }>> = {
+  create: { label: "Ready to PR", icon: GitPullRequestArrow },
+  merge: { label: "Ready to Merge", icon: GitMerge },
+  branches: { label: "Ready to Merge", icon: Merge },
+};
+
 /**
- * In a task's row on its board, before its title: what its pull request needs next, as the suggestion over its input box
- * has it, its icon in its kind's color, its name its tooltip; shown always. Clicked, done as that does.
+ * In a task's row on its board, right after its title: whether it's ready for its next step (kindOf), its icon in its kind's
+ * color, what it's ready for its tooltip; doing nothing of its own (clicking it is clicking the row). None with a review's
+ * comments to post: that's for its page.
  */
-export function RowPrStep({ work, actions }: { work: Omit<Work, "pending">; actions: PrActions }) {
-  const { step, posting } = usePrStep(work, actions);
-  if (!step) return null;
+export function RowReady({ work }: { work: Omit<Work, "pending"> }) {
+  const url = work.status?.merge === "pr-open" ? (work.status.pr?.url ?? null) : null;
+  const pending = usePendingComments(url).length;
+  const kind = kindOf({ ...work, pending });
+  const ready = kind ? READY[kind] : undefined;
+  if (!kind || !ready) return null;
   return (
-    <Tip label={step.label}>
-      <button type="button" className="row-button pr-step" data-kind={step.kind} aria-label={step.label} disabled={posting} onClick={step.run}>
-        <step.icon size={14} className={step.kind === "branches" ? "merge-icon" : undefined} />
-      </button>
+    <Tip label={ready.label}>
+      <span className="pr-step" data-kind={kind} role="img" aria-label={ready.label}>
+        <ready.icon size={14} className={kind === "branches" ? "merge-icon" : undefined} />
+      </span>
     </Tip>
   );
 }

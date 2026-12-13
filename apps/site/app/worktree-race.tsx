@@ -14,8 +14,8 @@ const VOID = { name: "Void worktree", ms: 4351, mb: 95, ours: true };
 const OTHERS = { name: "Default worktree", ms: 26411, mb: 1923, ours: false };
 const WAYS = [VOID, OTHERS];
 
-/** Void's memory as 10 boxes, the default's to scale. */
-const MB_A_BOX = VOID.mb / 10;
+/** Void's memory as 20 boxes, the default's to scale. */
+const MB_A_BOX = VOID.mb / 20;
 /** The bar's whole length: the default's time comes to three quarters of it. */
 const BAR_MS = OTHERS.ms / 0.75;
 /** The default's 26 s in under 7. */

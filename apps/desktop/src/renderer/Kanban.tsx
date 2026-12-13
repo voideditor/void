@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, CircleDot, GitMerge, GitPullRequest, Timer, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, CircleDot, Timer, type LucideIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus, type TaskStatus } from "../shared/kanban";
@@ -15,7 +15,7 @@ import { NameInput } from "./NameInput";
 import { EVERY } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { usePopupBounds } from "./popups";
-import { prActionsOf, RowPrStep } from "./prAction";
+import { RowReady } from "./prAction";
 import { removeRecurring, renameProject, renameThread, startTask, statusQuery, updateState } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
@@ -41,10 +41,10 @@ type GroupId = (typeof GROUPS)[number][0];
 const groupOf = (status: Status): GroupId => (status === "backlog" ? "backlog" : "in_progress");
 
 /**
- * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready a
- * check, In PR a pull request, Backlog a dashed ring, Done a merge; In progress's heading, a ring with a dot.
+ * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready, In PR
+ * and Done the one check, Backlog a dashed ring; In progress's heading, a ring with a dot.
  */
-const ICON: Record<Status | GroupId, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: GitPullRequest, backlog: CircleDashed, done: GitMerge, in_progress: CircleDot };
+const ICON: Record<Status | GroupId, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: CircleCheck, backlog: CircleDashed, done: CircleCheck, in_progress: CircleDot };
 
 /** A status's icon (or a group's), in its color (styles.css). */
 function StatusIcon({ status }: { status: Status | GroupId }) {
@@ -201,15 +201,15 @@ function stepOf(row: Row): Step | null {
   return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(chat) };
 }
 
-/** A started task's worktree's work: its uncommitted lines (+N −M) by its title; what its pull request needs next, its step while it has none. */
+/** A started task's worktree's work, in its next step's column: its uncommitted lines (+N −M); with none, what it's ready for (RowReady). */
 type Work = { counts: ReactNode; pr: ReactNode };
-function workOf(row: Row, { projects, statuses, actions }: MenuContext): Work | null {
+function workOf(row: Row, { projects, statuses }: MenuContext): Work | null {
   if (row.kind !== "local" || !row.worktreePath) return null;
   const task = row.worktreePath;
   const project = projects.find((p) => p.id === row.chat.projectId);
   if (!project) return null;
   const unmerged = project.worktrees.filter((w) => w.task === task && statuses[w.path]?.merge === "unmerged").length;
-  return { counts: <LineCounts status={statuses[task]} />, pr: <RowPrStep work={{ status: statuses[task], unmerged, done: row.status !== "working" }} actions={prActionsOf(actions, project.id, task)} /> };
+  return { counts: <LineCounts status={statuses[task]} />, pr: <RowReady work={{ status: statuses[task], unmerged, done: row.status !== "working" && row.status !== "needs_you" }} /> };
 }
 
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
@@ -432,8 +432,8 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
         onOpen();
       }}
     >
-      <RowTitle row={row} renaming={renaming} onRenamed={onRenamed} counts={work?.counts} />
-      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : work?.pr)}</span>
+      <RowTitle row={row} renaming={renaming} onRenamed={onRenamed} />
+      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : <>{work?.counts}{work?.pr}</>)}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
       <span className="task-time">{since(row.at)}</span>
@@ -445,8 +445,8 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
-/** Its title: its status before it, then how often, its PR's number, its project's name; its uncommitted lines at its end. */
-function RowTitle({ row, renaming, onRenamed, counts }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void; counts: ReactNode }) {
+/** Its title: its status before it, then how often, its PR's number, its project's name. */
+function RowTitle({ row, renaming, onRenamed }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void }) {
   return (
     <span className="task-title">
       <StatusIcon status={row.status} />
@@ -454,7 +454,6 @@ function RowTitle({ row, renaming, onRenamed, counts }: { row: Row; renaming: bo
       {row.every && <span className="tag">{EVERY[row.every]}</span>}
       {row.pr && <span className="tag">#{row.pr}</span>}
       {row.place && <span className="tag task-place">{row.place}</span>}
-      {counts}
     </span>
   );
 }

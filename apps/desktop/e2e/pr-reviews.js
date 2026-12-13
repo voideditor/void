@@ -275,7 +275,7 @@ const short = (sha) => sha.slice(0, 7);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
   await openTask("Write the notes");
   await until(async () => (await tabs()).includes("Past Reviews"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Agent 1", "Past Reviews"]), "its tab bar: Swarm manager, its agent, then Past Reviews", await tabs());
+  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Past Reviews"]), "its tab bar: Swarm Manager, its agent, then Past Reviews", await tabs());
   await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
   const listed = await listedRuns();
@@ -317,9 +317,9 @@ const short = (sha) => sha.slice(0, 7);
   await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 3000 });
   check(backed === 16 && (await page.locator(".past-review-chat").count()) === 0, "back, by its button or the tab clicked again: the list");
-  await page.locator(".main-header .main-tab", { hasText: "Swarm manager" }).click();
+  await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
   await page.locator(".thread-composer textarea").waitFor({ timeout: 3000 });
-  check((await page.locator(".past-reviews").count()) === 0, "the Swarm manager's tab: its chat again");
+  check((await page.locator(".past-reviews").count()) === 0, "the Swarm Manager's tab: its chat again");
 
   // ---- solo's task, with no pull request: its Past Reviews, its commit's four. Idle's, with no commit: none, no tab
   await openTask("Tidy alone");
@@ -330,7 +330,7 @@ const short = (sha) => sha.slice(0, 7);
   check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Past Reviews, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   await sleep(300);
-  check(same(await tabs(), ["Swarm manager"]), "a task with no commit of its own: no reviews, no Past Reviews tab", await tabs());
+  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: no reviews, no Past Reviews tab", await tabs());
 
   // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
   git(IDLE, "merge", "-q", "--ff-only", "solo");

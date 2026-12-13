@@ -373,7 +373,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "the board's ⋯": "end",
       "the board's filter": "end",
       "a task's ⋯": "end",
-      "a task's priority on its row": "start",
+      "a task's priority on its row": "end",
       "the box's worktree": "start",
       "the box's Priority, opened out": "start",
       "what the box makes, by Send": "end",

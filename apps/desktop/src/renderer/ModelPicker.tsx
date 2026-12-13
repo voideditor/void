@@ -214,7 +214,7 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
     const level = model.efforts.find((e) => e === next);
     if (level) setEffort(model.id, level);
   };
-  // At the menu's right where there's room; else at its left, clear of the providers' column (Effort's row starts after it).
+  // At the menu's right where there's room; else at its left, outside it (Effort's row starts after Fast's, the row they share).
   const onOpenChange = (open: boolean) => {
     const at = row.current?.getBoundingClientRect();
     const menu = row.current?.closest(".menu")?.getBoundingClientRect();

@@ -1,13 +1,12 @@
-import { ArchiveRestore, ArrowLeft, Package, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { AppState } from "../shared/types";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, PrivacySettings, UpdateSettings } from "./settings/ConfigurationSettings";
-import { ProjectSettings } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
-import { ShareSettings } from "./settings/ShareSettings";
+import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import { Tip } from "./Tip";
 
@@ -19,7 +18,8 @@ declare module "react" {
 
 const PluginsPage = lazy(() => import("./plugins/PluginsPage").then((m) => ({ default: m.PluginsPage })));
 
-export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "projects" | `project:${string}`;
+/** A section; "new-team", Team as far down as its Create a new team (Invite people…'s). A project's own are its Settings…'s. */
+export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "projects" | "new-team";
 
 interface Section {
   id: SettingsSection;
@@ -32,9 +32,6 @@ interface SettingsActions {
   remove: (threadId: string) => void;
   restoreWorktree: (projectId: string, worktreePath: string) => void;
   deleteWorktree: (projectId: string, worktreePath: string) => void;
-  renameProject: (projectId: string, name: string) => void;
-  /** Resolves to why the folder can't be the project's, if it can't. */
-  setProjectFolder: (projectId: string, path?: string | null) => Promise<string | undefined>;
 }
 
 interface SettingsModalProps {
@@ -52,8 +49,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   // While a provider's being connected, what Escape does instead of closing Settings: a step back out of that.
   const stepBack = useRef<(() => void) | null>(null);
   const onEscapeChange = useCallback((escape: (() => void) | null) => void (stepBack.current = escape), []);
-  // A project that's gone shows Providers instead.
-  const shown = section.startsWith("project:") && !state.projects.some((p) => `project:${p.id}` === section) ? "providers" : section;
+  const shown = section === "new-team" ? "share" : section;
   const sections = sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} />);
   // Its column as wide as the sidebar it's over (to a whole pixel, so what's beside it is on one): the window's left stays put.
   const sidebar = open ? document.querySelector<HTMLElement>(".sidebar")?.getBoundingClientRect().width : undefined;
@@ -81,14 +77,14 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Settings</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={shown} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel first">{back}</Tip> : back} />
+          <SettingsPage sections={sections} shown={shown} part={section === "new-team" ? ".share-new" : null} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel first">{back}</Tip> : back} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-/** Every section, in order: the app's, then each project's. */
+/** Every section, in order. */
 function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
   const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
   const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
@@ -112,7 +108,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
   }));
   return [
     { id: "account", label: "Account", content: <AccountSettings /> },
-    { id: "share", label: "Team", content: <ShareSettings cloud={state.cloud} /> },
+    { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Configurations", content: <><ChatSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
@@ -120,13 +116,6 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Reopen", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
     { id: "projects", label: "New projects", content: <ProjectsSettings /> },
-    ...state.projects.map(
-      (p): Section => ({
-        id: `project:${p.id}`,
-        label: p.name,
-        content: <ProjectSettings project={p} onRename={(name) => actions.renameProject(p.id, name)} onSetFolder={(path) => actions.setProjectFolder(p.id, path)} />,
-      }),
-    ),
   ];
 }
 
@@ -161,37 +150,44 @@ const LINE = 36;
 
 /**
  * Every section, one under the other in a page that scrolls, beside a column of them, Back at its top, the one in view
- * chosen. Choosing one scrolls to it, as does showing one (as Settings opens, or for a project's Settings…), and it stays
- * chosen until the page is scrolled from there.
+ * chosen. Choosing one scrolls to it, as does showing one (as Settings opens), and it stays chosen until the page is
+ * scrolled from there. `part`, a part of the one shown to show too (Team's Create a new team): scrolled down as far as it.
  */
-function SettingsPage({ sections, shown, onShownChange, back }: { sections: Section[]; shown: SettingsSection; onShownChange: (section: SettingsSection) => void; back: ReactNode }) {
+function SettingsPage({ sections, shown, part, onShownChange, back }: { sections: Section[]; shown: SettingsSection; part: string | null; onShownChange: (section: SettingsSection) => void; back: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
   const inView = useRef<SettingsSection | null>(null);
   // The one last scrolled to here, where that left it in the view and down the page: while it's still there, it stays chosen
   // (the last few can't reach the page's top, where the one in view would be another).
-  const scrolledTo = useRef<{ id: SettingsSection; top: number; at: number } | null>(null);
+  const scrolledTo = useRef<{ id: SettingsSection; part: string | null; top: number; at: number } | null>(null);
   // And it's kept there as the sections over it change height (still loading), until something's done in the page.
   const keeping = useRef(false);
   const sectionAt = (view: HTMLElement, id: SettingsSection) => view.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`);
   const topOf = (view: HTMLElement, el: HTMLElement) => el.getBoundingClientRect().top - view.getBoundingClientRect().top;
   // Its top just under the page's top fade: the page's scroll padding (styles.css).
-  const scrollTo = (id: SettingsSection) => {
+  const scrollTo = (id: SettingsSection, within: string | null = null) => {
     const view = page.current;
     const target = view && sectionAt(view, id);
     if (!view || !target) return;
     inView.current = id;
-    view.scrollTop += topOf(view, target) - (parseFloat(getComputedStyle(view).scrollPaddingTop) || 0);
-    scrolledTo.current = { id, top: topOf(view, target), at: topOf(view, target) + view.scrollTop };
+    const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
+    view.scrollTop += topOf(view, target) - fade;
+    // The part to show, if it's under the page's end: as far down as it, clear of the bottom fade.
+    const shownPart = within ? target.querySelector(within) : null;
+    if (shownPart) view.scrollTop += Math.max(0, shownPart.getBoundingClientRect().bottom + fade - view.getBoundingClientRect().bottom);
+    scrolledTo.current = { id, part: within, top: topOf(view, target), at: topOf(view, target) + view.scrollTop };
     keeping.current = true;
   };
   useLayoutEffect(() => {
-    if (shown !== inView.current) scrollTo(shown);
-  }, [shown]);
+    if (shown === inView.current && !part) return;
+    scrollTo(shown, part);
+    // Shown, it's the section's own again: opened again, Settings shows the section's top.
+    if (part) onShownChange(shown);
+  }, [shown, part, onShownChange]);
   const ids = sections.map((s) => s.id).join("\n");
   useLayoutEffect(() => {
     const view = page.current;
     if (!view) return;
-    const keep = new ResizeObserver(() => keeping.current && scrolledTo.current && scrollTo(scrolledTo.current.id));
+    const keep = new ResizeObserver(() => keeping.current && scrolledTo.current && scrollTo(scrolledTo.current.id, scrolledTo.current.part));
     for (const el of view.querySelectorAll("[data-section]")) keep.observe(el);
     return () => keep.disconnect();
   }, [ids]);
@@ -204,7 +200,7 @@ function SettingsPage({ sections, shown, onShownChange, back }: { sections: Sect
     if (to && pinned) {
       // Moved down the page with nothing done in it: what's over it grew as it loaded (and the browser, keeping its place,
       // scrolled): put back, still chosen.
-      if (keeping.current && Math.abs(topOf(view, pinned) + view.scrollTop - to.at) >= 1) return scrollTo(to.id);
+      if (keeping.current && Math.abs(topOf(view, pinned) + view.scrollTop - to.at) >= 1) return scrollTo(to.id, to.part);
       if (Math.abs(topOf(view, pinned) - to.top) < 1) return;
     }
     scrolledTo.current = null;
@@ -229,7 +225,6 @@ function SettingsPage({ sections, shown, onShownChange, back }: { sections: Sect
         {back}
         {sections.map((s) => (
           <button key={s.id} type="button" className="settings-nav-item" data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
-            {s.id.startsWith("project:") && <Package size={14} />}
             <span className="label">{s.label}</span>
           </button>
         ))}

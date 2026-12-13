@@ -398,6 +398,17 @@ function newChat() {
   );
 }
 
+/** A project's Settings…: its folder's row (its icons, its name, its label) and its environment variables' rows. */
+function projectSettings() {
+  const { box, text } = window.__align;
+  const m = document.querySelector(".project-settings-modal");
+  const folder = m.querySelector(".project-folder-setting");
+  return {
+    folder: folder && { icons: [...folder.querySelectorAll(":scope > svg, :scope > .icon-button svg")].map(box), name: text(folder.querySelector(".folder-name")), label: text(folder.closest(".setting").querySelector(".setting-label")) },
+    envVars: [...m.querySelectorAll('[data-setting="Env variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
+  };
+}
+
 function dialogs() {
   const { box, text, iconOf } = window.__align;
   const alert = document.querySelector(".alert");
@@ -409,7 +420,6 @@ function dialogs() {
     const top = s.getBoundingClientRect().top - view.getBoundingClientRect().top;
     return top > -1 && top < padding + 1;
   });
-  const folder = page?.querySelector(".project-folder-setting");
   const head = m?.querySelector(".connect-head");
   return {
     alert: alert && { box: box(alert), buttons: [...alert.querySelectorAll(".alert-buttons .button")].map(box) },
@@ -420,8 +430,6 @@ function dialogs() {
       sidebar: box(document.querySelector(".sidebar")),
       nav: [...m.querySelectorAll(".settings-nav-item")].map((i) => ({ box: box(i), icon: box(iconOf(i)), label: text(i.querySelector(".label")) })),
       closed: [...(page?.querySelectorAll(".archived li") ?? [])].map((li) => ({ label: text(li.querySelector(".label")), svgs: [...li.querySelectorAll(".icon-button svg")].map(box) })),
-      folder: folder && { icons: [...folder.querySelectorAll(":scope > svg, :scope > .icon-button svg")].map(box), name: text(folder.querySelector(".folder-name")), label: text(folder.closest(".setting").querySelector(".setting-label")) },
-      envVars: [...(page?.querySelectorAll('[data-setting="Env variables"] .setting-list li') ?? [])].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
       back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-label"))?.left },
       methods: [...m.querySelectorAll(".connect-method")].map((l) => ({ radio: box(l.querySelector(".radio")), label: text(l.querySelector(":scope > span")) })),
     },
@@ -698,6 +706,16 @@ function checkNewChat(theme, nc) {
  * Settings, a page: on whole pixels; its column the sidebar's width and edge, Back at its top 12 over the rest, its arrow on
  * its word's middle and in line with the sections' names; icons on their words.
  */
+function checkProjectSettings(theme, s) {
+  const off = [];
+  if (s.folder) {
+    off.push(...offCenter(s.folder.icons.map((icon, i) => [`folder icon ${i}`, icon, s.folder.name])));
+    off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
+  }
+  for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
+  check(!!s.folder && s.envVars.length > 0 && off.length === 0, `${theme}: a project's Settings… on whole pixels, its icons on their words' lowercase letters`, off);
+}
+
 function checkSettings(theme, page, s) {
   const off = [
     ...offPixels([["page", s.box], ["Back", s.pageBack.box, "xyh"], ["Back's arrow", s.pageBack.icon], ...s.nav.map((i) => [`"${i.label.text}"`, i.box, "xyh"]), ...s.nav.map((i) => [`"${i.label.text}" icon`, i.icon])]),
@@ -709,11 +727,6 @@ function checkSettings(theme, page, s) {
     ]),
     ...offCenter(s.closed.flatMap((c) => c.svgs.map((svg, i) => [`"${c.label.text}" button ${i}`, svg, c.label]))),
   ];
-  if (s.folder) {
-    off.push(...offCenter(s.folder.icons.map((icon, i) => [`folder icon ${i}`, icon, s.folder.name])));
-    off.push(...offBy([["folder's name's baseline − its label's", s.folder.name.baseline, s.folder.label.baseline]]));
-  }
-  for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
   if (s.back) off.push(...offCenter([["back", s.back.svg, s.back.title]]), ...offBy([["back icon's left − the page's names'", s.back.svg.x, s.back.column]]));
   for (const m of s.methods) off.push(...offCenter([[`"${m.label.text}" radio`, m.radio, m.label]]), ...offPixels([[`"${m.label.text}" radio`, m.radio, "yh"]]));
   check(off.length === 0, `${theme}: Settings (${page}) on whole pixels, Back 12 over the sections, its icons, radios and arrows on their words' lowercase letters`, off);
@@ -928,11 +941,16 @@ function checkSettings(theme, page, s) {
     await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
-    await page.locator(".settings-nav-item", { hasText: "demo" }).click();
-    await page.locator('.settings-page:not([data-state=inactive]) [data-setting="Env variables"] .setting-list li').first().waitFor();
-    checkSettings(theme, "a project's", (await page.evaluate(dialogs)).settings);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
+    // A project's own settings: its Settings… (its row's right-click menu, S), a dialog of their own.
+    await page.locator(".tree .row", { has: page.locator('.row-main > .label:text-is("demo")') }).click({ button: "right" });
+    await page.locator('[role="menu"]').waitFor();
+    await page.keyboard.press("s");
+    await page.locator('.project-settings-modal [data-setting="Env variables"] .setting-list li').first().waitFor();
+    checkProjectSettings(theme, await page.evaluate(projectSettings));
+    await page.keyboard.press("Escape");
+    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   }
 
   // ---- at an odd window size, dialogs are still on whole pixels, their edges crisp

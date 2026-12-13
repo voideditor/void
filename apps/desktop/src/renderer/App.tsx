@@ -23,6 +23,7 @@ import type { MenuEntry } from "./RightClickMenu";
 import { InviteDialog } from "./InviteDialog";
 import { SettingsModal } from "./SettingsModal";
 import { ProjectSettingsModal } from "./settings/ProjectSettings";
+import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type AgentChat, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { Sidebar } from "./Sidebar";
@@ -79,6 +80,7 @@ function Shell({ state }: { state: AppState }) {
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
+  useTeamsRead(state.cloud);
   // Signed out of GitHub (Settings' Disconnect): the page to sign in on, Settings shut, so signing in again is the app.
   if (account?.signedIn === false && shell.settingsOpen) shell.setSettingsOpen(false);
   if (account && !account.signedIn) return <SignIn account={account} />;
@@ -395,7 +397,7 @@ function Dialogs({ shell, actions }: PageProps) {
   return (
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
-      {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} />}
+      {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
       {project && (
         <ProjectSettingsModal
           project={project}

@@ -174,19 +174,17 @@ fs.writeFileSync(
   check(entries.every((h) => h === 28) && entryLabel.ellipsis, "a right-click menu's entries are each one line, ending in an ellipsis if they're long", { entries, entryLabel });
   await page.keyboard.press("Escape");
 
-  // ---- Settings: projects in its sidebar, and a project's rows
+  // ---- Settings: its sections' names, uncut; a project's own rows, in its Settings… (its row's right-click menu, S)
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").waitFor();
-  const nav = page.locator(".settings-nav-item", { hasText: PROJECT.slice(0, 20) });
-  const navHeight = await nav.evaluate((el) => el.getBoundingClientRect().height);
-  const navLabel = await line(nav.locator(".label"));
-  check(navHeight === 28 && navLabel.oneLine && navLabel.cut && navLabel.ellipsis, "in Settings' sidebar, a long project name is one line, cut with an ellipsis", { navHeight, navLabel });
-  const short = await line(page.locator(".settings-nav-item", { hasText: "slammys" }).locator(".label"));
-  check(!short.cut, "a short one isn't cut", short);
-  const sections = await page.locator(".settings-nav-item .label").evaluateAll((els) => els.slice(0, 5).map((el) => el.scrollWidth > el.clientWidth));
-  check(sections.every((cut) => !cut), "nor are the sections' names", sections);
-  await nav.click();
-  const active = page.locator('.settings-section[data-state="active"]');
+  const sections = await page.locator(".settings-nav-item .label").evaluateAll((els) => els.map((el) => el.scrollWidth > el.clientWidth));
+  check(sections.length > 0 && sections.every((cut) => !cut), "Settings' sections' names aren't cut", sections);
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await projectRow.locator(".row-main").click({ button: "right" });
+  await page.locator('[role="menu"]').waitFor();
+  await page.keyboard.press("s");
+  const active = page.locator(".project-settings-modal");
   await active.locator(".project-folder-setting").waitFor();
   const folder = await line(active.locator(".folder-name"));
   check(folder.oneLine && folder.cut && folder.ellipsis, "a long folder name is one line, cut with an ellipsis", folder);
@@ -194,7 +192,7 @@ fs.writeFileSync(
   const variable = await line(active.locator('[data-setting="Env variables"] .setting-list-name'));
   check(variable.oneLine && variable.cut && variable.ellipsis, "a long environment variable's name is one line, cut with an ellipsis", variable);
   const labels = await active.locator(".setting-label").evaluateAll((els) => els.map((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth })));
-  check(labels.length === 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Env variables"), "the rows' labels fit, Env variables included", labels);
+  check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Env variables"), "the rows' labels fit, Env variables included", labels);
   await shot("light-settings");
   await page.evaluate(() => window.api.setTheme("dark"));
   await shot("dark-settings");

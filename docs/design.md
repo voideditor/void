@@ -148,16 +148,17 @@ besides.
 A value to copy (a team's invite link), as shadcn's input group with a copy button has it: a read-only Field, cut short at
 its end, Copy inside it at its right (a small icon button, 14, "Copy" its tooltip), as far in from its end as from its top
 and bottom (2), what's shown stopping short of it; over the field, the text cursor. A click on the field or on Copy copies
-it: its words picked out, Copy a check then "Copied" (`--text-sm`, 4 apart, 6 in) in `--added` for 1.5s, over the field's
-end. No Copy button besides.
+it: its words picked out till a click anywhere else (or the focus leaving it: then it shows its start again), Copy a check
+then "Copied" (`--text-sm`, 4 apart, 6 in) in `--added` for 1.5s, over the field's end. No Copy button besides.
 
 ### Invite people — `InviteDialog`
 
 Invite people… (the team switcher's) opens a dialog, as an alert is (560 wide, centered, on the dimmed app): "Invite people
 to" the team's name, "Anyone with the invite link can join.", then the team's settings, every one Settings › Team has
-(its name, typed over in place by its owners, else Leave; its invite link, a Copy field, and New link for its owners; its
-members, Remove by each for its owners; Create a team), and Done (the focus on it as it opens, so no field has a ring till
-it's clicked; Enter, Escape or a click outside closes it).
+for it (its name, typed over in place by its owners, else Leave; its invite link, a Copy field, and New link for its
+owners; its members, Remove by each for its owners), and Done (the focus on it as it opens, so no field has a ring till
+it's clicked; Enter, Escape or a click outside closes it). At the buttons' left, on their line, a link (`.link`,
+`.alert-aside`): Create a new team, which closes it and shows Settings › Team as far down as its Create a new team.
 
 ### Labeled field — `.field`
 
@@ -400,12 +401,13 @@ its right. A model, a level or Fast picked, the menu stays open: it closes only 
 ### Tooltip — `.tooltip`
 
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60%. Only
-where a thing doesn't say what it does by itself (a word button, a link, Projects: none). Its words are few and plain:
+where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
 no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
-model menu's long name).
+model menu's long name). Over its thing's middle; on a row as wide as the sidebar (Projects, whose words don't say it
+shows every project's tasks), `align` end: its right edge at the row's.
 
 ### Dialog — `.alert`, `.modal`
 
@@ -473,8 +475,8 @@ tall with its icon (14) and words in `--muted`.
   Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
   with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word a section label's: `--text-xs`, 500,
-  `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +: clicked, every
-  project's tasks on one board, "All projects", each row with its project's name (a `.tag` at
+  `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, its tooltip, All
+  projects, over it at its right end: clicked, every project's tasks on one board, "All projects", each row with its project's name (a `.tag` at
   its title's column's right end, every row's lined up there), and the task box as every board has it, with a project picker
   right of its worktree's (a pill, as that is, `Folder` and its name; its list the projects, each
   with `Folder` (No project one of them), then New project, `+`, whose menu, Projects' +'s, opens beside it, what's chosen there
@@ -600,8 +602,8 @@ tall with its icon (14) and words in `--muted`.
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
   (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
   Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
-- **Settings**: a page; its sections down its column as list items, Account first, New projects last over each project's
-  own. Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
+- **Settings**: a page; its sections down its column as list items, Account first, New projects last (a project's own
+  settings are its Settings…'s dialog, not a section here). Beside them, every section, one under the other, 24 apart (32 under the last), in a column at most 640 wide in
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
   its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
@@ -619,7 +621,7 @@ tall with its icon (14) and words in `--muted`.
   the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
-  › Team, Create a team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser
+  › Team, Create a new team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser
   is the one shown once the window's back. Every task is in the team it was made in (the one shown then; an agent's or a
   reviewer's, its task's), and the app shows the team shown's tasks alone, yours and the others' alike: every board, the
   sidebar, a task's page. Switching team shows that team's. A task with none (made before tasks took a team, or signed
@@ -629,15 +631,17 @@ tall with its icon (14) and words in `--muted`.
   (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's
   instructions are its first message too (and what's typed to it later, more of them).
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
-  name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
+  name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
   (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
   invite link joins.
-- **Settings › Team**: its rows as every setting's: Name (an input for its owners, saved on Enter or leaving it; else its
-  name, and Leave, which asks first), Invite link (a Copy field, and for its owners New link, which asks first), then a
-  row per member, Members the first one's label (their Avatar and name, then their GitHub login and Owner, `--faint`;
-  Remove, for its owners, which asks first); last, a little apart, Create a team (ghost), which becomes an input for its
-  name: Enter makes it, theirs, and shows it. Void's servers out of reach (no teams read): a line, `.empty`, Teams
+- **Settings › Team**: every team the account's in (that it owns or was invited to), in the team switcher's order, each
+  16 under the one before it; each its rows as every setting's, what only its owners can do there for its owners alone:
+  Name (an input for its owners, saved on Enter or leaving it; else its name, and Leave, which asks first), Invite link (a
+  Copy field, and for its owners New link, which asks first), then a row per member, Members the first one's label (their
+  Avatar and name, then their GitHub login and Owner, `--faint`; Remove, for its owners, which asks first). Every team's
+  members and link are read as its teams are known, so the page opens whole. Last, a little apart, Create a new team
+  (ghost), which becomes an input for its name: Enter makes it, theirs, and shows it. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm manager and its agents' tabs (no ×,

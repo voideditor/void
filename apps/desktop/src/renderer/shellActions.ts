@@ -198,6 +198,12 @@ function projectActions(s: Shell) {
       s.setSettingsOpen(true);
     },
     openShare: () => s.setInviting(true),
+    /** Invite people…'s Create a new team: Settings › Team, as far down as its Create a new team. */
+    openNewTeam: () => {
+      s.setInviting(false);
+      s.setSettingsSection("new-team");
+      s.setSettingsOpen(true);
+    },
     newTask: s.newTask,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,

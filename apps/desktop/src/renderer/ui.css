@@ -1482,6 +1482,12 @@
   margin-top: 20px;
 }
 
+/* A link beside a dialog's buttons, at their left (Invite people…'s Create a new team): on their line, as far left as the words over it. */
+.alert-buttons .alert-aside {
+  align-self: center;
+  margin-right: auto;
+}
+
 .modal {
   z-index: 41;
   display: flex;

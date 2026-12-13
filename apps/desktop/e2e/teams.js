@@ -1,0 +1,219 @@
+// Teams, signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the team switcher's menu and Projects' tooltip at their
+// rows' right ends; Invite people… (the team shown's settings, its invite link's words picked out only till a click off,
+// Create a new team a link to Settings › Team, as far down as its Create a new team); Settings › Team, every team the
+// account's in (one it owns and one it was invited to), what only owners can do there for that team's owners alone, all of
+// it there as it opens; no project's own settings in Settings.
+// Usage: node e2e/teams.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { fakeCloud } = require("./fakes/cloud");
+
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "teams");
+const HOME = path.join(WORK, "home");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const REPO = path.join(WORK, "demo");
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 900)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const near = (a, b) => Math.abs(a - b) <= 1;
+
+const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const ME = id(1);
+const LEE = id(2);
+const ACME = id(100);
+const SIDE = id(101);
+// Acme's, enough members that its Create a new team is under the page's end as Team's shown.
+const PEOPLE = ["Sam Rivera", "Priya Shah", "Ana Lopez", "Bo Chen", "Cy Diaz", "Dee Fox", "Eli Gray"].map((name, i) => ({ id: id(10 + i), display_name: name }));
+const SEED = {
+  profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, { id: LEE, display_name: "Lee Park", github_login: "leep" }, ...PEOPLE],
+  orgs: [
+    { id: ACME, name: "Acme" },
+    { id: SIDE, name: "Side project" },
+  ],
+  org_members: [
+    { org_id: ACME, user_id: ME, role: "owner" },
+    ...PEOPLE.map((p) => ({ org_id: ACME, user_id: p.id, role: "member" })),
+    { org_id: SIDE, user_id: LEE, role: "owner" },
+    { org_id: SIDE, user_id: ME, role: "member" },
+  ],
+};
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [HOME, BIN, REPO, path.join(DATA, "threads")]) fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
+
+/** In the page: an element's box, rounded to half pixels. */
+function boxes(selectors) {
+  const of = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.x, y: r.y, r: r.right, b: r.bottom, w: r.width, h: r.height };
+  };
+  return Object.fromEntries(Object.entries(selectors).map(([name, selector]) => [name, of(document.querySelector(selector))]));
+}
+
+/** In the page: what `selector`'s box is each frame (from its first) for `ms`, as "x y w h". */
+function framesOf([selector, ms]) {
+  return new Promise((resolve) => {
+    const seen = [];
+    const end = performance.now() + ms;
+    const tick = () => {
+      const el = document.querySelector(selector);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        seen.push([r.x, r.y, r.width, r.height].map(Math.round).join(" "));
+      }
+      if (performance.now() < end) requestAnimationFrame(tick);
+      else resolve(seen);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+(async () => {
+  const cloud = await fakeCloud(SEED);
+  cloud.signIn(DATA, ME);
+  const errors = [];
+  const app = await electron.launch({
+    executablePath: ELECTRON,
+    args: [APP, "--hidden", "--mock-ai"],
+    env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+    timeout: 30000,
+  });
+  app.process().stderr.on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
+  const page = await app.firstWindow();
+  page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
+  page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 600));
+  await page.waitForSelector(".team-switcher", { timeout: 20000 });
+  // Every team's members read once the teams are known: by now, as the user would open them.
+  await sleep(1500);
+
+  // ---- the team switcher's menu: under its row, its right edge at the row's
+  await page.locator(".team-switcher").click();
+  await page.locator(".team-menu").waitFor();
+  await sleep(200);
+  let at = await page.evaluate(boxes, { row: ".team-switcher", menu: ".team-menu" });
+  check(near(at.menu.r, at.row.r) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its right edge at the row's", at);
+  const teams = await page.locator(".team-menu .menu-item .label").allTextContents();
+  check(same(teams.slice(0, 2), ["Acme", "Side project"]), "its teams: the one it owns and the one it's in", teams);
+
+  // ---- Invite people…: the team shown's settings; its link's words picked out on a click, and not once it's clicked off
+  await page.locator(".team-menu .menu-item", { hasText: "Invite people…" }).click();
+  const dialog = page.locator(".alert.invite");
+  await dialog.waitFor();
+  const opened = await page.evaluate(framesOf, [".alert.invite", 400]);
+  check(opened.length > 4 && opened.every((f) => f === opened[0]), "Invite people… opens whole: as tall from its first frame (its members read already)", opened);
+  const field = dialog.locator(".copy-field input");
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/invite-"));
+  check((await dialog.locator(".share-new").count()) === 0 && (await dialog.locator(".setting-label", { hasText: "Name" }).count()) === 1, "it's the team shown's settings alone: no Create a new team row in it");
+  const picked = () => field.evaluate((el) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length, left: el.scrollLeft }));
+  await field.click();
+  const onClick = await picked();
+  check(onClick.start === 0 && onClick.end === onClick.length && onClick.length > 0, "its invite link, clicked: its words picked out (and copied)", onClick);
+  await dialog.locator(".alert-description").click();
+  const off = await picked();
+  check(off.start === off.end && off.left === 0, "clicked off: its words aren't picked out any more, its start shown", off);
+  await field.click();
+  await page.keyboard.press("Tab");
+  const tabbed = await picked();
+  check(tabbed.start === tabbed.end, "nor once the focus leaves it", tabbed);
+
+  // ---- Create a new team: a link at the buttons' left, on Done's line; it shows Settings › Team as far down as its button
+  at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
+  const linkText = await dialog.locator(".alert-aside").textContent();
+  check(
+    linkText === "Create a new team" && near(at.link.x, at.title.x) && Math.abs(at.link.y + at.link.h / 2 - (at.done.y + at.done.h / 2)) <= 1,
+    "Create a new team: a link at the buttons' left, as far left as the title, on Done's line",
+    { linkText, ...at },
+  );
+  await dialog.locator(".alert-aside").click();
+  const settings = page.locator(".page.settings");
+  await settings.waitFor();
+  await dialog.waitFor({ state: "detached" });
+  await sleep(400);
+  const shown = await page.evaluate(() => {
+    const view = document.querySelector(".settings-page");
+    const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
+    const button = document.querySelector('.settings-section[data-section="share"] .share-new .button').getBoundingClientRect();
+    const page = view.getBoundingClientRect();
+    return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
+  });
+  check(shown.chosen === "Team" && shown.top >= shown.pageTop && shown.bottom <= shown.pageBottom && shown.scrolled > 0, "it opens Settings on Team, scrolled down as far as its Create a new team, clear of the fades", shown);
+
+  // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
+  const team = (teamId) => page.locator(`.team-settings[data-team="${teamId}"]`);
+  const listed = await page.locator(".team-settings").evaluateAll((els) => els.map((el) => el.dataset.team));
+  check(same(listed, [ACME, SIDE]), "Settings › Team lists every team the account's in, as the switcher does", listed);
+  const owned = {
+    name: await team(ACME).locator("input").first().inputValue().catch(() => null),
+    newLink: await team(ACME).getByRole("button", { name: "New link" }).count(),
+    removes: await team(ACME).getByRole("button", { name: "Remove" }).count(),
+    leave: await team(ACME).getByRole("button", { name: "Leave" }).count(),
+  };
+  check(same(owned, { name: "Acme", newLink: 1, removes: PEOPLE.length, leave: 0 }), "the one it owns: its name to type over, New link, Remove by each other member", owned);
+  const joined = {
+    name: await team(SIDE).locator(".setting-value").first().textContent(),
+    inputs: await team(SIDE).locator("input:not([readonly])").count(),
+    newLink: await team(SIDE).getByRole("button", { name: "New link" }).count(),
+    removes: await team(SIDE).getByRole("button", { name: "Remove" }).count(),
+    leave: await team(SIDE).getByRole("button", { name: "Leave" }).count(),
+    members: await team(SIDE).locator(".share-name").allTextContents(),
+    link: await team(SIDE).locator(".copy-field input").inputValue(),
+  };
+  check(
+    same(joined, { name: "Side project", inputs: 0, newLink: 0, removes: 0, leave: 1, members: ["Lee Park", "Andrew"], link: `https://void-dispatch.com/join/invite-${SIDE.slice(-4)}` }),
+    "the one it was invited to: its name and Leave, its link to copy; no renaming, no New link, no Remove",
+    joined,
+  );
+  const create = await page.locator('.settings-section[data-section="share"] .share-new .button').textContent();
+  const lastTeam = await page.evaluate(() => {
+    const section = document.querySelector('.settings-section[data-section="share"]');
+    return [...section.querySelectorAll(":scope > .team-settings, :scope > .share-new")].map((el) => el.className);
+  });
+  check(create === "Create a new team" && lastTeam.at(-1).includes("share-new"), "last, after the teams: Create a new team", { create, lastTeam });
+  // No project's own settings here: those are its Settings…'s.
+  const sections = await page.locator(".settings-nav-item .label").allTextContents();
+  check(!sections.includes("demo") && sections.at(-1) === "New projects", "Settings has no project's own section", sections);
+
+  // ---- Settings opens whole: Team as tall from its first frame (every team's members read already)
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  const frames = await page.evaluate(framesOf, ['.settings-section[data-section="share"]', 500]);
+  check(frames.length > 4 && frames.every((f) => f.split(" ").slice(2).join(" ") === frames[0].split(" ").slice(2).join(" ")), "Settings opens whole: Team as tall from its first frame", frames);
+  await page.keyboard.press("Escape");
+  await settings.waitFor({ state: "detached" });
+
+  // ---- Projects' tooltip, All projects: over its row, its right edge at the row's
+  await page.locator(".sidebar-head-label").hover();
+  await page.locator(".tooltip", { hasText: "All projects" }).waitFor();
+  await sleep(250);
+  at = await page.evaluate(boxes, { label: ".sidebar-head-label", tip: ".tooltip" });
+  check(near(at.tip.r, at.label.r) && at.tip.b <= at.label.y, "Projects' tooltip, All projects: over its row, its right edge at the row's", at);
+
+  check(errors.length === 0, "no errors in the console", errors);
+  await app.close();
+  cloud.close();
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

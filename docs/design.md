@@ -322,13 +322,14 @@ A task on its project's board, as Linear has one: a row 36 tall at least (`--tex
 its title in where that heading's name is, its ⋯ as far in from its end as from its background's top and bottom (Hover
 buttons), every row's columns the same, 10 apart: its status's icon (Status icon), then its title, cut short, then its pull
 request's number (`.tag`); nothing says why it waits on you (its icon does: Needs you). Right after its title, in a
-column of its own (24) left of its priority's, so every row's lines up there, its next step: a
+column of its own (72) left of its priority's, so every row's lines up there, its next step: a
 backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"), a hover button, which starts it; a
 started one's readiness, shown always, only to say so (its tooltip; clicking it is clicking the row), once its agents are
 done (neither at work nor waiting on you) and it has no lines not committed: Ready to PR (`GitPullRequestArrow`,
 `--pr-open`), its work committed and no pull request yet; Ready to Merge (`GitMerge`, `--pr-merged`), its pull request
 open (none while a review's comments wait to be posted), or its agents' branches with work it hasn't (`Merge`). Lines not
-committed are at its title's right end instead (+N −M, `--text-xs`, `--added` and `--removed`, its digits tabular). Its priority is in a column of its own (24) after its next step's, so every row's
+committed are there instead, shown always (+N −M, `--text-xs`, `--added` and `--removed`, its digits tabular); the column
+is 72 wide, what's in it at its right end. Its priority is in a column of its own (24) after its next step's, so every row's
 lines up there, once it has one (a button, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium,
 Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there
 (its right-click menu's Priority sets one). Then who sees it (14: Just me),

@@ -201,7 +201,7 @@ function stepOf(row: Row): Step | null {
   return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(chat) };
 }
 
-/** A started task's worktree's work: its uncommitted lines (+N −M) by its title; with none, what it's ready for (RowReady). */
+/** A started task's worktree's work, in its next step's column: its uncommitted lines (+N −M); with none, what it's ready for (RowReady). */
 type Work = { counts: ReactNode; pr: ReactNode };
 function workOf(row: Row, { projects, statuses }: MenuContext): Work | null {
   if (row.kind !== "local" || !row.worktreePath) return null;
@@ -432,8 +432,8 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
         onOpen();
       }}
     >
-      <RowTitle row={row} renaming={renaming} onRenamed={onRenamed} counts={work?.counts} />
-      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : work?.pr)}</span>
+      <RowTitle row={row} renaming={renaming} onRenamed={onRenamed} />
+      <span className="task-step">{!renaming && (step ? <RowStep step={step} /> : <>{work?.counts}{work?.pr}</>)}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
       <span className="task-time">{since(row.at)}</span>
@@ -445,8 +445,8 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
-/** Its title: its status before it, then how often, its PR's number, its project's name; its uncommitted lines at its end. */
-function RowTitle({ row, renaming, onRenamed, counts }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void; counts: ReactNode }) {
+/** Its title: its status before it, then how often, its PR's number, its project's name. */
+function RowTitle({ row, renaming, onRenamed }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void }) {
   return (
     <span className="task-title">
       <StatusIcon status={row.status} />
@@ -454,7 +454,6 @@ function RowTitle({ row, renaming, onRenamed, counts }: { row: Row; renaming: bo
       {row.every && <span className="tag">{EVERY[row.every]}</span>}
       {row.pr && <span className="tag">#{row.pr}</span>}
       {row.place && <span className="tag task-place">{row.place}</span>}
-      {counts}
     </span>
   );
 }

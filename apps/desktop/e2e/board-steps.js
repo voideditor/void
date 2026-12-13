@@ -151,10 +151,14 @@ const reviewers = () => {
   const passive = await row("Add the receipt").locator(".task-step button").count();
   check(create.hidden === "visible" && create.after === 10 && create.x === send.x && create.green && create.tip === "Ready to PR" && passive === 0, "a ready task's Ready to PR: there too, in line with Send, shown always, green; only to say so (no button)", { ...create, passive });
   const inPrWork = await row("Fix the totals").evaluate((r) => {
-    const counts = r.querySelector(".task-title > .line-counts");
-    return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(r.querySelector(".task-title").getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, steps: r.querySelectorAll(".task-step > *").length };
+    const [step, counts] = [r.querySelector(".task-step"), r.querySelector(".task-step > .line-counts")];
+    return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(step.getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, visible: getComputedStyle(step).visibility, signs: r.querySelectorAll(".task-step .pr-step").length };
   });
-  check(inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.steps === 0, "a task with lines not committed: +3 −0 at its title's end, ready for nothing till they are", inPrWork);
+  check(
+    inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.visible === "visible" && inPrWork.signs === 0,
+    "a task with lines not committed: +3 −0 in its next step's column, at its right end, shown always; ready for nothing till they're committed",
+    inPrWork,
+  );
   check((await row("Fix the totals").locator('[aria-label="Ready to PR"]').count()) === 0, "no Ready to PR on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
 

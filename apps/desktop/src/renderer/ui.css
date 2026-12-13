@@ -1271,24 +1271,13 @@
 .model-menu {
   position: relative;
   display: flex;
-  width: 280px;
+  /* As narrow as Effort with its longest level (Default) leaves room for: a model's longer name is cut short. */
+  width: 180px;
   height: min(280px, var(--radix-dropdown-menu-content-available-height));
   box-shadow: none;
   font-size: var(--text-sm);
   /* Outlined only, as its Effort levels are: no shadow. */
   box-shadow: none;
-}
-
-/* Under its models, one row split in even halves: Fast at its left (its bolt at its right end), Effort at its right (its
-   level and chevron at its right end, the level close up to the chevron: a half has room for its longest, Default). */
-.model-menu-tune {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 2px;
-}
-
-.model-menu-tune .menu-value {
-  padding-left: 0;
 }
 
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */

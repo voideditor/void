@@ -85,7 +85,7 @@ const CATALOG = {
       "deepseek-v4": chat("DeepSeek V4", { ...efforts("low", "medium", "high"), ...fast({ service_tier: "priority" }) }),
       "deepseek-lite": chat("DeepSeek Lite", { reasoning: false, ...efforts("low", "high") }),
       // A name longer than the menu is wide: cut short, said whole on hover.
-      "deepseek-v4-preview": chat("DeepSeek V4 Extended Thinking Preview, Long Context"),
+      "deepseek-v4-preview": chat("DeepSeek V4 Extended Thinking Preview"),
     },
   },
 };
@@ -171,21 +171,10 @@ const threads = () =>
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
     }, 15000);
   };
-  /**
-   * Effort's menu, opened by pointing at it as a hand does, going there and resting on it, never quite still: back from Fast
-   * beside it, within a moment of leaving Effort, Radix takes the pointer for one heading into the levels and holds them
-   * shut, opening them on its next move after. Its levels, each its name, (Recommended) if it's the default, ✓ if picked.
-   */
+  /** Effort's menu, opened by pointing at it: its levels, each its name, (Recommended) if it's the default, ✓ if picked. */
   const levels = async () => {
-    const at = await effortRow.boundingBox();
-    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
-    await page.mouse.move(x, y, { steps: 8 });
-    const shown = page.locator(".effort-menu");
-    for (let i = 0; i < 20 && !(await shown.isVisible()); i++) {
-      await sleep(150);
-      await page.mouse.move(x + (i % 2), y);
-    }
-    await shown.waitFor({ timeout: 3000 });
+    await effortRow.hover();
+    await page.locator(".effort-menu").waitFor({ timeout: 3000 });
     return page
       .locator(".effort-menu .menu-item")
       .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
@@ -262,7 +251,9 @@ const threads = () =>
   const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const opened = await sizeOf();
   const rowHeights = await menu.locator("[cmdk-item]").evaluateAll((els) => [...new Set(els.map((el) => el.offsetHeight))]);
-  check(opened[0] === 280 && opened[1] <= 280 && same(rowHeights, [24]), "one size, about a model picker's: 280 wide, 280 tall at most, its rows 24", { opened, rowHeights });
+  // Narrow, Effort's longest level still whole beside it.
+  const effortCut = await effortRow.evaluate((el) => [...el.querySelectorAll(".label, .menu-value")].filter((x) => x.scrollWidth > x.clientWidth).length);
+  check(opened[0] === 180 && opened[1] <= 280 && same(rowHeights, [24]) && effortCut === 0, "one size, narrow: 180 wide, 280 tall at most, its rows 24, Effort and its level whole", { opened, rowHeights, effortCut });
   await railButton("OpenAI").click();
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
   check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
@@ -280,7 +271,7 @@ const threads = () =>
   const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });
   const cut = await longRow.locator(".label").evaluate((el) => el.scrollWidth > el.clientWidth);
   await longRow.hover();
-  const whole = page.locator(".tooltip", { hasText: "DeepSeek V4 Extended Thinking Preview, Long Context" });
+  const whole = page.locator(".tooltip", { hasText: "DeepSeek V4 Extended Thinking Preview" });
   await whole.waitFor({ timeout: 3000 }).catch(() => {});
   check(cut && (await whole.count()) === 1, "a name cut short, hovered: said whole in a tooltip", { cut, tooltips: await page.locator(".tooltip").allInnerTexts() });
   await menu.locator("[cmdk-item]").filter({ hasText: /^DeepSeek V4$/ }).hover();
@@ -311,20 +302,8 @@ const threads = () =>
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
-  // One row under the models, split in even halves: Fast at its left, its bolt at its end; Effort at its right, its level at
-  // the row's right end; none of their words cut short.
-  const row = await fastRow.evaluate((fast) => {
-    const box = (el) => el.getBoundingClientRect().toJSON();
-    const effort = fast.parentElement.querySelector('[aria-haspopup="menu"]');
-    const cut = [...fast.parentElement.querySelectorAll(".label, .menu-value")].filter((el) => el.scrollWidth > el.clientWidth).length;
-    return { row: box(fast.parentElement), fast: box(fast), word: box(fast.querySelector(".label")), bolt: box(fast.querySelector("svg")), effort: box(effort), level: box(effort.querySelector(".menu-value")), cut };
-  });
-  check(
-    row.fast.top === row.effort.top && row.fast.left === row.row.left && row.effort.left > row.fast.right && row.effort.right === row.row.right && Math.abs(row.fast.width - row.effort.width) < 1 && row.row.right - row.level.right > 0 && row.row.right - row.level.right < 40 && row.cut === 0,
-    "Fast and Effort in one row, split evenly: Fast its left half, Effort its right, its level at the row's right end, nothing cut short",
-    row,
-  );
-  check(row.bolt.left - row.word.right > 8 && row.fast.right - row.bolt.right >= 0 && row.fast.right - row.bolt.right <= 10, "Fast's bolt at its half's end", row);
+  const boltEnd = await fastRow.evaluate((el) => el.getBoundingClientRect().right - el.querySelector("svg").getBoundingClientRect().right);
+  check(boltEnd >= 0 && boltEnd <= 10, "Fast's bolt at its row's right end", boltEnd);
   await shot("opus");
 
   // ---- Fast turned on: kept for the model, its bolt filled, in the pill too, the menu still open; sent as Anthropic's speed
@@ -392,9 +371,9 @@ const threads = () =>
   await pickModel("Gemini 4 Pro");
   check((await pillText()) === "Gemini 4 Pro", "levels with no default known: the pill its name alone", await pillText());
   await openMenu();
-  // Its longest level, in its half whole.
+  // Its longest level, whole in the narrow menu.
   const defaultCut = await effortRow.evaluate((el) => [...el.querySelectorAll(".label, .menu-value")].filter((x) => x.scrollWidth > x.clientWidth).length);
-  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && defaultCut === 0 && (await disabled(fastRow)), "Effort Default (whole, in its half), Fast disabled", { text: await effortRow.innerText(), defaultCut });
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && defaultCut === 0 && (await disabled(fastRow)), "Effort Default (whole), Fast disabled", { text: await effortRow.innerText(), defaultCut });
   const geminiLevels = await levels();
   check(same(geminiLevels, ["Low", "High"]), "its two levels, none checked or recommended", geminiLevels);
   await shot("default");

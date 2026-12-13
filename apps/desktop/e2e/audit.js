@@ -662,24 +662,25 @@ const byId = (id) => saved().find((t) => t.id === id);
   const took = Date.now() - made;
   check((await shownTab()) === "Agent 2" && took < 400 && (await page.locator(".page-loading").count()) === 0, "29. A new agent's tab there at once, nothing swapped in", { took });
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec (the Swarm manager and reviewers have)");
-  check((await page.locator(".messages:not([hidden]) .make-reviewer").count()) === 1, "31. A new agent, before it's written to, can quietly be made a reviewer agent");
-  await page.locator(".main-tab-item", { hasText: "Agent 1" }).click({ button: "right" });
-  const worked = await menu();
-  await page.keyboard.press("Escape");
-  check(!worked.includes("Make reviewer"), "32. Not one that's been written to", worked);
+  check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it a reviewer");
+  /** A tab, right-clicked: its menu's entries, none if none opens. */
+  const tabMenu = async (label) => {
+    await page.locator(".main-tab-item", { hasText: label }).click({ button: "right" });
+    const opened = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+    const entries = opened ? await menu() : [];
+    if (opened) await page.keyboard.press("Escape");
+    return entries;
+  };
+  const agentMenus = [await tabMenu("Agent 1"), await tabMenu("Agent 2")];
+  check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
   const reviewer = await page.evaluate(() => ({
     icon: !!document.querySelector(".main-tab-item.selected .reviewer-icon"),
     hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent?.trim() ?? null,
   }));
   check(reviewer.icon && reviewer.hint === "Reviewer agents run after other agents finish", "33. Reviewer agents: a magnifier at their tab's left; “Reviewer agents run after other agents finish”", reviewer);
-  await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Save to repo" }).hover();
-  await sleep(300);
-  const saveTo = await menu();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  check(saveTo.includes("Run on every swarm, here") && saveTo.includes("Make agent"), "34. A reviewer saved to the repo from its tab: on every swarm, here (or on every PR, signed in to a team)", saveTo);
+  const reviewerMenu = await tabMenu("Reviewer 1");
+  check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: nothing saves it to the repo (PR reviewers are the project's own) or makes it an agent", reviewerMenu);
   await page.locator('.main-header button[aria-label="Close Agent 2"]').click();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const deleted = Date.now();

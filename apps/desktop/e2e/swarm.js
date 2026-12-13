@@ -1,5 +1,6 @@
 // A task's swarm (docs/design.md, A task): its Swarm manager's tab, and + for an agent, a plain chat in the task's worktree
-// (no spec, nothing made for it), there and gone at once, no page swapped in meanwhile and nothing frozen. + on every task:
+// (no spec, nothing made for it), there and gone at once, no page swapped in meanwhile and nothing frozen. The Swarm manager's
+// reviewers, run as it likes; neither theirs nor an agent's tab switches one to the other, or copies it into other swarms. + on every task:
 // a backlog one's agent linked to its chat, in its row, deleted with it, and taken along when it's started. A backlog task's
 // Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
@@ -206,28 +207,26 @@ const byId = (id) => saved().find((t) => t.id === id);
   const back = await until(() => JSON.stringify(byId(MANAGER.id)?.messages.at(-1) ?? "").includes("passed"), 10000);
   check(!!verdict && !!back, "run_reviewers: its reviewer reviews the work now, and its verdict (passed) comes back to the Swarm manager", byId(MANAGER.id)?.messages.at(-1));
 
-  // ---- a reviewer saved to the repo, to run on every swarm here: the other swarm gets it too, as a tab
+  // ---- a reviewer's tab, right-clicked: no menu (nothing saves it to the repo, nor makes it an agent); the other swarms get
+  // no copy of it
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Save to repo" }).hover();
-  await page.locator(".menu .menu-item", { hasText: "Run on every swarm, here" }).click();
-  const repo = await until(() => {
-    const file = path.join(DATA, "repo-reviewers.json");
-    const all = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
-    return all.length === 1 && all[0];
-  });
-  const copy = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === byId(POLICY.id)?.worktreePath));
-  check(!!repo && repo.runs.kind === "local" && repo.instructions === "Check that nothing logs a secret." && !!copy && copy.repoReviewer === repo.id, "Save to repo › Run on every swarm, here: saved, and the other swarm gets a copy", { repo, copy: copy && { repoReviewer: copy.repoReviewer } });
+  const reviewerMenu = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+  if (reviewerMenu) await page.keyboard.press("Escape");
+  check(!reviewerMenu, "a reviewer's tab, right-clicked: no menu (no Save to repo, no Make agent)");
   await page.locator(".page-title .crumb").click();
   await row("Write the privacy policy").click();
-  await until(async () => (await tabs()).includes("Reviewer 1"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Reviewer 1"]), "its tab there", await tabs());
+  await plus.waitFor({ timeout: 10000 });
+  await sleep(500);
+  check(same(await tabs(), ["Swarm manager"]) && !saved().some((t) => t.role === "reviewer" && t.worktreePath === byId(POLICY.id)?.worktreePath), "another swarm: its Swarm manager alone, no copy of the reviewer", await tabs());
 
-  // ---- a new agent, before it's written to: made a reviewer agent, from its chat's quiet line
+  // ---- a new agent, before it's written to: an agent, with nothing in its chat or on its tab to make it a reviewer
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
-  await page.locator(".messages:not([hidden]) .make-reviewer").click();
-  await until(async () => (await tabs()).includes("Reviewer 2"), 5000);
-  check(same(await tabs(), ["Swarm manager", "Reviewer 1", "Reviewer 2"]) && (await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "Make it a reviewer agent: its tab Reviewer 2, its instructions to type as messages (no note)", await tabs());
+  await page.locator(".messages:not([hidden])").waitFor();
+  await page.locator(".main-tab-item", { hasText: "Agent 1" }).click({ button: "right" });
+  const agentMenu = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+  if (agentMenu) await page.keyboard.press("Escape");
+  check(same(await tabs(), ["Swarm manager", "Agent 1"]) && (await page.locator(".make-reviewer").count()) === 0 && !agentMenu, "a new agent: no line in its chat to make it a reviewer, no menu on its tab", { tabs: await tabs(), agentMenu });
   await page.locator(".page-title .crumb").click();
 
   // ---- its tabs, each picked: that one shown, and its chat; then quickly, one after another: the last one's

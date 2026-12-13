@@ -33,9 +33,11 @@ import struct
 import subprocess
 import sys
 import time
+import urllib.parse
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Iterator
 
 __all__ = ["create_worktree", "WorktreeError"]
 
@@ -166,7 +168,6 @@ elif sys.platform == "win32":
     # There's no directory clone, so files are cloned one by one, on threads (the kernel calls
     # release the GIL), through \\?\ paths, as node_modules goes past 260 characters.
     import threading
-    from concurrent.futures import ThreadPoolExecutor
     from ctypes import wintypes as _w
 
     _ATOMIC = False
@@ -640,16 +641,159 @@ def _skip_set(src: Path, dest: Path, include_ignored: bool, exclude: Iterable[st
     return skip
 
 
-def _warn_about_virtualenvs(src: Path, skip: set[str]) -> None:
-    # A Python virtualenv hardcodes its own absolute path (script shebangs, and the .pth
-    # files of editable installs, which `uv sync` / `pip install -e .` create), so a
-    # cloned venv silently runs and imports code from the *source* worktree.
-    for cfg in src.glob("*/pyvenv.cfg"):
-        rel = cfg.parent.name
-        # (an untracked-but-not-ignored venv is fine: `git clean` removes it from the clone)
-        if rel not in skip and _git_ok(src, "check-ignore", "-q", f"{rel}/"):
-            _warn(f"{rel}/ is a Python virtualenv that points back at {cfg.parent}; "
-                  f"exclude it (--exclude {rel}) and recreate it in the new worktree")
+# --------------------------------------------------------------------------- virtualenvs
+#
+# A Python virtualenv records its own absolute path: in its scripts' shebangs, its activate
+# scripts and pyvenv.cfg, and its editable installs (`uv sync`, `pip install -e .`), whose .pth
+# files, finders and direct_url.json name the project's folder. Cloned as it is, a venv in the
+# new worktree would run the source's Python and import the source's code, so tests there
+# would quietly check the source. Wherever it names the source, it's made to name the new
+# worktree instead.
+
+# Where a venv was made, as its activate script and pyvenv.cfg (Python 3.11+'s) record it.
+_MADE_AT = re.compile(rb"(?:VIRTUAL_ENV=(?:\$\(cygpath )?|^command = .* )(['\"]?)([^'\"\r\n]+?)\1\)?[ \t\r]*$", re.M)
+_MAX_REPOINTED = 2 << 20  # bytes: far more than any script or install record
+
+
+def _virtualenvs(src: Path, skip: set[str]) -> list[str]:
+    """The Python virtualenvs that will be cloned: the ignored folders with a pyvenv.cfg, and
+    those right inside an ignored top-level folder (direnv's .direnv/python-3.12, tox's
+    .tox/py312). One that's untracked but not ignored needs nothing: `git clean` drops it."""
+    listed = _git(src, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", check=False)
+    found = set()
+    for p in listed.split("\0"):
+        if p.endswith("/pyvenv.cfg"):  # a folder ignored by its own .gitignore (uv's, Python 3.13's) has its files listed
+            found.add(p[:-len("/pyvenv.cfg")])
+        elif p.endswith("/"):
+            folder = p.rstrip("/")
+            if os.path.isfile(src / folder / "pyvenv.cfg"):
+                found.add(folder)
+            elif "/" not in folder:
+                try:
+                    with os.scandir(src / folder) as it:
+                        found.update(f"{folder}/{e.name}" for e in it
+                                     if e.is_dir(follow_symlinks=False) and os.path.isfile(os.path.join(e.path, "pyvenv.cfg")))
+                except OSError:
+                    pass
+    return sorted(rel for rel in found if not _skipped(rel, skip))
+
+
+def _skipped(rel: str, skip: set[str]) -> bool:
+    """Whether `rel`, or a folder it's in, isn't cloned."""
+    parts = rel.split("/")
+    return any("/".join(parts[:i]) in skip for i in range(1, len(parts) + 1))
+
+
+def _forms(path: str) -> list[str]:
+    """`path` as a venv's files write it: as it is, and as a file URL (direct_url.json's); on
+    Windows also with forward slashes, and with doubled backslashes (in Python and JSON strings)."""
+    url = path.replace(os.sep, "/")
+    forms = [path, "file://" + ("" if url.startswith("/") else "/") + urllib.parse.quote(url, safe="/:")]
+    if os.sep == "\\":
+        forms += [url, path.replace("\\", "\\\\")]
+    return forms
+
+
+def _venv_files(venv: Path) -> Iterator[Path]:
+    """What in a venv can name where it is: pyvenv.cfg, its scripts (shebangs, activate scripts),
+    and in site-packages, editable installs' records (.pth files, setuptools' finders, egg-links,
+    direct_url.json) and links (flit's --symlink)."""
+    def entries(folder: Path) -> list[os.DirEntry]:
+        try:
+            with os.scandir(folder) as it:
+                return list(it)
+        except OSError:
+            return []
+
+    yield venv / "pyvenv.cfg"
+    for folder in ("bin", "Scripts"):
+        yield from (Path(e.path) for e in entries(venv / folder))
+    for site in [*venv.glob("lib*/*/site-packages"), venv / "Lib" / "site-packages"]:
+        for e in entries(site):
+            if e.name.endswith(".dist-info"):
+                yield Path(e.path, "direct_url.json")
+            elif (e.is_symlink() or e.name.endswith((".pth", ".egg-link"))
+                  or (e.name.startswith("__editable__") and e.name.endswith(".py"))):
+                yield Path(e.path)
+
+
+def _repoint_virtualenv(src: Path, dest: Path, rel: str) -> None:
+    """Make the clone of the venv at `rel` name the new worktree wherever it names the source."""
+    venv, windows = dest / rel, os.sep == "\\"
+
+    def fold(b: bytes) -> bytes:  # Windows' paths are any case
+        return b.lower() if windows else b
+
+    roots = {str(src)}
+    if sys.platform == "darwin" and str(src).startswith("/private/"):
+        roots.add(str(src)[len("/private"):])  # /tmp and /var, as a venv made there spells them
+    for recorded in ("pyvenv.cfg", "bin/activate", "Scripts/activate"):
+        try:
+            text = (venv / recorded).read_bytes()
+        except OSError:
+            continue
+        for match in _MADE_AT.finditer(text):  # made in the source, perhaps through a symlink to it
+            made = os.fsdecode(match.group(2))
+            for suffix in {"/" + rel, os.sep + rel.replace("/", os.sep)}:
+                root = made[:-len(suffix)] if made.endswith(suffix) else ""
+                if root and os.path.normcase(os.path.realpath(root)) == os.path.normcase(str(src)):
+                    roots.add(root)
+    table: dict[bytes, bytes] = {}
+    for root in roots:
+        for old, new in zip(_forms(root), _forms(str(dest))):
+            table.setdefault(fold(os.fsencode(old)), os.fsencode(new))
+    # Longest first, and whole: a path that only starts like the source's (<source>-other) is another.
+    olds = b"|".join(re.escape(old) for old in sorted(table, key=len, reverse=True))
+    pattern = re.compile(rb"(?<![\w.\-])(" + olds + rb")(?=[/\\'\"\s:;,)\]]|$)", re.M | (re.I if windows else 0))
+
+    seen, changed, stuck = set(), 0, []
+    for path in _venv_files(venv):
+        try:
+            st = os.lstat(path)
+        except OSError:
+            continue
+        if (st.st_dev, st.st_ino) in seen:  # once each (lib64 is often lib): a second pass could go deeper
+            continue
+        seen.add((st.st_dev, st.st_ino))
+        if stat.S_ISLNK(st.st_mode):
+            target = os.readlink(path)
+            for root in sorted(roots, key=len, reverse=True):
+                at, prefix = os.path.normcase(target), os.path.normcase(root)
+                if at == prefix or at.startswith(prefix + os.sep):
+                    new_target = str(dest) + target[len(root):]
+                    os.unlink(path)
+                    os.symlink(new_target, path, target_is_directory=os.path.isdir(new_target))
+                    changed += 1
+                    break
+            continue
+        if not stat.S_ISREG(st.st_mode) or st.st_size > _MAX_REPOINTED:
+            continue
+        data = path.read_bytes()
+        folded = fold(data)
+        if not any(old in folded for old in table):
+            continue
+        if b"\0" in data[:8192]:  # a binary, like Windows' Scripts/*.exe launchers, can't be rewritten
+            stuck.append(path.relative_to(venv).as_posix())
+            continue
+        new = pattern.sub(lambda m: table[fold(m.group(1))], data)
+        if new != data:
+            with open(path, "r+b") as f:  # in place: its mode stays, as do any hardlinks to it
+                f.write(new)
+                f.truncate()
+            changed += 1
+    log.debug("virtualenv %s/: re-pointed %d files at the new worktree", rel, changed)
+    if stuck:
+        names = ", ".join(stuck[:3]) + (f" and {len(stuck) - 3} more" if len(stuck) > 3 else "")
+        _warn(f"{rel}/ is a Python virtualenv whose launchers ({names}) still run the source worktree's Python; "
+              f"recreate it in the new worktree")
+
+
+def _repoint_virtualenvs(src: Path, dest: Path, venvs: list[str]) -> None:
+    for rel in venvs:
+        try:
+            _repoint_virtualenv(src, dest, rel)
+        except Exception as exc:  # worth a warning, never a failed worktree
+            _warn(f"couldn't re-point the Python virtualenv {rel}/ at the new worktree ({exc}); recreate it there")
 
 
 # --------------------------------------------------------------------------- main entry point
@@ -741,13 +885,15 @@ def create_worktree(
         hash_name = _git(src, "rev-parse", "--show-object-format").strip()
         snapshot = _read_index_snapshot(src_index)  # must be read BEFORE cloning
         lap("worktree add")
-        cloned = True
+        cloned, venvs = True, []
         try:
             # 2. Clone the source's files. Tracked, untracked and ignored files all come
             #    along at this point; the steps below make git's view consistent again.
             skip = _skip_set(src, dest, include_ignored, exclude)
-            _warn_about_virtualenvs(src, skip)
-            _clone_tree(src, dest, skip)
+            with ThreadPoolExecutor(1) as pool:  # the Python virtualenvs among them, found meanwhile
+                found = pool.submit(_virtualenvs, src, skip) if include_ignored else None
+                _clone_tree(src, dest, skip)
+            venvs = found.result() if found else []
         except OSError as exc:
             # A file that couldn't be cloned (one in use, say): never worse than `git worktree
             # add`, so start over without cloning.
@@ -756,6 +902,8 @@ def create_worktree(
             for child in dest.iterdir():
                 if child.name != ".git":
                     _remove(child)
+        if cloned:  # the virtualenvs cloned still name the source: they're to name this worktree
+            _repoint_virtualenvs(src, dest, venvs)
         lap("clone")
         # 3. Build the index. Fast path: the source's index with its stat cache re-pointed
         #    at the clones. Fallback: the source HEAD's tree with an empty stat cache.

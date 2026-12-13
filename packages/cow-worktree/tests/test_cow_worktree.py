@@ -319,18 +319,85 @@ class CowWorktreeTest(unittest.TestCase):
         self.assertMatchesCommit(wt, "origin/feature")
         self.assertEqual(git(wt, "rev-parse", "--abbrev-ref", "mine@{upstream}").strip(), "origin/feature")
 
+    @unittest.skipIf(WINDOWS, "a venv's scripts are .exe launchers there (the next test)")
     @needs_clones
-    def test_warns_about_cloning_a_virtualenv(self):
+    def test_a_cloned_virtualenv_runs_and_imports_the_new_worktrees_code(self):
+        repo = self.repo
+        (repo / "src/mypkg").mkdir(parents=True)
+        (repo / "src/mypkg/__init__.py").write_bytes(b"")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "mypkg")
+        link = self.tmp / "link"  # made through a link to the repo, it records that spelling of its path
+        os.symlink(repo, link)
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(link / ".venv")], check=True)
+        venv = repo / ".venv"
+        (venv / ".gitignore").write_bytes(b"*\n")  # uv's and Python 3.13's: ignored by nothing else
+        site = next(venv.glob("lib/*/site-packages"))
+        # An editable install, as uv and pip make them, and a path that only starts like the repo's.
+        private = str(repo)[len("/private"):] if sys.platform == "darwin" and str(repo).startswith("/private/") else None
+        (site / "_mypkg.pth").write_text(f"{repo}/src\n{repo}-other/src\n" + (f"{private}/src\n" if private else ""))
+        (site / "__editable___mypkg_0_1_finder.py").write_text(f"MAPPING: dict[str, str] = {{'mypkg': '{repo}/src/mypkg'}}\n")
+        (site / "mypkg-0.1.dist-info").mkdir()
+        (site / "mypkg-0.1.dist-info/direct_url.json").write_text(json.dumps({"dir_info": {"editable": True}, "url": f"file://{repo}"}))
+        (venv / "bin/mytool").write_text(f"#!{link}/.venv/bin/python\nimport mypkg\nprint(mypkg.__file__)\n")  # a console script
+        (venv / "bin/mytool").chmod(0o755)
+        before = {p: p.read_bytes() for p in [*site.iterdir(), venv / "bin/mytool", venv / "bin/activate", venv / "pyvenv.cfg"] if p.is_file()}
+
+        with self.assertLogs("cow_worktree", "DEBUG") as logs, mock.patch.object(cow_worktree, "_warn") as warn:
+            wt = self.create("topic")
+        warn.assert_not_called()
+        self.assertMatchesCommit(wt, "main")
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
+
+        def run(*args) -> str:
+            return subprocess.run(args, env=env, capture_output=True, encoding="utf-8", check=True).stdout.strip()
+
+        mine = str(wt / "src/mypkg/__init__.py")
+        self.assertEqual(run(str(wt / ".venv/bin/python"), "-c", "import mypkg; print(mypkg.__file__)"), mine)
+        self.assertEqual(run(str(wt / ".venv/bin/mytool")), mine)
+        self.assertEqual(run(str(venv / "bin/mytool")), str(repo / "src/mypkg/__init__.py"))
+        site_wt = wt / site.relative_to(repo)
+        self.assertEqual((site_wt / "_mypkg.pth").read_text().splitlines(),
+                         [f"{wt}/src", f"{repo}-other/src"] + ([f"{wt}/src"] if private else []))
+        self.assertIn(f"'mypkg': '{wt}/src/mypkg'", (site_wt / "__editable___mypkg_0_1_finder.py").read_text())
+        self.assertEqual(json.loads((site_wt / "mypkg-0.1.dist-info/direct_url.json").read_text())["url"], f"file://{wt}")
+        activate = (wt / ".venv/bin/activate").read_text()
+        self.assertIn(f"{wt}/.venv", activate)
+        self.assertNotIn(str(link), activate)
+        for p, data in before.items():  # the source's venv as it was
+            self.assertEqual(p.read_bytes(), data, p)
+        self.assertIn("virtualenv .venv/: re-pointed", "\n".join(logs.output))
+
+    @needs_clones
+    def test_warns_of_a_cloned_virtualenvs_launchers(self):
         (self.repo / ".git/info/exclude").write_bytes(b".venv/\n")
-        (self.repo / ".venv/bin").mkdir(parents=True)
-        (self.repo / ".venv/pyvenv.cfg").write_text("home = /usr/bin\n")
+        (self.repo / ".venv/Scripts").mkdir(parents=True)
+        (self.repo / ".venv/pyvenv.cfg").write_bytes(b"home = C:\\Python312\n")
+        # As pip and uv make them for Windows: an .exe with the venv's Python's path in it, which can't be rewritten.
+        python = os.fsencode(self.repo / ".venv/Scripts/python.exe")
+        launcher = b"MZ\x90\x00" + bytes(64) + b"#!" + python + b"\r\nPK\x05\x06" + bytes(18)
+        (self.repo / ".venv/Scripts/pytest.exe").write_bytes(launcher)
         with mock.patch.object(cow_worktree, "_warn") as warn:
-            self.create("topic")
-        self.assertIn(".venv/ is a Python virtualenv", warn.call_args.args[0])
+            wt = self.create("topic")
+        warn.assert_called_once()
+        self.assertIn(".venv/ is a Python virtualenv whose launchers (Scripts/pytest.exe)", warn.call_args.args[0])
+        self.assertEqual((wt / ".venv/Scripts/pytest.exe").read_bytes(), launcher)
         with mock.patch.object(cow_worktree, "_warn") as warn:
             wt = self.create("topic2", exclude=[".venv"])
         warn.assert_not_called()
         self.assertFalse((wt / ".venv").exists())
+
+    @needs_clones
+    def test_finds_virtualenvs_deeper_in(self):
+        (self.repo / ".git/info/exclude").write_bytes(b".venv/\n.direnv/\n")
+        venvs = ["services/api/.venv", ".direnv/python-3.12"]  # in a folder; and direnv's, in an ignored folder
+        for rel in venvs:
+            (self.repo / rel / "lib/python3.12/site-packages").mkdir(parents=True)
+            (self.repo / rel / "pyvenv.cfg").write_bytes(b"home = /usr/bin\n")
+            (self.repo / rel / "lib/python3.12/site-packages/_mypkg.pth").write_text(os.path.join(self.repo, "src") + "\n")
+        wt = self.create("topic")
+        for rel in venvs:
+            self.assertEqual((wt / rel / "lib/python3.12/site-packages/_mypkg.pth").read_text(), os.path.join(wt, "src") + "\n", rel)
 
     def test_without_ignored_files(self):
         wt = self.create("topic", include_ignored=False)

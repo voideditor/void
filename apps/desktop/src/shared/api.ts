@@ -132,9 +132,16 @@ export interface Api {
   cancelGoogle: () => Promise<void>;
   /** The GitHub login linked to the Void account, which PR reviewers go by. */
   gitHubLinked: () => Promise<string | null>;
-  /** In the browser: its login once it's back; null once cancelled (cancelGitHub). */
+  /**
+   * In the browser, GitHub's account picker first (the GitHub CLI's suggested): its login once it's back, the one linked before
+   * unlinked; null once cancelled (cancelGitHub).
+   */
   connectGitHub: () => Promise<string | null>;
   cancelGitHub: () => Promise<void>;
+  /** While a sign-in waits in the browser (GitHub's, Google's), its page opened again. */
+  reopenSignIn: () => Promise<void>;
+  /** The Void account's GitHub unlinked, and the GitHub CLI signed out if Void signed it in (one signed in before Void stays). */
+  disconnectGitHub: () => Promise<void>;
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
@@ -196,7 +203,6 @@ export interface Api {
   signInToGitHub: () => Promise<GitHubAccount>;
   /** signInToGitHub rejects with an AbortError. */
   cancelGitHubSignIn: () => Promise<void>;
-  signOutOfGitHub: () => Promise<GitHubAccount>;
   /** The curated plugins matching `search`, then the MCP registry's, a page at a time (`cursor`). */
   pluginRegistry: (search: string, cursor: string | null) => Promise<RegistryPage>;
   /** An icon (an https address) as a data: URL; null if it can't be read. */

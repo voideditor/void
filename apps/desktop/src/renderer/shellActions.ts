@@ -4,6 +4,7 @@ import type { AgentThread, AppCommand, BrowserState, CreateThreadInput, NewProje
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { NEW_TAB } from "./ChatTabs";
+import { askVoidSwarm, WHY } from "./ConnectGitHub";
 import { closeFileTab } from "./fileDrafts";
 import { firstLine, type NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
@@ -68,8 +69,8 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, title: st
   })();
 }
 
-/** What a box makes: on every project's board, in the project picked in it (or none). */
-async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }) {
+/** What a box makes: on every project's board, in the project picked in it (or none). False: nothing (GitHub not connected for a PR reviewer). */
+async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<boolean> {
   const { text, task } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
   const input = { ...target, text, files: box.files, spec: s.aiSettings?.mode === "spec", ...made, ...some("model", s.aiSettings?.model) };
@@ -80,25 +81,36 @@ async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string
   };
   switch (task.kind) {
     case "run":
-      return startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, task.title || box.send?.worktreeName || firstLine(text));
+      startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, task.title || box.send?.worktreeName || firstLine(text));
+      return true;
     case "backlog": {
       queryClient.setQueryData(stateKey, (await api.createThread({ ...input, start: false })).state);
       if (box.files.length) s.setView((current) => (current?.kind === "new" ? { ...current, files: [] } : current));
-      return;
+      return true;
     }
-    // A PR reviewer: made, and its project's settings, which list them, open.
-    case "reviewer": {
-      const projectId = inProject();
-      await updateState(() => api.addRepoReviewer({ projectId, name: task.title, instructions: text, runs: "pr" }));
-      return s.setProjectSettingsFor(projectId);
-    }
+    case "reviewer":
+      return makeReviewer(s, inProject(), task.title, text);
     // A recurring task: a task as any other, made now (opened, as one run is), and again every hour, day or week.
     case "recurring": {
       const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, every: task.every, ...made });
       queryClient.setQueryData(stateKey, next);
       if (threadId) s.openThread(threadId);
+      return true;
     }
   }
+}
+
+/**
+ * A PR reviewer: GitHub connected first (reviewers find whose pull requests are whose by it); made, its project's settings,
+ * which list them, open, and void-swarm's access to the repository's asked for. Not connected, nothing's made: false.
+ */
+async function makeReviewer(s: Shell, projectId: string, name: string, instructions: string): Promise<boolean> {
+  // Void's servers out of reach, saving it says so: GitHub isn't asked for first.
+  if (s.state.cloud.available && !(await s.connectGitHub(WHY.reviewer))) return false;
+  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "pr" }));
+  s.setProjectSettingsFor(projectId);
+  await askVoidSwarm(s.confirm, s.state.projects.find((p) => p.id === projectId)?.repo ?? null);
+  return true;
 }
 
 async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
@@ -170,10 +182,13 @@ function projectActions(s: Shell) {
       if ("name" in what) return s.setNaming(what.name);
       void addProject(what.add).then((projectId) => projectId && s.startNew(projectTarget(projectId)));
     },
-    /** The new project's name, typed in the sidebar's list (null, none). */
+    /** The new project's name, typed in the sidebar's list (null, none); one on GitHub, made once GitHub's connected. */
     nameProject: (name: string | null) => {
+      const how = s.naming;
       s.setNaming(null);
-      if (name && s.naming) createProject(s, name, s.naming);
+      if (!name || !how) return;
+      if (how === "local") return createProject(s, name, how);
+      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && createProject(s, name, how));
     },
     /** Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. */
     removeProject: (projectId: string) =>

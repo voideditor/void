@@ -5,6 +5,7 @@ import type { AgentThread, AppState, NewProjectKind, Project, Thread, Worktree }
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useConfirm } from "./ConfirmDialog";
+import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { draftKey } from "./newChatDrafts";
 import { queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
@@ -343,7 +344,7 @@ export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
-  return { ...s, ...side, ...pages(s, side), confirm: useConfirm(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), confirm: useConfirm(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

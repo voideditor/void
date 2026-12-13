@@ -174,6 +174,8 @@ if (args.includes("--input")) {
   { mode: 0o755 },
 );
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// Signed in to Void (the stand-in account), its GitHub not linked yet: Merge PR asks for it first.
+fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-1", email: "t@example.com" }, profile: {}, devices: [] }));
 const chat = {
   id: "11111111-2222-4333-8444-555555555555",
   projectId: "p-demo",
@@ -473,8 +475,27 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await until(() => viewed() > viewedBefore);
   check(viewed() > viewedBefore, "the pull request is fetched again, to show the review", { viewedBefore, viewed: viewed() });
 
-  // ---- Merge PR asks the worktree's agent in the shown chat, a message of its own (a conversation stays one: chat mode has no spec)
+  // ---- Merge PR, GitHub not connected (the account not linked): asked for first, saying why; Cancel sends nothing
+  const messagesBefore = threads().find((t) => t.id === chat.id)?.messages.length;
+  const dialog = page.getByRole("alertdialog");
   await suggestion.click();
+  await dialog.waitFor({ timeout: 5000 });
+  const asked = { title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent(), buttons: (await dialog.locator("button").allTextContents()).map((b) => b.trim()) };
+  check(
+    asked.title === "Connect GitHub" && asked.words === "We need access so the agent can merge this task’s pull request." && JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Connect GitHub"]),
+    "Merge PR, GitHub not connected: asked for first, saying why (so the agent can merge this task's pull request)",
+    asked,
+  );
+  await shot("merge-pr-ask");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.waitFor({ state: "detached" });
+  await sleep(500);
+  check(threads().find((t) => t.id === chat.id)?.messages.length === messagesBefore, "Cancel: nothing sent to the agent");
+  // Connect GitHub: the GitHub CLI signed in already, only Void authorized on GitHub (the stand-in at once); then it's sent.
+  await suggestion.click();
+  await dialog.getByRole("button", { name: "Connect GitHub" }).click();
+
+  // ---- Merge PR asks the worktree's agent in the shown chat, a message of its own (a conversation stays one: chat mode has no spec)
   await page.locator(".messages:not([hidden]) .message", { hasText: "Merge PR #7" }).waitFor({ timeout: 5000 });
   const sent = threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "user").at(-1);
   // A chat's message is saved numbered: "[text 3] " before it.

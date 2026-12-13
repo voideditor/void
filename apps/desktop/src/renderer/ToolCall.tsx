@@ -419,7 +419,7 @@ export function PlanSteps({ part }: { part: Part }) {
 }
 
 /** Its text where it has one, else all of it. */
-function outputText(output: unknown): string {
+export function outputText(output: unknown): string {
   const o = isRecord(output) ? output : {};
   return [output, o.output, o.content, o.screen, o.report, o.matches, o.transcript].find(isString) ?? JSON.stringify(output, null, 2);
 }

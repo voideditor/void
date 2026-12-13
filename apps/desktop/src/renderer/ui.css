@@ -1435,10 +1435,9 @@
   -webkit-app-region: no-drag;
 }
 
-/* A dialog's title, Settings' and the sign-in page's, a pull request's. */
+/* A dialog's title, Settings', a pull request's. */
 .alert-title,
 .modal-title,
-.sign-in-title,
 .pr-title {
   margin: 0;
   font-size: var(--text-xl);
@@ -1480,6 +1479,61 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: 20px;
+}
+
+/* GitHub's one-time code, to type on its page (Connect GitHub's first step): large, in the code face, spaced, selectable; a
+   line tall before it comes, so nothing moves as it does. */
+.device-code {
+  min-height: var(--leading-2xl);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-2xl);
+  letter-spacing: 0.1em;
+  user-select: text;
+}
+
+/* Waiting on something done elsewhere (GitHub's page, Google's, in the browser): a spinner, then what's waited on, in --muted. */
+.waiting {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* In a chat, something only the user can do (GitHub isn't connected): an outlined block, its icon, its title and a detail
+   under it, and its one button at its right. */
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.notice > svg {
+  flex: none;
+}
+
+.notice-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-title,
+.notice-detail {
+  margin: 0;
+}
+
+.notice-title {
+  font-weight: var(--weight-medium);
+}
+
+.notice-detail {
+  color: var(--muted);
 }
 
 .modal {

@@ -87,6 +87,8 @@ export function openWhenRead(client: QueryClient, file: string, open: () => void
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });
+/** The GitHub account linked to the Void account (PR reviewers go by it): its login, or null. */
+export const linkedQuery = queryOptions({ queryKey: ["github-linked"], queryFn: () => api.gitHubLinked() });
 export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId) });
 export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
   queryOptions({

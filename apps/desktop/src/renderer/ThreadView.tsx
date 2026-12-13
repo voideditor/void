@@ -10,6 +10,7 @@ import { api, errorMessage } from "./api";
 import { useFileDrop } from "./attachments";
 import { chatFor, retryReply } from "./chat";
 import { Composer, FileChip } from "./Composer";
+import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { Markdown } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
@@ -85,7 +86,8 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   };
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
   const resume = <button type="button" className="pr-suggestion" data-kind="resume" disabled={draft.busy} onClick={keepGoing}><Play size={13} /><span className="label">Resume</span></button>;
-  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, onMakeReviewer, waiting, answer, reply, pinned, thinking: replying && isThinking(answering) };
+  const onGitHub = () => void submit(TRY_AGAIN).catch(() => {});
+  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, onMakeReviewer, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), onGitHub };
   return (
     <div className="thread" data-chat={thread.id} {...draft.dropProps}>
       {drawn.has("legacy") && <ChatPane scroll={chatScroll} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
@@ -178,10 +180,12 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "on
   reply: Reply;
   pinned: Part | null;
   thinking: boolean;
+  /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
+  onGitHub: () => void;
 }
 
 /** The chat: its messages, the requests none of them shows, and what's still going. */
-function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, onMakeReviewer, waiting, answer, reply, pinned, thinking }: ChatLogProps) {
+function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, onMakeReviewer, waiting, answer, reply, pinned, thinking, onGitHub }: ChatLogProps) {
   const shown = (r: UserRequest) => messages.some((m) => m.parts.some((p) => isToolUIPart(p) && p.toolCallId === r.id));
   return (
     <>
@@ -191,6 +195,7 @@ function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, o
       )}
       <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
       {requests.filter((r) => !shown(r)).map((r) => <RequestCard key={r.id} request={r} onAnswer={onAnswer} />)}
+      <GitHubWanted messages={messages} onConnected={onGitHub} />
       {thinking && <LoaderCircle size={16} className="spin reply-pending" />}
       {agentsRunning > 0 && <p className="agents-running"><LoaderCircle size={12} className="spin" />{subagentsRunning(agentsRunning)}</p>}
     </>

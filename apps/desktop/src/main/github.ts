@@ -5,6 +5,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
 import { adopt, exec, release } from "./children";
+import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
@@ -15,9 +16,17 @@ export const CO_AUTHOR = "Co-authored-by: void-swarm[bot] <366858241+void-swarm[
 export const MADE_WITH = "Made with [Void](https://void-dispatch.com)";
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
 
-/** The GitHub CLI: the first on the app's PATH, else on the login shell's (an app opened from the Dock doesn't get Homebrew's). */
+/**
+ * The GitHub CLI: the first on the app's PATH, else on the login shell's (an app opened from the Dock doesn't get Homebrew's).
+ * Not found ("gh"), it's looked for again next time: installed meanwhile, Try again finds it.
+ */
 let binary: Promise<string> | null = null;
-const ghBinary = () => (binary ??= (async () => onPath("gh", process.env.PATH) ?? onPath("gh", (await shellEnv()).PATH) ?? "gh")());
+async function ghBinary(): Promise<string> {
+  binary ??= (async () => onPath("gh", process.env.PATH) ?? onPath("gh", (await shellEnv()).PATH) ?? "gh")();
+  const found = await binary;
+  if (found === "gh") binary = null;
+  return found;
+}
 const missing = (err: unknown) => err instanceof Error && "code" in err && err.code === "ENOENT";
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 const quiet = () => ({ ...process.env, GH_NO_UPDATE_NOTIFIER: "1", NO_COLOR: "1" });
@@ -35,7 +44,11 @@ async function gh(args: string[], { cwd, input, timeout = 30_000 }: { cwd?: stri
   });
 }
 const json = async <T>(schema: z.ZodType<T>, args: string[], options?: Parameters<typeof gh>[1]) => schema.parse(JSON.parse(await gh(args, options)));
-const ghUser = () => gh(["config", "get", "user", "--host", "github.com"]).then((out) => out.trim() || null, () => null);
+/** A GitHub login: letters, digits and single hyphens, 39 at most; anything else the CLI says isn't one. */
+const loginOf = (said: string) => (/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(said) ? said : null);
+const ghUser = () => gh(["config", "get", "user", "--host", "github.com"]).then((out) => loginOf(out.trim()), () => null);
+/** The GitHub CLI's login when Void signed it in: Disconnect signs that one out again, and leaves one signed in before Void alone. */
+const ours = dataFile<{ cli?: string }>("github.json", () => ({}));
 
 /** Nothing's asked of GitHub: quick, and right offline. */
 async function gitHubAccount(): Promise<GitHubAccount> {
@@ -79,7 +92,7 @@ async function signIn(signal: AbortSignal): Promise<void> {
 
 let signingIn: AbortController | null = null;
 
-/** The GitHub account new projects' repositories are made with: the GitHub CLI's. */
+/** The GitHub account new projects' repositories are made with, and pull requests opened as: the GitHub CLI's. */
 export const gitHubHandlers = {
   gitHubAccount,
   signInToGitHub: async () => {
@@ -90,15 +103,21 @@ export const gitHubHandlers = {
     } finally {
       if (signingIn === controller) signingIn = null;
     }
-    return gitHubAccount();
+    const account = await gitHubAccount();
+    const { login } = account;
+    if (login) await ours.change(() => ({ cli: login }));
+    return account;
   },
   cancelGitHubSignIn: () => signingIn?.abort(),
-  signOutOfGitHub: async () => {
-    const login = await ghUser();
-    await gh(["auth", "logout", "--hostname", "github.com", ...(login ? ["--user", login] : [])]);
-    return gitHubAccount();
-  },
 } satisfies Partial<Handlers>;
+
+/** The GitHub CLI signed out if Void signed it in and it's still that account; one signed in before Void is left as it is. */
+export async function signOutOurCli(): Promise<void> {
+  const { cli } = await ours.read();
+  if (!cli) return;
+  await ours.change(() => ({}));
+  if ((await ghUser())?.toLowerCase() === cli.toLowerCase()) await gh(["auth", "logout", "--hostname", "github.com", "--user", cli]);
+}
 
 /** The letters, digits, - _ and . GitHub allows, anything else a hyphen. */
 export function repoName(name: string): string {

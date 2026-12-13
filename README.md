@@ -101,7 +101,7 @@ read and change only their own rows, and only the columns the migration grants.
 |---|---|
 | `id` | The account (`auth.users.id`) |
 | `email` | The account's email, as Supabase Auth has it (kept by a trigger, not written by the app) |
-| `github_login`, `github_id` | The GitHub account linked in Settings › Account › GitHub (its Supabase Auth identity), copied there by `link_github()`; PR reviewers go by it |
+| `github_login`, `github_id` | The GitHub account linked by Connect GitHub (asked for where the app uses GitHub, or Settings › Account › GitHub: its Supabase Auth identity), copied there by `link_github()`; PR reviewers go by it |
 | `analytics_enabled` | Whether the person shares analytics: Settings › Configurations › Share analytics? |
 | `created_at`, `updated_at` | |
 
@@ -157,7 +157,7 @@ The project's settings, in Supabase's dashboard: Authentication › URL Configur
 Sign In / Providers › Google, the OAuth client "Dispatch (Supabase sign-in)" of the Google Cloud project "App - Dispatch"
 (useglass.ai), its redirect Supabase's `…/auth/v1/callback`; Sign In / Providers › GitHub, the GitHub OAuth app "Void"
 (voideditor), its callback Supabase's `…/auth/v1/callback`; Sign In / Providers › User Signups, Allow manual linking on,
-so Settings › Account › GitHub can link a person's GitHub account, which PR reviewers go by;
+so Connect GitHub can link a person's GitHub account, which PR reviewers go by;
 Emails › Templates, Confirm sign up and Reset password showing
 the code (`{{ .Token }}`); Emails › SMTP Settings, Resend's `smtp.resend.com`, sending from `auth@void-dispatch.com`
 (void-dispatch.com verified in Resend, its DKIM, SPF and DMARC records in Vercel's DNS).

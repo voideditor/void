@@ -5,11 +5,11 @@
 // middle under them, and Don't have an account? Sign up under the form; Continue with Google primary, and only the strip along
 // the top moving the window. A wrong password says so, in an error popup: what failed, and
 // why. Sign up: a new account's email is confirmed with the code emailed (its Back, back to signing up; a wrong code says
-// so), then, GitHub signed in already, the app opens, in its own theme again, getting started kept as done, the account
+// so), then the app opens (GitHub isn't asked for here: where it's used), in its own theme again, getting started kept as done, the account
 // keeping this computer and that it shares analytics (on unless turned off). Opened again, straight in. Settings › Account signs out, back to it;
 // signing up with that email again says to log in; Google signs in at once. Google, waiting in the browser: Cancel goes
 // back to where it came from, quietly; Google failing goes back, saying so. A forgotten password is chosen anew with a code
-// (each one's Back, back a view). Signed out of GitHub, its step comes after signing in. And someone who used the app before
+// (each one's Back, back a view). Signed out of GitHub, nothing asks for it: the app opens. And someone who used the app before
 // (projects on file) goes straight in. Step 3, AI connections, where the app has it, is gone past with nothing brought over.
 // Usage: node e2e/welcome.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -235,10 +235,10 @@ const pastConnections = async (page) => {
     check((await error(page)) === "That code is wrong or has expired.", "a wrong code says so", await error(page));
     await field(page, "Code").fill("123456");
     await button(page, "Continue").click();
-    // GitHub's signed in (the stand-in CLI): its step's skipped; AI connections gone past, the app.
+    // No GitHub step (it's asked for where it's used); AI connections gone past, the app.
     await pastConnections(page);
     const opened = await until(async () => (await shown(page)) === "app");
-    check(opened === true, "the code right, GitHub signed in already: the app opens", await shown(page));
+    check(opened === true, "the code right: the app opens", await shown(page));
     const after = await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
     const kept = JSON.parse(fs.readFileSync(path.join(FRESH, "getting-started.json"), "utf8"));
     check(kept.done === true && saved(FRESH).privacy === false && after === "system", "getting started's kept as done, sharing's on (as it is unless turned off), and the theme's back to the app's own", { kept, saved: saved(FRESH), after });
@@ -320,7 +320,7 @@ const pastConnections = async (page) => {
     await app.close();
   }
 
-  // ---- a forgotten password, chosen anew with a code; then GitHub signed out: its step, after signing in
+  // ---- a forgotten password, chosen anew with a code; then, GitHub signed out, the app all the same
   {
     const { app, page, logs } = await launch(SIGNED_OUT, { bin: NO_GITHUB });
     await worded(page, SIGN_UP);
@@ -343,10 +343,16 @@ const pastConnections = async (page) => {
     check(!!(await titled(page, "Choose a new password")), "a forgotten password: a code emailed, then a new password", await title(page));
     await field(page, "New password").fill("another-good-one");
     await button(page, "Continue").click();
-    check(!!(await titled(page, "Your GitHub")), "signed in, with GitHub signed out: its step", await title(page));
-    const github = await buttons(page);
-    check(JSON.stringify(github) === JSON.stringify(["Sign in with GitHub"]), "Sign in with GitHub", github);
-    await shot(app, "github");
+    // Titles shown on the way in: none GitHub's.
+    const seen = new Set();
+    await until(async () => {
+      const now = await page.evaluate(() => ({ title: document.querySelector(".welcome h1")?.innerText.replace(/\s+/g, " ") ?? null, past: !!document.querySelector(".sidebar, .welcome-connections") }));
+      if (now.title) seen.add(now.title);
+      return now.past;
+    });
+    await pastConnections(page);
+    const opened = await until(async () => (await shown(page)) === "app");
+    check(opened === true && ![...seen].some((t) => /GitHub/.test(t)) && (await page.locator(".sign-in").count()) === 0, "signed in, with GitHub signed out: no GitHub step, and the app opens (no page to sign in to GitHub on)", { opened, seen: [...seen] });
     check(logs.length === 0, "no errors", logs);
     await app.close();
   }

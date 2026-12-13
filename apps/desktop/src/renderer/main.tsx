@@ -11,8 +11,9 @@ import type { SetupState } from "../shared/types";
 import { api, platform } from "./api";
 import { App } from "./App";
 import { ConfirmProvider } from "./ConfirmDialog";
+import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
-import { accountQuery, agentThreadsQuery, aiSettingsQuery, queryClient, stateKey, statusQuery } from "./queries";
+import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
 import { ErrorPopups } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
 import "./styles.css";
@@ -34,6 +35,8 @@ async function readFirst(): Promise<Welcome | null> {
   const setup = await api.setup().catch(() => null);
   const welcome = setup?.needed ? await welcomeFor(setup) : null;
   const account = queryClient.prefetchQuery(accountQuery);
+  // The GitHub account linked, not waited for: what asks for GitHub (Create PR, New GitHub Repo) then knows at once it's connected.
+  void queryClient.prefetchQuery(linkedQuery);
   const state = await queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
   const projects = (state?.projects ?? []).flatMap((project) => [queryClient.prefetchQuery(statusQuery(project.id)), queryClient.prefetchQuery(agentThreadsQuery(project.id))]);
   await Promise.race([Promise.all([...projects, account, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
@@ -111,8 +114,10 @@ createRoot(document.getElementById("root") ?? document.body).render(
         {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
         <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
           <ConfirmProvider>
-            <Boot />
-            <ErrorPopups />
+            <ConnectGitHubProvider>
+              <Boot />
+              <ErrorPopups />
+            </ConnectGitHubProvider>
           </ConfirmProvider>
         </Tooltip.Provider>
       </LucideProvider>

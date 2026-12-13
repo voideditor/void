@@ -1,12 +1,12 @@
-import { Bot, Cloud, Laptop, Plus } from "lucide-react";
+import { Bot, Cloud, Laptop, Plus, Users } from "lucide-react";
 import type { RepoReviewer } from "../shared/types";
 import { Tip } from "./Tip";
 import { Caret } from "./ui/Caret";
 
 /**
- * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each reviewing every commit on a pull request, here
- * (`Laptop`) or in the cloud (`Cloud`). Its heading as a group's, `Bot` its icon, and + at its right, which opens the box
- * making a PR reviewer. A bot, clicked, its project's settings, where it's changed or removed.
+ * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit on a
+ * pull request here (`Laptop`) or in the cloud (`Cloud`). Its heading as a group's, `Bot` its icon, and + at its right, which
+ * opens the box making a PR reviewer. A bot, clicked, its project's settings, where it's changed or removed.
  */
 export function BoardBots({ bots, placeOf, folded, onFold, onAdd, onOpen }: {
   bots: RepoReviewer[];
@@ -43,7 +43,7 @@ export function BoardBots({ bots, placeOf, folded, onFold, onAdd, onOpen }: {
   );
 }
 
-/** A bot, a row as a task's is (its name where a task's title is), where it runs at its right. */
+/** A bot, a row as a task's is (its name where a task's title is): shared, where a task says who sees it; where it runs beside that. */
 function BotRow({ bot, place, onOpen }: { bot: RepoReviewer; place: string | null; onOpen: () => void }) {
   const local = bot.runs.kind === "local";
   const where = local ? "Local" : "Cloud";
@@ -67,13 +67,19 @@ function BotRow({ bot, place, onOpen }: { bot: RepoReviewer; place: string | nul
       </span>
       <span className="task-step" />
       <span className="task-share">
+        <Tip label="Shared with team">
+          <span className="task-share-icon" role="img" aria-label="Shared with team">
+            <Users size={14} />
+          </span>
+        </Tip>
+      </span>
+      <span className="task-person">
         <Tip label={where}>
-          <span className="task-share-icon" role="img" aria-label={where}>
+          <span className="task-share-icon bot-where" role="img" aria-label={where}>
             {local ? <Laptop size={14} /> : <Cloud size={14} />}
           </span>
         </Tip>
       </span>
-      <span className="task-person" />
       <span className="task-time" />
       <span className="task-actions" />
     </div>

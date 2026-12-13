@@ -185,11 +185,16 @@ const reviewers = () => {
   await until(async () => (await page.locator(".bot-row").count()) === 1);
   const bot = await page.evaluate(() => {
     const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');
-    return { name: r?.querySelector(".label")?.textContent ?? null, where: r?.querySelector(".task-share-icon")?.getAttribute("aria-label") ?? null, count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent };
+    return {
+      name: r?.querySelector(".label")?.textContent ?? null,
+      shared: r?.querySelector(".task-share .task-share-icon")?.getAttribute("aria-label") ?? null,
+      where: r?.querySelector(".task-person .bot-where")?.getAttribute("aria-label") ?? null,
+      count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
+    };
   });
   check(
-    made?.runs?.kind === "local" && same(bot, { name: "Check every change has a test", where: "Local", count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local PR reviewer of the project's, in Bots at once (its first line its name, Local), GitHub not asked for",
+    made?.runs?.kind === "local" && same(bot, { name: "Check every change has a test", shared: "Shared with team", where: "Local", count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local PR reviewer of the project's, in Bots at once (its first line its name; shared, and Local beside that), GitHub not asked for",
     { made, bot },
   );
   // Clicked, its project's settings, which list it.

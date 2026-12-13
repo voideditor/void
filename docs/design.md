@@ -593,7 +593,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   any then, among the others); deleted, it's gone, not made again; then Bots, its project's PR reviewers (every
   project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`), with +
   at its right where a row's ⋯ is, always shown (its tooltip "New PR reviewer"), which opens the box out making a PR
-  reviewer, its description focused; each bot a row as a task's is, its name where a title is, where it runs at its right
+  reviewer, its description focused; each bot a row as a task's is, its name where a title is, shared (every bot's the
+  team's: `Users`, "Shared with team", where a task says who sees it) and where it runs beside that, where a task's maker is
   (`Laptop`, "Local"; `Cloud`, "Cloud"), clicked, its project's settings (where it's changed or removed); Done, merged
   (`--pr-merged`; folded at first). A task's state as it's
   worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the

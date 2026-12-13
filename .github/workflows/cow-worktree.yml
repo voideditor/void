@@ -66,6 +66,8 @@ jobs:
         working-directory: packages/cow-worktree
         env:
           COW_WORKTREE_EXPECT_CLONES: ${{ matrix.clones }}
+          # where the made filesystem's set up, the runner's own disk is another one (ext4, NTFS), to make a worktree on
+          COW_WORKTREE_OTHER_FS: ${{ (matrix.fs == 'btrfs' || matrix.fs == 'xfs' || matrix.fs == 'refs' || matrix.fs == 'devdrive') && runner.temp || '' }}
         run: python -m unittest discover -s tests -v
 
       # Only for a commit that asks, with [bench] in its message: the benchmark's medium repo (20k tracked files, 40k in

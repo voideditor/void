@@ -100,7 +100,8 @@ comparisons count): `create_worktree` took 1.0 s on btrfs and on XFS, `git workt
 6. `git reset --hard` and `git clean -ffd` undo the source's uncommitted changes and drop
    its untracked files, rewriting only files that actually differ. Ignored files stay.
 7. `git checkout [-b] <branch>` writes only the files that differ between the source's
-   HEAD and the branch.
+   HEAD and the branch. On another commit, `git clean -ffd` then drops what the source
+   ignored and the branch doesn't, which would otherwise show up as untracked.
 8. Finally, the `post-checkout` hook runs with the same arguments `git worktree add` would
    pass it.
 

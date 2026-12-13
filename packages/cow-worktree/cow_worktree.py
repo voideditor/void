@@ -779,6 +779,11 @@ def create_worktree(
         #    below so that a failing hook can't fail (and tear down) a finished worktree.
         _git(dest, "-c", "core.hooksPath=/dev/null", *checkout)
         lap("checkout")
+        # 6. On another commit, what the source ignored that this one doesn't (its .gitignore
+        #    differs) would show as untracked here: gone, as `git worktree add` never made it.
+        if _git(dest, "rev-parse", "HEAD").strip() != src_head:
+            _git(dest, "clean", "-q", "-f", "-f", "-d")
+            lap("clean")
     except BaseException:
         _git(src, "worktree", "remove", "--force", "--force", str(dest), check=False)
         try:

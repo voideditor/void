@@ -240,8 +240,11 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   } satisfies Partial<Handlers>;
 }
 
-/** Resolves once the reply's streaming; rejects if it can't start (no model, say). */
-async function reply(id: string): Promise<void> {
+/**
+ * Resolves once the reply's streaming; rejects if it can't start (no model, say). Asked by a window's chat, or by the app
+ * itself for one no window shows (a PR review's: prReviews.ts), its chunks sent all the same.
+ */
+export async function reply(id: string): Promise<void> {
   if (going(id)) throw new Error("Already replying.");
   const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, message: null, stopped: false };
   replies.set(id, entry);

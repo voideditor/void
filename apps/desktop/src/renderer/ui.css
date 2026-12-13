@@ -806,6 +806,44 @@
   font-size: var(--text-sm);
 }
 
+/* When, at a list item's right end. */
+.list-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/*
+ * A block of content set apart in the page (docs/design.md, Block): outlined; a head 28 tall, its icon and words in --muted
+ * on --bubble, then its body.
+ */
+.block {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-md);
+  padding: 4px 10px;
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.block-head:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.block-body {
+  padding: 8px 10px;
+}
+
 /*
  * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, a
  * skill's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's

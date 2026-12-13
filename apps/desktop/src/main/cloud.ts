@@ -292,6 +292,7 @@ async function botsOf(projectId: string): Promise<PrBot[]> {
   return rows.map((r) => ({ id: r.id, name: r.name, color: r.color, systemPrompt: r.system_prompt, enabled: r.enabled }));
 }
 
+/** A PR reviewer's bot in the team's cloud: none's made while that's off (repoReviewers.ts makes each one that runs here). */
 export async function newBot(projectId: string, name: string, instructions: string): Promise<string> {
   const taken = new Set((await botsOf(projectId)).map((b) => b.color));
   const color = BOT_COLORS.find((c) => !taken.has(c)) ?? BOT_COLORS[0];

@@ -11,9 +11,8 @@ import { emit } from "../ipc";
 import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
-import { makeReviewer } from "../repoReviewers";
 import { pendingRequests } from "../requests";
-import { messageReviewer, reviewersOf, runReviewers } from "../reviewers";
+import { makeReviewer, messageReviewer, reviewersOf, runReviewers } from "../reviewers";
 import type { Store } from "../store";
 import { clip } from "../tasks";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -54,7 +53,7 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
  * copy-on-write tool, and marked as the task's (`layout.branches`), which shows it among the task's.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
-  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), task);
+  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task });
   await serialized(async () => {
     const layout = await store.layout();
     layout.branches[worktree.path] = task;
@@ -87,7 +86,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         return { branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
-    ...reviewerTools(ctx, store, task, chatsIn),
+    ...reviewerTools(ctx, task, chatsIn),
     list_branches: tool({
       description:
         "This task's branches: for each, whether its agent is working, waiting on the user, done, or failed (message it to try again); its last reply; the commits it has that this branch doesn't; its uncommitted files; and its chat's link, for what you tell the user of it.",
@@ -132,16 +131,16 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
 }
 
 /** The task's reviewer agents: adding one, following them, having them review, and talking to them. */
-function reviewerTools(ctx: ToolContext, store: Store, task: string, chatsIn: (worktree: string) => Promise<Thread[]>) {
+function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: string) => Promise<Thread[]>) {
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished, it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, and can have it review every pull request too. Gives its chat's link.",
+        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished, it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier. Gives its chat's link.",
       inputSchema: z.object({ instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"') }),
       execute: async ({ instructions }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
         if (!manager) throw new Error("This task has no Swarm manager.");
-        const made = await makeReviewer(store, manager, instructions);
+        const made = await makeReviewer(manager, instructions);
         emit("state:changed");
         return { link: chatLink("Reviewer", made.id) };
       },

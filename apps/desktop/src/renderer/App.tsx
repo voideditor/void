@@ -6,18 +6,18 @@ import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panel
 import type { AppState, ChatMode, SkillId, Thread, UserRequest } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { agentKey, agentTabValue, MainTabs, type AgentTab } from "./ChatTabs";
+import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
-import { askVoidSwarm, useConnectingGitHub, WHY } from "./ConnectGitHub";
+import { useConnectingGitHub, WHY } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
 import { Kanban, TaskFacts } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
+import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
 import { PrSuggestion } from "./prAction";
-import { answer, editThread, renameProject, save, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
+import { answer, editThread, renameProject, setChatMode, setProjectFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
-import type { MenuEntry } from "./RightClickMenu";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { SettingsModal } from "./SettingsModal";
@@ -28,7 +28,6 @@ import { useShellActions, type ShellActions, type SideActions } from "./shellAct
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
-import { showError } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
@@ -229,7 +228,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, chatPane, onC
                   <TaskTabs shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>
-                <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
+                {shell.reviewsShown ? <PastReviews runs={shell.reviewRuns} shown={shell.reviewsShown.run} onShow={shell.openReviews} /> : <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />}
                 {!thread && agentThread && (
                   <Suspense fallback={null}>
                     <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
@@ -261,30 +260,6 @@ function SideColumn({ shell, toggles, actions }: { shell: ShellModel; toggles: R
   );
 }
 
-const setReviewer = (chat: Thread, on: boolean) => save(() => api.setReviewer(chat.id, on));
-
-/**
- * A reviewer saved to its project's repo, one of every swarm's there, run here (local) or on every pull request (pr): there,
- * GitHub connected first (reviewers find whose pull requests are whose by it), then void-swarm's access to the repo asked for.
- */
-const saveReviewer = ({ connectGitHub, confirm, state }: ShellModel, chat: Thread, runs: "local" | "pr") =>
-  void (async () => {
-    const turningOn = runs === "pr" && !chat.cloudBot;
-    if (turningOn && !(await connectGitHub(WHY.reviewer))) return;
-    await updateState(() => api.saveReviewer(chat.id, runs));
-    if (turningOn) await askVoidSwarm(confirm, state.projects.find((p) => p.id === chat.projectId)?.repo ?? null);
-  })().catch((err: unknown) => showError("Couldn’t save it to the repo", err));
-
-/** A reviewer: saved to the repo (here, or with the cloud, on every pull request), or an agent again. An agent no one's written to yet: made a reviewer. */
-function agentMenu(chat: Thread, shell: ShellModel): MenuEntry[] | undefined {
-  if (chat.role === "agent" && chat.messages.length === 0) return [{ label: "Make reviewer", run: () => setReviewer(chat, true) }];
-  if (chat.role !== "reviewer") return undefined;
-  const saved = (runs: "local" | "pr") => !!chat.repoReviewer && runs === (chat.cloudBot ? "pr" : "local");
-  const runs: MenuEntry[] = [{ label: "Run on every swarm, here", checked: saved("local"), run: () => saveReviewer(shell, chat, "local") }];
-  if (shell.state.cloud.available) runs.push({ label: "Run on every pull request", checked: saved("pr"), run: () => saveReviewer(shell, chat, "pr") });
-  return [{ label: "Save to repo", submenu: runs }, { label: "Make agent", run: () => setReviewer(chat, false) }];
-}
-
 /** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
 function agentTabs(shell: ShellModel, actions: ShellActions): AgentTab[] {
   const { agentChats, task, openThread } = shell;
@@ -295,7 +270,6 @@ function agentTabs(shell: ShellModel, actions: ShellActions): AgentTab[] {
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path) : actions.remove(chat.id)),
     reviewer: chat.role === "reviewer" ? { cloud: !!chat.cloudBot, review: chat.review } : undefined,
-    menu: agentMenu(chat, shell),
   });
   const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];
@@ -312,6 +286,12 @@ function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: She
   return { shownAgent, chat, foreign, mode };
 }
 
+/** The tab shown: Past Reviews, an agent's, or the chat's (`tab`, for its mode). */
+function shownTabOf({ reviewsShown }: ShellModel, shownAgent: AgentChat | undefined, tab: string): string {
+  if (reviewsShown) return PAST_REVIEWS;
+  return shownAgent ? agentTabValue(shownAgent.key) : tab;
+}
+
 /**
  * The chat's tab, Swarm manager over a chat of the app's, for its mode; right-clicked, its other mode (with no chat of the
  * app's shown, the mode new chats start in). Over a task, its agents' tabs, + for another.
@@ -322,17 +302,18 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
   const other = mode === "spec" ? "legacy" : "spec";
   /** Its own mode, shown at once, then saved; new chats keep starting in the app's (chat, unless it's changed there). */
   const show = (manager: Thread, picked: ChatMode) => {
-    if (shownAgent) shell.openThread(manager.id);
+    if (shownAgent || shell.reviewsShown) shell.openThread(manager.id);
     if ((manager.mode ?? shell.aiSettings?.mode ?? "legacy") !== picked) editThread(manager.id, () => api.setThreadMode(manager.id, picked), (t) => ({ ...t, mode: picked }));
   };
   return (
     <MainTabs
       manager={!foreign}
       mode={tab}
-      view={shownAgent ? agentTabValue(shownAgent.key) : tab}
+      view={shownTabOf(shell, shownAgent, tab)}
       menu={foreign ? undefined : [{ label: other === "spec" ? "Spec mode" : "Chat mode", run: () => (chat ? show(chat, other) : setChatMode(other)) }]}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
       {...(shell.agentChats && { agents: agentTabs(shell, actions), onAddAgent: shell.addAgent })}
+      {...(shell.reviewRuns.length > 0 && { onPastReviews: () => shell.openReviews(null) })}
     />
   );
 }
@@ -375,7 +356,6 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onOpenSettings={actions.openApiKeys}
                 onBack={shell.goBack}
                 suggestion={shown ? suggestion : undefined}
-                onMakeReviewer={() => setReviewer(chat, true)}
               />
             </Suspense>
           )

@@ -13,17 +13,20 @@ import { userMessage } from "./messages";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
+import * as reviewRuns from "./reviewRuns";
 import { defaultBranchOf } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { runningSubagents, stopTasksOf } from "./tasks";
 
 /**
- * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it), and any a chat still
- * points at after git forgot them. Archived: marked so (or its task is), or its folder moved into .archived beside where it
- * was (the path it goes back to), unless another's there now.
+ * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's), and
+ * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
+ * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
  */
 async function projectWorktrees(project: StoredProject, threads: Thread[], layout: Layout) {
-  const { git, worktrees } = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
+  const found = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
+  const { git } = found;
+  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path));
   const away = new Set<string>();
   const taken = new Set<string>();
   for (const w of worktrees) {
@@ -33,7 +36,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     else w.path = from;
     away.add(w.path);
   }
-  const chats = threads.filter((t) => t.projectId === project.id);
+  const chats = threads.filter((t) => t.projectId === project.id && !t.reviewRun);
   for (const t of chats) {
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
@@ -96,10 +99,11 @@ export function loadState(): Promise<AppState> {
     const ordered = arrange(stored, (p) => p.id, layout.projects, true);
     layout.projects = ordered.order;
     const own = await ownWorktrees();
-    const threads = allThreads.filter((t) => t.projectId === null || shown.has(t.projectId)).sort((a, b) => a.createdAt - b.createdAt);
+    // A PR review's chat shows only in its task's Past Reviews.
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((project) => shownProject(project, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers] = await Promise.all([recurring.list(), repoReviewers.list()]);
+    const [recurrings, reviewers, runs] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list()]);
     return stateAnswer({
       projects,
       threads,
@@ -112,6 +116,7 @@ export function loadState(): Promise<AppState> {
       remoteTasks: remoteTasks(),
       recurring: inShown(recurrings),
       repoReviewers: inShown(reviewers),
+      reviewRuns: inShown(runs),
     });
   });
 }

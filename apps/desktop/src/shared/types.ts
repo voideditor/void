@@ -1,8 +1,11 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
+import type { ReviewRun } from "./reviewRuns";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
+/** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
+export type { ReviewRun } from "./reviewRuns";
 
 export interface Worktree {
   path: string;
@@ -355,6 +358,8 @@ export interface Thread {
   reviewing?: boolean;
   reviewedWork?: string;
   reviewRound?: number;
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its task's Past Reviews shows it. */
+  reviewRun?: string;
   messages: Message[];
 }
 
@@ -388,8 +393,9 @@ export type Role = "agent" | "reviewer";
 export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role === "reviewer";
 
 /**
- * A reviewer saved to a project's repo: a reviewer agent in every swarm of the project's, as a tab, running there once the
- * swarm's other agents finish (local), or on every pull request (pr: its bot, in the team's cloud, as Andrew's run).
+ * A project's PR reviewer (docs/design.md, PR reviewers): it reviews each new commit on a task's branch with a pull request
+ * open, here, in a worktree of its own (local); or on every pull request in the team's cloud (pr: its bot), which is off
+ * for now (none's made, those made before are listed).
  */
 export interface RepoReviewer {
   id: string;
@@ -399,8 +405,9 @@ export interface RepoReviewer {
   runs: { kind: "local" } | { kind: "pr"; bot: string };
 }
 
-/** A reviewer's verdict (Thread.review). */
+/** A reviewer's verdict (Thread.review, ReviewRun.review). */
 export type Review = { state: "running" | "none" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+
 
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
 export type Team = { id: string; name: string; role: "owner" | "member" };
@@ -492,6 +499,8 @@ export interface AppState {
   recurring: Recurring[];
   /** The projects' reviewers saved to their repos. */
   repoReviewers: RepoReviewer[];
+  /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
+  reviewRuns: ReviewRun[];
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */

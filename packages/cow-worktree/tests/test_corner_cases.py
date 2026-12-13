@@ -187,6 +187,20 @@ class CornerCaseTest(unittest.TestCase):
         wt = self.create("topic")
         self.assertMatchesCommit(wt, "main")
 
+    @unittest.skipIf(WINDOWS, "POSIX: an old git there is Linux's (Ubuntu 22.04's 2.34)")
+    def test_an_old_git_without_git_hook_still_runs_the_hook(self):
+        hook = self.repo / ".git/hooks/post-checkout"
+        log = self.tmp / "hook.log"
+        hook.write_bytes(f'#!/bin/sh\necho "$@" >> "{log}"\nexit 3\n'.encode())
+        hook.chmod(0o755)
+        with mock.patch.object(cow_worktree, "_git_version", return_value=(2, 34)), \
+                mock.patch.object(cow_worktree, "_warn") as warn:
+            wt = self.create("topic")
+        head = git(self.repo, "rev-parse", "main").strip()
+        self.assertEqual(log.read_text(), f"{'0' * 40} {head} 1\n")
+        self.assertIn("post-checkout hook exited with status 3", self.warnings(warn))
+        self.assertMatchesCommit(wt, "main")
+
     # ------------------------------------------------------------------ where it's made
 
     def test_a_worktree_on_another_filesystem(self):

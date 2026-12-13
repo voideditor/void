@@ -26,6 +26,7 @@ import errno
 import hashlib
 import logging
 import os
+import re
 import shutil
 import stat
 import struct
@@ -595,8 +596,11 @@ def _transplant_index(snapshot: tuple[bytes, int], src: Path, dst: Path, dst_ind
 
 def _worktrees(repo: Path) -> list[tuple[Path, str | None]]:
     """[(path, 'refs/heads/...' or None)] for every registered worktree."""
+    listed = _run_git(repo, "worktree", "list", "--porcelain", "-z")
+    # git before 2.36 (Ubuntu 22.04's is 2.34) has no -z: a line each, which a path can't have a newline in.
+    lines = listed.stdout.split("\0") if listed.returncode == 0 else _git(repo, "worktree", "list", "--porcelain").split("\n")
     out, cur = [], None
-    for line in _git(repo, "worktree", "list", "--porcelain", "-z").split("\0"):
+    for line in lines:
         if line.startswith("worktree "):
             cur = [Path(os.path.realpath(line[len("worktree "):])), None]
             out.append(cur)
@@ -795,16 +799,32 @@ def create_worktree(
     return _post_checkout(dest, lap)
 
 
+def _git_version() -> tuple[int, ...]:
+    """git's version: "git version 2.43.0", "2.39.5 (Apple Git-154)", "2.47.1.windows.1"."""
+    found = re.search(r"(\d+)\.(\d+)", _git(".", "version"))
+    return (int(found.group(1)), int(found.group(2))) if found else (0, 0)
+
+
 def _post_checkout(dest: Path, lap) -> Path:
     """The post-checkout hook, as `git worktree add` runs it: <null oid> <new HEAD> 1. Like
     git, a failing hook is reported but doesn't undo the worktree."""
     new_head = _git(dest, "rev-parse", "HEAD").strip()
     env = {k: v for k, v in os.environ.items() if k not in _GIT_LOCAL_ENV}
-    hook = subprocess.run(["git", "hook", "run", "--ignore-missing", "post-checkout", "--",
-                           "0" * len(new_head), new_head, "1"], cwd=dest, env=env,
-                          stdout=2)  # keep our stdout clean: the CLI prints only the path
-    if hook.returncode != 0:
-        _warn(f"post-checkout hook exited with status {hook.returncode}")
+    args = ["0" * len(new_head), new_head, "1"]
+    if _git_version() >= (2, 36):
+        command = ["git", "hook", "run", "--ignore-missing", "post-checkout", "--", *args]
+    else:  # no `git hook` yet: the hook itself, from core.hooksPath (the worktree's own folder its start) or the repo's
+        hooks = _git(dest, "config", "core.hooksPath", check=False).strip() or _git(dest, "rev-parse", "--git-path", "hooks").strip()
+        hook = os.path.join(dest, os.path.expanduser(hooks), "post-checkout")
+        command = [hook, *args] if os.access(hook, os.X_OK) else None
+    if command:
+        try:
+            ran = subprocess.run(command, cwd=dest, env=env, stdout=2)  # keep our stdout clean: the CLI prints only the path
+        except OSError as exc:
+            _warn(f"couldn't run the post-checkout hook: {exc}")
+        else:
+            if ran.returncode != 0:
+                _warn(f"post-checkout hook exited with status {ran.returncode}")
     lap("hooks")
     return dest
 

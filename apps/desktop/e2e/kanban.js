@@ -190,7 +190,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- a row, as Linear's: its title, who sees it, who made it (their face), when; Start and ⋯ only on hover; its group's
+  // ---- a row, as Linear's: its title, its next step's column, who sees it, who made it (their face), when; Send and ⋯ only on hover; its group's
   // name with a count, its title starting where that name does
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
@@ -202,19 +202,21 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
+      step: getComputedStyle(r.querySelector(".task-step")).visibility,
       heading: group.querySelector(".kanban-heading .label").textContent,
       count: group.querySelector(".kanban-count").textContent,
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-title", "task-share", "task-person", "task-time", "task-actions"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-title", "task-step", "task-share", "task-person", "task-time", "task-actions"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
+      rowLook.step === "hidden" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its priority, its title (its state its group's heading's, not its own), under its group's name, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
+    "a row: its priority, its title (its state its group's heading's, not its own), under its group's name, its next step's column, who sees it, who made it (their face), when; Send and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();

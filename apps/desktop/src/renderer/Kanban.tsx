@@ -427,11 +427,11 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step 
       <span className="task-title">
         {row.group !== row.status && <StatusIcon status={row.status} />}
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        <RowStep step={step} renaming={renaming} />
         {row.every && <span className="tag">{EVERY[row.every]}</span>}
         {row.pr && <span className="tag">#{row.pr}</span>}
         {row.place && <span className="tag task-place">{row.place}</span>}
       </span>
+      <span className="task-step"><RowStep step={step} renaming={renaming} /></span>
       <RowPeople shared={row.shared} person={row.person} />
       <span className="task-time">{since(row.at)}</span>
       <span className="task-actions">
@@ -442,12 +442,12 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step 
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
-/** A task's next step (Send, Create PR), right by its title, shown on hover: not while it's renamed. */
+/** A task's next step (Send, Create PR), in its column right after its title's, shown on hover: not while it's renamed. */
 function RowStep({ step, renaming }: { step: Step | null; renaming: boolean }) {
   if (!step || renaming) return null;
   return (
     <Tip label={step.label}>
-      <button type="button" className="row-button task-step" aria-label={step.label} onClick={step.run}>
+      <button type="button" className="row-button" aria-label={step.label} onClick={step.run}>
         {step.icon}
       </button>
     </Tip>

@@ -302,8 +302,8 @@ has one (a button 24 wide, its icon, Priority icon; clicked, its menu: No priori
 by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there (its right-click
 menu's Priority sets one). Then who sees it (14: Just me),
 who made it (their Avatar alone, their name its tooltip), when it last changed (32, at its right, `--text-sm` in
-`--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Its next step is right by its title (8
-after it), a hover button too: a backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"),
+`--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Its next step is in a column of its
+own (24) right after its title's, so every row's lines up there, the title's right end before it; a hover button too: a backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"),
 which starts it; a ready one's Create PR (`GitPullRequestArrow`, its tooltip "Create PR"), while its branch has work and
 no pull request, which asks its agent to open one, as the task's own Create PR does. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the

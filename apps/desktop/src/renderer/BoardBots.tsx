@@ -65,6 +65,7 @@ function BotRow({ bot, place, onOpen }: { bot: RepoReviewer; place: string | nul
         <span className="label">{bot.name}</span>
         {place && <span className="tag task-place">{place}</span>}
       </span>
+      <span className="task-step" />
       <span className="task-share">
         <Tip label={where}>
           <span className="task-share-icon" role="img" aria-label={where}>

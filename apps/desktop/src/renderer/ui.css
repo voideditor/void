@@ -535,12 +535,12 @@
  * heading's name is (--title-in); every row the same columns: its title (its pull request's number after it; its state is
  * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; its ⋯ at
  * its end, on hover, as far in from its end as from its background's top and bottom (5). Its next step (a backlog one's Send,
- * a ready one's Create PR) is right by its title, on hover too.
+ * a ready one's Create PR) is in a column of its own (24) right after its title's, on hover too.
  */
 .list-item.task-row {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px 20px 32px 76px;
+  grid-template-columns: minmax(0, 1fr) 24px 14px 20px 32px 76px;
   gap: 10px;
   height: auto;
   min-height: 36px;

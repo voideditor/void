@@ -132,15 +132,15 @@ const reviewers = () => {
     const hidden = await button.evaluate((b) => getComputedStyle(b).visibility);
     await row(title).hover();
     const shown = await button.evaluate((b) => {
-      const label = b.closest(".task-row").querySelector(".task-title > .label").getBoundingClientRect();
-      return { visibility: getComputedStyle(b).visibility, after: Math.round(b.getBoundingClientRect().left - label.right) };
+      const title = b.closest(".task-row").querySelector(".task-title").getBoundingClientRect();
+      return { visibility: getComputedStyle(b).visibility, x: Math.round(b.getBoundingClientRect().left), after: Math.round(b.getBoundingClientRect().left - title.right) };
     });
     return { hidden, ...shown, tip: await tipOf(button) };
   };
   const send = await stepOf("Write the docs", "Send");
-  check(send.hidden === "hidden" && send.visibility === "visible" && send.after === 8 && send.tip === "Send", "a backlog task's Send: right by its title (8 after it), shown on hover, its tooltip “Send”", send);
+  check(send.hidden === "hidden" && send.visibility === "visible" && send.after === 10 && send.tip === "Send", "a backlog task's Send: in its column right after its title's (10 after it), shown on hover, its tooltip “Send”", send);
   const create = await stepOf("Add the receipt", "Create PR");
-  check(create.hidden === "hidden" && create.visibility === "visible" && create.after === 8 && create.tip === "Create PR", "a ready task's Create PR: right by its title, shown on hover", create);
+  check(create.hidden === "hidden" && create.visibility === "visible" && create.after === 10 && create.x === send.x && create.tip === "Create PR", "a ready task's Create PR: there too, in line with Send, shown on hover", create);
   check((await row("Fix the totals").locator('button[aria-label="Create PR"]').count()) === 0, "none on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
 

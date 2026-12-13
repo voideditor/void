@@ -402,7 +402,7 @@ svg {
 .task-row[data-state="open"] .row-buttons,
 .task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
 .task-row:hover .task-step,
-.task-step:focus-visible,
+.task-step:focus-within,
 .spec-line:hover .spec-buttons {
   visibility: visible;
 }
@@ -732,9 +732,11 @@ svg {
   bottom: calc((36px - var(--control-sm)) / 2);
 }
 
-/* A task's next step (Send, Create PR), right by its title, shown on hover as its ⋯ is. */
+/* A task's next step (Send, Create PR): a column of its own right after its title's, so every row's lines up there, shown on
+   hover as its ⋯ is. */
 .task-step {
-  flex: none;
+  display: grid;
+  place-items: center;
   visibility: hidden;
 }
 

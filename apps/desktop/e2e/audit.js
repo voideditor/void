@@ -450,12 +450,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
-    const title = b.closest(".task-row").querySelector(".task-title > .label").getBoundingClientRect();
+    const title = b.closest(".task-row").querySelector(".task-title").getBoundingClientRect();
     return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, after: Math.round(b.getBoundingClientRect().left - title.right) };
   });
   check(
-    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 8,
-    "14. A backlog row's Send: the box's Send's icon, right by its title (8 after it), its tooltip only “Send”",
+    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 10,
+    "14. A backlog row's Send: the box's Send's icon, in its column right after its title's, its tooltip only “Send”",
     { ...startLook, tip: startTip },
   );
   await start.click();

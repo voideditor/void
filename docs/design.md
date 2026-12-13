@@ -333,6 +333,19 @@ then "+N" (`--text-sm`) for the rest: a button, `--hover` when pointed at or ope
 one, scrolling past 420), the one picked by its background; while none's picked, Everyone's Avatar (E) alone, so it's never
 taken for your own face; while one's picked, their face first, the others faded (0.35).
 
+### Past Reviews — `PastReviews`
+
+A task's PR reviewers' runs (its Past Reviews tab), in its chat's place, in a column as its chat's (720 at most, in the
+middle, scrolled as it is): newest first, each a list item: its verdict, as a reviewer's tab has it (a magnifier,
+`Search`, 14; a check, `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it
+failed it; turning while it reviews), its reviewer's name, the commit (its short hash and subject, `.list-detail`), and
+when it ran (`.list-time`, as Changes' commits say it: "just now", "5m ago"); rows 2 apart. One clicked opens in the list's
+place, only to read (no input box), in the same column: a back button to the list (`ChevronLeft`, 16, "Back to Past
+Reviews", its icon on the column's edge, as a provider's form has one; the tab, clicked again, goes back too), then what
+its row says; what it found, a Block (its verdict's icon and its line; for a fail, all of it under them); then its review
+chat: the commit's diff it was given, what it read, its finish_review. Its chat is read as its row's pointed at, so it
+shows whole as it's clicked; one not read yet by then is quiet (Page loading) till it is.
+
 ### Page loading — `.page-loading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
@@ -502,10 +515,11 @@ it goes. It stays till it's closed, retried, or what failed is gone (its view cl
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
 just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send).
 
-### Block
+### Block — `.block`
 
-Content set apart in the page (a tool call, a todo list, a pull request's comment): outlined, `--radius-md`; a head 28
-tall with its icon (14) and words in `--muted`.
+Content set apart in the page (a tool call, a todo list, a pull request's comment, what a PR review found): outlined,
+`--radius-md`; a head 28 tall with its icon (14) and words in `--muted` (`.block-head`, on `--bubble`, `--text-sm`, a line
+under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
 ## Layouts
 
@@ -590,36 +604,43 @@ tall with its icon (14) and words in `--muted`.
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
-  Reviewers (those saved to the repo, and the team's PR reviewers from elsewhere: a magnifier, its name, where it runs, ×),
-  Recurring (each: its title, how often, ×), Memories and Skills ("Coming soon").
+  Reviewers (its PR reviewers, and the team's from elsewhere: a magnifier, its name, where it runs, "on each commit to a
+  PR" here or "on every pull request" in the cloud, ×), Recurring (each: its title, how often, ×), Memories and Skills
+  ("Coming soon").
+- **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
+  a name and what it checks, its instructions. Every new project starts with three, however it's made (new, an added
+  folder, No project): Code quality, UI quality and Flash, each's instructions "Ensure tests exist (and relevant ones were
+  run) to …". Each new commit on a task's branch whose pull request is open (its newest, on GitHub), made after the reviewer
+  was, is reviewed by each of them, once: in a worktree of its own off that commit (the copy-on-write tool's, in the app's
+  folder, never shown as one of the project's), a review chat there, its reviewer's instructions its system prompt and the
+  commit's diff its message, which reads the worktree (it can't write or run anything) and ends with finish_review; its
+  verdict and feedback are a run of that reviewer on that task (Past Reviews), and its worktree goes once it's done. At
+  most three review at once; nothing runs for a branch with no pull request open. Reviewing in the cloud (on every pull
+  request, the team's bot) is off for now: nothing makes or runs one, and those made before are still listed.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
   priority and who made it (Project › title).
   Under it, its tab bar: its tabs: its chat's, one, Swarm manager
   whichever its mode (right-clicked: Chat mode, or Spec mode, which switches it, its name the same), then Agent 1, Agent 2…,
-  oldest first, each with its ×, which deletes it after asking; then its reviewers';
-  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's
+  oldest first, each with its ×, which deletes it after asking; then its reviewers'; then Past Reviews, once its PR
+  reviewers have reviewed any of its commits (Past Reviews); then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's
   own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside its chat, linked to it
   (`Thread.taskId`: in its row, deleted with it, taken along into the worktree Start makes) (`Thread.role` "agent":
   nothing's made for it, so its tab and chat are there in the frame + is clicked, as they'll be saved, as its × takes it
   away at once), its tab shown,
   its chat ready to type in. Only the Swarm manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm manager starts on a branch of its own (start_branch) is a plain
-  chat too, its worktree its own. An agent's tab, right-clicked: Make reviewer. A reviewer agent (`main/reviewers.ts`;
-  made from an agent's tab, or by the Swarm manager, whose start_reviewer adds one from what it checks) comes after the agents,
-  Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work, a cross,
-  `--removed`, once it failed it; turning while it reviews), and a cloud after it while it reviews every PR too. Atop its
-  chat, "Reviewer agents run after other agents finish" (`.reviewer-hint`, a magnifier, `--muted`), then its
-  instructions: its Spec note, "Instructions", "Check that …" while it's empty (written in, they're its next review's,
-  nothing's said to it). Once the task's other chats have all finished and its work's changed since, each reviewer is
-  given it ("Round N", the diff since its base branch), reads the task's worktree (it can't write or run anything) and
-  ends with finish_review: what fails goes to the Swarm manager as a message, up to 3 rounds from the user's last message
-  in the task; the Swarm manager also runs them whenever it likes (run_reviewers, their verdicts back to it), lists them
-  (list_reviewers) and talks to them (message_reviewer). A new agent no one's written to yet can be made one: its chat's
-  quiet line ("Make it a reviewer agent…", `.make-reviewer`, `--muted`, a magnifier), or its tab's menu (Make reviewer).
-  A reviewer's tab, right-clicked: Save to repo › Run on every swarm, here, or Run on every pull request (the team's bot
-  in the cloud, which Andrew's runner reads; then it doesn't run here), the one it's saved as picked out; Make agent. A saved
-  one is in every swarm of the project's, as a tab, each swarm given its own as it starts (`main/repoReviewers.ts`). No Past chats: a closed chat is reopened from Settings ›
+  chat too, its worktree its own. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  else. A reviewer agent (`main/reviewers.ts`), which the Swarm manager adds (start_reviewer, from what it checks), comes
+  after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
+  a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
+  cloud was off, to review every PR there. Atop its chat, "Reviewer agents run after other agents finish" (`.reviewer-hint`, a
+  magnifier, `--muted`), then its instructions, its first message (what's typed to it later, more of them). Once the
+  task's other chats have all finished and its work's changed since, each reviewer is given it ("Round N", the diff since
+  its base branch), reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails goes
+  to the Swarm manager as a message, up to 3 rounds from the user's last message in the task; the Swarm manager also runs
+  them whenever it likes (run_reviewers, their verdicts back to it), lists them (list_reviewers) and talks to them
+  (message_reviewer). Past Reviews, picked, shows the task's PR reviewers' runs in its chat's place (Past Reviews). No Past chats: a closed chat is reopened from Settings ›
   Closed chats. In Chat mode, the chat works from a spec file (`specs/<chat>/spec.md` in the app's folder): its first
   message starts it, what's typed later is added under Follow-ups, and each save tells the agent the lines that changed.
   Atop the chat, the only thing there (the system prompt and instruction files aren't shown in chats, specs or tests: the

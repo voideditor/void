@@ -182,6 +182,14 @@ there's none, lucide's `Blocks` (14, `--muted`) in its square, so every row's wo
 logo is bundled (Simple Icons', `plugins/logos.ts`): its mark 14 in its square, in its brand's color, or in `--text` where
 that's near black (`.logo-mono`; it would vanish on dark).
 
+Every logo (a plugin's, a provider's, an agent's) is on dark as its brand shows it there: most, its mark in the text's
+color; where that would read as its negative or fade, its brand's own version for dark (`.logo-dark`, in the dark theme in
+its light one's place, `.logo-light`: `ui/logo.ts`'s `themed`), from its kit or site (`assets/logos/`) or drawn as its brand
+draws it, never the light one inverted or recolored: Hermes's girl on a disc, as Nous Research's seal for dark; Hugging
+Face's monochrome logo; Notion's block, Postman's astronaut, Zapier's wordmark and Datadog's Bits, white; Atlassian's blue
+for dark; Exa's logomark, white. Its ink on a paper of its own (Hermes's disc, Notion's block) is the page's color
+(`.logo-ink`). A server's icon from the registry: its own for dark, where its icons have one.
+
 ### Option — `.option`
 
 A choice with a checkbox before its words (bringing other apps' servers over): its name, and under it a detail
@@ -289,8 +297,8 @@ has the same one. Everyone, where a person could be picked and none is (the boar
 
 A model's provider (the model menu's filter): its logo (Lobe Icons; GitLab's, Simple Icons'), 14 square, in the color of
 what it's in, by its ID (models.dev's providers', the coding agents', Hermes's NousResearch) or the start of it, its
-`<title>` taken off; one with none known (Pi's is another Pi's), its name's first letter (`--text-xs` 500) on a square of
-`--bubble`, `--radius-xs`.
+`<title>` taken off, its brand's own for dark where it has one (Hermes's, Hugging Face's: Logo); one with none known (Pi's is
+another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubble`, `--radius-xs`.
 
 ### Task row — `.task-row`
 

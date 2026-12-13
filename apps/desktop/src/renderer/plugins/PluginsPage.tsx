@@ -129,16 +129,22 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
   );
 }
 
-/** docs/design.md, Logo: a curated one's, bundled ("logo:" and its slug); else its image, read by the app; or Blocks. */
-function Logo({ url }: { url: string | null }) {
+/** An icon's image, read by the app (the page loads no images from the web); none for a bundled one ("logo:"). */
+const useIcon = (url: string | null | undefined) =>
+  useQuery({ queryKey: ["plugin-logo", url], queryFn: () => api.pluginIcon(url ?? ""), enabled: !!url && !url.startsWith("logo:") }).data;
+
+/**
+ * docs/design.md, Logo: a curated one's, bundled ("logo:" and its slug), its brand's own for dark where it has one; else its
+ * image, and its own for dark (`dark`) where its server gives one; or Blocks.
+ */
+function Logo({ url, dark }: { url: string | null; dark?: string | undefined }) {
   const bundled = url?.startsWith("logo:") ? LOGOS[url.slice("logo:".length)] : undefined;
-  const data = useQuery({ queryKey: ["plugin-logo", url], queryFn: () => api.pluginIcon(url ?? ""), enabled: url !== null && !url.startsWith("logo:") }).data;
-  if (data && !bundled) return <img className="logo" src={data} alt="" />;
-  return (
-    <span className={clsx("logo", bundled && !bundled.color && "logo-mono")}>
-      {bundled ? <svg viewBox="0 0 24 24" width={14} height={14} aria-hidden><path d={bundled.path} fill={bundled.color ?? "currentColor"} /></svg> : <Blocks size={14} />}
-    </span>
-  );
+  const light = useIcon(bundled ? null : url);
+  const shade = useIcon(bundled ? null : dark);
+  if (bundled) return <span className={clsx("logo", bundled.mono && "logo-mono")} aria-hidden dangerouslySetInnerHTML={{ __html: bundled.markup }} />;
+  if (light && shade) return <><img className="logo logo-light" src={light} alt="" /><img className="logo logo-dark" src={shade} alt="" /></>;
+  if (light) return <img className="logo" src={light} alt="" />;
+  return <span className="logo"><Blocks size={14} /></span>;
 }
 
 const spinner = (label: string) => <LoaderCircle size={14} className="spin plugin-spinner" aria-label={label} />;
@@ -146,10 +152,10 @@ const button = (label: string, onClick: () => void, className = "button small") 
 const attempt = (title: string, task: Promise<unknown>) => void task.catch((err: unknown) => showError(title, err));
 
 /** A plugin that isn't added: its logo, name and what it does; at its end, a spinner while it's being added (`busy`). */
-function Row({ id, name, icon, detail, busy, end }: { id: string; name: string; icon: string | null; detail: string; busy: boolean; end: ReactNode }) {
+function Row({ id, name, icon, iconDark, detail, busy, end }: { id: string; name: string; icon: string | null; iconDark?: string | undefined; detail: string; busy: boolean; end: ReactNode }) {
   return (
     <div className="list-item large plugin-row" data-plugin={id}>
-      <Logo url={icon} />
+      <Logo url={icon} dark={iconDark} />
       <span className="label">{name}</span>
       <span className="list-detail">{detail}</span>
       <span className="plugin-end">{busy ? spinner("Adding") : end}</span>
@@ -159,7 +165,7 @@ function Row({ id, name, icon, detail, busy, end }: { id: string; name: string; 
 
 export function RegistryRow({ server, added, adding }: { server: RegistryServer; added: boolean; adding: Adding }) {
   const end = added ? <span className="plugin-note">Added</span> : button(server.add === "package" ? "Install" : "Connect", () => adding.add(server));
-  return <Row id={server.name} name={server.title} icon={server.icon} detail={server.description} busy={adding.busy.includes(server.name)} end={end} />;
+  return <Row id={server.name} name={server.title} icon={server.icon} iconDark={server.iconDark} detail={server.description} busy={adding.busy.includes(server.name)} end={end} />;
 }
 
 const PERMISSIONS = [
@@ -188,7 +194,7 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
     <div className="plugin-group">
       <div className="list-item large plugin-row" data-plugin={id}>
         <button type="button" className="plugin-open" aria-expanded={tools ? open : undefined} disabled={!tools} onClick={() => setOpen((was) => !was)}>
-          <Logo url={plugin.icon} />
+          <Logo url={plugin.icon} dark={plugin.iconDark} />
           <span className="label">{title}</span>
           {tools && <Caret open={open} />}
           <span className={clsx("list-detail", error !== undefined && "plugin-failed")}>{tools ? `${tools.length} ${tools.length === 1 ? "tool" : "tools"}` : (error ?? WAITING[status.state])}</span>

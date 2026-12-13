@@ -361,8 +361,8 @@ async function browse(url) {
   await until(() => row("io.test/notes").locator("img.logo").count(), "Notes' logo");
   check((await row("io.test/notes").locator("img.logo").getAttribute("src"))?.startsWith("data:image/svg+xml;base64,"), "its logo shows, read by the app (the page loads no images from the web)");
   check(
-    (await row("io.test/tickets").locator(".logo.logo-mono > svg path").count()) === 1,
-    "a curated one's logo bundled (Simple Icons'), drawn in --text where its brand's color is near black (Notion's)",
+    (await row("io.test/tickets").locator(".logo.logo-mono > svg.logo-light > path[fill=currentColor]").count()) === 1 && (await row("io.test/tickets").locator(".logo.logo-mono > svg.logo-dark").count()) === 1,
+    "a curated one's logo bundled (Simple Icons'), drawn in --text where its brand's color is near black (Notion's), with its brand's own for dark (e2e/logos.js)",
   );
   check((await part("In your other apps").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => [r.dataset.plugin, r.querySelector(".list-detail").textContent]))).length === 2, "servers set up in other apps are offered: only the given home's, whatever CODEX_HOME says");
   check(

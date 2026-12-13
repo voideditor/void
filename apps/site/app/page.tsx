@@ -21,7 +21,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Swarm-driven development</h2>
         <p className="feature-line">
-          Send many messages at a time to each task&rsquo;s Swarm manager. Managers create subagents and background tasks on your behalf, and they
+          Send many messages at a time to each task&rsquo;s Swarm Manager. Managers create subagents and background tasks on your behalf, and they
           only elevate the items that matter.
         </p>
         <div className="showcase-frame">

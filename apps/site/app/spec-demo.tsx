@@ -2,8 +2,8 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LuArrowLeft, LuCheck, LuChevronDown, LuFileDiff, LuGitPullRequestArrow, LuInfo, LuPanelRight, LuPlus, LuSearchCheck, LuX } from "react-icons/lu";
-import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
-import { Script, ending, useWalkthrough, within } from "./walkthrough";
+import { Composer, Counts, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
 /** The spec, item by item, in the order they're added. */
 const ITEMS = [
@@ -46,7 +46,7 @@ interface Frame {
   pressed: boolean;
   /** Each item sent: what it's at, and whether what's under it (its question, what the agent told them) shows. */
   items: { state: ItemState; more: boolean }[];
-  /** The agents the Swarm manager has started (a tab each), and its reviewer, once the others are done. */
+  /** The agents the Swarm Manager has started (a tab each), and its reviewer, once the others are done. */
   agents: number;
   reviewer: "none" | "running" | "passed";
   /** The user's pointer: coming in to item 3's question, clicking its first answer, going. That answer, clicked. */
@@ -63,7 +63,7 @@ const START: Frame = { typed: "", pressed: false, items: [], agents: 0, reviewer
 const copy = (frame: Frame): Frame => ({ ...frame, items: frame.items.map((item) => ({ ...item })), files: [...frame.files] });
 
 /**
- * The walkthrough, in milliseconds from its start. The user sends 1, and a few seconds on, 2, as the Swarm manager starts an
+ * The walkthrough, in milliseconds from its start. The user sends 1, and a few seconds on, 2, as the Swarm Manager starts an
  * agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile; another agent starts); their pointer comes in and
  * answers 3's question, 5 (a quick question) is answered, and they send 6; they send 7, 4 is done, and they send 8 and 9. A
  * while on, 9 is done, then the rest, out of order (7, 1, 8, 3, 6), one each 1.8s; its reviewer looks it over and passes
@@ -141,7 +141,7 @@ const END = ending(START, script(), copy);
 
 /**
  * Spec-driven development, as the app has it: a task's spec, sent item by item (each moving up from the input box into its
- * place), its Swarm manager starting agents (a tab each) that are at all of them at once and finish them out of order, a
+ * place), its Swarm Manager starting agents (a tab each) that are at all of them at once and finish them out of order, a
  * question answered on the way; its reviewer passing the work, and Create PR. Beside it, the Changes pane filling as they go.
  */
 export default function SpecDemo() {
@@ -172,11 +172,7 @@ export default function SpecDemo() {
     const item = win?.querySelectorAll<HTMLElement>(".aw-spec .aw-item")[sent - 1];
     const text = item?.querySelector<HTMLElement>(".aw-text");
     if (!win || !start || !item || !text) return;
-    const to = text.getBoundingClientRect();
-    const { scale } = within(win, to);
-    const timing = { duration: 650, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" };
-    text.animate([{ transform: `translate(${(start.left - to.left) / scale}px, ${(start.top - to.top) / scale}px)` }, { transform: "none" }], timing);
-    for (const part of item.querySelectorAll(".aw-id, .aw-state, .aw-chevron")) part.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], timing);
+    rise(win, start, text, item.querySelectorAll(".aw-id, .aw-state, .aw-chevron"));
   }, [sent]);
 
   // The pointer: in from the window's foot to item 3's first answer, a click, and off down to the right.
@@ -197,14 +193,14 @@ export default function SpecDemo() {
   const counts = FILES.filter((_, i) => frame.files[i]).reduce<[number, number]>(([a, r], f) => [a + f.counts[0], r + f.counts[1]], [0, 0]);
   return (
     <>
-      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm manager's agents at all of them at once, finishing them out of order, its reviewer passing the work">
+      <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its reviewer passing the work">
         <Sidebar projects={["desktop", "site", "api"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 
         <main className={`aw-main${frame.pr ? " pr" : ""}`}>
           <div className="aw-tabs">
             <LuArrowLeft className="aw-back" />
-            <span className="aw-tab selected">Swarm manager</span>
+            <span className="aw-tab selected">Swarm Manager</span>
             {Array.from({ length: frame.agents }, (_, i) => (
               <span key={i} className="aw-tab aw-tab-new">
                 Agent {i + 1}
@@ -298,15 +294,6 @@ export default function SpecDemo() {
       </div>
       <Replay shown={ended} onClick={replay} />
     </>
-  );
-}
-
-function Counts({ counts: [added, removed] }: { counts: [number, number] }) {
-  return (
-    <span className="aw-counts">
-      {added > 0 && <span className="aw-added">+{added}</span>}
-      {removed > 0 && <span className="aw-removed">−{removed}</span>}
-    </span>
   );
 }
 

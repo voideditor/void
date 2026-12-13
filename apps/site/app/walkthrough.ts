@@ -136,6 +136,20 @@ export function within(el: HTMLElement, rect: DOMRect) {
 }
 
 /**
+ * What's just been sent from an input box, in `win` (the app's window): its words (`text`, in their place) moving up from
+ * where they were in the box as it was sent (`from`, on the screen) into their place, or what they're in (`carrier`, a
+ * board's row) carrying them there; what's with them there (`parts`) showing as they get there. Its move, to know when
+ * it's done.
+ */
+export function rise(win: HTMLElement, from: DOMRect, text: HTMLElement, parts: Iterable<Element>, carrier: HTMLElement = text) {
+  const to = text.getBoundingClientRect();
+  const { scale } = within(win, to);
+  const timing = { duration: 650, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" };
+  for (const part of parts) part.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], timing);
+  return carrier.animate([{ transform: `translate(${(from.left - to.left) / scale}px, ${(from.top - to.top) / scale}px)` }, { transform: "none" }], timing);
+}
+
+/**
  * Playback of a scene drawn for a moment of it (`draw`, ms from its start): its start (drawn at once), then each frame up to
  * `end`, once it's a third in view, paused while it's out of view; with reduced motion, left as it's rendered (its end). Once
  * it's played to its end, `ended`, and `replay` plays it again. (Self-steering's stars, stars.tsx; Built for swarms' race, worktree-race.tsx.)

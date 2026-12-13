@@ -74,6 +74,33 @@ thread(SPEC, WT2, "fix-totals", "Fix totals", { mode: "spec" });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
+// The checkout's PR reviewers' reviews of its commit (Past Reviews): two passed it, Code quality failed it; each its chat,
+// kept out of the app's chats, its worktree gone once it was done.
+const RECEIPT = git(WT, "rev-parse", "HEAD").trim();
+const RECEIPT_DIFF = git(WT, "diff", `${RECEIPT}^1`, RECEIPT);
+const REVIEWS = [
+  ["Flash", { state: "passed", summary: "The checkout's screens show whole, at once" }],
+  ["UI quality", { state: "passed", summary: "Its one screen is checked light and dark" }],
+  ["Code quality", { state: "failed", summary: "Nothing tests an empty cart", critique: "`checkout` throws on an empty cart, but no test covers it: add one to `test/checkout.test.js`, and run it." }],
+];
+fs.writeFileSync(
+  path.join(DATA, "review-runs.json"),
+  JSON.stringify(
+    REVIEWS.map(([reviewer, review], i) => {
+      const id = randomUUID();
+      const chat = randomUUID();
+      const asked = `[text 1] Review commit ${RECEIPT.slice(0, 7)} (“Checkout returns a receipt”) against your instructions. Its changes:\n\n\`\`\`\`diff\n${RECEIPT_DIFF}\n\`\`\`\`\n\nEnd with finish_review.`;
+      const verdict = { verdict: review.state === "passed" ? "pass" : "fail", summary: review.summary, ...(review.critique && { critique: review.critique }) };
+      const said = review.state === "passed" ? "It passes." : "It fails: an empty cart isn't tested.";
+      const parts = [{ type: "step-start" }, { type: "tool-finish_review", toolCallId: `call-${i}`, state: "output-available", input: verdict, output: `Recorded: ${said}` }, { type: "text", text: said }];
+      thread(chat, path.join(DATA, "review-worktrees", "shop", `review-${RECEIPT.slice(0, 7)}-${i}`), `review-${RECEIPT.slice(0, 7)}-${i}`, `${reviewer} · ${RECEIPT.slice(0, 7)}`, {
+        reviewRun: id,
+        messages: [{ id: randomUUID(), role: "user", text: asked, createdAt: at + i }, { id: randomUUID(), role: "assistant", text: said, parts, createdAt: at + i + 1 }],
+      });
+      return { id, reviewerId: randomUUID(), reviewer, projectId: "p-shop", task: WT, commit: { sha: RECEIPT, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
+    }),
+  ),
+);
 
 // Plugins: a registry, and MCP servers, on this computer: Notes, added and connected (its tools); Calendar, added, its
 // server asking to sign in; Tracker, added, unreachable; and a server set up in another app (a Claude Code file).
@@ -216,13 +243,26 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
   }
   // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
-  if (!ONLY.length || ONLY.includes("kanban-box")) {
+  if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
+    // What it makes, by Send, picked from: Run mode (↩), Backlog (⌘↩), PR reviewer, Recurring.
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]").first().waitFor();
+    await sleep(300);
+    await shot("kanban-makes");
+    // A PR reviewer picked: where it runs beside it, Local (Cloud off for now); then Run mode again.
+    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
+    await page.locator(".kanban .composer .segmented").waitFor();
+    await page.mouse.move(0, 400);
+    await sleep(300);
+    await shot("kanban-reviewer");
+    await page.click('.kanban .composer button[aria-label="Makes"]');
+    await page.locator("[role=option]", { hasText: "Run mode" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }
@@ -238,6 +278,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
+  // The task's Past Reviews: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("past-review"))) {
+    await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+    await page.locator(".past-reviews .past-review").first().waitFor();
+    await shot("past-reviews");
+    await page.locator(".past-reviews .past-review").first().click();
+    await page.locator(".past-review-chat .message").first().waitFor();
+    await shot("past-review");
+    await page.locator(".main-header .main-tab", { hasText: "Swarm manager" }).click();
+    await page.locator(".thread-composer textarea").waitFor();
+  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
@@ -277,6 +328,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("side-pr");
   await open("CI");
   await shot("side-ci");
+  // A side chat, in the column: asked something, its reply in it.
+  if (!ONLY.length || ONLY.includes("side-chat")) {
+    await open("New side chat");
+    const side = await page.evaluate(() => document.querySelector('[data-pane="side"] .thread')?.dataset.chat);
+    await page.fill('[data-pane="side"] .thread-composer textarea', "What does checkout() return for an empty cart?");
+    await page.press('[data-pane="side"] .thread-composer textarea', "Enter");
+    await until(() => replying(side), 4000);
+    await until(async () => !(await replying(side)), 30000);
+    await sleep(400);
+    await shot("side-chat");
+  }
   await page.click('.panel-toggles button[aria-label="Side panel"]');
 
   await openTask("Fix totals");
@@ -298,6 +360,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
+  // Its settings (the board's ⋯ › Settings…): its PR reviewers, the three every new project starts with.
+  if (!ONLY.length || ONLY.includes("project-settings")) {
+    await page.locator(".board-more").click();
+    await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
+    await page.locator(".project-settings-modal").waitFor();
+    await shot("project-settings");
+    await page.keyboard.press("Escape");
+    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  }
 
   // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens
   // the system's folder picker.

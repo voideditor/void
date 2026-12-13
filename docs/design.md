@@ -19,9 +19,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled); what's
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
   `scroll-padding-block`), never under it. Checks measure it.
-- **Nothing waits to show.** What's made (a chat, a task, an agent, a project) shows at once, as it will be: its row, its
-  tab, its page. A chat (a task sent, an agent added, a task put in the backlog) is whole from its first frame, as it'll
-  be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
+- **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
+  its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
+  its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. Never a spinner in the sidebar, a busy input box, or a screen that waits.
@@ -31,7 +31,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 ### Color
 
 Each color is a role, light and dark. Use the role, never a value. Agents' visuals get the same names (`Widget.tsx`), so
-they're kept.
+they're kept. The app's dark until a theme's picked (Settings: System, Light or Dark).
 
 The grays are cool and neutral, and the accent is the text's own color (black on light, white on dark), so the only
 colors on a screen are the ones that mean something: green and red for added and removed, orange for waiting, blue for
@@ -57,8 +57,7 @@ new, and GitHub's for pull requests.
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. PR Reviewers (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
 `--bot-purple`, `--bot-pink`) have the color their makers pick, one bot to a color in a project: on their robot, their
-badges and the tag their comments start with. A board's statuses keep Linear's colors: `--working` (yellow), `--ready`
-(green) and `--done` (indigo), the same light or dark.
+badges and the tag their comments start with.
 
 ### Type
 
@@ -106,7 +105,8 @@ menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
 ### Space
 
 Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) in from its edge, so a list's words line
-up with a bar's title. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
+up with a bar's title. A chat's messages and input box are 32 in from its pane's sides; a side chat's, in the column beside
+it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 
 ### Elevation
 
@@ -193,6 +193,13 @@ pointed at, and clicking anywhere on it toggles it.
 Something on or off, changed where it is (Share analytics): Radix's Switch, 32 by 18, `--radius-full`, in `--selected`,
 its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right, sliding there
 in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label).
+
+### Segmented — `Segmented`, `.segmented`
+
+One of a few, each an icon, picked where it is (where a PR reviewer or a recurring task runs: Local, `Laptop`; Cloud,
+`Cloud`): Radix's ToggleGroup, as tall as a pill, each 24 square, `--radius-xs`, in `--muted`, `--hover` pointed at; the
+one picked on `--selected`, in `--text`. One that can't be picked yet (Cloud, for now) is disabled (40%), its tooltip
+saying so ("Cloud coming soon"); each one's tooltip is its name.
 
 ### Pill — `.pill`
 
@@ -296,8 +303,10 @@ has one (a button 24 wide, its icon, Priority icon; clicked, its menu: No priori
 by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there (its right-click
 menu's Priority sets one). Then who sees it (14: Just me),
 who made it (their Avatar alone, their name its tooltip), when it last changed (32, at its right, `--text-sm` in
-`--faint`: "now", "5m", "3h", "2d"), and Start (a backlog task's: `Play`, its tooltip only "Start") and its ⋯, at its right,
-shown on hover only. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
+`--faint`: "now", "5m", "3h", "2d"), and its ⋯, at its right, shown on hover only. Its next step is in a column of its
+own (24) right after its title's, so every row's lines up there, the title's right end before it; a hover button too: a backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"),
+which starts it; a ready one's Create PR (`GitPullRequestArrow`, its tooltip "Create PR"), while its branch has work and
+no pull request, which asks its agent to open one, as the task's own Create PR does. Every row is a task of its own: none is ever under another's, nor has a branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
 cloud, the same for everyone), those not dragged yet first, newest first; a priority doesn't move a row. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row goes along its group with the pointer, lifted over the
@@ -311,7 +320,7 @@ copy is its row alone, with how many go (a Count where its title's in from). Esc
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
 icon's), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
 never the system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a
-chat's with no worktree: Priority, Rename, Delete…. Nothing is read or unread. Start makes a backlog task a task of its
+chat's with no worktree: Priority, Rename, Delete…. Nothing is read or unread. Send makes a backlog task a task of its
 own, in a new worktree (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 ### Priority icon — `PriorityIcon`, `.priority-icon`
@@ -322,9 +331,11 @@ of three rising bars lit (the rest at 0.4); Urgent, a filled rounded square with
 
 ### Status icon — `StatusIcon`, `.status-icon`
 
-A board's status, as Linear draws it, 14 square: a ring 2 wide; Backlog's dashed (`--faint`); Needs you's half filled, as Working's, in `--busy` (orange, as all that waits on you is);
-Working's half filled (`--working`) and Ready's three quarters (`--ready`), the fill a disc in the ring
-with a gap around it; Done, a disc with a check cut out (`--done`). On a group's heading (and on a recurring task's row, the last task it made's).
+A board's status, lucide's icon for it at 14, in its color: Working's `Timer` (`--muted`, still: what's at work shows in its
+rows, not in a spinner); Needs you's `CircleAlert` (`--busy`, orange, as all that waits on you is); Ready's `CircleCheck`
+(`--added`); In PR's `GitPullRequest` (`--pr-open`); Backlog's `CircleDashed` (`--faint`); Recurring's `Repeat`, the task
+box's (`--muted`); Bots' `Bot` (`--muted`); Done's `GitMerge` (`--pr-merged`). On a group's heading (and on a recurring
+task's row, the last task it made's).
 
 ### Facepile — `.facepile`
 
@@ -332,6 +343,19 @@ People as up to three faces (Avatar), the first on top, each tucked 5 under the 
 then "+N" (`--text-sm`) for the rest: a button, `--hover` when pointed at or open, its menu everyone (Everyone, then each
 one, scrolling past 420), the one picked by its background; while none's picked, Everyone's Avatar (E) alone, so it's never
 taken for your own face; while one's picked, their face first, the others faded (0.35).
+
+### Past Reviews — `PastReviews`
+
+A task's PR reviewers' runs (its Past Reviews tab), in its chat's place, in a column as its chat's (720 at most, in the
+middle, scrolled as it is): newest first, each a list item: its verdict, as a reviewer's tab has it (a magnifier,
+`Search`, 14; a check, `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it
+failed it; turning while it reviews), its reviewer's name, the commit (its short hash and subject, `.list-detail`), and
+when it ran (`.list-time`, as Changes' commits say it: "just now", "5m ago"); rows 2 apart. One clicked opens in the list's
+place, only to read (no input box), in the same column: a back button to the list (`ChevronLeft`, 16, "Back to Past
+Reviews", its icon on the column's edge, as a provider's form has one; the tab, clicked again, goes back too), then what
+its row says; what it found, a Block (its verdict's icon and its line; for a fail, all of it under them); then its review
+chat: the commit's diff it was given, what it read, its finish_review. Its chat is read as its row's pointed at, so it
+shows whole as it's clicked; one not read yet by then is quiet (Page loading) till it is.
 
 ### Page loading — `.page-loading`
 
@@ -374,7 +398,7 @@ as its row does.
 
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items with
-`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too). Every menu, select and list
+`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (a section label: `--text-xs` in `--faint`, its weight the items'; a menu's
@@ -402,9 +426,16 @@ model, and its pill says them after its name: its effort, where it has levels (p
 filled, while Fast's on: "Claude Opus 5.5 High ⚡". It opens as far left of its pill as Effort's levels need, to open at
 its right. A model, a level or Fast picked, the menu stays open: it closes only when clicked off (or on Escape).
 
+### Keys — `Keys`, `.keys`
+
+A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥
+and ↩ drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, 12), as a font's glyphs for them sit off the
+line's middle (↩ high, ⌘ low) and aren't every font's; any other key as typed. A drawn key's character is still its words,
+unseen (a screen reader's, the page's text).
+
 ### Tooltip — `.tooltip`
 
-`--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60%. Only
+`--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60% (Keys). Only
 where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
 no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
@@ -502,10 +533,11 @@ it goes. It stays till it's closed, retried, or what failed is gone (its view cl
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
 just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send).
 
-### Block
+### Block — `.block`
 
-Content set apart in the page (a tool call, a todo list, a pull request's comment): outlined, `--radius-md`; a head 28
-tall with its icon (14) and words in `--muted`.
+Content set apart in the page (a tool call, a todo list, a pull request's comment, what a PR review found): outlined,
+`--radius-md`; a head 28 tall with its icon (14) and words in `--muted` (`.block-head`, on `--bubble`, `--text-sm`, a line
+under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 
 ## Layouts
 
@@ -553,14 +585,17 @@ tall with its icon (14) and words in `--muted`.
   pointed at; 16 under the group before it, right on its rows), a button that folds or opens it, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open), its status's icon (14, its color; a
   row has none of its own, its priority's right under it), its name (500) and its count (`--faint`); its rows' titles start
-  where its name does. The groups, in Linear's icons (`StatusIcon`: a ring, dashed for Backlog, filled a half or three
-  quarters as it goes; Done a disc with a check cut out) and colors, in this order: Working, an agent's at work on it (half,
-  `--working`, yellow); Needs you, it waits on you (half, as Working's, `--busy`, orange); Ready, its agents are done, its pull request
-  open or not (three quarters, `--ready`, green); Backlog, not started (dashed, `--faint`); Recurring, the recurring tasks, a section of their own (lucide's `Repeat`,
-  the task box's Recurring icon, `--muted`): each a task as any other (its row a task's: its priority, dragged into order,
+  where its name does. The groups, each with its icon (`StatusIcon`), in this order: Working, an agent's at work on it;
+  Needs you, it waits on you; Ready, its agents are done, no pull request yet; In PR, its pull request open; Backlog, not
+  started; Recurring, the recurring tasks, a section of their own: each a task as any other (its row a task's: its priority, dragged into order,
   opened, its whole menu), asked its words again in its chat every hour, day or week, so its status, not the group's, is on
   it, and how often (a `.tag`: Every day); its menu also Stop repeating (as its × in the project's settings: a task as
-  any then, among the others); deleted, it's gone, not made again; Done, merged (`--done`, indigo; folded at first). A task's state as it's
+  any then, among the others); deleted, it's gone, not made again; then Bots, its project's PR reviewers (every
+  project's, on All projects, each with its project's name), shown with none too: its heading a group's (`Bot`), with +
+  at its right where a row's ⋯ is, always shown (its tooltip "New PR reviewer"), which opens the box out making a PR
+  reviewer, its description focused; each bot a row as a task's is, its name where a title is, where it runs at its right
+  (`Laptop`, "Local"; `Cloud`, "Cloud"), clicked, its project's settings (where it's changed or removed); Done, merged
+  (`--pr-merged`; folded at first). A task's state as it's
   worked out and shared with the team stays its own (needs you, working, ready, in PR, backlog, done: `TaskStatus`); the
   board shows each as one of these. No column names, no tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide
@@ -576,57 +611,91 @@ tall with its icon (14) and words in `--muted`.
   right, 25ms a letter, 0.8s at most; none where motion's turned down); one typed is kept, as is one renamed since), the description a few lines at least, and along
   its bottom: its Priority (a pill, "Priority", no icon, till one's picked; then its icon and name) and who's making it (You, your Avatar; only
   to read), then at its right end, right by Send, what it makes (Makes: Run mode, `Play`, at first; Backlog,
-  `CircleDashed`; PR reviewer, `Search`, signed in to a team in a GitHub repository: a reviewer saved to the repo that runs
-  on every pull request, the title its name, the description what it checks; Recurring, `Repeat`, with How often before
-  it: Every hour, day or week: a task as any, made and opened as a run task is, then asked again; its menu shows the keys by them: ↩ by the one picked, ⌘↩ by Backlog). Just me isn't a choice here: only while it's on (the board's ⋯
+  `CircleDashed`; PR reviewer, `Search`: a bot of its project's that reviews every commit on its pull requests, the title
+  its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
+  `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
+  again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog), and, a PR reviewer or a recurring
+  task picked, where it runs right after it (Segmented: Local, picked; Cloud, off for now). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with
   team"; an × that turns it off, no tooltip of its own), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository), the model and permissions; nothing says what
   it makes (Run mode, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
-  a PR reviewer or a recurring task is a project's, a PR reviewer needs a GitHub repository and a team). Enter makes it as picked: Run mode starts a task and opens it; Backlog adds it
+  a PR reviewer or a recurring task is a project's). Enter makes it as picked: Run mode starts a task and opens it; Backlog adds it
   to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer or a recurring task opens the project's
   settings, which list them. A recurring
   task is made now, as a task started, then again each hour, day or week while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
-  Reviewers (those saved to the repo, and the team's PR reviewers from elsewhere: a magnifier, its name, where it runs, ×),
-  Recurring (each: its title, how often, ×), Memories and Skills ("Coming soon").
+  Reviewers (its PR reviewers, and the team's from elsewhere: a magnifier, its name, where it runs, "on each commit to a
+  PR" here or "on every pull request" in the cloud, ×), Recurring (each: its title, how often, ×), Memories and Skills
+  ("Coming soon").
+- **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
+  a name and what it checks, its instructions. Every new project starts with three, however it's made (new, an added
+  folder, No project): Code quality, UI quality and Flash, each's instructions "Ensure tests exist (and relevant ones were
+  run) to …". Each new commit on a task's branch whose pull request is open (its newest, on GitHub), made after the reviewer
+  was, is reviewed by each of them, once: in a worktree of its own off that commit (the copy-on-write tool's, in the app's
+  folder, never shown as one of the project's), a review chat there, its reviewer's instructions its system prompt and the
+  commit's diff its message, which reads the worktree (it can't write or run anything) and ends with finish_review; its
+  verdict and feedback are a run of that reviewer on that task (Past Reviews), and its worktree goes once it's done. At
+  most three review at once; nothing runs for a branch with no pull request open. Reviewing in the cloud (on every pull
+  request, the team's bot) is off for now: nothing makes or runs one, and those made before are still listed.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
   priority and who made it (Project › title).
   Under it, its tab bar: its tabs: its chat's, one, Swarm manager
   whichever its mode (right-clicked: Chat mode, or Spec mode, which switches it, its name the same), then Agent 1, Agent 2…,
-  oldest first, each with its ×, which deletes it after asking; then its reviewers';
-  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat in the task's
-  own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside its chat, linked to it
-  (`Thread.taskId`: in its row, deleted with it, taken along into the worktree Start makes) (`Thread.role` "agent":
-  nothing's made for it, so its tab and chat are there in the frame + is clicked, as they'll be saved, as its × takes it
-  away at once), its tab shown,
+  oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
+  then Past Reviews, once its PR reviewers have reviewed any of its commits (Past Reviews);
+  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
+  its own, as the Swarm manager's start_branch makes one (a worktree off the task's last commit, cloned by the copy-on-write
+  tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
+  commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
+  its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Send makes the
+  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in the
+  task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. Only the Swarm manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm manager starts on a branch of its own (start_branch) is a plain
-  chat too, its worktree its own. An agent's tab, right-clicked: Make reviewer. A reviewer agent (`main/reviewers.ts`;
-  made from an agent's tab, or by the Swarm manager, whose start_reviewer adds one from what it checks) comes after the agents,
-  Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work, a cross,
-  `--removed`, once it failed it; turning while it reviews), and a cloud after it while it reviews every PR too. Atop its
-  chat, "Reviewer agents run after other agents finish" (`.reviewer-hint`, a magnifier, `--muted`), then its
-  instructions: its Spec note, "Instructions", "Check that …" while it's empty (written in, they're its next review's,
-  nothing's said to it). Once the task's other chats have all finished and its work's changed since, each reviewer is
-  given it ("Round N", the diff since its base branch), reads the task's worktree (it can't write or run anything) and
-  ends with finish_review: what fails goes to the Swarm manager as a message, up to 3 rounds from the user's last message
-  in the task; the Swarm manager also runs them whenever it likes (run_reviewers, their verdicts back to it), lists them
-  (list_reviewers) and talks to them (message_reviewer). A new agent no one's written to yet can be made one: its chat's
-  quiet line ("Make it a reviewer agent…", `.make-reviewer`, `--muted`, a magnifier), or its tab's menu (Make reviewer).
-  A reviewer's tab, right-clicked: Save to repo › Run on every swarm, here, or Run on every pull request (the team's bot
-  in the cloud, which Andrew's runner reads; then it doesn't run here), the one it's saved as picked out; Make agent. A saved
-  one is in every swarm of the project's, as a tab, each swarm given its own as it starts (`main/repoReviewers.ts`). No Past chats: a closed chat is reopened from Settings ›
+  chat too, its worktree its own. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  else. A reviewer agent (`main/reviewers.ts`), which the Swarm manager adds (start_reviewer, from what it checks), comes
+  after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
+  a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
+  cloud was off, to review every PR there. Atop its chat, "Reviewer agents run after other agents finish" (`.reviewer-hint`, a
+  magnifier, `--muted`), then its instructions, its first message (what's typed to it later, more of them). Once the
+  task's other chats have all finished and its work's changed since, each reviewer is given it ("Round N", the diff since
+  its base branch), reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails goes
+  to the Swarm manager as a message, up to 3 rounds from the user's last message in the task; the Swarm manager also runs
+  them whenever it likes (run_reviewers, their verdicts back to it), lists them (list_reviewers) and talks to them
+  (message_reviewer). Past Reviews, picked, shows the task's PR reviewers' runs in its chat's place (Past Reviews). No Past chats: a closed chat is reopened from Settings ›
   Closed chats. In Chat mode, the chat works from a spec file (`specs/<chat>/spec.md` in the app's folder): its first
   message starts it, what's typed later is added under Follow-ups, and each save tells the agent the lines that changed.
   Atop the chat, the only thing there (the system prompt and instruction files aren't shown in chats, specs or tests: the
-  app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. The column beside it as a chat's, but the task's own, its agents' tabs sharing it.
-- **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in pairs 12 apart.
+  app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. Each of its tabs (Swarm
+  manager, each agent, each reviewer) has its own column beside it, its folder that tab's worktree (The side column); a
+  side chat in one is no tab of the task's (A side chat).
+- **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (Changes, Files,
+  Terminal, Browser, PR, CI, side chats, a new tab), + for a new tab, and at its right the button that shows or hides it
+  (⌥⌘B). Every tab of a task's (Swarm manager, each agent, each reviewer) has its own, as every chat outside a task does
+  (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
+  terminal and browser tabs; its width (dragged, kept for that tab; at first 45%); and its folder, that tab's worktree (an
+  agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
+  Another tab shown shows its column as it was left there, in the frame it's clicked, never another's; a tab made (+)
+  starts with its own, hidden, with no tabs. What a chat's agent opens beside it (a terminal, a page) opens in its own
+  tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
+  Closed chats, they're back in it.
+- **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New side chat
+  (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
+  and CI (without a folder, Browser and PR alone).
+- **A side chat** (New side chat; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
+  tab in the New tab's place, named Chat 1, Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
+  before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:
+  saved, its messages, its input box (its model, at first its tab's chat's; permissions), replying in its tab's chat's
+  worktree, inset as a pane's content is. Not an agent: no tab in the task's bar, no row or status on the board, no count
+  in "N subagents running", nothing the Swarm manager's tools list. Its × (⌘W, the column's tab in front) closes it, as a
+  chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
+  goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
   field, then its parts, each its name in a divider: Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,

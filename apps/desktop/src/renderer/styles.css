@@ -331,7 +331,8 @@ svg {
  * (Needs you, Ready) are what the eye centers its caret and icon on, as their line has them.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
-:is(.list-item, .task-title) > :is(.label, .list-detail),
+:is(.list-item, .task-title, .past-review-run) > :is(.label, .list-detail, .list-time),
+.block-head > .label,
 .task-title > .tag,
 .task-time,
 .modal-title,
@@ -401,6 +402,8 @@ svg {
 .task-row:hover .row-buttons,
 .task-row[data-state="open"] .row-buttons,
 .task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
+.task-row:hover .task-step,
+.task-step:focus-within,
 .spec-line:hover .spec-buttons {
   visibility: visible;
 }
@@ -712,8 +715,30 @@ svg {
   text-align: left;
 }
 
-.kanban-group:first-child > .kanban-heading {
+.kanban-group:first-child > .kanban-heading,
+.kanban-group:first-child > .kanban-head > .kanban-heading {
   margin-top: 0;
+}
+
+/* A group's heading with a button of its own at its right (Bots': + for another), where a row's ⋯ is (Hover buttons), always shown. */
+.kanban-head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.kanban-add {
+  position: absolute;
+  right: calc((34px - var(--control-sm)) / 2);
+  bottom: calc((36px - var(--control-sm)) / 2);
+}
+
+/* A task's next step (Send, Create PR): a column of its own right after its title's, so every row's lines up there, shown on
+   hover as its ⋯ is. */
+.task-step {
+  display: grid;
+  place-items: center;
+  visibility: hidden;
 }
 
 /* Its count, a little nearer its name than the gap. */
@@ -723,8 +748,11 @@ svg {
   font-weight: normal;
 }
 
-/* A status's icon, a group's (and on a recurring task, the last task it made's), in Linear's colors: Backlog gray, Working yellow, Ready green, Done indigo; but Needs you in --busy, orange, as everything that waits on the user is. */
+/* A status's icon, a group's (and on a recurring task, the last task it made's), in its color: what needs you orange, what's
+   working gray and still (what's at work shows in its rows, not in a spinner), Ready green, In PR its pull request's open
+   green, Backlog faint, Recurring and Bots gray, Done its pull request's merged purple. */
 .status-icon {
+  flex: none;
   color: var(--muted);
 }
 
@@ -732,20 +760,20 @@ svg {
   color: var(--busy);
 }
 
+.status-icon[data-status="ready"] {
+  color: var(--added);
+}
+
+.status-icon[data-status="in_pr"] {
+  color: var(--pr-open);
+}
+
 .status-icon[data-status="backlog"] {
   color: var(--faint);
 }
 
-.status-icon[data-status="working"] {
-  color: var(--working);
-}
-
-.status-icon[data-status="ready"] {
-  color: var(--ready);
-}
-
 .status-icon[data-status="done"] {
-  color: var(--done);
+  color: var(--pr-merged);
 }
 
 /* Under it, its pills' line on the sidebar's bottom row's (Settings') middle: 8 over the window's bottom, as Settings is 5

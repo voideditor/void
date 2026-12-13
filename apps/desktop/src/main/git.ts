@@ -154,11 +154,12 @@ function python3(): Promise<string[] | null> {
 }
 
 /**
- * A new worktree on a new branch off `from`'s last commit, in <folder>/<repository's folder name>/<branch>, made by the
- * copy-on-write tool (packages/cow-worktree) with `from`'s ignored files (node_modules…) cloned; on another volume, or with no
- * Python 3 to run it, by git, without them. Not how its tests went (.void/test-state.json): each starts out cleared.
+ * A new worktree on a new branch off `from`'s last commit (or off `base`, a commit), in <folder>/<repository's folder
+ * name>/<branch>, made by the copy-on-write tool (packages/cow-worktree) with `from`'s ignored files (node_modules…) cloned;
+ * on another volume, or with no Python 3 to run it, by git, without them. Not how its tests went (.void/test-state.json):
+ * each starts out cleared.
  */
-export async function createWorktree(repo: string, branch: string, folder: WorktreesFolder, from: string = repo): Promise<Worktree> {
+export async function createWorktree(repo: string, branch: string, folder: WorktreesFolder, { from = repo, base }: { from?: string; base?: string } = {}): Promise<Worktree> {
   // One chosen in Settings can be on a drive that's out; the default one is made if need be.
   if (folder.custom && !existsSync(folder.path)) throw new Error(`${folder.path} isn’t there any more.`);
   const dir = path.join(folder.path, path.basename(repo));
@@ -173,8 +174,8 @@ export async function createWorktree(repo: string, branch: string, folder: Workt
   const [file, ...pre] = (await python3()) ?? [];
   // The tool prints the new worktree's path last; in UTF-8, as Windows' pipes aren't, so a path outside ASCII comes back as it is.
   const made = file
-    ? exec(file, [...pre, COW_WORKTREE, branch, to, "--exclude", ".void/test-state.json"], { cwd: from, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1" } })
-    : exec("git", ["worktree", "add", "-b", branch, to, "HEAD"], { cwd: from, maxBuffer: 16 * 1024 * 1024 }).then(() => ({ stdout: to }));
+    ? exec(file, [...pre, COW_WORKTREE, branch, to, "--exclude", ".void/test-state.json", ...(base ? ["--base", base] : [])], { cwd: from, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1" } })
+    : exec("git", ["worktree", "add", "-b", branch, to, base ?? "HEAD"], { cwd: from, maxBuffer: 16 * 1024 * 1024 }).then(() => ({ stdout: to }));
   const where = (await made.catch((err: unknown) => Promise.reject(failure(err)))).stdout.trim().split("\n").pop()?.trim();
   if (!where) throw new Error("cow_worktree didn't print the new worktree's path.");
   return { path: where, label: branch, branch, isMain: false };

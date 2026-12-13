@@ -130,22 +130,30 @@ const byId = (id) => saved().find((t) => t.id === id);
     "3. The board: a row's priority only once it has one (none, nothing there); its state only on its group's heading, not on each row; a heading pointed at on a background (--hover), as its rows are, the others on none",
     looks,
   );
-  // The board's statuses, in Linear's icons and colors: Working, Needs you (it waits on you), Ready, Backlog, Done.
+  // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
       const icon = h.querySelector("svg.status-icon");
       return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
     }),
   );
-  const LINEAR = { Working: "working", "Needs you": "needs_you", Ready: "ready", Backlog: "backlog", Done: "done" };
-  // Needs you's, --busy: orange, light or dark.
-  const COLOR = { needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"], working: "rgb(242, 201, 76)", ready: "rgb(76, 183, 130)", done: "rgb(94, 106, 210)" };
-  const names = Object.keys(LINEAR);
+  const GROUPS = { Working: "working", "Needs you": "needs_you", Ready: "ready", "In PR": "in_pr", Backlog: "backlog", Recurring: "recurring", Bots: "bots", Done: "done" };
+  // Light or dark: Needs you's --busy (orange), Working's and Bots' --muted, Ready's --added and In PR's --pr-open (green),
+  // Done's --pr-merged (purple).
+  const COLOR = {
+    needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
+    working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    in_pr: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    done: ["rgb(130, 80, 223)", "rgb(163, 113, 247)"],
+  };
+  const names = Object.keys(GROUPS);
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color]) => LINEAR[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
+      statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || [COLOR[status]].flat().includes(color))) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)),
-    "45. The board's groups, in Linear's icons and colors (Needs you's orange), in its order: Working, Needs you, Ready, Backlog, Done",
+    "45. The board's groups, each its icon in its color (Needs you's orange), in its order: Working, Needs you, Ready, In PR, Backlog, Recurring, Bots, Done",
     statuses,
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -436,13 +444,20 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   await page.fill(".kanban .composer textarea", "");
 
-  // ---- A backlog task's Start: a task of its own (no subtasks, no row under another)
+  // ---- A backlog task's Send: a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
-  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Start", exact: true });
+  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Send", exact: true });
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
-  const startLook = await start.evaluate((b) => ({ words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null }));
-  check(startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Start", "14. A backlog row's Start: an icon (▷), its tooltip only “Start”", { ...startLook, tip: startTip });
+  const startLook = await start.evaluate((b) => {
+    const title = b.closest(".task-row").querySelector(".task-title").getBoundingClientRect();
+    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, after: Math.round(b.getBoundingClientRect().left - title.right) };
+  });
+  check(
+    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 10,
+    "14. A backlog row's Send: the box's Send's icon, in its column right after its title's, its tooltip only “Send”",
+    { ...startLook, tip: startTip },
+  );
   await start.click();
   const started = await until(() => !byId(BACKLOG.id)?.unassigned && byId(BACKLOG.id), 15000);
   const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
@@ -657,24 +672,25 @@ const byId = (id) => saved().find((t) => t.id === id);
   const took = Date.now() - made;
   check((await shownTab()) === "Agent 2" && took < 400 && (await page.locator(".page-loading").count()) === 0, "29. A new agent's tab there at once, nothing swapped in", { took });
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec (the Swarm manager and reviewers have)");
-  check((await page.locator(".messages:not([hidden]) .make-reviewer").count()) === 1, "31. A new agent, before it's written to, can quietly be made a reviewer agent");
-  await page.locator(".main-tab-item", { hasText: "Agent 1" }).click({ button: "right" });
-  const worked = await menu();
-  await page.keyboard.press("Escape");
-  check(!worked.includes("Make reviewer"), "32. Not one that's been written to", worked);
+  check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it a reviewer");
+  /** A tab, right-clicked: its menu's entries, none if none opens. */
+  const tabMenu = async (label) => {
+    await page.locator(".main-tab-item", { hasText: label }).click({ button: "right" });
+    const opened = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+    const entries = opened ? await menu() : [];
+    if (opened) await page.keyboard.press("Escape");
+    return entries;
+  };
+  const agentMenus = [await tabMenu("Agent 1"), await tabMenu("Agent 2")];
+  check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
   const reviewer = await page.evaluate(() => ({
     icon: !!document.querySelector(".main-tab-item.selected .reviewer-icon"),
     hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent?.trim() ?? null,
   }));
   check(reviewer.icon && reviewer.hint === "Reviewer agents run after other agents finish", "33. Reviewer agents: a magnifier at their tab's left; “Reviewer agents run after other agents finish”", reviewer);
-  await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Save to repo" }).hover();
-  await sleep(300);
-  const saveTo = await menu();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  check(saveTo.includes("Run on every swarm, here") && saveTo.includes("Make agent"), "34. A reviewer saved to the repo from its tab: on every swarm, here (or on every PR, signed in to a team)", saveTo);
+  const reviewerMenu = await tabMenu("Reviewer 1");
+  check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: nothing saves it to the repo (PR reviewers are the project's own) or makes it an agent", reviewerMenu);
   await page.locator('.main-header button[aria-label="Close Agent 2"]').click();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const deleted = Date.now();

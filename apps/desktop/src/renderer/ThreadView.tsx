@@ -43,10 +43,11 @@ interface ThreadViewProps {
   suggestion: ReactNode;
   agentsRunning: number;
   since: number | undefined;
-  onMakeReviewer: () => void;
+  /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
+  autoFocus?: boolean;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, onMakeReviewer }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, autoFocus = true }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -87,7 +88,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
   const resume = <button type="button" className="pr-suggestion" data-kind="resume" disabled={draft.busy} onClick={keepGoing}><Play size={13} /><span className="label">Resume</span></button>;
   const onGitHub = () => void submit(TRY_AGAIN).catch(() => {});
-  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, onMakeReviewer, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), onGitHub };
+  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), onGitHub };
   return (
     <div className="thread" data-chat={thread.id} {...draft.dropProps}>
       {drawn.has("legacy") && <ChatPane scroll={chatScroll} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
@@ -109,6 +110,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           placeholder={spec ? "Add to the spec" : "Reply"}
           onStop={replying ? () => void stop() : undefined}
           onBack={onBack}
+          autoFocus={autoFocus}
           suggestion={resumable ? resume : suggestion}
           onSubmit={submit}
           trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
@@ -173,7 +175,7 @@ function isThinking(reply: UIMessage | undefined): boolean {
   return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last));
 }
 
-interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "onAnswer" | "onRun" | "agentsRunning" | "onMakeReviewer"> {
+interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "onAnswer" | "onRun" | "agentsRunning"> {
   messages: UIMessage[];
   waiting: ReadonlyMap<string, UserRequest>;
   answer: OnAnswer;
@@ -185,14 +187,11 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "on
 }
 
 /** The chat: its messages, the requests none of them shows, and what's still going. */
-function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, onMakeReviewer, waiting, answer, reply, pinned, thinking, onGitHub }: ChatLogProps) {
+function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking, onGitHub }: ChatLogProps) {
   const shown = (r: UserRequest) => messages.some((m) => m.parts.some((p) => isToolUIPart(p) && p.toolCallId === r.id));
   return (
     <>
       {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
-      {thread.role === "agent" && thread.messages.length === 0 && (
-        <button type="button" className="make-reviewer" onClick={onMakeReviewer}><Search size={14} /> Make it a reviewer agent, to review the work once the other agents finish</button>
-      )}
       <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
       {requests.filter((r) => !shown(r)).map((r) => <RequestCard key={r.id} request={r} onAnswer={onAnswer} />)}
       <GitHubWanted messages={messages} onConnected={onGitHub} />

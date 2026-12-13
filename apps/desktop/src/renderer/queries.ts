@@ -31,7 +31,7 @@ function useDrawnWithChanges(queryKey: QueryKey) {
 /** The team shown's chats alone (each's the team it was made in): every board, the sidebar and a task's page show those. */
 const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.threads.filter((t) => (t.teamId ?? null) === state.cloud.currentTeam) });
 
-/** The state, the chats being made in it as they'll be saved (making.ts). */
+/** The state, the chats being made in it as they'll be saved, and without the worktrees being deleted (making.ts). */
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
   const making = useMaking();

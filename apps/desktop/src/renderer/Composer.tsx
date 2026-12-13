@@ -16,6 +16,8 @@ interface ComposerProps {
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Sends what's typed as soon as it's drawn. */
   autoSubmit?: boolean | undefined;
+  /** Takes the focus as it's drawn (unless told not to). */
+  autoFocus?: boolean | undefined;
   busy: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
@@ -41,7 +43,7 @@ interface ComposerProps {
 }
 
 export function Composer(composer: ComposerProps) {
-  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
+  const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
   const { onRemoveFile, dropping, suggestion, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "That didn’t work");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -83,7 +85,7 @@ export function Composer(composer: ComposerProps) {
           rows={1}
           value={text}
           placeholder={placeholder}
-          autoFocus
+          autoFocus={autoFocus}
           readOnly={busy}
           onChange={(e) => {
             onTextChange(e.target.value);

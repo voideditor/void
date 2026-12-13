@@ -3,8 +3,8 @@
 // opens it; ⌘Enter adds it to the board (its Backlog), whose rows have Start on hover. Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Swarm manager, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
-// asking). The sidebar has New task at its top, Projects (with + for a new one) a row each, Settings at
-// its bottom.
+// asking), each tab with a column beside it of its own. The sidebar has New task at its top, Projects (with + for a new one) a
+// row each, Settings at its bottom.
 // Usage: node e2e/kanban.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -140,7 +140,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
-  check((await row("Write the docs").locator('button[aria-label="Start"]').count()) === 1, "its row has Start (shown on hover)");
+  check((await row("Write the docs").locator('button[aria-label="Send"]').count()) === 1, "its row has Send (shown on hover)");
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
   // ---- Just me, from the board's ⋯ (with Settings…): a person by its name and the window tinted; the next task made isn't
@@ -190,7 +190,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- a row, as Linear's: its title, who sees it, who made it (their face), when; Start and ⋯ only on hover; its group's
+  // ---- a row, as Linear's: its title, its next step's column, who sees it, who made it (their face), when; Send and ⋯ only on hover; its group's
   // name with a count, its title starting where that name does
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
@@ -202,23 +202,25 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
+      step: getComputedStyle(r.querySelector(".task-step")).visibility,
       heading: group.querySelector(".kanban-heading .label").textContent,
       count: group.querySelector(".kanban-count").textContent,
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-title", "task-share", "task-person", "task-time", "task-actions"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-priority", "task-title", "task-step", "task-share", "task-person", "task-time", "task-actions"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
+      rowLook.step === "hidden" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its priority, its title (its state its group's heading's, not its own), under its group's name, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
+    "a row: its priority, its title (its state its group's heading's, not its own), under its group's name, its next step's column, who sees it, who made it (their face), when; Send and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();
-  check((await row("Write the docs").getByRole("button", { name: "Start" }).isVisible()) === true, "hovered, a backlog task's row shows Start");
+  check((await row("Write the docs").getByRole("button", { name: "Send" }).isVisible()) === true, "hovered, a backlog task's row shows Send");
 
   // ---- dragged into order: not dragged yet, newest first; one dragged (the board ranked, as it showed), it stays where it's
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
@@ -305,7 +307,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- Start: its worktree's made and its agent starts; it leaves the Backlog
   await row("Write the docs").hover();
-  await row("Write the docs").getByRole("button", { name: "Start" }).click();
+  await row("Write the docs").getByRole("button", { name: "Send" }).click();
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;
@@ -430,23 +432,39 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const took = Date.now() - clicked;
   check((await tabs()).includes("Agent 1") && (await shownTab()) === "Agent 1" && took < 400, "its tab, Agent 1, shows at once", { tabs: await tabs(), shown: await shownTab(), took });
   const agent = await until(() => savedThreads().find((t) => t.title === "Agent 1"), 10000);
-  check(!!agent && agent.worktreePath === TASK && agent.role === "agent" && agent.mode === "legacy" && !(agent.worktreePath in layout().branches), "+ makes an agent: a plain chat in the task's own worktree", agent && { worktreePath: agent.worktreePath, role: agent.role, mode: agent.mode });
+  check(
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.mode === "legacy",
+    "+ makes an agent: a plain chat on a branch of its own, the task's (a worktree of its own)",
+    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, mode: agent.mode },
+  );
   await until(async () => (await shownTab()) === "Agent 1");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Swarm manager", { tabs: await tabs(), shown: await shownTab() });
   await page.locator(".main-tab", { hasText: "Swarm manager" }).click();
   await until(async () => (await shownTab()) === "Swarm manager");
   check((await shownTab()) === "Swarm manager", "Swarm manager shows the task's chat again");
-  // Opened over the Swarm manager, the column's open over the task's agents too: it's the task's.
+  // Opened over the Swarm manager, the column's the Swarm manager's own: the agent's is its own, hidden, and the Swarm
+  // manager's is open again as it was left (docs/design.md, The side column).
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
-  check((await side()).shown, "opened over the Swarm manager, the column stays open over the task's agent", await side());
+  await page.waitForTimeout(200);
+  const agentColumn = await side();
+  await page.locator(".main-tab", { hasText: "Swarm manager" }).click();
+  await until(async () => (await shownTab()) === "Swarm manager" && (await side()).shown);
+  const managerColumn = await side();
+  check(
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }),
+    "opened over the Swarm manager, the column's its own: the agent's is its own, hidden; the Swarm manager's open again as it was left",
+    { agentColumn, managerColumn },
+  );
+  await page.locator(".main-tab", { hasText: "Agent 1" }).click();
+  await until(async () => (await shownTab()) === "Agent 1");
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
   await page.locator(".alert").waitFor();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
-  check(gone && fs.existsSync(TASK), "× deletes its chat, once asked; the task's worktree stays", { exists: fs.existsSync(TASK) });
+  check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Swarm manager");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm manager"]) && (await shownTab()) === "Swarm manager", "and the task's Swarm manager shows", { tabs: await tabs(), shown: await shownTab() });
 

@@ -533,13 +533,14 @@
 /*
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading, its title in where that
  * heading's name is (--title-in); every row the same columns: its title (its pull request's number after it; its state is
- * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; Start (a
- * backlog task's) and its ⋯ at its end, on hover, as far in from its end as from its background's top and bottom (5).
+ * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; its ⋯ at
+ * its end, on hover, as far in from its end as from its background's top and bottom (5). Its next step (a backlog one's Send,
+ * a ready one's Create PR) is in a column of its own (24) right after its title's, on hover too.
  */
 .list-item.task-row {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14px 20px 32px 76px;
+  grid-template-columns: minmax(0, 1fr) 24px 14px 20px 32px 76px;
   gap: 10px;
   height: auto;
   min-height: 36px;
@@ -803,6 +804,44 @@
   min-width: 0;
   color: var(--muted);
   font-size: var(--text-sm);
+}
+
+/* When, at a list item's right end. */
+.list-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/*
+ * A block of content set apart in the page (docs/design.md, Block): outlined; a head 28 tall, its icon and words in --muted
+ * on --bubble, then its body.
+ */
+.block {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-md);
+  padding: 4px 10px;
+  background: var(--bubble);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.block-head:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+
+.block-body {
+  padding: 8px 10px;
 }
 
 /*
@@ -1398,6 +1437,65 @@
 .tip-keys {
   margin-left: 8px;
   opacity: 0.6;
+}
+
+/* Segmented: a few icons, one picked where it is (a PR reviewer's Local or Cloud), as tall as a pill: each 24 square, the
+   one picked on --selected; one that can't be picked yet at 40%, its tooltip still there. */
+.segmented {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--control-md);
+}
+
+.segmented-hold {
+  display: inline-flex;
+}
+
+.segmented-item {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+
+.segmented-item:enabled:hover {
+  background: var(--hover);
+}
+
+.segmented-item[data-state="on"] {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.segmented-item:disabled {
+  opacity: 0.4;
+}
+
+/* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an
+   icon beside words is, each's character kept, unseen. */
+.keys {
+  font: inherit;
+}
+
+.keys > * + * {
+  margin-left: 1px;
+}
+
+.key-drawn > svg {
+  vertical-align: middle;
+}
+
+.key-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Dialogs (Radix's): over a dimmed page; an alert over everything, Settings included. Neither is part of the window's drag

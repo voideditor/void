@@ -121,12 +121,12 @@ function RepoSettings({ projectId }: { projectId: string }) {
     <>
       <ListSetting
         label="Reviewers"
-        empty="None yet: save one from a reviewer agent’s tab"
+        empty="None yet: pick PR reviewer under a task box"
         items={[
           ...saved.map((r) => ({
             id: r.id,
             name: r.name,
-            detail: r.runs.kind === "pr" ? "on every pull request" : "on every swarm, here",
+            detail: r.runs.kind === "pr" ? "on every pull request" : "on each commit to a PR",
             icon: <Search size={14} />,
             onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
           })),

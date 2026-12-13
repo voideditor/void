@@ -1,10 +1,13 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Review, Thread } from "../shared/types";
 import type { ReviewAccess } from "./agent/context";
 import { exec } from "./children";
 import { store } from "./data";
-import { readSpec } from "./specFiles";
+import { userMessage } from "./messages";
+import { origin } from "./origin";
+import * as reviewRuns from "./reviewRuns";
+import { readSpec, writeSpec } from "./specFiles";
 import { defaultBranchOf, diffSince } from "./status";
 
 /**
@@ -58,22 +61,54 @@ async function workOf(task: string): Promise<string> {
   return diffSince(task, since || "HEAD");
 }
 
-function askFor(work: string): string {
-  const shown = work.length > DIFF_SHOWN ? `${work.slice(0, DIFF_SHOWN)}\n… (cut short: read the rest in the worktree)` : work;
-  return `Review all the work, against the task's spec and your instructions. Its changes since it left its base branch:\n\n\`\`\`\`diff\n${shown}\n\`\`\`\`\n\nEnd with finish_review.`;
+/** Changes, as a review's message has them: fenced, cut short past DIFF_SHOWN (the rest's in the worktree, to read). */
+export function diffBlock(diff: string): string {
+  const shown = diff.length > DIFF_SHOWN ? `${diff.slice(0, DIFF_SHOWN)}\n… (cut short: read the rest in the worktree)` : diff;
+  return `\`\`\`\`diff\n${shown}\n\`\`\`\``;
 }
+
+const askFor = (work: string) => `Review all the work, against the task's spec and your instructions. Its changes since it left its base branch:\n\n${diffBlock(work)}\n\nEnd with finish_review.`;
 
 async function startReviews(reviewers: Thread[], text: string): Promise<void> {
   for (const r of reviewers) await verdict(r, { state: "running" });
   await Promise.all(reviewers.map((r) => replies.say(r.id, text)));
 }
 
-/** A reviewer's reply's: the task's worktree to read, its own instructions and the task's spec, and where its verdict goes. */
+/**
+ * A reviewer's reply's: the task's worktree to read, its own instructions and the task's spec, and where its verdict goes. A
+ * PR reviewer's review chat's: its own worktree, its reviewer's instructions and the commit (reviewRuns.ts).
+ */
 export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | null> {
+  if (reviewer.reviewRun) return reviewRuns.access(reviewer);
   const found = isReviewer(reviewer) ? await taskOf(reviewer) : null;
   if (!found) return null;
   const spec = found.root ? await specText(found.root) : "";
   return { cwd: found.task, instructions: await specText(reviewer), spec, record: (review) => verdict(reviewer, review) };
+}
+
+/** A reviewer agent in a swarm (the Swarm manager's start_reviewer): a chat in its worktree, beside its manager, its instructions its spec. */
+export async function makeReviewer(manager: Thread, instructions: string): Promise<Thread> {
+  const words = instructions.trim();
+  const now = Date.now();
+  const { projectId, worktreePath, worktreeLabel, model } = manager;
+  const thread: Thread = {
+    id: randomUUID(),
+    projectId,
+    worktreePath,
+    worktreeLabel,
+    title: "Reviewer",
+    createdAt: now,
+    updatedAt: now,
+    mode: "legacy",
+    role: "reviewer",
+    ...(model !== undefined && { model }),
+    ...(await origin(manager)),
+    // What it checks: its first message, as a task's is (and its spec file, which its reviews read).
+    messages: words ? [userMessage(words, [], now, [])] : [],
+  };
+  await writeSpec(thread.id, `${words}\n`);
+  await store.saveThread(thread);
+  return thread;
 }
 
 /** A chat's reply ended. A review's: once they're all in, what failed goes on. Any other: once the task's chats are all done, a round. */

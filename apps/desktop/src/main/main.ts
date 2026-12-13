@@ -16,9 +16,11 @@ import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pluginHandlers } from "./plugins";
+import { prReviewEnded, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { registerReviews, replyEnded } from "./reviewers";
+import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
@@ -48,7 +50,11 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   recurring.start(makeRecurring);
   const ai = await registerAiIpc(store, stateChanged);
   registerReviews({ say, replying: replyingThreads, failed: replyFailed });
-  onReplyEnded((threadId) => void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err)));
+  onReplyEnded((threadId) => {
+    void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err));
+    void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
+  });
+  startPrReviews();
   onTasksChange(stateChanged);
   return {
     ...ai,
@@ -66,6 +72,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...threadHandlers,
     ...gitHubHandlers,
     ...reviewHandlers,
+    ...reviewRunHandlers,
     ...skillHandlers,
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);

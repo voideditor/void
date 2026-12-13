@@ -199,6 +199,14 @@
   overflow: hidden;
 }
 
+/* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
+.side-body .messages,
+.side-body .thread-composer,
+.side-body .queued,
+.side-body .pinned-plan {
+  padding-inline: var(--inset);
+}
+
 /* A new tab: what it can become, in the middle of the column, in pairs. */
 .side-new {
   display: flex;
@@ -311,10 +319,17 @@
   margin: 0 4px;
 }
 
-/* A reviewer's tab (docs/design.md, A task): a check (--added) once it passed the work, a cross (--removed) once it failed it. */
+/*
+ * A reviewer's verdict (docs/design.md, A task; a PR review's, Past Reviews): a magnifier, a check (--added) once it passed
+ * the work, a cross (--removed) once it failed it. On a tab, 6 before its words.
+ */
 .reviewer-icon {
-  margin-right: 6px;
+  flex: none;
   color: var(--muted);
+}
+
+.main-tab > .reviewer-icon {
+  margin-right: 6px;
 }
 
 .reviewer-icon[data-verdict="passed"] {
@@ -328,4 +343,32 @@
 .reviewer-cloud {
   margin-left: 6px;
   color: var(--faint);
+}
+
+/*
+ * A task's Past Reviews (docs/design.md, Past Reviews), in its chat's place, its column: its runs, list items 2 apart, each's
+ * reviewer whole and its commit cut short. One opened, atop its chat: back (its icon on the column's edge, as a provider's
+ * form's), then what its row says, as the row has it.
+ */
+.messages-inner.past-reviews-list {
+  gap: 2px;
+}
+
+:is(.past-review, .past-review-run) > .label {
+  flex: none;
+}
+
+.past-review-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+}
+
+.past-review-run {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }

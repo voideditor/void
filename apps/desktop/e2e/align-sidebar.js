@@ -372,6 +372,8 @@ function menus() {
       icon: box(iconOf(item)),
       label: text(item.querySelector(".label")),
       key: text(item.querySelector(".menu-key")),
+      drawn: [...item.querySelectorAll(".menu-key .key-drawn svg")].map(box),
+      glyphs: item.querySelector(".menu-key")?.textContent.match(/[⌘⇧⌥↩]/g)?.length ?? 0,
     })),
   }));
 }
@@ -380,7 +382,7 @@ function tooltips() {
   const { box, text } = window.__align;
   return [...document.querySelectorAll(".tooltip")].map((tip) => {
     const lines = tip.querySelector(".tip-list") ? [...tip.querySelector(".tip-list").children].map(text) : [text(tip)];
-    return { content: tip.textContent.slice(0, 40), box: box(tip), lines, keys: text(tip.querySelector(".tip-keys")) };
+    return { content: tip.textContent.slice(0, 40), box: box(tip), lines, keys: text(tip.querySelector(".tip-keys")), drawn: [...tip.querySelectorAll(".tip-keys .key-drawn svg")].map(box), glyphs: tip.querySelector(".tip-keys")?.textContent.match(/[⌘⇧⌥↩]/g)?.length ?? 0 };
   });
 }
 
@@ -667,12 +669,17 @@ function checkBars(theme, { title, header, side }, open) {
   check(over.length === 0, at("over them, the title bar: 8 taller, on whole pixels, no buttons in it but a task's priority, the header right under it"), over);
 }
 
-/** A menu's entries: on whole pixels down, icons on their words' lowercase letters, keys and numbers on their baseline. */
+/**
+ * A menu's entries: on whole pixels down, icons on their words' lowercase letters, keys and numbers on their baseline, a
+ * drawn key (⌘ ⇧ ⌥ ↩: Keys) on the words' lowercase letters as an icon is (a font's ↩ sat high on its baseline).
+ */
 function checkMenu(theme, name, list) {
   const off = [];
   for (const m of list) {
     off.push(...offPixels([["menu", m.box, "xyh"], ...m.items.map((i) => [`"${i.name}"`, i.box, "xyh"]), ...m.items.map((i) => [`"${i.name}" icon`, i.icon])]));
     off.push(...offCenter(m.items.map((i) => [`"${i.name}" icon`, i.icon, i.label])));
+    off.push(...offCenter(m.items.flatMap((i) => i.drawn.map((d, n) => [`"${i.name}" drawn key ${n + 1}`, d, i.label]))));
+    off.push(...m.items.filter((i) => i.glyphs !== i.drawn.length).map((i) => `"${i.name}": ${i.glyphs - i.drawn.length} of ⌘ ⇧ ⌥ ↩ typed, not drawn`));
     off.push(...offBy(m.items.flatMap((i) => [[`"${i.name}" key`, i.key?.baseline, i.label?.baseline], [`"${i.name}" icon off its middle`, i.icon?.cy, i.box.cy, 0.01]])));
   }
   check(list.length > 0 && off.length === 0, `${theme}: ${name}: entries on whole pixels, icons on their words' lowercase letters, keys on their baseline`, off);
@@ -685,6 +692,8 @@ function checkTips(theme, name, list) {
     off.push(...offPixels([[`"${t.content}"`, t.box, "yh"]]));
     if (t.lines.length === 1) off.push(...offBy([[`"${t.content}" capitals' middle − its middle`, t.lines[0].capMid, t.box.cy]]));
     off.push(...offBy([[`"${t.content}" keys' baseline`, t.keys?.baseline, t.lines[0]?.baseline]]));
+    off.push(...offCenter(t.drawn.map((d, n) => [`"${t.content}" drawn key ${n + 1}`, d, t.lines[0]])));
+    if (t.glyphs !== t.drawn.length) off.push(`"${t.content}": ${t.glyphs - t.drawn.length} of ⌘ ⇧ ⌥ ↩ typed, not drawn`);
   }
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
@@ -858,6 +867,12 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
+    // The box opened out, its Makes: ↩ by Run mode, ⌘↩ by Backlog.
+    await page.fill(".kanban .composer textarea", "Line one");
+    await page.press(".kanban .composer textarea", "Shift+Enter");
+    await page.locator(".kanban .composer-props").waitFor();
+    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer button[aria-label="Makes"]')));
+    await page.fill(".kanban .composer textarea", "");
     checkMenu(
       theme,
       "a project's ⋯ menu",

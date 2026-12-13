@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 import { taskStatus } from "../shared/kanban";
-import type { Team, Thread, WorktreeStatus } from "../shared/types";
+import { isSideChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { exec } from "./children";
 import { store } from "./data";
@@ -85,7 +85,8 @@ export function forgetSent(all: boolean): void {
 async function sharedTasks() {
   const [threads, { branches }, projects] = await Promise.all([store.threads(), store.layout(), gitHubProjects()]);
   return projects.flatMap(({ project, repo }) => {
-    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt);
+    // A side chat is no task's, nor any of its chats (docs/design.md, A side chat).
+    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.

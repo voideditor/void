@@ -5,7 +5,7 @@ import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { askVoidSwarm, WHY } from "./ConnectGitHub";
 import { startMaking, startReply, taskBeingMade } from "./making";
-import type { NewTask } from "./NewChat";
+import { firstLine, type NewTask, type Where } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { closedSide, taskRootOf, type Box, type Shell } from "./shell";
@@ -96,7 +96,7 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
       await addBacklog(s, box, { ...input, start: false });
       return true;
     case "reviewer":
-      return makeReviewer(s, inProject(), task.title, text);
+      return makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text, where: task.where });
     // A recurring task: a task as any other, made now (opened, as one run is), and again every hour, day or week.
     case "recurring": {
       const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, every: task.every, ...made });
@@ -108,14 +108,19 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
 }
 
 /**
- * A PR reviewer: GitHub connected first (reviewers find whose pull requests are whose by it); made, its project's settings,
- * which list them, open, and void-swarm's access to the repository's asked for. Not connected, nothing's made: false.
+ * A PR reviewer (named by its first line, if it's not named), shown at once in its board's Bots. Local, it reviews every
+ * commit on its project's pull requests on this computer. In the cloud (off for now), GitHub's connected first (reviewers
+ * find whose pull requests are whose by it), then void-swarm's access to the repository's asked for; not connected,
+ * nothing's made: false.
  */
-async function makeReviewer(s: Shell, projectId: string, name: string, instructions: string): Promise<boolean> {
+async function makeReviewer(s: Shell, projectId: string, { name, instructions, where }: { name: string; instructions: string; where: Where }): Promise<boolean> {
+  if (where === "local") {
+    await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local" }));
+    return true;
+  }
   // Void's servers out of reach, saving it says so: GitHub isn't asked for first.
   if (s.state.cloud.available && !(await s.connectGitHub(WHY.reviewer))) return false;
   await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "pr" }));
-  s.setProjectSettingsFor(projectId);
   await askVoidSwarm(s.confirm, s.state.projects.find((p) => p.id === projectId)?.repo ?? null);
   return true;
 }

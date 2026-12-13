@@ -222,6 +222,11 @@ svg {
   border-radius: var(--radius-md);
 }
 
+/* Always shaded, as Linear's group headings are: pointed at too, and while a task's dragged over it. */
+.kanban-heading::before {
+  background: var(--hover);
+}
+
 /*
  * The projects' heading: a row of its own, as a project's is, all of it a button but New project's + at its right: clicked,
  * every project's tasks on one board. Pointed at, --hover behind the whole row; --selected while that board shows.
@@ -716,10 +721,10 @@ svg {
 }
 
 /*
- * A group's heading: a row as its rows are (36 tall, as wide, its background 1 in from its top and bottom; --hover pointed
- * at), nothing of it out in the column's margin: 8 in, its caret (right while the group's folded, down while it's open),
- * its state's icon (its rows' state: not on them), its name where their titles start, and its count. 16 under the group
- * before it, right on its rows. Clicked, it folds or opens.
+ * A group's heading, as Linear's: a row as its rows are (36 tall, as wide), always on --hover, its background 1 in from its
+ * top and bottom, nothing of it out in the column's margin: 8 in, its caret (right while the group's folded, down while it's
+ * open), its state's icon, its name where its rows' titles start, and its count. 16 under the group before it, 4 over its
+ * rows. Clicked, it folds or opens.
  */
 .kanban-heading {
   display: flex;
@@ -728,6 +733,7 @@ svg {
   gap: 8px;
   height: 36px;
   margin-top: 16px;
+  margin-bottom: 4px;
   padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
@@ -749,8 +755,13 @@ svg {
   visibility: hidden;
 }
 
-.task-step:has(.pr-step, .line-counts) {
+.task-step:has(.pr-step, .line-counts, .step-suggested) {
   visibility: visible;
+}
+
+/* A merged task's Done, suggested: a pill with its word, as wide as it is, at its column's right end. */
+.step-suggested {
+  color: var(--added);
 }
 
 .pr-step {
@@ -773,9 +784,9 @@ svg {
   font-weight: normal;
 }
 
-/* A status's icon, on a task's row (and a group's, on its heading), in its color: what needs you orange, what's working gray
-   and still (what's at work shows in its rows, not in a spinner), Ready, In PR and Done the one green check, Backlog faint,
-   In progress and Bots gray. */
+/* A state's icon, on a task's row (and a group's, on its heading), in its color: what needs feedback orange (asking, or
+   paused), what's running gray and still (what's at work shows in its rows, not in a spinner), Created PR green and Merged PR
+   purple as GitHub's are, Done the green check; Backlog and Archived faint; Todo, In progress and Bots gray. */
 .status-icon {
   flex: none;
   color: var(--muted);
@@ -786,14 +797,18 @@ svg {
 }
 
 .status-icon[data-status="ready"] {
-  color: var(--added);
+  color: var(--busy);
 }
 
 .status-icon[data-status="in_pr"] {
-  color: var(--added);
+  color: var(--pr-open);
 }
 
-.status-icon[data-status="backlog"] {
+.status-icon[data-status="merged"] {
+  color: var(--pr-merged);
+}
+
+.status-icon:is([data-status="backlog"], [data-status="archived"]) {
   color: var(--faint);
 }
 

@@ -17,7 +17,7 @@ import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
-import { PrButton, prActionsOf, PrSuggestion, type PrPlace } from "./prAction";
+import { PrButton, prActionsOf, PrSuggestion, type PrPlace, type PrTab } from "./prAction";
 import { answer, editThread, renameProject, setProjectFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
@@ -143,6 +143,30 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
   return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done: status !== "working" && status !== "needs_you" };
 }
 
+/**
+ * The tab shown, for its Create PR (PrButton): the Swarm Manager's (the task's worktree, its changes and every agent's
+ * branch's), or an agent's (its own worktree, its name as its tab says it); none for a reviewer's, or an agent with no
+ * worktree.
+ */
+function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
+  if (!place) return null;
+  const { shownAgent } = headerOf(shell);
+  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done };
+  const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
+  if (shownAgent.chat.role === "reviewer" || !worktree) return null;
+  const { id } = shownAgent.chat;
+  const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+  const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
+  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
+}
+
+/** The tab shown's Create PR, over a task in a repository (PrButton). */
+function TaskPrButton({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
+  const place = prPlaceOf(shell);
+  const tab = prTabOf(shell, place);
+  return place && tab && <PrButton key={tab.key} projectId={place.projectId} tab={tab} actions={actions} />;
+}
+
 function suggestionOf(shell: ShellModel, actions: ShellActions) {
   const place = prPlaceOf(shell);
   return place && <PrSuggestion place={place} actions={prActionsOf(actions, place.projectId, place.task)} />;
@@ -219,7 +243,6 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
   const { state, thread, agentThread, taskRoot, sideShown } = shell;
   const toggles = <Toggles shown={sideShown} onToggle={shell.toggleSide} />;
   const named = taskRoot ?? agentThread;
-  const prPlace = prPlaceOf(shell);
   // The column's width, its tab's own (docs/design.md, The side column).
   const split = useGroupRef();
   useSideWidth(split, shell);
@@ -228,7 +251,6 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
       <header className="bar page-title">
         <Crumb shell={shell} />
         <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New chat"} />
-        {prPlace && <PrButton place={prPlace} actions={prActionsOf(actions, prPlace.projectId, prPlace.task)} />}
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <Group orientation="horizontal" className="main-split" groupRef={split} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && layout.side !== undefined && shell.sizeSide(layout.side)}>
@@ -240,6 +262,8 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
                 <header className="bar main-header">
                   <Back shell={shell} />
                   <TaskTabs shell={shell} actions={actions} />
+                  {/* The tab shown's Create PR, at the bar's right, by the side panel's toggle. */}
+                  <TaskPrButton shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>
                 {shell.reviewsShown ? <PastReviews runs={shell.reviewRuns} shown={shell.reviewsShown.run} onShow={shell.openReviews} /> : <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />}

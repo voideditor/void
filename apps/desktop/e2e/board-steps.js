@@ -126,9 +126,9 @@ const reviewers = () => {
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) => row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, status: r.querySelector(".task-title > .status-icon")?.dataset.status ?? null, icon: r.querySelector(".task-title > .status-icon")?.getAttribute("class") ?? null }));
   await until(async () => (await statusOf("Fix the totals")).status === "in_pr", 15000);
-  check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups in order: In progress, Backlog, then Bots", await headings());
+  check(same(await headings(), ["Backlog", "In progress", "Bots"]), "its groups in order (those with tasks): Backlog, In progress, then Bots", await headings());
   const inPr = await statusOf("Fix the totals");
-  check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-circle-check/.test(inPr.icon ?? ""), "its pull request open: In progress, the check before its title (Ready's, In PR's and Done's one icon)", inPr);
+  check(inPr.group === "in_progress" && inPr.status === "in_pr" && /lucide-git-pull-request-arrow/.test(inPr.icon ?? ""), "its pull request open: In progress, Created PR's icon before its title", inPr);
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
@@ -184,7 +184,7 @@ const reviewers = () => {
   // Auto-fix, Auto-merge); one picked, it says so (PR & Fix), over the input box too, and it's kept; clicked, its agent's
   // asked that way, GitHub connected first
   await row("Add the receipt").click();
-  const prButton = page.locator(".page-title .pr-button");
+  const prButton = page.locator(".main-header .pr-button");
   await prButton.waitFor({ timeout: 5000 });
   const look = await prButton.evaluate((b) => {
     const probe = document.createElement("span");
@@ -192,24 +192,58 @@ const reviewers = () => {
     document.body.append(probe);
     const green = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { words: b.querySelector(".split-button-main")?.textContent ?? null, green: getComputedStyle(b).backgroundColor === green, facts: b.nextElementSibling?.matches(".task-facts") ?? false };
+    return { words: b.querySelector(".split-button-main")?.textContent ?? null, green: getComputedStyle(b).backgroundColor === green, toggle: b.nextElementSibling?.matches(".panel-toggles") ?? false };
   });
   await prButton.locator(".split-button-more").click();
   const ways = await page.locator(".menu .menu-item .label").allInnerTexts();
-  await page.locator(".menu .menu-item", { hasText: "PR & Auto-fix results" }).click();
-  await until(async () => (await prButton.locator(".split-button-main").textContent()) === "PR & Fix", 3000);
+  await page.locator(".menu .menu-item", { hasText: "Create and fix" }).click();
+  await until(() => page.evaluate(() => localStorage.getItem("void.pr-mode") === "fix"), 3000);
   const picked = { button: await prButton.locator(".split-button-main").textContent(), over: await page.locator(".pr-suggestion .label").textContent({ timeout: 3000 }).catch(() => null), kept: await page.evaluate(() => localStorage.getItem("void.pr-mode")) };
-  check(look.words === "Create PR" && look.green && look.facts && same(ways, ["Just PR", "PR & Auto-fix results", "PR, Auto-fix, Auto-merge"]), "a ready task's header: Create PR, green, before its facts; its arrow: Just PR, PR & Auto-fix results, PR, Auto-fix, Auto-merge", { look, ways });
-  check(same(picked, { button: "PR & Fix", over: "PR & Fix", kept: "fix" }), "PR & Auto-fix results picked: the button says PR & Fix, as the suggestion over the input box does; kept", picked);
+  check(look.words === "Create PR" && look.green && look.toggle && same(ways, ["Create", "Create and fix", "Auto-merge"]), "a ready task's Swarm Manager tab: Create PR, green, at its tabs' bar's right by the side panel's toggle; its arrow: Create, Create and fix, Auto-merge", { look, ways });
+  check(same(picked, { button: "Create PR", over: "Create PR", kept: "fix" }), "Create and fix picked: the button still says Create PR, as the suggestion over the input box does; kept", picked);
   await prButton.locator(".split-button-main").click();
   const said = await until(() => {
     const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TASKS[0].id}.json`), "utf8"));
-    return t.messages.find((m) => m.role === "user" && m.text.includes("Create a PR, then watch its checks and reviews"));
+    return t.messages.find((m) => m.role === "user" && m.text.includes("Merge all the changes from the agents' branches into this branch, then create a PR, then read what review bots"));
   }, 10000);
   const skills = (said?.parts ?? []).filter((part) => part.type === "file").map((part) => part.filename);
   check(!!said && same(skills, ["create-pr.md"]), "clicked: its agent's asked to make it that way, the Create PR skill attached", { text: said?.text, skills });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
+
+  // ---- Todo and Done, by a row's Status (a submenu, as Linear's): a task not started to Todo and back; a started one to
+  // Done (folded at first) and back to In progress. Each kept on the task.
+  const thread = (title) =>
+    fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))).find((t) => t.title === title);
+  const moveBy = async (title, status) => {
+    await row(title).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Status" }).hover();
+    // Into the submenu as a hand goes (a jump straight there closes it, as Radix reads it).
+    const item = page.locator(".menu .menu-item", { hasText: status }).last();
+    await item.waitFor();
+    const at = await item.boundingBox();
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+    await item.click();
+    await page.locator(".menu").first().waitFor({ state: "detached" });
+  };
+  await moveBy("Write the docs", "Todo");
+  const inTodo = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
+  const todoIcon = (await statusOf("Write the docs")).status;
+  await moveBy("Write the docs", "Backlog");
+  const backAgain = await until(async () => (await statusOf("Write the docs")).group === "backlog" && !thread("Write the docs")?.todo, 3000);
+  await moveBy("Tidy the logs", "Done");
+  const marked = await until(async () => (await headings()).includes("Done") && !!thread("Tidy the logs")?.doneAt, 3000);
+  const foldedAtFirst = (await row("Tidy the logs").count()) === 0;
+  await page.locator('.kanban-group[data-group="done"] .kanban-heading').click();
+  await row("Tidy the logs").waitFor({ timeout: 3000 });
+  const doneGroup = (await statusOf("Tidy the logs")).group;
+  await moveBy("Tidy the logs", "In progress");
+  const undone = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.doneAt, 3000);
+  check(
+    !!inTodo && todoIcon === "todo" && !!backAgain && !!marked && foldedAtFirst && doneGroup === "done" && !!undone,
+    "Todo and Done by a row's Status: a task not started to Todo (its ring) and back; a started one to Done (folded at first) and back to In progress",
+    { inTodo: !!inTodo, todoIcon, backAgain: !!backAgain, marked: !!marked, foldedAtFirst, doneGroup, undone: !!undone },
+  );
 
   // ---- Bots: its heading a group's (Bot), nothing else on it; none yet
   await page.mouse.move(0, 0);
@@ -224,7 +258,8 @@ const reviewers = () => {
   });
   check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.buttons === 0 && bots.last, "Bots: a robot's head and its count, no + (no Done here: last)", bots);
 
-  // ---- one made in the box, its Makes a PR reviewer: where it runs beside it (Run locally; Cloud off for now, Coming soon)
+  // ---- one made in the box, its Makes a PR reviewer: where it runs, a pill by the Worktree picker under the box (Run
+  // locally; Run in the cloud off for now)
   const desc = page.locator(".kanban .composer textarea");
   await desc.click();
   await desc.press("Shift+Enter");
@@ -235,13 +270,28 @@ const reviewers = () => {
   await sleep(300);
   const opened = await page.evaluate(() => {
     const kanban = document.querySelector(".kanban");
-    const segments = [...kanban.querySelectorAll(".composer .segmented .segmented-item")];
+    const runs = kanban.querySelector('.composer-options button[aria-label="Runs"]');
     return {
       makes: kanban.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null,
-      segments: segments.map((s) => [s.getAttribute("aria-label"), s.dataset.state, s.disabled]),
+      runs: runs?.querySelector(".pill-label")?.textContent ?? null,
+      // The pill before it (past a select's hidden form field).
+      byWorktree: (() => {
+        let el = runs?.previousElementSibling ?? null;
+        while (el && !el.matches("button")) el = el.previousElementSibling;
+        return el?.getAttribute("aria-label") ?? null;
+      })(),
+      segmented: kanban.querySelectorAll(".segmented").length,
     };
   });
-  check(opened.makes === "PR reviewer" && same(opened.segments, [["Run locally", "on", false], ["Coming soon", "off", true]]), "the box making a PR reviewer: Run locally picked, Cloud off for now (Coming soon)", opened);
+  await page.locator('.kanban .composer-options button[aria-label="Runs"]').click();
+  opened.options = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.hasAttribute("data-disabled")]));
+  await page.keyboard.press("Escape");
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  check(
+    opened.makes === "PR reviewer" && opened.runs === "Run locally" && opened.byWorktree === "Worktree" && opened.segmented === 0 && same(opened.options, [["Run locally", false], ["Run in the cloud", true]]),
+    "the box making a PR reviewer: where it runs a pill by the Worktree picker, Run locally; its menu, Run in the cloud off for now",
+    opened,
+  );
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");

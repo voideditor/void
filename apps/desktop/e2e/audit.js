@@ -127,8 +127,8 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.onHeadings &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state an icon before its title, on every row; a heading pointed at on a background (--hover), as its rows are, the others on none",
+      looks.headings.every((bg) => bg === looks.headings[0]),
+    "3. The board: a row's priority only once it has one (none, nothing there); its state an icon before its title, on every row; every heading on --hover, always, as Linear's are",
     looks,
   );
   // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
@@ -138,16 +138,18 @@ const byId = (id) => saved().find((t) => t.id === id);
       return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
     }),
   );
-  const GROUPS = { "In progress": "in_progress", Backlog: "backlog", Bots: "bots" };
-  // Light or dark: In progress's and Bots' --muted; a row's Needs you --busy (orange), Working --muted, Ready, In PR and Done
-  // the one check, --added (green).
+  const GROUPS = { Backlog: "backlog", Todo: "todo", "In progress": "in_progress", Done: "done", Archived: "archived", Bots: "bots" };
+  // Light or dark: Todo's, In progress's and Bots' --muted; a row's Needs feedback --busy (orange, asking or paused), Running
+  // --muted, Created PR --pr-open (green), Merged PR --pr-merged (purple); Done the check, --added (green).
   const COLOR = {
+    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
+    ready: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     in_pr: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    merged: ["rgb(130, 80, 223)", "rgb(163, 113, 247)"],
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
   };
   const names = Object.keys(GROUPS);
@@ -160,7 +162,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color))) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.length > 0 && rowIcons.every(([status, color]) => status !== null && (!COLOR[status] || COLOR[status].includes(color))),
-    "45. The board's two groups and Bots, each its icon in its color, in order: In progress, Backlog, Bots; every task's row its status's icon before its title, in its color (Needs you's orange)",
+    "45. The board's groups and Bots, each its icon in its color, in order: Backlog, Todo, In progress, Done, Archived, Bots; every task's row its state's icon before its title, in its color (Needs feedback's orange)",
     { statuses, rowIcons },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
@@ -243,7 +245,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["Priority", "You", "Run mode"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run mode)", box);
+  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Run mode"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run mode)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };

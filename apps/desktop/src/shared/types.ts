@@ -323,6 +323,10 @@ export interface Thread {
   mode?: ChatMode;
   /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
   unassigned?: true;
+  /** Not started, and moved to the Kanban's Todo (its row's Move to Todo) out of its Backlog. */
+  todo?: true;
+  /** When it was marked done (the Kanban's Done): only ever yours to mark, a merged one's row suggesting it. */
+  doneAt?: number;
   /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */

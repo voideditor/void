@@ -332,7 +332,7 @@ const savedThreads = () =>
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.querySelector(".task-title > .status-icon")?.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "done" }), "merged into main, the docs' task stays In progress, its icon Done's (no group of its own)", docsTask);
+  check(same(docsTask, { group: "in_progress", status: "merged" }), "merged into main, the docs' task stays In progress, its icon Merged PR's (Done's yours to mark)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -511,7 +511,7 @@ const savedThreads = () =>
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["Priority", "You", "Run mode"], makes: ["Run mode", "Backlog", "PR reviewer", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You", "Run mode"], makes: ["Run mode", "Backlog", "PR reviewer", "Recurring"] }),
     "No project's box is a project's: opened out, what it makes, a priority and you",
     noProjectBox,
   );
@@ -540,7 +540,7 @@ const savedThreads = () =>
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
-    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Rename R", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Rename, Delete…", await menuEntries());
+    if (title === "Sketch an idea") check(same(await menuEntries(), ["Priority", "Status", "Rename R", "Delete… D"]), "a chat in no project's menu, on its row: Priority, Status, Rename, Delete…", await menuEntries());
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
     await taskRow(title).waitFor({ state: "detached", timeout: 5000 });
@@ -789,7 +789,7 @@ const savedThreads = () =>
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Rename R", "Delete… D"]),
+    JSON.stringify(await menuEntries()) === JSON.stringify(["Priority", "Status", "Rename R", "Delete… D"]),
     "a chat's task's menu: Priority, Rename, Delete…, each with its key (no Copy worktree name: it has no worktree)",
     await menuEntries(),
   );
@@ -967,7 +967,7 @@ const savedThreads = () =>
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    JSON.stringify(await menuItems()) === JSON.stringify(["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
     "a task's menu, on its row: Priority, Open in, Copy worktree name, Rename, Archive, Delete…",
     await menuItems(),
   );

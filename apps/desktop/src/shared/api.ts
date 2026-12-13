@@ -28,6 +28,10 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
+  /** A task not started moved to the Kanban's Todo, or back to its Backlog. */
+  setTodo: (threadId: string, todo: boolean) => Promise<AppState>;
+  /** A task marked done (the Kanban's Done), or not. */
+  setDone: (threadId: string, done: boolean) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
   setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
   /** Made now and again every hour, day or week: its task, made now, too. */

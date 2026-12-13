@@ -1,4 +1,6 @@
+import clsx from "clsx";
 import { GitMerge, GitPullRequestArrow, Merge, MessageSquare, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { SkillId, Worktree, WorktreeStatus } from "../shared/types";
 import { WHY } from "./ConnectGitHub";
 import { PR_MODES, prMode, setPrMode, usePrMode, type PrMode } from "./prMode";
@@ -109,18 +111,70 @@ export function PrSuggestion({ place, actions }: { place: PrPlace; actions: PrAc
   );
 }
 
-const WAYS: SplitChoice<PrMode>[] = (["pr", "fix", "merge"] as const).map((value) => ({ value, label: PR_MODES[value].label, option: PR_MODES[value].option }));
+const WAYS: SplitChoice<PrMode>[] = (["pr", "fix", "merge"] as const).map((value) => ({ value, label: PR_MODES[value].label, option: PR_MODES[value].option, description: PR_MODES[value].description }));
 
 /**
- * In a task's header, at its right, while its next step's Create PR: a green split button that makes it the way picked
- * (Create PR, PR & Fix, PR & Merge); its arrow, the ways (Just PR, PR & Auto-fix results, PR, Auto-fix, Auto-merge), the
- * one picked kept for the next.
+ * The task's tab shown, for its Create PR: the worktree its agent works in; the worktrees whose changes it makes a pull
+ * request of (the Swarm Manager's: the task's and every agent's branch; an agent's, its own); its agent's name (none for the
+ * Swarm Manager); and whether it's idle, neither at work nor waiting on you.
  */
-export function PrButton({ place, actions }: { place: PrPlace; actions: PrActions }) {
-  const { step } = useTaskStep(place, actions);
+export interface PrTab {
+  key: string;
+  worktree: string;
+  paths: string[];
+  agent: string | null;
+  idle: boolean;
+}
+
+/** Its agent asked to make its pull request the way picked: the Swarm Manager merging every agent's branch into its own first. */
+function createPrIn(actions: Pick<ShellActions, "askWithSkill">, projectId: string, tab: PrTab, mode: PrMode) {
+  const { text, skills } = PR_MODES[mode];
+  const ask = tab.agent ? text : `Merge all the changes from the agents' branches into this branch, then ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+  actions.askWithSkill(projectId, tab.worktree, { why: WHY.createPr, text: ask, skills });
+}
+
+/** The tabs Auto-merge has asked already, this run: each once. */
+const autoAsked = new Set<string>();
+
+/**
+ * In a task's header, at its right, while the tab shown has changes (lines not committed, or commits not in a pull request)
+ * and no pull request of its own: a green split button, Create PR, its agent's name after it on an agent's tab ("Create PR
+ * (Agent 1)"), that asks that tab's agent to make it the way picked; its arrow, the ways, each with what it does, the one
+ * picked kept for the next. On Auto-merge it's not clicked: its agent's asked unasked once it's idle, and the button's a
+ * rainbow (a beam of light across it as it's picked).
+ */
+export function PrButton({ projectId, tab, actions }: { projectId: string; tab: PrTab; actions: Pick<ShellActions, "askWithSkill"> }) {
+  const statuses = useProjectStatus(projectId);
   const mode = usePrMode();
-  if (step?.kind !== "create") return null;
-  return <SplitButton className="pr-button" value={mode} choices={WAYS} menuLabel="Ways to make it" onChange={setPrMode} onClick={step.run} />;
+  const [picked, setPicked] = useState(false);
+  const changed = tab.paths.some((path) => {
+    const status = statuses?.[path];
+    return !!status && (status.added + status.removed > 0 || status.merge === "unmerged");
+  });
+  const own = statuses?.[tab.worktree]?.merge;
+  const shown = changed && own !== "pr-open" && own !== "merged";
+  const auto = mode === "merge";
+  useEffect(() => {
+    if (!shown || !auto || !tab.idle || autoAsked.has(tab.key)) return;
+    autoAsked.add(tab.key);
+    createPrIn(actions, projectId, tab, "merge");
+  }, [shown, auto, tab, projectId, actions]);
+  if (!shown) return null;
+  return (
+    <SplitButton
+      className={clsx("pr-button", auto && "pr-auto", auto && picked && "pr-auto-in")}
+      value={mode}
+      label={`${PR_MODES[mode].label}${tab.agent ? ` (${tab.agent})` : ""}`}
+      disabled={auto}
+      choices={WAYS}
+      menuLabel="Ways to make it"
+      onChange={(next) => {
+        setPrMode(next);
+        setPicked(next === "merge");
+      }}
+      onClick={() => createPrIn(actions, projectId, tab, mode)}
+    />
+  );
 }
 
 /** On the board, only to say: Ready to PR, or Ready to Merge (its pull request, or its agents' branches into it). */

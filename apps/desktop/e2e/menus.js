@@ -161,13 +161,13 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeMenu();
   const frontMore = await moreMenu(task("Plan the store"));
   check(
-    same(frontMore, ["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    same(frontMore, ["Priority", "Status", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
     "⋯ and right-click give the same menu: Priority, Open in, Copy worktree name, Rename, Archive, Delete…, each with its key",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Priority", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
+    same(sections, ["Priority", "Status", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
     "Priority first, on its own; Open in and Copy worktree name; Rename; Archive in Delete's section, just above it",
     sections,
   );
@@ -183,7 +183,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
-  check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Rename, Delete…", await entries());
+  check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Status, Rename, Delete…", await entries());
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
   await closeMenu();
   check((await task("Spare parts").count()) === 0, "a worktree whose chats are all closed is no task: it has no row");

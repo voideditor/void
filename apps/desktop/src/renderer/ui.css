@@ -811,8 +811,8 @@
   visibility: hidden;
 }
 
-/* While a task's dragged, nothing under the pointer's pointed at: no row's or group heading's background, no row's buttons. */
-[data-dragging] :is(.list-item.task-row, .kanban-heading):hover::before {
+/* While a task's dragged, nothing under the pointer's pointed at: no row's background, no row's buttons (a heading's is always on). */
+[data-dragging] .list-item.task-row:hover::before {
   background: none;
 }
 
@@ -1249,12 +1249,119 @@
   background: color-mix(in srgb, var(--on-banner) 12%, transparent);
 }
 
-/* A task's header's Create PR, at its right, before its facts (its priority, its maker). */
-.page-title > .pr-button {
+/* A menu entry with what it does under its name (a split button's ways): its two lines as tall as they are. */
+.menu-item:has(.menu-description) {
+  height: auto;
+  min-height: var(--control-md);
+  padding-block: 6px;
+}
+
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menu-description {
+  max-width: 240px;
+  color: var(--faint);
+  font-size: var(--text-sm);
+  white-space: normal;
+}
+
+/*
+ * Create PR on Auto-merge (PrButton): not clicked, its agent making, fixing and merging it unasked. On the void's black, its
+ * words white, a rainbow runs round its edge, slowly; picked, a beam of light crosses it once, as the void's beams do. Still,
+ * where motion's turned down.
+ */
+@property --pr-auto-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.split-button.pr-auto {
+  position: relative;
+  isolation: isolate;
+  background: var(--auto-ink);
+  color: var(--on-auto);
+}
+
+.split-button.pr-auto::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  z-index: -1;
+  border-radius: inherit;
+  background: conic-gradient(from var(--pr-auto-turn), var(--rainbow-1), var(--rainbow-2), var(--rainbow-3), var(--rainbow-4), var(--rainbow-5), var(--rainbow-1));
+  animation: pr-auto-turn 4s linear infinite;
+}
+
+.split-button.pr-auto::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--auto-ink);
+}
+
+.split-button.pr-auto > .split-button-main:disabled {
+  cursor: default;
+  background: linear-gradient(90deg, var(--rainbow-1), var(--rainbow-3), var(--rainbow-5));
+  background-clip: text;
+  color: transparent;
+}
+
+.split-button.pr-auto > .split-button-more {
+  border-left-color: color-mix(in srgb, var(--on-auto) 20%, transparent);
+}
+
+.split-button.pr-auto-in {
+  animation: pr-auto-in 900ms ease-out;
+}
+
+.split-button.pr-auto-in::after {
+  background: linear-gradient(110deg, var(--auto-ink) 35%, color-mix(in srgb, var(--on-auto) 55%, var(--auto-ink)) 50%, var(--auto-ink) 65%) var(--auto-ink);
+  background-size: 300% 100%;
+  animation: pr-auto-beam 900ms ease-out both;
+}
+
+@keyframes pr-auto-turn {
+  to {
+    --pr-auto-turn: 360deg;
+  }
+}
+
+@keyframes pr-auto-in {
+  40% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes pr-auto-beam {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .split-button.pr-auto::before,
+  .split-button.pr-auto-in,
+  .split-button.pr-auto-in::after {
+    animation: none;
+  }
+}
+
+/* The tab shown's Create PR, at its tabs' bar's right, by the side panel's toggle (or at its end, the column shown). */
+.main-header > .pr-button {
   margin-left: auto;
 }
 
-.page-title > .pr-button + .task-facts {
+.main-header > .pr-button + .panel-toggles {
   margin-left: 8px;
 }
 

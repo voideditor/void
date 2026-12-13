@@ -181,6 +181,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const viaHeader = await until(() => titled("Low thing")?.priority === "medium", 3000);
   check(!!viaHeader, "a task's header's Priority, clicked: 3 picks Medium", titled("Low thing")?.priority ?? null);
   await page.keyboard.press("Escape");
+  // 0 there: No priority again, the pill saying so, its icon before it.
+  await page.locator(".page-title .task-facts .pill", { hasText: "Medium" }).click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("0");
+  const headerNone = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
+  const headerLabel = (await page.locator(".page-title .task-facts .pill .pill-label").first().innerText()).trim();
+  const headerIcon = await page.locator(".page-title .task-facts .pill").first().locator(".priority-icon").count();
+  check(!!headerNone && headerLabel === "No priority" && headerIcon === 1, "0 in a task's header's Priority: No priority, said so, its icon before it", { priority: titled("Low thing")?.priority ?? null, headerLabel, headerIcon });
+  await page.keyboard.press("Escape");
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
@@ -198,12 +207,12 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     ts: await props.locator('button[aria-label="Title"]').count(),
   };
   check(
-    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["Priority", "You", "Run mode"]) && opened.ts === 0,
-    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); Priority, You, and what it makes (Run mode) right by Send",
+    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["No priority", "You", "Run mode"]) && opened.ts === 0,
+    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); No priority, You, and what it makes (Run mode) right by Send",
     opened,
   );
   await title.fill("Release notes");
-  // Its Priority as the row's: no icon till one's picked; 2, High.
+  // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
   const iconBefore = await boxIcons();
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
@@ -211,14 +220,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   const boxPicked = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), iconBefore, iconAfter: await boxIcons() };
-  check(same(boxPicked, { label: "High", iconBefore: 0, iconAfter: 1 }), "the box's Priority: no icon till one's picked; 2, High, as on a row", boxPicked);
-  // 0 there: No priority again (it says Priority, no icon); then 2 again, for what's sent below.
+  check(same(boxPicked, { label: "High", iconBefore: 1, iconAfter: 1 }), "the box's Priority: No priority, its icon, till one's picked; 2, High, as on a row", boxPicked);
+  // 0 there: No priority again (it says so, its icon before it); then 2 again, for what's sent below.
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("0");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   const boxNone = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), icon: await boxIcons() };
-  check(same(boxNone, { label: "Priority", icon: 0 }), "the box's Priority: 0, none again", boxNone);
+  check(same(boxNone, { label: "No priority", icon: 1 }), "the box's Priority: 0, No priority again", boxNone);
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
@@ -320,7 +329,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
   await page.keyboard.press("Escape");
-  check(its[0] === "Priority" && its[1] === "Stop repeating" && its.includes("Rename") && its.includes("Delete…"), "its menu, a task's: Priority, Stop repeating, then all a task's (Rename, Delete… and the rest)", its);
+  check(its[0] === "Priority" && its[1] === "Status" && its[2] === "Stop repeating" && its.includes("Rename") && its.includes("Delete…"), "its menu, a task's: Priority, Status, Stop repeating, then all a task's (Rename, Delete… and the rest)", its);
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
   const items = page.locator('.project-settings-modal [data-setting="Recurring"] li');

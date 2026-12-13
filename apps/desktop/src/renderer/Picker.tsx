@@ -11,6 +11,8 @@ interface Option {
   icon?: ReactNode;
   /** The keys that do it, at its right in the list: one key (a priority's 0 to 4) also picks it while the list's open. */
   keys?: string | undefined;
+  /** Not to be picked yet (at 40%, as a disabled button is). */
+  disabled?: boolean;
 }
 
 /**
@@ -31,8 +33,8 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
   const all = [...options, ...groups.flatMap((g) => g.options)];
-  const item = ({ value, label, icon, keys }: Option) => (
-    <Select.Item key={value} value={value} className="menu-item">
+  const item = ({ value, label, icon, keys, disabled }: Option) => (
+    <Select.Item key={value} value={value} className="menu-item" disabled={disabled}>
       {icon}
       {/* Radix drops a class given to ItemText itself, so it's on the span it renders. */}
       <Select.ItemText asChild>

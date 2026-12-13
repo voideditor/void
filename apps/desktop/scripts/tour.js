@@ -277,9 +277,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // A PR reviewer picked: where it runs beside it, Local (Cloud off for now); then Run mode again.
+    // A PR reviewer picked: where it runs, a pill by the Worktree picker under the box (Run locally; the cloud off for
+    // now); then Run mode again.
     await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator(".kanban .composer .segmented").waitFor();
+    await page.locator('.kanban .composer-options button[aria-label="Runs"]').waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
@@ -332,6 +333,19 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("model-menu");
     await page.keyboard.press("Escape");
     await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
+  }
+
+  // Create PR, the tab shown having changes: its ways, each with what it does under its name; then Auto-merge picked, its
+  // rainbow (not clicked: its agent's asked unasked), past its beam; then Create again.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("pr-"))) {
+    await page.click(".main-header .pr-button .split-button-more");
+    await page.locator(".menu .menu-description").first().waitFor();
+    await shot("pr-ways");
+    await page.locator(".menu .menu-item", { hasText: "Auto-merge" }).click();
+    await sleep(1200);
+    await shot("pr-auto");
+    await page.click(".main-header .pr-button .split-button-more");
+    await page.locator(".menu .menu-item", { hasText: /^Create/ }).first().click();
   }
 
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');

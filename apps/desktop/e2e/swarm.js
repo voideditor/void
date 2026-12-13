@@ -138,6 +138,18 @@ const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env
   await page.locator(".messages:not([hidden])").waitFor();
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm Manager's has)");
 
+  // ---- a change on its branch: Create PR on its tab, its name after it ("Create PR (Agent 1)", asking it); the Swarm
+  // Manager's, "Create PR" (any of its branches' changes count)
+  fs.writeFileSync(path.join(agent.worktreePath, "agent-note.txt"), "A change of Agent 1's.\n");
+  const prWords = page.locator(".main-header .pr-button .split-button-main");
+  const agentLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 20000);
+  await page.locator(".main-header .main-tab-item", { hasText: "Swarm Manager" }).click();
+  await until(async () => (await shownTab()) === "Swarm Manager", 3000);
+  const managerLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 10000);
+  await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).click();
+  await until(async () => (await shownTab()) === "Agent 1", 3000);
+  check(agentLabel === "Create PR (Agent 1)" && managerLabel === "Create PR", "a change on its branch: Create PR (Agent 1) on its tab, Create PR on the Swarm Manager's", { agentLabel, managerLabel });
+
   // ---- its ×, asked first: gone at once, nothing held up
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
   await page.locator(".alert").waitFor();

@@ -38,6 +38,14 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
+  /* Create PR on Auto-merge: the void's black, white on it, and a rainbow round its edge. */
+  --auto-ink: #0c0c10;
+  --on-auto: #ffffff;
+  --rainbow-1: #ff5f6d;
+  --rainbow-2: #ffc371;
+  --rainbow-3: #4ade80;
+  --rainbow-4: #60a5fa;
+  --rainbow-5: #c084fc;
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;

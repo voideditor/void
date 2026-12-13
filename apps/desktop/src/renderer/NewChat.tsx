@@ -2,7 +2,7 @@ import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximi
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
-import { errorMessage } from "./api";
+import { errorMessage, platform } from "./api";
 import { useFileDrop } from "./attachments";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
@@ -22,7 +22,6 @@ import type { Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 import { Keys } from "./ui/Keys";
-import { Segmented } from "./ui/Segmented";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -38,9 +37,12 @@ const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 export type Where = "local" | "cloud";
 const WHERE = [
   { value: "local", label: "Run locally", icon: <Laptop size={14} /> },
-  { value: "cloud", label: "Coming soon", icon: <Cloud size={14} />, disabled: true },
+  { value: "cloud", label: "Run in the cloud", icon: <Cloud size={14} />, disabled: true },
 ] satisfies { value: Where; label: string; icon: ReactNode; disabled?: boolean }[];
+const isWhere = (value: string): value is Where => WHERE.some((w) => w.value === value);
 const runsSomewhere = (kind: Kind) => kind === "reviewer" || kind === "recurring";
+/** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
+const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends to Backlog`;
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
 const isEvery = (value: string): value is Every => Object.hasOwn(EVERY, value);
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
@@ -188,7 +190,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     <div className="new-chat" {...dropProps}>
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
-          placeholder={making === "reviewer" ? "This runs after PRs are made, e.g. “Make sure our tests are thoroughly updated based on the recent changes.”" : "Start a new Chat"}
+          placeholder={making === "reviewer" ? "This runs after PRs are made, e.g. “Make sure our tests are thoroughly updated based on the recent changes.”" : `Start a new Chat, ${TO_BACKLOG}`}
           // ⌘→ with nothing in it: the page Back left, again.
           onForward={ahead ? goForward : undefined}
           busy={busy}
@@ -219,6 +221,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board, the project it goes in, right of its worktree. */}
           {view.kind === "all" && <ProjectPicker projects={state.projects} target={target} onPick={move} onAsk={actions.askNewProject} />}
+          {/* Where a PR reviewer or a recurring task runs, by where it's made (its worktree, its project). */}
+          {box.shown && runsSomewhere(box.fields.kind) && <WherePicker where={box.fields.where} onPick={(where) => box.change({ where })} />}
         </Composer>
       </div>
       <div className="new-chat-under">
@@ -257,10 +261,9 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
     <>
       <Picker
         label="Priority"
-        icon={fields.priority && <PriorityIcon priority={fields.priority} />}
-        // None picked, it says Priority, no icon.
-        value={fields.priority ?? ""}
-        placeholder="Priority"
+        // None picked, it says No priority, its icon before it, as every option shows.
+        icon={<PriorityIcon priority={fields.priority} />}
+        value={fields.priority ?? "none"}
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
@@ -280,10 +283,14 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
           options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}
           onChange={(value) => isKind(value) && onChange({ kind: value })}
         />
-        {runsSomewhere(fields.kind) && <Segmented label="Runs" value={fields.where} segments={WHERE} onChange={(where) => onChange({ where })} />}
       </span>
     </>
   );
+}
+
+/** Where it runs: a pill, the one picked, its menu the others (the cloud's not yet). */
+function WherePicker({ where, onPick }: { where: Where; onPick: (where: Where) => void }) {
+  return <Picker label="Runs" icon={WHERE.find((w) => w.value === where)?.icon} value={where} options={WHERE} onChange={(value) => isWhere(value) && onPick(value)} />;
 }
 
 function WorktreePicker({ target, project, onPick }: { target: Target; project: Project | undefined; onPick: (target: Target) => void }) {

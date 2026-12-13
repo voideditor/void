@@ -1,12 +1,12 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Circle, CircleAlert, CircleArrowUp, CircleCheck, CircleDashed, Timer, type LucideIcon } from "lucide-react";
+import { CircleArrowUp, CircleCheck } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
-import { taskStatus, type TaskStatus } from "../shared/kanban";
-import { PRIORITIES, type AppState, type Every, type Priority, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
-import { api } from "./api";
+import { taskStatus } from "../shared/kanban";
+import { type AppState, type Every, type Priority, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { BoardBots } from "./BoardBots";
+import { archivedMenu, archivedOf, FOLDED, GROUPS, groupOf, setDone, STATUS, statusMenu, StatusIcon, type GroupId, type Status } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -14,48 +14,22 @@ import { LineCounts } from "./LineCounts";
 import { NameInput } from "./NameInput";
 import { EVERY } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
+import { priorityMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { RowReady } from "./prAction";
-import { removeRecurring, renameProject, renameThread, startTask, STATUS_EVERY, statusQuery, updateState } from "./queries";
+import { removeRecurring, renameProject, renameThread, startTask, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import type { ShellActions } from "./shellActions";
 import { chatsIn } from "./target";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
-import { showError } from "./ui/ErrorPopups";
 import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 
 /**
- * A task's status (its TaskStatus, shared/kanban.ts: worked out, and shared with the team), an icon at its row's left: Working,
- * an agent's at work on it; Needs you, it waits on you; Ready, its agents are done, no pull request yet; In PR, its pull
- * request open; Backlog, not started; Done, merged.
- */
-type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "done";
-const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "done" };
-
-/** The board's groups: two, so a task moves once, when it's started; then Bots (BoardBots: its PR reviewers). */
-const GROUPS = [["in_progress", "In progress"], ["backlog", "Backlog"]] as const;
-type GroupId = (typeof GROUPS)[number][0];
-const groupOf = (status: Status): GroupId => (status === "backlog" ? "backlog" : "in_progress");
-
-/**
- * Each status's icon (lucide's, 14), in its color (styles.css): what needs you an alert, what's working a timer, Ready, In PR
- * and Done the one check, Backlog a dashed ring; In progress's heading, a ring with a dot.
- */
-const ICON: Record<Status | GroupId, LucideIcon> = { working: Timer, needs_you: CircleAlert, ready: CircleCheck, in_pr: CircleCheck, backlog: CircleDashed, done: CircleCheck, in_progress: Circle };
-
-/** A status's icon (or a group's), in its color (styles.css). */
-function StatusIcon({ status }: { status: Status | GroupId }) {
-  const Icon = ICON[status];
-  return <Icon size={14} className="status-icon" data-status={status} aria-hidden />;
-}
-
-/**
  * A task of this computer's (its swarm manager's chat, which it opens), or one shared with the team from elsewhere (only to
- * read). `status`, its own; `group`, where it shows: Backlog till it's started, then In progress. `shared` null: a task never
- * shared.
+ * read). `status`, its own; `group`, where it shows (groupOf; Archived, archived). `shared` null: a task never shared.
  */
 type Row = { key: string; title: string; group: GroupId; status: Status; every: Every | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; pr: number | null; place: string | null } & (
   | { kind: "local"; chat: Thread; worktreePath: string | null }
@@ -114,12 +88,16 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const pr = (worktreePath && statuses[worktreePath]?.pr?.number) || null;
-    return { kind: "local", chat, worktreePath, every, at, since, status, group: groupOf(status), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
+    return { kind: "local", chat, worktreePath, every, at, since, status, group: groupOf(status, chat), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr, place: placeOf(chat.projectId) };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
     .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], every: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, pr: task.prNumber, place: placeOf(task.projectId) }));
-  return [...local, ...remote].sort(byOrder);
+  const archived = projects.flatMap((p) => archivedOf(state, p)).map(({ chat, worktreePath }): Row => {
+    const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
+    return { kind: "local", chat, worktreePath, every: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, pr: null, place: placeOf(chat.projectId) };
+  });
+  return [...local, ...remote, ...archived].sort(byOrder);
 }
 
 function since(at: number): string {
@@ -129,33 +107,17 @@ function since(at: number): string {
   return "now";
 }
 
-function setPriority(threadId: string, priority: Priority | null) {
-  const set = (t: Thread): Thread => {
-    const { priority: _, ...rest } = t;
-    return priority ? { ...rest, priority } : rest;
-  };
-  void updateState(
-    () => api.setPriority(threadId, priority),
-    (s) => ({ ...s, threads: s.threads.map((t) => (t.id === threadId ? set(t) : t)) }),
-  ).catch((err: unknown) => showError("Couldn’t set its priority", err));
-}
-
-/** A task's priority menu, as its row and its title bar have it: each priority, its own checked; picked, set at once, then saved. */
-const priorityMenu = (chat: Thread): MenuEntry[] =>
-  // Linear's keys: 0 none, 1 urgent to 4 low.
-  [null, ...PRIORITIES].map((p, i) => ({ label: p ? PRIORITY_LABEL[p] : "No priority", key: String(i), icon: <PriorityIcon priority={p ?? undefined} />, checked: (chat.priority ?? null) === p, run: () => setPriority(chat.id, p) }));
-
 /**
- * A task's facts at its title bar's right, as its row on the board has them: its priority (its icon only once it has one;
- * its menu changes it, as the row's does) and who made it.
+ * A task's facts at its title bar's right, as its row on the board has them: its priority (No priority till it has one, its
+ * icon before it, as every priority's; its menu changes it, as the row's does) and who made it.
  */
 export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
   return (
     <span className="task-facts">
       <MoreMenu entries={priorityMenu(task)} label="Priority" className="pill">
-        {task.priority && <PriorityIcon priority={task.priority} />}
-        <span className="pill-label">{task.priority ? PRIORITY_LABEL[task.priority] : "Priority"}</span>
+        <PriorityIcon priority={task.priority} />
+        <span className="pill-label">{task.priority ? PRIORITY_LABEL[task.priority] : "No priority"}</span>
       </MoreMenu>
       {person && (
         <span className="pill static" aria-label="Made by">
@@ -194,22 +156,28 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
   ];
 }
 
-/** A backlog task's next step, Send (it starts), before its title; any other's is what its pull request needs next (workOf). */
+/**
+ * A task's next step, after its title: not started (Backlog, Todo), Send (it starts), on hover; merged, Done (it's marked so),
+ * always, as a suggestion; any other's is what its pull request needs next (workOf).
+ */
 interface Step {
   label: string;
   icon: ReactNode;
   run: () => void;
+  suggested?: boolean;
 }
 function stepOf(row: Row): Step | null {
-  if (row.kind !== "local" || row.group !== "backlog") return null;
+  if (row.kind !== "local") return null;
   const { chat } = row;
-  return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(chat) };
+  if (row.group === "backlog" || row.group === "todo") return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(chat) };
+  if (row.group === "in_progress" && row.status === "merged") return { label: "Done", icon: <CircleCheck size={14} />, run: () => setDone(chat.id, true), suggested: true };
+  return null;
 }
 
 /** A started task's worktree's work, in its next step's column: its uncommitted lines (+N −M); with none, what it's ready for (RowReady). */
 type Work = { counts: ReactNode; pr: ReactNode };
 function workOf(row: Row, { projects, statuses }: MenuContext): Work | null {
-  if (row.kind !== "local" || !row.worktreePath) return null;
+  if (row.kind !== "local" || !row.worktreePath || row.group === "archived") return null;
   const task = row.worktreePath;
   const project = projects.find((p) => p.id === row.chat.projectId);
   if (!project) return null;
@@ -219,6 +187,7 @@ function workOf(row: Row, { projects, statuses }: MenuContext): Work | null {
 
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
+  if (row.group === "archived") return archivedMenu(row, context.actions);
   const { chat } = row;
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
   const where = context.projects.find((p) => p.id === chat.projectId);
@@ -227,7 +196,7 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   // A recurring task's, as any task's, and Stop repeating (as its × in the project's settings): a task as any other then.
   const { recurringId } = chat;
   const repeating: MenuEntry[] = row.every && recurringId ? [{ label: "Stop repeating", run: () => removeRecurring(recurringId) }] : [];
-  return [{ label: "Priority", submenu: priorityMenu(chat) }, ...repeating, "separator", ...own];
+  return [{ label: "Priority", submenu: priorityMenu(chat) }, { label: "Status", submenu: statusMenu(row) }, ...repeating, "separator", ...own];
 }
 
 /**
@@ -239,7 +208,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
-  const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set());
+  const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set(FOLDED));
   // Each board's filter: who made the tasks shown (none picked, everyone), kept as it's left.
   const [filters, setFilters] = useState<Readonly<Record<string, string | null>>>({});
   const scopeKey = project?.id ?? scope.kind;
@@ -298,7 +267,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                   onOpen={(e) => {
                     if (e && order.pick(inGroup, row.key, e)) return;
                     if (row.kind === "remote") actions.openRemote(row.task.id);
-                    else actions.openChat(row.chat.id);
+                    // An archived one's only its menu's: Restore (or Reopen), Delete….
+                    else if (row.group !== "archived") actions.openChat(row.chat.id);
                   }}
                   step={stepOf(row)}
                   work={workOf(row, context)}
@@ -415,8 +385,8 @@ interface TaskRowProps {
 }
 
 /**
- * As Linear's: its status an icon at its left, before its title (its group, In progress or Backlog, says only whether it's
- * started), and how often it's asked again if it repeats.
+ * As Linear's: its state an icon at its left, before its title (in progress, its own: Running, Needs feedback, Created PR,
+ * Merged PR; else its group's), and how often it's asked again if it repeats.
  */
 function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step, work }: TaskRowProps) {
   const line = (
@@ -454,7 +424,7 @@ function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, step,
 function RowTitle({ row, renaming, onRenamed }: { row: Row; renaming: boolean; onRenamed: (title: string | null) => void }) {
   return (
     <span className="task-title">
-      <StatusIcon status={row.status} />
+      <StatusIcon status={row.group === "in_progress" ? row.status : row.group} />
       {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
       {row.every && <span className="tag">{EVERY[row.every]}</span>}
       {row.pr && <span className="tag">#{row.pr}</span>}
@@ -476,8 +446,16 @@ function RowPriority({ row }: { row: Row }) {
   );
 }
 
-/** A backlog task's Send, after its title, left of its priority, shown on hover as its ⋯ is. */
+/** A task's next step, after its title, left of its priority: Send shown on hover as its ⋯ is; Done, suggested, always, its word with it. */
 function RowStep({ step }: { step: Step }) {
+  if (step.suggested) {
+    return (
+      <button type="button" className="pill step-suggested" onClick={step.run}>
+        {step.icon}
+        <span className="pill-label">{step.label}</span>
+      </button>
+    );
+  }
   return (
     <Tip label={step.label}>
       <button type="button" className="row-button" aria-label={step.label} onClick={step.run}>

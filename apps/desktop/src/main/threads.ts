@@ -235,6 +235,7 @@ export const threadHandlers = {
     await store.update(threadId, (t) => {
       Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
       delete t.unassigned;
+      delete t.todo;
     });
     // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.
     await makingAgents(async () => {
@@ -293,6 +294,8 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
+  setTodo: (threadId, todo) => change(threadId, (thread) => (todo ? void (thread.todo = true) : delete thread.todo)),
+  setDone: (threadId, done) => change(threadId, (thread) => (done ? void (thread.doneAt = Date.now()) : delete thread.doneAt)),
   renameThread: (threadId, value) => {
     const title = oneLine(value);
     return change(threadId, (thread) => void (thread.title = title));

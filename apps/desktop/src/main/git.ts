@@ -49,12 +49,20 @@ export async function listWorktrees(repo: string): Promise<Worktree[]> {
   const files = [path.join(repo, ".git", "HEAD"), admin, ...names.flatMap((n) => ["", "HEAD", "gitdir"].map((f) => path.join(admin, n, f))), ...known.map((p) => path.join(p, ".git"))];
   const { worktrees } = await unlessChanged(listings, repo, (await ownGit(repo)) ? files : null, async () => {
     // NUL-terminated "key value" lines, each worktree's starting with "worktree <path>", an empty line between them. Its paths
-    // get backslashes on Windows, as Node's have (git for Windows writes C:/…).
-    const all = (await git(repo, "worktree", "list", "--porcelain", "-z"))
-      .split("\0\0")
+    // get backslashes on Windows, as Node's have (git for Windows writes C:/…). Git before 2.36 (Ubuntu 22.04's is 2.34) has
+    // no -z, which it says as it does any option it doesn't know (exit 129): its lines end in newlines then, none in its paths.
+    const [listed, end] = await git(repo, "worktree", "list", "--porcelain", "-z").then(
+      (out): [string, string] => [out, "\0"],
+      async (err: unknown): Promise<[string, string]> => {
+        if (!(err instanceof ExecError && err.code === 129)) throw err;
+        return [await git(repo, "worktree", "list", "--porcelain"), "\n"];
+      },
+    );
+    const all = listed
+      .split(end + end)
       .filter(Boolean)
       .map((record, i) => {
-        const fields = new Map(record.split("\0").map((line): [string, string] => [line.split(" ", 1)[0] ?? "", line.slice(line.indexOf(" ") + 1)]));
+        const fields = new Map(record.split(end).map((line): [string, string] => [line.split(" ", 1)[0] ?? "", line.slice(line.indexOf(" ") + 1)]));
         const branch = fields.get("branch")?.replace(/^refs\/heads\//, "") ?? null;
         const where = native(fields.get("worktree") ?? "");
         return { path: where, label: branch ?? path.basename(where), branch, isMain: i === 0, gone: fields.has("bare") || fields.has("prunable") };

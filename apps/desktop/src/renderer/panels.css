@@ -105,7 +105,7 @@
   min-width: 0;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves. */
+/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;

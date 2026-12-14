@@ -78,7 +78,7 @@
   line-height: 19px;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile; nothing behind it. */
+/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile; pointed at, --selected behind it (ui.css). */
 .file-tab-close {
   display: flex;
   flex: none;

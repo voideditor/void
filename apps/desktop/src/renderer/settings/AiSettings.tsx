@@ -92,7 +92,7 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
     };
     return <ConnectForm key={chosen.id} choice={chosen} onConnect={(method, values) => onConnect(chosen.id, method, values)} onBack={back} onUnsavedChange={onUnsavedChange} onEscapeChange={onEscapeChange} />;
   }
-  const group = (heading: string, shown: (c: ProviderChoice) => boolean) => (
+  const group = (heading: string | undefined, shown: (c: ProviderChoice) => boolean) => (
     <Command.Group heading={heading}>
       {choices.data?.filter(shown).map((c) => (
         <Command.Item key={c.id} value={c.id} keywords={[c.name]} className="menu-item" onSelect={() => setChosen(c)}>
@@ -111,7 +111,8 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
           {choices.isPending ? <Command.Loading>Loading providers…</Command.Loading> : <Command.Empty className="command-empty">No providers found</Command.Empty>}
           {choices.data && (
             <>
-              {group("Coding agents, on your own plan", (c) => !!c.agent)}
+              {/* The coding agents, run as their own programs on the user's own plans, first, under no heading. */}
+              {group(undefined, (c) => !!c.agent)}
               {group("Popular", (c) => !c.agent && !!c.popular)}
               {group("All providers", (c) => !c.agent && !c.popular)}
             </>

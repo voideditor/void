@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { isSideChat, type Thread, type Worktree } from "../../shared/types";
-import { replyFailed, replyingThreads, replyTo, specSent, startsInSpec, type ReplyOutcome } from "../ai";
+import { replyFailed, replyingThreads, replyTo, startsInSpec, type ReplyOutcome } from "../ai";
 import { track } from "../analytics";
 import { exec } from "../children";
 import * as data from "../data";
@@ -16,18 +16,23 @@ import { previewsOf } from "../previews";
 import { pendingRequests } from "../requests";
 import { makeReviewer, messageReviewer, reviewersOf, runReviewers } from "../reviewers";
 import type { Store } from "../store";
-import { clip } from "../tasks";
+import { clip, runningSubagents } from "../tasks";
 import { tool, type TaskLead, type ToolContext } from "./context";
+import { report, reportsHeld, shown } from "./reports";
 
 const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
-/** Where a branch's agent is: waiting on the user; working (replying, or about to); failed (its reply couldn't go on: no key, an error); or done. */
+/**
+ * Where a branch's agent is: waiting on the user; working (replying, about to, or with subagents in the background, whose
+ * reports start its next turn); failed (its reply couldn't go on: no key, an error); or done.
+ */
 function stateOf(chats: Thread[]): "waiting" | "working" | "failed" | "done" {
   const waiting = new Set(pendingRequests().map((r) => r.threadId));
   if (chats.some((c) => waiting.has(c.id))) return "waiting";
   const busy = new Set(replyingThreads());
+  const subagents = runningSubagents();
   const unanswered = chats.filter((c) => c.messages.at(-1)?.role === "user");
-  if (chats.some((c) => busy.has(c.id)) || unanswered.some((c) => !replyFailed(c.id))) return "working";
+  if (chats.some((c) => busy.has(c.id) || (subagents[c.id] ?? 0) > 0) || unanswered.some((c) => !replyFailed(c.id))) return "working";
   return unanswered.length > 0 ? "failed" : "done";
 }
 
@@ -58,17 +63,12 @@ type Branch = Awaited<ReturnType<ReturnType<typeof branchesOf>["list"]>>[number]
  * message_branch) ends with a message in the manager's chat from the app, not the user, "[agent report] Add the page
  * finished", then the branch as list_branches has it, which starts a turn of the manager's. One that ends while the manager's
  * replying waits for that reply to end, and goes then unless the manager's seen the branch stopped since (list_branches,
- * wait_for_branches); that reply stopped, it waits for the manager's next turn. None for a turn the user began, or stopped.
+ * wait_for_branches); that reply stopped, it waits for the manager's next turn (agent/reports.ts). None for a turn the user
+ * began, or stopped; one that leaves subagents working in the background goes on till their reports have been taken in.
  */
 type Asked = { manager: string; lead: TaskLead };
 const begun = new Map<string, Asked>();
-/** A manager's chat: the reports that came as it replied, each its branch's worktree and when its agent's turn ended. */
-const held = new Map<string, { worktree: string; at: number; text: string }[]>();
-/** A branch's worktree: when its manager was last shown it stopped. */
-const seen = new Map<string, number>();
-/** A manager's chat: when the user last stopped its reply. */
-const stopped = new Map<string, number>();
-const sawStopped = (branches: Branch[]) => branches.forEach((b) => b.state !== "working" && seen.set(b.worktree, Date.now()));
+const sawStopped = (branches: Branch[]) => branches.forEach((b) => b.state !== "working" && shown(b.worktree));
 
 const ENDED = { done: "finished", failed: "failed", waiting: "is waiting on the user", working: "is working" } as const;
 const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
@@ -85,40 +85,17 @@ function reportOf(b: Branch): string {
   ].join("\n");
 }
 
-/** A report as the manager's chat's next message; `wake`, and has it replied to (else it waits for the manager's next turn). */
-async function post(manager: string, text: string, wake: boolean): Promise<void> {
-  const chat = await data.store.thread(manager);
-  if (!chat || chat.archivedAt) return;
-  const sent = await data.store
-    .update(manager, (thread) => {
-      const now = Date.now();
-      const message = userMessage(text, [], now, thread.messages);
-      thread.messages.push(message);
-      thread.updatedAt = now;
-      return message;
-    })
-    .catch(() => null);
-  if (!sent) return;
-  emit("state:changed");
-  if (wake) specSent(manager, sent);
-}
-
-/** A chat's reply ended: a manager's, the reports held as it replied; a branch's agent's, in a turn its manager began, its report. */
+/**
+ * A chat's reply ended: the reports held for it as it replied (agent/reports.ts: its branches' agents', its subagents'), then,
+ * a branch's agent's in a turn its manager began, its own. Those first: one that starts its next turn has it go on.
+ */
 export async function branchTurnEnded(threadId: string, outcome: ReplyOutcome): Promise<void> {
   // When it ended: what list_branches shows of it from now on is what the report says.
   const at = Date.now();
-  if (outcome === "stopped") stopped.set(threadId, at);
-  await heldFor(threadId, outcome);
+  await reportsHeld(threadId, outcome);
   const asked = begun.get(threadId);
   begun.delete(threadId);
   if (asked && outcome !== "stopped") await reportTurn(threadId, asked, at);
-}
-
-/** A manager's reply ended: the reports held as it replied, of branches it hasn't been shown stopped since; stopped, they wait for its next turn. */
-async function heldFor(manager: string, outcome: ReplyOutcome): Promise<void> {
-  const reports = held.get(manager) ?? [];
-  held.delete(manager);
-  for (const r of reports) if ((seen.get(r.worktree) ?? 0) < r.at) await post(manager, r.text, outcome !== "stopped");
 }
 
 /** A turn of a branch's agent's that its manager began ended (`at`): its report, unless it goes on. */
@@ -127,12 +104,9 @@ async function reportTurn(threadId: string, asked: Asked, at: number): Promise<v
   if (!agent?.worktreePath || agent.archivedAt) return;
   const branch = (await branchesOf(data.store, asked.lead).list()).find((b) => b.worktree === agent.worktreePath);
   if (!branch) return;
-  // It goes on (with what was sent it as it ended): its report once it stops.
+  // It goes on (with what was sent it as it ended, or its subagents' reports): its report once it stops.
   if (branch.state === "working") return void begun.set(threadId, asked);
-  const text = reportOf(branch);
-  // Not replying: it starts its turn, unless the user stopped the one it was in since (as a report held for it would wait).
-  if (!replyingThreads().includes(asked.manager)) return post(asked.manager, text, (stopped.get(asked.manager) ?? 0) < at);
-  held.set(asked.manager, [...(held.get(asked.manager) ?? []).filter((r) => r.worktree !== branch.worktree), { worktree: branch.worktree, at, text }]);
+  await report(asked.manager, branch.worktree, at, reportOf(branch));
 }
 
 /**

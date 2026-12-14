@@ -3,6 +3,7 @@ import { redact } from "../envVars";
 import { commandShellName } from "../shellEnv";
 import { run, startTask, stopTask, taskOutput } from "../tasks";
 import { approve, tool, type ToolContext, type WorktreeContext } from "./context";
+import { shown } from "./reports";
 
 /** The project's environment variables: commands get them, and their values are hidden from what they print. */
 const envOf = async (ctx: ToolContext) => (await ctx.env?.values()) ?? {};
@@ -27,19 +28,25 @@ export function shellTools(ctx: WorktreeContext) {
   };
 }
 
+/** A task as the chat's shown it: ended, a subagent's report given, so the app's report of it (agent/reports.ts) isn't sent too. */
+function given<T extends { id: string; running: boolean }>(status: T): T {
+  if (!status.running) shown(status.id);
+  return status;
+}
+
 /** Following and stopping what works on in the background: commands and subagents alike. */
 export function taskTools(ctx: ToolContext) {
   return {
     task_output: tool({
       description:
-        "A background task's output so far (a command's), or its report (a subagent's, once it's done), and whether it's still working. wait_seconds first waits that long for it to finish.",
+        "A background task's output so far (a command's), or its report (a subagent's, once it's done, which comes to you anyway as it ends), and whether it's still working. wait_seconds first waits that long for it to finish.",
       inputSchema: z.object({ id: z.string().describe("e.g. task-1"), wait_seconds: z.number().int().min(0).max(600).optional() }),
-      execute: async ({ id, wait_seconds = 0 }) => redact(await taskOutput(id, ctx.threadId, wait_seconds * 1000), await envOf(ctx)),
+      execute: async ({ id, wait_seconds = 0 }) => redact(given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)), await envOf(ctx)),
     }),
     task_stop: tool({
-      description: "Stop a background task: a command and everything it started, or a subagent.",
+      description: "Stop a background task: a command and everything it started, or a subagent (which then sends you no report).",
       inputSchema: z.object({ id: z.string() }),
-      execute: async ({ id }) => redact(stopTask(id, ctx.threadId), await envOf(ctx)),
+      execute: async ({ id }) => redact(given(stopTask(id, ctx.threadId)), await envOf(ctx)),
     }),
   };
 }

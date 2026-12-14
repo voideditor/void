@@ -375,7 +375,7 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   );
 }
 
-/** A branch's agent's report to its Swarm Manager (main/agent/branches.ts), the app's, not the user's: its first line, which opens to the rest. */
+/** An agent's report (main/agent/reports.ts: a branch's agent's to its Swarm Manager, a subagent's to its chat), the app's, not the user's: its first line, which opens to the rest. */
 function AgentReport({ text }: { text: string }) {
   const [line = "", ...rest] = text.split("\n");
   return (

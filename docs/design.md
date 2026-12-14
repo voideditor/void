@@ -724,11 +724,12 @@ last change, as it's left, and as it closes; no Save button.
   its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. Each turn of its the Swarm Manager began (start_branch, message_branch) ends with its
-  report in the Swarm Manager's chat (`main/agent/branches.ts`), the app's, not the user's: "[agent report] Add the page
+  report in the Swarm Manager's chat (`main/agent/branches.ts`, `main/agent/reports.ts`), the app's, not the user's: "[agent report] Add the page
   finished", then its branch as list_branches has it (its chat's and previews' links, its commits and uncommitted files,
   its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
   list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
-  none for a turn the user began in the agent's tab, or stopped. In Chat view, a line (`Fold`, `.agent-report`: `Bot`, the
+  none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work goes on till
+  their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Bot`, the
   agent's name and how its turn ended) that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
@@ -849,7 +850,13 @@ last change, as it's left, and as it closes; no Save button.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any
   other (`.message`: a bubble, every line, as typed), the name typed with it in the task box atop it, bold, no bigger
   (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's
-  instructions are its first message too (and what's typed to it later, more of them).
+  instructions are its first message too (and what's typed to it later, more of them). A background agent (a subagent its
+  agent started with the agent tool's run_in_background) reports as it ends, in either mode, as a task's agent does to its
+  Swarm Manager (A task): a message of the app's, not the user's (`main/agent/reports.ts`), "[agent report] Background agent
+  Read the docs finished" (or failed), then its background task and its report quoted, which starts the chat's next turn,
+  or, while it's replying, comes once it's done, unless task_output gave it the report since (that reply stopped by the
+  user, it waits for its next); none for one stopped (task_stop, its chat archived or deleted). In Chat view, the same line
+  as a task's agent's report.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

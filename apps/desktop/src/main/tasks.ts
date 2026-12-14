@@ -84,18 +84,27 @@ export async function startTask(command: string, cwd: string, threadId: string, 
   return add(Object.assign(await spawn(command, cwd, env), { threadId, kind: "command" as const, title: command }));
 }
 
-/** A subagent that keeps working after the tool returns: `work` gets the signal that stops it, hears what it says, and gives its report. */
-export function startSubagentTask(title: string, threadId: string, work: (signal: AbortSignal, said: (text: string) => void) => Promise<string>): string {
+/** A subagent in the background that ended, not stopped: its task, its description, whether it failed, and its report. */
+export type SubagentEnded = { id: string; subagent: string; failed: boolean; report: string };
+
+/**
+ * A subagent that keeps working after the tool returns: `work` gets the signal that stops it, hears what it says, and gives its
+ * report; `ended` hears how it ended, unless it was stopped (task_stop, its chat archived, the app quitting).
+ */
+export function startSubagentTask(title: string, threadId: string, work: (signal: AbortSignal, said: (text: string) => void) => Promise<string>, ended: (ended: SubagentEnded) => void): string {
   const controller = new AbortController();
   const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => controller.abort() };
-  const ended = (output: string, exitCode: number) => Object.assign(task, { output, exitCode });
+  const id = add(task);
+  const end = (output: string, exitCode: number) => {
+    Object.assign(task, { output, exitCode });
+    if (!controller.signal.aborted) ended({ id, subagent: title, failed: exitCode !== 0, report: clip(output) });
+  };
   task.done = work(controller.signal, (text) => (task.output = text))
     .then(
-      (report) => void ended(report, 0),
-      (err: unknown) => void ended(`${task.output}\n[${controller.signal.aborted ? "Stopped." : `Failed: ${err instanceof Error ? err.message : String(err)}`}]`.trim(), 1),
+      (report) => end(report, 0),
+      (err: unknown) => end(`${task.output}\n[${controller.signal.aborted ? "Stopped." : `Failed: ${err instanceof Error ? err.message : String(err)}`}]`.trim(), 1),
     )
     .finally(() => changed());
-  const id = add(task);
   changed();
   return id;
 }

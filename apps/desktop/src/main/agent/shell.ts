@@ -3,7 +3,7 @@ import { redact } from "../envVars";
 import { commandShellName } from "../shellEnv";
 import { run, startTask, stopTask, taskOutput } from "../tasks";
 import { approve, tool, type ToolContext, type WorktreeContext } from "./context";
-import { shown } from "./reports";
+import { commandEnded, shown } from "./reports";
 
 /** The project's environment variables: commands get them, and their values are hidden from what they print. */
 const envOf = async (ctx: ToolContext) => (await ctx.env?.values()) ?? {};
@@ -12,7 +12,7 @@ export function shellTools(ctx: WorktreeContext) {
   return {
     bash: tool({
       description:
-        "Run a shell command in the worktree and return its output and exit code. For commands that keep running (dev servers, watchers, long test runs) set run_in_background and check on them with task_output. Read, write and search files with the file tools, not cat, sed, echo or heredocs. The user is asked first.",
+        "Run a shell command in the worktree and return its output and exit code. For commands that keep running (dev servers, watchers, long test runs) set run_in_background: when one ends on its own, its report comes to you ([agent report]), and task_output shows its output meanwhile. Read, write and search files with the file tools, not cat, sed, echo or heredocs. The user is asked first.",
       inputSchema: z.object({
         command: z.string().describe(`Run by ${commandShellName}`),
         timeout_seconds: z.number().int().min(1).max(600).optional().describe("Default 120"),
@@ -22,7 +22,8 @@ export function shellTools(ctx: WorktreeContext) {
         await approve(ctx, toolCallId, "bash", command);
         const vars = await envOf(ctx);
         if (!run_in_background) return redact(await run(command, ctx.cwd, timeout_seconds * 1000, ctx.signal, vars), vars);
-        return { task: await startTask(command, ctx.cwd, ctx.threadId, vars), note: "Running in the background. task_output shows its output; task_stop stops it." };
+        const task = await startTask(command, ctx.cwd, ctx.threadId, { env: vars, ended: (ended) => commandEnded(ctx.threadId, redact(ended, vars)) });
+        return { task, note: "Running in the background: when it ends, its report comes to you, so go on, or end your turn. task_output shows its output meanwhile; task_stop stops it." };
       },
     }),
   };
@@ -39,12 +40,12 @@ export function taskTools(ctx: ToolContext) {
   return {
     task_output: tool({
       description:
-        "A background task's output so far (a command's), or its report (a subagent's, once it's done, which comes to you anyway as it ends), and whether it's still working. wait_seconds first waits that long for it to finish.",
+        "A background task's output so far (a command's) or its report (a subagent's, once it's done), and whether it's still working: either's report comes to you anyway as it ends. wait_seconds first waits that long for it to finish.",
       inputSchema: z.object({ id: z.string().describe("e.g. task-1"), wait_seconds: z.number().int().min(0).max(600).optional() }),
       execute: async ({ id, wait_seconds = 0 }) => redact(given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)), await envOf(ctx)),
     }),
     task_stop: tool({
-      description: "Stop a background task: a command and everything it started, or a subagent (which then sends you no report).",
+      description: "Stop a background task: a command and everything it started, or a subagent. Stopped, it sends you no report.",
       inputSchema: z.object({ id: z.string() }),
       execute: async ({ id }) => redact(given(stopTask(id, ctx.threadId)), await envOf(ctx)),
     }),

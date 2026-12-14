@@ -780,7 +780,8 @@ last change, as it's left, and as it closes; no Save button.
   own left. A server runs till its chat is archived or deleted, its agent stops it (task_stop), or the app quits; a link to
   one that's stopped starts it again, on a free port, in the tab it was last in there (sent to its new port), rather than
   opening another. Made again with the same title by the same chat, it's the same preview, its link
-  the same, its server started anew. A Swarm Manager hands work to its branches wherever it can, has their agents start
+  the same, its server started anew. One that ends on its own once it served reports to its chat as any background command
+  does (A chat's messages); none for one that never served (its start fails, saying why), nor for its stops and starts again. A Swarm Manager hands work to its branches wherever it can, has their agents start
   previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
   chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New Side Chat
@@ -855,8 +856,12 @@ last change, as it's left, and as it closes; no Save button.
   Swarm Manager (A task): a message of the app's, not the user's (`main/agent/reports.ts`), "[agent report] Background agent
   Read the docs finished" (or failed), then its background task and its report quoted, which starts the chat's next turn,
   or, while it's replying, comes once it's done, unless task_output gave it the report since (that reply stopped by the
-  user, it waits for its next); none for one stopped (task_stop, its chat archived or deleted). In Chat view, the same line
-  as a task's agent's report.
+  user, it waits for its next); none for one stopped (task_stop, its chat archived or deleted). A command its agent ran in
+  the background (bash's run_in_background) reports the same way when it ends on its own: "[agent report] Background command
+  "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
+  background task, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
+  project's secrets hidden); a preview's server too, once it served (A preview). In Chat view, the same line as a task's
+  agent's report.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

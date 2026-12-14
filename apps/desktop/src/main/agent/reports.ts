@@ -1,19 +1,24 @@
+import { stripVTControlCharacters } from "node:util";
 import { replyingThreads, specSent, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
 import { userMessage } from "../messages";
-import type { SubagentEnded } from "../tasks";
+import type { CommandEnded, SubagentEnded } from "../tasks";
 
 /**
  * An agent's report to the chat that set it working (docs/design.md, A task; A chat's messages): a branch's agent's to its
  * Swarm Manager, each turn of its that the manager began (agent/branches.ts), and a background agent's (a subagent in the
- * background) to its chat, as it ends (subagentEnded). A message in that chat from the app, not the user, "[agent report]
- * Add the page finished", then what it did, which starts the chat's turn. One that comes while the chat's replying waits for
- * that reply to end (reportsHeld), and goes then unless the chat's been shown what it says since (list_branches,
- * wait_for_branches; task_output); that reply stopped, it waits for the chat's next turn.
+ * background) or a background command's to its chat, as it ends (subagentEnded, commandEnded). A message in that chat from
+ * the app, not the user, "[agent report] Add the page finished", then what it did, which starts the chat's turn. One that
+ * comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the chat's been shown what
+ * it says since (list_branches, wait_for_branches; task_output); that reply stopped, it waits for the chat's next turn.
  */
 
-/** A chat's: the reports that came as it replied, each what it's of (a branch's worktree, a subagent's task) and when that ended. */
+/** How much of the end of what a background command printed its report quotes. */
+const OUTPUT_LINES = 30;
+const OUTPUT_CHARS = 3000;
+
+/** A chat's: the reports that came as it replied, each what it's of (a branch's worktree, a background task) and when that ended. */
 const held = new Map<string, { of: string; at: number; text: string }[]>();
 /** What a report's of: when its chat was last shown it ended. */
 const seen = new Map<string, number>();
@@ -66,4 +71,39 @@ export function subagentEnded(chat: string, ended: SubagentEnded): void {
   const line = ["Background agent", ended.subagent.replace(/\s+/g, " ").trim(), ended.failed ? "failed" : "finished"].filter(Boolean).join(" ");
   const text = [`[agent report] ${line}`, "", `- Background task: ${ended.id}`, ...(ended.report.trim() ? ["", "Its report:", "", ended.report.trim().replace(/^/gm, "> ")] : [])].join("\n");
   void report(chat, ended.id, Date.now(), text).catch((err: unknown) => console.error("A background agent's report failed:", err));
+}
+
+/** `text` as a code block, its fence longer than any run of backticks in it. */
+const fenced = (text: string, lang = "") => {
+  const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((run) => run[0].length + 1)));
+  return `${fence}${lang}\n${text}\n${fence}`;
+};
+
+/** The end of what a command printed: its last lines, each as it was left (a progress line rewritten in place, its last), no colors. */
+function printedEnd(output: string): string {
+  const lines = stripVTControlCharacters(output).replace(/\r\n/g, "\n").split("\n").map((line) => line.slice(line.lastIndexOf("\r") + 1));
+  const end = lines.slice(-OUTPUT_LINES).join("\n").trim();
+  return end.length > OUTPUT_CHARS ? `…${end.slice(-OUTPUT_CHARS)}` : end;
+}
+
+/**
+ * A background command (bash's run_in_background, a preview's server) ended on its own, not stopped: its report to its chat,
+ * "[agent report] Background command "npm test" failed (exit code 1)", then its task, all of its command if that line cuts it
+ * short, and the end of what it printed. Its project's secrets are hidden already (redact).
+ */
+export function commandEnded(chat: string, ended: CommandEnded): void {
+  const command = ended.command.trim();
+  const line = command.replace(/\s+/g, " ");
+  const named = line.length > 60 ? `${line.slice(0, 59)}…` : line;
+  const how = ended.signal ? `was killed (${ended.signal})` : `${ended.exitCode === 0 ? "finished" : "failed"} (exit code ${ended.exitCode})`;
+  const printed = printedEnd(ended.output);
+  const text = [
+    `[agent report] Background command "${named}" ${how}`,
+    "",
+    `- Background task: ${ended.id}`,
+    ...(named === command ? [] : ["", "Its command:", "", fenced(command, "bash")]),
+    "",
+    ...(printed ? ["The end of its output:", "", fenced(printed)] : ["It printed nothing."]),
+  ].join("\n");
+  void report(chat, ended.id, Date.now(), text).catch((err: unknown) => console.error("A background command's report failed:", err));
 }

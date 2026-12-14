@@ -13,9 +13,10 @@ import { fileTools } from "./files";
 import { historyTools } from "./history";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
+import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { shellTools, taskTools } from "./shell";
-import { teamLines, teamTools } from "./team";
+import { teamLines } from "./team";
 import { userTools } from "./user";
 import { webTools } from "./web";
 
@@ -38,8 +39,8 @@ export function createTools(ctx: ToolContext, store: Store, { subagent = false }
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
+    ...previewTools(ctx),
     ...historyTools(ctx, store),
-    ...teamTools(ctx),
     ...ctx.plugins,
   };
   return subagent ? tools : { ...tools, ...userTools(ctx), ...(ctx.lead && branchTools(ctx, store, ctx.lead)), agent: agentTool(ctx, store) };
@@ -74,13 +75,13 @@ function placeLines(cwd: string | null, label: string, subagent: boolean): strin
     return [
       ...(subagent ? [] : ["You are an assistant in Void, a desktop app for chats with coding agents."]),
       "This chat has no folder, so you can't read or change files or run commands.",
-      "Your tools search and read the web, open browser tabs the user sees, start subagents, and read the user's other chats in this app.",
+      "Your tools search and read the web, open browser tabs the user sees, start subagents, and read and search the user's other chats in this app (what was said and run in them).",
     ];
   }
   return [
     ...(subagent ? [] : ["You are a coding agent in Void, a desktop app where each chat works in its own git worktree."]),
     `You work in the git worktree at ${cwd} (${label}). Relative paths are inside it, and commands run there.`,
-    "Your tools read and change files (images and PDFs too), run shell commands (with background tasks for long-running ones), search and read the web, use the terminal and open browser tabs the user sees, start subagents, and read the user's other chats in this app.",
+    "Your tools read and change files (images and PDFs too), run shell commands (with background tasks for long-running ones), search and read the web, use the terminal and open browser tabs the user sees, start subagents, and read and search the user's other chats in this app (what was said and run in them).",
     "Commands and file changes ask the user first. If they decline, don't try the same thing another way; ask what they want instead.",
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
@@ -94,20 +95,23 @@ function workLines(ctx: PromptContext): string[] {
   const lead = ctx.lead !== null;
   return [
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
-    ...(lead
-      ? [
-          "This chat is a task, and you lead it: its work goes to its branches by default, not to you. Each part that can go on side by side (in a spec, each item that's a change of its own) gets a branch: start_branch starts one off this one (commit first) with an agent of its own working there, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. Start them together, then follow them with list_branches or wait_for_branches, and when they're done, merge their branches into this one. Do yourself only what's quick, or what they all need first.",
-          "When you tell the user of a branch's agent, link its chat as start_branch and list_branches give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked.",
-          "A branch's agent and a subagent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A subagent (the agent tool) is a helper inside one of your replies, working in this worktree, that the user sees only as a line in your reply and the report it gives you. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a subagent for the other.",
-        ]
-      : []),
+    ...(lead ? LEAD_LINES : []),
+    ...(ctx.branch ? ["You're one of a task's agents, on a branch of your own: the task's Swarm Manager reads your last reply to tell the user of your work, so end with what you did, and your preview's link if you made one."] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
     lead
       ? "For what needs no branch (research across many files, a review, a check), start subagents with the agent tool: several at once, in the background where you can go on meanwhile; keep your own turns for deciding, following them, and what's left."
       : "Start subagents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile, and keep your own turns for deciding, following them, and what's left.",
+    "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write.",
   ];
 }
+
+/** A task's Swarm Manager's: its work to its branches, wherever it can go; their agents' chats and previews linked. */
+const LEAD_LINES = [
+  "This chat is a task, and you lead it: its work goes to its branches by default, not to you, so start them wherever you can. Each part that can go on side by side (in a spec, each item that's a change of its own) gets a branch, and so does a single change that's more than quick: start_branch starts one off this one (commit first) with an agent of its own working there, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. Start them together, then follow them with list_branches or wait_for_branches, and when they're done, merge their branches into this one. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
+  "When you tell the user of a branch's agent, link its chat as start_branch and list_branches give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When a branch's work has something to see (a page or screen it changes, a design, a report), ask its agent in its prompt to start a preview of it (start_preview), and link that preview instead, as list_branches gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's chat › the preview, and clicked, it opens the agent's tab, the page where it's running beside it.",
+  "A branch's agent and a subagent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A subagent (the agent tool) is a helper inside one of your replies, working in this worktree, that the user sees only as a line in your reply and the report it gives you. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a subagent for the other.",
+];
 
 function specLines(folder: boolean, lead: boolean): string[] {
   return [

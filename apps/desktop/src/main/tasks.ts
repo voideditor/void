@@ -126,6 +126,15 @@ export function stopTask(id: string, threadId: string) {
   return status(id, task);
 }
 
+/** A command's background task as the app follows it (a preview's server): whether it's running, what it's printed, its end. */
+export function commandTask(id: string): { running: boolean; output: string; done: Promise<void> } | null {
+  const task = tasks.get(id);
+  return task?.kind === "command" ? { running: task.exitCode === null, output: task.output, done: task.done } : null;
+}
+
+/** Stops a task, whoever's it is (a preview's server, replaced). */
+export const stopTaskById = (id: string): void => tasks.get(id)?.stop();
+
 export function stopTasksOf(threadId: string): void {
   for (const task of tasks.values()) if (task.threadId === threadId) task.stop();
 }

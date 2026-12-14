@@ -16,6 +16,7 @@ import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pluginHandlers } from "./plugins";
+import { previewHandlers } from "./previews";
 import { prReviewEnded, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
@@ -62,6 +63,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...pluginHandlers(store.dir),
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),
+    ...previewHandlers,
     ...editorHandlers,
     ...updateHandlers,
     ...analytics,

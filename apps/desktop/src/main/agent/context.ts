@@ -16,6 +16,8 @@ export interface PromptContext {
   /** Chat mode's spec: a Markdown file the user writes in their own editor. */
   specFile: string | null;
   lead: TaskLead | null;
+  /** One of a task's agents, on a branch of its own: its Swarm Manager reads its last reply. */
+  branch: boolean;
   review: ReviewAccess | null;
   /** Signed in to a team: its shared tasks are the agent's to read. */
   team: TeamPrompt | null;

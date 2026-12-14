@@ -427,7 +427,12 @@ Words in `--accent`, underlined in `--faint` 3px under them, the line in their c
 the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
 a task's agent links its subagents): the sidebar's icon for it (`Bot`, 12) 4 before its words; clicking opens the chat,
-as its row does.
+as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its agent's chat>/preview/<id>)`) is
+one link too, a crumb: its agent's chat (`Bot`, its title) › (`ChevronRight`, 12, `--faint`, 4 from each) the preview
+(`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the icons and the chevron too); in that
+chat itself, the preview alone. Clicked, the agent's chat opens at once, its column open on the preview's tab, in front, which
+loads its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer
+doesn't have says so (Error popup, "Couldn’t open the preview").
 
 ### Menu — `.menu`
 
@@ -755,6 +760,20 @@ last change, as it's left, and as it closes; no Save button.
   starts with its own, hidden, with no tabs. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Closed chats, they're back in it.
+- **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
+  from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
+  `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
+  on localhost (never `file://`, whose pages can read every file of the user's; only to localhost, nothing outside the file's
+  folder); or the work's dev server, its command (asked
+  first, as a command is) run in its chat's worktree as that chat's background task, with `PORT` set to a port that's free as
+  it starts, a new one each time. Made, it opens in a browser tab beside its agent's chat (in that chat's column, wherever the
+  user is), for the agent to check; its link is its id, never its address, so no link finds another's server on a port its
+  own left. A server runs till its chat is archived or deleted, its agent stops it (task_stop), or the app quits; a link to
+  one that's stopped starts it again, on a free port, in the tab it was last in there (sent to its new port), rather than
+  opening another. Made again with the same title by the same chat, it's the same preview, its link
+  the same, its server started anew. A Swarm Manager hands work to its branches wherever it can, has their agents start
+  previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
+  chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is what the Swarm Manager reads.
 - **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New Side Chat
   (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
   and CI (without a folder, Browser and PR alone).
@@ -833,11 +852,12 @@ last change, as it's left, and as it closes; no Save button.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm Manager and its agents' tabs (no ×,
   no +), its spec's items without their buttons, or an agent's chat; no input box and no column beside it.
-- **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks (`main/teamChats.ts`): the
-  tasks, by teammate, repository, status or since when (`list_team_tasks`), what was said in them (`search_team_chats`),
-  and a task's chats (`read_team_chat`); of the team the task is shared with, unless it asks for every team the user's
-  in; never the chat's own task, nor a team the user isn't in. They ask no one: their calls are lines as any other's,
-  `Users` their icon (Listed the team's tasks, Looked for team chats about …, Read a team chat). Before it first changes
+- **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
+  (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
+  until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
+  paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
+  itself, nor a team the user isn't in. They ask no one: their calls are lines as any other's, `MessagesSquare` their
+  icon (Listed the team's chats in …, Searched for "…" in chats, Read a chat). Before it first changes
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.

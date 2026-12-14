@@ -13,7 +13,7 @@ import { Composer, FileChip } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
-import { Markdown } from "./Markdown";
+import { ChatOf, Markdown } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { PermissionPicker } from "./PermissionPicker";
 import { useStableCallbacks } from "./queries";
@@ -94,9 +94,9 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), onGitHub };
   return (
     <div className="thread" data-chat={thread.id} {...draft.dropProps}>
-      {drawn.has("legacy") && <ChatPane scroll={chatScroll} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
+      {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
       {drawn.has("spec") && (
-        <ChatPane scroll={specScroll} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
+        <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
           <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
           <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} agents={agentsRunning} />
         </ChatPane>
@@ -206,13 +206,15 @@ function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, w
   );
 }
 
-/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open. */
-export function ChatPane({ scroll, worktree, onOpenFile, hidden, children }: { scroll: ReturnType<typeof useChatScroll>; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; hidden?: boolean; children: ReactNode }) {
+/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open; the chat (`chat`) they're in. */
+export function ChatPane({ scroll, chat = null, worktree, onOpenFile, hidden, children }: { scroll: ReturnType<typeof useChatScroll>; chat?: string | null; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; hidden?: boolean; children: ReactNode }) {
   return (
     <div className="messages" ref={scroll.scrollRef} hidden={hidden}>
       <RightClickMenus>
         <div className="messages-inner" ref={scroll.contentRef}>
-          <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
+          <ChatOf.Provider value={chat}>
+            <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
+          </ChatOf.Provider>
         </div>
       </RightClickMenus>
     </div>

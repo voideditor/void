@@ -295,7 +295,7 @@ const server = http.createServer((req, res) => {
   const row = (id) => page.locator(`.plugin-row[data-plugin="${id}"]`);
   const [CHROME, PLAYWRIGHT] = ["io.github.ChromeDevTools/chrome-devtools-mcp", "microsoft/playwright-mcp"];
   await until(() => row(PLAYWRIGHT).count(), "the curated plugins");
-  const curated = await page.locator(".plugins-scroll section", { has: page.locator('h2.divider:text-is("All plugins")') }).locator(".plugin-row").evaluateAll((rows) => rows.map((r) => r.dataset.plugin));
+  const curated = await page.locator(".plugins-scroll section", { has: page.locator('h2.section-label:text-is("All plugins")') }).locator(".plugin-row").evaluateAll((rows) => rows.map((r) => r.dataset.plugin));
   check(curated.includes(CHROME) && curated.indexOf(PLAYWRIGHT) === curated.indexOf(CHROME) + 1, "Plugins lists Chrome DevTools, then Playwright", curated);
   check(same(await Promise.all([CHROME, PLAYWRIGHT].map((id) => row(id).locator("button").textContent())), ["Install", "Install"]), "each with Install: they run on this computer");
   check((await row(CHROME).locator(".logo svg path").count()) === 1, "Chrome's logo, bundled");

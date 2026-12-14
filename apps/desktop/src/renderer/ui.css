@@ -49,8 +49,9 @@
 
 /*
  * Chosen: the row or tab shown, a toggle pressed or its menu open, a menu's entry picked or on: --selected behind it, its
- * icon as it was (clicking never darkens a thing), never a check. So is a button pointed at in a row, or in a chip, and a
- * pull request's line's number (clicked, it writes a comment on the line), the number as it was.
+ * icon as it was (clicking never darkens a thing), never a check. So is a button pointed at in a row, in a chip, or in a tab
+ * (every ×: over the tab's own --hover or --selected, it shows), and a pull request's line's number (clicked, it writes a
+ * comment on the line), the number as it was.
  */
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
@@ -63,6 +64,9 @@
 .file-chip:has(.file-chip-open:hover),
 .file-chip-remove:hover,
 .pill-remove:hover,
+.side-tab-close:hover,
+.main-tab-close:hover,
+.file-tab-close:hover,
 .main-tab-item.selected,
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
@@ -1182,6 +1186,12 @@
   border-radius: var(--radius-xs);
 }
 
+/* What an entry's tooltip is on (Picker's `tip`): all of it, over what's in it. */
+.menu-item-tip {
+  position: absolute;
+  inset: 0;
+}
+
 /* An entry that opens more beside it. */
 .menu-sub-chevron {
   margin-left: auto;
@@ -1379,20 +1389,13 @@
 .model-menu {
   position: relative;
   display: flex;
-  width: 240px;
+  /* As narrow as Effort with its longest level (Default) leaves room for: a model's longer name is cut short. */
+  width: 180px;
   height: min(280px, var(--radix-dropdown-menu-content-available-height));
   box-shadow: none;
   font-size: var(--text-sm);
   /* Outlined only, as its Effort levels are: no shadow. */
   box-shadow: none;
-}
-
-/* Under its models, one row: Fast at its left (as wide as it is, its bolt after its word), Effort the rest (its level and
-   chevron at its right end). */
-.model-menu-tune {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 2px;
 }
 
 /* Its rows compact (24, as a list's `.compact`), its search too, as a model picker's are; Effort's levels' rows the same. */

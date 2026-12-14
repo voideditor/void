@@ -1077,6 +1077,11 @@ svg {
   min-width: 0;
 }
 
+/* A chat's mode switch keeps its room in a narrow chat: what's beside it (the model's pill) is cut short first, never over it. */
+.composer-options:has(> .mode-switch) {
+  min-width: max-content;
+}
+
 .composer-footer .pill {
   color: var(--text);
 }

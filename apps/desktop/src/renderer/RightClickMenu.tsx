@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from "react";
-import { usePopupBounds, type Align } from "./popups";
+import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
 
@@ -45,7 +45,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
             <ChevronRight size={12} className="menu-sub-chevron" />
           </kit.SubTrigger>
           <kit.Portal>
-            <kit.SubContent className="menu" sideOffset={2} alignOffset={-5} {...bounds}>
+            <kit.SubContent className="menu" sideOffset={2} alignOffset={-MENU_INSET} {...bounds}>
               {entry.submenu.map(item)}
             </kit.SubContent>
           </kit.Portal>

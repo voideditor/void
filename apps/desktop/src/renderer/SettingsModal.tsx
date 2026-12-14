@@ -18,8 +18,20 @@ declare module "react" {
 
 const PluginsPage = lazy(() => import("./plugins/PluginsPage").then((m) => ({ default: m.PluginsPage })));
 
-/** A section; "new-team", Team as far down as its Create a new team (Invite people…'s). A project's own are its Settings…'s. */
-export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "projects" | "new-team";
+/**
+ * A section; or a link to a part of one (LINKS): "new-team", Team's Create a new team (Invite people…'s); "connect-provider",
+ * Providers' Connect a provider (Add provider's, Connect a provider's). A project's own are its Settings…'s.
+ */
+export type SettingsSection = "account" | "share" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "projects" | "new-team" | "connect-provider";
+
+/**
+ * Where each link to a part of a section goes: the section, and the part, which it's scrolled down as far as and lit a moment
+ * (`data-linked`, Settings.css). Providers' with none connected is its list, open: its search.
+ */
+const LINKS: Partial<Record<SettingsSection, { section: SettingsSection; part: string }>> = {
+  "new-team": { section: "share", part: ".share-new .button" },
+  "connect-provider": { section: "providers", part: ".connect-another, .connect-list .command-input" },
+};
 
 interface Section {
   id: SettingsSection;
@@ -49,7 +61,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
   // While a provider's being connected, what Escape does instead of closing Settings: a step back out of that.
   const stepBack = useRef<(() => void) | null>(null);
   const onEscapeChange = useCallback((escape: (() => void) | null) => void (stepBack.current = escape), []);
-  const shown = section === "new-team" ? "share" : section;
+  const link = LINKS[section];
   const sections = sectionsOf(state, actions, <ProviderSettings onUnsavedChange={setUnsaved} onEscapeChange={onEscapeChange} />);
   // Its column as wide as the sidebar it's over (to a whole pixel, so what's beside it is on one): the window's left stays put.
   const sidebar = open ? document.querySelector<HTMLElement>(".sidebar")?.getBoundingClientRect().width : undefined;
@@ -77,7 +89,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Settings</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={shown} part={section === "new-team" ? ".share-new" : null} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel first">{back}</Tip> : back} />
+          <SettingsPage sections={sections} shown={link?.section ?? section} part={link?.part ?? null} onShownChange={onSectionChange} back={unsaved ? <Tip label="Save or cancel first">{back}</Tip> : back} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -107,7 +119,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     onDelete: () => actions.deleteWorktree(project.id, worktree.path),
   }));
   return [
-    { id: "account", label: "Account", content: <AccountSettings /> },
+    { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
     { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
@@ -149,9 +161,33 @@ function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string
 const LINE = 36;
 
 /**
+ * What a link into Settings points at, lit a moment: on `--selected`, fading (Settings.css), again each time it's linked to;
+ * then nothing's left to light (null).
+ */
+function light(el: HTMLElement): null {
+  el.removeAttribute("data-linked");
+  // A layout between, so its animation starts over.
+  el.getBoundingClientRect();
+  el.setAttribute("data-linked", "");
+  el.addEventListener("animationend", () => el.removeAttribute("data-linked"), { once: true });
+  return null;
+}
+
+const sectionAt = (view: HTMLElement, id: SettingsSection) => view.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`);
+const topOf = (view: HTMLElement, el: HTMLElement) => el.getBoundingClientRect().top - view.getBoundingClientRect().top;
+
+/** The section across the line: the last whose top is above it; once scrolled to the end, the last. */
+function sectionAcross(view: HTMLElement, sections: Section[]): SettingsSection {
+  const end = view.scrollTop >= view.scrollHeight - view.clientHeight - 1;
+  const line = view.getBoundingClientRect().top + (end ? view.clientHeight : LINE);
+  return sections.filter((s) => (sectionAt(view, s.id)?.getBoundingClientRect().top ?? Infinity) < line).at(-1)?.id ?? "account";
+}
+
+/**
  * Every section, one under the other in a page that scrolls, beside a column of them, Back at its top, the one in view
  * chosen. Choosing one scrolls to it, as does showing one (as Settings opens), and it stays chosen until the page is
- * scrolled from there. `part`, a part of the one shown to show too (Team's Create a new team): scrolled down as far as it.
+ * scrolled from there. `part`, a part of the one shown that a link points at (LINKS): scrolled down as far as it, and lit a
+ * moment as it's there (it may come once its section's read).
  */
 function SettingsPage({ sections, shown, part, onShownChange, back }: { sections: Section[]; shown: SettingsSection; part: string | null; onShownChange: (section: SettingsSection) => void; back: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
@@ -161,8 +197,8 @@ function SettingsPage({ sections, shown, part, onShownChange, back }: { sections
   const scrolledTo = useRef<{ id: SettingsSection; part: string | null; top: number; at: number } | null>(null);
   // And it's kept there as the sections over it change height (still loading), until something's done in the page.
   const keeping = useRef(false);
-  const sectionAt = (view: HTMLElement, id: SettingsSection) => view.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`);
-  const topOf = (view: HTMLElement, el: HTMLElement) => el.getBoundingClientRect().top - view.getBoundingClientRect().top;
+  // The part a link points at, till it's lit.
+  const toLight = useRef<string | null>(null);
   // Its top just under the page's top fade: the page's scroll padding (styles.css).
   const scrollTo = (id: SettingsSection, within: string | null = null) => {
     const view = page.current;
@@ -172,13 +208,15 @@ function SettingsPage({ sections, shown, part, onShownChange, back }: { sections
     const fade = parseFloat(getComputedStyle(view).scrollPaddingTop) || 0;
     view.scrollTop += topOf(view, target) - fade;
     // The part to show, if it's under the page's end: as far down as it, clear of the bottom fade.
-    const shownPart = within ? target.querySelector(within) : null;
+    const shownPart = within ? target.querySelector<HTMLElement>(within) : null;
     if (shownPart) view.scrollTop += Math.max(0, shownPart.getBoundingClientRect().bottom + fade - view.getBoundingClientRect().bottom);
+    if (shownPart && toLight.current === within) toLight.current = light(shownPart);
     scrolledTo.current = { id, part: within, top: topOf(view, target), at: topOf(view, target) + view.scrollTop };
     keeping.current = true;
   };
   useLayoutEffect(() => {
     if (shown === inView.current && !part) return;
+    toLight.current = part;
     scrollTo(shown, part);
     // Shown, it's the section's own again: opened again, Settings shows the section's top.
     if (part) onShownChange(shown);
@@ -191,7 +229,7 @@ function SettingsPage({ sections, shown, part, onShownChange, back }: { sections
     for (const el of view.querySelectorAll("[data-section]")) keep.observe(el);
     return () => keep.disconnect();
   }, [ids]);
-  // The section across the line: the last whose top is above it; once scrolled to the end, the last.
+  // The one chosen as it's scrolled: the one across the line (sectionAcross).
   const onScroll = () => {
     const view = page.current;
     if (!view) return;
@@ -204,9 +242,7 @@ function SettingsPage({ sections, shown, part, onShownChange, back }: { sections
       if (Math.abs(topOf(view, pinned) - to.top) < 1) return;
     }
     scrolledTo.current = null;
-    const end = view.scrollTop >= view.scrollHeight - view.clientHeight - 1;
-    const line = view.getBoundingClientRect().top + (end ? view.clientHeight : LINE);
-    const current = sections.filter((s) => (sectionAt(view, s.id)?.getBoundingClientRect().top ?? Infinity) < line).at(-1)?.id ?? "account";
+    const current = sectionAcross(view, sections);
     if (current === inView.current) return;
     inView.current = current;
     onShownChange(current);

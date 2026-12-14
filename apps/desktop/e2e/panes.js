@@ -225,7 +225,7 @@ const server = http.createServer((req, res) => {
     bars.title,
   );
   check(bars.drag === "drag" && bars.noDrag.every((r) => r === "no-drag"), "the column's header moves the window, as the chat's does, but for its tabs and buttons", bars);
-  // + after the column's tabs: a tab's ×'s icon, nothing behind either when hovered, in a box as tall as the row and wider than the header's other buttons.
+  // + after the column's tabs: a tab's ×'s icon, nothing behind it when hovered (the × has --selected behind it), in a box as tall as the row and wider than the header's other buttons.
   const looks = async (selector) => {
     const el = page.locator(selector).first();
     await el.evaluate((node) => (node.style.visibility = "visible"));
@@ -263,13 +263,13 @@ const server = http.createServer((req, res) => {
       (plus) =>
         plus.icon === closeLook.icon &&
         plus.hovered === "rgba(0, 0, 0, 0)" &&
-        closeLook.hovered === "rgba(0, 0, 0, 0)" &&
+        closeLook.hovered !== "rgba(0, 0, 0, 0)" &&
         plus.gray === closeLook.gray &&
         plus.w === 36 &&
         plus.h === 32 &&
         plus.edges,
     ),
-    "the + after the column's tabs: a tab's ×'s icon, nothing behind either when pointed at, with more room around to point at",
+    "the + after the column's tabs: a tab's ×'s icon, with more room around to point at; pointed at, the × has a background, the + none",
     { plusLooks, closeLook },
   );
   check(same(await pressed(), { "Side panel": "true" }), "the header has one button, the side panel's, on", await pressed());

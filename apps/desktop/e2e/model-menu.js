@@ -28,6 +28,16 @@ function check(ok, what, got) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
+const litIn = (page, selector) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    const view = document.querySelector(".settings-page");
+    if (!el || !view) return null;
+    const box = el.getBoundingClientRect();
+    const page = view.getBoundingClientRect();
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+  }, selector);
 async function until(fn, ms = 10000) {
   const end = Date.now() + ms;
   let got;
@@ -151,9 +161,11 @@ const threads = () =>
       await menu.waitFor({ state: "detached", timeout: 2000 });
     });
   };
-  /** Picks the chat's model in its menu, searched (with this many); the menu stays open, so it's closed after. */
+  /** Picks the chat's model in its menu, searched (with this many) among every provider's; the menu stays open, so it's closed after. */
   const pickModel = async (name) => {
     await openMenu();
+    // The search keeps the provider picked: every one's, first.
+    await menu.locator('.model-menu-rail button[aria-label="All providers"]').click();
     await menu.locator("input[cmdk-input]").fill(name);
     await menu.locator("[cmdk-item]").filter({ hasText: new RegExp(`^${name}$`) }).click();
     await until(async () => (await pillText()).startsWith(name), 3000);
@@ -171,21 +183,10 @@ const threads = () =>
       return messages.length >= before + 2 && messages.at(-1).role === "assistant" && messages.at(-1).text;
     }, 15000);
   };
-  /**
-   * Effort's menu, opened by pointing at it as a hand does, going there and resting on it, never quite still: back from Fast
-   * beside it, within a moment of leaving Effort, Radix takes the pointer for one heading into the levels and holds them
-   * shut, opening them on its next move after. Its levels, each its name, (Recommended) if it's the default, ✓ if picked.
-   */
+  /** Effort's menu, opened by pointing at it: its levels, each its name, (Recommended) if it's the default, ✓ if picked. */
   const levels = async () => {
-    const at = await effortRow.boundingBox();
-    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
-    await page.mouse.move(x, y, { steps: 8 });
-    const shown = page.locator(".effort-menu");
-    for (let i = 0; i < 20 && !(await shown.isVisible()); i++) {
-      await sleep(150);
-      await page.mouse.move(x + (i % 2), y);
-    }
-    await shown.waitFor({ timeout: 3000 });
+    await effortRow.hover();
+    await page.locator(".effort-menu").waitFor({ timeout: 3000 });
     return page
       .locator(".effort-menu .menu-item")
       .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
@@ -234,8 +235,8 @@ const threads = () =>
   const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
   const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   check(
-    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), ["Anthropic"]) && (await pressed("Anthropic")) === "true" && (await pressed("All providers")) === "false",
-    "a column of its providers' icons, All providers first, each named; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
+    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek", "Add provider"]) && same(await headings(), ["Anthropic"]) && (await pressed("Anthropic")) === "true" && (await pressed("All providers")) === "false",
+    "a column of its providers' icons, All providers first, each named, + (Add provider) last; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
     { railNames, headings: await headings() },
   );
   // Its providers float beside it: a card of their own at its left, from just under its search, as tall as their icons
@@ -264,7 +265,9 @@ const threads = () =>
   const sizeOf = () => menu.evaluate((el) => [el.offsetWidth, el.offsetHeight]);
   const opened = await sizeOf();
   const rowHeights = await menu.locator("[cmdk-item]").evaluateAll((els) => [...new Set(els.map((el) => el.offsetHeight))]);
-  check(opened[0] === 240 && opened[1] <= 280 && same(rowHeights, [24]), "one size, about a model picker's: 240 wide, 280 tall at most, its rows 24", { opened, rowHeights });
+  // Narrow, Effort's longest level still whole beside it.
+  const effortCut = await effortRow.evaluate((el) => [...el.querySelectorAll(".label, .menu-value")].filter((x) => x.scrollWidth > x.clientWidth).length);
+  check(opened[0] === 180 && opened[1] <= 280 && same(rowHeights, [24]) && effortCut === 0, "one size, narrow: 180 wide, 280 tall at most, its rows 24, Effort and its level whole", { opened, rowHeights, effortCut });
   await railButton("OpenAI").click();
   await until(async () => same(await headings(), ["OpenAI"]), 2000);
   check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
@@ -289,13 +292,16 @@ const threads = () =>
   await sleep(1200);
   const tips = await page.locator(".tooltip").allInnerTexts();
   check(!tips.includes("DeepSeek V4"), "a whole name, hovered: no tooltip", tips);
-  // Typed into, on DeepSeek's: every provider's searched, All providers on; a provider clicked then, that one's, as more's typed.
+  // Typed into, on DeepSeek's: its models alone searched, DeepSeek still on (no Claude among them: No models found); a
+  // provider clicked then, its models searched for the same, as more's typed.
   const query = menu.locator("input[cmdk-input]");
   await query.fill("claude");
-  await until(async () => (await pressed("All providers")) === "true", 2000);
-  const found = await headings();
-  check((await pressed("All providers")) === "true" && found.includes("Anthropic"), "typed into on DeepSeek's: every provider's searched, All providers on", found);
+  await sleep(300);
+  const onDeepSeek = { deepseek: await pressed("DeepSeek"), all: await pressed("All providers"), items: await menu.locator("[cmdk-item]").count(), none: await menu.locator(".command-empty").count() };
+  check(same(onDeepSeek, { deepseek: "true", all: "false", items: 0, none: 1 }), "typed into on DeepSeek's: its models alone searched, DeepSeek still on (no Claude there: No models found)", onDeepSeek);
   await railButton("Anthropic").click();
+  await sleep(300);
+  check((await query.inputValue()) === "claude" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models searched for the same", { query: await query.inputValue(), headings: await headings() });
   // Back in the search, its caret at the end (a Mac's End key doesn't take it there).
   await query.focus();
   await query.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
@@ -303,6 +309,35 @@ const threads = () =>
   await sleep(300);
   check((await query.inputValue()) === "claude o" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models alone, as more's typed", { query: await query.inputValue(), headings: await headings() });
   await closeMenu();
+  // + last in its column: clicked, says what it's for, a menu of one at its left (Add provider), nothing done yet; that
+  // clicked, the model menu shuts and Settings opens on Providers.
+  await openMenu();
+  await railButton("Add provider").click();
+  const addItem = page.locator(".menu .menu-item", { hasText: "Add provider" });
+  await addItem.waitFor({ timeout: 3000 });
+  await shot("add-provider");
+  const shown = await page.evaluate(() => {
+    const plus = document.querySelector('.model-menu-rail button[aria-label="Add provider"]').getBoundingClientRect();
+    const item = [...document.querySelectorAll(".menu .menu-item")].find((el) => el.textContent.includes("Add provider"));
+    const box = item.closest(".menu").getBoundingClientRect();
+    return { left: box.right <= plus.left, level: Math.abs(box.top + box.height / 2 - (plus.top + plus.height / 2)) <= 1, items: item.closest(".menu").querySelectorAll(".menu-item").length };
+  });
+  const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
+  await addItem.click();
+  const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
+  // What it links to, lit a moment: Providers' Connect a provider.
+  const lit = await until(async () => {
+    const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
+    return now?.lit && now;
+  }, 2000);
+  await shot("connect-provider-lit");
+  check(
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Connect a provider",
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Connect a provider lit",
+    { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");
   const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);
@@ -313,18 +348,8 @@ const threads = () =>
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
   check((await fastRow.count()) === 1 && (await fastRow.getAttribute("aria-checked")) === "false" && (await fastBolt()) === "none", "Fast: its bolt, not filled", await fastRow.count());
-  // One row under the models: Fast at its left, its bolt just after its word; Effort the rest, its level at the row's right end.
-  const row = await fastRow.evaluate((fast) => {
-    const box = (el) => el.getBoundingClientRect().toJSON();
-    const effort = fast.parentElement.querySelector('[aria-haspopup="menu"]');
-    return { row: box(fast.parentElement), fast: box(fast), word: box(fast.querySelector(".label")), bolt: box(fast.querySelector("svg")), effort: box(effort), level: box(effort.querySelector(".menu-value")) };
-  });
-  check(
-    row.fast.top === row.effort.top && row.fast.left === row.row.left && row.effort.left > row.fast.right && row.effort.right === row.row.right && row.row.right - row.level.right > 0 && row.row.right - row.level.right < 40,
-    "Fast and Effort in one row: Fast at its left, Effort the rest, its level at the row's right end",
-    row,
-  );
-  check(Math.abs(row.bolt.left - row.word.right - 8) < 1 && row.fast.right - row.bolt.right >= 0 && row.fast.right - row.bolt.right <= 10, "Fast's bolt just after its word, at its end", row);
+  const boltEnd = await fastRow.evaluate((el) => el.getBoundingClientRect().right - el.querySelector("svg").getBoundingClientRect().right);
+  check(boltEnd >= 0 && boltEnd <= 10, "Fast's bolt at its row's right end", boltEnd);
   await shot("opus");
 
   // ---- Fast turned on: kept for the model, its bolt filled, in the pill too, the menu still open; sent as Anthropic's speed
@@ -392,7 +417,9 @@ const threads = () =>
   await pickModel("Gemini 4 Pro");
   check((await pillText()) === "Gemini 4 Pro", "levels with no default known: the pill its name alone", await pillText());
   await openMenu();
-  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && (await disabled(fastRow)), "Effort Default, Fast disabled", await effortRow.innerText());
+  // Its longest level, whole in the narrow menu.
+  const defaultCut = await effortRow.evaluate((el) => [...el.querySelectorAll(".label, .menu-value")].filter((x) => x.scrollWidth > x.clientWidth).length);
+  check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Default" && defaultCut === 0 && (await disabled(fastRow)), "Effort Default (whole), Fast disabled", { text: await effortRow.innerText(), defaultCut });
   const geminiLevels = await levels();
   check(same(geminiLevels, ["Low", "High"]), "its two levels, none checked or recommended", geminiLevels);
   await shot("default");

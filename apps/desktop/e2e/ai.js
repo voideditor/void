@@ -91,6 +91,17 @@ async function replyFailed(page, words) {
   return (await popups(page)).find((p) => p.title === "Couldn’t finish the reply") ?? null;
 }
 
+/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
+const litIn = (page, selector) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    const view = document.querySelector(".settings-page");
+    if (!el || !view) return null;
+    const box = el.getBoundingClientRect();
+    const page = view.getBoundingClientRect();
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+  }, selector);
+
 (async () => {
   fs.rmSync(WORK, { recursive: true, force: true });
   fs.mkdirSync(HOME, { recursive: true });
@@ -128,6 +139,9 @@ async function replyFailed(page, words) {
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Connect a provider opens it on Providers");
+  // With none connected, where one's connected: its list, open, its search lit a moment.
+  const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
+  check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Connect a provider lights the list's search, where one's picked", searchLit);
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.divider"), setting: color(".settings-page .setting-label") };

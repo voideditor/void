@@ -4,11 +4,11 @@ import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { hasSpec, isSideChat, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/branches";
-import { defaultChatMode, isModel, nameTask, replyTo, specSent } from "./ai";
+import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
 import { setRanks } from "./cloud";
 import { store } from "./data";
-import { createWorktree, git, hasCommit, worktreesOf } from "./git";
+import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
 import { branchName, userMessage } from "./messages";
@@ -31,7 +31,7 @@ function message(value: string, given: FileUIPart[] = []) {
 
 /** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
 async function newWorktree(repo: string, name: string): Promise<Worktree> {
-  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder()) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
+  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder(), { mode: await store.worktreeMode() }) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
   if (!worktree) throw new Error("Worktree not found.");
   return worktree;
 }
@@ -120,7 +120,8 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
   if (task) return say(task.id, r.text);
-  const spec = (await defaultChatMode()) === "spec";
+  // A task of its own: its Swarm Manager's mode.
+  const spec = await startsInSpec("manager");
   const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
   if (!spec) replyTo(threadId);
   stateChanged();
@@ -170,7 +171,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: "legacy", role: "agent", ...(await origin(manager)), messages: [] };
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
   });
 }
@@ -206,14 +207,15 @@ function saveSideChat(id: string, beside: string): Promise<void> {
 
 /**
  * A branch whose agent was deleted as a chat (its × clicked as it was made, before its tab knew its branch): deleted too, if
- * nothing else is there and it has nothing of its own (no commit its task hasn't, nothing uncommitted).
+ * nothing else is there and it has nothing of its own: no commit its task hasn't, and its files as the task's are (it starts
+ * with the task's uncommitted changes; the task's changed since, it's kept).
  */
 async function dropUnusedBranch(thread: Thread): Promise<void> {
   const where = thread.worktreePath;
   const task = where ? (await store.layout()).branches[where] : undefined;
   if (!where || !task || !thread.projectId || (await store.threads()).some((t) => t.worktreePath === where)) return;
-  const [ahead, changed] = await Promise.all([git(task, "rev-list", "--count", `HEAD..${thread.worktreeLabel}`), git(where, "status", "--porcelain")]).catch(() => ["1", ""]);
-  if (Number(ahead.trim()) === 0 && !changed.trim()) await deleteTask(thread.projectId, where);
+  const [ahead, its, tasks] = await Promise.all([git(task, "rev-list", "--count", `HEAD..${thread.worktreeLabel}`), filesTree(where), filesTree(task)]).catch(() => ["1", "", ""]);
+  if (Number(ahead.trim()) === 0 && its === tasks) await deleteTask(thread.projectId, where);
 }
 
 export const threadHandlers = {

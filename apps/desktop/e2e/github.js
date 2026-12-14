@@ -336,8 +336,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   };
   const question = await disconnect();
   check(
-    question.title === "Disconnect GitHub?" && question.words === "PR reviewers stop reviewing your pull requests until you connect it again." && question.danger === "Disconnect",
-    "Disconnect asks first: Disconnect GitHub?, what it stops, and Disconnect (red)",
+    question.title === "Disconnect GitHub?" && question.words === "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in." && question.danger === "Disconnect",
+    "Disconnect asks first: Disconnect GitHub?, what it does, and Disconnect (red)",
     question,
   );
   check(

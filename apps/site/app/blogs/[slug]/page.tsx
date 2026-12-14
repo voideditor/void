@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     openGraph: {
       type: "article", title: post.title, description: post.description,
-      url, publishedTime: post.publishedAt, authors: ["Andrew Pareles"],
+      url, publishedTime: post.publishedAt, authors: [post.author],
     },
     twitter: { card: "summary", title: post.title, description: post.description },
   };
@@ -37,7 +37,9 @@ export default async function BlogPost({ params }: Props) {
     <article>
       <header>
         <h1 className={styles.title}>{post.title}</h1>
-        <time className={styles.date} dateTime={post.publishedAt}>{formatBlogDate(post.publishedAt)}</time>
+        <div className={styles.date}>
+          {post.author} · <time dateTime={post.publishedAt}>{formatBlogDate(post.publishedAt)}</time>
+        </div>
       </header>
       <div className={styles.content}>
         <BlogContent source={post.content} />
@@ -46,7 +48,7 @@ export default async function BlogPost({ params }: Props) {
         "@context": "https://schema.org", "@type": "BlogPosting",
         headline: post.title, description: post.description, datePublished: post.publishedAt,
         url: `${siteUrl}/blogs/${post.slug}`,
-        author: { "@type": "Person", name: "Andrew Pareles" },
+        author: { "@type": "Person", name: post.author },
       }).replace(/</g, "\\u003c") }} />
     </article>
   );

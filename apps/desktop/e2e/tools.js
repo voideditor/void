@@ -224,7 +224,7 @@ const server = http.createServer((req, res) => {
       await page.locator(".tool-call .spin").waitFor({ timeout: 15000 }); // the sleep, running
       // This time from the picker under the reply box.
       const permissions = page.getByRole("combobox", { name: "Permissions" });
-      check((await permissions.textContent()) === "Auto", "the picker under the reply box shows it too");
+      check((await permissions.textContent()) === "Full", "the picker under the reply box shows it too");
       await permissions.click();
       await page.getByRole("option", { name: "Ask" }).click();
       await page.locator(".approval").waitFor({ timeout: 15000 });

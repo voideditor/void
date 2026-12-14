@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
-import { hasSpec, type AiSettings, type ChatMode, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
+import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
 import { apiChunks, fileAsText, historyOf, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
@@ -122,7 +122,7 @@ async function settle(threadId: string, reply: Going): Promise<void> {
 }
 
 /** `fast`: the models whose fast mode is on. */
-type SavedSettings = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean>; mode?: ChatMode };
+type SavedSettings = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean>; mode?: ChatMode; startInSpec?: Partial<Record<ChatRole, boolean>> };
 const saved = async (): Promise<SavedSettings> => (await readJson<SavedSettings>(app().settingsFile)) ?? {};
 const save = (change: (current: SavedSettings) => SavedSettings) =>
   serialized(async () => {
@@ -130,15 +130,24 @@ const save = (change: (current: SavedSettings) => SavedSettings) =>
     await writeJson(app().settingsFile, { ...current, ...change(current) });
   });
 const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy");
-/** The mode new chats start in: what a chat with none of its own goes by. */
+/** What a chat with no mode of its own (from before chats had theirs) goes by. */
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
+const ROLES: readonly string[] = ["manager", "agent", "reviewer"] satisfies ChatRole[];
+/**
+ * Whether new chats start in Spec mode, by who they are (Settings › Configurations), as saved: else Swarm Managers do (or as
+ * the one mode new chats all started in was saved, before each had its own), agents and reviewers don't.
+ */
+const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: mode ? mode === "spec" : true, agent: false, reviewer: false, ...startInSpec });
+/** Whether a new chat of `role` starts in Spec mode. */
+export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
 
 async function settings(): Promise<AiSettings> {
-  const [{ providers, models }, { model, efforts = {}, fast = {}, mode }] = await Promise.all([app().providers.list(), saved()]);
+  const [{ providers, models }, kept] = await Promise.all([app().providers.list(), saved()]);
+  const { model, efforts = {}, fast = {}, mode } = kept;
   const taken = Object.entries(efforts).filter(([id, effort]) => models.find((m) => m.id === id)?.efforts.includes(effort));
   const fastOn = Object.entries(fast).filter(([id, on]) => on && models.find((m) => m.id === id)?.fast);
   const picked = (models.find((m) => m.id === model) ?? models.at(0))?.id ?? null;
-  return { providers, models, model: picked, autoApprove, efforts: Object.fromEntries(taken), fast: Object.fromEntries(fastOn), mode: modeOf(mode) };
+  return { providers, models, model: picked, autoApprove, efforts: Object.fromEntries(taken), fast: Object.fromEntries(fastOn), mode: modeOf(mode), startInSpec: startInSpecOf(kept) };
 }
 
 /** The chat's own model, unless its provider's gone since, else the default; how hard it thinks, and whether it's fast. */
@@ -219,6 +228,10 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
       return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on } })));
     },
     setChatMode: (mode) => andSettings(save(() => ({ mode }))),
+    setStartInSpec: (role, on) => {
+      if (!ROLES.includes(role)) throw new Error("Unknown kind of chat.");
+      return andSettings(save((current) => ({ startInSpec: { ...current.startInSpec, [role]: on } })));
+    },
     setAutoApprove: async (on) => {
       await save(() => ({ autoApprove: on }));
       autoApprove = on;
@@ -236,7 +249,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -271,6 +284,9 @@ export async function reply(id: string): Promise<void> {
     throw err;
   }
 }
+
+/** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
+export const projectEnv = async (projectId: string | null | undefined): Promise<Record<string, string>> => (projectId ? app().envVars.values(projectId) : {});
 
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
 const approval =
@@ -331,11 +347,12 @@ async function providerModel(option: ModelOption, effort: Effort | null, fast: b
 /** What the system prompt says that's the chat's, read for each reply. A task's reviewer reads the task's worktree, not its own. */
 async function promptContext(thread: Thread, mode: ChatMode, model: string): Promise<PromptContext> {
   const review = await reviewAccess(thread);
-  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, specFile: null, lead: null, review, team: null };
+  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, specFile: null, lead: null, branch: false, review, team: null };
   const cwd = thread.worktreePath;
   const specFile = mode === "legacy" && hasSpec(thread) ? specPath(app().store.dir, thread.id) : null;
   const team = await teamPrompt(await taskRepo(thread, app().store));
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(thread, model), review: null, team };
+  const branch = thread.role === "agent";
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(thread, model), branch, review: null, team };
 }
 
 /** The task a swarm manager leads: its chat has no role, in a project's repository's worktree that isn't a task's branch. */

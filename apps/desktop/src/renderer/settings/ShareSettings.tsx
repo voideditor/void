@@ -74,7 +74,7 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
       await client.invalidateQueries({ queryKey: ["team-members", team.id] });
     });
   const deleteTeam = () =>
-    asked({ title: `Delete ${team.name}?`, description: "It goes for everyone in it, with its shared tasks and projects. This can’t be undone.", action: "Delete", danger: true }, `Couldn’t delete ${team.name}`, async () => {
+    asked({ title: `Delete ${team.name}?`, description: "Everything in this team will be deleted. This can’t be undone.", action: "Delete", danger: true }, `Couldn’t delete ${team.name}`, async () => {
       await api.deleteTeam(team.id);
       await client.invalidateQueries({ queryKey: stateKey });
     });

@@ -86,6 +86,17 @@ function framesOf([selector, ms]) {
   });
 }
 
+/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
+const litIn = (page, selector) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    const view = document.querySelector(".settings-page");
+    if (!el || !view) return null;
+    const box = el.getBoundingClientRect();
+    const page = view.getBoundingClientRect();
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+  }, selector);
+
 (async () => {
   const cloud = await fakeCloud(SEED);
   cloud.signIn(DATA, ME);
@@ -155,6 +166,8 @@ function framesOf([selector, ms]) {
     const page = view.getBoundingClientRect();
     return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
   });
+  const newTeamLit = await litIn(page, '.settings-section[data-section="share"] .share-new .button');
+  check(!!newTeamLit?.lit && newTeamLit.text === "Create a new team", "what it links to lit a moment: Team's Create a new team", newTeamLit);
   check(shown.chosen === "Team" && shown.top >= shown.pageTop && shown.bottom <= shown.pageBottom && shown.scrolled > 0, "it opens Settings on Team, scrolled down as far as its Create a new team, clear of the fades", shown);
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
@@ -218,7 +231,7 @@ function framesOf([selector, ms]) {
   await team(ACME).getByRole("button", { name: "Delete" }).click();
   const ask = page.locator(".alert");
   await ask.waitFor();
-  const asked = await ask.locator(".alert-title").textContent();
+  const asked = [await ask.locator(".alert-title").textContent(), await ask.locator(".alert-description").textContent()];
   await ask.getByRole("button", { name: "Delete" }).click();
   await page.waitForFunction((side) => [...document.querySelectorAll(".team-settings")].map((el) => el.dataset.team).join() === side, SIDE, { timeout: 15000 }).catch(() => null);
   const after = {
@@ -230,7 +243,7 @@ function framesOf([selector, ms]) {
     deletes: await team(SIDE).getByRole("button", { name: "Delete" }).count(),
   };
   check(
-    same(after, { asked: "Delete Acme?", gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
+    same(after, { asked: ["Delete Acme?", "Everything in this team will be deleted. This can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
     "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
     after,
   );

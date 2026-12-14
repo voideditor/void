@@ -1,16 +1,18 @@
-import { Bot, Play } from "lucide-react";
+import { AppWindow, Bot, ChevronRight, Play } from "lucide-react";
 import { createContext, isValidElement, memo, useContext, useMemo, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { linkedChat } from "../shared/chatLinks";
-import { platform } from "./api";
+import { linkedChat, linkedPreview } from "../shared/chatLinks";
+import { api, platform } from "./api";
 import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
+import { useAppState } from "./queries";
+import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
 
 const remarkPlugins = [remarkGfm];
-// Links to the app's own chats kept as they are (see Anchor), the rest as react-markdown keeps them.
-const urlTransform = (url: string) => (linkedChat(url) ? url : defaultUrlTransform(url));
+// Links to the app's own chats and previews kept as they are (see Anchor), the rest as react-markdown keeps them.
+const urlTransform = (url: string) => (linkedChat(url) || linkedPreview(url) ? url : defaultUrlTransform(url));
 // The languages a command in the user's terminal is in: on Windows, it's PowerShell.
 const SHELLS = new Set(platform === "win32" ? ["powershell", "pwsh", "ps1", "ps", "console"] : ["bash", "sh", "shell", "zsh", "console"]);
 
@@ -51,14 +53,50 @@ function Code({ children, node: _node, ...props }: ComponentProps<"code"> & Extr
   return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}>{code}</FileOf> : code;
 }
 
-/** To a chat of the app's (a task's subagent's, say), opened as its row would be; to a file the worktree has; or to the web. */
+/**
+ * To a chat of the app's (a task's subagent's, say), opened as its row would be; to a preview an agent made, its page opened
+ * beside the chat; to a file the worktree has; or to the web.
+ */
 function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
   const chat = href ? linkedChat(href) : null;
+  const preview = href ? linkedPreview(href) : null;
+  if (preview) return <PreviewLink chat={preview.chat} id={preview.id}>{children}</PreviewLink>;
   const link = <a href={href} {...props} className="link">{children}</a>;
   if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{children}</FileOf> : link;
   return (
     <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
       <Bot size={12} />
+      {children}
+    </button>
+  );
+}
+
+/** The chat a reply's in (ThreadView): a preview's link there that's its own shows only the preview. */
+export const ChatOf = createContext<string | null>(null);
+
+/**
+ * A preview's link (docs/design.md, Link): the chat whose agent made it › the preview (only the preview, in that chat); clicked,
+ * that chat at once, its column open on the preview's tab, which loads its page there (its server started again if it stopped).
+ */
+function PreviewLink({ chat, id, children }: { chat: string; id: string; children: ReactNode }) {
+  const here = useContext(ChatOf);
+  const title = useAppState()?.threads.find((t) => t.id === chat)?.title;
+  // Its agent's chat, unless it's the one it's in (or one this computer doesn't have).
+  const agent = chat === here ? undefined : title;
+  const open = () => {
+    if (agent !== undefined) window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }));
+    void api.previewOpen(id).catch((err: unknown) => showError("Couldn’t open the preview", err));
+  };
+  return (
+    <button type="button" className="chat-link link preview-link" onClick={open}>
+      {agent !== undefined && (
+        <>
+          <Bot size={12} />
+          {agent}
+          <ChevronRight size={12} className="preview-link-sep" />
+        </>
+      )}
+      <AppWindow size={12} />
       {children}
     </button>
   );

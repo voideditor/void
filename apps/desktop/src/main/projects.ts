@@ -263,6 +263,8 @@ export const projectHandlers = {
   setProjectsFolder: (dir) => chooseFolder(dir, store.projectsFolder, store.saveProjectsFolder),
   getWorktreesFolder: () => store.worktreesFolder(),
   setWorktreesFolder: (dir) => chooseFolder(dir, store.worktreesFolder, store.saveWorktreesFolder),
+  getWorktreeMode: () => store.worktreeMode(),
+  setWorktreeMode: (mode) => store.saveWorktreeMode(mode),
 
   worktreeDeletion: async (projectId, worktreePath) => {
     const { worktree, chats, label } = await deletable(projectId, worktreePath);

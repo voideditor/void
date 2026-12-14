@@ -1,32 +1,32 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
-import { useConnectGitHub, useGitHub, VOID_SWARM } from "../ConnectGitHub";
+import { useConnectGitHub, useGitHub } from "../ConnectGitHub";
 import { showError } from "../ui/ErrorPopups";
 import { showGettingStarted } from "../gettingStarted";
 import { accountQuery, linkedQuery, queryClient } from "../queries";
 import { Setting } from "./ProjectSettings";
-import { Tip } from "../Tip";
 import "./Settings.css";
-
-/** Why Void asks for access to the user's repos, and which to give it. */
-const ACCESS = "We use this to listen to PR changes. We recommend All repos.";
 
 const DISCONNECT = {
   title: "Disconnect GitHub?",
-  description: "PR reviewers stop reviewing your pull requests until you connect it again.",
+  description: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in.",
   action: "Disconnect",
   danger: true,
 };
 
-/** Settings › Account: the Void account; GitHub (the GitHub CLI here and the account linked, as one); and void-swarm's repositories. */
-export function AccountSettings() {
+/**
+ * Settings › Account: the Void account; GitHub (the GitHub CLI here and the account linked, as one). `me`: the account's name,
+ * as the team sees it (null, Void's servers not reached: its email's first part, as the cloud's own stand-in is).
+ */
+export function AccountSettings({ me }: { me: string | null }) {
   const confirm = useConfirm();
   const connect = useConnectGitHub();
   const { cli, linked, connected, known } = useGitHub();
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setup }).data;
+  const name = me ?? setup?.email?.split("@")[0];
   const signOut = () =>
-    void confirm({ title: "Sign out of Void?", description: "You sign in again before you go on.", action: "Sign out" }).then((yes) => {
+    void confirm({ title: "Sign out of Void?", description: name ? `See you again soon, ${name}.` : "See you again soon.", action: "Sign out" }).then((yes) => {
       if (yes) api.signOut().then(showGettingStarted, (err: unknown) => showError("Couldn’t sign out", err));
     });
   const disconnect = () =>
@@ -52,13 +52,6 @@ export function AccountSettings() {
         {/* Its row from the first frame, what it is once both are read: it never says one thing, then another. */}
         <span className="setting-value">{known && (connected ? shown : "Not connected")}</span>
         {known && (connected ? <button type="button" className="button" onClick={disconnect}>Disconnect</button> : <button type="button" className="button" onClick={() => void connect()}>Connect</button>)}
-      </Setting>
-      {/* What the GitHub App (void-swarm) may see: its words cut short on a narrow page, said whole on hover. */}
-      <Setting label="GitHub Access">
-        <Tip label={ACCESS} cut>
-          <span className="setting-value">{ACCESS}</span>
-        </Tip>
-        <button type="button" className="button" onClick={() => void api.openExternal(VOID_SWARM).catch((err: unknown) => showError("Couldn’t open GitHub", err))}>Configure</button>
       </Setting>
     </>
   );

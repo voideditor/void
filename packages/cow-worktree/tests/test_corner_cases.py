@@ -6,7 +6,9 @@ Set COW_WORKTREE_OTHER_FS to a folder on another filesystem than the temp folder
 from __future__ import annotations
 
 import ctypes
+import errno
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -19,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cow_worktree  # noqa: E402
 import test_cow_worktree as base  # noqa: E402  (as a module, so its tests aren't found here again)
-from cow_worktree import create_worktree  # noqa: E402
+from cow_worktree import WorktreeError, create_worktree  # noqa: E402
 
 WINDOWS, clones, git, needs_clones, remove = base.WINDOWS, base.clones, base.git, base.needs_clones, base.remove
 CLI = Path(__file__).resolve().parent.parent / "cow_worktree.py"
@@ -187,6 +189,67 @@ class CornerCaseTest(unittest.TestCase):
         wt = self.create("topic")
         self.assertMatchesCommit(wt, "main")
 
+    def test_the_source_changing_afterwards_leaves_it_as_made(self):
+        # The worktree made, its source goes on: written to in place (into blocks the clone shares), cut short, files
+        # deleted, the store a hardlink of its is from written to, node_modules reinstalled, another branch checked out, its
+        # history gc'd. The worktree keeps what it was made with, and works.
+        r = self.repo
+        (r / "build/big.bin").write_bytes(os.urandom(3 * 65536 + 1234))
+        store = self.tmp / "store"
+        store.mkdir()
+        (store / "blob").write_bytes(b"from the store\n")
+        os.link(store / "blob", r / "node_modules/pkg/linked.js")
+        wt = self.create("topic")
+        ignored = ["node_modules/pkg/index.js", "node_modules/pkg/linked.js", ".env", "build/big.bin"]
+        kept = {rel: (wt / rel).read_bytes() for rel in ignored if (wt / rel).exists()}
+        self.assertEqual(len(kept), len(ignored) if clones() else 0)
+
+        with open(r / "build/big.bin", "r+b") as f:
+            f.seek(70000)
+            f.write(b"written in the source")
+        with open(r / "src/app.py", "r+b") as f:
+            f.write(b"PRINT")
+        with open(r / "README.md", "r+b") as f:
+            f.truncate(0)
+        (r / "src/util/helpers.py").unlink()
+        with open(store / "blob", "r+b") as f:  # the store's file, which the source's linked.js is too
+            f.write(b"FROM")
+        shutil.rmtree(r / "node_modules")
+        (r / "node_modules/pkg").mkdir(parents=True)
+        (r / "node_modules/pkg/index.js").write_bytes(b"reinstalled\n")
+        git(r, "checkout", "-q", "-f", "feature")
+        git(r, "gc", "-q", "--prune=now")
+
+        self.assertMatchesCommit(wt, "main")
+        for rel, data in kept.items():
+            self.assertEqual((wt / rel).read_bytes(), data, rel)
+        (wt / "src/app.py").write_bytes(b"print('topic')\n")
+        git(wt, "commit", "-qam", "topic's own change")
+        self.assertEqual(git(wt, "status", "--porcelain"), "")
+        self.assertEqual(git(wt, "log", "-1", "--format=%s").strip(), "topic's own change")
+        self.assertEqual(git(r, "rev-parse", "HEAD"), git(r, "rev-parse", "feature"))  # the source's left as it was
+
+    @needs_clones
+    def test_the_source_changing_while_it_is_made(self):
+        # Agents go on working in the source as a worktree's made from it: written to just before its files are cloned (the
+        # clone gets that) and just after (it doesn't). Either way the worktree's at its commit, as git has it.
+        r = self.repo
+        clone_tree = cow_worktree._clone_tree
+
+        def around(src, dest, skip):
+            (r / "README.md").write_bytes(b"written just before the clone\n")
+            (r / "src/new.py").write_bytes(b"new, untracked\n")
+            clone_tree(src, dest, skip)
+            with open(r / "src/app.py", "r+b") as f:
+                f.write(b"WRITTEN AFTER")
+            (r / "bin/run.sh").unlink()
+
+        with mock.patch.object(cow_worktree, "_clone_tree", side_effect=around):
+            wt = self.create("topic")
+        self.assertMatchesCommit(wt, "main")
+        self.assertFalse((wt / "src/new.py").exists())
+        self.assertTrue((wt / ".env").exists())
+
     @unittest.skipIf(WINDOWS, "POSIX: an old git there is Linux's (Ubuntu 22.04's 2.34)")
     def test_an_old_git_without_git_hook_still_runs_the_hook(self):
         hook = self.repo / ".git/hooks/post-checkout"
@@ -232,6 +295,87 @@ class CornerCaseTest(unittest.TestCase):
         self.assertMatchesCommit(wt, "main")
         self.assertIn("couldn't clone", self.warnings(warn))
         self.assertFalse((wt / "node_modules").exists())
+
+
+    # ------------------------------------------------------------------ the source's changes, brought along (an agent's)
+
+    def work_in_progress(self) -> str:
+        """The source mid-change, as a swarm manager's is when it starts an agent: an edit staged and one not, a file
+        added and one deleted, new files. Its `git status`."""
+        r = self.repo
+        (r / "README.md").write_bytes(b"# staged edit\n")
+        git(r, "add", "README.md")
+        (r / "src/app.py").write_bytes(b"print('unstaged edit')\n")
+        (r / "staged_new.txt").write_bytes(b"added\n")
+        git(r, "add", "staged_new.txt")
+        (r / "src/util/helpers.py").unlink()
+        (r / "untracked.txt").write_bytes(b"new, untracked\n")
+        (r / "untracked_dir/deep").mkdir(parents=True)
+        (r / "untracked_dir/deep/x.py").write_bytes(b"deep\n")
+        return git(r, "status", "--porcelain")
+
+    def assertHasTheChanges(self, wt: Path, status: str, ignored: bool) -> None:
+        r = self.repo
+        self.assertEqual(git(wt, "status", "--porcelain"), status)
+        for rel in ["README.md", "src/app.py", "staged_new.txt", "untracked.txt", "untracked_dir/deep/x.py"]:
+            self.assertEqual((wt / rel).read_bytes(), (r / rel).read_bytes(), rel)
+        self.assertFalse((wt / "src/util/helpers.py").exists())
+        self.assertEqual(git(wt, "rev-parse", "HEAD"), git(r, "rev-parse", "HEAD"))
+        self.assertEqual(git(wt, "symbolic-ref", "--short", "HEAD").strip(), "agent")
+        self.assertEqual(git(r, "status", "--porcelain"), status)  # the source left as it was
+        self.assertEqual((wt / ".env").exists(), ignored)
+
+    def test_with_changes_the_source_s_work_in_progress_comes_along(self):
+        status = self.work_in_progress()
+        wt = self.create("agent", with_changes=True)
+        self.assertHasTheChanges(wt, status, ignored=clones())
+        # A copy as it was: what the source does next isn't the worktree's.
+        (self.repo / "src/app.py").write_bytes(b"print('later, in the source')\n")
+        self.assertEqual((wt / "src/app.py").read_bytes(), b"print('unstaged edit')\n")
+
+    def test_with_changes_where_nothing_clones(self):
+        status = self.work_in_progress()
+        unsupported = cow_worktree.CloneUnsupported(errno.ENOTSUP, "no clones here", str(self.repo))
+        with mock.patch.object(cow_worktree, "_check_clonable", side_effect=unsupported), mock.patch.object(cow_worktree, "_warn"):
+            wt = self.create("agent", with_changes=True)
+        self.assertHasTheChanges(wt, status, ignored=False)
+
+    def test_with_changes_when_a_file_cant_be_cloned(self):
+        status = self.work_in_progress()
+
+        def partly(src, dest, skip):
+            raise PermissionError(errno.EACCES, "Permission denied", str(self.repo / "node_modules/pkg/locked.js"))
+
+        with mock.patch.object(cow_worktree, "_check_clonable"), \
+                mock.patch.object(cow_worktree, "_clone_tree", side_effect=partly), mock.patch.object(cow_worktree, "_warn"):
+            wt = self.create("agent", with_changes=True)
+        self.assertHasTheChanges(wt, status, ignored=False)
+
+    def test_with_changes_from_the_command_line(self):
+        status = self.work_in_progress()
+        made = subprocess.run([sys.executable, str(CLI), "agent", str(self.tmp / "wts/agent"), "--with-changes"],
+                              cwd=self.repo, capture_output=True, encoding="utf-8")
+        self.assertEqual(made.returncode, 0, made.stderr)
+        self.assertHasTheChanges(Path(made.stdout.strip().splitlines()[-1]), status, ignored=clones())
+
+    def test_with_changes_only_onto_a_new_branch_off_the_source_s_head(self):
+        self.work_in_progress()
+        for branch, base in [("feature", None), ("off-feature", "feature")]:
+            with self.assertRaisesRegex(WorktreeError, "only come along onto a new branch"):
+                create_worktree(branch, self.tmp / "wts" / branch, source=self.repo, base=base, with_changes=True)
+
+    def test_with_changes_from_a_source_with_conflicts(self):
+        git(self.repo, "checkout", "-q", "-b", "other")
+        (self.repo / "README.md").write_bytes(b"# other\n")
+        git(self.repo, "commit", "-qam", "other")
+        git(self.repo, "checkout", "-q", "main")
+        (self.repo / "README.md").write_bytes(b"# main\n")
+        git(self.repo, "commit", "-qam", "main")
+        git(self.repo, "merge", "-q", "other", check=False)
+        with mock.patch.object(cow_worktree, "_warn") as warn:
+            wt = self.create("agent", with_changes=True)
+        self.assertIn("unresolved conflicts", self.warnings(warn))
+        self.assertMatchesCommit(wt, "main")
 
 
 if __name__ == "__main__":

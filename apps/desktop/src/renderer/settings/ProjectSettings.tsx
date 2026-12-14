@@ -2,9 +2,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Folder, KeyRound, Repeat, Search, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Every, Project } from "../../shared/types";
-import { api, on } from "../api";
+import { api } from "../api";
 import { useAppState, useUpdateState } from "../queries";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -111,33 +111,21 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
 function RepoSettings({ projectId }: { projectId: string }) {
   const update = useUpdateState();
   const state = useAppState();
-  const { data: bots, refetch } = useQuery({ queryKey: ["bots", projectId], queryFn: () => api.bots(projectId) });
-  useEffect(() => on("cloud:bots-changed", () => void refetch()), [refetch]);
   const recurring = state?.recurring.filter((r) => r.projectId === projectId) ?? [];
+  // Its own, run on this computer: the team's in the cloud aren't in the app for now.
   const saved = state?.repoReviewers.filter((r) => r.projectId === projectId) ?? [];
-  // The team's PR reviewers saved from elsewhere (another computer, the cloud's own): not one of these.
-  const others = (bots ?? []).filter((bot) => !saved.some((r) => r.runs.kind === "pr" && r.runs.bot === bot.id));
   return (
     <>
       <ListSetting
         label="Reviewers"
         empty="None yet: pick PR reviewer under a task box"
-        items={[
-          ...saved.map((r) => ({
-            id: r.id,
-            name: r.name,
-            detail: r.runs.kind === "pr" ? "on every pull request" : "on each commit in a task",
-            icon: <Search size={14} />,
-            onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
-          })),
-          ...others.map((bot) => ({
-            id: bot.id,
-            name: bot.name,
-            detail: "on every pull request",
-            icon: <Search size={14} style={{ color: `var(--bot-${bot.color})` }} />,
-            onRemove: removing(bot.name, () => api.deleteBot(bot.id).then(() => refetch())),
-          })),
-        ]}
+        items={saved.map((r) => ({
+          id: r.id,
+          name: r.name,
+          detail: "on each commit in a task",
+          icon: <Search size={14} />,
+          onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
+        }))}
       />
       <ListSetting
         label="Recurring"

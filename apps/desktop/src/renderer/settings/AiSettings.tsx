@@ -3,12 +3,13 @@ import { Command } from "cmdk";
 import { ChevronLeft } from "lucide-react";
 import { RadioGroup, Switch } from "radix-ui";
 import { useEffect, useState } from "react";
-import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
+import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey } from "../queries";
 import { SearchField } from "../ui/SearchField";
+import { ModeChoice } from "../ModeSwitch";
 import "./Settings.css";
 
 /** The AI settings, and the one way to change them: every change answers with the new settings (why one failed shows in a popup). */
@@ -91,7 +92,7 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
     };
     return <ConnectForm key={chosen.id} choice={chosen} onConnect={(method, values) => onConnect(chosen.id, method, values)} onBack={back} onUnsavedChange={onUnsavedChange} onEscapeChange={onEscapeChange} />;
   }
-  const group = (heading: string, shown: (c: ProviderChoice) => boolean) => (
+  const group = (heading: string | undefined, shown: (c: ProviderChoice) => boolean) => (
     <Command.Group heading={heading}>
       {choices.data?.filter(shown).map((c) => (
         <Command.Item key={c.id} value={c.id} keywords={[c.name]} className="menu-item" onSelect={() => setChosen(c)}>
@@ -110,7 +111,8 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
           {choices.isPending ? <Command.Loading>Loading providers…</Command.Loading> : <Command.Empty className="command-empty">No providers found</Command.Empty>}
           {choices.data && (
             <>
-              {group("Coding agents, on your own plan", (c) => !!c.agent)}
+              {/* The coding agents, run as their own programs on the user's own plans, first, under no heading. */}
+              {group(undefined, (c) => !!c.agent)}
               {group("Popular", (c) => !c.agent && !!c.popular)}
               {group("All providers", (c) => !c.agent && !c.popular)}
             </>
@@ -202,7 +204,7 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** In Settings › Configurations: the default model, and whether to ask before commands and edits. */
+/** In Settings › Configurations: the default model, whether to ask before commands and edits, and the view each kind of new chat starts in. */
 export function ChatSettings() {
   const { settings, change } = useAiSettingsChange();
   if (!settings) return null;
@@ -227,6 +229,20 @@ export function ChatSettings() {
           <Switch.Thumb className="switch-thumb" />
         </Switch.Root>
       </label>
+      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), at the row's right as a switch is. */}
+      {DEFAULTS.map(({ role, label }) => (
+        <div key={role} className="setting setting-switch">
+          <span>{label}</span>
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => void change(() => api.setStartInSpec(role, mode === "spec")).catch(() => {})} />
+        </div>
+      ))}
     </>
   );
 }
+
+/** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' and reviewers' Chat view. */
+const DEFAULTS: { role: ChatRole; label: string }[] = [
+  { role: "manager", label: "Swarm Manager default" },
+  { role: "agent", label: "Agent default" },
+  { role: "reviewer", label: "Reviewer default" },
+];

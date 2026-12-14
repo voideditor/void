@@ -1,9 +1,12 @@
 import { app } from "electron";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { copyFile, cp, mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { getSystemErrorMessage } from "node:util";
 import type { Worktree, WorktreesFolder } from "../shared/types";
+import type { WorktreeMode } from "../shared/worktreeMode";
 import { exec, ExecError } from "./children";
 
 // Packaged, in the app's Resources (electron-builder.yml's extraResources), where python3 can read it.
@@ -80,6 +83,23 @@ export async function symbolicRef(repo: string, ref: string): Promise<string> {
   return unlessChanged(refs, `${repo}\0${ref}`, files, () => git(repo, "symbolic-ref", "--quiet", "--short", ref).then((out) => out.trim(), () => ""));
 }
 
+/**
+ * The tree a worktree's files make, as git hashes them: its uncommitted changes and untracked files too, not its ignored ones.
+ * Written from a copy of its index (whose stat cache spares hashing what's unchanged), so the worktree's left as it was.
+ */
+export async function filesTree(worktree: string): Promise<string> {
+  const index = path.resolve(worktree, (await git(worktree, "rev-parse", "--git-path", "index")).trim());
+  const copy = path.join(tmpdir(), `void-index-${randomUUID()}`);
+  try {
+    await copyFile(index, copy).catch(() => null); // none yet: from nothing
+    const env = { ...process.env, GIT_INDEX_FILE: copy };
+    await exec("git", ["add", "-A"], { cwd: worktree, env, maxBuffer: 16 * 1024 * 1024 });
+    return (await exec("git", ["write-tree"], { cwd: worktree, env })).stdout.trim();
+  } finally {
+    await rm(copy, { force: true });
+  }
+}
+
 export const hasCommit = (repo: string): Promise<boolean> => git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").then(() => true, () => false);
 
 export const isRepository = (dir: string): Promise<boolean> => git(dir, "rev-parse", "--git-dir").then(() => true, () => false);
@@ -154,12 +174,34 @@ function python3(): Promise<string[] | null> {
 }
 
 /**
+ * `from`'s uncommitted changes onto `to`, a new worktree at its commit, as the copy-on-write tool brings them (git's, with no
+ * Python to run it): its tracked ones as `git stash` has them, the staged staged, `from` untouched (`stash create` makes the
+ * stash's commits and no ref, by a name of its own, as a machine may have none); then its untracked files, copied, but its
+ * tests' state. Unresolved conflicts can't be stashed: then none come.
+ */
+async function carryChanges(from: string, to: string): Promise<void> {
+  if ((await git(from, "ls-files", "-u")).trim()) return;
+  const stash = (await git(from, "-c", "user.name=Void", "-c", "user.email=void@localhost", "stash", "create")).trim();
+  // What's staged that can't be told apart (an intent to add, say) comes as edits.
+  if (stash) await git(to, "stash", "apply", "--index", stash).catch(() => git(to, "stash", "apply", stash));
+  // A folder (it ends in /) is a repository of its own, which git lists so and doesn't look in.
+  const untracked = (await git(from, "ls-files", "-z", "--others", "--exclude-standard")).split("\0").filter((file) => file && !file.endsWith("/") && file !== ".void/test-state.json");
+  for (const file of untracked) await cp(path.join(from, file), path.join(to, file), { verbatimSymlinks: true, preserveTimestamps: true });
+}
+
+/**
  * A new worktree on a new branch off `from`'s last commit (or off `base`, a commit), in <folder>/<repository's folder
  * name>/<branch>, made by the copy-on-write tool (packages/cow-worktree) with `from`'s ignored files (node_modules…) cloned;
- * on another volume, or with no Python 3 to run it, by git, without them. Not how its tests went (.void/test-state.json):
- * each starts out cleared.
+ * on another volume, with no Python 3 to run it, or in `mode` git (Settings' Git default), by git, without them. With
+ * `changes`, `from`'s uncommitted changes too (staged, unstaged and untracked), whichever makes it: a copy, as they are as
+ * it's made. Not how its tests went (.void/test-state.json): each starts out cleared.
  */
-export async function createWorktree(repo: string, branch: string, folder: WorktreesFolder, { from = repo, base }: { from?: string; base?: string } = {}): Promise<Worktree> {
+export async function createWorktree(
+  repo: string,
+  branch: string,
+  folder: WorktreesFolder,
+  { from = repo, base, mode = "cow", changes = false }: { from?: string; base?: string; mode?: WorktreeMode; changes?: boolean } = {},
+): Promise<Worktree> {
   // One chosen in Settings can be on a drive that's out; the default one is made if need be.
   if (folder.custom && !existsSync(folder.path)) throw new Error(`${folder.path} isn’t there any more.`);
   const dir = path.join(folder.path, path.basename(repo));
@@ -171,11 +213,18 @@ export async function createWorktree(repo: string, branch: string, folder: Workt
       if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : failure(err).message}.`);
     });
   const to = path.join(dir, branch.replaceAll("/", "-"));
-  const [file, ...pre] = (await python3()) ?? [];
+  const [file, ...pre] = (mode === "cow" ? await python3() : null) ?? [];
   // The tool prints the new worktree's path last; in UTF-8, as Windows' pipes aren't, so a path outside ASCII comes back as it is.
   const made = file
-    ? exec(file, [...pre, COW_WORKTREE, branch, to, "--exclude", ".void/test-state.json", ...(base ? ["--base", base] : [])], { cwd: from, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1" } })
-    : exec("git", ["worktree", "add", "-b", branch, to, base ?? "HEAD"], { cwd: from, maxBuffer: 16 * 1024 * 1024 }).then(() => ({ stdout: to }));
+    ? exec(file, [...pre, COW_WORKTREE, branch, to, "--exclude", ".void/test-state.json", ...(base ? ["--base", base] : []), ...(changes ? ["--with-changes"] : [])], {
+        cwd: from,
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, PYTHONUTF8: "1" },
+      })
+    : exec("git", ["worktree", "add", "-b", branch, to, base ?? "HEAD"], { cwd: from, maxBuffer: 16 * 1024 * 1024 }).then(async () => {
+        if (changes) await carryChanges(from, to);
+        return { stdout: to };
+      });
   const where = (await made.catch((err: unknown) => Promise.reject(failure(err)))).stdout.trim().split("\n").pop()?.trim();
   if (!where) throw new Error("cow_worktree didn't print the new worktree's path.");
   return { path: where, label: branch, branch, isMain: false };

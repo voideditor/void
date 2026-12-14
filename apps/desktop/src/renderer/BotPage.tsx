@@ -37,7 +37,7 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
         <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
       </header>
       {view.tab === "runs" ? (
-        <Runs state={shell.state} bot={bot} onOpen={(threadId, run) => shell.setView({ kind: "thread", threadId, reviews: { run } })} />
+        <Runs state={shell.state} bot={bot} onOpen={(threadId, run) => shell.openFrom({ kind: "thread", threadId, reviews: { run } })} />
       ) : (
         <div className="messages">
           <div className="messages-inner">
@@ -92,7 +92,8 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 
 /**
  * The tasks a bot reviewed, newest first, each run a row as Past Reviews' (its task's title where its reviewer's name is);
- * clicked, its task's Past Reviews on it, its chat read as its row's pointed at, so it shows whole. None yet: Empty.
+ * clicked, its task's Past Reviews on it (its Back back here), its chat read as its row's pointed at, so it shows whole.
+ * None yet: Empty.
  */
 function Runs({ state, bot, onOpen }: { state: AppState; bot: RepoReviewer; onOpen: (threadId: string, run: string) => void }) {
   const runs = useMemo(() => runsOf(state.reviewRuns, state.threads, bot.id), [state.reviewRuns, state.threads, bot.id]);

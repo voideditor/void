@@ -9,6 +9,7 @@ export type BlogPost = {
   slug: string;
   title: string;
   description: string;
+  author: string;
   publishedAt: string;
   content: string;
 };
@@ -19,7 +20,7 @@ export const getBlogPosts = cache((): BlogPost[] => {
     .filter((file) => file.endsWith(".mdx") && !file.startsWith("_"))
     .map((file) => {
       const { data, content } = matter(fs.readFileSync(path.join(directory, file), "utf8"));
-      for (const key of ["title", "description", "publishedAt"]) {
+      for (const key of ["title", "description", "author", "publishedAt"]) {
         if (typeof data[key] !== "string") throw new Error(`${file}: missing ${key}`);
       }
       if (Number.isNaN(Date.parse(data.publishedAt))) throw new Error(`${file}: invalid publishedAt`);
@@ -27,6 +28,7 @@ export const getBlogPosts = cache((): BlogPost[] => {
         slug: file.slice(0, -4),
         title: data.title,
         description: data.description,
+        author: data.author,
         publishedAt: data.publishedAt,
         content,
       };

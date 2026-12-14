@@ -136,8 +136,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const docs = await until(() => savedTitled("Write the docs"));
   await row("Write the docs").waitFor({ timeout: 5000 }).catch(() => {});
   check(
-    !!docs && docs.unassigned === true && docs.worktreePath === null && docs.visibility === "shared" && docs.creator?.name === "someone" && typeof docs.deviceId === "string" && docs.mode === "legacy",
-    "⌘Enter adds it, not started: no worktree, shared, its creator and computer on it",
+    !!docs && docs.unassigned === true && docs.worktreePath === null && docs.visibility === "shared" && docs.creator?.name === "someone" && typeof docs.deviceId === "string" && docs.mode === "spec",
+    "⌘Enter adds it, not started: no worktree, shared, its creator and computer on it, in Spec mode (as Swarm Managers start at first)",
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
@@ -471,19 +471,19 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Swarm Manager");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await shownTab()) === "Swarm Manager", "and the task's Swarm Manager shows", { tabs: await tabs(), shown: await shownTab() });
 
-  // ---- the chat's tab: one, Swarm Manager whichever its mode; the pill under its input box, the other mode, which it shows
+  // ---- the chat's tab: one, Swarm Manager whichever its mode; the switch under its input box, Chat or Spec, which it shows
   const chatView = () => page.locator('.main-header .main-tab:is([data-view="chat"], [data-view="spec"])').getAttribute("data-view");
-  const modePill = page.locator(".thread-composer .mode-pill:visible");
-  await modePill.click();
+  const modeOption = (name) => page.locator(`.thread-composer .mode-switch:visible .segmented-item[aria-label="${name} view"]`);
+  await modeOption("Chat").click();
   await until(async () => (await chatView()) === "chat");
   check(
     JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "chat" && (await page.locator(".messages:not([hidden]) .spec").count()) === 0,
-    "its pill, Chat Mode: its one tab shows the conversation, its name still Swarm Manager",
+    "its switch, Chat: its one tab shows the conversation, its name still Swarm Manager",
     { tabs: await tabs(), view: await chatView() },
   );
-  await modePill.click();
+  await modeOption("Spec").click();
   await until(async () => (await chatView()) === "spec");
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "spec", "and Specification Mode, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
+  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "spec", "and Spec, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
 
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();

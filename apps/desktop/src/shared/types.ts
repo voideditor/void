@@ -21,89 +21,8 @@ export interface Worktree {
   own?: boolean;
 }
 
-/**
- * - unmerged: the branch has commits no other branch has
- * - pr-open: a pull request for the branch is open
- * - merged: its commits are in another branch, or its pull request was merged
- * - none: the default branch, a detached HEAD, or a branch with no commits of its own
- */
-export type MergeState = "none" | "unmerged" | "pr-open" | "merged";
-
-export interface WorktreeStatus {
-  /** Uncommitted lines (staged, unstaged and untracked) added and removed. */
-  added: number;
-  removed: number;
-  merge: MergeState;
-  pr?: { number: number; url: string };
-  /** Pull requests from its branch since the worktree was made, newest first. */
-  prs: PullRequestSummary[];
-  /** When it last saw work, in ms: its latest commit, or when it was made if that's later. */
-  activeAt: number;
-}
-
-export type PullRequestState = "OPEN" | "CLOSED" | "MERGED";
-
-/** A pull request on GitHub, as listed. */
-export interface PullRequestSummary {
-  number: number;
-  title: string;
-  url: string;
-  state: PullRequestState;
-  isDraft: boolean;
-  /** Its author's login. */
-  author: string;
-  headRefName: string;
-  createdAt: number;
-}
-
-/** A pull request as its page on GitHub shows it. */
-export interface PullRequestDetails extends PullRequestSummary {
-  body: string;
-  baseRefName: string;
-  additions: number;
-  deletions: number;
-  /** Its comments and reviews, oldest first. */
-  conversation: PullRequestComment[];
-  /** Comments on lines of its changes, oldest first. */
-  reviewComments: ReviewComment[];
-  /** Its changes, as a unified diff; empty when `diffError` says why there's none. */
-  diff: string;
-  diffError?: string;
-}
-
-export interface PullRequestComment {
-  id: string;
-  author: string;
-  body: string;
-  createdAt: number;
-  /** For a review: what it said of the changes. */
-  review?: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "DISMISSED";
-}
-
-/** Which version of a line a comment is on: the old one (a removed line) or the new one. */
-export type DiffSide = "LEFT" | "RIGHT";
-
-export interface ReviewComment {
-  id: number;
-  path: string;
-  /** The line it's on; null once the code under it has changed (outdated). */
-  line: number | null;
-  side: DiffSide;
-  author: string;
-  body: string;
-  createdAt: number;
-  /** The comment its thread starts with, for a reply. */
-  inReplyTo?: number;
-}
-
-/** A comment on a line of a pull request, kept on this computer until the review is submitted. */
-export interface PendingComment {
-  id: string;
-  path: string;
-  line: number;
-  side: DiffSide;
-  body: string;
-}
+/** A worktree's merge state and pull requests (shared/pullRequests.ts). */
+export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
 /** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
 export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
@@ -651,9 +570,14 @@ export interface AiSettings {
   efforts: Partial<Record<string, Effort>>;
   /** The models whose fast mode is on, by their IDs. */
   fast: Partial<Record<string, boolean>>;
-  /** How chats work. */
+  /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
+  /** Whether a new chat starts in Spec mode, by who it is (Settings › Configurations): at first, Swarm Managers do. */
+  startInSpec: Record<ChatRole, boolean>;
 }
+
+/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), one of its agents, one of its reviewers. */
+export type ChatRole = "manager" | "agent" | "reviewer";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
 export interface PluginInput {

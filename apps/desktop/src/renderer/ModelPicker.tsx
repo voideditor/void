@@ -1,10 +1,10 @@
 import clsx from "clsx";
 import { Command } from "cmdk";
-import { ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutGrid, Plug, Plus, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
-import { usePopupBounds } from "./popups";
+import { MENU_INSET, usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
 import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
@@ -26,9 +26,8 @@ const LISTED = 10;
 /** Effort's levels' menu, as wide as `.effort-menu` is. */
 const LEVELS_WIDTH = 112;
 
-/** Effort's levels' rows (`--control-sm`), and how far a menu's first row is from its edge (its padding and border). */
+/** Effort's levels' rows (`--control-sm`). */
 const LEVEL_ROW = 24;
-const MENU_INSET = 5;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
@@ -42,7 +41,7 @@ interface ModelPickerProps {
 /**
  * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
  * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first), one clicked
- * its models alone, the picked model's provider's as it opens (typed in its search, every one's); a name cut short, said
+ * its models alone (its search searches them), the picked model's provider's as it opens; a name cut short, said
  * whole in a tooltip; under them, what that model can be told, disabled where it can't: how hard it thinks (Effort, a menu
  * of its levels) and its fast mode. With no provider yet, a way to Settings instead.
  */
@@ -96,17 +95,23 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu model-menu" align="end" sideOffset={6} {...bounds}>
-          {groups.length > 1 && <ProviderRail groups={groups} filter={filter} onFilter={setFilter} />}
+          {/* Always, with one provider too: its + (Add provider) is there whatever's connected. */}
+          <ProviderRail
+            groups={groups}
+            filter={filter}
+            onFilter={setFilter}
+            onAdd={() => {
+              setOpen(false);
+              onOpenSettings();
+            }}
+          />
           <div className="model-menu-main">
             <div className="model-menu-models">
-              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} onSearch={() => setFilter(null)} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
+              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
-            {/* One row: Fast at its left, Effort the rest. */}
-            <div className="model-menu-tune">
-              <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
-              <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
-            </div>
+            <EffortMenu model={model} effort={settings.efforts[model.id] ?? model.defaultEffort} disabled={!levels} />
+            <FastToggle model={model} on={model.fast === true && settings.fast[model.id] === true} disabled={!model.fast} />
           </div>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -114,8 +119,11 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   );
 }
 
-/** The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's). */
-function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
+/**
+ * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's
+ * button on (clicked again, still: All providers shows every one's); last, + (AddProvider).
+ */
+function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
       <Tip label="All providers" side="left">
@@ -136,7 +144,33 @@ function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: st
           </button>
         </Tip>
       ))}
+      <AddProvider onAdd={onAdd} />
     </div>
+  );
+}
+
+/**
+ * The providers' +: clicked, says what it's for, a menu of one at its left, level with it, Add provider, which shuts the model menu and opens
+ * Settings on Providers (`onAdd`), where one's added.
+ */
+function AddProvider({ onAdd }: { onAdd: () => void }) {
+  const bounds = usePopupBounds();
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button type="button" className="icon-button small" aria-label="Add provider">
+          <Plus size={14} />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="menu" side="left" align="center" sideOffset={6} {...bounds}>
+          <DropdownMenu.Item className="menu-item" onSelect={onAdd}>
+            <Plug size={14} />
+            <span className="label">Add provider</span>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 
@@ -151,19 +185,15 @@ function ModelName({ label }: { label: string }) {
 
 /**
  * Many models, searched: keys stay in the search and its list, not the menu's own (which would jump to an entry by its first
- * letter). Typed into, it searches every provider's (`onSearch`, as its first letter goes in); a provider clicked then, that
- * one's, as more is typed. A provider's name, its group's heading, is only read out (`.model-menu`'s CSS hides it); a
- * separator between one provider's and the next's.
+ * letter). Typed into, it searches the models shown, the provider picked's (every one's on All providers): what's typed
+ * never changes which is picked, and another clicked, its models are searched for the same. A provider's name, its group's
+ * heading, is only read out (`.model-menu`'s CSS hides it); a separator between one provider's and the next's.
  */
-function SearchedModels({ groups, picked, search, onPick, onSearch }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void; onSearch: () => void }) {
+function SearchedModels({ groups, picked, search, onPick }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void }) {
   const [query, setQuery] = useState("");
-  const type = (next: string) => {
-    if (next && !query) onSearch();
-    setQuery(next);
-  };
   return (
     <Command className="command" label="Models" onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
-      <Command.Input ref={search} className="command-input" placeholder="Search models" value={query} onValueChange={type} />
+      <Command.Input ref={search} className="command-input" placeholder="Search models" value={query} onValueChange={setQuery} />
       <Command.List className="command-list">
         <Command.Empty className="command-empty">No models found</Command.Empty>
         {groups.map(({ provider, models }, i) => (

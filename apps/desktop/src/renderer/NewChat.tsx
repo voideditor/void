@@ -1,6 +1,6 @@
-import { CircleDashed, Cloud, CornerDownRight, Folder, GitBranch, Laptop, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
+import { NO_PROJECT, PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
 import { useFileDrop } from "./attachments";
@@ -16,7 +16,7 @@ import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
-import type { Box, Shell } from "./shell";
+import type { Box, Shell, View } from "./shell";
 import type { ShellActions } from "./shellActions";
 import type { Target } from "./target";
 import { Tip } from "./Tip";
@@ -26,21 +26,14 @@ import { Keys } from "./ui/Keys";
 const NEW_WORKTREE = "__new_worktree__";
 
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
-const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
-  run: { label: "Run mode", icon: <Play size={14} /> },
-  backlog: { label: "Backlog", icon: <CircleDashed size={14} /> },
-  reviewer: { label: "PR reviewer", icon: <Search size={14} /> },
-  recurring: { label: "Recurring", icon: <Repeat size={14} /> },
+// Each its tooltip in Makes' menu: what it makes.
+const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
+  run: { label: "Run mode", icon: <Play size={14} />, tip: "Send now" },
+  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queue for later" },
+  reviewer: { label: "PR reviewer", icon: <Search size={14} />, tip: "Starts an agent to review new pull requests" },
+  recurring: { label: "Recurring", icon: <Repeat size={14} />, tip: "Creates a Chat that runs every interval" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
-/** Where a PR reviewer or a recurring task runs: on this computer, or in the cloud (off for now). */
-export type Where = "local" | "cloud";
-const WHERE = [
-  { value: "local", label: "Run locally", icon: <Laptop size={14} /> },
-  { value: "cloud", label: "Run in the cloud", icon: <Cloud size={14} />, disabled: true },
-] satisfies { value: Where; label: string; icon: ReactNode; disabled?: boolean }[];
-const isWhere = (value: string): value is Where => WHERE.some((w) => w.value === value);
-const runsSomewhere = (kind: Kind) => kind === "reviewer" || kind === "recurring";
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
 const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends to Backlog`;
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
@@ -52,10 +45,10 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" } | { kind: "reviewer"; where: Where } | { kind: "recurring"; every: Every; where: Where });
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; every: Every });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind; where: Where };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run", where: "local" };
+type Fields = { title: string; priority: Priority | undefined; kind: Kind };
+const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
@@ -149,13 +142,19 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
-  const project = state.projects.find((p) => p.id === target.projectId);
+  const sendTo = useSendTo(view, target);
+  const to = sendTo.to;
+  const project = state.projects.find((p) => p.id === to.projectId);
   const justMe = useJustMe(justMeFor);
   const [every, setEvery] = useState<Every>("day");
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
-  /** Another place picked for it (a worktree, or a project on every project's board): what's typed goes with it. */
+  /**
+   * Another place picked for it (a worktree, or a project on every project's board): what's typed goes with it. On No
+   * project's board, another project's place is only where it's sent, the board and what's typed staying put.
+   */
   const move = (moved: Target) => {
+    if (sendTo.pick(moved)) return;
     box.move(moved);
     actions.moveBox(moved);
   };
@@ -168,14 +167,9 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     box.write("");
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const { where } = box.fields;
-    const made = (kind: Kind, t: typeof task): NewTask => {
-      if (kind === "recurring") return { ...t, kind, every, where };
-      return kind === "reviewer" ? { ...t, kind, where } : { ...t, kind };
-    };
+    const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, every } : { ...t, kind });
     try {
-      // GitHub not connected for a PR reviewer: nothing's made, and what was typed is back.
-      if (!(await actions.makeTask({ target, send, files }, target, typed, made(how, task)))) return box.write(typed);
+      await actions.makeTask({ target: to, send, files }, to, typed, made(how, task));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -218,15 +212,13 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onSubmitAlt={submit("backlog")}
         >
           <Expander open={box.open} held={box.held} onToggle={box.toggle} />
-          <WorktreePicker target={target} project={project} onPick={move} />
-          {/* On every project's board, the project it goes in, right of its worktree. */}
-          {view.kind === "all" && <ProjectPicker projects={state.projects} target={target} onPick={move} onAsk={actions.askNewProject} />}
-          {/* Where a PR reviewer or a recurring task runs, by where it's made (its worktree, its project). */}
-          {box.shown && runsSomewhere(box.fields.kind) && <WherePicker where={box.fields.where} onPick={(where) => box.change({ where })} />}
+          <WorktreePicker target={to} project={project} onPick={move} />
+          {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
+          {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects} target={to} onPick={move} onAsk={actions.askNewProject} />}
         </Composer>
       </div>
       <div className="new-chat-under">
-        <AgentChats target={target} onContinue={actions.attachAgentChat} />
+        <AgentChats target={to} onContinue={actions.attachAgentChat} />
       </div>
     </div>
   );
@@ -288,11 +280,6 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
   );
 }
 
-/** Where it runs: a pill, the one picked, its menu the others (the cloud's not yet). */
-function WherePicker({ where, onPick }: { where: Where; onPick: (where: Where) => void }) {
-  return <Picker label="Runs" icon={WHERE.find((w) => w.value === where)?.icon} value={where} options={WHERE} onChange={(value) => isWhere(value) && onPick(value)} />;
-}
-
 function WorktreePicker({ target, project, onPick }: { target: Target; project: Project | undefined; onPick: (target: Target) => void }) {
   const worktrees = project?.worktrees ?? [];
   return (
@@ -315,7 +302,24 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * On every project's board, right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
+ * Where what the box sends goes (`to`): its own place; on No project's board, a project picked in it instead, as every
+ * project's board has it, the board staying No project's. Shown again later, it's No project's again (the pick was its box's
+ * then, `on`). `pick`, a place picked: true where it's only where it's sent (No project's board, another project's place).
+ */
+function useSendTo(view: View, target: Target) {
+  const [elsewhere, setElsewhere] = useState<{ on: Target; to: Target } | null>(null);
+  const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
+  const to = (onNoProject && elsewhere?.on === target && elsewhere.to) || target;
+  const pick = (moved: Target) => {
+    if (!onNoProject) return false;
+    setElsewhere(moved.projectId === NO_PROJECT ? null : { on: target, to: moved });
+    return moved.projectId !== NO_PROJECT;
+  };
+  return { to, onNoProject, pick };
+}
+
+/**
+ * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
  * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
  * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
  * going with it. At first, the project a message was last sent in.

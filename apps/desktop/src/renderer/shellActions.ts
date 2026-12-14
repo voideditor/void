@@ -130,7 +130,8 @@ function projectActions(s: Shell) {
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
     openSettings: () => s.setSettingsOpen(true),
-    openApiKeys: () => s.settingsAt("providers"),
+    // Settings › Providers, its Connect a provider lit (with none connected, its list's search).
+    openApiKeys: () => s.settingsAt("connect-provider"),
     openShare: () => s.setInviting(true),
     /** Invite people…'s Create a new team: Settings › Team, as far down as its Create a new team. */
     openNewTeam: () => s.settingsAt("new-team"),

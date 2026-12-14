@@ -52,13 +52,6 @@
   font-weight: var(--blog-weight);
 }
 
-.postLink p {
-  margin: calc(var(--blog-space) * 3) 0 0;
-  color: var(--muted);
-  font-size: var(--blog-body);
-  line-height: var(--blog-body-line);
-}
-
 .content {
   margin-top: calc(var(--blog-space) * 10);
   font-size: var(--blog-body);

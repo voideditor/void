@@ -38,6 +38,8 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 // And a project from before projects had folders, with a chat: a task of its own, with no agents.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-notes", name: "notes" }]));
+// New tasks start in Chat mode here (they start in Spec at first): its chat's a conversation, switched to a spec below.
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ startInSpec: { manager: false } }));
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
 const NOTE = { id: "aaaaaaaa-0000-4000-8000-000000000001", projectId: "p-notes", worktreePath: null, worktreeLabel: "", title: "Jot it down", createdAt: 1, updatedAt: 1, messages: [{ id: "m-1", role: "user", text: "Jot it down", createdAt: 1 }] };
 fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(NOTE));
@@ -119,7 +121,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
   await until(async () => chatMode() !== undefined, 20000);
-  check(same(await header(), ["Swarm Manager*"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, the default), what it was asked its first message, with Swarm Manager (no Tests tab)", {
+  check(same(await header(), ["Swarm Manager*"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, as set here), what it was asked its first message, with Swarm Manager (no Tests tab)", {
     header: await header(),
     chat: chatMode(),
     app: appMode(),
@@ -158,22 +160,33 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForTimeout(200);
   check((await menuItems()).length === 0, "right-clicking Swarm Manager: no menu (its mode's under its input box)", await menuItems());
   await page.keyboard.press("Escape");
-  // Its mode, under its input box at its left: Chat Mode; clicked, Specification Mode.
-  const modePill = page.locator(".thread-composer .mode-pill:visible");
-  check((await modePill.innerText()).trim() === "Chat Mode", "under its input box, at its left: Chat Mode", await modePill.innerText());
-  await modePill.click();
+  // Its mode, under its input box at its left: a switch of two icons, Chat view and Spec view (their tooltips), Chat view
+  // picked; Spec view clicked, the chat a spec.
+  const modeSwitch = page.locator(".thread-composer .mode-switch:visible");
+  const option = (name) => modeSwitch.locator(`.segmented-item[aria-label="${name} view"]`);
+  const picked = async () => modeSwitch.locator('.segmented-item[data-state="on"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  const options = await modeSwitch.locator(".segmented-item").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.innerText.trim(), el.querySelectorAll("svg").length]));
+  check(same(options, [["Chat view", "", 1], ["Spec view", "", 1]]) && same(await picked(), ["Chat view"]), "under its input box, at its left: a switch of two icons, Chat view and Spec view, Chat view picked", { options, picked: await picked() });
+  await option("Spec").hover();
+  const tip = await until(async () => (await page.locator(".tooltip").allInnerTexts()).join() === "Spec view", 3000);
+  check(!!tip, "pointed at, each says which it is in a tooltip: Spec view", await page.locator(".tooltip").allInnerTexts());
+  await option("Spec").click();
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
     same(await header(), ["Swarm Manager*"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 0,
-    "Specification Mode makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
+    "Spec makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
     { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
   );
-  check((await modePill.innerText()).trim() === "Specification Mode", "its pill then: Specification Mode", await modePill.innerText());
-  await modePill.click();
+  check(same(await picked(), ["Spec view"]), "its switch then: Spec view picked", await picked());
+  // A switch, not a toggle: the one picked, clicked, stays so.
+  await option("Spec").click();
+  await page.waitForTimeout(400);
+  check(same(await picked(), ["Spec view"]) && (await view()) === "spec" && chatMode() === "spec", "Spec view clicked again: still Spec view (a switch, not a toggle)", { picked: await picked(), view: await view() });
+  await option("Chat").click();
   await until(async () => (await view()) === "chat" && chatMode() === "legacy");
   check(
     same(await header(), ["Swarm Manager*"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
-    "Chat Mode makes it a conversation again, its messages shown",
+    "Chat makes it a conversation again, its messages shown",
     { header: await header(), view: await view(), chat: chatMode() },
   );
 
@@ -219,6 +232,17 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
   const topBefore = await tabTop();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 860));
+  // In a narrow chat: nothing over its mode switch (the model's pill beside it is cut short instead).
+  const switchClear = await until(() =>
+    page.evaluate(() => {
+      const items = [...document.querySelectorAll(".thread-composer .mode-switch .segmented-item")].filter((el) => el.offsetParent);
+      return items.length === 2 && items.every((el) => {
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+      });
+    }),
+  3000);
+  check(!!switchClear, "in a narrow chat, nothing over its mode switch: the model's pill beside it is cut short instead");
   for (let i = 0; i < 8; i++) await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await page.locator(".main-header .main-tab-item").count()) >= 9, 5000);
   const overflow = await page.evaluate(() => {

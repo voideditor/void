@@ -1,7 +1,8 @@
 import { ChevronDown } from "lucide-react";
 import { Select } from "radix-ui";
 import { useState, type ReactNode } from "react";
-import { usePopupBounds, type Align } from "./popups";
+import { MENU_INSET, usePopupBounds, type Align } from "./popups";
+import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
 interface Option {
@@ -11,8 +12,8 @@ interface Option {
   icon?: ReactNode;
   /** The keys that do it, at its right in the list: one key (a priority's 0 to 4) also picks it while the list's open. */
   keys?: string | undefined;
-  /** Not to be picked yet (at 40%, as a disabled button is). */
-  disabled?: boolean;
+  /** What it does, where its name doesn't say: its tooltip, at its right, while it's pointed at (docs/design.md, Menu). */
+  tip?: string;
 }
 
 /**
@@ -33,14 +34,20 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
   const all = [...options, ...groups.flatMap((g) => g.options)];
-  const item = ({ value, label, icon, keys, disabled }: Option) => (
-    <Select.Item key={value} value={value} className="menu-item" disabled={disabled}>
+  const item = ({ value, label, icon, keys, tip }: Option) => (
+    <Select.Item key={value} value={value} className="menu-item">
       {icon}
       {/* Radix drops a class given to ItemText itself, so it's on the span it renders. */}
       <Select.ItemText asChild>
         <span className="label">{label}</span>
       </Select.ItemText>
       {keys && <Keys keys={keys} className="menu-key" hidden />}
+      {/* Pointed at over all of it, not on the item itself: a tooltip's trigger there would take its picked state and its focus. */}
+      {tip && (
+        <Tip label={tip} side="right" offset={6 + MENU_INSET}>
+          <span className="menu-item-tip" aria-hidden />
+        </Tip>
+      )}
     </Select.Item>
   );
   return (
@@ -60,6 +67,11 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
           {...bounds}
           // An option's one key picks it, as in every menu (not Radix's search by its first letters).
           onKeyDown={(e) => {
+            // Escape shuts it with an option's tooltip showing too (the tooltip, over it, would take Escape alone).
+            if (e.key === "Escape") {
+              setOpen(false);
+              return;
+            }
             const option = !e.metaKey && !e.ctrlKey && !e.altKey ? all.find((o) => o.keys === e.key) : undefined;
             if (!option) return;
             e.preventDefault();

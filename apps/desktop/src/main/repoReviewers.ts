@@ -7,7 +7,7 @@ import { dataFile, store } from "./data";
 /**
  * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
  * tasks, a pull request or not, made before it or after, here (prReviews.ts). Those that reviewed every pull request in the
- * cloud (pr, its bot) are listed still, but none's made while the cloud's off.
+ * cloud (pr, its bot) are kept, but out of the app's state (state.ts), and none's made: the cloud's out of the app for now.
  */
 const file = dataFile<RepoReviewer[]>("repo-reviewers.json", () => []);
 

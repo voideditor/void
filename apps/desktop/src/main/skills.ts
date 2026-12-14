@@ -31,7 +31,7 @@ const BUILT_IN = [
     name: "Check for overlap",
     description: "Before an agent first changes anything for a task in a repository on GitHub, it follows this, with {repo} as the repository; only while you're in a team.",
     content:
-      "Before you first change anything for a task (not when you're only answering a question), check that no teammate is already on it: list_team_tasks with repo {repo}, and if their titles and what each was asked don't settle it, search_team_chats for the task's key words. A scan, not a report: a call or two. " +
+      "Before you first change anything for a task (not when you're only answering a question), check that no teammate is already on it: list_chats with who others, kind task and project {repo}, and if their titles and what each was asked don't settle it, search_chats for the task's key words with who others. A scan, not a report: a call or two. " +
       "If a teammate is working on the same thing, stop before changing anything and ask the user with ask_user_options whether to go ahead anyway, saying who, their task, and where it stands (its status, and how long ago). " +
       "If theirs is only related, say so in a line, then go on. If nothing overlaps, say nothing about it.\n",
   },

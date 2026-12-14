@@ -18,6 +18,8 @@ const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const READY = path.join(HOME, ".void", "worktrees", "demo", "ready");
 const IN_PR = path.join(HOME, ".void", "worktrees", "demo", "in-pr");
+// An agent's branch of the task in a pull request: its lines not committed count in its task's row.
+const IN_PR_AGENT = path.join(HOME, ".void", "worktrees", "demo", "in-pr-agent");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -43,8 +45,11 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"]]) {
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are).
+// Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are);
+// and two more on its agent's branch.
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
+git(REPO, "worktree", "add", "-qb", "in-pr-agent", IN_PR_AGENT, "in-pr");
+fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
 const later = new Date(Date.now() + 1000_000).toISOString();
 fs.writeFileSync(
@@ -85,7 +90,10 @@ const TASKS = [
   chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "[text 1] Write the docs", createdAt: at }] }),
   chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started }),
 ];
-for (const t of TASKS) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+// Fix the totals' agent, on its branch (as the sidebar's layout has it): no row of its own.
+const AGENT = chat(5, "Agent 1", { worktreePath: IN_PR_AGENT, worktreeLabel: "in-pr-agent", role: "agent" });
+for (const t of [...TASKS, AGENT]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [IN_PR_AGENT]: IN_PR } }));
 const reviewers = () => {
   const file = path.join(DATA, "repo-reviewers.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
@@ -167,8 +175,8 @@ const reviewers = () => {
     return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(step.getBoundingClientRect().right - counts.getBoundingClientRect().right) : null, visible: getComputedStyle(step).visibility, signs: r.querySelectorAll(".task-step .pr-step").length };
   });
   check(
-    inPrWork.text === "+3−0" && inPrWork.label === "Uncommitted changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.visible === "visible" && inPrWork.signs === 0,
-    "a task with lines not committed: +3 −0 in its next step's column, at its right end, shown always; ready for nothing till they're committed",
+    inPrWork.text === "+5−0" && inPrWork.label === "Uncommitted changes: 5 lines added, 0 removed" && inPrWork.atEnd === 0 && inPrWork.visible === "visible" && inPrWork.signs === 0,
+    "a task with lines not committed: its own and its agent's branch's added up, +5 −0, in its next step's column, at its right end, shown always; ready for nothing till they're committed",
     inPrWork,
   );
   // The pointer off Ready to PR first (its tooltip, open as it's left there, over the row above).
@@ -176,7 +184,7 @@ const reviewers = () => {
   await page.waitForFunction(() => !document.querySelector('[role="tooltip"]'), null, { timeout: 3000 }).catch(() => {});
   const countsTip = await tipOf(row("Fix the totals").locator(".task-step > .line-counts"));
   await page.mouse.move(0, 0);
-  check(countsTip === "Changes", "pointed at, +3 −0 says what it is: Changes", countsTip);
+  check(countsTip === "Changes", "pointed at, +5 −0 says what it is: Changes", countsTip);
   check((await row("Fix the totals").locator('[aria-label="Ready to PR"]').count()) === 0, "no Ready to PR on one whose pull request's open");
   check((await page.locator('.kanban button[aria-label="Start"]').count()) === 0, "no Start anywhere");
 
@@ -258,8 +266,7 @@ const reviewers = () => {
   });
   check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.buttons === 0 && bots.last, "Bots: a robot's head and its count, no + (no Done here: last)", bots);
 
-  // ---- one made in the box, its Makes a PR reviewer: where it runs, a pill by the Worktree picker under the box (Run
-  // locally; Run in the cloud off for now)
+  // ---- one made in the box, its Makes a PR reviewer: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
   await desc.click();
   await desc.press("Shift+Enter");
@@ -270,28 +277,13 @@ const reviewers = () => {
   await sleep(300);
   const opened = await page.evaluate(() => {
     const kanban = document.querySelector(".kanban");
-    const runs = kanban.querySelector('.composer-options button[aria-label="Runs"]');
     return {
       makes: kanban.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null,
-      runs: runs?.querySelector(".pill-label")?.textContent ?? null,
-      // The pill before it (past a select's hidden form field).
-      byWorktree: (() => {
-        let el = runs?.previousElementSibling ?? null;
-        while (el && !el.matches("button")) el = el.previousElementSibling;
-        return el?.getAttribute("aria-label") ?? null;
-      })(),
-      segmented: kanban.querySelectorAll(".segmented").length,
+      where: kanban.querySelectorAll(".composer .segmented").length,
+      cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
     };
   });
-  await page.locator('.kanban .composer-options button[aria-label="Runs"]').click();
-  opened.options = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.hasAttribute("data-disabled")]));
-  await page.keyboard.press("Escape");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  check(
-    opened.makes === "PR reviewer" && opened.runs === "Run locally" && opened.byWorktree === "Worktree" && opened.segmented === 0 && same(opened.options, [["Run locally", false], ["Run in the cloud", true]]),
-    "the box making a PR reviewer: where it runs a pill by the Worktree picker, Run locally; its menu, Run in the cloud off for now",
-    opened,
-  );
+  check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");

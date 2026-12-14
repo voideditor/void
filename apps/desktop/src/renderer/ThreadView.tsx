@@ -10,10 +10,10 @@ import { api, errorMessage } from "./api";
 import { useFileDrop } from "./attachments";
 import { chatFor, retryReply } from "./chat";
 import { Composer, FileChip } from "./Composer";
-import { ModePill } from "./ModePill";
+import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
-import { Markdown } from "./Markdown";
+import { ChatOf, Markdown } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { PermissionPicker } from "./PermissionPicker";
 import { useStableCallbacks } from "./queries";
@@ -46,7 +46,7 @@ interface ThreadViewProps {
   since: number | undefined;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
-  /** Its mode switched, from the pill under its input box (ModePill); none, no pill (a side chat's). */
+  /** Its mode switched, from the switch under its input box (ModeSwitch); none, no switch (a side chat's). */
   onModeChange?: ((mode: ChatMode) => void) | undefined;
 }
 
@@ -94,9 +94,9 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), onGitHub };
   return (
     <div className="thread" data-chat={thread.id} {...draft.dropProps}>
-      {drawn.has("legacy") && <ChatPane scroll={chatScroll} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
+      {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
       {drawn.has("spec") && (
-        <ChatPane scroll={specScroll} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
+        <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
           <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
           <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} agents={agentsRunning} />
         </ChatPane>
@@ -118,7 +118,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           onSubmit={submit}
           trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
         >
-          <ModePill spec={spec} onChange={onModeChange} />
+          <ModeSwitch spec={spec} onChange={onModeChange} />
         </Composer>
       </div>
     </div>
@@ -206,13 +206,15 @@ function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, w
   );
 }
 
-/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open. */
-export function ChatPane({ scroll, worktree, onOpenFile, hidden, children }: { scroll: ReturnType<typeof useChatScroll>; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; hidden?: boolean; children: ReactNode }) {
+/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open; the chat (`chat`) they're in. */
+export function ChatPane({ scroll, chat = null, worktree, onOpenFile, hidden, children }: { scroll: ReturnType<typeof useChatScroll>; chat?: string | null; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; hidden?: boolean; children: ReactNode }) {
   return (
     <div className="messages" ref={scroll.scrollRef} hidden={hidden}>
       <RightClickMenus>
         <div className="messages-inner" ref={scroll.contentRef}>
-          <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
+          <ChatOf.Provider value={chat}>
+            <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
+          </ChatOf.Provider>
         </div>
       </RightClickMenus>
     </div>

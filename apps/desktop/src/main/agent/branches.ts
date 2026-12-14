@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { isSideChat, type Thread, type Worktree } from "../../shared/types";
-import { replyFailed, replyingThreads, replyTo } from "../ai";
+import { replyFailed, replyingThreads, replyTo, startsInSpec } from "../ai";
 import { track } from "../analytics";
 import { exec } from "../children";
 import { createWorktree, listWorktrees } from "../git";
@@ -11,6 +11,7 @@ import { emit } from "../ipc";
 import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
+import { previewsOf } from "../previews";
 import { pendingRequests } from "../requests";
 import { makeReviewer, messageReviewer, reviewersOf, runReviewers } from "../reviewers";
 import type { Store } from "../store";
@@ -44,17 +45,19 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
     const [ahead, status] = await Promise.all([git(task, "rev-list", "--count", `HEAD..${w.branch ?? w.label}`).catch(() => "0"), git(w.path, "status", "--porcelain").catch(() => "")]);
     const lastReply = clip([...(last?.messages ?? [])].reverse().find((m) => m.role === "assistant")?.text ?? "", 4000);
     const link = last ? chatLink(last.title, last.id) : null;
-    return { branch: w.label, worktree: w.path, chat: last?.title ?? "", link, state, lastReply, commitsAhead: Number(ahead.trim()) || 0, uncommitted: status.split("\n").filter(Boolean).length };
+    const previews = await previewsOf(chats.map((c) => c.id));
+    return { branch: w.label, worktree: w.path, chat: last?.title ?? "", link, previews, state, lastReply, commitsAhead: Number(ahead.trim()) || 0, uncommitted: status.split("\n").filter(Boolean).length };
   };
   return { branches, chatsIn, list: async () => Promise.all((await branches()).map(info)) };
 }
 
 /**
- * A branch of the task's (docs/design.md, A task): a worktree off its last commit, named after `title`, made by the
- * copy-on-write tool, and marked as the task's (`layout.branches`), which shows it among the task's.
+ * A branch of the task's (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
+ * done in the task's after isn't in it), named after `title`, made as new worktrees are (the copy-on-write tool, unless
+ * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
-  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task });
+  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, changes: true, mode: await store.worktreeMode() });
   await serialized(async () => {
     const layout = await store.layout();
     layout.branches[worktree.path] = task;
@@ -63,23 +66,23 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A swarm manager's branches (each a worktree off the task's last commit, an agent of its own working there) and reviewers. */
+/** A swarm manager's branches (each a worktree of the task's as it was then, uncommitted changes too, an agent of its own working there) and reviewers. */
 export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   const { branches, chatsIn, list } = branchesOf(store, lead);
   return {
     start_branch: tool({
       description:
-        "Start a branch for a part of this task that can go on beside the others: a worktree off this branch's last commit (commit first, so it has your work), with an agent of its own working there on `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. When the branches are done, merge them into this branch. Gives its chat's link: put it in what you tell the user of it, and it opens its chat.",
+        "Start a branch for a part of this task that can go on beside the others: a worktree of this branch as it is now, with your work so far, committed or not (a copy: what you do after isn't in it), and an agent of its own working there on `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. When the branches are done, merge them into this branch. Gives its chat's link: put it in what you tell the user of it, and it opens its chat.",
       inputSchema: z.object({
         title: z.string().describe('What it\'s for, in a few words, e.g. "Add the settings page": its tab\'s name, and its branch\'s'),
-        prompt: z.string().describe("Everything its agent needs to do it; it can't see this chat"),
+        prompt: z.string().describe("Everything its agent needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat"),
       }),
       execute: async ({ title, prompt }) => {
         const worktree = await branchOf(store, repo, task, title);
         const now = Date.now();
         const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
+        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
         await store.saveThread(thread);
         track("branch_started");
         emit("state:changed");
@@ -90,7 +93,7 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
     ...reviewerTools(ctx, task, chatsIn),
     list_branches: tool({
       description:
-        "This task's branches: for each, whether its agent is working, waiting on the user, done, or failed (message it to try again); its last reply; the commits it has that this branch doesn't; its uncommitted files; and its chat's link, for what you tell the user of it.",
+        "This task's branches: for each, whether its agent is working, waiting on the user, done, or failed (message it to try again); its last reply; the commits it has that this branch doesn't; its uncommitted files; and its chat's link and its previews' (start_preview's), for what you tell the user of it.",
       inputSchema: z.object({}),
       execute: async () => ({ branches: await list() }),
     }),
@@ -141,7 +144,7 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
       execute: async ({ instructions }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
         if (!manager) throw new Error("This task has no Swarm Manager.");
-        const made = await makeReviewer(manager, instructions);
+        const made = await makeReviewer(manager, instructions, await startsInSpec("reviewer"));
         emit("state:changed");
         return { link: chatLink("Reviewer", made.id) };
       },

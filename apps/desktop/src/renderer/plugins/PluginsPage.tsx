@@ -231,8 +231,8 @@ function AddedRow({ plugin, adding }: { plugin: PluginInfo; adding: Adding }) {
 function List({ title, rows }: { title: string; rows: ReactNode[] }) {
   if (rows.length === 0) return null;
   return (
-    <section>
-      <h2 className="divider">{title}</h2>
+    <section className="plugins-part">
+      <h2 className="section-label">{title}</h2>
       <div className="plugins-list">{rows}</div>
     </section>
   );
@@ -254,8 +254,8 @@ function AllPlugins({ search, plugins, adding }: { search: string; plugins: Plug
     return () => seen.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
   return (
-    <section>
-      <h2 className="divider">All plugins</h2>
+    <section className="plugins-part">
+      <h2 className="section-label">All plugins</h2>
       {registry.isPending && <div className="plugins-more"><LoaderCircle size={14} className="spin" aria-label="Loading" /></div>}
       {registry.isSuccess && (
         <div className="plugins-list">

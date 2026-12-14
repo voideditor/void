@@ -3,9 +3,8 @@ import { flushSync } from "react-dom";
 import type { AppState, CreateThreadInput } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
-import { askVoidSwarm, WHY } from "./ConnectGitHub";
 import { startMaking, startReply, taskBeingMade } from "./making";
-import { firstLine, type NewTask, type Where } from "./NewChat";
+import { firstLine, type NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, closedSide, taskRootOf, type Box, type Shell } from "./shell";
@@ -78,11 +77,11 @@ async function addBacklog(s: Shell, box: Box, input: CreateThreadInput) {
   }
 }
 
-/** What a box makes: on every project's board, in the project picked in it (or none). False: nothing (GitHub not connected for a PR reviewer). */
-export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<boolean> {
+/** What a box makes: on every project's board, in the project picked in it (or none). */
+export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask }): Promise<void> {
   const { text, task } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority) };
-  const input = { ...target, text, files: box.files, spec: s.aiSettings?.mode === "spec", ...made, ...some("model", s.aiSettings?.model) };
+  const input = { ...target, text, files: box.files, spec: s.aiSettings?.startInSpec.manager ?? true, ...made, ...some("model", s.aiSettings?.model) };
   // A PR reviewer or a recurring task: a project's.
   const inProject = () => {
     if (!target.projectId) throw new Error("PR reviewers and recurring tasks are a project's: make one on its board.");
@@ -91,41 +90,31 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
   switch (task.kind) {
     case "run":
       startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) });
-      return true;
+      return;
     case "backlog":
       await addBacklog(s, box, { ...input, start: false });
-      return true;
+      return;
     case "reviewer":
-      return makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text, where: task.where });
+      await makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text });
+      return;
     // A recurring task: a task as any other, made now (opened, as one run is), and again every hour, day or week.
     case "recurring": {
       const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, every: task.every, ...made });
       queryClient.setQueryData(stateKey, next);
       if (threadId) s.openThread(threadId);
-      return true;
     }
   }
 }
 
 /**
- * A PR reviewer (named by its first line, if it's not named), in its board's Bots, its page opened once it's made (A bot).
- * Local, it reviews every commit in its project's tasks on this computer. In the cloud (off for now), GitHub's connected
- * first (reviewers find whose pull requests are whose by it), then void-swarm's access to the repository's asked for; not
- * connected, nothing's made: false.
+ * A PR reviewer (named by its first line, if it's not named), in its board's Bots, its page opened once it's made (A bot): it
+ * reviews every commit in its project's tasks on this computer (none's made in the cloud: that's out of the app for now).
  */
-async function makeReviewer(s: Shell, projectId: string, { name, instructions, where }: { name: string; instructions: string; where: Where }): Promise<boolean> {
+async function makeReviewer(s: Shell, projectId: string, { name, instructions }: { name: string; instructions: string }): Promise<void> {
   const from = s.view;
   const had = new Set(s.state.repoReviewers.map((r) => r.id));
-  if (where === "local") {
-    await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local" }));
-  } else {
-    // Void's servers out of reach, saving it says so: GitHub isn't asked for first.
-    if (s.state.cloud.available && !(await s.connectGitHub(WHY.reviewer))) return false;
-    await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "pr" }));
-    await askVoidSwarm(s.confirm, s.state.projects.find((p) => p.id === projectId)?.repo ?? null);
-  }
+  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local" }));
   // The project's bot that wasn't there before: its page, if the board it was made on still shows.
   const made = queryClient.getQueryData<AppState>(stateKey)?.repoReviewers.find((r) => r.projectId === projectId && !had.has(r.id));
   if (made && s.viewNow.current === from) s.setView(botPage(made));
-  return true;
 }

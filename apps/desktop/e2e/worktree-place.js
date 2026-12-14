@@ -1,6 +1,8 @@
 // Where new worktrees go: ~/.void/worktrees/<repository>/<branch>, in the home the app sees (a
 // scratch one here), or under a folder chosen in Settings › Worktrees, which stays chosen after a
-// reload until Reset. Worktrees made before stay where they are. Replies come from the mock model (--mock-ai).
+// reload until Reset. Worktrees made before stay where they are. How they're made, New worktree mode: Void CoW at first,
+// the repository's ignored files cloned in; Git default, by git alone, without them (a task's worktree and a branch's),
+// kept after a reload; a mode it doesn't know is Void CoW. Replies come from the mock model (--mock-ai).
 // Usage: node e2e/worktree-place.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -124,6 +126,15 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     return threads().find((t) => t.title === text);
   };
   const where = (t) => t && { worktreePath: t.worktreePath, label: t.worktreeLabel };
+  /** Has the task shown's Swarm Manager start a branch titled `title` (the mock model's "/tool start_branch"): its agent's chat, as saved. */
+  const startBranch = async (title) => {
+    await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
+    await page.fill(".thread-composer textarea", `/tool start_branch ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
+    await page.press(".thread-composer textarea", "Enter");
+    const made = () => threads().find((t) => t.role === "agent" && t.title === title && t.worktreePath);
+    for (let i = 0; i < 150 && !made(); i++) await sleep(100);
+    return made();
+  };
 
   // ---- by default: ~/.void/worktrees/<repository>/<branch>, the folders made as needed
   check(!fs.existsSync(path.join(HOME, ".void")), "the home has no .void yet");
@@ -188,6 +199,61 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const thirdAt = path.join(DEFAULT, "demo-repo", third?.worktreeLabel || "?");
   check(third?.worktreePath === thirdAt && worktrees().includes(thirdAt), "and the next new chat's worktree goes there again", where(third));
   check(worktrees().includes(secondAt), "the one in the folder chosen stays there", worktrees());
+
+  // ---- New worktree mode: Void CoW at first; Git default makes the next one by git alone, without the ignored files
+  const modeRow = settings.locator(".setting", { has: page.locator('.setting-label:text-is("New worktree mode")') });
+  // Each an icon, named by its tooltip (and its aria-label).
+  const segment = (name) => modeRow.locator(`.segmented-item[aria-label="${name}"]`);
+  const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label").catch(() => null);
+  const savedMode = () => (fs.existsSync(path.join(DATA, "worktree-mode.json")) ? readJson("worktree-mode.json").mode : undefined);
+  // Once it's saved as `mode` and shows `name` picked (a hidden window draws late), or as it is after 5 s.
+  const settled = async (mode, name) => {
+    for (let i = 0; i < 50 && (savedMode() !== mode || (await picked()) !== name); i++) await sleep(100);
+  };
+  await openSettings();
+  check((await picked()) === "Void CoW (recommended)" && savedMode() === undefined, "New worktree mode: Void CoW picked at first", await picked());
+  await segment("Git default (slower)").click();
+  await settled("git", "Git default (slower)");
+  check((await picked()) === "Git default (slower)" && savedMode() === "git", "Git default, clicked, is picked and saved", { picked: await picked(), saved: savedMode() });
+  await shot("git-default");
+  await page.reload();
+  await page.waitForSelector(".sidebar .row");
+  await openSettings();
+  check((await picked()) === "Git default (slower)", "it's still picked after a reload", await picked());
+  await closeSettings();
+  const plain = await newChat("plain chat");
+  const plainAt = path.join(DEFAULT, "demo-repo", plain?.worktreeLabel || "?");
+  check(
+    plain?.worktreePath === plainAt && worktrees().includes(plainAt) && fs.existsSync(path.join(plainAt, "README.md")),
+    "the next new chat's worktree is made by git, where new worktrees go",
+    where(plain),
+  );
+  check(!fs.existsSync(path.join(plainAt, "deps")), "without the repository's ignored files");
+  // A branch's worktree too (its Swarm Manager's start_branch, the mock model's "/tool"): off a task whose worktree has them.
+  await project.locator(".row-main").click();
+  await page.locator('.kanban .task-row[data-title="third chat"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "third chat", null, { timeout: 15000 });
+  const gitBranch = await startBranch("Git branch");
+  check(
+    !!gitBranch?.worktreePath && fs.existsSync(path.join(gitBranch.worktreePath, "README.md")) && fs.existsSync(path.join(thirdAt, "deps", "lib.js")),
+    "a branch's worktree is made by git too, off a task whose worktree has the ignored files",
+    gitBranch && where(gitBranch),
+  );
+  check(!!gitBranch && !fs.existsSync(path.join(gitBranch.worktreePath, "deps")), "and has none of them", gitBranch && where(gitBranch));
+  await openSettings();
+  await segment("Void CoW (recommended)").click();
+  await settled(undefined, "Void CoW (recommended)");
+  check((await picked()) === "Void CoW (recommended)" && savedMode() === undefined, "Void CoW, clicked again, is picked and saved as at first", { picked: await picked(), saved: savedMode() });
+  await closeSettings();
+  const cow = await newChat("cow chat");
+  check(fs.existsSync(path.join(DEFAULT, "demo-repo", cow?.worktreeLabel || "?", "deps", "lib.js")), "and the next one has the ignored files again", where(cow));
+  const cowBranch = await startBranch("CoW branch");
+  check(!!cowBranch?.worktreePath && fs.existsSync(path.join(cowBranch.worktreePath, "deps", "lib.js")), "and so does a branch's, off it", cowBranch && where(cowBranch));
+  // A mode it doesn't know, saved or sent, is Void CoW.
+  fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "zip" }));
+  const read = await page.evaluate(() => window.api.getWorktreeMode());
+  const sent = await page.evaluate(() => window.api.setWorktreeMode("zip"));
+  check(read === "cow" && sent === "cow" && savedMode() === undefined, "a mode it doesn't know, saved or sent, is Void CoW", { read, sent, saved: savedMode() });
   check(mainErrors.length === 0, "nothing failed in the app", mainErrors);
 
   // ---- a folder chosen that's gone: a new task says so, and doesn't make it again

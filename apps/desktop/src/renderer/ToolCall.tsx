@@ -2,7 +2,7 @@ import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, Shapes, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
-import { ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Checkbox, Collapsible, RadioGroup } from "radix-ui";
 import { useState, type ReactElement, type ReactNode } from "react";
 import type { Question, RequestAnswer, UserRequest } from "../shared/types";
@@ -89,14 +89,23 @@ const questions: Describe = (i) => {
   const first = str(all.at(0)?.question) || "Asked you something";
   return named(MessageCircleQuestion, all.length > 1 ? `${first} (+${all.length - 1} more)` : first);
 };
-/** The team's tasks, or one teammate's, in a repository if it says one. */
-const teamTasks: Describe = (i) => {
-  const whose = `${str(i.teammate) ? `${str(i.teammate)}'s` : "the team's"} tasks${str(i.repo) && ` in ${str(i.repo)}`}`;
-  return step(Users, "List", clip(whose), whose);
+/** Whose chats a call lists or searches, in words: everyone's (none said), the user's, the team's, or a teammate's. */
+const WHOSE: Partial<Record<string, string>> = { me: "your ", you: "your ", others: "the team's " };
+const whose = (i: Input) => (str(i.who).trim() ? (WHOSE[str(i.who).trim().toLowerCase()] ?? `${str(i.who).trim()}'s `) : "");
+/** The chats listed: whose, in what project, about what; an earlier version's, by its query. */
+const chatsListed: Describe = (i) => {
+  if (str(i.query)) return step(MessagesSquare, "Look for", `chats about ${clip(str(i.query))}`, `chats about ${str(i.query)}`);
+  const what = `${whose(i)}chats${str(i.project) && ` in ${str(i.project)}`}${str(i.title) && ` about ${str(i.title)}`}`;
+  return step(MessagesSquare, "List", clip(what, 60), what);
 };
 const itemStatus: Describe = (i) => {
   const done = i.status === "done" || i.status === "irrelevant";
   return named(done ? CircleCheck : LoaderCircle, `Item ${typeof i.id === "number" ? i.id : str(i.id)} ${done ? "done" : "in progress"}`);
+};
+/** A preview it started: by its title; to allow, with the command its server runs. */
+const preview: Describe = (i) => {
+  const line = `Preview: ${str(i.title)}`;
+  return { icon: AppWindow, verb: null, what: clip(line, 60), full: isString(i.command) ? `${line}, running ${i.command}` : line };
 };
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
@@ -153,15 +162,15 @@ const TOOLS: [string, Describe][] = [
   ["browser_screenshot", () => step(Camera, "Take", "a screenshot")],
   ["browser_console", () => step(ScrollText, "Read", "the console")],
   ["read_lints", () => step(ScrollText, "Check", "for errors")],
-  ["list_chats", (i) => {
-    const query = str(i.query);
-    return query ? step(MessagesSquare, "Look for", `chats about ${clip(query)}`, `chats about ${query}`) : step(MessagesSquare, "List", "chats");
-  }],
+  ["list_chats", chatsListed],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
-  ["list_team_tasks", teamTasks],
+  ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
+  // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
+  ["list_team_tasks", () => step(Users, "List", "the team's tasks")],
   ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   ["read_team_chat", () => step(Users, "Read", "a team chat")],
   ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
+  ["start_preview", preview],
   ["list_branches", () => step(GitBranch, "Check", "on the branches")],
   ["wait_for_branches", () => step(Hourglass, "Wait for", "the branches")],
   ["message_branch", on(MessagesSquare, "Message", field("branch"), clip)],

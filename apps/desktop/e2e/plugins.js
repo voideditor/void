@@ -337,7 +337,7 @@ async function browse(url) {
   /** A row's button, by its words. */
   const button = (id, name) => row(id).getByRole("button", { name, exact: true });
   const detail = async (id) => (await row(id).locator(".list-detail").first().textContent())?.trim();
-  const part = (title) => page.locator(".plugins-scroll section", { has: page.locator(`h2.divider:text-is("${title}")`) });
+  const part = (title) => page.locator(".plugins-scroll section", { has: page.locator(`h2.section-label:text-is("${title}")`) });
   const registryNames = () => part("All plugins").locator(".plugin-row").evaluateAll((rows) => rows.map((r) => r.dataset.plugin));
 
   // ---- Settings › Plugins (not the sidebar, whose top row is New task); the curated plugins
@@ -350,9 +350,29 @@ async function browse(url) {
   check(same(first, CURATED), "not searched, the curated plugins alone, in their order (the registry's are searched)", first);
   const dark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
-    return { part: color(".plugins-scroll h2.divider"), row: color(".plugins-scroll .plugin-row .label") };
+    return { part: color(".plugins-scroll h2.section-label"), row: color(".plugins-scroll .plugin-row .label") };
   });
   check(dark.part === dark.row, "a part's name is as dark as its rows' names (--text), never lighter", dark);
+  // Its parts: each a section label, no line after it (a divider's a Settings section's), its rows 4 under it; the first 24
+  // under the search, the next 24 under the one before.
+  const parts = await page.evaluate(() => {
+    const search = document.querySelector(".plugins-scroll .command-search").getBoundingClientRect();
+    return [...document.querySelectorAll(".plugins-scroll section")].map((part, i, all) => {
+      const name = part.firstElementChild;
+      const over = i === 0 ? search.bottom : all[i - 1].getBoundingClientRect().bottom;
+      return {
+        name: name.textContent,
+        label: name.matches(".section-label") && !name.matches(".divider") && getComputedStyle(name, "::after").content === "none",
+        under: Math.round(part.getBoundingClientRect().top - over),
+        rows: Math.round(name.nextElementSibling.getBoundingClientRect().top - name.getBoundingClientRect().bottom),
+      };
+    });
+  });
+  check(
+    parts.length > 0 && parts.every((part) => part.label && part.under === 24 && part.rows === 4),
+    "each part's name a section label, no line after it, its rows 4 under it; the first 24 under the search, each next 24 under the one before",
+    parts,
+  );
   check((await row("io.test/notes").locator(".list-detail").textContent()) === "Your notes, to read and tidy", "a server shows its description");
   check(
     same(await Promise.all(["io.test/notes", "io.test/files"].map((id) => row(id).locator("button").textContent())), ["Connect", "Install"]),

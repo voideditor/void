@@ -1,7 +1,7 @@
 # Void blog
 
 Add posts here as `.mdx` files. Each filename becomes `/blogs/<filename>`; `/blogs` lists posts by publication date.
-Start each post with quoted `title`, `description`, and `publishedAt` frontmatter. Files starting with `_` are drafts.
+Start each post with quoted `title`, `author`, `description`, and `publishedAt` frontmatter; the author is shown beside the date. Files starting with `_` are drafts.
 
 The migrated `coding-agent-paradigms-in-2027.mdx` is the current editable source. Its wording, metadata and image paths
 were copied unchanged from the updated portfolio document. Images, editable Excalidraw drawings and their font license

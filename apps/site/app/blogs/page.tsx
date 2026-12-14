@@ -18,7 +18,6 @@ export default function BlogIndex() {
             <Link className={styles.postLink} href={`/blogs/${post.slug}`}>
               <h2>{post.title}</h2>
               <time className={styles.date} dateTime={post.publishedAt}>{formatBlogDate(post.publishedAt)}</time>
-              <p>{post.description}</p>
             </Link>
           </li>
         ))}

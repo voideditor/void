@@ -277,10 +277,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // A PR reviewer picked: where it runs, a pill by the Worktree picker under the box (Run locally; the cloud off for
-    // now); then Run mode again.
+    // A PR reviewer picked; then Run mode again.
     await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator('.kanban .composer-options button[aria-label="Runs"]').waitFor();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
@@ -483,6 +482,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
+  // New projects, the last section: its folders, and New worktree mode's switch.
+  await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
+  await sleep(500);
+  await shot("settings-projects");
 
   // A newer version, downloaded: its small round button over Settings, at the left.
   await page.keyboard.press("Escape");

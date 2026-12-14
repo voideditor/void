@@ -292,12 +292,13 @@ const threads = () =>
   );
 
   // ---- No project: a project as any other, its own repository in the app's folder; the chat from before, saved in none, its.
-  // Its row opens its board, whose box is any project's (its worktrees' picker); a chat sent there gets a worktree, a terminal.
+  // Its row opens its board, whose box has its worktrees' picker and, as every project's board's, a project picker (No project
+  // picked); a chat sent there gets a worktree, a terminal.
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
   check(
-    same(await kanbanTasks(), [OLD]) && (await projectPicker.count()) === 0 && (await page.locator('.kanban .new-chat button[aria-label="Worktree"]').count()) === 1,
-    "No project's row opens its board, the chat from before (saved in none) a task on it; its box as any project's, its worktrees' picker",
+    same(await kanbanTasks(), [OLD]) && (await projectPicker.innerText()).trim() === "No project" && (await page.locator('.kanban .new-chat button[aria-label="Worktree"]').count()) === 1,
+    "No project's row opens its board, the chat from before (saved in none) a task on it; its box with its worktrees' picker and a project picker, on No project",
     await kanbanTasks(),
   );
   await send("hello plain");
@@ -310,6 +311,19 @@ const threads = () =>
   await page.locator(".page-title .crumb").click();
   await kanbanOf("No project");
   check(same((await kanbanTasks()).sort(), ["hello plain", OLD].sort()) && (await selected("No project")), "Back: No project's board, each of its tasks there", await kanbanTasks());
+  // Its project picker, as every project's board's: demo picked, the board stays No project's (picked out in the sidebar),
+  // what's sent going in demo.
+  await projectPicker.click();
+  await page.locator(".menu .menu-item", { hasText: /^demo$/ }).click();
+  await page.locator(".menu").waitFor({ state: "detached" });
+  const pickedDemo = { picker: (await projectPicker.innerText()).trim(), board: await page.locator(".kanban .board-title").textContent(), selected: await selected("No project") };
+  await send("hello from no project");
+  const sentToDemo = threads().find((t) => t.title === "hello from no project");
+  check(
+    pickedDemo.picker === "demo" && pickedDemo.board === "No project" && pickedDemo.selected && sentToDemo?.projectId === "p-demo",
+    "No project's project picker, as every project's board's: demo picked, the board stays No project's; what's sent goes in demo",
+    { pickedDemo, projectId: sentToDemo?.projectId },
+  );
 
   // ---- a chat in a project with no folder
   await projectRow("Research").locator(".row-main").click();

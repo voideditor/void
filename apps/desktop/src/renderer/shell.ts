@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
-import { isSideChat, type AgentThread, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
+import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useConfirm } from "./ConfirmDialog";
@@ -10,7 +10,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
-import { chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
 import { closeSide, isLoneNewTab, noPanes, openChat, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
@@ -161,7 +161,7 @@ function justMeOf(board: Scope | null): string | null {
   return board.kind === "project" ? board.project.id : board.kind;
 }
 
-/** A page's board: its project's. Its name's before the page's title; Back goes to it, unless the page was opened from All projects (goBack). */
+/** A page's board: its project's. Its name's before the page's title; Back goes to it, unless the page was opened from All projects or by a link on another page (goBack). */
 function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
@@ -219,6 +219,10 @@ function shownOf(view: View, { thread }: ReturnType<typeof locate>, agentThreads
 }
 
 type AllBoard = Extract<View, { kind: "all" }>;
+type Board = Extract<View, { kind: "new" | "all" }>;
+
+/** A board, or none picked yet (the first project's): where Back has nowhere to go, and the way back starts again. */
+const isBoard = (view: View | null): view is Board | null => view === null || view.kind === "new" || view.kind === "all";
 
 /** All projects' board while it's the last board shown (none once another board is): a page opened from it goes back to it. */
 function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
@@ -227,21 +231,65 @@ function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
 }
 
 /**
- * The view picked (none till one is); All projects' board if that's the board pages were last opened from; and the page Back
- * last left (`ahead`), which ⌘→ shows again: gone once anything else is shown, as a browser's forward is.
+ * The view picked (none till one is); All projects' board if that's the board pages were last opened from; the way back
+ * (`trail`): each page a link on it opened the next from (a bot's Runs, a run's task's page), oldest first, as they were
+ * left (on the tab they had), till a board shows; and the page Back last left (`ahead`), which ⌘→ shows again: gone once
+ * anything else is shown, as a browser's forward is.
  */
 function useNav() {
-  const [nav, setNav] = useState<{ view: View | null; allBoard: AllBoard | null; ahead: View | null }>({ view: null, allBoard: null, ahead: null });
+  const [nav, setNav] = useState<{ view: View | null; allBoard: AllBoard | null; trail: View[]; ahead: View | null }>({ view: null, allBoard: null, trail: [], ahead: null });
+  /** A view shown: a board starts the way back again; any other (a tab of the page shown, a page its board opened) keeps it. */
   const setView = useCallback(
     (next: SetStateAction<View | null>) =>
       setNav((was) => {
         const view = typeof next === "function" ? next(was.view) : next;
-        return view === was.view ? was : { view, allBoard: lastAll(view, was.allBoard), ahead: null };
+        return view === was.view ? was : { view, allBoard: lastAll(view, was.allBoard), trail: isBoard(view) ? [] : was.trail, ahead: null };
+      }),
+    [],
+  );
+  /** A page a link on the page shown opens: Back comes back to the page it was on, on the tab it had. */
+  const openFrom = useCallback((view: View) => setNav((was) => ({ view, allBoard: lastAll(view, was.allBoard), trail: isBoard(was.view) ? [] : [...was.trail, was.view], ahead: null })), []);
+  /** Back to the way back's page `at` (those after it gone with it), the page it leaves kept for ⌘→. */
+  const backTo = useCallback(
+    (at: number) =>
+      setNav((was) => {
+        const view = was.trail[at];
+        return view ? { view, allBoard: lastAll(view, was.allBoard), trail: was.trail.slice(0, at), ahead: was.view } : was;
       }),
     [],
   );
   const setAhead = useCallback((left: View) => setNav((was) => ({ ...was, ahead: left })), []);
-  return { chosenView: nav.view, allBoard: nav.allBoard, ahead: nav.ahead, setView, setAhead };
+  return { chosenView: nav.view, allBoard: nav.allBoard, trail: nav.trail, ahead: nav.ahead, setView, openFrom, backTo, setAhead };
+}
+
+/** A page's title, as its title bar has it (a task's, a bot's name, a shared task's); null once it's gone. */
+function pageTitle(state: AppState, view: View): string | null {
+  switch (view.kind) {
+    case "thread": {
+      const chat = state.threads.find((t) => t.id === view.threadId);
+      return chat ? taskRootOf(state, chat).title : null;
+    }
+    case "agent":
+      return view.thread.title;
+    case "bot":
+      return state.repoReviewers.find((r) => r.id === view.botId)?.name ?? null;
+    case "remote":
+      return state.remoteTasks.find((t) => t.id === view.taskId)?.title ?? null;
+    case "new":
+    case "all":
+    case "making-project":
+      return null;
+  }
+}
+
+/** Where a page's Back goes before its board: the last page on the way back that's still there (`at`), and its title. */
+function behindOf(state: AppState, view: View, trail: View[]): { at: number; name: string } | null {
+  if (isBoard(view)) return null;
+  for (const [at, page] of [...trail.entries()].reverse()) {
+    const name = pageTitle(state, page);
+    if (name !== null) return { at, name };
+  }
+  return null;
 }
 
 /**
@@ -254,7 +302,7 @@ function shownView(chosen: View | null, botGone: boolean, firstProject: string |
 }
 
 function useShellState(state: AppState) {
-  const { chosenView, allBoard, ahead, setView, setAhead } = useNav();
+  const { chosenView, allBoard, trail, ahead, setView, openFrom, backTo, setAhead } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
   // Invite people…'s dialog, open.
@@ -278,6 +326,8 @@ function useShellState(state: AppState) {
     viewNow.current = view;
   });
   const located = useMemo(() => locate(state, view), [state, view]);
+  // The page Back goes back to, if a link on one opened this one.
+  const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
   const side = sides[sideKey] ?? closedSide;
   // Its side chats are always among its tabs (docs/design.md, The side column).
@@ -297,7 +347,7 @@ function useShellState(state: AppState) {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
-  const shown = { view, setView, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
+  const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, ...dialogs, ...shown, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
@@ -354,10 +404,11 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
   /**
-   * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): All projects if it was opened from there, else its board;
-   * the page it leaves kept for ⌘→.
+   * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
+   * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
    */
   const goBack = () => {
+    if (s.behind) return s.backTo(s.behind.at);
     if (!s.back) return;
     const left = s.view;
     if (s.allBoard) s.setView(s.allBoard);
@@ -421,7 +472,8 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const of = s.task?.worktreePath ?? s.taskRoot?.id;
   const manager = s.taskRoot ?? (s.task ? chatsIn(s.state.threads, s.task.worktreePath).find((t) => !t.role) : undefined);
   if (!of || !manager) return;
-  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), queryClient.getQueryData(chatOriginQuery.queryKey));
+  const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
+  const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
   const done = startMaking(agent);
   openThread(agent.id);
   api.createAgent(of, agent.id).then(

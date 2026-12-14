@@ -4,7 +4,6 @@ import { AlertDialog } from "radix-ui";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { GitHubAccount } from "../shared/types";
 import { api, on } from "./api";
-import type { Confirm } from "./ConfirmDialog";
 import { accountQuery, linkedQuery, queryClient } from "./queries";
 import { showError } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
@@ -14,9 +13,6 @@ import { GitHubMark } from "./ui/GitHubMark";
  * (agents push and open pull requests with it; new projects' repositories are made with it), and the GitHub account linked to
  * the Void account (PR reviewers find whose pull requests are whose by it), the same account.
  */
-
-/** Where void-swarm, the PR reviewers' GitHub App, is given repositories, or its access to them changed. */
-export const VOID_SWARM = "https://github.com/apps/void-swarm/installations/new";
 
 /**
  * GitHub as it is: the CLI (undefined till it's read), the account linked (undefined till it's read, or when Void's servers
@@ -214,23 +210,9 @@ function Waiting({ words }: { words: string }) {
   return <p className="waiting"><LoaderCircle size={14} className="spin" />{words}</p>;
 }
 
-/** A project's repository on GitHub (github.com/owner/name): owner/name. */
-const repoName = (repo: string | null) => repo?.replace(/^github\.com\//, "") ?? null;
-
-/** A reviewer on every pull request reviews only with void-swarm on its repository, which the app can't see: asked for, GitHub's page for it opened. */
-export async function askVoidSwarm(confirm: Confirm, repo: string | null): Promise<void> {
-  const name = repoName(repo);
-  if (!name) return;
-  const description = `So it hears when this repository’s pull requests open or change. An admin of ${name.split("/")[0]} may need to approve it.`;
-  if (await confirm({ title: `Give void-swarm access to ${name}`, description, action: "Configure on GitHub", cancel: "Later" })) {
-    await api.openExternal(VOID_SWARM).catch((err: unknown) => showError("Couldn’t open GitHub", err));
-  }
-}
-
 /** Why a moment asks for GitHub (docs/design.md, Connect GitHub). */
 export const WHY = {
   createPr: "We need access so the agent can open this task’s pull request.",
   mergePr: "We need access so the agent can merge this task’s pull request.",
   newRepo: (name: string) => `We’ll make a new private ${name} repository on your GitHub.`,
-  reviewer: "Connect your account so we can listen for pull requests.",
 };

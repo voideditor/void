@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { WorktreeMode } from "./worktreeMode";
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -110,6 +111,8 @@ export interface Api {
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
+  /** Whether new chats of `role` (Swarm Managers, agents or reviewers) start in Spec mode. */
+  setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
   /** Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it can. */
   sendSpec: (threadId: string, text: string, files: FileUIPart[]) => Promise<AppState>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */
@@ -194,6 +197,11 @@ export interface Api {
   browserBack: (id: string) => Promise<void>;
   browserForward: (id: string) => Promise<void>;
   browserReload: (id: string) => Promise<void>;
+  /**
+   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of the chat whose
+   * agent made it: that chat, for the page to open, and the page's address.
+   */
+  previewOpen: (id: string) => Promise<{ chat: string; url: string }>;
   getTheme: () => Promise<Theme>;
   setTheme: (theme: Theme) => Promise<Theme>;
   getSearchEngine: () => Promise<SearchEngine>;
@@ -205,6 +213,8 @@ export interface Api {
   getWorktreesFolder: () => Promise<WorktreesFolder>;
   /** Asks for a folder with no path; null goes back to the default. */
   setWorktreesFolder: (path?: string | null) => Promise<WorktreesFolder>;
+  getWorktreeMode: () => Promise<WorktreeMode>;
+  setWorktreeMode: (mode: WorktreeMode) => Promise<WorktreeMode>;
   getProjectsFolder: () => Promise<FolderSetting>;
   /** Asks for a folder with no path; null goes back to the default. */
   setProjectsFolder: (path?: string | null) => Promise<FolderSetting>;

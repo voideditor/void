@@ -8,3 +8,17 @@ export const chatLink = (title: string, id: string) => `[${title.replace(/[\\[\]
 export function linkedChat(href: string): string | null {
   return /^(?:void-desktop|void|dispatch):\/\/chat\/([\w-]+)$/.exec(href)?.[1] ?? null;
 }
+
+/**
+ * A link to a preview an agent made (main/previews.ts), as it writes one for the user: [its title](void-desktop://chat/<the
+ * chat whose agent made it>/preview/<its id>), shown as that chat › the preview; clicked, it opens that chat, its page in front
+ * in the chat's column, its server started again if it stopped. Never its address: that changes each time its server starts,
+ * and in time it's another's.
+ */
+export const previewLink = (title: string, id: string, chat: string) => `[${title.replace(/[\\[\]]/g, "\\$&")}](void-desktop://chat/${chat}/preview/${id})`;
+
+/** The preview a link's to, and the chat whose agent made it; null for any other address. */
+export function linkedPreview(href: string): { chat: string; id: string } | null {
+  const [, chat, id] = /^void-desktop:\/\/chat\/([\w-]+)\/preview\/([\w-]+)$/.exec(href) ?? [];
+  return chat && id ? { chat, id } : null;
+}

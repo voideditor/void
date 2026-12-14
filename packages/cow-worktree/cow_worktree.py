@@ -806,6 +806,7 @@ def create_worktree(
     source: str | os.PathLike = ".",
     include_ignored: bool = True,
     exclude: Iterable[str] = (),
+    with_changes: bool = False,
     timings: dict[str, float] | None = None,
 ) -> Path:
     """Create a worktree for `branch` by CoW-cloning the worktree at `source`.
@@ -817,11 +818,13 @@ def create_worktree(
     source:          worktree to clone from (default: the one containing the cwd).
     include_ignored: also clone gitignored files (node_modules, .env, build caches...).
     exclude:         extra paths (relative to the source worktree) not to clone.
+    with_changes:    for a new branch off the source's HEAD: bring the source's uncommitted
+                     changes too (staged, unstaged and untracked), a snapshot as they are now.
     timings:         if given, filled with seconds spent in each phase.
 
     The result is a normal worktree: tracked files match `branch` exactly, the index
-    is fresh, and uncommitted/untracked changes in `source` are NOT carried over.
-    Gitignored files ARE carried over (as a snapshot of the source's).
+    is fresh, and uncommitted/untracked changes in `source` are NOT carried over (unless
+    `with_changes`). Gitignored files ARE carried over (as a snapshot of the source's).
     """
     t = time.perf_counter()
 
@@ -858,6 +861,11 @@ def create_worktree(
                 _git(src, "rev-parse", "--verify", f"{base}^{{commit}}")
             checkout = ["checkout", "-q", "-b", branch, base or src_head]
             plain = ["-b", branch], [base or src_head]
+    if with_changes and (local or base is not None or checkout[4:5] == ["--track"]):
+        raise WorktreeError("the source's changes only come along onto a new branch off its HEAD")
+    if with_changes and _git(src, "ls-files", "-u").strip():
+        _warn("the source has unresolved conflicts, so its changes don't come along")
+        with_changes = False
 
     main_wt = worktrees[0][0]
     dest = Path(path) if path is not None else main_wt.parent / f"{main_wt.name}.worktrees" / branch.replace("/", "-")
@@ -875,6 +883,9 @@ def create_worktree(
         _warn(f"copy-on-write cloning unavailable ({exc.strerror}); doing a regular checkout")
         _git(src, "-c", "core.hooksPath=/dev/null", "worktree", "add", "-q", *plain[0], str(dest), *plain[1])
         lap("worktree add")
+        if with_changes:
+            _carry_changes(src, dest, _skip_set(src, dest, True, exclude), clone=False)
+            lap("changes")
         return _post_checkout(dest, lap)
 
     # 1. Register the worktree (HEAD detached at the source's HEAD) without writing any files.
@@ -936,6 +947,11 @@ def create_worktree(
         if _git(dest, "rev-parse", "HEAD").strip() != src_head:
             _git(dest, "clean", "-q", "-f", "-f", "-d")
             lap("clean")
+        # 7. The source's uncommitted changes, when they're to come along: onto a worktree with
+        #    none, so a file it's added, untracked here till then, isn't in the way.
+        if with_changes:
+            _carry_changes(src, dest, skip if cloned else _skip_set(src, dest, True, exclude), clone=cloned)
+            lap("changes")
     except BaseException:
         _git(src, "worktree", "remove", "--force", "--force", str(dest), check=False)
         try:
@@ -945,6 +961,33 @@ def create_worktree(
         raise
 
     return _post_checkout(dest, lap)
+
+
+def _carry_changes(src: Path, dest: Path, skip: set[str], clone: bool) -> None:
+    """The source's uncommitted changes onto `dest`, a worktree at the same commit with none:
+    its tracked ones as `git stash` has them, the staged staged, without touching the source
+    (`stash create` makes the stash's commits, and no ref); and its untracked files, cloned if
+    `clone` (else copied), but what `skip` holds (nested worktrees and repositories, `exclude`s)."""
+    # The stash's commits need a name to be made by, which a machine may have none of.
+    stash = _git(src, "-c", "user.name=cow_worktree", "-c", "user.email=cow_worktree@localhost", "stash", "create").strip()
+    if stash and not _git_ok(dest, "stash", "apply", "-q", "--index", stash):
+        _git(dest, "stash", "apply", "-q", stash)  # what's staged can't be told apart (an intent to add, say): as edits
+    for rel in _git(src, "ls-files", "-z", "--others", "--exclude-standard").split("\0"):
+        # A folder (rel ends in /) is a repository of its own, which git lists so and doesn't look in.
+        if not rel or rel.endswith("/") or any(rel == s or rel.startswith(f"{s}/") for s in skip):
+            continue
+        source, target = src / rel, dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if clone:
+            try:
+                _clone(str(source), str(target))
+                continue
+            except OSError:
+                _remove(target)
+        if source.is_symlink():
+            os.symlink(os.readlink(source), target)
+        else:
+            shutil.copy2(source, target)
 
 
 def _git_version() -> tuple[int, ...]:
@@ -994,6 +1037,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-ignored", action="store_true", help="don't clone gitignored files")
     ap.add_argument("--exclude", action="append", default=[], metavar="PATH",
                     help="path (relative to the source worktree) not to clone; repeatable")
+    ap.add_argument("--with-changes", action="store_true",
+                    help="for a new branch off the source's HEAD: bring its uncommitted changes too (staged, unstaged, untracked)")
     ap.add_argument("-v", "--verbose", action="store_true", help="print a timing breakdown")
     args = ap.parse_args(argv)
     _utf8_io()
@@ -1002,7 +1047,8 @@ def main(argv: list[str] | None = None) -> int:
     timings: dict[str, float] = {}
     try:
         dest = create_worktree(args.branch, args.path, base=args.base, source=args.source,
-                               include_ignored=not args.no_ignored, exclude=args.exclude, timings=timings)
+                               include_ignored=not args.no_ignored, exclude=args.exclude,
+                               with_changes=args.with_changes, timings=timings)
     except WorktreeError as exc:
         print(f"cow_worktree: {exc}", file=sys.stderr)
         return 1

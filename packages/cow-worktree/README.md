@@ -13,6 +13,7 @@ volume) it's a plain `git worktree add`. No dependencies beyond Python 3.9+ and 
 python3 cow_worktree.py my-feature -v            # new branch off HEAD -> ../<repo>.worktrees/my-feature
 python3 cow_worktree.py existing-branch ~/wt/x   # existing local branch, or one that only exists on origin
 python3 cow_worktree.py my-feature --base origin/main --exclude dist
+python3 cow_worktree.py agent-1 --with-changes   # new branch off HEAD, your uncommitted changes in it too
 ```
 
 To get a `cow-worktree` command instead, install the package with `pipx install .` (or
@@ -25,7 +26,10 @@ path = create_worktree("my-feature")   # remove later with plain `git worktree r
 
 The result is an ordinary worktree. Tracked files match the branch exactly, the index
 is fresh, and the source's uncommitted changes and untracked files are *not* carried
-over. Gitignored files are carried over as a snapshot.
+over, unless you ask for them with `--with-changes` (`with_changes=True`): then a new
+branch off the source's HEAD starts with them, staged, unstaged and untracked, a snapshot
+taken as it's made (Void's agents start so, from their task's worktree). Gitignored files
+are carried over as a snapshot.
 
 ## Results
 

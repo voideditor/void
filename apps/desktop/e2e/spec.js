@@ -3,7 +3,7 @@
 // and "[revoke n]" and "[done n]" what's done with one; each item's state read from the chat (the
 // agent's item_status, the user's actions), shown as done or revoked, as an orange dot while
 // something waits on the user about it (done or not), and else in the works while a reply's going and
-// as paused while none is; a done one open again once there's more about it; its line, gray while
+// as paused while none is (no Mark as done then); a done one open again once there's more about it; its line, gray while
 // it's hovered itself, opening its words wherever it's clicked; what the agent puts to the user under
 // an item by its number (tell_user, dimmed, over a bar to reply on with Mark as done beside it;
 // ask_user_options and ask_user_text, each on a gray card of its own), several at once, and nothing
@@ -172,6 +172,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   };
   /** An item's state as its line shows it: its icon's label, or none. */
   const shownState = (n) => item(n).locator(".spec-state").evaluate((el) => ({ label: el.getAttribute("aria-label"), spin: el.classList.contains("spin") }));
+  /** An item's buttons on its line (shown while it's hovered): each one's name and icon. */
+  const buttonsOf = (n) => item(n).locator(".spec-buttons button").evaluateAll((els) => els.map((el) => `${el.getAttribute("aria-label")} ${el.querySelector("svg").classList[1]}`));
   const add = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
@@ -302,16 +304,21 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { typed, sent: userTexts().slice(-2), under: afterReply },
   );
 
-  // ---- replied about, a done item's open again, until the agent says it's done again
+  // ---- replied about, a done item's open again, until the agent says it's done again; paused meanwhile, it has no Mark as done
   // As the page has it once its reply's closed there too.
   await until(async () => (await shownState(1)).label === "Paused", 3000);
-  const reopened = { state: await stateOf(1), shows: await shownState(1) };
+  await item(1).locator(".spec-line").hover();
+  const buttons = await buttonsOf(1);
+  await shot("paused");
+  await page.mouse.move(0, 0);
+  const reopened = { state: await stateOf(1), shows: await shownState(1), buttons };
   await add(`[text 1] ${tools(status(1, "done"))}`);
   await until(async () => (await stateOf(1)) === "done", 15000);
   await until(async () => !(await replying()), 15000);
   check(
-    reopened.state === "queued" && reopened.shows.label === "Paused" && (await stateOf(1)) === "done" && userTexts().at(-1).startsWith("[text 1] /tool item_status"),
-    "replied about, a done item's back in line, its line showing it's paused with no reply going; done again once the agent says so",
+    reopened.state === "queued" && reopened.shows.label === "Paused" && same(reopened.buttons, ["Revoke lucide-trash", "Reply lucide-pencil"]) && (await stateOf(1)) === "done" &&
+      userTexts().at(-1).startsWith("[text 1] /tool item_status"),
+    "replied about, a done item's back in line, its line showing it's paused with no reply going, its buttons Revoke and Reply (no Mark as done while it's paused); done again once the agent says so",
     { reopened, now: await stateOf(1), sent: userTexts().at(-1) },
   );
 
@@ -371,27 +378,36 @@ const status = (id, state) => ["item_status", { id, status: state }];
       "open as it's marked done (done already, the agent's, only what it told them waiting), it closes, its followups folded",
       marked,
     );
-    // By its buttons: done, it has no Mark as not done; a reply opens it again for the agent (a reply starts), and Mark as
-    // done, back, closes it, open as it was
+    // By its buttons: done, it has no Mark as not done; a reply opens it again for the agent (a reply starts), and paused once
+    // that's over, it has no Mark as done either; with the agent at it again, Mark as done's back, and closes it, open as it was
+    const more = tools(["bash", { command: "sleep 4" }]);
     await item(3).locator(".spec-line").hover();
-    const doneButtons = await item(3).locator(".spec-buttons button").evaluateAll((els) => els.map((el) => `${el.getAttribute("aria-label")} ${el.querySelector("svg").classList[1]}`));
+    const doneButtons = await buttonsOf(3);
     await item(3).locator(".spec-buttons").getByRole("button", { name: "Reply" }).click();
     await item(3).locator(".spec-reply-input").fill("And a receipt");
     await item(3).locator(".spec-reply-input").press("Enter");
     await until(() => userTexts().at(-1) === "[text 3] And a receipt", 5000);
     const startedForReply = await until(replying, 3000);
     await until(async () => !(await replying()), 15000);
+    await until(async () => (await shownState(3)).label === "Paused", 3000);
     const reopened = await stateOf(3);
+    await item(3).locator(".spec-line").hover();
+    const pausedButtons = await buttonsOf(3);
+    await add(`[text 3] ${more}`);
+    await until(async () => (await shownState(3)).label === "In progress", 5000);
     await item(3).locator(".spec-text").click();
     const openBefore = await item(3).locator(".spec-text").getAttribute("aria-expanded");
     await item(3).locator(".spec-line").hover();
+    const workingButtons = await buttonsOf(3);
     await item(3).locator(".spec-buttons").getByRole("button", { name: "Mark as done" }).click();
     await until(async () => (await stateOf(3)) === "done", 5000);
     const closedOnDone = await until(async () => (await item(3).locator(".spec-text").getAttribute("aria-expanded")) === "false", 2000);
+    await until(async () => !(await replying()), 15000);
     check(
-      same(doneButtons, ["Revoke lucide-trash", "Reply lucide-pencil"]) && startedForReply && reopened === "queued" && openBefore === "true" && closedOnDone === true && userTexts().at(-1) === "[done 3]",
-      "a done item's buttons: Revoke and Reply, no Mark as not done; a reply opens it again for the agent (a reply starts), and Mark as done closes it, open as it was",
-      { doneButtons, startedForReply, reopened, openBefore, closedOnDone, last: userTexts().at(-1) },
+      same(doneButtons, ["Revoke lucide-trash", "Reply lucide-pencil"]) && startedForReply && reopened === "queued" && same(pausedButtons, ["Revoke lucide-trash", "Reply lucide-pencil"]) &&
+        same(workingButtons, ["Mark as done lucide-check", "Revoke lucide-trash", "Reply lucide-pencil"]) && openBefore === "true" && closedOnDone === true && userTexts().at(-1) === "[done 3]",
+      "a done item's buttons: Revoke and Reply, no Mark as not done; a reply opens it again for the agent (a reply starts), and paused once that's over, it has the same two, no Mark as done; with the agent at it again, Mark as done's back, and closes it, open as it was",
+      { doneButtons, startedForReply, reopened, pausedButtons, workingButtons, openBefore, closedOnDone, last: userTexts().at(-1) },
     );
     await page.mouse.move(0, 0);
     // Its followups closed with it, all the way, before what follows looks at them.
@@ -423,7 +439,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
       !closedAtFirst.open && closedAtFirst.height === 0 && closedAtFirst.inert && opened.open && !opened.inert && opened.height > 0 && opened.height === opened.content &&
         opening.some((f) => f.h > 0 && f.h < opened.height) && opening.at(-1).ws === "pre-wrap" && up && (await item(3).locator(".spec-followups-head").count()) === 0 &&
         !(await followups.innerText()).includes("Followups") &&
-        same(past, ["lucide-info Seen between steps", "lucide-corner-down-right And a receipt"]),
+        same(past, ["lucide-info Seen between steps", "lucide-corner-down-right And a receipt", `lucide-corner-down-right ${more}`]),
       "its followups show while it's open, with all its words: closed at first, they take no room; opened from its arrow at its right (which turns up), they grow to their height, animated, with no line or name of their own, and show what the agent told them, by its ⓘ though it's marked done, then what they said back",
       { closedAtFirst, opening: opening.map((f) => f.h), opened, up, past },
     );
@@ -524,7 +540,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   // ---- its Reply button: a bar under the item, focused; what's typed there goes as [text 1] …, more about it, which opens it again
   await item(1).locator(".spec-line").hover();
   // Its buttons, as they show on a done one: Revoke and Reply (Mark as done only until it's done).
-  const entries = await item(1).locator(".spec-buttons button").evaluateAll((els) => els.map((el) => `${el.getAttribute("aria-label")} ${el.querySelector("svg").classList[1]}`));
+  const entries = await buttonsOf(1);
   await item(1).getByRole("button", { name: "Reply" }).hover();
   const replyTip = await page.locator(".tooltip").innerText({ timeout: 3000 }).catch(() => null);
   await item(1).getByRole("button", { name: "Reply" }).click();
@@ -575,7 +591,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await add(tools(status(4, "in_progress"), ["bash", { command: "sleep 8" }], status(4, "done")));
   await until(async () => (await stateOf(4)) === "in_progress", 10000);
   await item(4).locator(".spec-line").hover();
-  const working = await item(4).locator(".spec-buttons button").evaluateAll((els) => els.map((el) => `${el.getAttribute("aria-label")} ${el.querySelector("svg").classList[1]}`));
+  const working = await buttonsOf(4);
   check(same(working, ["Mark as done lucide-check", "Revoke lucide-trash", "Reply lucide-pencil"]), "an item in progress: Mark as done, its undo (Revoke) and Reply, no Pause or Resume", working);
   await item(4).getByRole("button", { name: "Revoke" }).hover();
   const undoTip = await page.locator(".tooltip").innerText({ timeout: 3000 }).catch(() => null);

@@ -13,8 +13,10 @@ import { VoidBraille } from "./ui/VoidBraille";
 import { Widget } from "./Widget";
 import "./SpecView.css";
 
+type Shown = ReturnType<typeof shownState>;
+
 /** An item's line's icon for its state, its label, and its class; waiting on the user, an orange dot. */
-const STATES: Record<ReturnType<typeof shownState>, [LucideIcon | null, string, string]> = {
+const STATES: Record<Shown, [LucideIcon | null, string, string]> = {
   awaiting: [null, "Waiting on you", "spec-state spec-dot"],
   done: [Check, "Done", "spec-state"],
   paused: [CirclePause, "Paused", "spec-state"],
@@ -97,6 +99,7 @@ function SpecRow({ item, replying, asks, repliable, readOnly, onAnswer, onSend }
   const [open, setOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const { id, state } = item;
+  const shown = shownState(item, replying, asks.length > 0);
   const close = () => {
     setOpen(false);
     setReplyOpen(false);
@@ -118,8 +121,8 @@ function SpecRow({ item, replying, asks, repliable, readOnly, onAnswer, onSend }
   });
   return (
     <li className="spec-item" data-state={state}>
-      <ItemLine item={item} replying={replying} asking={asks.length > 0} open={open} onOpen={setOpen}>
-        <ItemButtons state={state} act={act} onReply={send && (() => setReplyOpen(true))} />
+      <ItemLine item={item} shown={shown} open={open} onOpen={setOpen}>
+        <ItemButtons state={state} paused={shown === "paused"} act={act} onReply={send && (() => setReplyOpen(true))} />
       </ItemLine>
       {/* Shown while it's open; closed, there but taking no room. */}
       {item.followups.length > 0 && (
@@ -135,8 +138,8 @@ function SpecRow({ item, replying, asks, repliable, readOnly, onAnswer, onSend }
   );
 }
 
-/** An item's line: its number, its state, its words, its buttons (`children`) and a chevron. */
-function ItemLine({ item, replying, asking, open, onOpen, children }: { item: Item; replying: boolean; asking: boolean; open: boolean; onOpen: Dispatch<SetStateAction<boolean>>; children: ReactNode }) {
+/** An item's line: its number, its state as shown, its words, its buttons (`children`) and a chevron. */
+function ItemLine({ item, shown, open, onOpen, children }: { item: Item; shown: Shown; open: boolean; onOpen: Dispatch<SetStateAction<boolean>>; children: ReactNode }) {
   // Where the press a click ends began, and whether some of the item was selected then (the press itself clears it).
   const pressed = useRef({ x: 0, y: 0, selected: false });
   // A click on its line opens or closes its words; a drag across them (selecting some), or a click while some are selected,
@@ -154,7 +157,7 @@ function ItemLine({ item, replying, asking, open, onOpen, children }: { item: It
     const li = event.currentTarget.closest(".spec-item");
     pressed.current = { x: event.clientX, y: event.clientY, selected: !!selection && !selection.isCollapsed && !!li && selection.containsNode(li, true) };
   };
-  const [Icon, label, className] = STATES[shownState(item, replying, asking)];
+  const [Icon, label, className] = STATES[shown];
   return (
     <div className="spec-line" onMouseDown={press} onClick={toggle}>
       {/* With no number, it keeps the number's room, so its state and words line up with the others'. */}
@@ -179,12 +182,12 @@ function ItemLine({ item, replying, asking, open, onOpen, children }: { item: It
   );
 }
 
-/** Mark as done (till it's done or revoked) and Revoke, or Unrevoke, where it can be acted on; Reply, where it can be replied to. */
-function ItemButtons({ state, act, onReply }: { state: Item["state"]; act: Act | undefined; onReply: (() => void) | undefined }) {
+/** Mark as done (till it's done or revoked, and not while it's paused) and Revoke, or Unrevoke, where it can be acted on; Reply, where it can be replied to. */
+function ItemButtons({ state, paused, act, onReply }: { state: Item["state"]; paused: boolean; act: Act | undefined; onReply: (() => void) | undefined }) {
   const revoked = state === "revoked";
   return (
     <>
-      {act && state !== "done" && !revoked && <ItemButton label="Mark as done" icon={Check} onClick={() => act("done")} />}
+      {act && state !== "done" && !revoked && !paused && <ItemButton label="Mark as done" icon={Check} onClick={() => act("done")} />}
       {act && <ItemButton label={revoked ? "Unrevoke" : "Revoke"} icon={revoked ? ArchiveRestore : Trash2} onClick={() => act(revoked ? "unrevoke" : "revoke")} />}
       {onReply && <ItemButton label="Reply" icon={Pencil} onClick={onReply} />}
     </>

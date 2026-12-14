@@ -129,5 +129,15 @@ export async function branchCommits(worktree: string, baseBranch: string | null)
 export async function reviewDiff(worktree: string, scope: ChangesScope, baseBranch: string | null): Promise<string> {
   if (scope === "uncommitted") return diffSince(worktree, "HEAD");
   if (scope === "all") return diffSince(worktree, (await baseOf(worktree, baseBranch)) ?? "HEAD");
-  return patch(worktree, "diff", `${scope}^1`, scope).catch(() => patch(worktree, "show", "--format=", scope));
+  return commitDiff(worktree, scope);
 }
+
+/** A commit's changes against its first parent (the first commit's, all it has); of `paths` alone, given any (git's pathspecs). */
+export function commitDiff(worktree: string, sha: string, paths: string[] = []): Promise<string> {
+  const only = paths.length > 0 ? ["--", ...paths] : [];
+  return patch(worktree, "diff", `${sha}^1`, sha, ...only).catch(() => patch(worktree, "show", "--format=", sha, ...only));
+}
+
+/** The files a commit changed, as `git show --stat` lists them (each path whole, its lines added and removed), the first 300. */
+export const commitFiles = (worktree: string, sha: string): Promise<string> =>
+  git(worktree, "-c", "core.quotePath=false", "show", "--no-color", "--format=", "--stat=1000", "--stat-graph-width=20", "--stat-count=300", sha).then((out) => out.trimEnd());

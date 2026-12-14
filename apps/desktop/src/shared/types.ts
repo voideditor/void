@@ -413,8 +413,8 @@ export interface RepoReviewer {
   runs: { kind: "local" } | { kind: "pr"; bot: string };
 }
 
-/** A reviewer's verdict (Thread.review, ReviewRun.review). */
-export type Review = { state: "running" | "none" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+/** A reviewer's verdict (Thread.review, ReviewRun.review); a PR review's, canceled too, once a newer commit made it stale. */
+export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */

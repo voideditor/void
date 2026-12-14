@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, Shapes, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
 import { ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Checkbox, Collapsible, RadioGroup } from "radix-ui";
@@ -98,6 +98,12 @@ const itemStatus: Describe = (i) => {
   const done = i.status === "done" || i.status === "irrelevant";
   return named(done ? CircleCheck : LoaderCircle, `Item ${typeof i.id === "number" ? i.id : str(i.id)} ${done ? "done" : "in progress"}`);
 };
+/** A PR reviewer's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
+const commitChanges: Describe = (i) => {
+  const paths = Array.isArray(i.paths) ? i.paths.map(str).filter(Boolean) : [];
+  if (paths.length === 0) return step(FileDiff, "Read", "the commit's changes");
+  return step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
+};
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
   const files = [...str(i.input).matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => str(m[1]));
@@ -117,6 +123,7 @@ const TOOLS: [string, Describe][] = [
   ["list list_dir list_dir_v2", on(Search, "List", file, baseName)],
   ["glob Glob file_search glob_file_search", on(Search, "Look for", pattern, clip)],
   ["grep Grep rg ripgrep_raw_search grep_search codebase_search semantic_search_full", on(Search, "Search for", pattern, clip)],
+  ["commit_diff", commitChanges],
   ["WebFetch webfetch web_fetch", on(Globe, "Read", field("url"), site)],
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.

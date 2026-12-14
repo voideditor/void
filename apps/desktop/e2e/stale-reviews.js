@@ -1,0 +1,257 @@
+// Cancel stale PR reviewers (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
+// commit is reviewed, those under it never are; a review going whose branch gets a newer commit (one on top of its own, or
+// its own amended) is stopped and canceled, its worktree removed, what it read kept; the newer one's reviewed instead. Past
+// Reviews shows a canceled run's slashed magnifier, and opened, why. Settings › Configurations' switch (its tooltip saying
+// what it does) turns it off: then every commit's reviewed, the older ones too. The mock reviews a commit whose changes say
+// "review slowly" a minute late, so it's going when the newer one comes. A fake gh says no branch has a pull request;
+// nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
+// Usage: node e2e/stale-reviews.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "stale-reviews");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const HOME = path.join(WORK, "home");
+const REPO = path.join(WORK, "demo");
+const SITE = path.join(WORK, "site");
+const SHOTS = path.join(WORK, "shots");
+const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
+const TOOLTIP = "Cancel a run if a newer commit is created";
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [path.join(DATA, "threads"), BIN, HOME, REPO, SITE, SHOTS]) fs.mkdirSync(dir, { recursive: true });
+const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
+for (const repo of [REPO, SITE]) {
+  fs.writeFileSync(path.join(repo, "README.md"), "# Demo\n");
+  git(repo, "init", "-qb", "main");
+  git(repo, "add", ".");
+  git(repo, "commit", "-qm", "init");
+}
+git(REPO, "remote", "add", "origin", "git@github.com:acme/demo.git");
+git(REPO, "worktree", "add", "-qb", "feature", TASK);
+/** A commit in the task writing `text` to notes.md (amending the last one, `amend`): its sha. */
+const commit = (text, subject, { at, amend = false } = {}) => {
+  fs.writeFileSync(path.join(TASK, "notes.md"), text);
+  execFileSync("git", ["add", "."], { cwd: TASK, env });
+  const dated = at ? { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } : {};
+  execFileSync("git", ["commit", "-qm", subject, ...(amend ? ["--amend"] : [])], { cwd: TASK, env: { ...env, ...dated } });
+  return git(TASK, "rev-parse", "HEAD");
+};
+// Three commits made an hour ago, a minute apart, before the task had a chat: its newest alone is due.
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const planned = [commit("One\n", "Plan one", { at: ago(62) }), commit("Two\n", "Plan two", { at: ago(61) }), commit("Three\n", "Plan three", { at: ago(60) })];
+fs.writeFileSync(
+  path.join(BIN, "gh"),
+  `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args[0] === "pr" && args[1] === "list") process.stdout.write("[]");
+else {
+  process.stderr.write("unknown command: " + args.join(" ") + "\\n");
+  process.exit(1);
+}
+`,
+  { mode: 0o755 },
+);
+// Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
+const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
+const thread = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
+const runsOf = (sha) => runs().filter((r) => r.commit.sha === sha);
+/** What a review chat's agent called, by each tool's name. */
+const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).filter((p) => p.type.startsWith("tool-")).map((p) => p.type.slice(5)));
+
+(async () => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
+  const logs = [];
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
+  await page.waitForSelector(".sidebar");
+  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  const until = async (fn, ms = 20000) => {
+    const end = Date.now() + ms;
+    let got;
+    while (Date.now() < end) {
+      got = await fn();
+      if (got) return got;
+      await sleep(50);
+    }
+    return got;
+  };
+  const shot = async (name) => {
+    const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+    fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(png, "base64"));
+  };
+  /** A commit's runs, once there are `count` and each is done. */
+  const reviewedAll = (sha, count, ms = 40000) =>
+    until(() => {
+      const all = runsOf(sha);
+      return all.length === count && all.every((r) => r.review.state !== "running") && all;
+    }, ms);
+  /** A commit's runs going, once there are `count`, each's chat saved (its reply going) a second since. */
+  const going = async (sha, count) => {
+    const all = await until(() => {
+      const now = runsOf(sha);
+      return now.length === count && now.every((r) => r.review.state === "running" && thread(r.chat)?.worktreePath) && now;
+    }, 20000);
+    await sleep(1000);
+    return all;
+  };
+  // How many review at once, at most, as the runs say: looked at throughout.
+  let most = 0;
+  const sampling = setInterval(() => {
+    try {
+      most = Math.max(most, runs().filter((r) => r.review.state === "running").length);
+    } catch {}
+  }, 20);
+
+  // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer
+  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR reviewers is on at first (nothing saved)");
+  const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
+  await page.evaluate(({ projectId, TASK }) => window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), { projectId, TASK });
+  const newest = await reviewedAll(planned[2], 3);
+  await sleep(6000);
+  check(
+    !!newest && newest.every((r) => r.review.state === "passed") && runsOf(planned[0]).length === 0 && runsOf(planned[1]).length === 0,
+    "a branch's newest commit alone is reviewed (by all three); those under it, stale, never are",
+    runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
+  );
+
+  // ---- Settings › Configurations: its switch, on, its tooltip saying what it does; turned off, the older ones are reviewed
+  await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
+  await page.locator(".page.settings").waitFor();
+  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  const row = page.locator(".setting-switch", { hasText: "Cancel stale PR reviewers" });
+  await row.waitFor();
+  const toggle = row.getByRole("switch");
+  await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
+  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Cancel stale PR reviewers: a switch, on");
+  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
+  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
+  await page.mouse.move(4, 300);
+  await row.locator("span", { hasText: "Cancel stale PR reviewers" }).hover();
+  const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
+  await tip.waitFor({ timeout: 5000 }).catch(() => {});
+  check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its tooltip: "${TOOLTIP}"`);
+  await shot("settings");
+  await toggle.click();
+  await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === false, 5000);
+  check((await toggle.getAttribute("aria-checked")) === "false" && (await page.evaluate(() => window.api.getCancelStaleReviews())) === false, "clicked, it's off, and saved so");
+  const older = await until(() => {
+    const all = [...runsOf(planned[0]), ...runsOf(planned[1])];
+    return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
+  }, 40000);
+  check(!!older, "off: the older commits passed over are reviewed after all, by each reviewer", runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  await toggle.click();
+  await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === true, 5000);
+  check((await toggle.getAttribute("aria-checked")) === "true", "clicked again, it's on again");
+  await page.click(".page-back");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+
+  // ---- a commit two reviewers are at (slowly), then one on top of it: their reviews stopped, canceled, their worktrees gone;
+  // the third never starts on it; the newer one's reviewed by all three
+  await sleep(1100);
+  const draft = commit("Draft: review slowly\n", "Draft the notes");
+  const drafting = await going(draft, 2);
+  check(!!drafting && runsOf(draft).length === 2, "a commit being reviewed: two at once, the third waiting its turn", runsOf(draft).map((r) => [r.reviewer, r.review.state]));
+  const draftChats = (drafting || []).map((r) => thread(r.chat));
+  const whereDrafts = draftChats.map((c) => ({ where: c.worktreePath, branch: c.worktreeLabel }));
+  await sleep(1100);
+  const finished = commit("Finished\n", "Finish the notes");
+  const madeAt = Date.now();
+  const canceled = await until(() => {
+    const all = runsOf(draft);
+    return all.length === 2 && all.every((r) => r.review.state === "canceled") && all;
+  }, 20000);
+  const took = Date.now() - madeAt;
+  check(!!canceled && took < 15000, "a newer commit on its branch: the reviews going of the one under it stop, canceled (not left the minute the review takes)", { took, runs: runsOf(draft).map((r) => [r.reviewer, r.review]) });
+  const removed = await until(() => whereDrafts.every(({ where, branch }) => !fs.existsSync(where) && !git(REPO, "worktree", "list", "--porcelain").includes(where) && git(REPO, "branch", "--list", branch) === ""), 15000);
+  check(!!removed, "canceled, each one's worktree is removed: its folder, git's record of it and its branch", whereDrafts);
+  const stopped = (drafting || []).map((r) => thread(r.chat));
+  check(
+    stopped.every((c) => c?.messages[0]?.text.includes("Draft the notes") && same(callsIn(c), ["commit_diff"])),
+    "each's chat kept as it stopped: told the commit, what it read (commit_diff), no verdict",
+    stopped.map((c) => c && { asked: c.messages[0]?.text.slice(0, 80), calls: callsIn(c) }),
+  );
+  const finishedRuns = await reviewedAll(finished, 3);
+  check(!!finishedRuns && finishedRuns.every((r) => r.review.state === "passed"), "the newer commit: reviewed by all three", runsOf(finished).map((r) => [r.reviewer, r.review.state]));
+  await sleep(6000);
+  check(runsOf(draft).length === 2, "and the third reviewer never reviews the stale one", runsOf(draft).map((r) => r.reviewer));
+
+  // ---- a commit two reviewers are at, amended: their reviews canceled; the amended one's reviewed instead
+  await sleep(1100);
+  const polish = commit("Polish: review slowly\n", "Polish the notes");
+  const polishing = await going(polish, 2);
+  check(!!polishing, "another commit being reviewed, by two", runsOf(polish).map((r) => [r.reviewer, r.review.state]));
+  await sleep(1100);
+  const amended = commit("Polished\n", "Polish the notes well", { amend: true });
+  const rewritten = await until(() => {
+    const all = runsOf(polish);
+    return all.length === 2 && all.every((r) => r.review.state === "canceled") && all;
+  }, 20000);
+  check(!!rewritten && amended !== polish, "amended: the reviews going of the commit it was are canceled", runsOf(polish).map((r) => [r.reviewer, r.review]));
+  const amendedRuns = await reviewedAll(amended, 3);
+  check(!!amendedRuns && amendedRuns.every((r) => r.review.state === "passed"), "the amended commit: reviewed by all three", runsOf(amended).map((r) => [r.reviewer, r.review.state]));
+  clearInterval(sampling);
+  check(most === 2, "two review at once, never more", most);
+
+  // ---- Past Reviews: the canceled runs among the others, each a slashed magnifier; one opened, why it was canceled
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
+  await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
+  await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
+  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
+  const listed = await page.locator(".past-reviews .past-review").evaluateAll((all) =>
+    all.map((r) => ({ verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, said: r.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: r.querySelector(".list-detail")?.textContent })),
+  );
+  const cut = listed.filter((r) => r.verdict === "canceled");
+  check(
+    listed.length === runs().length && cut.length === 4 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
+    "Past Reviews: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
+    listed,
+  );
+  await shot("past-reviews");
+  await page.locator(".past-reviews .past-review", { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).first().click();
+  await page.locator(".past-review-chat .message").first().waitFor({ timeout: 5000 });
+  const opened = await page.evaluate(() => ({
+    found: document.querySelector(".past-review-found .block-head")?.textContent ?? null,
+    verdict: document.querySelector(".past-review-found")?.getAttribute("data-verdict") ?? null,
+    given: document.querySelector(".past-review-chat .message")?.textContent ?? "",
+    composer: document.querySelectorAll(".thread-composer").length,
+  }));
+  check(
+    opened.found === "Canceled: a newer commit was created" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
+    "a canceled run opened: “Canceled: a newer commit was created”, then its chat, only to read",
+    { ...opened, given: opened.given.slice(0, 160) },
+  );
+  await shot("canceled-run");
+  await page.evaluate(() => window.api.setTheme("dark"));
+  await sleep(300);
+  await shot("canceled-run-dark");
+
+  check(logs.length === 0, "no errors in the page", logs);
+  await app.close();
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

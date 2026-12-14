@@ -4,14 +4,15 @@ import { useState } from "react";
 import type { SearchEngine, Theme } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
-import { useAppUpdate } from "../queries";
+import { useAppUpdate, useDrawnWithChanges } from "../queries";
 import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
 import { Setting } from "./ProjectSettings";
 import "./Settings.css";
 
-/** Shown changed at once; read again if it can't be saved. */
+/** Shown changed at once, as it's clicked (useDrawnWithChanges); read again if it can't be saved. */
 export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T) => Promise<T>) {
+  useDrawnWithChanges([key]);
   const client = useQueryClient();
   const value = useQuery({ queryKey: [key], queryFn: get }).data;
   const change = (next: T) => {

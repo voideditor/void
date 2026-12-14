@@ -49,12 +49,13 @@ async function readFirst(): Promise<Welcome | null> {
     ["Worktree folder", api.getWorktreesFolder],
     ["Worktree mode", api.getWorktreeMode],
     ["skills", api.skills],
-    ["own-system-prompt", api.ownSystemPrompt],
   ];
   for (const [key, get] of settings) void queryClient.prefetchQuery({ queryKey: [key], queryFn: get });
   // An update ready: its button there from the first frame.
   const update = queryClient.prefetchQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() });
   const state = await stateRead;
+  // The system prompt as Settings shows it, by the team it's read for (its team's part comes with one).
+  void queryClient.prefetchQuery({ queryKey: ["own-system-prompt", state?.cloud.currentTeam ?? null], queryFn: api.ownSystemPrompt });
   const projects = (state?.projects ?? []).flatMap((project) => [queryClient.prefetchQuery(statusQuery(project.id)), queryClient.prefetchQuery(agentThreadsQuery(project.id))]);
   await Promise.race([Promise.all([...projects, account, update, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
   return welcome;

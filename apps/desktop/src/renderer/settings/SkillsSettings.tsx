@@ -4,6 +4,7 @@ import { Collapsible } from "radix-ui";
 import type { ReactNode } from "react";
 import type { Skill, SkillId } from "../../shared/types";
 import { api } from "../api";
+import { useAppState } from "../queries";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import "./Settings.css";
 
@@ -29,7 +30,9 @@ function SkillBox({ id, name, about, end, children }: { id: string; name: string
 export function SkillsSettings() {
   const client = useQueryClient();
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills });
-  const prompt = useQuery({ queryKey: ["own-system-prompt"], queryFn: api.ownSystemPrompt });
+  // Its team's part comes with the team (signed in to one): read again as that changes, never one from before.
+  const team = useAppState()?.cloud.currentTeam ?? null;
+  const prompt = useQuery({ queryKey: ["own-system-prompt", team], queryFn: api.ownSystemPrompt });
   const done = { onSuccess: (all: Skill[]) => client.setQueryData(["skills"], all) };
   const save = useMutation({ mutationFn: ({ id, content }: { id: SkillId; content: string }) => api.saveSkill(id, content), ...done });
   const reset = useMutation({ mutationFn: (id: SkillId) => api.resetSkill(id), ...done });

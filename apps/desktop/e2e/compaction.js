@@ -5,7 +5,9 @@
 // summary. The next reply goes on from it, not compacted again. /compact compacts now, bringing the
 // summary up to date. A model whose window isn't known is compacted when its call's rejected as too
 // long: the chat sent as text, and the call made again. While a summary's written, the reply shows
-// Compacting, a line as a running tool's is, which becomes Compacted in its place.
+// Compacting, a line as a running tool's is, which becomes Compacted in its place. Near a bigger window, a
+// reply at work begins its summary ahead and, at the window, goes on from it at once (compaction-ahead.js
+// checks every way that can go; here, the app's): saved where that summary ends, the messages since as they were.
 // Usage: node e2e/compaction.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -52,6 +54,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
 // The catalog: Opus 5.5's window is 40k tokens, so it's compacted at 24k (40k less 16k kept free). Sonnet 5.5's isn't known.
+// Haiku 5.5's is 200k: compacted at 170k, a summary begun ahead (once a reply's at work) from 144.5k.
 fs.writeFileSync(
   MODELS,
   JSON.stringify({
@@ -63,6 +66,7 @@ fs.writeFileSync(
       models: {
         "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 40000, output: 8000 } },
         "claude-sonnet-5-5": { id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", tool_call: true, release_date: "2026-01-01" },
+        "claude-haiku-5-5": { id: "claude-haiku-5-5", name: "Claude Haiku 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 200000, output: 8000 } },
       },
     },
   }),
@@ -88,6 +92,13 @@ fs.writeFileSync(path.join(REPO, "big.txt"), `${Array.from({ length: 400 }, (_, 
 const UNKNOWN = chat("Unknown", 4, { model: "claude-sonnet-5-5", createdAt: at + 2, updatedAt: at - 1 });
 // As Long, past its window, its summary taking 2 s (the mock's "(slow compaction)"): long enough to see it written.
 const SLOW = chat("Slow (slow compaction)", 30, { model: "claude-opus-5-5", createdAt: at + 3, updatedAt: at - 3 });
+// On Haiku, some 141k tokens: its first file read (some 8k tokens each) brings it within reach, so the summary's begun ahead;
+// its fourth brings it to the ceiling. One whose summary's quick, one whose summary takes 2 s, one stopped while it's awaited.
+const AHEAD_EXCHANGES = 97;
+const AHEAD = chat("Ahead", AHEAD_EXCHANGES, { model: "claude-haiku-5-5", createdAt: at + 4, updatedAt: at - 4 });
+const AHEAD_SLOW = chat("Ahead slow (slow compaction)", AHEAD_EXCHANGES, { model: "claude-haiku-5-5", createdAt: at + 5, updatedAt: at - 5 });
+const AHEAD_STOP = chat("Ahead stopped (slow compaction)", AHEAD_EXCHANGES, { model: "claude-haiku-5-5", createdAt: at + 6, updatedAt: at - 6 });
+for (const n of [1, 2, 3, 4]) fs.writeFileSync(path.join(REPO, `m${n}.txt`), `${Array.from({ length: 400 }, (_, i) => `m${n} line ${i}: ${words(10)}`).join("\n")}\n`);
 const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
 const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).filter((p) => p.type === "data-compaction").map((p) => ({ message: m.id, ...p.data })));
 
@@ -108,7 +119,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
    * agent (Mid, Unknown) by that row, then its tab over the chat.
    */
   const open = async (title) => {
-    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3" }[title];
+    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3", Ahead: "Agent 4", "Ahead slow (slow compaction)": "Agent 5", "Ahead stopped (slow compaction)": "Agent 6" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Long"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
@@ -222,6 +233,67 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   check(after.at(-1) === "Compacted" && !after.includes("Compacting"), "then, in its place, Compacted", after);
   const kept = saved(SLOW).messages.flatMap((m) => (m.parts ?? []).filter((p) => p.type === "data-compaction").map((p) => p.data));
   check(kept.length === 1 && typeof kept[0].summary === "string" && kept[0].compacting === undefined, "and only the compaction made is kept", kept);
+
+  // ---- a summary begun ahead (compactor.ts): within reach of the window, once the reply's at work, its summary's begun as the
+  // reply goes on; at the window the reply goes on from it at once, no Compacting, the messages since it began kept as they
+  // were. The compaction's saved where its summary ends, and the next reply's sent the summary, then those messages
+  const views = [1, 2, 3, 4].map((n) => `/tool str_replace_based_edit_tool {"command":"view","path":"m${n}.txt"}`).join("\n");
+  const watchCompacting = () =>
+    page.evaluate(() => {
+      window.compactingShown = false;
+      const seen = () => [...document.querySelectorAll(".compacted .tool-call-title")].some((title) => title.textContent === "Compacting");
+      new MutationObserver(() => (window.compactingShown ||= seen())).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+  const READ = "tool-str_replace_based_edit_tool";
+  await open("Ahead");
+  await watchCompacting();
+  const aheadBefore = saved(AHEAD).messages.length;
+  await page.fill(".thread-composer textarea", views);
+  await page.press(".thread-composer textarea", "Enter");
+  await until(async () => saved(AHEAD).messages.length >= aheadBefore + 2 && !(await replying(AHEAD)), 60000);
+  reply = saved(AHEAD).messages.at(-1);
+  made = compactions(AHEAD);
+  const aheadSteps = reply.parts.map((p) => p.type).filter((t) => t !== "text");
+  check(
+    made.length === 1 && aheadSteps.join(",") === ["step-start", READ, "data-compaction", ...Array(3).fill(["step-start", READ]).flat(), "step-start"].join(",") && made[0].kept === 0,
+    "within reach once the first file's read, its summary's begun: the compaction's saved where that summary ends, after the first step, the three after it kept",
+    { aheadSteps, kept: made[0]?.kept },
+  );
+  check(made[0]?.recent.includes("m1 line") && !/m[234] line/.test(made[0]?.recent ?? ""), "beside it, as text, the newest it summarizes (the first file), not what's kept as it was", made[0]?.recent.slice(-300));
+  const shownCompacting = await page.evaluate(() => window.compactingShown);
+  check(!shownCompacting && textOf(reply).includes("went on from the summary"), "at the window, the call goes on from the summary at once: no Compacting showed", { shownCompacting, text: textOf(reply).slice(0, 200) });
+  reply = await ask(AHEAD, "/messages");
+  const roles = textOf(reply).split("\n\n").map((line) => line.split(":")[0]);
+  check(
+    textOf(reply).startsWith("user: <conversation-checkpoint>") && roles.join() === "user,assistant,tool,assistant,tool,assistant,tool,assistant,user",
+    "read back, the next reply's sent the summary, then the three steps kept and the answer, as they were, then its message",
+    roles,
+  );
+
+  // ---- its summary not done at the window: Compacting while it's awaited, in place of the bare spinner; then Compacted where it ends
+  await open("Ahead slow (slow compaction)");
+  const slowAheadBefore = saved(AHEAD_SLOW).messages.length;
+  await page.fill(".thread-composer textarea", views);
+  await page.press(".thread-composer textarea", "Enter");
+  const awaited = await until(async () => (await titles()).includes("Compacting"), 15000);
+  const bare = await page.locator(".messages:not([hidden]) .reply-pending").count();
+  check(!!awaited && bare === 0, "not done at the window: Compacting while it's awaited, in place of the bare spinner", { titles: await titles(), bare });
+  await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
+  const doneTitles = await titles();
+  const slowSteps = saved(AHEAD_SLOW).messages.at(-1).parts.map((p) => p.type).filter((t) => t !== "text");
+  check(doneTitles.includes("Compacted") && !doneTitles.includes("Compacting") && compactions(AHEAD_SLOW).length === 1 && slowSteps.indexOf("data-compaction") === 2, "then Compacted, where its summary ends (after the first step), Compacting gone", { doneTitles, slowSteps });
+
+  // ---- stopped while it's awaited: nothing's compacted, nothing fails
+  await open("Ahead stopped (slow compaction)");
+  const stopBefore = saved(AHEAD_STOP).messages.length;
+  await page.fill(".thread-composer textarea", views);
+  await page.press(".thread-composer textarea", "Enter");
+  const stopWaiting = await until(async () => (await titles()).includes("Compacting"), 15000);
+  await page.locator('.composer button[aria-label="Stop"]').click();
+  await until(async () => saved(AHEAD_STOP).messages.length > stopBefore && !(await replying(AHEAD_STOP)), 15000);
+  await until(async () => !(await titles()).includes("Compacting"), 5000);
+  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && !(await titles()).includes("Compacting"), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length });
+  check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

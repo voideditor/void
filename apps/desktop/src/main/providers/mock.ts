@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ModelOption } from "../../shared/types";
 import { NAMING } from "../agent";
-import { isImage, NO_IMAGE, type ToolResult } from "../agent/loop";
+import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
 import type { Prompt } from "../compaction";
 import type { ProviderModel } from "./connections";
 
@@ -49,7 +49,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
         const chunks = [{ type: "tool-call" as const, toolCallId: `call-${randomUUID().slice(0, 8)}`, toolName: answer.tool, input: answer.input }, finish("tool-calls", 0)];
         return { stream: simulateReadableStream({ initialDelayInMs: answer.delay ?? 100, chunkDelayInMs: 10, chunks }) };
       }
-      const deltas = answer.say.split(/(?<= )/).map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
+      // Its words one by one; a summary's (no gap between them) at once.
+      const deltas = (answer.gap === 0 ? [answer.say] : answer.say.split(/(?<= )/)).map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
       const chunks = [{ type: "text-start" as const, id: "text" }, ...deltas, { type: "text-end" as const, id: "text" }, finish("stop", Math.ceil(answer.say.length / 4))];
       return { stream: simulateReadableStream({ initialDelayInMs: answer.delay, chunkDelayInMs: answer.gap, chunks }) };
     },
@@ -88,7 +89,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
 function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { call: MockCall; said: string; asked: string; compacted: boolean }): Answer | null {
   if (/You MUST summarize the conversation above|Update the existing checkpoint in the conversation above/.test(said)) {
     const slow = call.prompt.some((m) => m.role === "user" && promptText(m).includes("(slow compaction)"));
-    return words(mockSummary(call.prompt, said, compacted), slow ? 2000 : 50);
+    return words(mockSummary(call.prompt, said, compacted), slow ? 2000 : 10, 0);
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);

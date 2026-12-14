@@ -95,7 +95,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
   const resume = <button type="button" className="pr-suggestion" data-kind="resume" disabled={draft.busy} onClick={keepGoing}><Play size={13} /><span className="label">Resume</span></button>;
   const onGitHub = () => void submit(TRY_AGAIN).catch(() => {});
-  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), onGitHub };
+  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
   return (
     <div className="thread" data-chat={thread.id} {...draft.dropProps}>
       {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
@@ -192,17 +192,19 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "on
   reply: Reply;
   pinned: Part | null;
   thinking: boolean;
+  /** A reply's going: its last message, which alone may show Compacting. */
+  going: boolean;
   /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
   onGitHub: () => void;
 }
 
 /** The chat: its messages, the requests none of them shows, and what's still going. */
-function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking, onGitHub }: ChatLogProps) {
+function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking, going, onGitHub }: ChatLogProps) {
   const shown = (r: UserRequest) => messages.some((m) => m.parts.some((p) => isToolUIPart(p) && p.toolCallId === r.id));
   return (
     <>
       {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
-      <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} />
+      <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {requests.filter((r) => !shown(r)).map((r) => <RequestCard key={r.id} request={r} onAnswer={onAnswer} />)}
       <GitHubWanted messages={messages} onConnected={onGitHub} />
       {thinking && <LoaderCircle size={16} className="spin reply-pending" />}
@@ -343,11 +345,14 @@ interface ItemProps {
   onRun?: ((command: string) => void) | undefined;
   /** The checklist pinned under the chat (its call's ID): not drawn where it was written too. */
   pinned: string | null;
+  /** Its reply still going: only then does a compaction being written show (Compacting); stopped, it's nothing. */
+  going?: boolean | undefined;
 }
 
-export function MessageList({ messages, waiting = noWaiting, onAnswer = noAnswer, pinned = null, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[] }) {
-  // Only messages with a checklist are told which is pinned: the others aren't drawn again when it changes.
-  return messages.flatMap(steered).map((m) => <MessageItem key={m.id} message={m} waiting={waiting} onAnswer={onAnswer} pinned={hasTodo(m) ? pinned : null} {...props} />);
+export function MessageList({ messages, waiting = noWaiting, onAnswer = noAnswer, pinned = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[] }) {
+  const shown = messages.flatMap(steered);
+  // Only messages with a checklist are told which is pinned, and only the last whether it's going: the others aren't drawn again when they change.
+  return shown.map((m, i) => <MessageItem key={m.id} message={m} waiting={waiting} onAnswer={onAnswer} pinned={hasTodo(m) ? pinned : null} going={going && i === shown.length - 1} {...props} />);
 }
 
 /** A reply as the turns it was: messages the user added while it ran (spec mode's) where it took them in, between its steps. */
@@ -402,12 +407,13 @@ function AgentReport({ text }: { text: string }) {
 
 /**
  * Where the chat was compacted (docs/design.md, Compacted): while its summary's written, Compacting, a line as a running
- * tool's is; then Compacted, which opens to the summary (an agent's that said none is the line alone); dropped, nothing.
+ * tool's is (its reply `going`: stopped, nothing); then Compacted, which opens to the summary (an agent's that said none is
+ * the line alone); dropped, or begun ahead and not yet gone on from, nothing.
  */
-function Compacted({ data }: { data: unknown }) {
+function Compacted({ data, going }: { data: unknown; going: boolean }) {
   const shown = compactionShown(data);
   const summary = isRecord(data) && typeof data.summary === "string" ? data.summary : null;
-  if (shown === null) return null;
+  if (shown === null || (shown === "compacting" && !going)) return null;
   if (shown === "compacting" || summary === null) {
     return (
       <div className="compacted">
@@ -429,13 +435,12 @@ function Compacted({ data }: { data: unknown }) {
 const IN_GROUP = Symbol("in group");
 
 /**
- * What a reply's part shows as on its own: text, what the agent told the user, a visual, a checklist, where the chat was
- * compacted; IN_GROUP for another tool call, shown in its group of the calls in a row; nothing for steps and reasoning.
+ * What a reply's part shows as on its own: text, what the agent told the user, a visual, a checklist (where the chat was
+ * compacted, MessageItem's); IN_GROUP for another tool call, shown in its group of the calls in a row; nothing for steps and reasoning.
  */
 function partShown(part: UIMessage["parts"][number], i: number, pinned: string | null, onRun: ItemProps["onRun"]): ReactNode | typeof IN_GROUP {
   if (!isToolUIPart(part)) {
-    if (part.type === "text" && part.text) return <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
-    return part.type === "data-compaction" && <Compacted key={`compaction-${i}`} data={part.data} />;
+    return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
   }
   const name = getToolName(part);
   const told = toldText(part);
@@ -447,7 +452,7 @@ function partShown(part: UIMessage["parts"][number], i: number, pinned: string |
   return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
 }
 
-const MessageItem = memo(function MessageItem({ message: m, waiting, onAnswer, onReply, onRun, pinned }: ItemProps) {
+const MessageItem = memo(function MessageItem({ message: m, waiting, onAnswer, onReply, onRun, pinned, going = false }: ItemProps) {
   if (m.role === "user") return <UserMessage message={m} />;
   const shown: ReactNode[] = [];
   let calls: Part[] = [];
@@ -458,7 +463,7 @@ const MessageItem = memo(function MessageItem({ message: m, waiting, onAnswer, o
     if (node) shown.push(node);
   };
   for (const [i, part] of m.parts.entries()) {
-    const node = partShown(part, i, pinned, onRun);
+    const node = part.type === "data-compaction" ? <Compacted key={`compaction-${i}`} data={part.data} going={going} /> : partShown(part, i, pinned, onRun);
     if (node === IN_GROUP && isToolUIPart(part)) calls.push(part);
     else if (node !== IN_GROUP && node) show(node);
   }

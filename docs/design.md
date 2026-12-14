@@ -406,7 +406,10 @@ it's open, after its name. In a chat, what opens (a run of tool calls, a compact
 same chevron before its words, turning down as it opens, as has a group's heading on the board, at its left. A compaction
 whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
 icon's place), in place of the reply's bare spinner; it becomes Compacted in its place, opening to the summary (an agent's
-that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A spec's
+that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
+at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
+where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. A reply
+stopped shows no Compacting. A spec's
 item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
 theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
 (though the agent had marked it done already), as does its turning done.

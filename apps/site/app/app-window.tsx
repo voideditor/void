@@ -245,7 +245,7 @@ export function TaskBox({ typed, typedRef }: { typed: string; typedRef?: React.R
         </span>
         <span className="aw-grow" />
         <span>Claude Opus 5.5</span>
-        <span>Auto</span>
+        <span>Full</span>
       </div>
     </div>
   );
@@ -263,7 +263,7 @@ export function Composer({ typed, pressed, typedRef, suggestion }: { typed: stri
       <div className="aw-pills">
         <span className="aw-grow" />
         <span>Claude Opus 5.5</span>
-        <span>Auto</span>
+        <span>Full</span>
       </div>
     </div>
   );

@@ -1058,7 +1058,7 @@
     height: 700px;
   }
 
-  /* The tabs cut off at the window's edge, the column's toggle gone; under the input box, the model and not Auto. */
+  /* The tabs cut off at the window's edge, the column's toggle gone; under the input box, the model and not Full. */
   .aw-tabs {
     overflow: hidden;
   }

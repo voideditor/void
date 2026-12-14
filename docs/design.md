@@ -610,7 +610,8 @@ last change, as it's left, and as it closes; no Save button.
   done as from the +; then, under Suggested, the repositories suggested, `Folder` their icons, one picked a project at
   once and picked, what's typed going with it): at first the
   project a message was last sent in (else the first), what's sent there going in the one picked; picking one keeps the
-  board, and the worktree picker lists its worktrees; the row's `--hover` behind it pointed at,
+  board, and the worktree picker lists its worktrees (No project's board has the same picker, No project picked at first:
+  another picked, the board stays No project's, what's sent going in that one); the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
   project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project: its name alone (no letter,
   where the heading's words start), nothing under it (its tasks are on its board); clicked, its

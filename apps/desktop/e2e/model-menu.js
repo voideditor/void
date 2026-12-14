@@ -28,6 +28,16 @@ function check(ok, what, got) {
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
+const litIn = (page, selector) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    const view = document.querySelector(".settings-page");
+    if (!el || !view) return null;
+    const box = el.getBoundingClientRect();
+    const page = view.getBoundingClientRect();
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+  }, selector);
 async function until(fn, ms = 10000) {
   const end = Date.now() + ms;
   let got;
@@ -313,10 +323,16 @@ const threads = () =>
   const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
   await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
+  // What it links to, lit a moment: Providers' Connect a provider.
+  const lit = await until(async () => {
+    const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
+    return now?.lit && now;
+  }, 2000);
+  await shot("connect-provider-lit");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders,
-    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers",
-    { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null) },
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Connect a provider",
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Connect a provider lit",
+    { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
   );
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });

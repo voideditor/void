@@ -785,7 +785,10 @@ last change, as it's left, and as it closes; no Save button.
   the middle, each as tall as what's in it: its name in a divider, then its rows, undivided; each setting a row 36 tall:
   its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
-  line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A skill is its name at
+  line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
+  shows its section as far down as what it points at, which is lit a moment (on `--selected` as it's shown, back to its
+  own background over 1.6s): Invite people…'s Create a new team, Team's Create a new team; Add provider and Connect a
+  provider, Providers' Connect a provider (with none connected, its list's search). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in

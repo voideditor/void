@@ -86,6 +86,17 @@ function framesOf([selector, ms]) {
   });
 }
 
+/** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
+const litIn = (page, selector) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    const view = document.querySelector(".settings-page");
+    if (!el || !view) return null;
+    const box = el.getBoundingClientRect();
+    const page = view.getBoundingClientRect();
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+  }, selector);
+
 (async () => {
   const cloud = await fakeCloud(SEED);
   cloud.signIn(DATA, ME);
@@ -155,6 +166,8 @@ function framesOf([selector, ms]) {
     const page = view.getBoundingClientRect();
     return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
   });
+  const newTeamLit = await litIn(page, '.settings-section[data-section="share"] .share-new .button');
+  check(!!newTeamLit?.lit && newTeamLit.text === "Create a new team", "what it links to lit a moment: Team's Create a new team", newTeamLit);
   check(shown.chosen === "Team" && shown.top >= shown.pageTop && shown.bottom <= shown.pageBottom && shown.scrolled > 0, "it opens Settings on Team, scrolled down as far as its Create a new team, clear of the fades", shown);
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone

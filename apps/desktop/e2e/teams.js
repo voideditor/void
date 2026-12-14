@@ -231,7 +231,7 @@ const litIn = (page, selector) =>
   await team(ACME).getByRole("button", { name: "Delete" }).click();
   const ask = page.locator(".alert");
   await ask.waitFor();
-  const asked = await ask.locator(".alert-title").textContent();
+  const asked = [await ask.locator(".alert-title").textContent(), await ask.locator(".alert-description").textContent()];
   await ask.getByRole("button", { name: "Delete" }).click();
   await page.waitForFunction((side) => [...document.querySelectorAll(".team-settings")].map((el) => el.dataset.team).join() === side, SIDE, { timeout: 15000 }).catch(() => null);
   const after = {
@@ -243,7 +243,7 @@ const litIn = (page, selector) =>
     deletes: await team(SIDE).getByRole("button", { name: "Delete" }).count(),
   };
   check(
-    same(after, { asked: "Delete Acme?", gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
+    same(after, { asked: ["Delete Acme?", "Everything in this team will be deleted. This can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
     "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
     after,
   );

@@ -3,6 +3,7 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Bot, FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { compactionShown } from "../shared/compacting";
 import { callText, sentText, userCall } from "../shared/spec";
 import { interrupted, open as workLeft, savedLog, specOf, toldText } from "../shared/specState";
 import type { ChatMode, RequestAnswer, Thread, UserRequest } from "../shared/types";
@@ -174,9 +175,10 @@ function useQueued(reply: UIMessage | undefined, saved: Thread["messages"]): UIM
   }, [reply, saved]);
 }
 
-/** Replying, it's thinking: not while text streams in, or a tool shows its own. */
+/** Replying, it's thinking: not while text streams in, or a tool or its compaction (Compacting) shows its own. */
 function isThinking(reply: UIMessage | undefined): boolean {
   const last = reply?.parts.at(-1);
+  if (last?.type === "data-compaction" && compactionShown(last.data) === "compacting") return false;
   return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last));
 }
 
@@ -385,11 +387,30 @@ function AgentReport({ text }: { text: string }) {
   );
 }
 
-const Compacted = ({ data }: { data: unknown }) => (
-  <Fold className="compacted" icon={FoldVertical} title="Compacted" body="compacted-summary">
-    <Markdown text={isRecord(data) && typeof data.summary === "string" ? data.summary : ""} />
-  </Fold>
-);
+/**
+ * Where the chat was compacted (docs/design.md, Compacted): while its summary's written, Compacting, a line as a running
+ * tool's is; then Compacted, which opens to the summary (an agent's that said none is the line alone); dropped, nothing.
+ */
+function Compacted({ data }: { data: unknown }) {
+  const shown = compactionShown(data);
+  const summary = isRecord(data) && typeof data.summary === "string" ? data.summary : null;
+  if (shown === null) return null;
+  if (shown === "compacting" || summary === null) {
+    return (
+      <div className="compacted">
+        <div className="tool-call-head">
+          {shown === "compacting" ? <LoaderCircle size={13} className="spin" /> : <FoldVertical size={13} />}
+          <span className="tool-call-title">{shown === "compacting" ? "Compacting" : "Compacted"}</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Fold className="compacted" icon={FoldVertical} title="Compacted" body="compacted-summary">
+      <Markdown text={summary} />
+    </Fold>
+  );
+}
 
 /** A tool call that's a line of its group (see partShown). */
 const IN_GROUP = Symbol("in group");

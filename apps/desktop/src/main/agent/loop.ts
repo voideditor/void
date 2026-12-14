@@ -129,7 +129,15 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   const { compaction, after, messages } = await fromLatest(resumed ? [...history.slice(0, -1), ...wholeSteps(resumed)] : history, tools);
   const system = systemPrompt(ctx);
   const startSize = () => measuredSize(thread, after) ?? estimate(JSON.stringify(messages)) + estimate(system) + estimate(JSON.stringify(Object.keys(tools)));
-  const compactions = compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize });
+  // A compaction shows as it starts (Compacting), once the reply's begun: its message is there to hold it.
+  let tell: ((chunk: UIMessageChunk) => void) | null = null;
+  const early: UIMessageChunk[] = [];
+  const onStart = (id: string) => {
+    const chunk: UIMessageChunk = { type: "data-compaction", id, data: { compacting: true } };
+    if (tell) tell(chunk);
+    else early.push(chunk);
+  };
+  const compactions = compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize, onStart });
   const steering = experimental_createSteering();
   reply.steering = steering;
   let usage: number | undefined;
@@ -159,12 +167,26 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     ...(resumed && { originalMessages: [resumed] }),
     messageMetadata: ({ part }) => (part.type === "start" ? { from: thread.messages.length, ...(resumed && { resumes: true }) } : undefined),
   }).pipeThrough(
-    // A compaction shows before the step it was made for.
+    // A compaction, made, shows before the step it was made for, after the steering it took in (the part that said it was
+    // going, shown as it began, is before that): a part of its own, that one cleared, so the chat's read back as it was sent.
     new TransformStream<UIMessageChunk, UIMessageChunk>({
       transform(chunk, controller) {
         const made = chunk.type === "start-step" ? compactions.made.get(step++) : undefined;
-        if (made) controller.enqueue({ type: "data-compaction", id: made.id, data: made.data });
+        if (made) {
+          controller.enqueue({ type: "data-compaction", id: made.wait, data: {} });
+          controller.enqueue({ type: "data-compaction", id: made.id, data: made.data });
+        }
         controller.enqueue(chunk);
+        if (chunk.type === "start" && !tell) {
+          tell = (going) => {
+            try {
+              controller.enqueue(going);
+            } catch {
+              // The reply's over (stopped): nothing to show it in.
+            }
+          };
+          for (const going of early.splice(0)) tell(going);
+        }
       },
     }),
   );

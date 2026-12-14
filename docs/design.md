@@ -401,7 +401,10 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--faint`, pointing right while it's folded and down while
 it's open, after its name. In a chat, what opens (a run of tool calls, a compaction, an agent's report) has the
-same chevron before its words, turning down as it opens, as has a group's heading on the board, at its left. A spec's
+same chevron before its words, turning down as it opens, as has a group's heading on the board, at its left. A compaction
+whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
+icon's place), in place of the reply's bare spinner; it becomes Compacted in its place, opening to the summary (an agent's
+that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A spec's
 item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
 theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
 (though the agent had marked it done already), as does its turning done.
@@ -554,8 +557,9 @@ agent's at work: two and a half, its dots 1.5 apart, 15 by 18 (`assets/void-brai
 
 Under a spec while its agent works. The plan it keeps for this reply, if it has one: its steps in a box, as a checklist's
 are, not opened or closed. Under it a line: the Braille cube, small, under the plan's icons; what the agent's doing, in
-`--muted` (the tool it's running as its line says it, "Editing cart.ts"; "Waiting on you" while a request holds it; else
-"Thinking"); and how long the reply's been going, in `--faint` ("11m 14s"). Under that, under its words, "N subagents
+`--muted` (the tool it's running as its line says it, "Editing cart.ts"; "Waiting on you" while a request holds it;
+"Compacting" while its chat's summary is written; else "Thinking"); and how long the reply's been going, in `--faint`
+("11m 14s"). Under that, under its words, "N subagents
 running" in `--faint` (`--text-sm`): its own and a task's branches' agents. With no reply going and subagents still at
 it, that line alone, by the cube.
 

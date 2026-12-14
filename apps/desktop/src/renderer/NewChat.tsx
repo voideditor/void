@@ -1,6 +1,6 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
+import { NO_PROJECT, PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
 import { useFileDrop } from "./attachments";
@@ -16,7 +16,7 @@ import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
-import type { Box, Shell } from "./shell";
+import type { Box, Shell, View } from "./shell";
 import type { ShellActions } from "./shellActions";
 import type { Target } from "./target";
 import { Tip } from "./Tip";
@@ -140,13 +140,19 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
-  const project = state.projects.find((p) => p.id === target.projectId);
+  const sendTo = useSendTo(view, target);
+  const to = sendTo.to;
+  const project = state.projects.find((p) => p.id === to.projectId);
   const justMe = useJustMe(justMeFor);
   const [every, setEvery] = useState<Every>("day");
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
-  /** Another place picked for it (a worktree, or a project on every project's board): what's typed goes with it. */
+  /**
+   * Another place picked for it (a worktree, or a project on every project's board): what's typed goes with it. On No
+   * project's board, another project's place is only where it's sent, the board and what's typed staying put.
+   */
   const move = (moved: Target) => {
+    if (sendTo.pick(moved)) return;
     box.move(moved);
     actions.moveBox(moved);
   };
@@ -161,7 +167,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, every } : { ...t, kind });
     try {
-      await actions.makeTask({ target, send, files }, target, typed, made(how, task));
+      await actions.makeTask({ target: to, send, files }, to, typed, made(how, task));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -204,13 +210,13 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onSubmitAlt={submit("backlog")}
         >
           <Expander open={box.open} held={box.held} onToggle={box.toggle} />
-          <WorktreePicker target={target} project={project} onPick={move} />
-          {/* On every project's board, the project it goes in, right of its worktree. */}
-          {view.kind === "all" && <ProjectPicker projects={state.projects} target={target} onPick={move} onAsk={actions.askNewProject} />}
+          <WorktreePicker target={to} project={project} onPick={move} />
+          {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
+          {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects} target={to} onPick={move} onAsk={actions.askNewProject} />}
         </Composer>
       </div>
       <div className="new-chat-under">
-        <AgentChats target={target} onContinue={actions.attachAgentChat} />
+        <AgentChats target={to} onContinue={actions.attachAgentChat} />
       </div>
     </div>
   );
@@ -294,7 +300,24 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * On every project's board, right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
+ * Where what the box sends goes (`to`): its own place; on No project's board, a project picked in it instead, as every
+ * project's board has it, the board staying No project's. Shown again later, it's No project's again (the pick was its box's
+ * then, `on`). `pick`, a place picked: true where it's only where it's sent (No project's board, another project's place).
+ */
+function useSendTo(view: View, target: Target) {
+  const [elsewhere, setElsewhere] = useState<{ on: Target; to: Target } | null>(null);
+  const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
+  const to = (onNoProject && elsewhere?.on === target && elsewhere.to) || target;
+  const pick = (moved: Target) => {
+    if (!onNoProject) return false;
+    setElsewhere(moved.projectId === NO_PROJECT ? null : { on: target, to: moved });
+    return moved.projectId !== NO_PROJECT;
+  };
+  return { to, onNoProject, pick };
+}
+
+/**
+ * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
  * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
  * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
  * going with it. At first, the project a message was last sent in.

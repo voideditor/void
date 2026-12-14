@@ -500,10 +500,10 @@ function installRecorder() {
     await sleep(300);
   };
 
-  // The chat mode: its pill under its input box opened, `name`'s in its list ("Legacy", Chat mode; or "Spec", Spec mode).
+  // The chat mode: its pill under its input box opened, `name`'s in its list ("Legacy", Chat view; or "Spec", Spec view).
   const mode = async (name) => {
     await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-    const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec mode" : "Chat mode" });
+    const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec view" : "Chat view" });
     await item.waitFor();
     return item;
   };

@@ -100,7 +100,7 @@ const threads = () =>
 
   // ---- Spec mode: no spec note
   await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Spec mode" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
   await until(async () => (await page.locator('.main-header .main-tab[data-view="spec"]').count()) === 1);
   check((await page.locator(".messages:not([hidden]) :is(.spec-note, .system-prompt-card, .instructions)").count()) === 0, "in Spec mode, the chat shows its spec's items: no spec note, no system prompt");
 

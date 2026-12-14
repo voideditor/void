@@ -574,11 +574,11 @@ function installPointer() {
 
   // ---- in a chat: Spec and Legacy (the chat drawn whole again, at its bottom), a group of tool calls
   {
-    // The chat mode, from its pill's list under its input box ("Legacy", Chat mode; or "Spec", Spec mode), timed from its pick
+    // The chat mode, from its pill's list under its input box ("Legacy", Chat view; or "Spec", Spec view), timed from its pick
     // there (the list opened first).
     const mode = (name) => async () => {
       await click(page.locator('.thread-composer .pill[aria-label="Mode"]:visible'));
-      const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec mode" : "Chat mode" });
+      const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec view" : "Chat view" });
       await item.waitFor();
       return clickOn(item);
     };

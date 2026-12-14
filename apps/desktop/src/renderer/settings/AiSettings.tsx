@@ -204,7 +204,7 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** In Settings › Configurations: the default model, whether to ask before commands and edits, and the mode each kind of new chat starts in. */
+/** In Settings › Configurations: the default model, whether to ask before commands and edits, and the view each kind of new chat starts in. */
 export function ChatSettings() {
   const { settings, change } = useAiSettingsChange();
   if (!settings) return null;
@@ -229,7 +229,7 @@ export function ChatSettings() {
           <Switch.Thumb className="switch-thumb" />
         </Switch.Root>
       </label>
-      {/* Each kind of new chat's mode, picked as a chat's is (ModeChoice), at the row's right as a switch is. */}
+      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), at the row's right as a switch is. */}
       {DEFAULTS.map(({ role, label }) => (
         <div key={role} className="setting setting-switch">
           <span>{label}</span>
@@ -240,7 +240,7 @@ export function ChatSettings() {
   );
 }
 
-/** The mode each new chat starts in, by who it is: at first, Swarm Managers' Spec mode, agents' and reviewers' Chat mode. */
+/** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' and reviewers' Chat view. */
 const DEFAULTS: { role: ChatRole; label: string }[] = [
   { role: "manager", label: "Swarm Manager default" },
   { role: "agent", label: "Agent default" },

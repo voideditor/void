@@ -2,7 +2,7 @@
 // turn of an agent's that its Swarm Manager began ends with a message in the Swarm Manager's chat from the app, "[agent report]
 // …", which starts its turn: each agent's as it finishes, not once all have; one that finishes while the Swarm Manager works on
 // comes once that turn ends, not into it; none for a turn the user stopped; the Swarm Manager stopped with one waiting, it's
-// left in its chat for its next turn, which it doesn't start. Another chat reads it as the app's, not the user's; Spec mode
+// left in its chat for its next turn, which it doesn't start. Another chat reads it as the app's, not the user's; Spec view
 // shows no item for it. (tasks.js checks its words and its line in the chat; tasks.js and previews.js, none after a turn
 // the Swarm Manager waited for, nor one the user began in the agent's tab.)
 // Usage: node e2e/reports.js
@@ -145,14 +145,14 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await sleep(1500);
   check(reports().length === had, "a turn the user began in the agent's tab: no report", reports().length);
 
-  // ---- Spec mode: no item for a report
+  // ---- Spec view: no item for a report
   await openTab("Swarm Manager");
   await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Spec mode" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
   await page.locator(".messages:not([hidden]) .spec > .spec-item").first().waitFor({ timeout: 10000 });
   const items = await page.locator(".messages:not([hidden]) .spec > .spec-item .spec-text").allTextContents();
   const asked = saved(M).messages.filter((m) => m.role === "user" && m.text.startsWith("[text ")).length;
-  check(items.length === asked && !items.some((t) => /agent report|one finished/.test(t)), "in Spec mode, the user's items alone: no report among them", { items: items.map((t) => t.slice(0, 50)), asked });
+  check(items.length === asked && !items.some((t) => /agent report|one finished/.test(t)), "in Spec view, the user's items alone: no report among them", { items: items.map((t) => t.slice(0, 50)), asked });
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

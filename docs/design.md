@@ -205,7 +205,7 @@ in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the who
 
 ### Segmented — `Segmented`, `.segmented`
 
-One of a few, each an icon, picked where it is (a chat's mode: Chat view, `MessageSquare`, and Spec view, `ListChecks`),
+One of a few, each an icon, picked where it is (New worktree mode: Void CoW, `Rocket`, and Git default, `GitBranch`),
 one always picked (the one picked, clicked, stays so): Radix's ToggleGroup, as tall as a pill, each 24 square,
 `--radius-xs`, in `--muted`, `--hover` pointed at; the one picked on `--selected`, in `--text`; each one's tooltip its name.
 One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming soon").
@@ -220,10 +220,11 @@ what it does and says.
 
 ### Pill — `.pill`
 
-A picker's button where there's no room for a field (the model, the effort, a worktree): 28 tall, `--radius-sm`, its
+A picker's button where there's no room for a field (the model, the effort, a worktree, a chat's mode): 28 tall, `--radius-sm`, its
 icon and words in `--muted`, pointed at, open or not (clicking never darkens them); `--hover` when pointed at or open. Its
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
-(`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked. One
+(`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
+(a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: the task box's You, Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
 setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does, its room kept.
@@ -719,10 +720,10 @@ last change, as it's left, and as it closes; no Save button.
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
-  priority and who made it (Project › title). Under its input box, at its left, its mode, a switch of its two (`ModeSwitch`,
-  a Segmented), each an icon named by its tooltip: Chat view (`MessageSquare`), a conversation, and Spec view (`ListChecks`),
-  the chat as a spec, its items, the one it's in picked; the other picked, shown at once, then saved (a side chat has none:
-  it's a conversation). In a narrow
+  priority and who made it (Project › title). Under its input box, at its left, its mode (`ModeSwitch`), a pill as the
+  task box's Makes is, the one it's in, its icon and name: Chat mode (`MessageSquare`), a conversation, or Spec mode
+  (`ListChecks`), the chat as a spec, its items. Its list has both, the one it's in picked; the other picked, shown at once,
+  then saved (a side chat has none: it's a conversation). In a narrow
   chat it keeps its room: the model's pill beside it is cut short first, never over it.
   Under it, its tab bar: its tabs: its chat's, one, Swarm Manager
   whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
@@ -743,8 +744,8 @@ last change, as it's left, and as it closes; no Save button.
   its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
   list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
   none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work goes on till
-  their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Bot`, the
-  agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  their reports (A chat's messages) have been taken in. In Chat mode, a line (`Fold`, `.agent-report`: `Bot`, the
+  agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; no item in Spec mode. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -850,10 +851,11 @@ last change, as it's left, and as it closes; no Save button.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
-  alone, at the right). Configurations has, after Ask before running commands or changing files, the view each kind of new
-  chat starts in, picked as a chat's is (`ModeChoice`: Chat view or Spec view, at the row's right as a switch is): Swarm
-  Manager default (Spec view at first; where the one mode new chats all started in was saved, as that was), Agent default
-  and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it after. Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  alone, at the right). Configurations has, after Ask before running commands or changing files, the mode each kind of new
+  chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat mode or Spec mode, at the row's right as a switch is,
+  its list lined up with its right): Swarm Manager default (Spec mode at first; where the one mode new chats all started in
+  was saved, as that was), Agent default and Reviewer default (Chat mode at first); a chat's own (`ModeSwitch`) changes it
+  after. Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
@@ -875,7 +877,7 @@ last change, as it's left, and as it closes; no Save button.
   the background (bash's run_in_background) reports the same way when it ends on its own: "[agent report] Background command
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   background task, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
-  project's secrets hidden); a preview's server too, once it served (A preview). In Chat view, the same line as a task's
+  project's secrets hidden); a preview's server too, once it served (A preview). In Chat mode, the same line as a task's
   agent's report.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside

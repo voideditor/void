@@ -160,33 +160,55 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForTimeout(200);
   check((await menuItems()).length === 0, "right-clicking Swarm Manager: no menu (its mode's under its input box)", await menuItems());
   await page.keyboard.press("Escape");
-  // Its mode, under its input box at its left: a switch of two icons, Chat view and Spec view (their tooltips), Chat view
-  // picked; Spec view clicked, the chat a spec.
-  const modeSwitch = page.locator(".thread-composer .mode-switch:visible");
-  const option = (name) => modeSwitch.locator(`.segmented-item[aria-label="${name} view"]`);
-  const picked = async () => modeSwitch.locator('.segmented-item[data-state="on"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  const options = await modeSwitch.locator(".segmented-item").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.innerText.trim(), el.querySelectorAll("svg").length]));
-  check(same(options, [["Chat view", "", 1], ["Spec view", "", 1]]) && same(await picked(), ["Chat view"]), "under its input box, at its left: a switch of two icons, Chat view and Spec view, Chat view picked", { options, picked: await picked() });
-  await option("Spec").hover();
-  const tip = await until(async () => (await page.locator(".tooltip").allInnerTexts()).join() === "Spec view", 3000);
-  check(!!tip, "pointed at, each says which it is in a tooltip: Spec view", await page.locator(".tooltip").allInnerTexts());
-  await option("Spec").click();
+  // Its mode, under its input box at its left: a pill of the one it's in, its icon and name, Chat mode; clicked, its list,
+  // Chat mode and Spec mode, each its icon and name, Chat mode picked; Spec mode picked, the chat a spec.
+  const modePill = page.locator('.thread-composer .pill[aria-label="Mode"]:visible');
+  const pill = () => modePill.evaluate((el) => ({ text: el.innerText.trim(), icon: el.querySelector(":scope > svg")?.outerHTML ?? null, left: el.parentElement.matches(".composer-options") }));
+  /** Its list, opened: each mode's name, whether it's picked, and its icon. */
+  const modeList = async () => {
+    await modePill.click();
+    await page.locator(".select-menu").waitFor();
+    return page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => ({ name: el.innerText.trim(), picked: el.dataset.state === "checked", icon: el.querySelector(":scope > svg")?.outerHTML ?? null })));
+  };
+  /** Mode `name` ("Chat mode" or "Spec mode") picked from its list, opened if it isn't. */
+  const pickMode = async (name) => {
+    if ((await page.locator(".select-menu").count()) === 0) await modePill.click();
+    await page.locator(".select-menu .menu-item", { hasText: name }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+  };
+  const atFirst = await pill();
+  const modes = await modeList();
+  check(
+    atFirst.text === "Chat mode" && atFirst.left && same(modes.map((m) => [m.name, m.picked]), [["Chat mode", true], ["Spec mode", false]]) && modes.every((m) => m.icon) && modes[0].icon !== modes[1].icon && atFirst.icon === modes[0].icon && (await page.locator(".select-menu .menu-check").count()) === 0,
+    "under its input box, at its left: a pill of the mode it's in, its icon and name, Chat mode; clicked, its list, Chat mode and Spec mode, each its icon, Chat mode picked by its background",
+    { pill: atFirst, modes },
+  );
+  await pickMode("Spec mode");
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
     same(await header(), ["Swarm Manager*"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 0,
-    "Spec makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
+    "Spec mode makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
     { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
   );
-  check(same(await picked(), ["Spec view"]), "its switch then: Spec view picked", await picked());
-  // A switch, not a toggle: the one picked, clicked, stays so.
-  await option("Spec").click();
+  const inSpec = await pill();
+  check(inSpec.text === "Spec mode" && inSpec.icon === modes[1].icon, "its pill then: Spec mode, its icon", inSpec);
+  // The one it's in, picked again: still so.
+  await pickMode("Spec mode");
   await page.waitForTimeout(400);
-  check(same(await picked(), ["Spec view"]) && (await view()) === "spec" && chatMode() === "spec", "Spec view clicked again: still Spec view (a switch, not a toggle)", { picked: await picked(), view: await view() });
-  await option("Chat").click();
+  check((await pill()).text === "Spec mode" && (await view()) === "spec" && chatMode() === "spec", "Spec mode picked again: still Spec mode", { pill: await pill(), view: await view() });
+  // A key typed with the focus back on its pill picks nothing (no mode by its first letter): it goes to the input box.
+  const focused = await modePill.evaluate((el) => el === document.activeElement);
+  await page.keyboard.type("c");
+  await page.waitForTimeout(400);
+  const replyBox = page.locator(".thread-composer textarea:visible");
+  const typed = await replyBox.inputValue();
+  check(focused && typed === "c" && (await pill()).text === "Spec mode" && (await view()) === "spec" && chatMode() === "spec", "a key typed then, its pill focused, picks nothing: it goes to the input box", { focused, typed, pill: await pill(), chat: chatMode() });
+  await replyBox.fill("");
+  await pickMode("Chat mode");
   await until(async () => (await view()) === "chat" && chatMode() === "legacy");
   check(
     same(await header(), ["Swarm Manager*"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
-    "Chat makes it a conversation again, its messages shown",
+    "Chat mode makes it a conversation again, its messages shown",
     { header: await header(), view: await view(), chat: chatMode() },
   );
 
@@ -232,17 +254,16 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
   const topBefore = await tabTop();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 860));
-  // In a narrow chat: nothing over its mode switch (the model's pill beside it is cut short instead).
-  const switchClear = await until(() =>
+  // In a narrow chat: nothing over its mode's pill, its name whole (the model's pill beside it is cut short instead).
+  const pillClear = await until(() =>
     page.evaluate(() => {
-      const items = [...document.querySelectorAll(".thread-composer .mode-switch .segmented-item")].filter((el) => el.offsetParent);
-      return items.length === 2 && items.every((el) => {
-        const b = el.getBoundingClientRect();
-        return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
-      });
+      const pill = [...document.querySelectorAll('.thread-composer .pill[aria-label="Mode"]')].find((el) => el.offsetParent);
+      const label = pill?.querySelector(".pill-label");
+      const b = pill?.getBoundingClientRect();
+      return !!label && label.scrollWidth <= label.clientWidth && [0.1, 0.5, 0.9].every((x) => pill.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height / 2)));
     }),
   3000);
-  check(!!switchClear, "in a narrow chat, nothing over its mode switch: the model's pill beside it is cut short instead");
+  check(!!pillClear, "in a narrow chat, nothing over its mode's pill, its name whole: the model's pill beside it is cut short instead");
   for (let i = 0; i < 8; i++) await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await page.locator(".main-header .main-tab-item").count()) >= 9, 5000);
   const overflow = await page.evaluate(() => {

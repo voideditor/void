@@ -8,7 +8,8 @@ import type { ProviderModel } from "./connections";
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
- * "/overflow" fail as a provider can; its commands answer in words. A review gives its verdict (toolAnswer).
+ * "/overflow" fail as a provider can; its commands answer in words. A review gives its verdict (toolAnswer). A chat that says
+ * "(slow compaction)" takes 2 s to summarize, long enough to see it written (Compacting).
  */
 
 /** What it was sent. */
@@ -85,7 +86,10 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
 
 /** Its answers to compaction's requests, to a request too long ("/overflow"), to naming a task, and to its commands. */
 function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { call: MockCall; said: string; asked: string; compacted: boolean }): Answer | null {
-  if (/You MUST summarize the conversation above|Update the existing checkpoint in the conversation above/.test(said)) return words(mockSummary(call.prompt, said, compacted));
+  if (/You MUST summarize the conversation above|Update the existing checkpoint in the conversation above/.test(said)) {
+    const slow = call.prompt.some((m) => m.role === "user" && promptText(m).includes("(slow compaction)"));
+    return words(mockSummary(call.prompt, said, compacted), slow ? 2000 : 50);
+  }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
   // Naming a task: what its line "AI title: …" says, else its first line.

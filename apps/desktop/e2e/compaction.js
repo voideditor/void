@@ -4,7 +4,8 @@
 // as text beside it and the message it answers after it; the reply shows Compacted, which opens to the
 // summary. The next reply goes on from it, not compacted again. /compact compacts now, bringing the
 // summary up to date. A model whose window isn't known is compacted when its call's rejected as too
-// long: the chat sent as text, and the call made again.
+// long: the chat sent as text, and the call made again. While a summary's written, the reply shows
+// Compacting, a line as a running tool's is, which becomes Compacted in its place.
 // Usage: node e2e/compaction.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -85,6 +86,8 @@ const LONG = chat("Long", 30, { model: "claude-opus-5-5" });
 const MID = chat("Mid", 15, { model: "claude-opus-5-5", createdAt: at + 1, updatedAt: at - 2 });
 fs.writeFileSync(path.join(REPO, "big.txt"), `${Array.from({ length: 400 }, (_, i) => `line ${i}: ${words(18)}`).join("\n")}\n`);
 const UNKNOWN = chat("Unknown", 4, { model: "claude-sonnet-5-5", createdAt: at + 2, updatedAt: at - 1 });
+// As Long, past its window, its summary taking 2 s (the mock's "(slow compaction)"): long enough to see it written.
+const SLOW = chat("Slow (slow compaction)", 30, { model: "claude-opus-5-5", createdAt: at + 3, updatedAt: at - 3 });
 const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
 const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).filter((p) => p.type === "data-compaction").map((p) => ({ message: m.id, ...p.data })));
 
@@ -105,7 +108,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
    * agent (Mid, Unknown) by that row, then its tab over the chat.
    */
   const open = async (title) => {
-    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2" }[title];
+    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Long"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
@@ -202,6 +205,23 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     { made: made.map((c) => c.summary), reply: textOf(reply).slice(0, 120) },
   );
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "no error shows: no popup");
+
+  // ---- while its summary's written: Compacting, a line as a running tool's is, in place of the reply's bare spinner; then,
+  // in its place, Compacted; and only the compaction made is kept
+  await open("Slow (slow compaction)");
+  const slowBefore = saved(SLOW).messages.length;
+  await page.fill(".thread-composer textarea", "Carry on.");
+  await page.press(".thread-composer textarea", "Enter");
+  const titles = () => page.locator(".messages:not([hidden]) .reply .compacted .tool-call-title").allInnerTexts();
+  const going = await until(async () => (await titles()).includes("Compacting"), 5000);
+  const spinner = await page.locator(".messages:not([hidden]) .reply-pending").count();
+  const spun = await page.locator(".messages:not([hidden]) .reply .compacted .tool-call-head .spin").count();
+  check(!!going && spinner === 0 && spun === 1, "while its summary's written: Compacting in the reply, its spinner as a running tool's, and no bare one under it", { titles: await titles(), spinner, spun });
+  await until(async () => saved(SLOW).messages.length >= slowBefore + 2 && !(await replying(SLOW)), 30000);
+  const after = await titles();
+  check(after.at(-1) === "Compacted" && !after.includes("Compacting"), "then, in its place, Compacted", after);
+  const kept = saved(SLOW).messages.flatMap((m) => (m.parts ?? []).filter((p) => p.type === "data-compaction").map((p) => p.data));
+  check(kept.length === 1 && typeof kept[0].summary === "string" && kept[0].compacting === undefined, "and only the compaction made is kept", kept);
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

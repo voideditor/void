@@ -1,3 +1,4 @@
+import { compactionShown } from "../shared/compacting";
 import { userCall } from "../shared/spec";
 import type { Message } from "../shared/types";
 
@@ -44,7 +45,8 @@ export function linesOf(message: Message, { user = "User", resultChars = RESULT_
   if (message.role === "user" || !message.parts) return [`${message.role === "user" ? user : "Assistant"}: ${message.text}`];
   const lines = message.parts.flatMap((part) => {
     if (part.type === "text") return part.text.trim() ? [`Assistant: ${part.text}`] : [];
-    if (part.type === "data-compaction") return ["[The chat before this was summarized.]"];
+    // Only one made: a reply still being written may hold one going (Compacting).
+    if (part.type === "data-compaction") return compactionShown("data" in part ? part.data : null) === "compacted" ? ["[The chat before this was summarized.]"] : [];
     const line = callLine(part, resultChars);
     return line ? [line] : [];
   });

@@ -1,6 +1,7 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { compactionShown } from "../shared/compacting";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
@@ -441,8 +442,15 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
   }
 }
 
-/** Saved besides text and finished tool calls (one cut off before its result can't be sent back to a model). */
-const KEPT = new Set(["step-start", "steering-message", "data-compaction"]);
+/** Saved besides text, finished tool calls (one cut off before its result can't be sent back to a model) and compactions made. */
+const KEPT = new Set(["step-start", "steering-message"]);
+
+/** A reply's part, kept: not a compaction still going when the reply stopped (Compacting), or one an agent dropped. */
+function kept(part: UIMessage["parts"][number]): boolean {
+  if (part.type === "text") return part.text.trim() !== "";
+  if (part.type === "data-compaction") return compactionShown("data" in part ? part.data : null) === "compacted";
+  return KEPT.has(part.type) || ("toolCallId" in part && (part.state === "output-available" || part.state === "output-error"));
+}
 
 /**
  * Saves the reply after the chat's first `from` messages (in place of the last of them, if it `resumes` it), the messages
@@ -450,9 +458,7 @@ const KEPT = new Set(["step-start", "steering-message", "data-compaction"]);
  * big the chat was as the model last saw it; null with nothing to save.
  */
 async function saveReply(threadId: string, reply: UIMessage, o: { from: number; resumes: boolean; finished: boolean; usage: number | undefined }): Promise<string | null> {
-  const parts = reply.parts.filter((part) =>
-    part.type === "text" ? part.text.trim() !== "" : KEPT.has(part.type) || ("toolCallId" in part && (part.state === "output-available" || part.state === "output-error")),
-  );
+  const parts = reply.parts.filter(kept);
   if (!parts.some((part) => part.type !== "step-start" && part.type !== "steering-message")) return null;
   let last: string | null = null;
   await update(threadId, (thread) => {

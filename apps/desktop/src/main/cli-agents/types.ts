@@ -5,12 +5,16 @@ import { z } from "zod";
  * from one is one of its turns in the chat's worktree, with the app's system prompt and its tools over MCP (bridge.ts).
  */
 
-/** `server`: an MCP tool's server; null for a tool of the agent's own. */
+/**
+ * `server`: an MCP tool's server; null for a tool of the agent's own. A compaction, the agent's of its own conversation:
+ * started, made (`summary`, where it says it) or dropped (it stopped without making one).
+ */
 export type AgentEvent =
   | { type: "session"; id: string }
   | { type: "text"; delta: string }
   | { type: "tool-start"; id: string; name: string; server: string | null; input: unknown }
-  | { type: "tool-end"; id: string; output: string; error: boolean };
+  | { type: "tool-end"; id: string; output: string; error: boolean }
+  | { type: "compaction"; state: "started" | "made" | "dropped"; summary?: string };
 
 /** A tool call as it starts: its tool, the tool's server, and its input. */
 export type Call = Omit<Extract<AgentEvent, { type: "tool-start" }>, "type" | "id">;

@@ -252,10 +252,12 @@ export async function compactNow(o: { model: LanguageModel; system: string; hist
 
 /**
  * A reply's compactions: before a call once the request's at the window less what's kept free (`prepareStep`), and once a call
- * is rejected as too long (`overflow`, the call to make again), each made shown before its step (`made`).
+ * is rejected as too long (`overflow`, the call to make again), each said as it starts (`onStart`, the ID of a part showing
+ * Compacting while it's written) and, made, shown before its step's start as a part of its own (`made`), that one cleared:
+ * where its summary ends, after the steering the step took in (sent after the summary), as the chat's read back from.
  */
-export function compactor(o: { model: LanguageModel; system: string; tools: ToolSet; window: number | null; signal: AbortSignal; latest: Compaction | null; startSize: () => number }) {
-  const made = new Map<number, { id: string; data: Compaction }>();
+export function compactor(o: { model: LanguageModel; system: string; tools: ToolSet; window: number | null; signal: AbortSignal; latest: Compaction | null; startSize: () => number; onStart?: (id: string) => void }) {
+  const made = new Map<number, { id: string; wait: string; data: Compaction }>();
   const cap = ceiling(o.window ?? UNKNOWN_WINDOW);
   let latest = o.latest;
   // The step going, its messages and how many of the SDK's they stand for, and one compacted as its call was rejected, which
@@ -268,6 +270,8 @@ export function compactor(o: { model: LanguageModel; system: string; tools: Tool
 
   /** The chat compacted before step `at`'s call; the user's messages it's to answer stay after the summary. */
   const compact = async (messages: ModelMessage[], at: number, rejected: number | null) => {
+    const wait = randomUUID();
+    o.onStart?.(wait);
     const kept = pending(messages);
     const conversation = messages.slice(0, messages.length - kept);
     // Sent as it is while it fits the window less the summary's room; rejected, as text, a share of what was.
@@ -275,7 +279,7 @@ export function compactor(o: { model: LanguageModel; system: string; tools: Tool
     const summary = await summarize({ ...o, messages: conversation, update: latest !== null, budget, asText: rejected !== null });
     const data: Compaction = { summary, recent: recentText(conversation.slice(isCheckpoint(conversation[0]) ? 1 : 0), !!latest?.recent), kept };
     latest = data;
-    made.set(at, { id: randomUUID(), data });
+    made.set(at, { id: randomUUID(), wait, data });
     return { data, messages: [checkpointMessage(data), ...messages.slice(messages.length - kept)] };
   };
 

@@ -6,7 +6,8 @@
 // past 967K, within one Claude Code (one long turn) and with a Claude Code per turn, each going on from the last (as Void
 // runs a chat's turns); without Void's window the same chat compacts at 380K; a 200K model's not at 120K, and at 190K.
 // Each chat's first reply is small: Claude Code takes the first request's size as what every request carries (system
-// prompt, tools), and raises a chat's window past a big one. No real model, account or credits: Claude Code's home is a
+// prompt, tools), and raises a chat's window past a big one. Void shows its compaction as it says it (its ClaudeTurn, given
+// the messages): Compacting from its status, Compacted at its boundary, then with its summary. No real model, account or credits: Claude Code's home is a
 // scratch one, its API key is made up, and every request it makes goes to the stand-in, which the checks make sure of.
 // Usage: node e2e/claude-code-compaction.js   (after a build)
 const http = require("node:http");
@@ -37,7 +38,7 @@ for (const dir of [HOME, CWD]) fs.mkdirSync(dir, { recursive: true });
 // The Claude Code the app runs from source (claude-code.ts's bundledClaude): the SDK's own, for this machine.
 const sdk = createRequire(require.resolve("@anthropic-ai/claude-agent-sdk"));
 const CLAUDE = path.join(path.dirname(sdk.resolve(`@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}/package.json`)), "claude");
-const { options } = require(path.join(APP, "dist", "main", "cli-agents", "claude-code.js"));
+const { options, ClaudeTurn } = require(path.join(APP, "dist", "main", "cli-agents", "claude-code.js"));
 
 // ---- the stand-in API: each reply says the chat is now `next` tokens; one asked to summarize the chat (a compaction) is
 // answered with a summary, and says the chat is small again.
@@ -107,7 +108,7 @@ const isolated = (port) => ({
  */
 async function chat(port, { model, tokens, control = false, resumed = false }) {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
-  const steps = tokens.map((_, i) => ({ step: i + 1, compacted: null, before: null, window: null, threshold: null, error: null }));
+  const steps = tokens.map((_, i) => ({ step: i + 1, compacted: null, before: null, window: null, threshold: null, error: null, shown: [] }));
   let session = null;
   for (const group of resumed ? steps.map((s) => [s]) : [steps]) {
     const abort = new AbortController();
@@ -118,6 +119,8 @@ async function chat(port, { model, tokens, control = false, resumed = false }) {
     o.env = { ...o.env, ...isolated(port) };
     let current = group[0];
     let answered = () => {};
+    // What Void makes of its messages (its ClaudeTurn): the compactions it shows, as it'd show them.
+    const shown = new ClaudeTurn({ emit: (event) => event.type === "compaction" && current.shown.push(event.summary ? "made, with its summary" : event.state) });
     // A step's message, then, once it's answered, the next's: the reply to each says the chat's then its `tokens`.
     async function* input() {
       for (const s of group) {
@@ -131,6 +134,7 @@ async function chat(port, { model, tokens, control = false, resumed = false }) {
     const q = query({ prompt: input(), options: o });
     try {
       for await (const m of q) {
+        shown.handle(m);
         if (m.session_id) session = m.session_id;
         if (m.type === "system" && m.subtype === "compact_boundary") Object.assign(current, { compacted: m.compact_metadata.trigger, before: m.compact_metadata.pre_tokens });
         if (m.type === "result") {
@@ -172,6 +176,11 @@ async function chat(port, { model, tokens, control = false, resumed = false }) {
     check(whole[0].window === 1_000_000 && whole[0].threshold === 967_000, `${how}: Claude Code says it'll compact a 1M model's chat at 967K, of its 1M`, whole[0]);
     check(whole[2].compacted === null && whole[3].compacted === null, `${how}: it doesn't compact at 380K or at 600K`, whole);
     check(whole[4].compacted === "auto" && whole[4].before >= 967_000, `${how}: it compacts once past 967K, on its own`, whole[4]);
+    check(
+      same(whole[4].shown, ["started", "made", "made, with its summary"]) && whole.slice(0, 4).every((s) => s.shown.length === 0),
+      `${how}: Void shows it as Claude Code says it: Compacting from its status, Compacted at its boundary, then its summary; nothing before`,
+      whole.map((s) => s.shown),
+    );
   }
 
   // ---- the control: without Void's window, as Claude Code is by itself, the same chat compacts at 380K

@@ -29,7 +29,7 @@ type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   run: { label: "Run mode", icon: <Play size={14} />, tip: "Send now" },
-  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Write now, but don’t start yet" },
+  backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queue for later" },
   reviewer: { label: "PR reviewer", icon: <Search size={14} />, tip: "Starts an agent to review new pull requests" },
   recurring: { label: "Recurring", icon: <Repeat size={14} />, tip: "Creates a Chat that runs every interval" },
 };

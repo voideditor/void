@@ -456,8 +456,8 @@ searched (the models) fades only at its end, so nothing under its search looks l
 The model menu (`ModelPicker`), in `--text-sm`, its rows and search 24 tall (`.compact`'s), one size, 180 wide (as narrow as Effort, its longest level beside it, leaves room for) and 280
 tall (or as tall as there's room for), whatever's picked: its models, scrolled if need be, fill what's over Effort and
 Fast, no provider's name over its models (its icon beside the menu says whose they are; a screen reader still hears it),
-a separator between one provider's and the next's. With more than one provider, their icons (Provider icon) in a card of
-their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
+a separator between one provider's and the next's. Always (one provider too, so its + is there), their icons (Provider
+icon) in a card of their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
 then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
 level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
@@ -483,8 +483,8 @@ unseen (a screen reader's, the page's text).
 ### Tooltip — `.tooltip`
 
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60% (Keys). Only
-where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain, as said
-aloud, no colons ("Expand ⇧↩", "Only you", "Filter by person", "Write now, but don’t start yet"). It shows while its thing is pointed at,
+where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
+no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
@@ -668,7 +668,7 @@ last change, as it's left, and as it closes; no Save button.
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
   again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
-  makes in its tooltip (Menu): "Send now", "Write now, but don’t start yet", "Starts an agent to review new pull
+  makes in its tooltip (Menu): "Send now", "Queue for later", "Starts an agent to review new pull
   requests", "Creates a Chat that runs every interval"); a PR reviewer or a recurring task runs on this computer, nothing
   to pick (the cloud's out of the app for now). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with

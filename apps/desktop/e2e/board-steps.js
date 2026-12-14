@@ -1,5 +1,5 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order; a task's state at its row's
-// left (a backlog one's Run, on hover; a started one's dot alone: blue till it's seen), its pull requests (See PR, See PRs: a
+// left (a backlog one's Start, on hover; a started one's dot alone: blue till it's seen), its pull requests (See PR, See PRs: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; and Bots, its PR reviewers, one
 // made in the box (its Makes, PR reviewer), its page opened (bot-page.js has the rest of it), then a bot there, in a task's
@@ -190,8 +190,8 @@ const reviewers = () => {
     { states, under },
   );
 
-  // ---- a backlog task's Run, in that column, on hover (▶); its tooltip “Run”
-  const sendButton = row("Write the docs").locator('.task-state [aria-label="Run"]');
+  // ---- a backlog task's Start, in that column, on hover (▶); its tooltip “Start”
+  const sendButton = row("Write the docs").locator('.task-state [aria-label="Start"]');
   const sendHidden = await sendButton.evaluate((b) => getComputedStyle(b).visibility);
   await row("Write the docs").hover();
   const send = {
@@ -207,7 +207,7 @@ const reviewers = () => {
     tip: await tipOf(sendButton),
     play: await sendButton.evaluate((b) => !!b.querySelector("svg.lucide-play")),
   };
-  check(same(send, { hidden: "hidden", shown: "visible", cursors: ["pointer", "default"], centered: true, tip: "Run", play: true }), "a backlog task's Run (▶): in its dot's column, under its heading's icon, shown on hover, the pointing hand on it (the row the arrow), its tooltip “Run”", send);
+  check(same(send, { hidden: "hidden", shown: "visible", cursors: ["pointer", "default"], centered: true, tip: "Start", play: true }), "a backlog task's Start (▶): in its dot's column, under its heading's icon, shown on hover, the pointing hand on it (the row the arrow), its tooltip “Run”", send);
   await page.mouse.move(0, 0);
 
   // ---- its pull requests: See PRs (its branch's open one, its earlier branch's merged one), the newest's icon; See PR
@@ -244,7 +244,7 @@ const reviewers = () => {
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
   check(countsTip === 0, "pointed at, +5 −0 has no tooltip (it says what it is)", countsTip);
-  check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no Start, no next step's column anywhere");
+  check((await page.locator('.kanban button[aria-label="Start"]:not(.task-run), .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start (a backlog row's ▶ alone), no next step's column anywhere");
 
   // ---- See PR: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
@@ -298,8 +298,12 @@ const reviewers = () => {
       words: b.querySelector(".split-button-main")?.textContent ?? null,
       icon: !!b.querySelector(".split-button-main svg.lucide-git-pull-request-arrow"),
       green: getComputedStyle(b).backgroundColor === green,
-      // At the bar's right: by the side panel's toggle, or last (its column shown, the toggle's there).
-      toggle: !b.nextElementSibling || b.nextElementSibling.matches(".panel-toggles"),
+      // Right after its tabs (the bar's 8 after their +), nothing between; the side panel's toggle, if here, at the bar's right.
+      toggle:
+        !!b.previousElementSibling?.matches(".main-tabs") &&
+        Math.round(b.getBoundingClientRect().left - b.previousElementSibling.getBoundingClientRect().right) === 8 &&
+        Math.round(b.previousElementSibling.getBoundingClientRect().right - (b.previousElementSibling.querySelector(".main-tab-add")?.getBoundingClientRect().right ?? 0)) === 0 &&
+        (!b.nextElementSibling || b.nextElementSibling.matches(".panel-toggles")),
     };
   });
   // Its branch has changes (its commit): its column opened, Changes in front, its lines all told over everything.
@@ -321,7 +325,7 @@ const reviewers = () => {
       look.toggle &&
       heading === "Pull request" &&
       same(ways, [["Create", "1", "Opens a PR, then stops"], ["Create & fix", "2", "Opens a PR, then fixes what reviews and checks flag"], ["Auto-merge", "3", "Opens, fixes and merges it once checks pass"]]),
-    "a ready task's Swarm Manager tab: Create PR with its icon, green, at its tabs' bar's right by the side panel's toggle; its arrow: Create, Create and fix, Auto-merge, one line each, keys 1 to 3",
+    "a ready task's Swarm Manager tab: Create PR with its icon, green, right after its tabs' + (8 after it, no room between); its arrow: Create, Create and fix, Auto-merge, one line each, keys 1 to 3",
     { look, ways },
   );
   check(same(picked, { button: "Create & fix", over: 0, kept: "fix" }), "2 pressed: Create & fix picked, the button says so, nothing over the input box; kept", picked);
@@ -346,6 +350,15 @@ const reviewers = () => {
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
     tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, Math.round(t.querySelector(".main-tab-end")?.getBoundingClientRect().width ?? 0)]),
   );
+  // On one line, side by side, no zero said (−0 nowhere), 4 clear of its words at least and inside the tab.
+  const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
+    all.every((lines) => {
+      const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
+      const tab = lines.closest(".main-tab-item");
+      const [box, words, edge] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect()];
+      return said.every((s) => s.text !== "+0" && s.text !== "−0" && Math.abs(s.top - said[0].top) < 1) && box.left - words.right >= 3.9 && edge.right - box.right >= 2.9;
+    }),
+  );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
   await sleep(250);
@@ -353,16 +366,33 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", "−0", 24], ["Agent 1", "+2", "−0", 24]]) && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines in a slot at its end, 24 wide, added over removed (+4 over −0, +2 over −0); pointed at, its × in their place, the tab as wide",
-    { tabLines, hovered, restWidth, hoverWidth },
+    same(tabLines, [["Swarm Manager", "+4", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's branch's lines at its end, on one line, no zero said (+4, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
+    { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-end").click();
+  // Its counts' slot clicked where its × (over them, pointed at) isn't: its left end.
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
   const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
   check(!!pickedByCounts, "a tab's counts, clicked, pick it, as its words do", await page.locator(".main-tab-item.selected .label").textContent());
+  // The Swarm Manager's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).hover();
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-close").click();
+  const closeAsk = page.getByRole("alertdialog");
+  await closeAsk.waitFor({ timeout: 3000 });
+  await closeAsk.getByRole("button", { name: "Replace" }).hover();
+  const offered = await page.locator(".menu.alert-menu .menu-item").allInnerTexts();
+  const asked = { title: await closeAsk.locator(".alert-title").textContent(), offered };
+  await page.keyboard.press("Escape");
+  if (await closeAsk.isVisible()) await closeAsk.getByRole("button", { name: "Cancel" }).click();
+  await closeAsk.waitFor({ state: "detached" });
+  check(
+    asked.title === "Close Swarm Manager?" && same(asked.offered, ["Agent 1"]) && (await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).count()) === 1,
+    "the Swarm Manager's ×: Close Swarm Manager?, its Replace a menu of its agents (Agent 1); Cancel keeps it",
+    asked,
+  );
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
@@ -404,7 +434,7 @@ const reviewers = () => {
   };
   await moveBy("Write the docs", "Todo");
   const inTodo = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
-  const todoSend = await row("Write the docs").locator('.task-state [aria-label="Run"]').count();
+  const todoSend = await row("Write the docs").locator('.task-state [aria-label="Start"]').count();
   await moveBy("Write the docs", "Backlog");
   const backAgain = await until(async () => (await statusOf("Write the docs")).group === "backlog" && !thread("Write the docs")?.todo, 3000);
   await moveBy("Tidy the logs", "Done");
@@ -417,7 +447,7 @@ const reviewers = () => {
   const undone = await until(async () => (await statusOf("Tidy the logs")).group === "in_progress" && !thread("Tidy the logs")?.doneAt, 3000);
   check(
     !!inTodo && todoSend === 1 && !!backAgain && !!marked && foldedAtFirst && doneGroup === "done" && !!undone,
-    "Todo and Done by a row's Status: a task not started to Todo (its Run still there) and back; a started one to Done (folded at first) and back to In progress",
+    "Todo and Done by a row's Status: a task not started to Todo (its Start still there) and back; a started one to Done (folded at first) and back to In progress",
     { inTodo: !!inTodo, todoSend, backAgain: !!backAgain, marked: !!marked, foldedAtFirst, doneGroup, undone: !!undone },
   );
 

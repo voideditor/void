@@ -41,16 +41,36 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
   return { events, bar };
 }
 
+/** Room kept in sight round the tab shown (CSS pixels): a generous bit of what's before it, a bit of what's after (the + after the last). */
+const BEFORE = 64;
+const AFTER = 32;
+
+/** Where its list's to scroll to for the tab shown to be whole in sight, with room round it: no further than it must, the room before it first. */
+function revealed(el: HTMLElement): number | null {
+  const tab = el.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+  const whole = tab?.closest<HTMLElement>(".main-tab-item, .side-tab") ?? tab;
+  if (!whole) return null;
+  const [list, at] = [el.getBoundingClientRect(), whole.getBoundingClientRect()];
+  const [left, right] = [at.left - list.left + el.scrollLeft, at.right - list.left + el.scrollLeft];
+  const after = Math.max(el.scrollLeft, right + AFTER - el.clientWidth);
+  return Math.max(0, Math.min(after, left - BEFORE, el.scrollWidth - el.clientWidth));
+}
+
 /**
- * The tab shown kept in sight in its list, scrolled just into view at once: as it's picked, and as the list narrows (the
- * column beside the chat opening as a tab's clicked) or widens. `shown`, the shown tab's value.
+ * The tab shown kept in sight in its list, whole (its × and its lines too), a generous bit of what's before it and a bit of
+ * what's after in sight with it, at once: as it's picked, and as the list narrows (the column beside the chat opening as a
+ * tab's clicked) or widens. Only its list scrolls (scrollIntoView would scroll the panes round it too). `shown`, the shown
+ * tab's value.
  */
 export function useShownTabInView(list: RefObject<HTMLElement | null>, shown: string | null) {
   // Before it's drawn: the tab picked is in view from the first frame it shows in.
   useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
-    const reveal = () => el.querySelector<HTMLElement>('[role="tab"][data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const reveal = () => {
+      const to = revealed(el);
+      if (to !== null && Math.abs(to - el.scrollLeft) > 0.5) el.scrollTo({ left: to, behavior: "instant" });
+    };
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(el);

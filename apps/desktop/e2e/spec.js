@@ -205,7 +205,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     const header = document.querySelector(".main-header").getBoundingClientRect();
     const tabs = [...document.querySelectorAll(".main-header .main-tab")].map((t) => ({ text: t.textContent, ...t.getBoundingClientRect().toJSON() }));
     const items = [...document.querySelectorAll(".main-header :is(.main-tab-item, .main-tab-add)")].map((el) => ({
-      what: el.matches(".main-tab-add") ? "+" : el.textContent,
+      // A tab by its name (its end, its branch's lines, aside).
+      what: el.matches(".main-tab-add") ? "+" : (el.querySelector(".label")?.textContent ?? el.textContent),
       ...el.getBoundingClientRect().toJSON(),
     }));
     return {

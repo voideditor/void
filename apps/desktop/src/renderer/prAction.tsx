@@ -1,12 +1,13 @@
 import clsx from "clsx";
 import { GitMerge, GitPullRequestArrow } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { Worktree } from "../shared/types";
 import { WHY } from "./ConnectGitHub";
 import { PR_MODES, setPrMode, usePrMode, type PrMode } from "./prMode";
 import { useProjectStatus } from "./queries";
 import type { ShellActions } from "./shellActions";
 import { SplitButton, type SplitChoice } from "./ui/SplitButton";
+import { VoidStatic } from "./ui/VoidStatic";
 
 /** A task shown, for its pull request: its project, its worktree and its agents' branches, and whether its chats are all done. */
 export interface PrPlace {
@@ -46,13 +47,12 @@ const autoAsked = new Set<string>();
  * and no pull request of its own, a green split button, Create PR with its icon, its agent's name after it on an agent's tab
  * ("Create PR (Agent 1)"), that asks that tab's agent to make it the way picked; its arrow, the ways (Create, Create & fix,
  * Auto-merge; keys 1 to 3), the one picked kept for the next. On Auto-merge it's not clicked: its agent's asked unasked once
- * it's idle, and the button's a rainbow (a beam of light across it as it's picked). Once its pull request's open, Merge PR in
+ * it's idle, and the button's the other way round from the page, its icon and words on the Void logo's grain, still. Once its pull request's open, Merge PR in
  * its place, which asks its agent to merge it.
  */
 export function PrButton({ projectId, tab, actions }: { projectId: string; tab: PrTab; actions: Pick<ShellActions, "askWithSkill"> }) {
   const statuses = useProjectStatus(projectId);
   const mode = usePrMode();
-  const [picked, setPicked] = useState(false);
   const changed = tab.paths.some((path) => {
     const status = statuses?.[path];
     return !!status && (status.added + status.removed > 0 || status.merge === "unmerged");
@@ -62,8 +62,19 @@ export function PrButton({ projectId, tab, actions }: { projectId: string; tab: 
   const auto = mode === "merge";
   useEffect(() => {
     if (!shown || !auto || !tab.idle || autoAsked.has(tab.key)) return;
-    autoAsked.add(tab.key);
-    createPrIn(actions, projectId, tab, "merge");
+    // After the frame that shows it picked: a click's effects run before it's drawn, and asking redraws the chat.
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        if (autoAsked.has(tab.key)) return;
+        autoAsked.add(tab.key);
+        createPrIn(actions, projectId, tab, "merge");
+      });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [shown, auto, tab, projectId, actions]);
   const agent = tab.agent ? ` (${tab.agent})` : "";
   const open = own?.merge === "pr-open" ? own.pr : undefined;
@@ -78,19 +89,17 @@ export function PrButton({ projectId, tab, actions }: { projectId: string; tab: 
   if (!shown) return null;
   return (
     <SplitButton
-      className={clsx("pr-button", auto && "pr-auto", auto && picked && "pr-auto-in")}
+      className={clsx("pr-button", auto && "pr-auto")}
       value={mode}
       label={`${PR_MODES[mode].label}${agent}`}
-      // Auto-merge's words alone: it isn't clicked, so no room for an icon that would look missing.
-      {...(!auto && { icon: <GitPullRequestArrow size={14} /> })}
+      icon={<GitPullRequestArrow size={14} />}
+      // Auto-merge: on the Void logo's grain.
+      {...(auto && { backdrop: <VoidStatic /> })}
       disabled={auto}
       choices={WAYS}
       menuLabel="Ways to make it"
       heading="Pull request"
-      onChange={(next) => {
-        setPrMode(next);
-        setPicked(next === "merge");
-      }}
+      onChange={setPrMode}
       onClick={() => createPrIn(actions, projectId, tab, mode)}
     />
   );

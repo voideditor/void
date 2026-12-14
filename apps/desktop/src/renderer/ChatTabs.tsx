@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -53,7 +53,7 @@ export function reviewerIcon(review: Review | undefined) {
  * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then Past Reviews (with any: `onPastReviews`), then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, lines, onChange, agents = [], onPastReviews, onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, menu, lines, onChange, onClose, agents = [], onPastReviews, onAddAgent }: {
   mode: MainView;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
@@ -62,6 +62,8 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, a
   manager?: boolean;
   menu?: MenuEntry[] | undefined;
   onChange: (view: MainView) => void;
+  /** Its own tab's × (a task's Swarm Manager's: archive the task, asked first). */
+  onClose?: (() => void) | undefined;
   agents?: AgentTab[] | undefined;
   onPastReviews?: (() => void) | undefined;
   onAddAgent?: (() => void) | undefined;
@@ -70,7 +72,7 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, a
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
     ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
   ];
@@ -98,7 +100,6 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, a
             <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
           </Tip>
         )}
-        <span className="main-header-space" />
       </Tabs.List>
       {scrollbar.bar}
     </Tabs.Root>
@@ -120,18 +121,45 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
- * goes on its box. A bot's page's tabs are these too (BotPage).
+ * A count in two figures at most, rounded, never cut short, so a tab's two fit side by side in its end: 7, 42; hundreds
+ * .1k to .9k; 1k to 99k; .1M to .9M; 1M.
  */
-/** A count in three characters at most (four past 99k), rounded, never cut short: 7, 128, 1k, 12k, 120k, 1M. */
 export function few(n: number): string {
-  if (n < 1000) return String(n);
-  if (n < 999_500) return `${Math.round(n / 1000)}k`;
+  if (n < 100) return String(n);
+  if (n < 950) return `.${Math.round(n / 100)}k`;
+  if (n < 99_500) return `${Math.round(n / 1000)}k`;
+  if (n < 950_000) return `.${Math.round(n / 100_000)}M`;
   return `${Math.round(n / 1_000_000)}M`;
 }
 
+/**
+ * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
+ * goes on its box. A bot's page's tabs are these too (BotPage).
+ */
+/** How wide a tab's lines may be (CSS pixels): its ×'s slot, 2 of its margin, and its words' padding but 4 (28), never more. */
+const LINES_ROOM = 28;
+
+/**
+ * Its lines fitted to the ×'s slot, never widening the tab: as they are, or (the rare few too long for it, +12k −12k) shrunk
+ * till they fit. Measured as they change, before they're drawn.
+ */
+function useFitted(counts: { added: number; removed: number } | null) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [added, removed] = [counts?.added ?? 0, counts?.removed ?? 0];
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // As wide as they are unshrunk, to the fraction of a pixel.
+    el.style.setProperty("--fit", "1");
+    el.style.setProperty("--fit", String(Math.min(1, LINES_ROOM / Math.max(1, el.getBoundingClientRect().width))));
+  }, [added, removed]);
+  return ref;
+}
+
 export function TabItem({ value, label, icon, after, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
+  // Its branch's lines, once it has some: no zero said (+4 alone, −3 alone).
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
+  const fitted = useFitted(counts);
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
     if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
@@ -146,9 +174,9 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
       {(onClose || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
           {counts && (
-            <span className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-              <span className="added">+{few(counts.added)}</span>
-              <span className="removed">−{few(counts.removed)}</span>
+            <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+              {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
+              {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
             </span>
           )}
           {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}

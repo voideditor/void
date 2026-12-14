@@ -141,7 +141,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
-  check((await row("Write the docs").locator('button[aria-label="Run"]').count()) === 1, "its row has Run (shown on hover)");
+  check((await row("Write the docs").locator('button[aria-label="Start"]').count()) === 1, "its row has Start (shown on hover)");
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
   // ---- Just me, from the board's ⋯ (with Settings…): a person by its name and the window tinted; the next task made isn't
@@ -218,11 +218,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.step === "hidden" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its state (Run), its title where its group's name is, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Run and ⋯ only on hover; under Backlog, with its count",
+    "a row: its state (Start), its title where its group's name is, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();
-  check((await row("Write the docs").getByRole("button", { name: "Run" }).isVisible()) === true, "hovered, a backlog task's row shows Run");
+  check((await row("Write the docs").getByRole("button", { name: "Start" }).isVisible()) === true, "hovered, a backlog task's row shows Start");
 
   // ---- dragged into order: not dragged yet, newest first; one dragged (the board ranked, as it showed), it stays where it's
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
@@ -241,14 +241,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await page.mouse.move(a.x + 10, a.y + a.height / 2 + (b.y > a.y ? 8 : -8), { steps: 3 });
     await page.mouse.move(a.x + 10, b.y + b.height / 2, { steps: 12 });
     await sleep(150);
-    // Mid-drag: no Run shows, on the row passed over nor on the one held (its card, under the pointer).
+    // Mid-drag: no Start shows, on the row passed over nor on the one held (its card, under the pointer).
     runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).visibility === "visible").length));
     await page.mouse.up();
     await sleep(300);
   };
   const runs = [];
   await drag("Write the docs", "Tidy the README");
-  check(runs[0] === 0, "while a task's dragged over others, no row shows its Run, the one held neither", runs);
+  check(runs[0] === 0, "while a task's dragged over others, no row shows its Start, the one held neither", runs);
   await until(async () => JSON.stringify(await backlog()) === JSON.stringify(["Write the docs", "Tidy the README", "Private chore"]), 5000).catch(() => {});
   const once = { order: await backlog(), ranks: ranked("Write the docs", "Tidy the README", "Private chore"), board: await page.locator(".kanban").count() };
   check(
@@ -315,7 +315,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- Start: its worktree's made and its agent starts; it leaves the Backlog
   await row("Write the docs").hover();
-  await row("Write the docs").getByRole("button", { name: "Run" }).click();
+  await row("Write the docs").getByRole("button", { name: "Start" }).click();
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;

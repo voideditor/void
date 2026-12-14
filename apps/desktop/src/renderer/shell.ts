@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
-import { useConfirm } from "./ConfirmDialog";
+import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { agentBeingMade, startMaking } from "./making";
@@ -526,7 +526,7 @@ export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
-  return { ...s, ...side, ...pages(s, side), openReviews: reviewsAt(s, side), settingsAt: settingsAt(s), confirm: useConfirm(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), openReviews: reviewsAt(s, side), settingsAt: settingsAt(s), confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

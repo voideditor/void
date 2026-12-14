@@ -58,17 +58,18 @@ export const smootherstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (
 
 /**
  * The loop every renderer here shares: hold the icon, tumble once (a full turn about the vertical while the cube
- * bows toward you and back), and settle exactly into the icon again. Period 8 s by default.
+ * bows toward you and back, `bow` radians at most, rolling `roll` side to side), and settle exactly into the icon again.
+ * Period 8 s by default. Bow and roll 0, it's a turntable: a full turn about the vertical, its top staying on top.
  */
-export function poseAt(t, { period = 8, hold = 1.5, tumble = 5.2 } = {}) {
+export function poseAt(t, { period = 8, hold = 1.5, tumble = 5.2, bow = 0.42, roll = 0.2 } = {}) {
   const tt = ((t % period) + period) % period;
   if (tt <= hold || tt >= hold + tumble) return IDENTITY;
   const s = (tt - hold) / tumble;
   const e = smootherstep(s);
   const spin = rotAxis([0, 1, 0], -2 * Math.PI * e);
-  const bow = rotAxis(CAM.r, 0.42 * Math.sin(Math.PI * e) * Math.sin(Math.PI * smoothstep(s)));
-  const roll = rotAxis(CAM.f, 0.2 * Math.sin(2 * Math.PI * e));
-  return mul(roll, mul(bow, spin));
+  const bowed = rotAxis(CAM.r, bow * Math.sin(Math.PI * e) * Math.sin(Math.PI * smoothstep(s)));
+  const rolled = rotAxis(CAM.f, roll * Math.sin(2 * Math.PI * e));
+  return mul(rolled, mul(bowed, spin));
 }
 
 /** Rotation from a drag: yaw about the vertical, pitch about the screen's horizontal. */

@@ -26,11 +26,10 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+/** The New tab's choices shown (all at once: nothing's folded), Changes, Files, Terminal, PR and CI among them. */
 async function openByHand(page) {
-  const more = page.locator(".side-body .side-new-more");
-  await more.waitFor();
-  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+  // Every choice shows at once (nothing folded): there once the New tab is.
+  await page.locator(".side-body .side-new-option").first().waitFor();
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -247,8 +246,7 @@ function installRecorder() {
   // ---- Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
   await newTab();
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  // Work by hand's open (it's kept as it was left: opened for Terminal before), the rest after these.
-  check(JSON.stringify(options.slice(0, 3)) === JSON.stringify(["Side Chat", "Browser", "Running"]), "a new tab's choices: Side Chat, Browser and Running first (the rest under Work by hand)", options);
+  check(JSON.stringify(options.slice(0, 2)) === JSON.stringify(["Side Chat", "Background"]), "a new tab's choices: Side Chat and Background first, then the rest", options);
   const clicked = Date.now();
   await choose("Side Chat");
   const made = await until(async () => {

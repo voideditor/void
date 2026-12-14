@@ -348,6 +348,28 @@ export const threadHandlers = {
     await dropUnusedBranch(thread);
     return stated(recurring.stopRepeating([thread]));
   },
+  // A task's Swarm Manager closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
+  // now (its model and mode too; a coding agent's session only if it worked in the same folder), its own chat deleted, its
+  // branch kept if it has work on it; none picked, a new one starts there, the chat emptied. The task stays as it was: its
+  // own chat's ID, title, place, status and who sees it.
+  replaceManager: async (managerId, agentId) => {
+    const agent = agentId ? await store.need(agentId) : null;
+    stopChat(managerId);
+    await store.update(managerId, (t) => {
+      const sameFolder = agent?.worktreePath === t.worktreePath;
+      Object.assign(t, { messages: agent?.messages ?? [], updatedAt: Date.now() }, agent?.model && { model: agent.model }, agent?.mode && { mode: agent.mode });
+      if (agent?.agentSession && sameFolder) t.agentSession = agent.agentSession;
+      else delete t.agentSession;
+    });
+    if (agent) {
+      for (const id of await withItsOwn(agent.id)) {
+        stopChat(id);
+        await store.deleteThread(id);
+      }
+      await dropUnusedBranch(agent);
+    }
+    return loadState();
+  },
   // Made, its task made too: which it is, so it opens as any task does.
   addRecurring: async (input) => {
     const id = await recurring.add(input);

@@ -29,14 +29,21 @@ const NEW_WORKTREE = "__new_worktree__";
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Run", icon: <Play size={14} />, tip: "Send now" },
+  run: { label: "Start", icon: <Play size={14} />, tip: "Adds to In progress" },
   backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queue for later" },
   reviewer: { label: "PR reviewer", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
-const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} sends to Backlog`;
+const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} to add to backlog`;
+/** The box's placeholder, as what's picked has ↩ do: Start, ↩ runs it (Enter off a Mac); a PR reviewer, what to ask of it. */
+const HINT: Record<Kind, string> = {
+  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
+  backlog: TO_BACKLOG,
+  reviewer: "Check each PR for…",
+  recurring: TO_BACKLOG,
+};
 export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
 const isEvery = (value: string): value is Every => Object.hasOwn(EVERY, value);
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
@@ -185,7 +192,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     <div className="new-chat" {...dropProps}>
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
-          placeholder={making === "reviewer" ? "Check each PR for…" : TO_BACKLOG}
+          placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
           onForward={ahead ? goForward : undefined}
           busy={busy}

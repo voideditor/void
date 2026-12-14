@@ -73,7 +73,6 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}
-        <span className="main-header-space" />
       </Tabs.List>
       {scrollbar.bar}
     </Tabs.Root>

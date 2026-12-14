@@ -242,8 +242,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     bot: document.querySelectorAll(".bot-page").length,
   }));
   check(
-    same(shown, { title: "Fix the totals", picked: "Past Reviews", row: "run-totals", tab: "Running", titled: "Tests", found: "Nothing tests the rounding", said: true, bot: 0 }),
-    "a run clicked: its task's page (Fix the totals), on Past Reviews, its row picked out, that run open in the side column's Running tab (Running › its bot: what it found, its review chat)",
+    same(shown, { title: "Fix the totals", picked: "Past Reviews", row: "run-totals", tab: "Background", titled: "Tests", found: "Nothing tests the rounding", said: true, bot: 0 }),
+    "a run clicked: its task's page (Fix the totals), on Past Reviews, its row picked out, that run open in the side column's Background tab (Background › its bot: what it found, its review chat)",
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());

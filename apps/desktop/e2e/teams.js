@@ -1,5 +1,5 @@
 // Teams, signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the team switcher's menu and Projects' tooltip at their
-// rows' right ends; Invite people… (the team shown's settings, its invite link's words picked out only till a click off,
+// rows' right ends; Invite people… (the team shown's settings, its invite link copied on a click, nothing picked out,
 // New team a link to Settings › Team, as far down as its New team); Settings › Team, every team the
 // account's in (one it owns and one it was invited to), what only owners can do there for that team's owners alone, all of
 // it there as it opens; no project's own settings in Settings.
@@ -125,7 +125,7 @@ const litIn = (page, selector) =>
   const teams = await page.locator(".team-menu .menu-item .label").allTextContents();
   check(same(teams.slice(0, 2), ["Acme", "Side project"]), "its teams: the one it owns and the one it's in", teams);
 
-  // ---- Invite people…: the team shown's settings; its link's words picked out on a click, and not once it's clicked off
+  // ---- Invite people…: the team shown's settings; its link copied on a click, nothing picked out
   await page.locator(".team-menu .menu-item", { hasText: "Invite people…" }).click();
   const dialog = page.locator(".alert.invite");
   await dialog.waitFor();
@@ -134,17 +134,12 @@ const litIn = (page, selector) =>
   const field = dialog.locator(".copy-field input");
   await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/invite-"));
   check((await dialog.locator(".share-new").count()) === 0 && (await dialog.locator(".setting-label", { hasText: "Name" }).count()) === 1, "it's the team shown's settings alone: no New team row in it");
-  const picked = () => field.evaluate((el) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length, left: el.scrollLeft }));
+  const picked = () => field.evaluate((el) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length }));
   await field.click();
   const onClick = await picked();
-  check(onClick.start === 0 && onClick.end === onClick.length && onClick.length > 0, "its invite link, clicked: its words picked out (and copied)", onClick);
-  await dialog.locator(".alert-description").click();
-  const off = await picked();
-  check(off.start === off.end && off.left === 0, "clicked off: its words aren't picked out any more, its start shown", off);
-  await field.click();
-  await page.keyboard.press("Tab");
-  const tabbed = await picked();
-  check(tabbed.start === tabbed.end, "nor once the focus leaves it", tabbed);
+  await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).catch(() => {});
+  const said = await dialog.locator(".copy-field .icon-button").getAttribute("aria-label");
+  check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
 
   // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team as far down as its button
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
@@ -176,15 +171,15 @@ const litIn = (page, selector) =>
   check(same(listed, [ACME, SIDE]), "Settings › Team lists every team the account's in, as the switcher does", listed);
   const owned = {
     name: await team(ACME).locator("input").first().inputValue().catch(() => null),
-    newLink: await team(ACME).getByRole("button", { name: "New link" }).count(),
+    newLink: await team(ACME).getByRole("button", { name: "Reset link" }).count(),
     removes: await team(ACME).getByRole("button", { name: "Remove" }).count(),
     leave: await team(ACME).getByRole("button", { name: "Leave" }).count(),
   };
-  check(same(owned, { name: "Acme", newLink: 1, removes: PEOPLE.length, leave: 0 }), "the one it owns: its name to type over, New link, Remove by each other member", owned);
+  check(same(owned, { name: "Acme", newLink: 1, removes: PEOPLE.length, leave: 0 }), "the one it owns: its name to type over, Reset link, Remove by each other member", owned);
   const joined = {
     name: await team(SIDE).locator(".setting-value").first().textContent(),
     inputs: await team(SIDE).locator("input:not([readonly])").count(),
-    newLink: await team(SIDE).getByRole("button", { name: "New link" }).count(),
+    newLink: await team(SIDE).getByRole("button", { name: "Reset link" }).count(),
     removes: await team(SIDE).getByRole("button", { name: "Remove" }).count(),
     leave: await team(SIDE).getByRole("button", { name: "Leave" }).count(),
     members: await team(SIDE).locator(".share-name").allTextContents(),
@@ -192,7 +187,7 @@ const litIn = (page, selector) =>
   };
   check(
     same(joined, { name: "Side project", inputs: 0, newLink: 0, removes: 0, leave: 1, members: ["Lee Park", "Andrew"], link: `https://void-dispatch.com/join/invite-${SIDE.slice(-4)}` }),
-    "the one it was invited to: its name and Leave, its link to copy; no renaming, no New link, no Remove",
+    "the one it was invited to: its name and Leave, its link to copy; no renaming, no Reset link, no Remove",
     joined,
   );
   const create = await page.locator('.settings-section[data-section="share"] .share-new .button').textContent();
@@ -231,6 +226,14 @@ const litIn = (page, selector) =>
   const ask = page.locator(".alert");
   await ask.waitFor();
   const asked = [await ask.locator(".alert-title").textContent(), await ask.locator(".alert-description").textContent()];
+  // As GitHub has it: Delete's off till the team's name is typed, exactly.
+  const typing = ask.getByRole("textbox");
+  const offAtFirst = await ask.getByRole("button", { name: "Delete" }).isDisabled();
+  await typing.fill("Acm");
+  const offPartway = await ask.getByRole("button", { name: "Delete" }).isDisabled();
+  await typing.fill("Acme");
+  const onTyped = await ask.getByRole("button", { name: "Delete" }).isEnabled();
+  check(offAtFirst && offPartway && onTyped, "Delete Acme?: its Delete off till Acme's typed, exactly", { offAtFirst, offPartway, onTyped });
   await ask.getByRole("button", { name: "Delete" }).click();
   await page.waitForFunction((side) => [...document.querySelectorAll(".team-settings")].map((el) => el.dataset.team).join() === side, SIDE, { timeout: 15000 }).catch(() => null);
   const after = {
@@ -242,7 +245,7 @@ const litIn = (page, selector) =>
     deletes: await team(SIDE).getByRole("button", { name: "Delete" }).count(),
   };
   check(
-    same(after, { asked: ["Delete Acme?", "Everything in this team will be deleted. This can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
+    same(after, { asked: ["Delete Acme?", "Deletes everything in it, for everyone. Can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", renamable: 1, deletes: 0 }),
     "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
     after,
   );

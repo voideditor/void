@@ -97,6 +97,8 @@ export interface Api {
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
+  /** A task's Swarm Manager (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
+  replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
   /** A worktree's changes as a unified diff: uncommitted ones, unless `scope` says otherwise. */

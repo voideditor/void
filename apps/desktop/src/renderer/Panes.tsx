@@ -1,8 +1,8 @@
 import { arrayMove } from "@dnd-kit/sortable";
 import clsx from "clsx";
-import { Activity, FileDiff, Files, GitPullRequest, Globe, MessageSquare, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
-import { Collapsible, Tabs } from "radix-ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { FileDiff, Files, GitPullRequest, Globe, Layers, MessageSquare, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
+import { Tabs } from "radix-ui";
+import { useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Pane, ReviewRun } from "../shared/types";
 import { api } from "./api";
@@ -19,7 +19,6 @@ import { chooseRunning, chooseSide, choosePullRequest, closeFile, openFile, open
 import { SortableTabs, useSortableTab } from "./sortableTabs";
 import { TerminalView } from "./TerminalView";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
-import { Caret } from "./ui/Caret";
 import { LineCounts } from "./LineCounts";
 
 /** The kinds a new tab can become as they are; Running and a side chat are made otherwise. */
@@ -35,8 +34,8 @@ const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: 
   terminal: { label: "Terminal", icon: SquareTerminal, pane: "terminal" },
 };
 
-/** What a new tab can become to work by hand, under Work by hand (after Side Chat, Browser and Running). */
-const BY_HAND: Kind[] = ["changes", "files", "terminal", "pr", "ci"];
+/** The New tab's choices for working by hand, in pairs under its chat's: with no folder, Browser and PR alone. */
+const NEW_TAB_GROUPS: Kind[][] = [["changes", "files"], ["terminal", "browser"], ["pr", "ci"]];
 
 interface SidePanelProps {
   panes: Panes;
@@ -118,7 +117,7 @@ function useTabName(tab: SideTab, chats: readonly string[]): TabName {
 /** A new tab's, Running's, a side chat's by its place among them, a pull request's by its number, and each kind's own. */
 function plainTabName(tab: Exclude<SideTab, { kind: "browser" }>, chats: readonly string[]): TabName {
   if (tab.kind === "new") return { label: "New tab" };
-  if (tab.kind === "running") return { label: "Running", icon: Activity };
+  if (tab.kind === "running") return { label: "Background", icon: Layers };
   if (tab.kind === "chat") return { label: `Side Chat ${chats.indexOf(tab.id) + 1}`, icon: MessageSquare };
   if (tab.kind === "pr" && tab.url) return { label: `PR #${/\/pull\/(\d+)/.exec(tab.url)?.[1] ?? ""}`, icon: GitPullRequest };
   return KINDS[tab.kind];
@@ -189,30 +188,10 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
   );
 }
 
-const BY_HAND_KEY = "void.workByHand";
-
-/** Work by hand: a quiet line under the New tab's choices, its caret after it, which opens to the rest; open or not as it was last left. */
-function WorkByHand({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(() => localStorage.getItem(BY_HAND_KEY) === "open");
-  const toggle = (now: boolean) => {
-    setOpen(now);
-    localStorage.setItem(BY_HAND_KEY, now ? "open" : "closed");
-  };
-  return (
-    <Collapsible.Root className="side-new-fold" open={open} onOpenChange={toggle}>
-      <Collapsible.Trigger className="side-new-more">
-        Work by hand
-        <Caret open={open} />
-      </Collapsible.Trigger>
-      <Collapsible.Content className="side-new-group">{children}</Collapsible.Content>
-    </Collapsible.Root>
-  );
-}
-
 /**
- * What a new tab can become, in the middle of the column: Side Chat (beside a chat with a worktree), Browser and Running (beside
- * a chat; one open already goes to its tab); then, under Work by hand, what works by hand: Changes, Files and Terminal (with a
- * folder), PR and CI (CI with a folder).
+ * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
+ * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
+ * PR and CI (with no folder, Browser and PR alone).
  */
 function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; actions: SideActions }) {
   // Changes says how many lines its worktree's branch has changed, as its task's tabs count them.
@@ -230,7 +209,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: 
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
   const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? total : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
-  const byHand = BY_HAND.filter((kind) => cwd !== null || kind === "pr");
+  const groups = NEW_TAB_GROUPS.map((group) => group.filter((kind) => cwd !== null || kind === "browser" || kind === "pr")).filter((group) => group.length > 0);
   const running = () => {
     void api.trackPane("running");
     actions.update((p) => chooseRunning(p, tabKey));
@@ -241,12 +220,17 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: 
   };
   return (
     <div className="side-new">
-      <div className="side-new-group">
-        {canChat && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-        {choice("browser")}
-        {canRun && <Choice icon={Activity} label="Running" onChoose={running} />}
-      </div>
-      {byHand.length > 0 && <WorkByHand>{byHand.map(choice)}</WorkByHand>}
+      {(canChat || canRun) && (
+        <div className="side-new-group">
+          {canChat && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
+          {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
+        </div>
+      )}
+      {groups.map((group) => (
+        <div key={group[0]} className="side-new-group">
+          {group.map(choice)}
+        </div>
+      ))}
     </div>
   );
 }

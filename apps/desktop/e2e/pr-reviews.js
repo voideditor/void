@@ -308,7 +308,7 @@ const short = (sha) => sha.slice(0, 7);
   const selected = await page.locator(".main-header .main-tab-item.selected .label").innerText();
   check(selected === "Past Reviews" && (await page.locator(".thread-composer").count()) === 0, "its tab picked out, nothing to type in", selected);
 
-  // ---- a run, picked: in the side column's Running tab (A run), its page (Back, Running › its bot, its robot), what it found,
+  // ---- a run, picked: in the side column's Background tab (A run), its page (Back, Background › its bot, its robot), what it found,
   // then its chat, only to read; the list stays, its row picked out; another picked, its page in the same tab
   await page.locator(".past-reviews .past-review").first().click();
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
@@ -328,8 +328,8 @@ const short = (sha) => sha.slice(0, 7);
   }));
   const firstName = listed[0]?.name;
   check(
-    opened.list === 16 && opened.picked && opened.tab === "Running" && opened.crumb === "Running" && opened.title === firstName && opened.robot && opened.rowRobot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a run picked: its page in the side column's Running tab (Running › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in; the list stays, its row picked out, a robot by each bot's name",
+    opened.list === 16 && opened.picked && opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && opened.robot && opened.rowRobot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a run picked: its page in the side column's Background tab (Background › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in; the list stays, its row picked out, a robot by each bot's name",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
@@ -337,15 +337,15 @@ const short = (sha) => sha.slice(0, 7);
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
   await page.locator(".past-reviews .past-review").last().click();
   const second = await until(async () => (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === listed.at(-1)?.name && (await page.locator(".past-reviews .past-review").last().evaluate((r) => r.classList.contains("selected"))), 3000);
-  check(!!second, "another run picked: its page in the same Running tab, its row picked out");
-  // ---- Back: the Running tab's list, the task's reviews under Past (opened), a card each (its verdict, its bot's robot and
+  check(!!second, "another run picked: its page in the same Background tab, its row picked out");
+  // ---- Back: the Background tab's list, the task's reviews under Past (opened), a card each (its verdict, its bot's robot and
   // name, Reviewer its tooltip, the commit)
   await page.locator(".side-body .sub-bar .bar-back").click();
   await page.locator('.side-body .running-part[data-part="Past"] > .running-fold').click();
   const cards = await page.locator('.side-body .running-part[data-part="Past"] .running-card').evaluateAll((all) => all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), label: c.querySelector(".label")?.textContent, detail: c.querySelector(".list-detail")?.textContent })));
   await page.locator(".side-body .running-card .running-kind").first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(cards.length === 16 && cards.every((c) => c.key.startsWith("run:") && c.robot && c.verdict && ALL.includes(c.label) && /^[0-9a-f]{7} /.test(c.detail ?? "")) && kindTip === "Reviewer", "Back: the Running tab's list, the task's 16 reviews under Past, a card each (its verdict, its bot's robot and name, Reviewer its tooltip, the commit)", { cards: cards.slice(0, 3), kindTip });
+  check(cards.length === 16 && cards.every((c) => c.key.startsWith("run:") && c.robot && c.verdict && ALL.includes(c.label) && /^[0-9a-f]{7} /.test(c.detail ?? "")) && kindTip === "Reviewer", "Back: the Background tab's list, the task's 16 reviews under Past, a card each (its verdict, its bot's robot and name, Reviewer its tooltip, the commit)", { cards: cards.slice(0, 3), kindTip });
   await page.mouse.move(0, 0);
   await page.locator(".side-body .running-card").first().click();
   check((await page.locator(".side-body .running-item .past-review-found").count()) === 1 && (await page.locator(".past-reviews .past-review.selected").count()) === 1, "a review's card clicked: its page, and its row in Past Reviews picked out");

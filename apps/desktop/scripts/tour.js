@@ -275,11 +275,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
-  /** The New tab's Work by hand opened (it's kept as it's left), for what's under it. */
+  /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
-    const more = page.locator(".side-body .side-new-more");
-    await more.waitFor();
-    if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+    await page.locator(".side-body .side-new-option").first().waitFor();
   };
   // A task, from its project's Kanban: shop's row in the sidebar, then the task's row (clicked, or right-clicked).
   const openTask = async (title, options) => {
@@ -328,7 +326,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Run" }).click();
+    await page.locator("[role=option]", { hasText: "Start" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }
@@ -444,9 +442,6 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
-  await openByHand();
-  await sleep(300);
-  await shot("side-new-by-hand");
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
     await openByHand();

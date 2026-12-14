@@ -43,6 +43,10 @@ for (const repo of [REPO, OTHER]) {
   git("commit", "-qm", "init");
 }
 execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, env });
+// The task's work so far, not committed: an edit and a file of its own. An agent started on it starts with it, a copy.
+const README = "# Demo\n\nThe checkout page, under way.\n";
+fs.writeFileSync(path.join(TASK, "README.md"), README);
+fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
@@ -73,6 +77,7 @@ const branches = () => {
   return (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).branches) || {};
 };
 const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env, encoding: "utf8" }).trim();
+const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: dir, env, encoding: "utf8" });
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -132,6 +137,12 @@ const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env
     !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^agent-1-/.test(agent.worktreeLabel),
     "its worktree its own: a branch of the task's, off its last commit, named after it (agent-1-…)",
     agent && { worktreePath: agent.worktreePath, worktreeLabel: agent.worktreeLabel, task: branches()[agent.worktreePath] },
+  );
+  const read = (file) => agent && fs.existsSync(path.join(agent.worktreePath, file)) && fs.readFileSync(path.join(agent.worktreePath, file), "utf8");
+  check(
+    read("README.md") === README && read("checkout.md") === "Not committed yet.\n" && status(agent.worktreePath) === status(TASK) && status(TASK) === " M README.md\n?? checkout.md\n",
+    "with the task's work so far, not committed, in it: a copy, the task's left as it was",
+    agent && { agent: status(agent.worktreePath), task: status(TASK) },
   );
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
   check(!!agent && agent.mode === "legacy" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });

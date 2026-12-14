@@ -8,7 +8,7 @@ import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } f
 import { messageKind, track } from "./analytics";
 import { setRanks } from "./cloud";
 import { store } from "./data";
-import { createWorktree, git, hasCommit, worktreesOf } from "./git";
+import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
 import { branchName, userMessage } from "./messages";
@@ -207,14 +207,15 @@ function saveSideChat(id: string, beside: string): Promise<void> {
 
 /**
  * A branch whose agent was deleted as a chat (its × clicked as it was made, before its tab knew its branch): deleted too, if
- * nothing else is there and it has nothing of its own (no commit its task hasn't, nothing uncommitted).
+ * nothing else is there and it has nothing of its own: no commit its task hasn't, and its files as the task's are (it starts
+ * with the task's uncommitted changes; the task's changed since, it's kept).
  */
 async function dropUnusedBranch(thread: Thread): Promise<void> {
   const where = thread.worktreePath;
   const task = where ? (await store.layout()).branches[where] : undefined;
   if (!where || !task || !thread.projectId || (await store.threads()).some((t) => t.worktreePath === where)) return;
-  const [ahead, changed] = await Promise.all([git(task, "rev-list", "--count", `HEAD..${thread.worktreeLabel}`), git(where, "status", "--porcelain")]).catch(() => ["1", ""]);
-  if (Number(ahead.trim()) === 0 && !changed.trim()) await deleteTask(thread.projectId, where);
+  const [ahead, its, tasks] = await Promise.all([git(task, "rev-list", "--count", `HEAD..${thread.worktreeLabel}`), filesTree(where), filesTree(task)]).catch(() => ["1", "", ""]);
+  if (Number(ahead.trim()) === 0 && its === tasks) await deleteTask(thread.projectId, where);
 }
 
 export const threadHandlers = {

@@ -50,11 +50,12 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
 }
 
 /**
- * A branch of the task's (docs/design.md, A task): a worktree off its last commit, named after `title`, made by the
- * copy-on-write tool, and marked as the task's (`layout.branches`), which shows it among the task's.
+ * A branch of the task's (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
+ * done in the task's after isn't in it), named after `title`, made by the copy-on-write tool, and marked as the task's
+ * (`layout.branches`), which shows it among the task's.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
-  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task });
+  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, changes: true });
   await serialized(async () => {
     const layout = await store.layout();
     layout.branches[worktree.path] = task;
@@ -63,14 +64,14 @@ export async function branchOf(store: Store, repo: string, task: string, title: 
   return worktree;
 }
 
-/** A swarm manager's branches (each a worktree off the task's last commit, an agent of its own working there) and reviewers. */
+/** A swarm manager's branches (each a worktree of the task's as it was then, uncommitted changes too, an agent of its own working there) and reviewers. */
 export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   const { repo, task } = lead;
   const { branches, chatsIn, list } = branchesOf(store, lead);
   return {
     start_branch: tool({
       description:
-        "Start a branch for a part of this task that can go on beside the others: a worktree off this branch's last commit (commit first, so it has your work), with an agent of its own working there on `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. When the branches are done, merge them into this branch. Gives its chat's link: put it in what you tell the user of it, and it opens its chat.",
+        "Start a branch for a part of this task that can go on beside the others: a worktree of this branch as it is now, with your work so far, committed or not (a copy: what you do after isn't in it), and an agent of its own working there on `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. When the branches are done, merge them into this branch. Gives its chat's link: put it in what you tell the user of it, and it opens its chat.",
       inputSchema: z.object({
         title: z.string().describe('What it\'s for, in a few words, e.g. "Add the settings page": its tab\'s name, and its branch\'s'),
         prompt: z.string().describe("Everything its agent needs to do it; it can't see this chat"),

@@ -707,8 +707,8 @@ last change, as it's left, and as it closes; no Save button.
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
   then Past Reviews, once its PR reviewers have reviewed any of its commits (Past Reviews);
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
-  its own, as the Swarm Manager's start_branch makes one (a worktree off the task's last commit, cloned by the copy-on-write
-  tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
+  its own, as the Swarm Manager's start_branch makes one (a worktree of the task's as it is then, its uncommitted changes
+  too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
   commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Send makes the
   task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in the

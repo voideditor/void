@@ -411,7 +411,7 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const plugins = await pluginTools(approval(ctx, true), ctx.signal);
     ctx.plugins = plugins.tools;
     release = plugins.release;
-    const { chunks, resumed, usage } = await produce();
+    const { chunks, resumed, usage, carry } = await produce();
     const { readUIMessageStream } = await import("ai");
     const [toPage, toMessage] = chunks.tee();
     const reading = (async () => {
@@ -431,6 +431,8 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const finished = !seen.has("abort") && !erred && finishReason === "stop";
     const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, usage: usage?.() }) : null;
     if (!kept || erred) failed.set(thread.id, kept);
+    // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another).
+    if (!erred) await carry?.().catch(() => {});
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
     failed.set(thread.id, null);

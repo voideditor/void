@@ -98,6 +98,9 @@ const AHEAD_EXCHANGES = 97;
 const AHEAD = chat("Ahead", AHEAD_EXCHANGES, { model: "claude-haiku-5-5", createdAt: at + 4, updatedAt: at - 4 });
 const AHEAD_SLOW = chat("Ahead slow (slow compaction)", AHEAD_EXCHANGES, { model: "claude-haiku-5-5", createdAt: at + 5, updatedAt: at - 5 });
 const AHEAD_STOP = chat("Ahead stopped (slow compaction)", AHEAD_EXCHANGES, { model: "claude-haiku-5-5", createdAt: at + 6, updatedAt: at - 6 });
+// Some 149k tokens, within reach: a reply answered without tools leaves the chat's summary being written for the next.
+const CHATTY = chat("Chatty", AHEAD_EXCHANGES + 6, { model: "claude-haiku-5-5", createdAt: at + 7, updatedAt: at - 7 });
+const CHATTY_PAST = chat("Chatty past", AHEAD_EXCHANGES + 6, { model: "claude-haiku-5-5", createdAt: at + 8, updatedAt: at - 8 });
 for (const n of [1, 2, 3, 4]) fs.writeFileSync(path.join(REPO, `m${n}.txt`), `${Array.from({ length: 400 }, (_, i) => `m${n} line ${i}: ${words(10)}`).join("\n")}\n`);
 const saved = (id) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
 const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).filter((p) => p.type === "data-compaction").map((p) => ({ message: m.id, ...p.data })));
@@ -119,7 +122,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
    * agent (Mid, Unknown) by that row, then its tab over the chat.
    */
   const open = async (title) => {
-    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3", Ahead: "Agent 4", "Ahead slow (slow compaction)": "Agent 5", "Ahead stopped (slow compaction)": "Agent 6" }[title];
+    const tab = { Long: "Swarm Manager", Mid: "Agent 1", Unknown: "Agent 2", "Slow (slow compaction)": "Agent 3", Ahead: "Agent 4", "Ahead slow (slow compaction)": "Agent 5", "Ahead stopped (slow compaction)": "Agent 6", Chatty: "Agent 7", "Chatty past": "Agent 8" }[title];
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Long"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
@@ -294,6 +297,39 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await until(async () => !(await titles()).includes("Compacting"), 5000);
   check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && !(await titles()).includes("Compacting"), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
+
+  // ---- a reply answered without tools, ending within reach: the chat's summary's written for the next (compactor.ts's
+  // carry), which takes it: done by its end, it's compacted there, saved where it starts, what came since kept as it was
+  await open("Chatty");
+  await watchCompacting();
+  reply = await ask(CHATTY, "Hello.");
+  check(compactions(CHATTY).length === 0, "a reply answered without tools, within reach: nothing's compacted yet", compactions(CHATTY));
+  await sleep(1000);
+  reply = await ask(CHATTY, "Hello again.");
+  made = compactions(CHATTY);
+  check(
+    made.length === 1 && made[0].message === reply.id && reply.parts.findIndex((p) => p.type === "data-compaction") === 0 && made[0].kept === 1,
+    "the next takes the summary carried to it, done by its end: compacted there, saved where it starts, the message it answers after it",
+    { made: made.map((c) => ({ message: c.message, kept: c.kept })), parts: reply.parts.map((p) => p.type) },
+  );
+  check(!(await page.evaluate(() => window.compactingShown)), "neither reply waited: no Compacting showed");
+  reply = await ask(CHATTY, "/messages");
+  const chattyRoles = textOf(reply).split("\n\n").map((line) => line.split(":")[0]);
+  check(textOf(reply).startsWith("user: <conversation-checkpoint>") && chattyRoles.join() === "user,user,assistant,user", "read back, the reply after's sent the summary, then the message and answer since, then its message", chattyRoles);
+
+  // ---- past the window as the next reply starts (a long message): it goes on from the summary carried to it, at once
+  await open("Chatty past");
+  await watchCompacting();
+  await ask(CHATTY_PAST, "Hello.");
+  await sleep(1000);
+  reply = await ask(CHATTY_PAST, `${"lorem ".repeat(17_000)}(quiet)`);
+  made = compactions(CHATTY_PAST);
+  check(
+    made.length === 1 && made[0].message === reply.id && reply.parts.findIndex((p) => p.type === "data-compaction") === 0 && made[0].kept === 1 && textOf(reply) === "Noted.",
+    "a long message past the window: the reply goes on from the summary carried to it before its first call, the message kept after it",
+    { made: made.map((c) => ({ message: c.message, kept: c.kept })), parts: reply.parts.map((p) => p.type), text: textOf(reply).slice(0, 80) },
+  );
+  check(!(await page.evaluate(() => window.compactingShown)), "at once: no Compacting showed");
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

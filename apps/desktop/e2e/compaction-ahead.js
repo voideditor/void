@@ -5,14 +5,15 @@
 // either in the summary or after it as it was, the newest as they were, in order (nothing lost, nothing twice), each tool
 // call with its result. Each reply is saved as the app saves it and read back as the next reply reads it (fromLatest): what
 // the model's sent then is all that's been said, as before. Where a summary's begun, gone on from, awaited or given up is
-// checked against the rule, from the sizes the reply saw; no summary's request outlives its reply. Scenarios for each way
-// first, then hundreds made at random.
+// checked against the rule, from the sizes the reply saw; no summary's request outlives its reply. After each reply, as the
+// app does, the chat's summary is carried to the next (compactor.ts's carry), which takes it, goes on from it, awaits it or gives
+// it up as the rule says. Scenarios for each way first, then hundreds made at random.
 // Usage: node e2e/compaction-ahead.js [count] [seed]; ONLY=n runs only the nth made at random (a failure's, again).
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const dist = (file) => require(path.join(APP, "dist", file));
-const { Compactor, measuredSize, stepSize } = dist("main/compactor.js");
+const { carriedDone, carry, Compactor, measuredSize, stepSize } = dist("main/compactor.js");
 const { estimate, fromLatest } = dist("main/compaction.js");
 const { replyChunks } = dist("main/agent/stream.js");
 const { savedPart } = dist("shared/compacting.js");
@@ -107,16 +108,18 @@ function checkContext(chat, messages, where) {
 /** A reply: the user's ask, then the model's steps as `plan` has them, alongside its summaries, steering and stopping. */
 async function reply(chat, plan, s, ai, Mock, stats, where) {
   const ask = `«u${++chat.n.u}»`;
-  chat.history.push({ id: `u${chat.n.u}`, role: "user", parts: [{ type: "text", text: `${ask} Go on.` }] });
+  chat.history.push({ id: `u${chat.n.u}`, role: "user", parts: [{ type: "text", text: `${ask} ${plan.ask ? filler(plan.ask) : "Go on."}` }] });
   chat.known.push(ask);
-  const run = { calls: [], summaries: [], sizes: [], events: [], steered: [], outcomes: [], waits: [], starts: new Map(), aheads: 0, syncs: 0, rejecting: false, lastUsage: undefined, chunks: new Set(), ended: false };
+  const run = { calls: [], summaries: [], sizes: [], events: [], steered: [], outcomes: [], starts: new Map(), aheads: 0, syncs: 0, rejecting: false, lastUsage: undefined, chunks: new Set(), ended: false };
+  // The summary carried to it, as the reply begins (one failed is given up, not taken).
+  const carried = chat.held && chat.held.mode !== "fail" ? chat.held : null;
   run.started = (n) => {
     if (!run.starts.has(n)) run.starts.set(n, Promise.withResolvers());
     return run.starts.get(n).promise;
   };
   run.nextWait = () => {
     const waiting = Promise.withResolvers();
-    run.waits.push(waiting.resolve);
+    chat.waits.push(waiting.resolve);
     return waiting.promise;
   };
   const cap = s.window ? capOf(s.window) : Infinity;
@@ -142,7 +145,7 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
       }
       // A summary that's done (or fails) at once is so before the model goes on: its request may not have come yet.
       for (let i = 0; i < 10_000 && run.compactions.aheadDone === false; i++) {
-        const going = run.summaries.filter((r) => r.kind === "ahead" && !r.settled).at(-1);
+        const going = [...run.summaries, ...chat.summaries].filter((r) => (r.kind === "ahead" || r.kind === "carried") && !r.settled).at(-1);
         if (going && going.mode !== "now" && going.mode !== "fail") break;
         await tick();
       }
@@ -160,10 +163,11 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
   /** A summary's request: what it's for (begun ahead, at the ceiling, or rejected as too long), done as its mode says. */
   async function summarize(call, input) {
     const k = run.calls.length;
-    const kind = run.rejecting ? "overflow" : (run.sizes[k] ?? 0) >= cap ? "sync" : "ahead";
-    const mode = kind === "ahead" ? (plan.summaries?.[run.aheads++] ?? "now") : kind === "sync" ? (plan.syncSummaries?.[run.syncs++] ?? "now") : "now";
+    const kind = run.ended ? "carried" : run.rejecting ? "overflow" : (run.sizes[k] ?? 0) >= cap ? "sync" : "ahead";
+    const modes = { carried: () => s.carried?.[chat.carries++], ahead: () => plan.summaries?.[run.aheads++], sync: () => plan.syncSummaries?.[run.syncs++], overflow: () => "now" };
+    const mode = modes[kind]() ?? "now";
     const record = { kind, mode, step: k, settled: false, aborted: false };
-    run.summaries.push(record);
+    (kind === "carried" ? chat.summaries : run.summaries).push(record);
     const said = call.prompt.filter((m) => m.role !== "system");
     const seen = unique(marks(said));
     const all = [...chat.known, ...seen.filter((m) => m.startsWith("«s") && !chat.known.includes(m))];
@@ -178,9 +182,13 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
     if (kind === "overflow" || asText) {
       for (const m of all) if (!seen.includes(m)) chat.lossy.add(m);
     } else check(all.slice(0, last + 1).every((m) => seen.includes(m) || chat.lossy.has(m)), `${where}: a summary's sent the chat from its start, whole`, { kind, mode, missing: all.slice(0, last + 1).filter((m) => !seen.includes(m)), said: said.map((m) => `${m.role}: ${textOf(m).slice(0, 60)}`).slice(0, 4), lossy: [...chat.lossy].slice(0, 8) });
-    if (kind === "ahead" && s.window >= 120e3) check(!asText, `${where}: a summary begun ahead is sent the chat as it is`);
+    // Begun ahead, below the ceiling, it's sent the chat as it is; carried from a reply's end, unless the chat's past what one
+    // request may carry (as the compaction at the next reply's start would be, cut to fit).
+    const room = Math.max(capOf(s.window ?? 200e3), (s.window ?? 200e3) - 16_000);
+    const past = kind === "carried" && (run.sizes.at(-1) ?? 0) > room - 4_000;
+    if ((kind === "ahead" || kind === "carried") && s.window >= 120e3 && !past) check(!asText, `${where}: a summary begun ahead is sent the chat as it is`, { kind, mode, input, sizes: run.sizes });
     check(call.prompt[0]?.role === "system" && call.prompt[0].content === SYSTEM && (call.tools ?? []).some((t) => t.name === "grow"), `${where}: a summary's request starts as the reply's calls do (its cache)`);
-    if (kind === "ahead") record.update = isCheckpoint(said[0]);
+    if (kind === "ahead" || kind === "carried") record.update = isCheckpoint(said[0]);
     try {
       if (mode === "late" || mode === "late-fail") await orAbort(run.nextWait(), call.abortSignal);
       if (mode === "never") await orAbort(new Promise(() => {}), call.abortSignal);
@@ -216,7 +224,7 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
   const startSize = measuredSize(usageOf, after) ?? estimate(JSON.stringify(messages)) + estimate(SYSTEM) + estimate(JSON.stringify(Object.keys(tools)));
   run.sizes.push(startSize);
   run.controller = new AbortController();
-  run.compactions = new Compactor({ model, system: SYSTEM, tools, window: s.window, signal: run.controller.signal, latest: compaction, startSize: () => startSize });
+  run.compactions = new Compactor({ model, system: SYSTEM, tools, window: s.window, signal: run.controller.signal, latest: compaction, startSize: () => startSize, chat: chat.key, after, resumed: false });
   run.steering = ai.experimental_createSteering();
   const chunks = await replyChunks({
     model,
@@ -235,6 +243,7 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
     signal: run.controller.signal,
     from: chat.history.length,
   });
+  run.chat = chat;
   const [toWatch, toRead] = chunks.tee();
   const watching = watch(toWatch, run, where);
   let message = null;
@@ -257,14 +266,14 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
   const outcomes = await Promise.all(run.outcomes);
   if (normal) check(outcomes.every((o) => o.type === "delivered"), `${where}: all steering's taken in`, outcomes);
   check(!message?.parts.some((p) => p.type === "data-compaction" && p.data?.compacting), `${where}: however it ends, no Compacting is left showing`);
-  if (normal && s.window && !run.summaries.some((r) => r.kind === "overflow")) rule(run, s, where, stats);
+  if (normal && s.window && !run.summaries.some((r) => r.kind === "overflow")) rule(run, s, where, stats, carried);
   count(run, outcomes, stats);
 
   // Saved as the app saves it (ai.ts's saveReply), then read back as the next reply reads it.
   const parts = message ? message.parts.filter(savedPart) : [];
   const saved = parts.some((p) => p.type !== "step-start" && p.type !== "steering-message");
   const woven = saved ? weave(run.steered, parts).map((piece, i) => ("user" in piece ? piece.user : { id: i === 0 ? message.id : `${message.id}-${i}`, role: "assistant", parts: piece.parts })) : run.steered;
-  const usage = run.compactions.endedCompacted ? undefined : run.lastUsage;
+  const usage = run.compactions.unmeasured ? undefined : run.lastUsage;
   const newest = [...woven].reverse().find((m) => m.role === "assistant");
   if (newest && usage) newest.usage = usage;
   chat.history.push(...woven);
@@ -273,8 +282,32 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
   for (const p of woven.flatMap((m) => m.parts)) if (p.type === "data-compaction") check(typeof p.data?.summary === "string" && typeof p.data.recent === "string" && Number.isInteger(p.data.kept), `${where}: only compactions made are saved`, p.data);
   const back = await fromLatest(chat.history, tools);
   const { checkpoint } = checkContext(chat, back.messages, `${where}, read back`);
-  if (normal && !run.compactions.endedCompacted) check((checkpoint ? textOf(checkpoint) : null) === run.lastCheckpoint, `${where}: read back, it has the summary its last call had`);
-  if (run.compactions.endedCompacted) check(usage === undefined && measuredSize(usageOf, back.after) === null, `${where}: compacted as it ended, the chat's measured again from there`);
+  const endedCompacted = run.events.some((e) => e.kind === "end");
+  if (normal && !endedCompacted) check((checkpoint ? textOf(checkpoint) : null) === run.lastCheckpoint, `${where}: read back, it has the summary its last call had`);
+  if (run.compactions.unmeasured) check(usage === undefined, `${where}: compacted since its last call was measured, it saves no measure of the chat it was`);
+  // Compacted and saved with no call since, it's unmeasured: what's saved of it isn't measured as the chat it was before.
+  const compactedLast = run.events.filter((e) => e.kind === "swap" || e.kind === "sync" || e.kind === "end").at(-1);
+  if (compactedLast && compactedLast.k >= run.steps) check(run.compactions.unmeasured, `${where}: compacted after its last step ended, it's unmeasured`, { compactedLast, steps: run.steps });
+  if (!run.chunks.has("error")) {
+    // As ai.ts does once it's saved: the chat's summary carried to the next reply, near its window (or the one carried kept).
+    run.ended = true;
+    const before = chat.summaries.length;
+    const held = carriedDone(chat.key);
+    await carry(chat.key, { model, system: SYSTEM, tools, window: s.window, history: chat.history, usage: usageOf });
+    // Its request comes as it's begun, not awaited.
+    await settle();
+    const begun = chat.summaries.length > before;
+    if (!begun && held !== null && carriedDone(chat.key) !== null) stats.carriedOn++;
+    // One done (or failed) at once is, before the next reply.
+    for (let i = 0; i < 10_000 && begun && ["now", "fail"].includes(chat.summaries.at(-1).mode) && carriedDone(chat.key) === false; i++) await tick();
+    await settle();
+    if (process.env.DEBUG) console.log(`DEBUG ${where}: sizes ${run.sizes.join(" ")}; events ${run.events.map((e) => `${e.kind}@${e.k}`).join(" ")}; carried before ${held}, after ${carriedDone(chat.key)}, begun ${begun}; unmeasured ${run.compactions.unmeasured}; chunks ${[...run.chunks].filter((c) => ["abort", "error", "finish"].includes(c)).join(",")}; plan ${JSON.stringify({ ...plan, steps: plan.steps.length })}`);
+    if (carriedDone(chat.key) === null) chat.held = null;
+    else if (begun) chat.held = { mode: chat.summaries.at(-1).mode };
+    const size = measuredSize(usageOf, back.after) ?? estimate(JSON.stringify(back.messages)) + estimate(SYSTEM) + estimate(JSON.stringify(Object.keys(tools)));
+    if (s.window && size >= beginOf(s.window)) check(carriedDone(chat.key) !== null, `${where}: within reach as it ends, a summary's carried to the next reply (begun, or the one carried kept)`, { size });
+    else if (s.window) check(!begun && carriedDone(chat.key) === null, `${where}: out of reach as it ends, none's carried`, { size });
+  }
   return { run, message, normal };
 }
 
@@ -295,7 +328,7 @@ async function watch(stream, run, where) {
     if (kind === "clear") check(was === "wait", `${where}: only Compacting is cleared`, was);
     seen.set(chunk.id, kind);
     run.events.push({ kind, k: ends, id: chunk.id });
-    if (kind === "wait") for (const resolve of run.waits.splice(0)) resolve();
+    if (kind === "wait") for (const resolve of run.chat.waits.splice(0)) resolve();
   }
   run.steps = starts;
 }
@@ -305,15 +338,21 @@ async function watch(stream, run, where) {
  * ceiling, gone on from the summary begun ahead (awaited, Compacting, if it isn't done), else compacted then (a failed one
  * given up); within reach of it, the reply past its first call, one begun, if none is; done as the reply ends, compacted there.
  */
-function rule(run, s, where, stats) {
+function rule(run, s, where, stats, carried) {
   const cap = capOf(s.window);
   const begin = beginOf(s.window);
   const aheads = run.summaries.filter((r) => r.kind === "ahead");
   const steps = run.sizes.length - 1;
-  let held = null;
+  let held = carried;
   let begun = 0;
   for (let k = 0; k <= steps; k++) {
     const kinds = run.events.filter((e) => e.k === k && e.kind !== "clear").map((e) => e.kind);
+    // The summary carried to it, taken as its first call's prepared: its part placed before that.
+    if (k === 0 && carried) {
+      check(kinds.includes("begin"), `${where}: as it begins, the summary carried to it's taken`, { kinds });
+      if (kinds.includes("begin")) kinds.splice(kinds.indexOf("begin"), 1);
+      stats.taken++;
+    }
     if (k === steps) {
       // As it ends: compacted there if its summary's done (one done at once is), else nothing.
       if (typeof held?.mode !== "object") check(kinds.join() === (held?.mode === "now" ? "end" : ""), `${where}: as it ends, ${held?.mode === "now" ? "compacted there" : "nothing"}`, { kinds, held });
@@ -356,9 +395,10 @@ function count(run, outcomes, stats) {
   }
 }
 
+let chats = 0;
 /** A chat of about `tokens`, its messages marked, ending with the assistant's. */
 function newChat(tokens) {
-  const chat = { history: [], known: [], lossy: new Set(), n: { h: 0, u: 0, c: 0, a: 0, s: 0 } };
+  const chat = { key: `chat-${++chats}`, history: [], known: [], lossy: new Set(), summaries: [], waits: [], carries: 0, held: null, n: { h: 0, u: 0, c: 0, a: 0, s: 0 } };
   for (let i = 0, total = 0; total < tokens || i % 2 === 1; i++, total += 1_520) {
     const mark = `«h${++chat.n.h}»`;
     const text = `${mark} ${filler(1_500)}`;
@@ -379,7 +419,8 @@ const SCENARIOS = [
   { name: "not done by the ceiling: awaited, Compacting showing", window: W, history: 124e3, replies: [{ steps: [...grows(8), SAY], summaries: ["late"] }], expect: (r) => kinds(r[0], "wait") === 1 && kinds(r[0], "swap") === 1 && kinds(r[0], "clear") === 1 },
   { name: "failed: compacted at the ceiling instead", window: W, history: 124e3, replies: [{ steps: [...grows(8), SAY], summaries: ["fail"] }], expect: (r) => kinds(r[0], "begin") === 1 && kinds(r[0], "sync") === 1 && kinds(r[0], "swap") === 0 },
   { name: "failed while awaited: compacted then", window: W, history: 124e3, replies: [{ steps: [...grows(8), SAY], summaries: ["late-fail"] }], expect: (r) => kinds(r[0], "sync") === 1 && kinds(r[0], "swap") === 0 },
-  { name: "done as the reply ends: compacted there, the next reply goes on from it", window: W, history: 124e3, replies: [{ steps: [...grows(4), SAY], summaries: ["now"] }, { steps: [SAY] }], expect: (r) => kinds(r[0], "end") === 1 && r[0].run.compactions.endedCompacted && r[1].run.events.length === 0 },
+  { name: "done as the reply ends: compacted there, the next reply goes on from it", window: W, history: 124e3, replies: [{ steps: [...grows(4), SAY], summaries: ["now"] }, { steps: [SAY] }], expect: (r) => kinds(r[0], "end") === 1 && r[0].run.compactions.unmeasured && r[1].run.events.length === 0 },
+  { name: "gone on from, then stopped before its next call: unmeasured, not measured as the chat it was", window: W, history: 124e3, carried: ["late"], replies: [{ steps: [...grows(8), SAY], summaries: ["now"], stop: 6 }, { steps: [SAY] }], expect: (r) => kinds(r[0], "swap") === 1 && r[0].run.compactions.unmeasured && r[0].run.events.at(-1)?.k === 6 && r[1].run.events.length === 0 && r.carried.length === 0 },
   { name: "still being written as the reply ends: stopped, nothing kept", window: W, history: 124e3, replies: [{ steps: [...grows(4), SAY], summaries: ["never"] }], expect: (r) => kinds(r[0], "begin") === 1 && r[0].run.summaries[0].aborted && kinds(r[0], "end") === 0 },
   { name: "the reply stopped while one's written: stopped with it", window: W, history: 124e3, replies: [{ steps: [...grows(8), SAY], summaries: ["never"], stop: 5 }], expect: (r) => r[0].run.summaries[0]?.aborted && !r[0].normal },
   { name: "steering taken in as one's begun: kept after it", window: W, history: 124e3, replies: [{ steps: [...grows(8), SAY], summaries: ["now"], steer: [2] }], expect: (r) => r[0].message.parts.some((p) => p.type === "data-compaction" && p.data?.kept === 1) },
@@ -396,6 +437,15 @@ const SCENARIOS = [
   { name: "the compaction at the ceiling fails: the reply ends, Compacting cleared, nothing kept", window: W, history: 132e3, replies: [{ steps: [{ grow: 40_000 }, SAY], syncSummaries: ["fail"] }], expect: (r) => r[0].run.chunks.has("error") && !r[0].message.parts.some((p) => p.type === "data-compaction" && p.data?.compacting) },
   { name: "a window of 400k", window: 400e3, history: 270e3, replies: [{ steps: [...grows(12, 12_000), SAY], summaries: ["now"] }], expect: (r) => kinds(r[0], "swap") === 1 },
   { name: "a window of 100k: begun ahead, its summary's sent the chat as it is", window: 100e3, history: 62e3, replies: [{ steps: [...grows(8, 4_000), SAY], summaries: ["now"] }], expect: (r) => kinds(r[0], "swap") === 1 && !r[0].run.summaries[0]?.asText },
+  { name: "answered without tools, within reach: the next reply takes the summary carried to it, compacted as it ends", window: W, history: 150e3, carried: ["now"], replies: [{ steps: [SAY] }, { steps: [SAY] }, { steps: [SAY] }], expect: (r) => r.carried.length === 1 && kinds(r[1], "begin") === 1 && kinds(r[1], "end") === 1 && r[1].message.parts[0]?.type === "data-compaction" && r[2].run.events.length === 0 },
+  { name: "past the ceiling as the next reply starts: gone on from the summary carried to it, at once", window: W, history: 162e3, carried: ["now"], replies: [{ steps: [SAY] }, { ask: 12_000, steps: [SAY] }], expect: (r) => kinds(r[1], "swap") === 1 && kinds(r[1], "wait") === 0 },
+  { name: "the summary carried not done when the next reply needs it: awaited, Compacting showing", window: W, history: 162e3, carried: ["late"], replies: [{ steps: [SAY] }, { ask: 12_000, steps: [SAY] }], expect: (r) => kinds(r[1], "wait") === 1 && kinds(r[1], "swap") === 1 },
+  { name: "the summary carried failed: the next reply compacts as before", window: W, history: 162e3, carried: ["fail"], replies: [{ steps: [SAY] }, { ask: 12_000, steps: [SAY] }], expect: (r) => kinds(r[1], "begin") === 0 && kinds(r[1], "sync") === 1 },
+  { name: "the summary carried fails while awaited: compacted then", window: W, history: 162e3, carried: ["late-fail"], replies: [{ steps: [SAY] }, { ask: 12_000, steps: [SAY] }], expect: (r) => kinds(r[1], "sync") === 1 && kinds(r[1], "swap") === 0 },
+  { name: "a quick back-and-forth: one summary, carried on until a reply needs it", window: W, history: 150e3, carried: ["late"], replies: [{ steps: [SAY] }, { steps: [SAY] }, { steps: [SAY] }, { ask: 25_000, steps: [SAY] }], expect: (r) => r.carried.length === 1 && kinds(r[3], "wait") === 1 && kinds(r[3], "swap") === 1 },
+  { name: "a reply stopped: the summary's carried on to the next", window: W, history: 150e3, carried: ["late"], replies: [{ steps: [SAY] }, { steps: [SAY], stop: 0 }, { ask: 25_000, steps: [SAY] }], expect: (r) => r.carried.length === 1 && kinds(r[2], "swap") === 1 },
+  { name: "a reply at work takes the summary carried to it and goes on from it at the ceiling", window: W, history: 150e3, carried: ["now"], replies: [{ steps: [SAY] }, { steps: [...grows(4), SAY] }], expect: (r) => kinds(r[1], "begin") === 1 && kinds(r[1], "swap") === 1 && r[1].run.summaries.length === 0 },
+  { name: "rejected as too long holding the summary carried: that's given up, the chat compacted as text", window: W, limit: 160e3, history: 150e3, carried: ["late"], replies: [{ steps: [SAY] }, { steps: [{ grow: 12_000 }, SAY] }], expect: (r) => r.carried[0]?.aborted && r[1].run.summaries.some((x) => x.kind === "overflow") },
 ];
 
 /** Scenarios made at random from `seed`: their windows, chats, steps, summaries' modes, steering and stopping. */
@@ -416,28 +466,35 @@ function randomScenarios(count, seed) {
     const limit = known ? (random() < 0.15 ? window * 0.8 : window) : 100e3;
     const scale = (window ?? 100e3) / 100e3;
     const replies = Array.from({ length: 1 + Math.floor(random() * 3) }, () => {
-      const steps = Array.from({ length: Math.floor(random() * 15) }, () => ({ grow: Math.round(scale * pick([500, 2_000, 4_000, 4_000, 8_000, 8_000, 12_000, 30_000])) }));
+      const steps = random() < 0.35 ? [] : Array.from({ length: Math.floor(random() * 15) }, () => ({ grow: Math.round(scale * pick([500, 2_000, 4_000, 4_000, 8_000, 8_000, 12_000, 30_000])) }));
       if (random() < 0.05) steps.splice(Math.floor(random() * steps.length), 0, { grow: Math.round(scale * 70_000) });
       return {
+        ...(random() < 0.25 && { ask: Math.round(scale * pick([2_000, 5_000, 12_000, 25_000])) }),
         steps: [...steps, SAY],
         summaries: [pick(modes), pick(modes), pick(modes)],
         steer: steps.flatMap((_, k) => (random() < 0.2 ? [k] : [])),
         ...(random() < 0.1 && { stop: Math.floor(random() * (steps.length + 1)) }),
       };
     });
-    return { name: `random ${i + 1} (seed ${seed})`, window, limit, history: Math.round((40e3 + random() * 55e3) * scale), replies };
+    const carried = Array.from({ length: 4 }, () => pick(["now", "now", "late", "late", "fail", "late-fail"]));
+    return { name: `random ${i + 1} (seed ${seed})`, window, limit, history: Math.round((40e3 + random() * 55e3) * scale), replies: [...replies, ...(random() < 0.4 ? [{ steps: [SAY] }, { steps: [SAY] }] : [])], carried };
   });
 }
 
 (async () => {
   const ai = await import("ai");
   const { MockLanguageModelV4 } = await import("ai/test");
-  const stats = { begun: 0, atOnce: 0, awaited: 0, ended: 0, sync: 0, overflow: 0, givenUp: 0, failed: 0, updated: 0, twice: 0, fit: 0, steerBegin: 0, steerSwap: 0, steerSync: 0 };
+  const stats = { begun: 0, atOnce: 0, awaited: 0, ended: 0, sync: 0, overflow: 0, givenUp: 0, failed: 0, updated: 0, twice: 0, fit: 0, steerBegin: 0, steerSwap: 0, steerSync: 0, carried: 0, taken: 0, carriedOn: 0, carriedGivenUp: 0 };
   const run = async (s) => {
     const chat = newChat(s.history);
     const results = [];
     const before = failures;
     for (const [i, plan] of s.replies.entries()) results.push(await reply(chat, plan, s, ai, MockLanguageModelV4, stats, `${s.name}, reply ${i + 1}`));
+    const going = chat.summaries.filter((r) => !r.settled);
+    check(going.length <= (carriedDone(chat.key) === false ? 1 : 0), `${s.name}: no carried summary's request outlives being carried`, chat.summaries);
+    stats.carried += chat.summaries.length;
+    stats.carriedGivenUp += chat.summaries.filter((r) => r.aborted).length;
+    results.carried = chat.summaries;
     if (s.expect) check(s.expect(results), `${s.name}: as the scenario says`, results.map((r) => ({ events: r.run.events.map((e) => `${e.kind}@${e.k}`), sizes: r.run.sizes, summaries: r.run.summaries.map((x) => ({ kind: x.kind, mode: x.mode, aborted: x.aborted })) })));
     return failures === before;
   };

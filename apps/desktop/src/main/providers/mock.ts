@@ -9,7 +9,8 @@ import type { ProviderModel } from "./connections";
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
  * "/overflow" fail as a provider can; its commands answer in words. A review gives its verdict (toolAnswer). A chat that says
- * "(slow compaction)" takes 2 s to summarize, long enough to see it written (Compacting).
+ * "(slow compaction)" takes 2 s to summarize, long enough to see it written (Compacting). A message that says "(quiet)" is
+ * answered "Noted.", not quoted (a long one would take minutes, word by word).
  */
 
 /** What it was sent. */
@@ -147,6 +148,7 @@ function mockNoImages(prompt: Prompt): string {
 }
 
 function mockReply(option: ModelOption, asked: string, maxOutputTokens: number | undefined): string {
+  if (asked.includes("(quiet)")) return "Noted.";
   const table = ["| Provider | Model |", "| --- | --- |", `| ${PROVIDER_NAMES[option.provider] ?? option.provider} | \`${option.id}\` |`];
   const code = ["```ts", 'const reply = "done";', "```", "", "```bash", "echo mock-run-button", "```"];
   const most = maxOutputTokens ? ["", `At most ${maxOutputTokens} tokens.`] : [];

@@ -408,8 +408,9 @@ whose summary is still being written has none: Compacting, a line as a running t
 icon's place), in place of the reply's bare spinner; it becomes Compacted in its place, opening to the summary (an agent's
 that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
 at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
-where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. A reply
-stopped shows no Compacting. A spec's
+where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. One that
+ends near it (answered without its tools, say) leaves its summary being written for the next reply, whose Compacted, the same
+way, is at its start. A reply stopped shows no Compacting. A spec's
 item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
 theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
 (though the agent had marked it done already), as does its turning done.

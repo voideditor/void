@@ -2,7 +2,7 @@ import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } fro
 import { savedLog } from "../../shared/specState";
 import type { ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest } from "../compaction";
-import { Compactor, measuredSize } from "../compactor";
+import { carry, Compactor, measuredSize } from "../compactor";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import type { NativeTools, ToolContext } from "./context";
@@ -15,8 +15,11 @@ import { ASK_TEXT_TOOL } from "./user";
 const MAX_STEPS = 50;
 export const NO_NATIVE: NativeTools = { textEditor: null, webSearch: null };
 
-/** A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any) and the last call's tokens. */
-export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined };
+/**
+ * A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any), the last call's tokens, and what to
+ * do once it's saved (not failed): its chat's summary begun for the next reply, if it's near its window (compactor.ts's carry).
+ */
+export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined; carry?: () => Promise<void> };
 
 /** A text file goes to the model as text: providers take few kinds of file (Anthropic plain text and PDFs, OpenAI PDFs). */
 export function fileAsText(part: UIMessage["parts"][number]): UIMessage["parts"][number] {
@@ -68,9 +71,9 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   const resumed = last?.role === "assistant" ? last : undefined;
   const { compaction, after, messages } = await fromLatest(resumed ? [...history.slice(0, -1), ...wholeSteps(resumed)] : history, tools);
   const system = systemPrompt(ctx);
-  const usageOf = (m: UIMessage) => (m.role === "assistant" ? thread.messages.find((t) => t.id === m.id)?.usage : undefined);
-  const startSize = () => measuredSize(usageOf, after) ?? estimate(JSON.stringify(messages)) + estimate(system) + estimate(JSON.stringify(Object.keys(tools)));
-  const compactions = new Compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize });
+  const usageIn = (chat: Thread) => (m: UIMessage) => (m.role === "assistant" ? chat.messages.find((t) => t.id === m.id)?.usage : undefined);
+  const startSize = () => measuredSize(usageIn(thread), after) ?? estimate(JSON.stringify(messages)) + estimate(system) + estimate(JSON.stringify(Object.keys(tools)));
+  const compactions = new Compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize, chat: thread.id, after, resumed: resumed !== undefined });
   const steering = experimental_createSteering();
   reply.steering = steering;
   let usage: number | undefined;
@@ -94,6 +97,10 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     resumed,
     from: thread.messages.length,
   });
-  // Compacted as it ended, its last call's size isn't the chat's: the next reply measures it again from the compaction on.
-  return { chunks, resumed, usage: () => (compactions.endedCompacted ? undefined : usage) };
+  const carried = async () => {
+    const saved = await store.thread(thread.id);
+    if (saved) await carry(thread.id, { model: ctx.model, system, tools, window, history: historyOf(saved), usage: usageIn(saved) });
+  };
+  // Compacted since its last call was measured, that call's size isn't the chat's: the next reply measures it again.
+  return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), carry: carried };
 }

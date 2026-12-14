@@ -219,11 +219,6 @@ const threads = () =>
   await openMenu();
   const rail = menu.locator(".model-menu-rail button");
   const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
-  /** What `target` says in its tooltip, pointed at. */
-  const tipOf = async (target) => {
-    await target.hover();
-    return until(async () => (await page.locator(".tooltip").allInnerTexts()).join() || null, 3000);
-  };
   const pressed = (name) => railButton(name).getAttribute("aria-pressed");
   const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
   const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
@@ -302,12 +297,26 @@ const threads = () =>
   await sleep(300);
   check((await query.inputValue()) === "claude o" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models alone, as more's typed", { query: await query.inputValue(), headings: await headings() });
   await closeMenu();
-  // + (Add provider), last in its column, pointed at says so; clicked, the menu shuts and Settings opens on Providers.
+  // + last in its column: clicked, says what it's for, a menu of one at its left (Add provider), nothing done yet; that
+  // clicked, the model menu shuts and Settings opens on Providers.
   await openMenu();
-  const addTip = await tipOf(railButton("Add provider"));
   await railButton("Add provider").click();
+  const addItem = page.locator(".menu .menu-item", { hasText: "Add provider" });
+  await addItem.waitFor({ timeout: 3000 });
+  await shot("add-provider");
+  const shown = await page.evaluate(() => {
+    const plus = document.querySelector('.model-menu-rail button[aria-label="Add provider"]').getBoundingClientRect();
+    const item = [...document.querySelectorAll(".menu .menu-item")].find((el) => el.textContent.includes("Add provider"));
+    return { left: item.closest(".menu").getBoundingClientRect().right <= plus.left, items: item.closest(".menu").querySelectorAll(".menu-item").length };
+  });
+  const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
+  await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
-  check(addTip === "Add provider" && !!toProviders, "+ (Add provider), last in its providers: the menu shut, Settings open on Providers, to add one", { addTip, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null) });
+  check(
+    shown.left && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders,
+    "+ clicked: Add provider, alone, at its left, the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers",
+    { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null) },
+  );
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
   await page.fill(".new-chat textarea", "/options");

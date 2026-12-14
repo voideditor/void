@@ -128,7 +128,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
 
 /**
  * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's
- * button on (clicked again, still: All providers shows every one's); last, + (Add provider), Settings' Providers, the menu shut.
+ * button on (clicked again, still: All providers shows every one's); last, + (AddProvider).
  */
 function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   return (
@@ -151,12 +151,33 @@ function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; fil
           </button>
         </Tip>
       ))}
-      <Tip label="Add provider" side="left">
-        <button type="button" className="icon-button small" aria-label="Add provider" onClick={onAdd}>
+      <AddProvider onAdd={onAdd} />
+    </div>
+  );
+}
+
+/**
+ * The providers' +: clicked, says what it's for, a menu of one at its left, Add provider, which shuts the model menu and opens
+ * Settings on Providers (`onAdd`), where one's added.
+ */
+function AddProvider({ onAdd }: { onAdd: () => void }) {
+  const bounds = usePopupBounds();
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button type="button" className="icon-button small" aria-label="Add provider">
           <Plus size={14} />
         </button>
-      </Tip>
-    </div>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content className="menu" side="left" align="start" sideOffset={6} {...bounds}>
+          <DropdownMenu.Item className="menu-item" onSelect={onAdd}>
+            <Plug size={14} />
+            <span className="label">Add provider</span>
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
 

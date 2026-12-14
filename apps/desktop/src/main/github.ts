@@ -52,9 +52,10 @@ const ours = dataFile<{ cli?: string }>("github.json", () => ({}));
 
 /** Nothing's asked of GitHub: quick, and right offline. */
 async function gitHubAccount(): Promise<GitHubAccount> {
-  if ((await ghBinary()) === "gh") return { gh: false, signedIn: false, login: null };
+  if ((await ghBinary()) === "gh") return { gh: false, signedIn: false, login: null, ours: false };
   const signedIn = await gh(["auth", "token", "--hostname", "github.com"]).then(() => true, () => false);
-  return { gh: true, signedIn, login: signedIn ? await ghUser() : null };
+  const login = signedIn ? await ghUser() : null;
+  return { gh: true, signedIn, login, ours: !!login && (await ours.read()).cli?.toLowerCase() === login.toLowerCase() };
 }
 
 /** GitHub's device sign-in, its code and the page to enter it on sent to the page ("github:code"). Then git signs in with it too (to push new projects). */

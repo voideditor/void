@@ -1,8 +1,8 @@
 // GitHub, asked for where an agent or a pane needs it (docs/design.md, Connect GitHub), signed out of it here: a chat whose last
 // reply's push failed for want of GitHub has a card under it (GitHub isn't connected, with Connect GitHub); the PR pane asks in
 // its place (Connect GitHub to see this task's pull requests), no error popup. The card's Connect GitHub opens the dialog at its
-// steps (no reason first: the card said it): 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub; then the agent's
-// told to try again, the card's gone, and the PR pane lists pull requests. A PR reviewer, with Void's servers out of reach (as
+// step (no reason first: the card said it): the GitHub CLI's code, unnumbered, all a push needs (the Void account's GitHub isn't
+// linked); then the agent's told to try again, the card's gone, and the PR pane lists pull requests. A PR reviewer, with Void's servers out of reach (as
 // the checks' are), says so as before and doesn't ask for GitHub first. Replies come from the mock model (--mock-ai); a
 // stand-in GitHub CLI, first on PATH, is signed out till its sign-in's approved here; the account's a stand-in (account.ts).
 // Usage: node e2e/connect-github.js [shots-prefix]
@@ -203,14 +203,14 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   );
   await shot("not-connected");
 
-  // ---- the card's Connect GitHub: the dialog at its steps, no reason first: 1 of 2, the code; approved, 2 of 2 (the stand-in at once)
+  // ---- the card's Connect GitHub: the dialog at its step, no reason first: the code, unnumbered (all a push needs); approved, done
   await card.getByRole("button", { name: "Connect GitHub" }).click();
   await dialog.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor({ timeout: 10000 });
-  check((await dialog.locator(".alert-description").textContent()) === "1 of 2 · Enter this code on GitHub", "Connect GitHub from the card: straight to its steps, 1 of 2, the GitHub CLI's code", await dialog.locator(".alert-description").textContent());
+  check((await dialog.locator(".alert-description").textContent()) === "Enter this code on GitHub", "Connect GitHub from the card: straight to its step, the GitHub CLI's code, unnumbered", await dialog.locator(".alert-description").textContent());
   const before = thread().messages.length;
   fs.writeFileSync(path.join(GH, "approved"), "");
   await dialog.waitFor({ state: "detached", timeout: 10000 });
-  check(fake().github === "octo" && fs.existsSync(path.join(GH, "signed-in")), "approved, and Void authorized: the GitHub CLI signed in, the account linked (octo)", fake());
+  check(fake().github === undefined && fs.existsSync(path.join(GH, "signed-in")), "approved: the GitHub CLI signed in, nothing else asked (the Void account's GitHub not linked)", fake());
 
   // ---- then the agent's told to try again; the card's gone; the PR pane lists pull requests
   const told = await until(() => thread().messages.slice(before).some((m) => m.role === "user" && m.text.replace(/^\[text \d+\] /, "") === "GitHub’s connected now. Try that again."), 10000);

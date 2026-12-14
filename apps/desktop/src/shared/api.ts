@@ -166,7 +166,7 @@ export interface Api {
   /** In the browser: resolves once signed in; null once cancelled (cancelGoogle). */
   signInWithGoogle: () => Promise<SetupState | null>;
   cancelGoogle: () => Promise<void>;
-  /** The GitHub login linked to the Void account, which PR reviewers go by. */
+  /** The GitHub login linked to the Void account, which cloud PR reviewers go by. */
   gitHubLinked: () => Promise<string | null>;
   /**
    * In the browser, GitHub's account picker first (the GitHub CLI's suggested): its login once it's back, the one linked before
@@ -176,7 +176,7 @@ export interface Api {
   cancelGitHub: () => Promise<void>;
   /** While a sign-in waits in the browser (GitHub's, Google's), its page opened again. */
   reopenSignIn: () => Promise<void>;
-  /** The Void account's GitHub unlinked, and the GitHub CLI signed out if Void signed it in (one signed in before Void stays). */
+  /** The GitHub CLI signed out if Void signed it in (one signed in before Void stays), and the Void account's GitHub unlinked. */
   disconnectGitHub: () => Promise<void>;
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;

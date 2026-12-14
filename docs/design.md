@@ -563,21 +563,23 @@ and 12 apart.
 
 ### Connect GitHub — `ConnectGitHub`
 
-GitHub, one thing to connect, asked for only where it's used, never in getting started nor when a task's sent: Create PR
-and Merge PR (before the agent's asked), New GitHub Repo (named), a PR reviewer turned on for every pull request (with
-Void's servers there to save it), a chat whose agent's push failed for want of it (Notice), the PR pane (its Empty:
-"Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
-Settings › Account's Connect. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an
-alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
-shop-api repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
-GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
-("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
-it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
-we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it (Waiting, "Waiting
-for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's: "Your pull requests open
-as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work (primary: GitHub's page
-again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes and what asked goes on;
-Cancel or Escape, nothing does.
+GitHub, asked for only where it's used, and only what's used there; never in getting started nor when a task's sent. Its
+two steps are each asked for lazily. The GitHub CLI on this Mac, which agents push and open pull requests with, is all
+Create PR and Merge PR (before the agent's asked), New GitHub Repo (named), a chat whose agent's push failed for want of it
+(Notice), the PR pane (its Empty: "Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place,
+never an error popup) and Settings › Account's Connect ask for. The GitHub account linked to the Void account, which cloud
+PR reviewers find whose pull requests are whose by, only what runs in the cloud asks for: nothing now, cloud PR reviewers
+being out of the app. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an alert,
+"Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private shop-api
+repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect GitHub
+(primary, GitHub's mark before it); then each step asked for and not done, in its place, its words numbered where both
+are ("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to
+approve it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on
+GitHub so we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it
+(Waiting, "Waiting for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's:
+"Your pull requests open as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work
+(primary: GitHub's page again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes
+and what asked goes on; Cancel or Escape, nothing does.
 
 ### Device code — `.device-code`
 
@@ -973,10 +975,10 @@ last change, as it's left, and as it closes; no Save button.
   own background over 1.6s): Invite people…'s New team, Team's New team; Add provider and Connect a
   provider, Providers' Add provider (with none connected, its list's search). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
-  skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
-  GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
-  red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
-  signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
+  skills. Account: Email (Sign out at its right), then GitHub, the GitHub CLI on this Mac (all that asks for GitHub here
+  needs): its `@login`, with Disconnect if Void signed it in (asked first, in red: "Void signs out the GitHub CLI it signed
+  in, and unlinks your GitHub account."; one signed in before Void, Void leaves be, with no Disconnect), or Not connected
+  with Connect (Connect GitHub, straight to its code). No GitHub
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
   GitHub of its own: Project folder and Worktree folder (each its folder, Reset once another's chosen, and Choose
   folder…), then Worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of

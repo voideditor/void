@@ -218,6 +218,8 @@ export interface GitHubAccount {
   signedIn: boolean;
   /** Its login, when it's signed in and the CLI knows it. */
   login: string | null;
+  /** Void signed it in (Connect GitHub), as this login: Disconnect signs it out again. One signed in before Void, Void leaves be. */
+  ours: boolean;
 }
 
 /** Getting started (welcome/Welcome.tsx), before the app opens: what's left of it. */

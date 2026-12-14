@@ -16,6 +16,11 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
+  /**
+   * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
+   * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
+   */
+  setUpProject: (projectId: string, how: "clone" | "folder", path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
   setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
   /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */

@@ -2,7 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
-import { api, on } from "./api";
+import { api, errorMessage, on } from "./api";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -227,6 +227,30 @@ export const unarchive = (threadId: string) => save(() => api.archiveThread(thre
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));
 export const answer = (id: string, value: RequestAnswer) => void api.answerRequest(id, value).catch(report);
 export const switchTeam = (teamId: string) => void api.switchTeam(teamId).then(() => queryClient.invalidateQueries({ queryKey: stateKey }), report);
+
+/**
+ * A team's project not on this computer, set up here (its repository cloned, or a folder of it chosen): the project here's
+ * id; null, no folder chosen, or it couldn't be (why, in an error popup).
+ */
+export const setUpProject = (projectId: string, how: "clone" | "folder"): Promise<string | null> =>
+  api.setUpProject(projectId, how).then(
+    ({ state, projectId: here, error }) => {
+      queryClient.setQueryData(stateKey, state);
+      if (error) showError("Couldn’t use that folder", error);
+      return here;
+    },
+    (err: unknown) => {
+      showError("Couldn’t set up the project", err);
+      return null;
+    },
+  );
+
+/** Its settings' Add folder…, for a team's project not on this computer: set up by the folder chosen; why it can't be, if it can't. */
+export const setUpFolder = (projectId: string): Promise<string | undefined> =>
+  api.setUpProject(projectId, "folder").then(({ state, error }) => {
+    queryClient.setQueryData(stateKey, state);
+    return error;
+  }, errorMessage);
 
 /** A project's folder set, or unset: resolves to why it can't be, if it can't. */
 export async function setProjectFolder(projectId: string, path?: string | null): Promise<string | undefined> {

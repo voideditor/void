@@ -808,6 +808,11 @@ svg {
   padding-bottom: 8px;
 }
 
+/* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
+.new-chat.set-up {
+  padding-bottom: calc(var(--control-md) + 8px);
+}
+
 /* Under the input box: the worktree's chats from other agents, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
 .new-chat-agents {
   margin-top: 16px;

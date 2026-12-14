@@ -138,7 +138,8 @@ function boardOf(view: View, project: Project | undefined): Scope | null {
 
 /** Every project's board's box's project at first: the one a message was last sent in (a task's, or one sent to it); else the first. */
 function lastProject({ threads, projects }: AppState): Target {
-  let last: { at: number; projectId: string | null } = { at: 0, projectId: projects.at(0)?.id ?? null };
+  // Not one of the team's not on this computer: nothing's sent there till it's set up.
+  let last: { at: number; projectId: string | null } = { at: 0, projectId: projects.find((p) => !p.remote)?.id ?? null };
   for (const thread of threads) {
     const sent = thread.messages.reduce((at, m) => (m.role === "user" && m.createdAt > at ? m.createdAt : at), 0);
     if (sent > last.at && projects.some((p) => p.id === thread.projectId)) last = { at: sent, projectId: thread.projectId };
@@ -149,7 +150,9 @@ function lastProject({ threads, projects }: AppState): Target {
 /** A board's box: on every project's board, in the project picked in it, at first the one last written to. */
 function boxOf(state: AppState, view: View): Box | null {
   if (view.kind === "new") return view;
-  return view.kind === "all" ? { target: view.pick ?? lastProject(state), send: null, files: [] } : null;
+  // The project picked in it, while it's in the team shown.
+  const picked = view.kind === "all" && view.pick && state.projects.some((p) => p.id === view.pick?.projectId) ? view.pick : null;
+  return view.kind === "all" ? { target: picked ?? lastProject(state), send: null, files: [] } : null;
 }
 
 /** Whose Just me a board has: every board its own (a project's, No project's, All projects'), for the next task sent from it. */
@@ -293,9 +296,9 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; nam
  * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
  * once the bot's gone (removed in its project's settings), its project's board.
  */
-function shownView(chosen: View | null, botGone: boolean, firstProject: string | undefined): View {
-  if (chosen?.kind === "bot" && botGone) return boxAt(projectTarget(chosen.projectId));
-  return chosen ?? (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" });
+function shownView(chosen: View | null, gone: { bot: boolean; project: boolean }, firstProject: string | undefined): View {
+  if (chosen?.kind === "bot" && gone.bot) return boxAt(projectTarget(chosen.projectId));
+  return (!gone.project && chosen) || (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" });
 }
 
 function useShellState(state: AppState) {
@@ -316,7 +319,9 @@ function useShellState(state: AppState) {
   // (its box's picker the way to one).
   const firstProject = state.projects.at(0)?.id;
   const botGone = chosenView?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosenView.botId);
-  const view = useMemo((): View => shownView(chosenView, botGone, firstProject), [chosenView, botGone, firstProject]);
+  // A board of a project not in the team shown (one picked before switching teams): the first project's then.
+  const projectGone = chosenView?.kind === "new" && chosenView.target.projectId !== null && !state.projects.some((p) => p.id === chosenView.target.projectId);
+  const view = useMemo((): View => shownView(chosenView, { bot: botGone, project: projectGone }, firstProject), [chosenView, botGone, projectGone, firstProject]);
   // What's shown, for what's made: it shows what it made only if what was shown as it was made still is.
   const viewNow = useRef(view);
   useLayoutEffect(() => {

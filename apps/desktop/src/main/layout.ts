@@ -8,6 +8,17 @@ export function arrange<T>(items: T[], key: (item: T) => string, saved: string[]
   return { items: all, order: all.map(key) };
 }
 
+/**
+ * A list's order, saved, with `shown` (some of it, in a new order, and any new to it) in its places: each of `saved`'s
+ * shown ones' places taken by the next of `shown`, in order, the rest of `saved` where it was, the new ones after.
+ */
+export function inPlaces(saved: string[], shown: string[]): string[] {
+  const ours = new Set(shown);
+  const next = [...shown];
+  const placed = saved.flatMap((key) => (ours.has(key) ? next.splice(0, 1) : [key]));
+  return [...placed, ...next];
+}
+
 /** Runs tasks one after another: each once those before it have settled. */
 export function oneAtATime() {
   let queue: Promise<unknown> = Promise.resolve();

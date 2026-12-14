@@ -17,7 +17,7 @@ interface Events {
   app_opened: { first_open: boolean };
   welcome_completed: Record<string, never>;
   provider_connected: { provider: string; method: ConnectMethod };
-  project_added: { how: "existing_folder" | "new_project" };
+  project_added: { how: "existing_folder" | "new_project" | "team_set_up" };
   chat_created: { mode: "spec" | "chat"; new_worktree: boolean; with_files: boolean };
   message_sent: { mode: "spec" | "chat"; kind: MessageKind; with_files: boolean };
   reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number };

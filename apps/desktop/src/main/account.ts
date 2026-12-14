@@ -50,7 +50,8 @@ type Database = {
     Tables: {
       profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean }>;
       devices: Columns<{ id: string; install_id: string }>;
-      projects: Columns<{ id: string; org_id: string; repo: string; name: string }>;
+      // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
+      projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null }>;
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
       task_chats: Pointing<{ id: string; task_id: string; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
       messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;

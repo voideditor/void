@@ -531,7 +531,11 @@ what's waited on, in `--muted`.
 In a chat, under the reply it's about, something only the user can do (GitHub isn't connected, its push failed for want
 of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
-("GitHub’s connected now. Try that again.").
+("GitHub’s connected now. Try that again."). Set up (`SetUp`, a team's project not on this computer) is one in its
+board's box's place, its bottom where the box's is: "Not on this computer", "Clone it from GitHub, or choose the folder
+it’s in.", then two buttons, Choose folder… (the system's folder picker: a checkout of its repository, else "Couldn’t use
+that folder") and Clone (primary: into the folder new projects go in, by the GitHub CLI, "Cloning…" while it is). Set up,
+its board has its box again.
 
 ### Page — `.page`
 
@@ -613,12 +617,20 @@ last change, as it's left, and as it closes; no Save button.
   board, and the worktree picker lists its worktrees (No project's board has the same picker, No project picked at first:
   another picked, the board stays No project's, what's sent going in that one); the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
-  project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project: its name alone (no letter,
-  where the heading's words start), nothing under it (its tasks are on its board); clicked, its
+  project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project of the team picked's (a
+  team's projects are one list its members share, `main/teamProjects.ts`: one on GitHub on the team's list in the cloud,
+  followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put
+  in on this computer alone; No project on every team's; one added, made or set up while a team's picked, in that team; the
+  projects from before each was a team's, in the teams their tasks are in, else the team picked): its name alone (its name
+  on the team's list; no letter, where the heading's words start), nothing under it (its tasks are on its board); clicked, its
   board; picked out while its board shows, or one of its tasks (or chats) does; double-clicked, its
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others. Its menu, right-clicked or from
-  its ⋯: Rename; Settings… (the project's own settings, in a modal); Remove…. No project is a project as any other
+  its ⋯: Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Settings…
+  (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Are
+  you sure you want to remove this project from Acme? It’s removed for everyone in it."; in no team then, out of the app,
+  nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
+  tasks in it, and Set up in its box's place (Notice). No project is a project as any other
   (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as

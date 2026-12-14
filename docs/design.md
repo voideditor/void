@@ -331,7 +331,7 @@ list item's are; cards 6 apart; `--hover` when pointed at. Its small buttons at 
 
 ### Hover buttons — `.row-buttons`, `.row-button`
 
-A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry): 24 square, shown on
+A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, Projects' +): 24 square, shown on
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too), 5 in a
 Kanban task's (34), 2 in a changed file's header (28) and 4 in a plugin's (32). An icon alone at a row's end (the team
@@ -731,7 +731,7 @@ last change, as it's left, and as it closes; no Save button.
   project a message was last sent in (else the first), what's sent there going in the one picked; picking one keeps the
   board, and the worktree picker lists its worktrees (No project's board has the same picker, No project picked at first:
   another picked, the board stays No project's, what's sent going in that one); the row's `--hover` behind it pointed at,
-  `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
+  `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right, shown only while the heading's pointed at or its menu's open, as a row's ⋯ (New
   project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project of the team picked's (a
   team's projects are one list its members share, `main/teamProjects.ts`: one on GitHub on the team's list in the cloud,
   followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put

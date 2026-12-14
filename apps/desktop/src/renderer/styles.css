@@ -250,6 +250,18 @@ svg {
   text-align: left;
 }
 
+/*
+ * Its +, as a row's ⋯ (Hover buttons): shown only while the heading's pointed at, its menu's open or the keys are on it, its
+ * space kept meanwhile so nothing moves. Unseen rather than hidden, so Tab still comes to it.
+ */
+.sidebar-head .icon-button {
+  opacity: 0;
+}
+
+.sidebar-head:is(:hover, :has([aria-expanded="true"], :focus-visible)) .icon-button {
+  opacity: 1;
+}
+
 /* A project's or a team's mark: its first letter on a square (20, as an avatar is) in the text's color. */
 .mark {
   border-radius: 5px;

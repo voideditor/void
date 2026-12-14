@@ -819,7 +819,7 @@ last change, as it's left, and as it closes; no Save button.
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
   GitHub of its own: New project folder and New worktree folder (each its folder, Reset once another's chosen, and Choose
   folder…), then New worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of
-  how every new worktree (a task's, a branch's, a review's) is made: Void CoW (recommended) (`Copy`), by the copy-on-write
+  how every new worktree (a task's, a branch's, a review's) is made: Void CoW (recommended) (`Rocket`), by the copy-on-write
   tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git default (slower) (`GitBranch`), by
   git alone, without them.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list

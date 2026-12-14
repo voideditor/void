@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, GitBranch } from "lucide-react";
+import { GitBranch, Rocket } from "lucide-react";
 import type { FolderSetting } from "../../shared/types";
 import type { WorktreeMode } from "../../shared/worktreeMode";
 import { api } from "../api";
@@ -10,7 +10,7 @@ import { FolderLabel, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 const MODES: Segment<WorktreeMode>[] = [
-  { value: "cow", label: "Void CoW (recommended)", icon: <Copy size={14} /> },
+  { value: "cow", label: "Void CoW (recommended)", icon: <Rocket size={14} /> },
   { value: "git", label: "Git default (slower)", icon: <GitBranch size={14} /> },
 ];
 

@@ -5,6 +5,7 @@ import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { branchTurnEnded } from "./agent/branches";
+import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -28,7 +29,7 @@ import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
 import { say, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks } from "./tasks";
-import { closeTerminals, smokeShell, terminalHandlers } from "./terminal";
+import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { makeRecurring, threadHandlers } from "./threads";
 import { keepUpdated, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
@@ -60,6 +61,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   });
   startPrReviews();
   onTasksChange(stateChanged);
+  // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
+  onCommandRan(terminalRan);
   return {
     ...ai,
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),

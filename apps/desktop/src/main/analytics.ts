@@ -10,7 +10,7 @@ import { readJson, writeJson } from "./store";
 /** The PostHog project's (US Cloud). It's public: it can only send events. */
 const TOKEN = "phc_o3UHwx4BQsSnYWnQiKaoynfBZaGtgAo448XjwxpuGWXh";
 
-type MessageKind = "item" | "reply" | "message" | "revoke" | "unrevoke" | "done" | "undone" | "keep_going" | "report";
+type MessageKind = "item" | "reply" | "message" | "revoke" | "unrevoke" | "done" | "undone" | "keep_going" | "report" | "terminal";
 
 /** All each event says: kinds, counts, the app's own names for things. Never what the user wrote, a name they gave, or a path. */
 interface Events {

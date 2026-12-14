@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { Bot, FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
+import { Bot, FoldVertical, LoaderCircle, Play, Search, SquareTerminal } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { linkedChat } from "../shared/chatLinks";
@@ -39,7 +39,8 @@ interface ThreadViewProps {
   /** A spec's message, or a chat's while its reply goes: the agent takes it in between its steps. */
   onSendSpec: Send;
   onAnswer: OnAnswer;
-  onRun: ((command: string) => void) | undefined;
+  /** A reply's command run in the terminal: what it printed goes to `chat` as it ends. */
+  onRun: ((command: string, chat?: string) => void) | undefined;
   onOpenFile: (file: string, line: number | null) => void;
   onModelChange: (model: string) => void;
   onOpenSettings: () => void;
@@ -95,7 +96,9 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
   const resume = <button type="button" className="pr-suggestion" data-kind="resume" disabled={draft.busy} onClick={keepGoing}><Play size={13} /><span className="label">Resume</span></button>;
   const onGitHub = () => void submit(TRY_AGAIN).catch(() => {});
-  const log = { thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
+  // Run from this chat's replies: what it printed comes back to it.
+  const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
+  const log = { thread, messages, requests, onAnswer, onRun: run, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
   return (
     <div className="thread" data-chat={thread.id} {...draft.dropProps}>
       {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
@@ -374,6 +377,7 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   const said = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   const call = userCall(said);
   if (call.name === "report") return <AgentReport text={call.text} />;
+  if (call.name === "terminal") return <TerminalRan text={call.text} />;
   const text = said.replace(/^\[(?:text )?\d+\] ?/, "");
   // The name typed for a task with its first message (savedLog's metadata).
   const title = isRecord(m.metadata) && typeof m.metadata.title === "string" ? m.metadata.title : null;
@@ -403,6 +407,15 @@ function AgentReport({ text }: { text: string }) {
       <Markdown text={body} />
     </Fold>
   );
+}
+
+/**
+ * What a command the user ran from a reply printed (main/agent/reports.ts terminalRan), the app's, not the user's: a line,
+ * "Ran npm test in the terminal" (its exit code too, if not 0), which opens to its output.
+ */
+function TerminalRan({ text }: { text: string }) {
+  const [line = "", ...rest] = text.split("\n");
+  return <Fold className="terminal-ran" icon={SquareTerminal} title={line.replace(/ \(exit code 0\)$/, "")} body="terminal-ran-body"><Markdown text={rest.join("\n").trim()} /></Fold>;
 }
 
 /**

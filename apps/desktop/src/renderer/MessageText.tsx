@@ -1,0 +1,36 @@
+import clsx from "clsx";
+import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+
+/**
+ * Its words in their bubble; past ten lines, folded there as Claude's are, fading out into the bubble, See more under them
+ * opening it all, See less folding it again. Measured before it's drawn, so it never shows unfolded first.
+ */
+export function MessageText({ title, text }: { title: string | null; text: string }) {
+  const words = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const el = words.current;
+    if (!el || open) return;
+    const long = () => el.scrollHeight > el.clientHeight + 1;
+    setLong(long());
+    // Shown later (a kept chat shown again) or resized: measured again before that frame's drawn, never a frame after.
+    const observer = new ResizeObserver(() => flushSync(() => setLong(long())));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, title, open]);
+  return (
+    <div className={clsx("message", long && "long", open && "open")}>
+      <div ref={words} className="message-text">
+        {title && <strong className="message-title">{title}</strong>}
+        {text}
+      </div>
+      {long && (
+        <button type="button" className="button ghost small message-more" onClick={() => setOpen(!open)}>
+          {open ? "See less" : "See more"}
+        </button>
+      )}
+    </div>
+  );
+}

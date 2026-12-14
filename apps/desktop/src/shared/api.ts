@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, Every, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, Every, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -122,6 +122,10 @@ export interface Api {
   /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
   reply: (threadId: string) => Promise<void>;
   stopReply: (threadId: string) => Promise<void>;
+  /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
+  taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
+  /** Stops a chat's background agent or background command, as task_stop does: the user's Stop, which its agent isn't told of. */
+  stopTask: (threadId: string, id: string) => Promise<void>;
   /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
   compactChat: (threadId: string) => Promise<Message>;
   /** Turning it on allows the tool calls waiting. */

@@ -12,7 +12,12 @@ import { ASK_TEXT_TOOL } from "./user";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */
 
-const MAX_STEPS = 50;
+/**
+ * A reply's steps at most: a guard against one looping (Claude Code's and Codex's turns have none), not a limit to work within.
+ * One that reaches it is saved as having run out (Message.ranOut), and Resume goes on with it. Checks (--mock-ai) can set it
+ * lower (VOID_MAX_STEPS), to reach it.
+ */
+export const MAX_STEPS = (process.argv.includes("--mock-ai") && Number(process.env.VOID_MAX_STEPS)) || 500;
 export const NO_NATIVE: NativeTools = { textEditor: null, webSearch: null };
 
 /**

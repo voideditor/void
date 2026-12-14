@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, type RefObject } from "react";
 import type { GroupImperativeHandle } from "react-resizable-panels";
-import type { AppState, Thread, UserRequest } from "../shared/types";
+import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { KeptChats, type useKeptChats } from "./KeptChats";
@@ -8,7 +8,7 @@ import { sideChatBeingMade, startMaking } from "./making";
 import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
-import { chooseChat, unchooseChat } from "./sideTabs";
+import { chooseChat, openRunning, unchooseChat } from "./sideTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -65,6 +65,7 @@ export function useSideWidth(group: RefObject<GroupImperativeHandle | null>, { s
 }
 
 const noRequests: UserRequest[] = [];
+const noWork: WorkItem[] = [];
 
 /**
  * The side chats shown last, each drawn into its box and kept as it was there (what's typed, where it's scrolled: KeptChats);
@@ -94,7 +95,9 @@ function SideChat({ chat, state, onBack, actions }: { chat: Thread; state: AppSt
       thread={chat}
       mode={chat.mode ?? "legacy"}
       requests={requests}
-      agentsRunning={state.subagents[chat.id] ?? 0}
+      work={state.work[chat.id] ?? noWork}
+      onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
+      onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
       since={state.replyingSince[chat.id]}
       onAnswer={answer}
       onRun={actions.runCommand}

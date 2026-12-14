@@ -333,7 +333,7 @@ svg {
  * (Needs you, Ready) are what the eye centers its caret and icon on, as their line has them.
  */
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
-:is(.list-item, .task-title, .past-review-run) > :is(.label, .list-detail, .list-time),
+:is(.list-item, .task-title, .run-head) > :is(.label, .list-detail, .list-time),
 .block-head > .label,
 .task-title > .task-place,
 .task-time,
@@ -1138,16 +1138,6 @@ svg {
 
 .send:disabled {
   color: var(--faint);
-}
-
-/* Under a task's chat or its spec: its branches' agents working, in the background. */
-.agents-running {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 4px 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 /* Thread */

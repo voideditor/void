@@ -45,7 +45,7 @@ function keptTerminal(cwd: string, host: HTMLElement): Kept {
     host.appendChild(found.term.element);
     return found;
   }
-  const term = new Terminal({ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage() });
+  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage() });
   // Follows the app between light and dark.
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => (term.options.theme = themeFromPage()));
   const fit = new FitAddon();
@@ -100,12 +100,15 @@ function fitTo(cwd: string, { term, fit }: Kept) {
   void api.terminalResize(cwd, term.cols, term.rows);
 }
 
-/** The terminal's colors, from the page's; its scrollbar, as the page's are. */
-function themeFromPage() {
+/** A terminal's font: the system's monospace. */
+export const TERMINAL_FONT = "ui-monospace, SFMono-Regular, Menlo, monospace";
+
+/** A terminal's colors, from the page's, on `background` (the page's, or a box's); its scrollbar, as the page's are. */
+export function themeFromPage(background = "--bg") {
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
   return {
-    background: color("--bg"),
+    background: color(background),
     foreground: color("--text"),
     cursor: color("--text"),
     cursorAccent: color("--bg"),

@@ -1,4 +1,4 @@
-import type { ToolSet } from "ai";
+import type { ToolSet, UIMessage } from "ai";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
-import { startSubagentTask } from "../tasks";
+import { startSubagentTask, subagentReport } from "../tasks";
 import { branchTools } from "./branches";
 import { tool, type PromptContext, type ToolContext } from "./context";
 import { fileTools } from "./files";
@@ -62,7 +62,7 @@ export async function instructionsIn(worktree: string): Promise<string | null> {
 export function systemPrompt(ctx: PromptContext, subagent = false): string {
   if (ctx.review && !subagent) return [...reviewerPrompt(ctx.review), ...(ctx.instructions ? [ctx.instructions] : [])].join("\n\n");
   return [
-    ...(subagent ? ["You are a subagent doing one task for an agent. When you're done, reply with a concise report of what you found or changed; it's all the agent will see."] : []),
+    ...(subagent ? ["You are a background agent doing one task for an agent. When you're done, reply with a concise report of what you found or changed; it's all the agent will see."] : []),
     ...placeLines(ctx.cwd, ctx.worktreeLabel, subagent),
     ...(subagent ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, subagent) : []),
@@ -77,13 +77,13 @@ function placeLines(cwd: string | null, label: string, subagent: boolean): strin
     return [
       ...(subagent ? [] : ["You are an assistant in Void, a desktop app for chats with coding agents."]),
       "This chat has no folder, so you can't read or change files or run commands.",
-      "Your tools search and read the web, open browser tabs the user sees, start subagents, and read and search the user's other chats in this app (what was said and run in them).",
+      "Your tools search and read the web, open browser tabs the user sees, start background agents, and read and search the user's other chats in this app (what was said and run in them).",
     ];
   }
   return [
     ...(subagent ? [] : ["You are a coding agent in Void, a desktop app where each chat works in its own git worktree."]),
     `You work in the git worktree at ${cwd} (${label}). Relative paths are inside it, and commands run there.`,
-    "Your tools read and change files (images and PDFs too), run shell commands (with background tasks for long-running ones), search and read the web, use the terminal and open browser tabs the user sees, start subagents, and read and search the user's other chats in this app (what was said and run in them).",
+    "Your tools read and change files (images and PDFs too), run shell commands (with background tasks for long-running ones), search and read the web, use the terminal and open browser tabs the user sees, start background agents, and read and search the user's other chats in this app (what was said and run in them).",
     "Commands and file changes ask the user first. If they decline, don't try the same thing another way; ask what they want instead.",
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
@@ -102,15 +102,15 @@ function workLines(ctx: PromptContext): string[] {
     ...(ctx.branch ? ["You're one of a task's agents, on a branch of your own: when you end a turn the task's Swarm Manager began, it gets your last reply as your report, to tell the user of your work, so end with what you did, and your preview's link if you made one."] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
     lead
-      ? `For what needs no branch (research across many files, a review, a check), start subagents with the agent tool: several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`
-      : `Start subagents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`,
+      ? `For what needs no branch (research across many files, a review, a check), start background agents with the agent tool: several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`
+      : `Start background agents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`,
     ...(ctx.cwd === null ? [] : [COMMAND_REPORTS]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write.",
   ];
 }
 
-/** How a subagent in the background reports to the chat that started it (agent/reports.ts), as a branch's agent does to its Swarm Manager. */
+/** How a background agent in the background reports to the chat that started it (agent/reports.ts), as a branch's agent does to its Swarm Manager. */
 const SUBAGENT_REPORTS =
   "Each one in the background reports to you as it ends, a message from the app, not the user: \"[agent report] Background agent Read the docs finished\", then its report; it starts a turn of yours, or, if you're working, comes once you're done, unless task_output gave you its report since. So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left.";
 
@@ -126,7 +126,7 @@ const COMMAND_REPORTS =
 const LEAD_LINES = [
   "This chat is a task, and you lead it: its work goes to its branches by default, not to you, so start them wherever you can. Each part that can go on side by side (in a spec, each item that's a change of its own) gets a branch, and so does a single change that's more than quick: start_branch starts one off this one, with your work so far in it, committed or not, and an agent of its own working there, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. Start them together, then end your turn: each time one's agent ends a turn you began (start_branch, message_branch), you get its report, a message from the app, not the user: \"[agent report] Add the settings page finished\", then what list_branches says of its branch; it starts a turn of yours, or, if you're working, comes once you're done, unless list_branches or wait_for_branches showed you the branch since. Go on from each as it comes: tell the user what's there to see, merge its branch into this one once it's done, start what was waiting on it. Wait with wait_for_branches only when you can't go on without them. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
   "When you tell the user of a branch's agent, link its chat as start_branch and list_branches give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When a branch's work has something to see (a page or screen it changes, a design, a report), ask its agent in its prompt to start a preview of it (start_preview), and link that preview instead, as list_branches gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's tab › the preview (Agent 1 › Settings page), and clicked, it opens the page where it's running beside this chat, where the user is.",
-  "A branch's agent and a subagent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A subagent (the agent tool) is a helper inside one of your replies, working in this worktree, that the user sees only as a line in your reply and the report it gives you. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a subagent for the other.",
+  "A branch's agent and a background agent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (the agent tool) is a helper started from one of your replies, working in this worktree, with no chat of its own: the user sees it as a line in your reply and over their input box while it works, and opens its steps and report in the Running tab beside the chat. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a background agent for the other.",
 ];
 
 function specLines(folder: boolean, lead: boolean): string[] {
@@ -148,7 +148,7 @@ function specLines(folder: boolean, lead: boolean): string[] {
     "You can use several of these at once, on one item or on several: each shows under its item, and what you put to them waits there until they answer.",
     lead
       ? "By default, each item goes to a branch of its own (start_branch, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and one that needs another's work once that's merged. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its branch's agent is done and its branch merged."
-      : "Hand items to subagents where they can go on side by side (the agent tool), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its subagent's done.",
+      : "Hand items to background agents where they can go on side by side (the agent tool), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its background agent's done.",
     "Before you end your turn, every item (revoked ones aside) is marked done with item_status or has your response under it (tell_user, ask_user_options, ask_user_text or show_widget): leave none in progress, or without a word from you.",
   ];
 }
@@ -168,30 +168,36 @@ function chatLines(specFile: string | null): string[] {
   ];
 }
 
-/** A subagent's work, to its report: `signal` stops it, not the reply that started it, which one in the background outlives; `said` hears it as it goes. */
-export type SubagentWork = (prompt: string, signal: AbortSignal, said?: (text: string) => void) => Promise<string>;
+/**
+ * A subagent's work, to its report: `signal` stops it, not the reply that started it, which one in the background outlives;
+ * `said` hears its reply as it goes (its words and tool calls), for its tab (docs/design.md, A run).
+ */
+export type SubagentWork = (prompt: string, signal: AbortSignal, said: (log: UIMessage) => void) => Promise<string>;
+
+/** A subagent's steps at most: a guard against one looping, not a limit to work within (a reply's: agent/loop.ts). */
+export const SUBAGENT_STEPS = 200;
+/** Said after a subagent's report when it ran out of steps (SUBAGENT_STEPS) before it ended, so its agent knows it's cut short. */
+export const RAN_OUT = "[It ran out of steps before it finished.]";
 
 /** A subagent of the chat's model: its own loop, with the chat's tools but subagents and asking the user. */
 function agentTool(ctx: ToolContext, store: Store) {
   return subagentTool(ctx, async (prompt, signal, said) => {
-    const { streamText, stepCountIs } = await import("ai");
+    const { readUIMessageStream, streamText, stepCountIs } = await import("ai");
     const own: ToolContext = { ...ctx, signal };
     const result = streamText({
       model: ctx.model,
       system: systemPrompt(own, true),
       prompt,
       tools: createTools(own, store, { subagent: true }),
-      stopWhen: stepCountIs(30),
+      stopWhen: stepCountIs(SUBAGENT_STEPS),
       onStepFinish: ({ toolCalls }) => {
         if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       },
       abortSignal: signal,
     });
-    if (said) {
-      let text = "";
-      for await (const delta of result.textStream) said((text += delta));
-    }
-    return await result.text;
+    for await (const log of readUIMessageStream({ stream: result.toUIMessageStream({ sendReasoning: false }) })) said(log);
+    const [report, steps] = await Promise.all([result.text, result.steps]);
+    return steps.length >= SUBAGENT_STEPS && steps.at(-1)?.finishReason === "tool-calls" ? `${report}\n\n${RAN_OUT}`.trim() : report;
   });
 }
 
@@ -199,15 +205,17 @@ function agentTool(ctx: ToolContext, store: Store) {
 export function subagentTool(ctx: ToolContext, work: SubagentWork) {
   return tool({
     description:
-      "Start a subagent for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start subagents), works where you do, and returns only its final report. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on, and its report comes to you as it ends ([agent report]), starting a turn of yours if you've ended yours: don't wait or check on it (task_output) unless you can't go on without it. task_stop stops it.",
+      "Start a background agent (a helper with no chat of its own) for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start background agents), works where you do, and returns only its final report; without run_in_background, your reply waits for it. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on, and its report comes to you as it ends ([agent report]), starting a turn of yours if you've ended yours: don't wait or check on it (task_output) unless you can't go on without it. task_stop stops it.",
     inputSchema: z.object({
       description: z.string().describe("A few words, shown to the user"),
-      prompt: z.string().describe("Everything the subagent needs to know"),
+      prompt: z.string().describe("Everything the background agent needs to know"),
       run_in_background: z.boolean().optional(),
     }),
-    execute: async ({ description, prompt, run_in_background }, { abortSignal }) => {
-      if (!run_in_background) return { report: await work(prompt, abortSignal ?? ctx.signal) };
-      const task = startSubagentTask(description, ctx.threadId, (signal, said) => work(prompt, signal, said), (ended) => subagentEnded(ctx.threadId, ended));
+    execute: async ({ description, prompt, run_in_background }, { abortSignal, toolCallId }) => {
+      const run = (signal: AbortSignal, said: (log: UIMessage) => void) => work(prompt, signal, said);
+      // Waited for: a task too, so its steps can be followed in its tab; stopped with the reply.
+      if (!run_in_background) return { report: await subagentReport(startSubagentTask(description, ctx.threadId, run, { toolCallId, background: false, stopWith: abortSignal ?? ctx.signal })) };
+      const task = startSubagentTask(description, ctx.threadId, run, { toolCallId, background: true, ended: (ended) => subagentEnded(ctx.threadId, ended) });
       return { task, note: "Working in the background: its report comes to you as it ends, so go on, or end your turn. task_stop stops it." };
     },
   });

@@ -308,33 +308,47 @@ const short = (sha) => sha.slice(0, 7);
   const selected = await page.locator(".main-header .main-tab-item.selected .label").innerText();
   check(selected === "Past Reviews" && (await page.locator(".thread-composer").count()) === 0, "its tab picked out, nothing to type in", selected);
 
-  // ---- a run, picked: what it found, then its chat, only to read; back to the list, by its back button or the tab
+  // ---- a run, picked: in the side column's Running tab (A run), its page (Back, Running › its bot, its robot), what it found,
+  // then its chat, only to read; the list stays, its row picked out; another picked, its page in the same tab
   await page.locator(".past-reviews .past-review").first().click();
-  await page.locator(".past-review-chat .message").first().waitFor({ timeout: 5000 });
+  await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
-    back: document.querySelector('.past-review-chat .past-review-head button[aria-label="Back to Past Reviews"]') !== null,
-    found: document.querySelector(".past-review-found .block-head")?.textContent ?? null,
-    critique: document.querySelector(".past-review-found .block-body")?.textContent?.trim() ?? null,
-    given: document.querySelector(".past-review-chat .message")?.textContent ?? "",
-    calls: document.querySelectorAll(".past-review-chat :is(.tool-call, .tool-group)").length,
+    list: document.querySelectorAll(".past-reviews .past-review").length,
+    picked: document.querySelector(".past-reviews .past-review.selected") === document.querySelector(".past-reviews .past-review"),
+    tab: document.querySelector('.side-tab.selected[data-side-tab="running"] .label')?.textContent ?? null,
+    crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent ?? null,
+    title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
+    robot: document.querySelector(".side-body .sub-bar .crumb-sep + .bot-icon + .bar-title") !== null,
+    rowRobot: document.querySelector(".past-reviews .past-review .bot-icon") !== null,
+    found: document.querySelector(".side-body .run-view .past-review-found .block-head")?.textContent ?? null,
+    critique: document.querySelector(".side-body .run-view .past-review-found .block-body")?.textContent?.trim() ?? null,
+    given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
+    calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group)").length,
     composer: document.querySelectorAll(".thread-composer").length,
   }));
+  const firstName = listed[0]?.name;
   check(
-    opened.back && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a run picked: back, what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in",
-    { ...opened, given: opened.given.slice(0, 160) },
+    opened.list === 16 && opened.picked && opened.tab === "Running" && opened.crumb === "Running" && opened.title === firstName && opened.robot && opened.rowRobot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a run picked: its page in the side column's Running tab (Running › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in; the list stays, its row picked out, a robot by each bot's name",
+    { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
-  await page.locator(".past-review-chat .tool-group-head").first().click();
-  const steps = await page.locator(".past-review-chat .tool-call-title").allInnerTexts();
-  check(same(steps.slice(0, 2), ["Read the commit's changes", "Finished review"]), "what it did, opened: Read the commit's changes, then Finished review", steps);
-  await page.locator('.past-review-head button[aria-label="Back to Past Reviews"]').click();
-  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 3000 });
-  const backed = await page.locator(".past-reviews .past-review").count();
+  // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
+  const steps = await page.locator(".side-body .run-view .tool-call-title").allInnerTexts();
+  check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
   await page.locator(".past-reviews .past-review").last().click();
-  await page.locator(".past-review-chat").waitFor({ timeout: 3000 });
-  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
-  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 3000 });
-  check(backed === 16 && (await page.locator(".past-review-chat").count()) === 0, "back, by its button or the tab clicked again: the list");
+  const second = await until(async () => (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === listed.at(-1)?.name && (await page.locator(".past-reviews .past-review").last().evaluate((r) => r.classList.contains("selected"))), 3000);
+  check(!!second, "another run picked: its page in the same Running tab, its row picked out");
+  // ---- Back: the Running tab's list, the task's reviews under Past (opened), a card each (its verdict, its bot's robot and
+  // name, Reviewer its tooltip, the commit)
+  await page.locator(".side-body .sub-bar .bar-back").click();
+  await page.locator('.side-body .running-part[data-part="Past"] > .running-fold').click();
+  const cards = await page.locator('.side-body .running-part[data-part="Past"] .running-card').evaluateAll((all) => all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), label: c.querySelector(".label")?.textContent, detail: c.querySelector(".list-detail")?.textContent })));
+  await page.locator(".side-body .running-card .running-kind").first().hover();
+  const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
+  check(cards.length === 16 && cards.every((c) => c.key.startsWith("run:") && c.robot && c.verdict && ALL.includes(c.label) && /^[0-9a-f]{7} /.test(c.detail ?? "")) && kindTip === "Reviewer", "Back: the Running tab's list, the task's 16 reviews under Past, a card each (its verdict, its bot's robot and name, Reviewer its tooltip, the commit)", { cards: cards.slice(0, 3), kindTip });
+  await page.mouse.move(0, 0);
+  await page.locator(".side-body .running-card").first().click();
+  check((await page.locator(".side-body .running-item .past-review-found").count()) === 1 && (await page.locator(".past-reviews .past-review.selected").count()) === 1, "a review's card clicked: its page, and its row in Past Reviews picked out");
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
   await page.locator(".thread-composer textarea").waitFor({ timeout: 3000 });
   check((await page.locator(".past-reviews").count()) === 0, "the Swarm Manager's tab: its chat again");

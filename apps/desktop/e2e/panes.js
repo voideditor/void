@@ -25,6 +25,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -179,6 +186,7 @@ const server = http.createServer((req, res) => {
   check(same(l.tabs, ["New tab"]) && l.shown === "New tab", "on a new tab", l);
 
   // ---- the terminal is one of its tabs; under the chat there's nothing
+  await openByHand(page);
   await page.click('.side-new-option:has-text("Terminal")');
   l = await settleTabs(["Terminal"]);
   await page.locator(".side-body .terminal-view .xterm").waitFor();
@@ -347,6 +355,7 @@ const server = http.createServer((req, res) => {
   fit = await pageFits();
   check(fit.ok, "the page stays in its box", fit);
   await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("Changes")');
   l = await settleTabs(["Panes", "Changes"]);
   const changesShown = await until(async () => (await page.locator(".side-body .changes, .side-body .empty-state").count()) === 1);

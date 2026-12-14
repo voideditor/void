@@ -33,6 +33,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 /** A message's attached file, by name: its text. */
 const attached = (message, filename) => {
   const file = message?.parts?.find((p) => p.type === "file" && p.filename === filename);
@@ -299,6 +306,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     if ((await page.locator(".side .review").count()) === 0) {
       if ((await page.locator(".side-tabs").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
       await page.locator(".side-tabs .side-tab", { hasText: "New tab" }).first().locator(".side-tab-main").click();
+      await openByHand(page);
       await page.click('.side-new-option:has-text("Changes")');
     }
     await page.locator('.side .review-bar button[aria-label="Changes shown"]').click();
@@ -505,16 +513,19 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // ---- the side column's tabs: + offers each kind in the middle; one that opens once goes to its tab
   await page.click('.side-tabs button[aria-label="New tab"]');
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
+  // Work by hand's kept as it was left: opened (for Past PRs' Changes) before.
+  await openByHand(page);
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
+  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Browser", "Running", "Changes", "Files", "Terminal", "PR", "CI"]), "offering a side chat, the browser and Running, then under Work by hand changes, files, the terminal, a PR review and CI Overview", options);
   const center = await page.evaluate(() => {
     const body = document.querySelector(".side-body").getBoundingClientRect();
     const list = document.querySelector(".side-new-option").parentElement.getBoundingClientRect();
     const first = document.querySelector(".side-new-option").getBoundingClientRect();
-    const last = [...document.querySelectorAll(".side-new-option")].at(-1).getBoundingClientRect();
-    return { dx: Math.round((first.left + first.right) / 2 - (body.left + body.right) / 2), dy: Math.round((first.top + last.bottom) / 2 - (body.top + body.bottom) / 2), list: list.width };
+    const more = document.querySelector(".side-new-more").getBoundingClientRect();
+    const by = document.querySelector(".side-new-fold .side-new-option").getBoundingClientRect();
+    return { dx: Math.round((first.left + first.right) / 2 - (body.left + body.right) / 2), dy: Math.round((list.top + list.bottom) / 2 - (body.top + body.bottom) / 2), list: list.width, under: Math.round(more.top - list.bottom), more: Math.round(more.left - by.left) };
   });
-  check(Math.abs(center.dx) <= 2 && Math.abs(center.dy) <= 10, "in the middle of the column", center);
+  check(Math.abs(center.dx) <= 2 && Math.abs(center.dy) <= 2 && center.under === 12 && center.more === 0, "its choices in the middle of the column, Work by hand 12 under them, at their left, opening down", center);
   check((await page.locator('.side-tabs button[aria-label="New tab"]').count()) === 1, "+ stays while the new tab is shown");
   await page.click('.side-tabs button[aria-label="New tab"]');
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab", "New tab"]) && (await page.locator(".side-new").count()) === 1, "and adds another new tab, at the end", await sideTabs());
@@ -523,6 +534,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await second.locator(".side-tab-close").click();
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab"]) && (await shownSideTab()) === "New tab", "closing it shows the one before", await sideTabs());
   await shot("light-new-tab");
+  await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "CI");
@@ -556,6 +568,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await shot("light-ci");
 
   await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "CI"]) && (await shownSideTab()) === "CI", "choosing a kind that's open goes to its tab, and the new tab goes", await sideTabs());
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
@@ -588,6 +601,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
 
   // ---- PR from +: by number, or from the project's newest
   await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("PR")');
   check((await shownSideTab()) === "PR", "PR opens a tab to choose one in");
   await page.locator(".pr-list-item").first().waitFor();

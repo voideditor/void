@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Folder, KeyRound, Repeat, Search, X } from "lucide-react";
+import { Folder, KeyRound, Repeat, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import type { Every, Project } from "../../shared/types";
 import { api } from "../api";
 import { useAppState, useUpdateState } from "../queries";
+import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
 import "./Settings.css";
@@ -122,7 +123,7 @@ function RepoSettings({ projectId }: { projectId: string }) {
         items={saved.map((r) => ({
           id: r.id,
           name: r.name,
-          icon: <Search size={14} />,
+          icon: <BotIcon color={botColor(r.id, saved)} />,
           onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
         }))}
       />

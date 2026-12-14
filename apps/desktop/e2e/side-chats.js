@@ -25,6 +25,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -143,7 +150,10 @@ function installRecorder() {
   };
   const toggle = () => page.locator('button[aria-label="Side panel"]').click();
   const newTab = () => page.locator('.side-tabs button[aria-label="New tab"]').click();
-  const choose = (label) => page.locator(".side-new-option", { hasText: label }).click();
+  const choose = async (label) => {
+    if (label !== "Side Chat") await openByHand(page);
+    await page.locator(".side-new-option", { hasText: label }).click();
+  };
   const showTab = async (label) => {
     await page.locator(".main-header .main-tab", { hasText: label }).click();
     await until(async () => (await shownTab()) === label);
@@ -237,7 +247,8 @@ function installRecorder() {
   // ---- Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
   await newTab();
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(options[0] === "Side Chat" && options.includes("Changes"), "a new tab's choices: Side Chat first, then the others", options);
+  // Work by hand's open (it's kept as it was left: opened for Terminal before), the rest after these.
+  check(JSON.stringify(options.slice(0, 3)) === JSON.stringify(["Side Chat", "Browser", "Running"]), "a new tab's choices: Side Chat, Browser and Running first (the rest under Work by hand)", options);
   const clicked = Date.now();
   await choose("Side Chat");
   const made = await until(async () => {

@@ -26,6 +26,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -325,6 +332,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await page.locator(".side-new").waitFor();
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "New tab"]) && (await shownSideTab()) === "New tab", "+ adds a new tab at the end", await sideTabs());
   await shot("new-tab");
+  await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   await until(async () => (await shownSideTab()) === "CI");
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "CI"]), "which becomes what's chosen where it is", await sideTabs());

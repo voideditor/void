@@ -16,7 +16,7 @@ import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
 import { defaultBranchOf } from "./status";
 import type { Layout, StoredProject } from "./store";
-import { runningSubagents, stopTasksOf } from "./tasks";
+import { runningSubagents, stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
 /**
@@ -126,6 +126,7 @@ export function loadState(): Promise<AppState> {
       replying: replyingThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
+      work: workOf(),
       requests: pendingRequests(),
       cloud: cloudState(),
       remoteTasks: remoteTasks(),

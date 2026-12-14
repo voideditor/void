@@ -42,6 +42,13 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
+
 /** What each kind of interaction may take, in ms: at the median, and at the slowest. */
 const SWITCH = { median: 100, worst: 300 };
 /** A chat of 500 messages shown again (its text parsed already), or the 6000-line diff; and the chat shown for the first time. */
@@ -631,6 +638,7 @@ function installPointer() {
       // The first in the chat's lone new tab; the others each in one added after it.
       if (i > 0) plus.push(await timed(await clickOn(page.locator('.side-tabs button[aria-label="New tab"]')), (n) => document.querySelectorAll(".side-tab").length === n, i + 1));
       await idle();
+      await openByHand(page);
       chosen.push(await timed(await clickOn(page.locator(`.side-new-option:has-text("${label}")`)), sideShown, kind));
       await idle();
     }
@@ -883,6 +891,7 @@ function installPointer() {
     const SIDE = ".side-tab";
     await show(heavyC);
     await click(page.locator('.side-tabs button[aria-label="New tab"]'));
+    await openByHand(page);
     await click(page.locator('.side-new-option:has-text("CI")'));
     await page.waitForFunction(sideShown, "ci");
     await click(sideTab("files"));

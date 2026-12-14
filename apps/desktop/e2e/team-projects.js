@@ -229,6 +229,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   );
   await alert.getByRole("button", { name: "Remove" }).click();
   await projectRow("demo").waitFor({ state: "detached", timeout: 5000 });
+  // Its row goes at once; what's saved here, once the cloud's list has it off.
+  await within(() => typeof readProjects().find((p) => p.id === "p-demo")?.removedAt === "number");
   const demo = readProjects().find((p) => p.id === "p-demo");
   check(
     listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === false && same(demo?.teams, []) && typeof demo?.removedAt === "number" && fs.existsSync(path.join(DEMO, "README.md")),

@@ -270,6 +270,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await until(async () => !(await replying(id)), 30000);
     await sleep(400);
   };
+  /** The column beside the chat, its Running tab closed, hidden. */
+  const closeColumn = async () => {
+    for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
+    if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
+  };
+  /** The New tab's Work by hand opened (it's kept as it's left), for what's under it. */
+  const openByHand = async () => {
+    const more = page.locator(".side-body .side-new-more");
+    await more.waitFor();
+    if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+  };
   // A task, from its project's Kanban: shop's row in the sidebar, then the task's row (clicked, or right-clicked).
   const openTask = async (title, options) => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
@@ -351,10 +362,44 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".past-reviews .past-review").first().waitFor();
     await shot("past-reviews");
     await page.locator(".past-reviews .past-review").first().click();
-    await page.locator(".past-review-chat .message").first().waitFor();
+    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
     await shot("past-review");
+    await closeColumn();
     await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
     await page.locator(".thread-composer textarea").waitFor();
+  }
+  // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
+  // column's Running tab (Running now, Past opened, the task's reviews in it); the agent's card, its page, its steps as they
+  // come; the command's, its terminal; both stopped.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
+    await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
+    await send(CHAT, `/tool agent ${JSON.stringify({ description: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}', run_in_background: true })}`);
+    await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
+    await shot("running");
+    await page.locator(".thread:not([hidden]) .running .running-line").click();
+    await page.locator('.side-body .running-part[data-part="Running now"] .running-card').nth(1).waitFor();
+    const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+    if (await past.count()) await past.click();
+    await sleep(400);
+    await shot("running-tab");
+    await page.locator('.side-body .running-card[data-running^="work:"]').first().click();
+    await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
+    await sleep(800);
+    await shot("running-agent");
+    await page.locator(".side-body .sub-bar .bar-back").click();
+    await page.locator('.side-body .running-card[data-running^="work:"]').nth(1).click();
+    await page.locator(".side-body .running-item .run-terminal .xterm-rows").waitFor();
+    await sleep(2500);
+    await shot("running-command");
+    await page.locator(".side-body .sub-bar .bar-back").click();
+    // Each stopped: one leaves Running now as it's stopped (its Stop with it), so always the first one left.
+    const stops = page.locator('.side-body .running-card button[aria-label="Stop"]');
+    for (let left = await stops.count(); left > 0; left = await stops.count()) {
+      await stops.first().click();
+      await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-card button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
+    }
+    await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
+    await closeColumn();
   }
   // The chat's mode, its pill's list: Chat view and Spec view, the one it's in picked.
   if (!ONLY.length || ONLY.includes("mode-menu")) {
@@ -399,8 +444,12 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
+  await openByHand();
+  await sleep(300);
+  await shot("side-new-by-hand");
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
+    await openByHand();
     await page.locator(".side-new-option", { hasText: kind }).click();
     await sleep(900);
   };

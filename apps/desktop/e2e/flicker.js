@@ -50,6 +50,13 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
+
 // ---- a repository with two tasks and a branch of one, a project without a folder, chats in each
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), BIN, HOME, REPO]) fs.mkdirSync(dir, { recursive: true });
@@ -547,6 +554,7 @@ function installRecorder() {
           [(n) => document.querySelectorAll(".side-tab").length === n && !!document.querySelector(".side-tab.selected[data-side-tab=new]") && !!document.querySelector(".side-body .side-new"), i + 1],
         );
       }
+      await openByHand(page);
       const choose = await click(page.locator(`.side-new-option:has-text("${name}")`));
       // A shell starting prints its lines as it can. One shown at a width it wasn't at redraws its line for it: drawn there whole from the first frame, then the shell's.
       if (kind === "terminal") await arrive(`${label}: a new tab's Terminal, ${firstTime ? "its shell starting" : "at a width it wasn't at"}`, choose, front(kind), firstTime ? ["sideView", "sideBlank"] : ["sideView"]);

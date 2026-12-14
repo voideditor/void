@@ -30,6 +30,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1500)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** What the chats in no project go by: their row in the sidebar, their Kanban's title. */
 const NONE = "No project";
@@ -378,6 +385,7 @@ const RECORDER = `(() => {
   {
     const tab = page.locator(".side-tab").first();
     await tab.locator(".side-tab-main").click();
+    await openByHand(page);
     await page.locator('.side-new-option:has-text("Changes")').waitFor();
     const log = await watch(sideView, async () => {
       await page.click('.side-new-option:has-text("Changes")');
@@ -387,6 +395,7 @@ const RECORDER = `(() => {
     check(values(log).every((v) => v.choices || v.changes === "colored") && values(log).at(-1).changes === "colored", "the changes show colored from their first frame", values(log));
   }
   await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("Files")');
   await page.locator('.file-node[data-path="src"]').click();
   await page.locator('.file-node[data-path="src/file1.ts"]').click();

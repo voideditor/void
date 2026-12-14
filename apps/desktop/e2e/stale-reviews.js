@@ -156,7 +156,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === false, 5000);
   // The page shows it a frame or so after it's saved.
   await until(async () => (await toggle.getAttribute("aria-checked")) === "false", 5000);
-  check((await toggle.getAttribute("aria-checked")) === "false" && (await page.evaluate(() => window.api.getCancelStaleReviews())) === false, "clicked, it's off, and saved so");
+  const turnedOff = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}), switches: await row.getByRole("switch").count() };
+  check(turnedOff.shown === "false" && turnedOff.saved === false, "clicked, it's off, and saved so", turnedOff);
   const older = await until(() => {
     const all = [...runsOf(planned[0]), ...runsOf(planned[1])];
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
@@ -165,7 +166,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await toggle.click();
   await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === true, 5000);
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
-  check((await toggle.getAttribute("aria-checked")) === "true", "clicked again, it's on again");
+  const turnedOn = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}) };
+  check(turnedOn.shown === "true", "clicked again, it's on again", turnedOn);
   await page.click(".page-back");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -233,16 +235,17 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   );
   await shot("past-reviews");
   await page.locator(".past-reviews .past-review", { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).first().click();
-  await page.locator(".past-review-chat .message").first().waitFor({ timeout: 5000 });
+  // Opened in the side column's Running tab (A run), as pr-reviews.js opens one.
+  await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
-    found: document.querySelector(".past-review-found .block-head")?.textContent ?? null,
-    verdict: document.querySelector(".past-review-found")?.getAttribute("data-verdict") ?? null,
-    given: document.querySelector(".past-review-chat .message")?.textContent ?? "",
-    composer: document.querySelectorAll(".thread-composer").length,
+    found: document.querySelector(".side-body .run-view .past-review-found .block-head")?.textContent ?? null,
+    verdict: document.querySelector(".side-body .run-view .past-review-found")?.getAttribute("data-verdict") ?? null,
+    given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
+    composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   check(
     opened.found === "Canceled: a newer commit was created" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
-    "a canceled run opened: “Canceled: a newer commit was created”, then its chat, only to read",
+    "a canceled run opened, in the Running tab: “Canceled: a newer commit was created”, then its chat, only to read",
     { ...opened, given: opened.given.slice(0, 160) },
   );
   await shot("canceled-run");

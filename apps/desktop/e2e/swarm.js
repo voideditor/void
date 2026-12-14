@@ -70,7 +70,15 @@ const POLICY = chat(2, "Write the privacy policy", { unassigned: true });
 const SITE = chat(4, "Redo the landing", { projectId: "p-site", unassigned: true });
 const NOTE = chat(5, "Draft the release note", { unassigned: true });
 for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+/** The chats saved, each read as it is: one deleted (or being written) between its listing and its reading isn't. */
+const saved = () =>
+  fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).flatMap((f) => {
+    try {
+      return [JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))];
+    } catch {
+      return [];
+    }
+  });
 const byId = (id) => saved().find((t) => t.id === id);
 /** The task each branch is (`layout.branches`: a branch's worktree, its task's), and a worktree's last commit. */
 const branches = () => {

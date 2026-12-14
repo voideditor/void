@@ -98,6 +98,17 @@ export async function branchTurnEnded(threadId: string, outcome: ReplyOutcome): 
   if (asked && outcome !== "stopped") await reportTurn(threadId, asked, at);
 }
 
+/**
+ * The user stopped one of a chat's background agents or commands (Running's Stop): a branch's agent whose turn waited only on
+ * that is done now, though no turn of its ends, so its report goes as its turn's end would send it.
+ */
+export async function branchWorkStopped(threadId: string): Promise<void> {
+  const asked = begun.get(threadId);
+  if (!asked || replyingThreads().includes(threadId)) return;
+  begun.delete(threadId);
+  await reportTurn(threadId, asked, Date.now());
+}
+
 /** A turn of a branch's agent's that its manager began ended (`at`): its report, unless it goes on. */
 async function reportTurn(threadId: string, asked: Asked, at: number): Promise<void> {
   const agent = await data.store.thread(threadId);

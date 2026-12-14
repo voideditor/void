@@ -1,28 +1,31 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { Archive, LoaderCircle, Play, Search } from "lucide-react";
+import { Archive, LoaderCircle, Search } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { compactionShown } from "../shared/compacting";
 import { callText, sentText, userCall } from "../shared/spec";
-import { interrupted, open as workLeft, savedLog, specOf, toldText } from "../shared/specState";
-import type { ChatMode, RequestAnswer, Thread, UserRequest } from "../shared/types";
+import { savedLog, toldText } from "../shared/specState";
+import type { ChatMode, RequestAnswer, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, errorMessage } from "./api";
+import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { useFileDrop } from "./attachments";
 import { chatFor, retryReply } from "./chat";
 import { Composer, FileChip } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
-import { AgentReport, Compacted, MessageText, TerminalRan } from "./ChatFolds";
+import { MessageText } from "./MessageText";
 import { ChatOf, Markdown } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { PermissionPicker } from "./PermissionPicker";
 import { useStableCallbacks } from "./queries";
+import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
+import { Running, useWorkLinks } from "./Running";
 import { scrollQuietly } from "./scroll";
-import { SpecView, subagentsRunning, Working } from "./SpecView";
-import { inputOf, isRecord, isTodo, RequestCard, running, TodoList, ToolGroup, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { SpecView, Working } from "./SpecView";
+import { inputOf, isRecord, isTodo, RequestCard, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Widget } from "./Widget";
 
@@ -45,7 +48,12 @@ interface ThreadViewProps {
   /** ⌘← with nothing in its box: back, as the page's Back. */
   onBack: () => void;
   suggestion: ReactNode;
-  agentsRunning: number;
+  /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
+  work: WorkItem[];
+  /** A background agent's or command's page in the side column's Running tab (A run). */
+  onOpenWork: (id: string) => void;
+  /** The side column's Running tab, on its list. */
+  onOpenRunning: () => void;
   since: number | undefined;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
@@ -55,7 +63,7 @@ interface ThreadViewProps {
   restore?: { label: string; run: () => void } | null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -65,7 +73,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const chatScroll = useChatScroll(true, spec);
   const specScroll = useChatScroll(true, !spec);
   const replying = status === "submitted" || status === "streaming";
-  const resumable = useMemo(() => spec && !replying && interrupted(thread.messages) && specOf(savedLog(thread.messages), false).some(workLeft), [spec, replying, thread.messages]);
   const { waiting, answer, reply } = useWaiting(requests, onAnswer, onSendSpec);
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const last = messages.at(-1);
@@ -94,43 +101,47 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
     void sendMessage({ text: sent, files: draft.files });
   };
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
-  const resume = <button type="button" className="pr-suggestion" data-kind="resume" disabled={draft.busy} onClick={keepGoing}><Play size={13} /><span className="label">Resume</span></button>;
+  const resume = useResume(thread, { spec, replying, busy: draft.busy, keepGoing });
   const onGitHub = () => void submit(TRY_AGAIN).catch(() => {});
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
-  const log = { thread, messages, requests, onAnswer, onRun: run, agentsRunning, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
+  const log = { thread, messages, requests, onAnswer, onRun: run, waiting, answer, reply, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
+  const links = useWorkLinks(work, onOpenWork);
   return (
-    <div className="thread" data-chat={thread.id} {...draft.dropProps}>
-      {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
-      {drawn.has("spec") && (
-        <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
-          <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
-          <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} agents={agentsRunning} />
-        </ChatPane>
-      )}
-      <PinnedPlan part={pinned} hidden={spec} />
-      {queued.length > 0 && (
-        <div className="queued" hidden={spec}>
-          <div className="queued-inner">{queued.map((m) => <MessageItem key={m.id} message={m} waiting={noWaiting} onAnswer={noAnswer} pinned={null} />)}</div>
+    <WorkLinks.Provider value={links}>
+      <div className="thread" data-chat={thread.id} {...draft.dropProps}>
+        {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
+        {drawn.has("spec") && (
+          <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
+            <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
+            <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
+          </ChatPane>
+        )}
+        <PinnedPlan part={pinned} hidden={spec} />
+        <Running work={work} onOpen={onOpenRunning} />
+        {queued.length > 0 && (
+          <div className="queued" hidden={spec}>
+            <div className="queued-inner">{queued.map((m) => <MessageItem key={m.id} message={m} waiting={noWaiting} onAnswer={noAnswer} pinned={null} />)}</div>
+          </div>
+        )}
+        <div className="thread-composer">
+          <InputOrArchived restore={restore}>
+            <Composer
+              {...draft.composer}
+              placeholder={spec ? "Add to spec" : "Reply"}
+              onStop={replying ? () => void stop() : undefined}
+              onBack={onBack}
+              autoFocus={autoFocus}
+              suggestion={resume ?? suggestion}
+              onSubmit={submit}
+              trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
+            >
+              <ModeSwitch spec={spec} onChange={onModeChange} />
+            </Composer>
+          </InputOrArchived>
         </div>
-      )}
-      <div className="thread-composer">
-        <InputOrArchived restore={restore}>
-          <Composer
-            {...draft.composer}
-            placeholder={spec ? "Add to spec" : "Reply"}
-            onStop={replying ? () => void stop() : undefined}
-            onBack={onBack}
-            autoFocus={autoFocus}
-            suggestion={resumable ? resume : suggestion}
-            onSubmit={submit}
-            trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
-          >
-            <ModeSwitch spec={spec} onChange={onModeChange} />
-          </Composer>
-        </InputOrArchived>
       </div>
-    </div>
+    </WorkLinks.Provider>
   );
 }
 
@@ -204,7 +215,7 @@ function isThinking(reply: UIMessage | undefined): boolean {
   return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last));
 }
 
-interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "onAnswer" | "onRun" | "agentsRunning"> {
+interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "onAnswer" | "onRun"> {
   messages: UIMessage[];
   waiting: ReadonlyMap<string, UserRequest>;
   answer: OnAnswer;
@@ -218,16 +229,16 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "requests" | "on
 }
 
 /** The chat: its messages, the requests none of them shows, and what's still going. */
-function ChatLog({ thread, messages, requests, onAnswer, onRun, agentsRunning, waiting, answer, reply, pinned, thinking, going, onGitHub }: ChatLogProps) {
+function ChatLog({ thread, messages, requests, onAnswer, onRun, waiting, answer, reply, pinned, thinking, going, onGitHub }: ChatLogProps) {
   const shown = (r: UserRequest) => messages.some((m) => m.parts.some((p) => isToolUIPart(p) && p.toolCallId === r.id));
   return (
     <>
       {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
       <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
+      {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       {requests.filter((r) => !shown(r)).map((r) => <RequestCard key={r.id} request={r} onAnswer={onAnswer} />)}
       <GitHubWanted messages={messages} onConnected={onGitHub} />
       {thinking && <LoaderCircle size={16} className="spin reply-pending" />}
-      {agentsRunning > 0 && <p className="agents-running"><LoaderCircle size={12} className="spin" />{subagentsRunning(agentsRunning)}</p>}
     </>
   );
 }
@@ -364,6 +375,8 @@ interface ItemProps {
   onRun?: ((command: string) => void) | undefined;
   /** The checklist pinned under the chat (its call's ID): not drawn where it was written too. */
   pinned: string | null;
+  /** Its runs of tool calls opened at first, a line each (a run's tab: docs/design.md, A run). */
+  openCalls?: boolean | undefined;
   /** Its reply still going: only then does a compaction being written show (Compacting); stopped, it's nothing. */
   going?: boolean | undefined;
 }
@@ -426,13 +439,13 @@ function partShown(part: UIMessage["parts"][number], i: number, pinned: string |
   return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
 }
 
-const MessageItem = memo(function MessageItem({ message: m, waiting, onAnswer, onReply, onRun, pinned, going = false }: ItemProps) {
+const MessageItem = memo(function MessageItem({ message: m, waiting, onAnswer, onReply, onRun, pinned, openCalls, going = false }: ItemProps) {
   if (m.role === "user") return <UserMessage message={m} />;
   const shown: ReactNode[] = [];
   let calls: Part[] = [];
   const show = (node?: ReactNode) => {
     const first = calls.at(0);
-    if (first) shown.push(<ToolGroup key={first.toolCallId} calls={calls} waiting={waiting} onAnswer={onAnswer} onReply={onReply} />);
+    if (first) shown.push(<ToolGroup key={first.toolCallId} calls={calls} waiting={waiting} onAnswer={onAnswer} onReply={onReply} opened={openCalls} />);
     calls = [];
     if (node) shown.push(node);
   };

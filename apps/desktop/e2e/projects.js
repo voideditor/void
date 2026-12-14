@@ -30,6 +30,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -482,6 +489,7 @@ const threads = () =>
   const changesTab = page.locator(".side-tabs .side-tab", { hasText: "Changes" });
   if ((await changesTab.count()) === 0) {
     await page.click('.side-tabs button[aria-label="New tab"]');
+    await openByHand(page);
     await page.click('.side-new-option:has-text("Changes")');
   } else await changesTab.locator(".side-tab-main").click();
   const listed = await page.locator(".side-body", { hasText: "notes.txt" }).waitFor({ timeout: 10000 }).then(() => true, () => false);

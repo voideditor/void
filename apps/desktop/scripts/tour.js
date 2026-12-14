@@ -402,6 +402,20 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("side-chat");
   }
   await page.click('.panel-toggles button[aria-label="Side panel"]');
+  // A reply's command run (its ▶): in the terminal beside the chat, and once it ends, the chat's line of what it printed, opened.
+  if (!ONLY.length || ONLY.includes("chat-ran")) {
+    const block = page.locator(".messages:not([hidden]) .reply").last().locator(".code-block", { hasText: "mock-run-button" });
+    await block.hover();
+    await block.locator('button[aria-label="Run in terminal"]').click();
+    const ran = page.locator(".messages:not([hidden]) .terminal-ran").last();
+    await ran.waitFor();
+    await ran.locator(".tool-call-head").click();
+    // It opens where it is (A chat's messages): scrolled to, what it printed shows over the input box.
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-ran");
+    await page.click('.panel-toggles button[aria-label="Side panel"]');
+  }
 
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();

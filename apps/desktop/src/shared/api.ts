@@ -189,8 +189,11 @@ export interface Api {
   terminalOpen: (cwd: string) => Promise<{ screen: string; seq: number }>;
   terminalInput: (cwd: string, data: string) => Promise<void>;
   terminalResize: (cwd: string, cols: number, rows: number) => Promise<void>;
-  /** Types a command into the worktree's terminal and presses Return. */
-  terminalRun: (cwd: string, command: string) => Promise<void>;
+  /**
+   * Types a command into the worktree's terminal and presses Return; rejects while one's running there. From a chat's reply
+   * (`chat`), what it printed goes to that chat once it ends, if its shell marks commands (main/shellMarks.ts).
+   */
+  terminalRun: (cwd: string, command: string, chat?: string) => Promise<void>;
   /** A new, empty browser tab beside the chat whose tab's key is `owner`: its id. */
   browserOpen: (owner: string | null) => Promise<string>;
   browserClose: (id: string) => Promise<void>;
@@ -262,6 +265,8 @@ export interface Events {
   "chat:open": [threadId: string];
   /** A chat was saved with a message to reply to: reply in it. */
   "chat:reply": [threadId: string];
+  /** A chat was saved with a message of the app's that starts no reply (a command's output): show it. */
+  "chat:saved": [threadId: string];
   "update:changed": [update: AppUpdate | null];
   /** Output from a worktree's shell, numbered per shell. */
   "terminal:data": [cwd: string, data: string, seq: number];

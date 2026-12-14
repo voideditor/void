@@ -1,5 +1,5 @@
 import { compactionShown } from "../shared/compacting";
-import { userCall } from "../shared/spec";
+import { fromApp, userCall } from "../shared/spec";
 import type { Message } from "../shared/types";
 
 /**
@@ -40,8 +40,9 @@ function callLine(part: Part, resultChars: number): string | null {
  * its tool calls on a line of its own, in turn (results cut to `resultChars`); `going`, a reply still being written.
  */
 export function linesOf(message: Message, { user = "User", resultChars = RESULT_CHARS, going = false } = {}): string[] {
-  // An agent's report (a branch's agent's to its Swarm Manager, a subagent's to its chat): the app's, as it says, not the user's.
-  if (message.role === "user" && userCall(message.text).name === "report") return [message.text];
+  // An agent's report (a branch's agent's to its Swarm Manager, a subagent's to its chat), a command's output: the app's, as
+  // it says, not the user's.
+  if (message.role === "user" && fromApp(userCall(message.text))) return [message.text];
   if (message.role === "user" || !message.parts) return [`${message.role === "user" ? user : "Assistant"}: ${message.text}`];
   const lines = message.parts.flatMap((part) => {
     if (part.type === "text") return part.text.trim() ? [`Assistant: ${part.text}`] : [];

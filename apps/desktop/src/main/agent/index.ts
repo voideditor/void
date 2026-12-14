@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { CO_AUTHOR, MADE_WITH } from "../github";
-import { commandShellName } from "../shellEnv";
+import { commandShellName, userShell } from "../shellEnv";
+import { marksCommands } from "../shellMarks";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { startSubagentTask } from "../tasks";
@@ -86,6 +87,7 @@ function placeLines(cwd: string | null, label: string, subagent: boolean): strin
     "Commands and file changes ask the user first. If they decline, don't try the same thing another way; ask what they want instead.",
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
+    ...(marksCommands(userShell) ? [RAN_IN_TERMINAL] : []),
     `When you make a commit, end its message with a blank line and then this line, as it is: ${CO_AUTHOR}`,
     `When you open a pull request, end its description with a blank line and then this line, as it is: ${MADE_WITH}`,
   ];
@@ -111,6 +113,10 @@ function workLines(ctx: PromptContext): string[] {
 /** How a subagent in the background reports to the chat that started it (agent/reports.ts), as a branch's agent does to its Swarm Manager. */
 const SUBAGENT_REPORTS =
   "Each one in the background reports to you as it ends, a message from the app, not the user: \"[agent report] Background agent Read the docs finished\", then its report; it starts a turn of yours, or, if you're working, comes once you're done, unless task_output gave you its report since. So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left.";
+
+/** What a command the user ran with a reply's button printed (agent/reports.ts terminalRan): context, not a turn. */
+const RAN_IN_TERMINAL =
+  "When they run one with that button, what it printed comes to you once it ends, a message from the app, not the user: \"[terminal] Ran npm test in the terminal (exit code 1)\", then its output. It doesn't start a turn of yours: you read it with their next message.";
 
 /** How a command run in the background reports to the chat that ran it (agent/reports.ts), as a background agent does. */
 const COMMAND_REPORTS =

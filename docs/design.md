@@ -402,8 +402,8 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 ### Caret — `Caret`
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--faint`, pointing right while it's folded and down while
-it's open, after its name. In a chat, what opens (a run of tool calls, a compaction, an agent's report) has the
-same chevron before its words, turning down as it opens, as has a group's heading on the board, at its left. A compaction
+it's open, after its name. In a chat, what opens (a run of tool calls, a compaction, an agent's report, a command's
+output) has the same chevron before its words, turning down as it opens, as has a group's heading on the board, at its left. A compaction
 whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
 icon's place), in place of the reply's bare spinner; it becomes Compacted in its place, opening to the summary (an agent's
 that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
@@ -893,7 +893,17 @@ last change, as it's left, and as it closes; no Save button.
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   background task, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
   project's secrets hidden); a preview's server too, once it served (A preview). In Chat view, the same line as a task's
-  agent's report.
+  agent's report. A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
+  the chat, never into a command running there (Couldn’t run the command, "The terminal’s running a command.", instead). The
+  terminal's shell marks where each command's output starts and ends (OSC 133's C and D, from its own hooks, the user's
+  startup files read as before: zsh's through a ZDOTDIR of the app's whose .zshenv puts theirs back, bash's through an
+  --init-file that reads its startup files as a login shell would; `main/shellMarks.ts`). Once one run from a reply ends,
+  its chat has a message of the app's, "[terminal] Ran npm test in the terminal (exit code 1)", then the last 200 lines of
+  what it printed, as the terminal showed them, which the agent reads with the user's next message: it starts no turn (one
+  that ends as the chat replies comes after that reply). None for what the user types in the terminal, nor from a shell that
+  doesn't mark commands (fish, PowerShell, bash before 4.4). In Chat view, a line as an agent's report is (`Fold`,
+  `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
+  printed; no item in Spec view.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

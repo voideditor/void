@@ -261,10 +261,11 @@ function taskActions(s: Shell) {
 
 function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
   return {
-    runCommand: (command: string) => {
+    /** A command from a reply, run in the terminal beside the chat: from a chat's (`chat`), what it printed goes to that chat as it ends. */
+    runCommand: (command: string, chat?: string) => {
       if (!s.cwd) return;
       s.openBeside((p) => openSide(p, "terminal"));
-      void api.terminalRun(s.cwd, command).catch(report);
+      void api.terminalRun(s.cwd, command, chat).catch((err: unknown) => showError("Couldn’t run the command", err));
     },
     /** A file a reply linked: its tab beside the chat, at the line, for the task shown now, wherever the user is once it's read. */
     openFile: (file: string, line: number | null) => {
@@ -400,6 +401,7 @@ export function useShellActions(s: Shell) {
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
+      on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),

@@ -4,6 +4,7 @@ import { mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { getSystemErrorMessage } from "node:util";
 import type { Worktree, WorktreesFolder } from "../shared/types";
+import type { WorktreeMode } from "../shared/worktreeMode";
 import { exec, ExecError } from "./children";
 
 // Packaged, in the app's Resources (electron-builder.yml's extraResources), where python3 can read it.
@@ -156,10 +157,10 @@ function python3(): Promise<string[] | null> {
 /**
  * A new worktree on a new branch off `from`'s last commit (or off `base`, a commit), in <folder>/<repository's folder
  * name>/<branch>, made by the copy-on-write tool (packages/cow-worktree) with `from`'s ignored files (node_modules…) cloned;
- * on another volume, or with no Python 3 to run it, by git, without them. Not how its tests went (.void/test-state.json):
- * each starts out cleared.
+ * on another volume, with no Python 3 to run it, or in `mode` git (Settings' Git default), by git, without them. Not how its
+ * tests went (.void/test-state.json): each starts out cleared.
  */
-export async function createWorktree(repo: string, branch: string, folder: WorktreesFolder, { from = repo, base }: { from?: string; base?: string } = {}): Promise<Worktree> {
+export async function createWorktree(repo: string, branch: string, folder: WorktreesFolder, { from = repo, base, mode = "cow" }: { from?: string; base?: string; mode?: WorktreeMode } = {}): Promise<Worktree> {
   // One chosen in Settings can be on a drive that's out; the default one is made if need be.
   if (folder.custom && !existsSync(folder.path)) throw new Error(`${folder.path} isn’t there any more.`);
   const dir = path.join(folder.path, path.basename(repo));
@@ -171,7 +172,7 @@ export async function createWorktree(repo: string, branch: string, folder: Workt
       if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : failure(err).message}.`);
     });
   const to = path.join(dir, branch.replaceAll("/", "-"));
-  const [file, ...pre] = (await python3()) ?? [];
+  const [file, ...pre] = (mode === "cow" ? await python3() : null) ?? [];
   // The tool prints the new worktree's path last; in UTF-8, as Windows' pipes aren't, so a path outside ASCII comes back as it is.
   const made = file
     ? exec(file, [...pre, COW_WORKTREE, branch, to, "--exclude", ".void/test-state.json", ...(base ? ["--base", base] : [])], { cwd: from, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1" } })

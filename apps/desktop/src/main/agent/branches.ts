@@ -52,11 +52,12 @@ function branchesOf(store: Store, { repo, task }: TaskLead) {
 }
 
 /**
- * A branch of the task's (docs/design.md, A task): a worktree off its last commit, named after `title`, made by the
- * copy-on-write tool, and marked as the task's (`layout.branches`), which shows it among the task's.
+ * A branch of the task's (docs/design.md, A task): a worktree off its last commit, named after `title`, made as new
+ * worktrees are (the copy-on-write tool, unless Settings says Git default), and marked as the task's (`layout.branches`),
+ * which shows it among the task's.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
-  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task });
+  const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, mode: await store.worktreeMode() });
   await serialized(async () => {
     const layout = await store.layout();
     layout.branches[worktree.path] = task;

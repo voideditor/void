@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { WorktreeMode } from "./worktreeMode";
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -208,6 +209,8 @@ export interface Api {
   getWorktreesFolder: () => Promise<WorktreesFolder>;
   /** Asks for a folder with no path; null goes back to the default. */
   setWorktreesFolder: (path?: string | null) => Promise<WorktreesFolder>;
+  getWorktreeMode: () => Promise<WorktreeMode>;
+  setWorktreeMode: (mode: WorktreeMode) => Promise<WorktreeMode>;
   getProjectsFolder: () => Promise<FolderSetting>;
   /** Asks for a folder with no path; null goes back to the default. */
   setProjectsFolder: (path?: string | null) => Promise<FolderSetting>;

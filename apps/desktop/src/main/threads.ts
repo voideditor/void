@@ -31,7 +31,7 @@ function message(value: string, given: FileUIPart[] = []) {
 
 /** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
 async function newWorktree(repo: string, name: string): Promise<Worktree> {
-  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder()) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
+  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder(), { mode: await store.worktreeMode() }) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
   if (!worktree) throw new Error("Worktree not found.");
   return worktree;
 }

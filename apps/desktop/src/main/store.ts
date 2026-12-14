@@ -5,6 +5,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { callText, itemIds } from "../shared/spec";
 import { NO_PROJECT, type FolderSetting, type Thread } from "../shared/types";
+import type { WorktreeMode } from "../shared/worktreeMode";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -222,6 +223,12 @@ export class Store {
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */
   worktreesFolder = (): Promise<FolderSetting> => this.folder("worktrees.json", defaultWorktreesFolder());
   saveWorktreesFolder = (folder: string | null): Promise<FolderSetting> => this.saveFolder("worktrees.json", folder, defaultWorktreesFolder());
+  /** How new worktrees are made: Void's copy-on-write tool unless Git default's chosen in Settings. */
+  worktreeMode = async (): Promise<WorktreeMode> => ((await readJson<{ mode?: unknown }>(this.file("worktree-mode.json")).catch(() => null))?.mode === "git" ? "git" : "cow");
+  saveWorktreeMode = async (mode: WorktreeMode): Promise<WorktreeMode> => {
+    await writeJson(this.file("worktree-mode.json"), mode === "git" ? { mode } : {});
+    return this.worktreeMode();
+  };
   /** Where new projects go: the folder chosen in Settings, else the Desktop (with data of its own, as the checks have, in it). */
   projectsFolder = (): Promise<FolderSetting> => this.folder("projects-folder.json", this.defaultProjectsFolder());
   saveProjectsFolder = (folder: string | null): Promise<FolderSetting> => this.saveFolder("projects-folder.json", folder, this.defaultProjectsFolder());

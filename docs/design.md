@@ -817,7 +817,11 @@ last change, as it's left, and as it closes; no Save button.
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
-  GitHub of its own.
+  GitHub of its own: New project folder and New worktree folder (each its folder, Reset once another's chosen, and Choose
+  folder…), then New worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of
+  how every new worktree (a task's, a branch's, a review's) is made: Void CoW (recommended) (`Copy`), by the copy-on-write
+  tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git default (slower) (`GitBranch`), by
+  git alone, without them.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,

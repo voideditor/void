@@ -1,9 +1,32 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, GitBranch } from "lucide-react";
 import type { FolderSetting } from "../../shared/types";
+import type { WorktreeMode } from "../../shared/worktreeMode";
 import { api } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
+import { Segmented, type Segment } from "../ui/Segmented";
+import { useSetting } from "./ConfigurationSettings";
 import { FolderLabel, Setting } from "./ProjectSettings";
 import "./Settings.css";
+
+const MODES: Segment<WorktreeMode>[] = [
+  { value: "cow", label: "Void CoW (recommended)", icon: <Copy size={14} /> },
+  { value: "git", label: "Git default (slower)", icon: <GitBranch size={14} /> },
+];
+
+/**
+ * How new worktrees are made, each an icon named by its tooltip, at the row's right as a switch is (as Configurations' views
+ * are): by Void's copy-on-write tool, the repository's ignored files (node_modules…) cloned in; or by git alone.
+ */
+function WorktreeModeRow() {
+  const { value, change } = useSetting("New worktree mode", api.getWorktreeMode, api.setWorktreeMode);
+  if (!value) return null;
+  return (
+    <Setting label="New worktree mode" className="setting-switch">
+      <Segmented label="New worktree mode" value={value} segments={MODES} onChange={change} />
+    </Setting>
+  );
+}
 
 function FolderRow({ label, get, set }: { label: string; get: () => Promise<FolderSetting>; set: (path?: string | null) => Promise<FolderSetting> }) {
   const client = useQueryClient();
@@ -22,12 +45,13 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
   );
 }
 
-/** Settings › New projects: where new projects and new worktrees go. GitHub, which new projects' repositories are made on, is Account's. */
+/** Settings › New projects: where new projects and new worktrees go, and how new worktrees are made. GitHub, which new projects' repositories are made on, is Account's. */
 export function ProjectsSettings() {
   return (
     <div className="projects-settings">
       <FolderRow label="New project folder" get={api.getProjectsFolder} set={api.setProjectsFolder} />
       <FolderRow label="New worktree folder" get={api.getWorktreesFolder} set={api.setWorktreesFolder} />
+      <WorktreeModeRow />
     </div>
   );
 }

@@ -351,7 +351,7 @@ function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actio
           className="icon-button board-more"
           entries={[
             { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
-            ...(justMeFor ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
+            ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
           ]}
         />
       </div>

@@ -212,7 +212,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           <Expander open={box.open} held={box.held} onToggle={box.toggle} />
           <WorktreePicker target={to} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
-          {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects} target={to} onPick={move} onAsk={actions.askNewProject} />}
+          {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={to} onPick={move} onAsk={actions.askNewProject} />}
         </Composer>
       </div>
       <div className="new-chat-under">

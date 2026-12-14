@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
+import { ENDED } from "../../shared/reports";
 import { isSideChat, type Thread, type Worktree } from "../../shared/types";
 import { replyFailed, replyingThreads, replyTo, startsInSpec, type ReplyOutcome } from "../ai";
 import { track } from "../analytics";
@@ -70,7 +71,6 @@ type Asked = { manager: string; lead: TaskLead };
 const begun = new Map<string, Asked>();
 const sawStopped = (branches: Branch[]) => branches.forEach((b) => b.state !== "working" && shown(b.worktree));
 
-const ENDED = { done: "finished", failed: "failed", waiting: "is waiting on the user", working: "is working" } as const;
 const counted = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
 /** A branch's report, as its manager reads it: how its agent's turn ended, then what list_branches says of it, its last reply quoted. */

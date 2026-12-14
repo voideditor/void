@@ -1,6 +1,7 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { savedPart } from "../shared/compacting";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
@@ -411,7 +412,7 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const plugins = await pluginTools(approval(ctx, true), ctx.signal);
     ctx.plugins = plugins.tools;
     release = plugins.release;
-    const { chunks, resumed, usage } = await produce();
+    const { chunks, resumed, usage, carry } = await produce();
     const { readUIMessageStream } = await import("ai");
     const [toPage, toMessage] = chunks.tee();
     const reading = (async () => {
@@ -430,6 +431,8 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, ranOut, usage: usage?.() }) : null;
     if (!kept || erred) failed.set(thread.id, kept);
+    // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another).
+    if (!erred) await carry?.().catch(() => {});
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
     failed.set(thread.id, null);
@@ -447,18 +450,13 @@ function howItEnded(seen: Set<string>, finishReason: string | undefined, steps: 
   return { finished: whole && finishReason === "stop", ranOut: whole && finishReason === "tool-calls" && steps >= MAX_STEPS };
 }
 
-/** Saved besides text and finished tool calls (one cut off before its result can't be sent back to a model). */
-const KEPT = new Set(["step-start", "steering-message", "data-compaction"]);
-
 /**
  * Saves the reply after the chat's first `from` messages (in place of the last of them, if it `resumes` it), the messages
  * added while it ran where it took them in, splitting it; the ID of its last piece, which says whether it `finished` and how
  * big the chat was as the model last saw it, and whether it `ranOut` of steps; null with nothing to save.
  */
 async function saveReply(threadId: string, reply: UIMessage, o: { from: number; resumes: boolean; finished: boolean; ranOut: boolean; usage: number | undefined }): Promise<string | null> {
-  const parts = reply.parts.filter((part) =>
-    part.type === "text" ? part.text.trim() !== "" : KEPT.has(part.type) || ("toolCallId" in part && (part.state === "output-available" || part.state === "output-error")),
-  );
+  const parts = reply.parts.filter(savedPart);
   if (!parts.some((part) => part.type !== "step-start" && part.type !== "steering-message")) return null;
   let last: string | null = null;
   await update(threadId, (thread) => {

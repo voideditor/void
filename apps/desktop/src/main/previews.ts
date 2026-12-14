@@ -288,31 +288,34 @@ function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "comm
 /** A page's site: its port, for one on localhost, which changes as its server starts again. */
 const siteOf = (url: string) => URL.parse(url)?.origin ?? url;
 
+/** A preview's tab in a chat's column: the tab it was last shown in there (`tabs`). */
+const tabKey = (id: string, threadId: string) => `${id} ${threadId}`;
+
 /** Its page, made (again), in front in its chat's column: in the tab it was last in there, if that's still open; else in a new one. */
 async function shown(threadId: string, id: string, url: string): Promise<string> {
-  const was = tabs.get(id);
+  const was = tabs.get(tabKey(id, threadId));
   if (was && hasTab(was)) {
     await navigate(threadId, url, was);
     emit("browser:opened", threadId, was);
     return was;
   }
   const page = await openPage(threadId, url);
-  tabs.set(id, page.tab);
+  tabs.set(tabKey(id, threadId), page.tab);
   return page.tab;
 }
 
 /**
- * At once, its tab in front in its chat's column: the one it was last in there, if that's still open; else a new one, loading.
- * Whether it's new.
+ * At once, its tab in front in the column of `threadId` (the chat its link's in): the one it was last in there, if that's still
+ * open; else a new one, loading. Whether it's new.
  */
-function front(preview: Preview): { tab: string; made: boolean } {
-  const was = tabs.get(preview.id);
+function front(preview: Preview, threadId: string): { tab: string; made: boolean } {
+  const was = tabs.get(tabKey(preview.id, threadId));
   if (was && hasTab(was)) {
-    emit("browser:opened", preview.threadId, was);
+    emit("browser:opened", threadId, was);
     return { tab: was, made: false };
   }
-  const tab = openLoading(preview.threadId);
-  tabs.set(preview.id, tab);
+  const tab = openLoading(threadId);
+  tabs.set(tabKey(preview.id, threadId), tab);
   return { tab, made: true };
 }
 
@@ -323,19 +326,21 @@ export async function previewsOf(threadIds: string[]): Promise<{ title: string; 
 }
 
 export const previewHandlers = {
-  // Its tab in front in its chat's column at once (the chat's the page's to show), then its page there: once its server's
-  // serving, started again if it stopped, its address and loading shown meanwhile. A tab made for it goes if it can't be.
-  previewOpen: async (id) => {
+  // Its tab in front at once in the column of the chat its link's in, where the user stays (a link with none, or to a chat
+  // that's gone: in its own chat's), then its page there: once its server's serving, started again if it stopped, its
+  // address and loading shown meanwhile. A tab made for it goes if it can't be.
+  previewOpen: async (id, chat) => {
     const preview = (await saved.read()).find((p) => p.id === id);
     if (!preview || !(await store.thread(preview.threadId))) throw new Error("This preview isn't on this computer: it was made on another one, or its chat was deleted.");
-    const { tab, made } = front(preview);
+    const into = typeof chat === "string" && (await store.thread(chat)) ? chat : preview.threadId;
+    const { tab, made } = front(preview, into);
     try {
       const url = await pageOf(preview, PREVIEW_WAIT_S * 1000, (coming) => pageComing(tab, coming));
-      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await navigate(preview.threadId, url, tab);
-      return { chat: preview.threadId, url };
+      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await navigate(into, url, tab);
+      return { chat: into, url };
     } catch (err) {
       if (made) {
-        tabs.delete(preview.id);
+        tabs.delete(tabKey(preview.id, into));
         closeTab(tab);
         emit("browser:closed", tab);
       }

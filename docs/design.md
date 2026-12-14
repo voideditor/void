@@ -205,7 +205,7 @@ in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the who
 
 ### Segmented — `Segmented`, `.segmented`
 
-One of a few, each an icon, picked where it is (a chat's mode: Chat view, `MessageSquare`, and Spec view, `ListChecks`),
+One of a few, each an icon, picked where it is (New worktree mode: Void CoW, `Rocket`, and Git default, `GitBranch`),
 one always picked (the one picked, clicked, stays so): Radix's ToggleGroup, as tall as a pill, each 24 square,
 `--radius-xs`, in `--muted`, `--hover` pointed at; the one picked on `--selected`, in `--text`; each one's tooltip its name.
 One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming soon").
@@ -220,10 +220,11 @@ what it does and says.
 
 ### Pill — `.pill`
 
-A picker's button where there's no room for a field (the model, the effort, a worktree): 28 tall, `--radius-sm`, its
+A picker's button where there's no room for a field (the model, the effort, a worktree, a chat's mode): 28 tall, `--radius-sm`, its
 icon and words in `--muted`, pointed at, open or not (clicking never darkens them); `--hover` when pointed at or open. Its
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
-(`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked. One
+(`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
+(a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: the task box's You, Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
 setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does, its room kept.
@@ -405,7 +406,7 @@ taken for your own face; while one's picked, their face first, the others faded 
 A task's PR reviewers' runs (its Past Reviews tab), in its chat's place, in a column as its chat's (720 at most, in the
 middle, scrolled as it is): newest first, each a list item: its verdict, as a reviewer's tab has it (a magnifier,
 `Search`, 14; a check, `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it
-failed it; turning while it reviews), its bot's robot (Bot icon) and name, the commit (its short hash and subject,
+failed it; turning while it reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its bot's robot (Bot icon) and name, the commit (its short hash and subject,
 `.list-detail`), and when it ran (`.list-time`, as Changes' commits say it: "just now", "5m ago"); rows 2 apart. One clicked
 opens its page in the side column's Running tab, as a background agent's does (A run): Running › its bot's robot and name; the
 list stays, the row of the run open there picked out (`--selected`); another clicked, its page there instead. No page of its own. Its chat is
@@ -420,11 +421,18 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 ### Caret — `Caret`
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--faint`, pointing right while it's folded and down while
-it's open, after its name. In a chat, what opens (a run of tool calls, a compaction, an agent's report; a
-command's line, to what it printed, its exit code after it where that isn't 0; task_output's, to its output or report)
+it's open, after its name. In a chat, what opens (a run of tool calls, a compaction, an agent's report, what a command the user ran from a
+reply printed; a command's line, to what it printed, its exit code after it where that isn't 0; task_output's, to its output or report)
 has the same chevron before its words, turning down as it opens (a background agent's or background command's line has an
 arrow there instead, `ArrowUpRight`, and opens its page in the side column's Running tab: A run; turning while it works; a
-command's says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short), as has a group's heading on the board, at its left. A spec's
+command's says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short), as has a group's heading on the board, at its left. A compaction
+whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
+icon's place), in place of the reply's bare spinner; it becomes Compacted in its place, opening to the summary (an agent's
+that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
+at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
+where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. One that
+ends near it (answered without its tools, say) leaves its summary being written for the next reply, whose Compacted, the same
+way, is at its start. A reply stopped shows no Compacting. A spec's
 item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
 theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
 (though the agent had marked it done already), as does its turning done.
@@ -450,13 +458,15 @@ A number after words (a tab's, a menu choice's tag): 18 tall, `--radius-full`, `
 Words in `--accent`, underlined in `--faint` 3px under them, the line in their color when pointed at: a reply's links,
 the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a task's Swarm Manager links its agents): an agent's icon (`Sparkles`, 12) 4 before its words; clicking opens the chat,
-as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its agent's chat>/preview/<id>)`) is
-one link too, a crumb: its agent's chat (`Sparkles`, its title) › (`ChevronRight`, 12, `--faint`, 4 from each) the preview
-(`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the icons and the chevron too); in that
-chat itself, the preview alone. Clicked, the agent's chat opens at once, its column open on the preview's tab, in front, which
-loads its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer
-doesn't have says so (Error popup, "Couldn’t open the preview").
+a Swarm Manager links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
+Reviewer 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
+words; clicking opens the chat, as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its
+agent's chat>/preview/<id>)`) is one link too, a crumb: its agent, named as its tab is (else its chat's title), › (`ChevronRight`,
+12, in its words' color, 4 from each) the preview (`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the
+icon and the chevron too), "Agent 1 › Settings page"; in that agent's chat itself, the preview alone. Clicked, the preview opens
+at once in the column of the chat the link's in, where the user stays (no switching to the agent), its tab in front, which loads
+its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer doesn't have
+says so (Error popup, "Couldn’t open the preview").
 
 ### Menu — `.menu`
 
@@ -485,7 +495,8 @@ its search) down only as far as its icons go, never past its bottom (scrolled th
 then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
 level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
 each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
-clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's. Its search
+clicked again, still: only All providers shows every one's); it opens on the one clicked last (All providers too: kept,
+this Mac's, in every chat's box), till one is (or once it's gone) the picked model's provider's; All providers, every one's. Its search
 searches the models shown, the provider picked's (every one's on All providers): typing never changes which is picked,
 and another clicked, its models are searched for the same. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
@@ -554,7 +565,11 @@ what's waited on, in `--muted`.
 In a chat, under the reply it's about, something only the user can do (GitHub isn't connected, its push failed for want
 of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
-("GitHub’s connected now. Try that again.").
+("GitHub’s connected now. Try that again."). Set up (`SetUp`, a team's project not on this computer) is one in its
+board's box's place, its bottom where the box's is: "Not on this computer", "Clone it from GitHub, or choose the folder
+it’s in.", then two buttons, Choose folder… (the system's folder picker: a checkout of its repository, else "Couldn’t use
+that folder") and Clone (primary: into the folder new projects go in, by the GitHub CLI, "Cloning…" while it is). Set up,
+its board has its box again.
 
 ### Page — `.page`
 
@@ -577,8 +592,8 @@ agent's at work: two and a half, its dots 1.5 apart, 15 by 18 (`assets/void-brai
 
 Under a spec while its agent works. The plan it keeps for this reply, if it has one: its steps in a box, as a checklist's
 are, not opened or closed. Under it a line: the Braille cube, small, under the plan's icons; what the agent's doing, in
-`--muted` (the tool it's running as its line says it, "Editing cart.ts"; "Waiting on you" while a request holds it; else
-"Thinking"); and how long the reply's been going, in `--faint` ("11m 14s"). No reply going, nothing. What else the chat has
+`--muted` (the tool it's running as its line says it, "Editing cart.ts"; "Waiting on you" while a request holds it;
+"Compacting" while its chat's summary is written; else "Thinking"); and how long the reply's been going, in `--faint` ("11m 14s"). No reply going, nothing. What else the chat has
 running (its background agents and commands) is over its input box (Running), in either mode.
 
 ### Running — `Running`, `RunningTab`
@@ -659,12 +674,20 @@ last change, as it's left, and as it closes; no Save button.
   board, and the worktree picker lists its worktrees (No project's board has the same picker, No project picked at first:
   another picked, the board stays No project's, what's sent going in that one); the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right (New
-  project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project: its name alone (no letter,
-  where the heading's words start), nothing under it (its tasks are on its board); clicked, its
+  project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project of the team picked's (a
+  team's projects are one list its members share, `main/teamProjects.ts`: one on GitHub on the team's list in the cloud,
+  followed live, by its repository, so a teammate's added project is everyone's; one not on GitHub in the teams it's been put
+  in on this computer alone; No project on every team's; one added, made or set up while a team's picked, in that team; the
+  projects from before each was a team's, in the teams their tasks are in, else the team picked): its name alone (its name
+  on the team's list; no letter, where the heading's words start), nothing under it (its tasks are on its board); clicked, its
   board; picked out while its board shows, or one of its tasks (or chats) does; double-clicked, its
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others. Its menu, right-clicked or from
-  its ⋯: Rename; Settings… (the project's own settings, in a modal); Remove…. No project is a project as any other
+  its ⋯: Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Settings…
+  (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Are
+  you sure you want to remove this project from Acme? It’s removed for everyone in it."; in no team then, out of the app,
+  nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
+  tasks in it, and Set up in its box's place (Notice). No project is a project as any other
   (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
@@ -742,19 +765,25 @@ last change, as it's left, and as it closes; no Save button.
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
   task's own, the default branch), nor the default branch here or on origin, merges aside. One reviewer never reviews a
   commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
-  in a worktree of its own off that commit (the copy-on-write tool's, in the app's folder, never shown as one of the
-  project's), a review chat there, its reviewer's instructions its system prompt and the commit's diff its message, which
-  reads the worktree (it can't write or run anything) and ends with finish_review; its verdict and feedback are a run of
-  that reviewer on that task (Past Reviews; an agent's commit, its task's), and its worktree goes once it's done. They take
-  turns, the app's in one queue: newest commits first (a chat with many old ones holds up no new one), two at once.
+  in a worktree of its own checked out at that commit (the copy-on-write tool's, in the app's folder, never shown as one of
+  the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
+  lists the files it changed (as `git show --stat` does), never its diff: the chat reads that itself (commit_diff, all of
+  it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
+  finish_review; its verdict and feedback are a run of that reviewer on that task (Past Reviews; an agent's commit, its
+  task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
+  with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Configurations; on
+  at first), a branch's newest commit alone is reviewed, those under it never; a review going whose branch gets a newer
+  commit (one on top of its own, or its own amended or rebased) is stopped within a look (5s), canceled (its run's
+  verdict; what its chat read kept, its worktree gone), and the newer one is reviewed instead. Off, every commit is,
+  those it passed over too.
   Reviewing in the cloud (on every pull request, the team's bot) is out of the app for now: nothing makes, shows or runs
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
-  priority and who made it (Project › title). Under its input box, at its left, its mode, a switch of its two (`ModeSwitch`,
-  a Segmented), each an icon named by its tooltip: Chat view (`MessageSquare`), a conversation, and Spec view (`ListChecks`),
-  the chat as a spec, its items, the one it's in picked; the other picked, shown at once, then saved (a side chat has none:
-  it's a conversation). In a narrow
+  priority and who made it (Project › title). Under its input box, at its left, its mode (`ModeSwitch`), a pill as the
+  task box's Makes is, the one it's in, its icon and name: Chat view (`MessageSquare`), a conversation, or Spec view
+  (`ListChecks`), the chat as a spec, its items. Its list has both, the one it's in picked; the other picked, shown at once,
+  then saved (a side chat has none: it's a conversation). In a narrow
   chat it keeps its room: the model's pill beside it is cut short first, never over it.
   Under it, its tab bar: its tabs: its chat's, one, Swarm Manager
   whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
@@ -775,8 +804,8 @@ last change, as it's left, and as it closes; no Save button.
   its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
   list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
   none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work goes on till
-  their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, the
-  agent's name and how its turn ended) that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, a background
+  command's `SquareTerminal`; the agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -829,7 +858,8 @@ last change, as it's left, and as it closes; no Save button.
   the same, its server started anew. One that ends on its own once it served reports to its chat as any background command
   does (A chat's messages); none for one that never served (its start fails, saying why), nor for its stops and starts again. A Swarm Manager hands work to its branches wherever it can, has their agents start
   previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
-  chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
+  tab's name › the preview ("Agent 1 › Settings page") and opens beside the Swarm Manager's chat, where the user is, when it
+  tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **A run** (`RunView.tsx`): what worked beside a chat, its page in the Running tab of the column beside it (Running), only
   to read, under its bar (Back, Running › its name: a background agent's what it's for; a command's preview, in
   `--font-mono`; a review's bot's robot and name): a background agent's (every agent a chat's agent starts with the agent
@@ -840,8 +870,9 @@ last change, as it's left, and as it closes; no Save button.
   when. Under it, what it did: a background agent's reply as a chat's, as a chat with no input box,
   kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
-  what it found (a Block) and its chat (its finish_review a line with its verdict's magnifier, "Failed: " or "Passed: "
-  and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
+  what it found (a Block: its verdict's icon and its line; for a fail, all of it under them; canceled, "Canceled: a newer
+  commit was created") and its chat (the commit and its files it was given, what it read: the commit's changes, files; its
+  finish_review a line with its verdict's magnifier, "Failed: " or "Passed: " and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
   font and colors), 4 under its line, in a box of its own (on `--bubble`, `--radius-md`, its words 8 by 12 in), as tall as
   what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read: the command after a prompt (`$`, dimmed), then what it printed, as a
   terminal shows it (its colors, its lines written over), read four times a second while it runs, following what comes
@@ -902,9 +933,11 @@ last change, as it's left, and as it closes; no Save button.
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
   alone, at the right). Configurations has, after Ask before running commands or changing files, the view each kind of new
-  chat starts in, picked as a chat's is (`ModeChoice`: Chat view or Spec view, at the row's right as a switch is): Swarm
-  Manager default (Spec view at first; where the one mode new chats all started in was saved, as that was), Agent default
-  and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it after. Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
+  its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
+  was saved, as that was), Agent default and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it
+  after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancel a run if a newer commit is created"
+  (PR reviewers). Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
@@ -928,7 +961,17 @@ last change, as it's left, and as it closes; no Save button.
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   background task, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
   project's secrets hidden); a preview's server too, once it served (A preview). In Chat view, the same line as a task's
-  agent's report.
+  agent's report. A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
+  the chat, never into a command running there (Couldn’t run the command, "The terminal’s running a command.", instead). The
+  terminal's shell marks where each command's output starts and ends (OSC 133's C and D, from its own hooks, the user's
+  startup files read as before: zsh's through a ZDOTDIR of the app's whose .zshenv puts theirs back, bash's through an
+  --init-file that reads its startup files as a login shell would; `main/shellMarks.ts`). Once one run from a reply ends,
+  its chat has a message of the app's, "[terminal] Ran npm test in the terminal (exit code 1)", then the last 200 lines of
+  what it printed, as the terminal showed them, which the agent reads with the user's next message: it starts no turn (one
+  that ends as the chat replies comes after that reply). None for what the user types in the terminal, nor from a shell that
+  doesn't mark commands (fish, PowerShell, bash before 4.4). In Chat view, a line as an agent's report is (`Fold`,
+  `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
+  printed; no item in Spec view.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

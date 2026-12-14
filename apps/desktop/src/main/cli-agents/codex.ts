@@ -50,6 +50,7 @@ const McpResult = z.object({ content: z.array(z.object({ type: z.string(), text:
 const Item = z.union([
   z.discriminatedUnion("type", [
     z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string() }),
+    z.object({ type: z.literal("contextCompaction"), id: z.string() }),
     z.object({ type: z.literal("commandExecution"), id: z.string(), command: z.string(), status: z.string(), aggregatedOutput: z.string().nullish(), exitCode: z.number().nullish() }),
     z.object({ type: z.literal("fileChange"), id: z.string(), status: z.string(), changes: z.array(FileUpdate).default([]) }),
     z.object({ type: z.literal("mcpToolCall"), id: z.string(), server: z.string(), tool: z.string(), status: z.string(), arguments: z.unknown().optional(), result: McpResult.nullish(), error: z.object({ message: z.string() }).nullish() }),
@@ -167,6 +168,8 @@ class CodexTurn {
   /** Each message's words as they've streamed, and each edit's files. */
   private readonly said = new Map<string, string>();
   private readonly files = new Map<string, string[]>();
+  /** Its compactions said to start. */
+  private readonly compactions = new Set<string>();
   private lastError: TurnError | null = null;
   private finish: () => void = () => {};
   private fail: (error: Error) => void = () => {};
@@ -239,6 +242,11 @@ class CodexTurn {
     switch (item.type) {
       case "agentMessage":
         return;
+      // Codex compacting its conversation (docs/design.md, Compacted): once, however often it's said to start.
+      case "contextCompaction":
+        if (!this.compactions.has(item.id)) this.emit({ type: "compaction", state: "started" });
+        this.compactions.add(item.id);
+        return;
       case "commandExecution":
         return start("shell", { command: unwrapShell(item.command) });
       case "fileChange":
@@ -259,6 +267,8 @@ class CodexTurn {
         if (item.text !== sent) this.emit({ type: "text", delta: item.text.startsWith(sent) ? item.text.slice(sent.length) : item.text });
         return;
       }
+      case "contextCompaction":
+        return this.emit({ type: "compaction", state: "made" });
       case "commandExecution":
         return this.calls.end(item.id, commandOutcome(item));
       case "fileChange": {

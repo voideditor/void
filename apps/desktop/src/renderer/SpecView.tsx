@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { ArchiveRestore, Check, ChevronDown, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, Pencil, Shapes, Trash2, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent, type ReactNode, type SetStateAction } from "react";
+import { compactionShown } from "../shared/compacting";
 import { callText } from "../shared/spec";
 import { logOf, shownState, specOf, type Followup, type Item } from "../shared/specState";
 import type { RequestAnswer, Thread, UserRequest } from "../shared/types";
@@ -285,9 +286,10 @@ export function Stopwatch({ since, className = "working-time" }: { since: number
   return <span className={className}>{elapsed(now - since)}</span>;
 }
 
-/** What it's doing: the tool it's running, as its line says it; waiting on the user; or thinking. */
-function doing(going: Part[], requests: UserRequest[]): string {
+/** What it's doing: waiting on the user; compacting the chat (its summary being written); the tool it's running, as its line says it; or thinking. */
+function doing(going: Part[], requests: UserRequest[], compacting: boolean): string {
   if (going.some((call) => requests.some((r) => r.id === call.toolCallId))) return "Waiting on you";
+  if (compacting) return "Compacting";
   const current = going.at(-1);
   return current ? describeCall(current)[1] : "Thinking";
 }
@@ -299,6 +301,8 @@ function doing(going: Part[], requests: UserRequest[]): string {
 export function Working({ replying, reply, since, requests }: { replying: boolean; reply: UIMessage | undefined; since: number | undefined; requests: UserRequest[] }) {
   const calls = reply?.parts.filter(isToolUIPart) ?? [];
   const going = calls.filter(running);
+  const last = reply?.parts.at(-1);
+  const compacting = last?.type === "data-compaction" && compactionShown(last.data) === "compacting";
   const plan = [...calls].reverse().find(isTodo);
   if (!replying) return null;
   return (
@@ -306,7 +310,7 @@ export function Working({ replying, reply, since, requests }: { replying: boolea
       {plan && <PlanSteps part={plan} />}
       <p className="working-line">
         <VoidBraille small />
-        <span className="working-what">{doing(going, requests)}</span>
+        <span className="working-what">{doing(going, requests, compacting)}</span>
         {since !== undefined && <Stopwatch since={since} />}
       </p>
     </div>

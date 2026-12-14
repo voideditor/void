@@ -469,19 +469,24 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Swarm Manager");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await shownTab()) === "Swarm Manager", "and the task's Swarm Manager shows", { tabs: await tabs(), shown: await shownTab() });
 
-  // ---- the chat's tab: one, Swarm Manager whichever its mode; the switch under its input box, Chat or Spec, which it shows
+  // ---- the chat's tab: one, Swarm Manager whichever its mode; the pill under its input box, Chat view or Spec view, which it shows
   const chatView = () => page.locator('.main-header .main-tab:is([data-view="chat"], [data-view="spec"])').getAttribute("data-view");
-  const modeOption = (name) => page.locator(`.thread-composer .mode-switch:visible .segmented-item[aria-label="${name} view"]`);
-  await modeOption("Chat").click();
+  /** Mode `name` ("Chat" or "Spec") picked from the pill's list (picked already, it stays). */
+  const pickMode = async (name) => {
+    await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
+    await page.locator(".select-menu .menu-item", { hasText: `${name} view` }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+  };
+  await pickMode("Chat");
   await until(async () => (await chatView()) === "chat");
   check(
     JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "chat" && (await page.locator(".messages:not([hidden]) .spec").count()) === 0,
-    "its switch, Chat: its one tab shows the conversation, its name still Swarm Manager",
+    "its pill, Chat view: its one tab shows the conversation, its name still Swarm Manager",
     { tabs: await tabs(), view: await chatView() },
   );
-  await modeOption("Spec").click();
+  await pickMode("Spec");
   await until(async () => (await chatView()) === "spec");
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "spec", "and Spec, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
+  check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await chatView()) === "spec", "and Spec view, back: the spec, its name the same", { tabs: await tabs(), view: await chatView() });
 
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();

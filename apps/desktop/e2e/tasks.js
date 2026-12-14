@@ -217,10 +217,10 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const fold = page.locator(".messages:not([hidden]) .agent-report");
   await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
   const foldLines = await fold.locator(".tool-call-title").allTextContents();
-  check(JSON.stringify(foldLines) === JSON.stringify(["Add the page finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent's name, how its turn ended), not a message of the user's", foldLines);
+  check(JSON.stringify(foldLines) === JSON.stringify(["Agent 1 finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent named as its tab is, how its turn ended), not a message of the user's", foldLines);
   await fold.locator(".tool-call-head").click();
   const unfolded = await fold.locator(".agent-report-body").innerText().catch(() => "");
-  check(unfolded.includes("Add the page") && unfolded.includes(branch) && unfolded.includes("Its last reply:"), "it opens to the rest: its chat's link, its branch, its last reply", unfolded);
+  check(unfolded.includes("Chat: Agent 1") && unfolded.includes(branch) && unfolded.includes("Its last reply:"), "it opens to the rest: its chat's link (named as its tab is), its branch, its last reply", unfolded);
   await fold.locator(".tool-call-head").click();
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.task === TASK, "the state marks the worktree the task's branch");
@@ -307,15 +307,15 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     listed,
   );
 
-  // ---- a reply that links the branch's chat: a link with an agent's icon (Sparkles) for it, which opens the chat
+  // ---- a reply that links the branch's chat: a link named as the agent's tab is (Agent 1), no icon, which opens the chat
   await ask(T, `It's in ${started?.link}, and [a page](https://example.com) isn't`);
   const chatLink = page.locator(".messages:not([hidden]) .reply .chat-link").last();
   const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
   const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
   check(
-    linked.text === "Add the page" && linked.icon && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link, Sparkles before its title (a web link beside it as ever); clicked, it opens that chat",
+    linked.text === "Agent 1" && !linked.icon && linked.link && linked.web && opened === true,
+    "a reply's link to the branch's chat shows as a link named as its tab is, Agent 1, whatever its words, no icon (a web link beside it as ever); clicked, it opens that chat",
     { linked, shown: await shownTab() },
   );
   // Older chats' links, void:// (not the Void editor's now) and, from before Void, dispatch://: still the chat's, and open it.
@@ -325,7 +325,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const olderLinks = await older.allTextContents();
   await older.last().click();
   const olderOpened = await until(async () => (await shownTab()) === "Agent 1", 5000);
-  check(JSON.stringify(olderLinks) === JSON.stringify(["Add the page", "Add the page"]) && olderOpened === true, "older chats' void:// and dispatch:// links are the chat's links still, and open it", { olderLinks, shown: await shownTab() });
+  check(JSON.stringify(olderLinks) === JSON.stringify(["Agent 1", "Agent 1"]) && olderOpened === true, "older chats' void:// and dispatch:// links are the chat's links still, and open it", { olderLinks, shown: await shownTab() });
   await showChat("Plan the work");
 
   // ---- message_branch, then wait_for_branches until it's done; meanwhile, nothing of its branch's agent over the task's input

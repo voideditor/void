@@ -4,7 +4,8 @@ import type { UIMessage } from "ai";
  * What the user sends the agent, as its message's text: "[text 3] …" is item 3 (or more about it, if there is one), "[revoke 3]",
  * "[unrevoke 3]", "[done 3]" and "[undone 3]" act on it, "[keep going]" goes on once stopped. The app's own: "[agent report] …",
  * an agent's report to the chat that set it working (agent/reports.ts), a branch's agent's to its Swarm Manager as it ends a
- * turn, a subagent's in the background to its chat as it ends; no item. Earlier versions' are read as
+ * turn, a subagent's in the background to its chat as it ends; "[terminal] …", what a command the user ran from a reply
+ * printed, which starts no turn; no item. Earlier versions' are read as
  * these: "[3] …", "[add to 3] …" and "[response 3] …" as "[text 3] …"; from before every message was numbered, a message with
  * no header (or "[question] …"), and "[response] …", a reply about the newest of those.
  */
@@ -14,7 +15,8 @@ type UserCall =
   | { name: "keep going" }
   | { name: "message"; text: string }
   | { name: "reply"; text: string }
-  | { name: "report"; text: string };
+  | { name: "report"; text: string }
+  | { name: "terminal"; text: string };
 
 export type Action = "revoke" | "unrevoke" | "done" | "undone";
 const ACTIONS: readonly string[] = ["revoke", "unrevoke", "done", "undone"] satisfies Action[];
@@ -28,6 +30,8 @@ export function userCall(text: string): UserCall {
   if (text.trim() === "[keep going]") return { name: "keep going" };
   const report = /^\[agent report\] ([\s\S]+)$/.exec(text)?.[1];
   if (report !== undefined) return { name: "report", text: report };
+  const ran = /^\[terminal\] ([\s\S]+)$/.exec(text)?.[1];
+  if (ran !== undefined) return { name: "terminal", text: ran };
   const reply = /^\[response(?: "[^"]*")?\] ([\s\S]+)$/.exec(text)?.[1];
   if (reply !== undefined) return { name: "reply", text: reply };
   return { name: "message", text: /^\[question\] ([\s\S]+)$/.exec(text)?.[1] ?? text };
@@ -50,14 +54,22 @@ export function callText(call: UserCall): string {
       return `[response] ${call.text}`;
     case "report":
       return `[agent report] ${call.text}`;
+    case "terminal":
+      return `[terminal] ${call.text}`;
   }
 }
 
-/** Not about an item of the user's: going on once stopped, or an agent's report (a branch's agent's, a subagent's). */
-export const itemless = (call: UserCall): call is Extract<UserCall, { name: "keep going" | "report" }> => call.name === "keep going" || call.name === "report";
+/** The app's, not the user's: an agent's report (a branch's agent's, a subagent's), a command's output. */
+export const fromApp = (call: UserCall): call is Extract<UserCall, { name: "report" | "terminal" }> => call.name === "report" || call.name === "terminal";
 
-/** Not for the agent: taking an item out of its hands, a plain message (whose reply the page asks for), or a revoke taken back (see specSent). */
-const NOT_FOR_AGENT = new Set<UserCall["name"]>(["message", "revoke", "unrevoke", "done"]);
+/** Not about an item of the user's: going on once stopped, or the app's. */
+export const itemless = (call: UserCall): call is Extract<UserCall, { name: "keep going" | "report" | "terminal" }> => call.name === "keep going" || fromApp(call);
+
+/**
+ * Not for the agent to reply to: taking an item out of its hands, a plain message (whose reply the page asks for), a revoke
+ * taken back (see specSent), or a command's output, which it reads with the next.
+ */
+const NOT_FOR_AGENT = new Set<UserCall["name"]>(["message", "revoke", "unrevoke", "done", "terminal"]);
 export const forAgent = (call: UserCall): boolean => !NOT_FOR_AGENT.has(call.name);
 
 /** The spec's items' numbers, in order: each the first text sent by it. */

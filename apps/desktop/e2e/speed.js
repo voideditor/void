@@ -581,8 +581,14 @@ function installPointer() {
 
   // ---- in a chat: Spec and Legacy (the chat drawn whole again, at its bottom), a group of tool calls
   {
-    // The chat mode, from its option in the switch under its input box ("Legacy", Chat view; or "Spec", Spec view), timed from its click.
-    const mode = (name) => () => clickOn(page.locator(`.thread-composer .mode-switch:visible .segmented-item[aria-label="${name === "Spec" ? "Spec view" : "Chat view"}"]`));
+    // The chat mode, from its pill's list under its input box ("Legacy", Chat view; or "Spec", Spec view), timed from its pick
+    // there (the list opened first).
+    const mode = (name) => async () => {
+      await click(page.locator('.thread-composer .pill[aria-label="Mode"]:visible'));
+      const item = page.locator(".select-menu .menu-item", { hasText: name === "Spec" ? "Spec view" : "Chat view" });
+      await item.waitFor();
+      return clickOn(item);
+    };
     const spec = () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item");
     await show(lightC);
     let [a, b] = await rounds(3, [[mode("Spec"), spec], [mode("Legacy"), chatWhole, whole(lightC)]]);

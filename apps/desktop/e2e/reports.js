@@ -101,7 +101,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(same(kinds(saved(M).messages), ["message", "reply", "report", "reply", "report", "reply"]), "each starts a turn of the Swarm Manager's", kinds(saved(M).messages));
   check(saved(M).messages[3].text.includes("> [agent report] Quick one finished") && saved(M).messages[5].text.includes("> [agent report] Slow one finished"), "which takes it in", saved(M).messages.map((m) => m.text.slice(0, 50)));
   const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
-  check(same(folds, ["Quick one finished", "Slow one finished"]), "in its chat, a line each", folds);
+  check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "in its chat, a line each, its agent named as its tab is", folds);
 
   // ---- one that finishes while the Swarm Manager works on (not waiting for it): its report once that turn ends, not into it
   let had = saved(M).messages.length;
@@ -147,7 +147,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- Spec view: no item for a report
   await openTab("Swarm Manager");
-  await page.locator('.thread-composer .mode-switch:visible .segmented-item[aria-label="Spec view"]').click();
+  await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
   await page.locator(".messages:not([hidden]) .spec > .spec-item").first().waitFor({ timeout: 10000 });
   const items = await page.locator(".messages:not([hidden]) .spec > .spec-item .spec-text").allTextContents();
   const asked = saved(M).messages.filter((m) => m.role === "user" && m.text.startsWith("[text ")).length;

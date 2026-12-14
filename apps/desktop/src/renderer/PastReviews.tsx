@@ -79,14 +79,21 @@ export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string
 /** For a run that's gone (its task deleted): a query that's never made. */
 const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "", task: "", commit: { sha: "", subject: "" }, review: { state: "none" }, at: 0, chat: "" };
 
+/** Its verdict's line: what it found, in a line; canceled, why. None given, none. */
+function foundLine(review: Review): string | null {
+  if (review.state === "passed" || review.state === "failed") return review.summary;
+  return review.state === "canceled" ? "Canceled: a newer commit was created" : null;
+}
+
 /** Its verdict's line, and for a fail, all it found (finish_review's): a block. None given, nothing. */
 function Found({ review }: { review: Review }) {
-  if (review.state !== "passed" && review.state !== "failed") return null;
+  const line = foundLine(review);
+  if (line === null) return null;
   return (
     <section className="block past-review-found" data-verdict={review.state}>
       <div className="block-head">
         {reviewerIcon(review)}
-        <span className="label">{review.summary}</span>
+        <span className="label">{line}</span>
       </div>
       {review.state === "failed" && review.critique && (
         <div className="block-body">

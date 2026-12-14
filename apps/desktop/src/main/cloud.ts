@@ -11,6 +11,7 @@ import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
 import { readJson, writeJson } from "./store";
+import { keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects, type TeamProject } from "./teamProjects";
 
 // What's shared with the account's teams (orgs, to the database): this computer's shared tasks, sent as they change
 // (cloudSync.ts), and others' in the team picked, followed live and shown read only. Supabase's row level security says who
@@ -23,8 +24,9 @@ type Shared = TaskRow & { projects: { repo: string } | null };
 
 let session: Session | null = null;
 let tasksChannel: RealtimeChannel | null = null;
+let projectsChannel: RealtimeChannel | null = null;
 let watched: { taskId: string; channel: RealtimeChannel } | null = null;
-/** Others' shared tasks in the team picked, by id; their makers' names, by id; this computer's projects, by repository. */
+/** Others' shared tasks in the team picked, by id; their makers' names, by id; the team's projects, by repository (teamProjects.ts listedRepos). */
 const others = new Map<string, Shared>();
 let names = new Map<string, string>();
 let projectByRepo = new Map<string, string>();
@@ -45,6 +47,7 @@ interface Kept {
   names: [string, string][];
   others: Shared[];
   projects: [string, string][];
+  teamProjects: TeamProject[];
 }
 let kept: Kept | null = null;
 let keeping: ReturnType<typeof setTimeout> | undefined;
@@ -67,7 +70,7 @@ function keepSoon(): void {
   keeping = setTimeout(() => {
     const s = session;
     if (!s) return;
-    const now = { account: s.me.id, me: s.me, teams: s.teams, current: s.current, names: [...names], others: [...others.values()], projects: [...projectByRepo] };
+    const now = { account: s.me.id, me: s.me, teams: s.teams, current: s.current, names: [...names], others: [...others.values()], projects: [...projectByRepo], teamProjects: teamProjects() };
     writeJson(keptFile(), now).catch((err: unknown) => console.error("couldn't keep the cloud's state:", why(err)));
   }, 1000);
 }
@@ -78,7 +81,8 @@ function readKept(): Kept | null {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app's own file, as keepSoon wrote it (checked just below)
     const read = JSON.parse(readFileSync(keptFile(), "utf8")) as Partial<Kept> | null;
     if (!read?.account || !read.me?.id || !Array.isArray(read.teams) || !Array.isArray(read.names) || !Array.isArray(read.others) || !Array.isArray(read.projects)) return null;
-    return { account: read.account, me: read.me, teams: read.teams, current: read.current ?? null, names: read.names, others: read.others, projects: read.projects };
+    const listed = Array.isArray(read.teamProjects) ? read.teamProjects : [];
+    return { account: read.account, me: read.me, teams: read.teams, current: read.current ?? null, names: read.names, others: read.others, projects: read.projects, teamProjects: listed };
   } catch {
     return null;
   }
@@ -132,6 +136,7 @@ async function startAgain(): Promise<void> {
     kept = null;
     others.clear();
     names = new Map();
+    keepTeamProjects([]);
     rmSync(keptFile(), { force: true });
   }
   changed();
@@ -185,16 +190,36 @@ function ownRank({ id, rank }: Pick<TaskRow, "id" | "rank">): void {
 
 /** Its tasks stay shown till another team's (or the same, again) are read in their place: nothing's ever shown gone a while. */
 async function unfollow(): Promise<void> {
-  await tasksChannel?.unsubscribe();
+  await Promise.all([tasksChannel?.unsubscribe(), projectsChannel?.unsubscribe()]);
   tasksChannel = null;
+  projectsChannel = null;
+}
+
+/** The account's teams' projects read, those here sorted into teams (teamProjects.ts); not reached, as they were. */
+const listProjects = (s: Session) => readTeamProjects(s).then(() => placeProjects(s)).catch((err: unknown) => console.error("couldn't read the teams' projects:", why(err)));
+
+/** Projects here or on the team's list changed: their repositories mapped again, for teammates' tasks. */
+async function remap(team: string | null): Promise<void> {
+  if (team) projectByRepo = listedRepos(team, await gitHubProjects());
+  keepSoon();
+}
+
+/** Projects here changed (added, set up, renamed, taken off a list), for the boards: teammates' tasks are shown on them. */
+export const projectsChanged = (): Promise<void> => remap(session?.current ?? kept?.current ?? null);
+
+/** The team's list changed in the cloud (a teammate's added to it, say), or may have (the window's back): read again. */
+async function relist(s: Session): Promise<void> {
+  const before = JSON.stringify(teamProjects());
+  await readTeamProjects(s);
+  await remap(s.current);
+  if (JSON.stringify(teamProjects()) !== before) changed();
 }
 
 async function follow(s: Session): Promise<void> {
   const team = s.current;
   if (!team) return;
-  const [, projects] = await Promise.all([readNames(s.client, team), gitHubProjects()]);
-  // Reversed, so a repository's first project here wins.
-  projectByRepo = new Map(projects.reverse().map(({ project, repo }) => [repo, project.id]));
+  const [, projects] = await Promise.all([readNames(s.client, team), gitHubProjects(), listProjects(s)]);
+  projectByRepo = listedRepos(team, projects);
   const rows = ok(await sharedRows(s).eq("org_id", team).is("deleted_at", null));
   others.clear();
   for (const row of rows) {
@@ -217,6 +242,9 @@ async function follow(s: Session): Promise<void> {
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "pr_bot_runs" }, botsChanged)
     .on("postgres_changes", { event: "*", schema: "public", table: "pr_bots", filter: `org_id=eq.${team}` }, botsChanged)
     .subscribe();
+  // Its own channel: one refused (the table not followed live yet) refuses none of the tasks'.
+  const relisted = () => void relist(s).catch((err: unknown) => console.error("couldn't read the team's projects:", why(err)));
+  projectsChannel = s.client.channel(`projects:${team}`).on("postgres_changes", { event: "*", schema: "public", table: "projects", filter: `org_id=eq.${team}` }, relisted).subscribe();
 }
 
 /** A teammate's task, changed: read whole for its repository, a new member's name with it. */
@@ -348,12 +376,14 @@ const refreshTeams = (): Promise<void> =>
     if (joined) await pick(s, joined.id);
     else if (!read.some((o) => o.id === s.current)) await startAgain();
     else if (!same) changed();
+    if (!joined && session === s) await relist(s);
   });
 
 export function registerCloud(deps: Deps) {
   kept = readKept();
   names = new Map(kept?.names);
   projectByRepo = new Map(kept?.projects);
+  keepTeamProjects(kept?.teamProjects ?? []);
   for (const row of kept?.others ?? []) others.set(row.id, row);
   onAccountChange(() => void restart());
   void restart();

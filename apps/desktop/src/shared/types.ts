@@ -171,6 +171,11 @@ export interface Project {
   worktrees: Worktree[];
   /** Worktrees archived out of the sidebar, their folders moved out of the way (into .archived, beside where they were) until restored. */
   archived: Worktree[];
+  /**
+   * On the team's list but not on this computer (main/teamProjects.ts): no folder, its repository the list's. Its board has
+   * teammates' tasks on it, and Set up where its box would be.
+   */
+  remote?: true;
 }
 
 /**
@@ -421,8 +426,8 @@ export interface RepoReviewer {
   runs: { kind: "local" } | { kind: "pr"; bot: string };
 }
 
-/** A reviewer's verdict (Thread.review, ReviewRun.review). */
-export type Review = { state: "running" | "none" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+/** A reviewer's verdict (Thread.review, ReviewRun.review); a PR review's, canceled too, once a newer commit made it stale. */
+export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 
 /** A task shared with the team picked by someone else (or by this account on another computer): only to read. */
@@ -696,8 +701,7 @@ export interface PluginTool {
  * its server turned it away without; or failed, and why.
  */
 export type PluginStatus =
-  | { state: "connecting" }
-  | { state: "connected"; tools: PluginTool[] }
+  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] }
   | { state: "sign-in" } | { state: "signing-in" }
   | { state: "keys"; inputs: PluginInput[]; error?: string }
   | { state: "failed"; error: string };

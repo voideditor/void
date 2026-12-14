@@ -233,7 +233,7 @@ export function ChatSettings() {
       {DEFAULTS.map(({ role, label }) => (
         <div key={role} className="setting setting-switch">
           <span>{label}</span>
-          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => void change(() => api.setStartInSpec(role, mode === "spec")).catch(() => {})} />
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => void change(() => api.setStartInSpec(role, mode === "spec")).catch(() => {})} align="end" />
         </div>
       ))}
     </>

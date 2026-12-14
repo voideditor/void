@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, Camera, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -108,6 +108,11 @@ const preview: Describe = (i) => {
   const line = `Preview: ${str(i.title)}`;
   return { icon: AppWindow, verb: null, what: clip(line, 60), full: isString(i.command) ? `${line}, running ${i.command}` : line };
 };
+/** A PR reviewer's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
+const commitChanges: Describe = (i) => {
+  const paths = Array.isArray(i.paths) ? i.paths.map(str).filter(Boolean) : [];
+  return paths.length === 0 ? step(FileDiff, "Read", "the commit's changes") : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
+};
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
   const files = [...str(i.input).matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => str(m[1]));
@@ -128,6 +133,7 @@ const TOOLS: [string, Describe][] = [
   ["list list_dir list_dir_v2", on(Search, "List", file, baseName)],
   ["glob Glob file_search glob_file_search", on(Search, "Look for", pattern, clip)],
   ["grep Grep rg ripgrep_raw_search grep_search codebase_search semantic_search_full", on(Search, "Search for", pattern, clip)],
+  ["commit_diff", commitChanges],
   ["WebFetch webfetch web_fetch", on(Globe, "Read", field("url"), site)],
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
@@ -168,9 +174,7 @@ const TOOLS: [string, Describe][] = [
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
-  ["list_team_tasks", () => step(Users, "List", "the team's tasks")],
-  ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
-  ["read_team_chat", () => step(Users, "Read", "a team chat")],
+  ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
   // A reviewer's verdict, with its magnifier (as its tab and its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],

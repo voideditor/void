@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { CO_AUTHOR, MADE_WITH } from "../github";
-import { commandShellName } from "../shellEnv";
+import { commandShellName, userShell } from "../shellEnv";
+import { marksCommands } from "../shellMarks";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { startSubagentTask, subagentReport } from "../tasks";
@@ -86,6 +87,7 @@ function placeLines(cwd: string | null, label: string, subagent: boolean): strin
     "Commands and file changes ask the user first. If they decline, don't try the same thing another way; ask what they want instead.",
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
+    ...(marksCommands(userShell) ? [RAN_IN_TERMINAL] : []),
     `When you make a commit, end its message with a blank line and then this line, as it is: ${CO_AUTHOR}`,
     `When you open a pull request, end its description with a blank line and then this line, as it is: ${MADE_WITH}`,
   ];
@@ -112,6 +114,10 @@ function workLines(ctx: PromptContext): string[] {
 const SUBAGENT_REPORTS =
   "Each one in the background reports to you as it ends, a message from the app, not the user: \"[agent report] Background agent Read the docs finished\", then its report; it starts a turn of yours, or, if you're working, comes once you're done, unless task_output gave you its report since. So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left.";
 
+/** What a command the user ran with a reply's button printed (agent/reports.ts terminalRan): context, not a turn. */
+const RAN_IN_TERMINAL =
+  "When they run one with that button, what it printed comes to you once it ends, a message from the app, not the user: \"[terminal] Ran npm test in the terminal (exit code 1)\", then its output. It doesn't start a turn of yours: you read it with their next message.";
+
 /** How a command run in the background reports to the chat that ran it (agent/reports.ts), as a background agent does. */
 const COMMAND_REPORTS =
   "A command you run in the background (bash's run_in_background) reports to you the same way when it ends on its own, so don't wait on it either: [agent report] Background command \"npm test\" failed (exit code 1), then the end of its output; none when it's stopped (task_stop, or a preview's server made again).";
@@ -119,8 +125,8 @@ const COMMAND_REPORTS =
 /** A task's Swarm Manager's: its work to its branches, wherever it can go; their agents' chats and previews linked. */
 const LEAD_LINES = [
   "This chat is a task, and you lead it: its work goes to its branches by default, not to you, so start them wherever you can. Each part that can go on side by side (in a spec, each item that's a change of its own) gets a branch, and so does a single change that's more than quick: start_branch starts one off this one, with your work so far in it, committed or not, and an agent of its own working there, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. Start them together, then end your turn: each time one's agent ends a turn you began (start_branch, message_branch), you get its report, a message from the app, not the user: \"[agent report] Add the settings page finished\", then what list_branches says of its branch; it starts a turn of yours, or, if you're working, comes once you're done, unless list_branches or wait_for_branches showed you the branch since. Go on from each as it comes: tell the user what's there to see, merge its branch into this one once it's done, start what was waiting on it. Wait with wait_for_branches only when you can't go on without them. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
-  "When you tell the user of a branch's agent, link its chat as start_branch and list_branches give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When a branch's work has something to see (a page or screen it changes, a design, a report), ask its agent in its prompt to start a preview of it (start_preview), and link that preview instead, as list_branches gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's chat › the preview, and clicked, it opens the agent's tab, the page where it's running beside it.",
-  "A branch's agent and a background agent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (the agent tool) is a helper started from one of your replies, working in this worktree, with no chat of its own: the user sees it as a line in your reply, and over their input box while it works, and opens its steps and report in the column beside the chat. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a background agent for the other.",
+  "When you tell the user of a branch's agent, link its chat as start_branch and list_branches give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When a branch's work has something to see (a page or screen it changes, a design, a report), ask its agent in its prompt to start a preview of it (start_preview), and link that preview instead, as list_branches gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's tab › the preview (Agent 1 › Settings page), and clicked, it opens the page where it's running beside this chat, where the user is.",
+  "A branch's agent and a background agent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (the agent tool) is a helper started from one of your replies, working in this worktree, with no chat of its own: the user sees it as a line in your reply and over their input box while it works, and opens its steps and report in the Running tab beside the chat. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a background agent for the other.",
 ];
 
 function specLines(folder: boolean, lead: boolean): string[] {

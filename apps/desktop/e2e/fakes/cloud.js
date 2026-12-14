@@ -17,7 +17,7 @@ const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
 /** Each table's unique keys besides its id, as supabase/migrations names them. */
-const UNIQUE = { messages: { messages_chat_seq: ["chat_id", "seq"] } };
+const UNIQUE = { messages: { messages_chat_seq: ["chat_id", "seq"] }, projects: { projects_org_id_repo_key: ["org_id", "repo"] } };
 const now = () => new Date().toISOString();
 const b64url = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 
@@ -230,7 +230,7 @@ async function fakeCloud(seed) {
 
   const DEFAULTS = {
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
-    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now() }),
+    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0 }),
     messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [] }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),

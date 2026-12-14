@@ -12,20 +12,21 @@ import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS, type AgentTab } from "
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
-import { Kanban, TaskFacts } from "./Kanban";
+import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
 import { PrButton, prActionsOf, PrSuggestion, type PrPlace } from "./prAction";
-import { answer, editThread, renameProject, setProjectFolder, updateState, useAppState } from "./queries";
+import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { SettingsModal } from "./SettingsModal";
 import { ProjectSettingsModal } from "./settings/ProjectSettings";
+import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
-import { useShell, type AgentChat, type Shell as ShellModel, type View } from "./shell";
+import { tabNames, useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
 import { openRunning } from "./sideTabs";
@@ -122,13 +123,13 @@ function Shell({ state }: { state: AppState }) {
 const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
 function Page(props: PageProps & ChatProps) {
-  const { shell, actions, suggestion } = props;
+  const { shell, actions } = props;
   const { view, board, box } = shell;
   const boards = useMemo(() => boardState(shell.state), [shell.state]);
   switch (view.kind) {
     case "new":
     case "all":
-      return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />} />;
+      return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<BoardBox {...props} scope={board} box={box} />} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
     case "bot":
@@ -139,6 +140,15 @@ function Page(props: PageProps & ChatProps) {
     case "agent":
       return <ChatPage {...props} />;
   }
+}
+
+/** A board's box; a team's project not on this computer has Set up in its place. */
+function BoardBox({ scope, box, shell, actions, suggestion }: PageProps & ChatProps & { scope: Scope; box: Box }) {
+  if (scope.kind === "project" && scope.project.remote) {
+    const { id } = scope.project;
+    return <SetUp onSetUp={(how) => actions.setUpProject(id, how)} />;
+  }
+  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />;
 }
 
 /** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
@@ -313,7 +323,9 @@ function agentTabs(shell: ShellModel, actions: ShellActions): AgentTab[] {
   });
   const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];
-  return [...all.filter((a) => !reviewing(a)).map((a, i) => toTab(a, `Agent ${i + 1}`)), ...all.filter(reviewing).map((a, i) => toTab(a, `Reviewer ${i + 1}`))];
+  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
+  const names = tabNames(all);
+  return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }
 
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
@@ -416,7 +428,7 @@ function Dialogs({ shell, actions }: PageProps) {
           project={project}
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
-          onSetFolder={(path) => setProjectFolder(project.id, path)}
+          onSetFolder={(path) => (project.remote ? setUpFolder(project.id) : setProjectFolder(project.id, path))}
         />
       )}
     </>

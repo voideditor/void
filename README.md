@@ -63,11 +63,15 @@ given or a path.
 | `message_sent` | `mode`; `kind`: `item`, `reply`, `message`, `revoke`, `unrevoke`, `done`, `undone` or `keep_going`; `with_files` | A message is sent to a chat or a spec |
 | `reply_finished` | `provider`; `model` (only for models the app lists; none for local or custom ones); `outcome`: `done`, `stopped` or `error`; `steps`; `seconds` | An agent's reply ends |
 | `branch_started` | none | An agent hands a part of its task to a subagent in a branch of its own |
-| `pane_opened` | `pane`: `changes`, `files`, `terminal`, `browser`, `pull_request`, `ci` or `tests` | A pane is chosen from a new tab, or the Tests tab |
+| `pane_opened` | `pane`: `changes`, `files`, `terminal`, `browser`, `pull_request`, `ci` or `side_chat` | A pane, or a side chat, is chosen from a new tab |
 
-The site (`apps/site/instrumentation-client.ts`, on the deployed site only) sends PostHog's own pageviews, page leaves and
-clicks, plus `download_clicked` (with `file`, the app's file it downloads, when it's one) and `github_clicked`, through
-the site's own `/ingest` (`next.config.ts`).
+The site (`apps/site/instrumentation-client.ts`, on the deployed site only) sends, through its own `/ingest`
+(`next.config.ts`), what PostHog's script captures by itself: pageviews; page leaves, with the time on the page and how
+far it was scrolled; clicks, form submits and changed fields (never what's typed in one); rage clicks; web vitals; and
+heatmaps (where the pointer moves and clicks, and how far pages are scrolled). Plus `download_clicked` (with `file`, the
+app's file it downloads, when it's one) and `github_clicked`. Each of the site's events has the visitor's location
+(down to the city and postal code), looked up from their IP, which PostHog hasn't kept since December 12, 2026 (the
+project discards IPs); events from before then still have it.
 
 ### Accounts (Supabase)
 

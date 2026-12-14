@@ -75,9 +75,10 @@ thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 })
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
-// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat, kept
-// out of the app's chats, its worktree gone once it was done. Code quality passed the totals' earlier (a commit since
-// rebased away, so nothing's reviewed again while the tour runs).
+// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
+// them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
+// (commits since rebased away, so nothing's reviewed again while the tour runs).
 const BOTS = {
   "Code quality": "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
   "UI quality": "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
@@ -87,11 +88,28 @@ const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, random
 fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
 const RECEIPT = git(WT, "rev-parse", "HEAD").trim();
 const RECEIPT_DIFF = git(WT, "diff", `${RECEIPT}^1`, RECEIPT);
+const RECEIPT_FILES = git(WT, "show", "--format=", "--stat=1000", "--stat-graph-width=20", RECEIPT).trimEnd();
+/** A review chat's first message, as prReviews.ts writes it: the commit, and the files it changed (`files`, as git show --stat lists them). */
+const reviewAsked = (sha, subject, files) =>
+  `[text 1] Review commit ${sha.slice(0, 7)} (“${subject}”) against your instructions: your worktree is checked out at it. The files it changed:\n\n${files}\n\ncommit_diff shows its changes. End with finish_review.`;
+/** Its first step: the commit's changes, read. */
+const readChanges = (id, diff) => ({ type: "tool-commit_diff", toolCallId: `call-${id}-diff`, state: "output-available", input: {}, output: diff });
 const REVIEWS = [
   ["Flash", { state: "passed", summary: "The checkout's screens show whole, at once" }],
   ["UI quality", { state: "passed", summary: "Its one screen is checked light and dark" }],
   ["Code quality", { state: "failed", summary: "Nothing tests an empty cart", critique: "`checkout` throws on an empty cart, but no test covers it: add one to `test/checkout.test.js`, and run it." }],
 ];
+// UI quality's of the checkout's first try, canceled: the receipt's commit came while it was at it.
+const FIRST_TRY = { sha: "8c2d41e9b7a05f3c6d1e2f4a5b6c7d8e9f0a1b2c", subject: "Start the checkout" };
+const FIRST_TRY_DIFF = "diff --git a/src/checkout.ts b/src/checkout.ts\n--- a/src/checkout.ts\n+++ b/src/checkout.ts\n@@ -1,3 +1,3 @@\n-export function checkout() {\n-  return 'todo';\n+export function checkout(cart: string[]) {\n+  return cart.length;\n }\n";
+const CANCELED_RUN = { id: randomUUID(), reviewerId: BOT_IDS["UI quality"], reviewer: "UI quality", projectId: "p-shop", task: WT, commit: FIRST_TRY, review: { state: "canceled" }, at: at + 30_000, chat: randomUUID() };
+thread(CANCELED_RUN.chat, path.join(DATA, "review-worktrees", "shop", "review-8c2d41e"), "review-8c2d41e", "UI quality · 8c2d41e", {
+  reviewRun: CANCELED_RUN.id,
+  messages: [
+    { id: randomUUID(), role: "user", text: reviewAsked(FIRST_TRY.sha, FIRST_TRY.subject, " src/checkout.ts | 4 ++--\n 1 file changed, 2 insertions(+), 2 deletions(-)"), createdAt: at },
+    { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "step-start" }, readChanges("canceled", FIRST_TRY_DIFF)], createdAt: at + 1 },
+  ],
+});
 // Code quality's of the totals', the oldest.
 const TOTALS_RUN = {
   id: randomUUID(),
@@ -108,13 +126,14 @@ fs.writeFileSync(
   path.join(DATA, "review-runs.json"),
   JSON.stringify([
     TOTALS_RUN,
+    CANCELED_RUN,
     ...REVIEWS.map(([reviewer, review], i) => {
       const id = randomUUID();
       const chat = randomUUID();
-      const asked = `[text 1] Review commit ${RECEIPT.slice(0, 7)} (“Checkout returns a receipt”) against your instructions. Its changes:\n\n\`\`\`\`diff\n${RECEIPT_DIFF}\n\`\`\`\`\n\nEnd with finish_review.`;
+      const asked = reviewAsked(RECEIPT, "Checkout returns a receipt", RECEIPT_FILES);
       const verdict = { verdict: review.state === "passed" ? "pass" : "fail", summary: review.summary, ...(review.critique && { critique: review.critique }) };
       const said = review.state === "passed" ? "It passes." : "It fails: an empty cart isn't tested.";
-      const parts = [{ type: "step-start" }, { type: "tool-finish_review", toolCallId: `call-${i}`, state: "output-available", input: verdict, output: `Recorded: ${said}` }, { type: "text", text: said }];
+      const parts = [{ type: "step-start" }, readChanges(i, RECEIPT_DIFF), { type: "step-start" }, { type: "tool-finish_review", toolCallId: `call-${i}`, state: "output-available", input: verdict, output: `Recorded: ${said}` }, { type: "text", text: said }];
       thread(chat, path.join(DATA, "review-worktrees", "shop", `review-${RECEIPT.slice(0, 7)}-${i}`), `review-${RECEIPT.slice(0, 7)}-${i}`, `${reviewer} · ${RECEIPT.slice(0, 7)}`, {
         reviewRun: id,
         messages: [{ id: randomUUID(), role: "user", text: asked, createdAt: at + i }, { id: randomUUID(), role: "assistant", text: said, parts, createdAt: at + i + 1 }],
@@ -363,6 +382,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
     await closeColumn();
   }
+  // The chat's mode, its pill's list: Chat view and Spec view, the one it's in picked.
+  if (!ONLY.length || ONLY.includes("mode-menu")) {
+    await page.click('.thread-composer button[aria-label="Mode"]');
+    await page.locator(".select-menu").waitFor();
+    await sleep(300);
+    await shot("mode-menu");
+    await page.keyboard.press("Escape");
+    await page.locator(".select-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
+  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
@@ -418,6 +446,20 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("side-chat");
   }
   await page.click('.panel-toggles button[aria-label="Side panel"]');
+  // A reply's command run (its ▶): in the terminal beside the chat, and once it ends, the chat's line of what it printed, opened.
+  if (!ONLY.length || ONLY.includes("chat-ran")) {
+    const block = page.locator(".messages:not([hidden]) .reply").last().locator(".code-block", { hasText: "mock-run-button" });
+    await block.hover();
+    await block.locator('button[aria-label="Run in terminal"]').click();
+    const ran = page.locator(".messages:not([hidden]) .terminal-ran").last();
+    await ran.waitFor();
+    await ran.locator(".tool-call-head").click();
+    // It opens where it is (A chat's messages): scrolled to, what it printed shows over the input box.
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-ran");
+    await page.click('.panel-toggles button[aria-label="Side panel"]');
+  }
 
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();

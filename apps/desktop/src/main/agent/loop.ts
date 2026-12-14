@@ -1,13 +1,13 @@
-import type { Experimental_Steering as Steering, LanguageModelMiddleware, UIMessage, UIMessageChunk } from "ai";
-import { randomUUID } from "node:crypto";
+import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../../shared/specState";
 import type { ModelOption, Thread } from "../../shared/types";
-import { messageOf } from "../cli-agents/types";
-import { compactor, errorWords, estimate, fromLatest, type Prompt } from "../compaction";
+import { estimate, fromLatest } from "../compaction";
+import { carry, Compactor, measuredSize } from "../compactor";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import type { NativeTools, ToolContext } from "./context";
 import { createTools, systemPrompt } from "./index";
+import { replyChunks } from "./stream";
 import { ASK_TEXT_TOOL } from "./user";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */
@@ -18,13 +18,13 @@ import { ASK_TEXT_TOOL } from "./user";
  * lower (VOID_MAX_STEPS), to reach it.
  */
 export const MAX_STEPS = (process.argv.includes("--mock-ai") && Number(process.env.VOID_MAX_STEPS)) || 500;
-export const NO_IMAGE = "[An image, not sent: this model doesn't take images.]";
 export const NO_NATIVE: NativeTools = { textEditor: null, webSearch: null };
-/** Models whose provider refused a request's images, while the app runs. */
-const textOnly = new Set<string>();
 
-/** A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any) and the last call's tokens. */
-export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined };
+/**
+ * A reply's chunks; and, from a provider's model, the cut-off reply they go on from (if any), the last call's tokens, and what to
+ * do once it's saved (not failed): its chat's summary begun for the next reply, if it's near its window (compactor.ts's carry).
+ */
+export type Produced = { chunks: ReadableStream<UIMessageChunk>; resumed?: UIMessage | undefined; usage?: () => number | undefined; carry?: () => Promise<void> };
 
 /** A text file goes to the model as text: providers take few kinds of file (Anthropic plain text and PDFs, OpenAI PDFs). */
 export function fileAsText(part: UIMessage["parts"][number]): UIMessage["parts"][number] {
@@ -50,13 +50,6 @@ function wholeSteps(reply: UIMessage): UIMessage[] {
   return parts.some((part) => part.type !== "step-start") ? [{ ...reply, parts }] : [];
 }
 
-/** The chat's size as the model last measured it (its last reply since the compaction), and what's come since. */
-function measuredSize(thread: Thread, after: UIMessage[]): number | null {
-  const usageOf = (m: UIMessage) => (m.role === "assistant" ? thread.messages.find((t) => t.id === m.id)?.usage : undefined);
-  const measured = after.flatMap((m, i) => (usageOf(m) === undefined ? [] : [{ usage: usageOf(m) ?? 0, i }])).at(-1);
-  return measured ? measured.usage + estimate(JSON.stringify(after.slice(measured.i + 1))) : null;
-}
-
 /** Tools Anthropic's and OpenAI's APIs define; their web search runs on their servers, so not for the mock model. */
 export async function nativeTools(option: ModelOption, mock: boolean): Promise<NativeTools> {
   if (option.provider === "anthropic") {
@@ -70,62 +63,12 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
   return NO_NATIVE;
 }
 
-/** Bedrock's "doesn't support the image field", OpenAI's "image_url is only supported by certain models", and the like. */
-function refusesImages(error: unknown): boolean {
-  const text = errorWords(error);
-  return /\bimage/i.test(text) && /(?:doesn't|does not|not) support|unsupported|only supported|not allowed|remove (?:the )?image/i.test(text);
-}
-
-const NOTE = { type: "text" as const, text: NO_IMAGE };
-export const isImage = (part: object) => "mediaType" in part && typeof part.mediaType === "string" && part.mediaType.startsWith("image");
-export type ToolResult = Extract<Extract<Prompt[number], { role: "tool" }>["content"][number], { type: "tool-result" }>;
-const imageAsNote = <P extends object>(part: P): P | typeof NOTE => (isImage(part) ? NOTE : part);
-const resultWithoutImages = (part: ToolResult): ToolResult => (part.output.type === "content" ? { ...part, output: { ...part.output, value: part.output.value.map(imageAsNote) } } : part);
-
-function withoutImages(prompt: Prompt): Prompt {
-  return prompt.map((message) => {
-    switch (message.role) {
-      case "system":
-        return message;
-      case "user":
-        return { ...message, content: message.content.map(imageAsNote) };
-      case "assistant":
-        return { ...message, content: message.content.map((part) => (part.type === "tool-result" ? resultWithoutImages(part) : imageAsNote(part))) };
-      case "tool":
-        return { ...message, content: message.content.map((part) => (part.type === "tool-result" ? resultWithoutImages(part) : part)) };
-    }
-  });
-}
-
-/**
- * Images to a model that takes none, as lines; refused for its images (whatever the catalog says), sent again without them,
- * and so from then on; rejected as too long (`overflow` gives the call to make again), once, the chat's compacted and the call made again.
- */
-function retrying(modelId: string, overflow: (error: unknown, prompt: Prompt) => Promise<Prompt | null>): LanguageModelMiddleware {
-  return {
-    wrapStream: async ({ params, model }) => {
-      const send = async (prompt: Prompt) => model.doStream({ ...params, prompt: textOnly.has(modelId) ? withoutImages(prompt) : prompt });
-      try {
-        return await send(params.prompt).catch((error: unknown) => {
-          if (textOnly.has(modelId) || !refusesImages(error)) throw error;
-          textOnly.add(modelId);
-          return send(params.prompt);
-        });
-      } catch (error) {
-        const prompt = await overflow(error, params.prompt);
-        if (!prompt) throw error;
-        return await send(prompt);
-      }
-    },
-  };
-}
-
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and where its steering goes. */
 type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: { steering: Steering | null } };
 
 /** The AI SDK's loop: the chat from its latest compaction, steered between steps, compacted as it nears the window. */
 export async function apiChunks({ thread, option, window, ctx, store, reply }: ApiTurn): Promise<Produced> {
-  const { experimental_createSteering, stepCountIs, streamText, toUIMessageStream, wrapLanguageModel } = await import("ai");
+  const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
   const history = historyOf(thread);
   // A retry goes on from the reply cut off: from its last whole step, for the model.
@@ -133,45 +76,36 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
   const resumed = last?.role === "assistant" ? last : undefined;
   const { compaction, after, messages } = await fromLatest(resumed ? [...history.slice(0, -1), ...wholeSteps(resumed)] : history, tools);
   const system = systemPrompt(ctx);
-  const startSize = () => measuredSize(thread, after) ?? estimate(JSON.stringify(messages)) + estimate(system) + estimate(JSON.stringify(Object.keys(tools)));
-  const compactions = compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize });
+  const usageIn = (chat: Thread) => (m: UIMessage) => (m.role === "assistant" ? chat.messages.find((t) => t.id === m.id)?.usage : undefined);
+  const startSize = () => measuredSize(usageIn(thread), after) ?? estimate(JSON.stringify(messages)) + estimate(system) + estimate(JSON.stringify(Object.keys(tools)));
+  const compactions = new Compactor({ model: ctx.model, system, tools, window, signal: ctx.signal, latest: compaction, startSize, chat: thread.id, after, resumed: resumed !== undefined });
   const steering = experimental_createSteering();
   reply.steering = steering;
   let usage: number | undefined;
-  const result = streamText({
-    model: wrapLanguageModel({ model: ctx.model, middleware: retrying(option.id, compactions.overflow) }),
+  const chunks = await replyChunks({
+    model: ctx.model,
+    modelId: option.id,
     system,
     messages,
-    prepareStep: compactions.prepareStep,
     tools,
+    compactions,
+    steering,
     // A reply ends once it says it waits on the user; a spec's goes on with the other items.
     stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL)],
-    experimental_steering: steering,
     onStepFinish: ({ toolCalls, usage: used }) => {
       if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       usage = (used.inputTokens ?? 0) + (used.outputTokens ?? 0) || undefined;
     },
-    abortSignal: ctx.signal,
+    signal: ctx.signal,
     // Claude models other than Haiku hand turns their safety classifiers decline to a fallback model.
     ...(option.provider === "anthropic" && option.id !== "claude-haiku-5-5" && { providerOptions: { anthropic: { fallbacks: "default" } } }),
+    resumed,
+    from: thread.messages.length,
   });
-  let step = 0;
-  const chunks = toUIMessageStream({
-    stream: result.stream,
-    generateMessageId: randomUUID,
-    sendReasoning: false,
-    onError: messageOf,
-    ...(resumed && { originalMessages: [resumed] }),
-    messageMetadata: ({ part }) => (part.type === "start" ? { from: thread.messages.length, ...(resumed && { resumes: true }) } : undefined),
-  }).pipeThrough(
-    // A compaction shows before the step it was made for.
-    new TransformStream<UIMessageChunk, UIMessageChunk>({
-      transform(chunk, controller) {
-        const made = chunk.type === "start-step" ? compactions.made.get(step++) : undefined;
-        if (made) controller.enqueue({ type: "data-compaction", id: made.id, data: made.data });
-        controller.enqueue(chunk);
-      },
-    }),
-  );
-  return { chunks, resumed, usage: () => usage };
+  const carried = async () => {
+    const saved = await store.thread(thread.id);
+    if (saved) await carry(thread.id, { model: ctx.model, system, tools, window, history: historyOf(saved), usage: usageIn(saved) });
+  };
+  // Compacted since its last call was measured, that call's size isn't the chat's: the next reply measures it again.
+  return { chunks, resumed, usage: () => (compactions.unmeasured ? undefined : usage), carry: carried };
 }

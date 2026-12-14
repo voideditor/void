@@ -304,6 +304,36 @@ const server = http.createServer((req, res) => {
   await until(async () => (await terminalText()).includes("mock-run-button\n") || (await terminalText()).split("mock-run-button").length > 2, "the ▶ command", 10000);
   check(true, "▶ on a one-line bash block runs it in the terminal");
   check((await reply.locator('button[aria-label="Run in terminal"]').count()) === 1, "and only that block gets the button (not the ts one)");
+  // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
+  // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
+  const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');
+  /** Text as its words, in order: what the terminal shows, or its shell's screen (main's, which a new view is drawn from). */
+  const words = (text) => text.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "").replace(/\s+/g, "");
+  const shellScreen = async () => words((await page.evaluate((cwd) => window.api.terminalOpen(cwd), REPO)).screen);
+  /** Once the shell's screen has `runs` ▶ commands, and the shell's had a second to redraw for the column's size, whether the terminal shows what it has. */
+  const showsScreen = async (runs) => {
+    await until(async () => (await shellScreen()).split("echomock-run-button").length - 1 === runs, "the ▶ commands on the shell's screen", 10000);
+    await sleep(1000);
+    let got = null;
+    for (const end = Date.now() + 5000; Date.now() < end; await sleep(100)) {
+      got = { view: words(await terminalText()), screen: await shellScreen() };
+      if (got.view === got.screen) return { same: true };
+    }
+    return { same: false, ...got };
+  };
+  await sideButton();
+  await page.locator(".side").waitFor({ state: "detached" });
+  await sideButton();
+  await page.locator(".side-body .terminal-view").waitFor({ timeout: 5000 });
+  let shows = await showsScreen(1);
+  check(shows.same, "its column closed and opened again by its button, the terminal shows what its shell's screen has", shows);
+  await sideButton();
+  await page.locator(".side").waitFor({ state: "detached" });
+  await reply.locator(".code-block").filter({ hasText: "echo mock-run-button" }).hover();
+  await reply.locator('button[aria-label="Run in terminal"]').click();
+  await page.locator(".side-body .terminal-view").waitFor({ timeout: 5000 });
+  shows = await showsScreen(2);
+  check(shows.same, "closed, then opened by ▶ on the block, it shows both runs and their output, as its shell's screen does", shows);
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
   const sideTabs = () => page.locator(".side-tabs .side-tab .label").allInnerTexts();

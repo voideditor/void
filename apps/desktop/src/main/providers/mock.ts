@@ -8,13 +8,13 @@ import type { ProviderModel } from "./connections";
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
- * "/overflow" fail as a provider can; its commands answer in words.
+ * "/overflow" fail as a provider can; its commands answer in words. A review gives its verdict (toolAnswer).
  */
 
 /** What it was sent. */
 type MockCall = { prompt: Prompt; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
-/** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call. */
-type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string };
+/** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
+type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
 
 const failedOnce = new Set<string>();
 const promptText = (m: Prompt[number]) => (typeof m.content === "string" ? m.content : m.content.map((part) => (part.type === "text" ? part.text : "")).join(""));
@@ -46,7 +46,7 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
       const answer = answerTo(option, call);
       if ("tool" in answer) {
         const chunks = [{ type: "tool-call" as const, toolCallId: `call-${randomUUID().slice(0, 8)}`, toolName: answer.tool, input: answer.input }, finish("tool-calls", 0)];
-        return { stream: simulateReadableStream({ initialDelayInMs: 100, chunkDelayInMs: 10, chunks }) };
+        return { stream: simulateReadableStream({ initialDelayInMs: answer.delay ?? 100, chunkDelayInMs: 10, chunks }) };
       }
       const deltas = answer.say.split(/(?<= )/).map((delta) => ({ type: "text-delta" as const, id: "text", delta }));
       const chunks = [{ type: "text-start" as const, id: "text" }, ...deltas, { type: "text-end" as const, id: "text" }, finish("stop", Math.ceil(answer.say.length / 4))];
@@ -94,14 +94,30 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   return command ? words(command[1](call), command[0]) : null;
 }
 
-/** The turn's next "/tool" call; or, a reviewer's round, its verdict: it fails work that says "do not ship". */
+/** A review's verdict on what it read: it fails work that says "do not ship". */
+const verdictOn = (read: string) => (read.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" });
+
+/** The turn's next "/tool" call; or, a reviewer's round, its verdict on the work it's given; a PR review's (prReviewAnswer). */
 function toolAnswer(asked: string, turn: Prompt): Answer | null {
-  const verdict = asked.includes("do not ship") ? { verdict: "fail", summary: "It says do not ship", critique: "Take out what says do not ship." } : { verdict: "pass", summary: "It does what the spec asks" };
-  const calls = (asked.includes("End with finish_review.") ? `/tool finish_review ${JSON.stringify(verdict)}` : asked).trim().split(/\n(?=\/tool\s)/).map((line) => /^\/tool\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
-  const call = calls[0] ? calls[turn.filter((m) => m.role === "tool").length] : null;
+  const results = turn.filter((m) => m.role === "tool");
+  if (asked.includes("End with finish_review.") && asked.includes("commit_diff shows its changes.")) return prReviewAnswer(results);
+  const calls = (asked.includes("End with finish_review.") ? `/tool finish_review ${JSON.stringify(verdictOn(asked))}` : asked).trim().split(/\n(?=\/tool\s)/).map((line) => /^\/tool\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
+  const call = calls[0] ? calls[results.length] : null;
   if (!call) return null;
   const [, tool = "", input = ""] = call;
   return { tool, input: input.trim() || "{}" };
+}
+
+/**
+ * A PR review's next call: the commit's changes (commit_diff), then its verdict on them, a minute later if a line they add says
+ * "review slowly" (a review to stop meanwhile); once it's given, none: it says what was recorded.
+ */
+function prReviewAnswer(results: Prompt): Answer | null {
+  const [changes, ...after] = results;
+  if (!changes) return { tool: "commit_diff", input: "{}" };
+  if (after.length > 0) return null;
+  const read = changes.role === "tool" ? changes.content.map((part) => (part.type === "tool-result" && part.output.type === "text" ? part.output.value : "")).join("\n") : "";
+  return { tool: "finish_review", input: JSON.stringify(verdictOn(read)), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }
 
 /** A summary in compaction.ts's template, of the user's words it was sent, as messages or as text. */

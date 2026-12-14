@@ -63,7 +63,7 @@ async function workOf(task: string): Promise<string> {
 }
 
 /** Changes, as a review's message has them: fenced, cut short past DIFF_SHOWN (the rest's in the worktree, to read). */
-export function diffBlock(diff: string): string {
+function diffBlock(diff: string): string {
   const shown = diff.length > DIFF_SHOWN ? `${diff.slice(0, DIFF_SHOWN)}\n… (cut short: read the rest in the worktree)` : diff;
   return `\`\`\`\`diff\n${shown}\n\`\`\`\``;
 }

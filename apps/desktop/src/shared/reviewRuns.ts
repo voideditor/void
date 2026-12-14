@@ -10,7 +10,7 @@ export interface ReviewRun {
   /** The task's worktree. */
   task: string;
   commit: { sha: string; subject: string };
-  /** Its verdict and feedback: reviewing, passed or failed (what it found), or none given. */
+  /** Its verdict and feedback: reviewing, passed or failed (what it found), none given, or canceled (a newer commit came). */
   review: Review;
   /** When it started (ms since the epoch). */
   at: number;

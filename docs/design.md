@@ -384,14 +384,15 @@ taken for your own face; while one's picked, their face first, the others faded 
 A task's PR reviewers' runs (its Past Reviews tab), in its chat's place, in a column as its chat's (720 at most, in the
 middle, scrolled as it is): newest first, each a list item: its verdict, as a reviewer's tab has it (a magnifier,
 `Search`, 14; a check, `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it
-failed it; turning while it reviews), its reviewer's name, the commit (its short hash and subject, `.list-detail`), and
-when it ran (`.list-time`, as Changes' commits say it: "just now", "5m ago"); rows 2 apart. One clicked opens in the list's
-place, only to read (no input box), in the same column: a back button to the list (`ChevronLeft`, 16, "Back to Past
-Reviews", its icon on the column's edge, as a provider's form has one; the tab, clicked again, goes back too), then what
-its row says; what it found, a Block (its verdict's icon and its line; for a fail, all of it under them); then its review
-chat: the commit's diff it was given, what it read, its finish_review. Its chat is read as its row's pointed at, so it
-shows whole as it's clicked; one not read yet by then is quiet (Page loading) till it is. A bot's Runs are these rows
-too, its task's title where its reviewer's name is (A bot).
+failed it; turning while it reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its reviewer's
+name, the commit (its short hash and subject, `.list-detail`), and when it ran (`.list-time`, as Changes' commits say it:
+"just now", "5m ago"); rows 2 apart. One clicked opens in the list's place, only to read (no input box), in the same
+column: a back button to the list (`ChevronLeft`, 16, "Back to Past Reviews", its icon on the column's edge, as a
+provider's form has one; the tab, clicked again, goes back too), then what its row says; what it found, a Block (its
+verdict's icon and its line; for a fail, all of it under them; canceled, "Canceled: a newer commit was created"); then its
+review chat: the commit and its files it was given, what it read (the commit's changes, files), its finish_review. Its
+chat is read as its row's pointed at, so it shows whole as it's clicked; one not read yet by then is quiet (Page loading)
+till it is. A bot's Runs are these rows too, its task's title where its reviewer's name is (A bot).
 
 ### Page loading — `.page-loading`
 
@@ -711,11 +712,17 @@ last change, as it's left, and as it closes; no Save button.
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
   task's own, the default branch), nor the default branch here or on origin, merges aside. One reviewer never reviews a
   commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
-  in a worktree of its own off that commit (the copy-on-write tool's, in the app's folder, never shown as one of the
-  project's), a review chat there, its reviewer's instructions its system prompt and the commit's diff its message, which
-  reads the worktree (it can't write or run anything) and ends with finish_review; its verdict and feedback are a run of
-  that reviewer on that task (Past Reviews; an agent's commit, its task's), and its worktree goes once it's done. They take
-  turns, the app's in one queue: newest commits first (a chat with many old ones holds up no new one), two at once.
+  in a worktree of its own checked out at that commit (the copy-on-write tool's, in the app's folder, never shown as one of
+  the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
+  lists the files it changed (as `git show --stat` does), never its diff: the chat reads that itself (commit_diff, all of
+  it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
+  finish_review; its verdict and feedback are a run of that reviewer on that task (Past Reviews; an agent's commit, its
+  task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
+  with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Configurations; on
+  at first), a branch's newest commit alone is reviewed, those under it never; a review going whose branch gets a newer
+  commit (one on top of its own, or its own amended or rebased) is stopped within a look (5s), canceled (its run's
+  verdict; what its chat read kept, its worktree gone), and the newer one is reviewed instead. Off, every commit is,
+  those it passed over too.
   Reviewing in the cloud (on every pull request, the team's bot) is out of the app for now: nothing makes, shows or runs
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
@@ -855,7 +862,8 @@ last change, as it's left, and as it closes; no Save button.
   chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat mode or Spec mode, at the row's right as a switch is,
   its list lined up with its right): Swarm Manager default (Spec mode at first; where the one mode new chats all started in
   was saved, as that was), Agent default and Reviewer default (Chat mode at first); a chat's own (`ModeSwitch`) changes it
-  after. Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancel a run if a newer commit is created"
+  (PR reviewers). Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the

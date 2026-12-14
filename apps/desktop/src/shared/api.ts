@@ -75,6 +75,9 @@ export interface Api {
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
   reviewChat: (runId: string) => Promise<Message[]>;
+  /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Configurations): on at first. */
+  getCancelStaleReviews: () => Promise<boolean>;
+  setCancelStaleReviews: (on: boolean) => Promise<boolean>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;

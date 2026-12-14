@@ -18,7 +18,7 @@ import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pluginHandlers } from "./plugins";
 import { previewHandlers } from "./previews";
-import { prReviewEnded, startPrReviews } from "./prReviews";
+import { prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { registerReviews, replyEnded } from "./reviewers";
@@ -78,6 +78,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
+    ...prReviewHandlers,
     ...skillHandlers,
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);

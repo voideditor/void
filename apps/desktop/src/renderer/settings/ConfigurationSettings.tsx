@@ -5,6 +5,7 @@ import type { SearchEngine, Theme } from "../../shared/types";
 import { api } from "../api";
 import { Picker } from "../Picker";
 import { useAppUpdate } from "../queries";
+import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
 import { Setting } from "./ProjectSettings";
 import "./Settings.css";
@@ -43,6 +44,22 @@ export function PrivacySettings() {
     <label className="setting setting-switch">
       <span>Share analytics?</span>
       <Switch.Root className="switch" checked={privacy === false} disabled={privacy === undefined} onCheckedChange={(sharing) => change(!sharing)}>
+        <Switch.Thumb className="switch-thumb" />
+      </Switch.Root>
+    </label>
+  );
+}
+
+/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
+export function ReviewSettings() {
+  const { value: cancel, change } = useSetting("cancel-stale-reviews", api.getCancelStaleReviews, api.setCancelStaleReviews);
+  // Its row from the first frame, set once it's read: nothing under it moves as it comes.
+  return (
+    <label className="setting setting-switch">
+      <Tip label="Cancel a run if a newer commit is created">
+        <span>Cancel stale PR reviewers</span>
+      </Tip>
+      <Switch.Root className="switch" checked={cancel === true} disabled={cancel === undefined} onCheckedChange={change}>
         <Switch.Thumb className="switch-thumb" />
       </Switch.Root>
     </label>

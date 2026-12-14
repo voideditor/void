@@ -469,7 +469,8 @@ its search) down only as far as its icons go, never past its bottom (scrolled th
 then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
 level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
 each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
-clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's. Its search
+clicked again, still: only All providers shows every one's); it opens on the one clicked last (All providers too: kept,
+this Mac's, in every chat's box), till one is (or once it's gone) the picked model's provider's; All providers, every one's. Its search
 searches the models shown, the provider picked's (every one's on All providers): typing never changes which is picked,
 and another clicked, its models are searched for the same. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it

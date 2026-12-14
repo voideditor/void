@@ -4,7 +4,8 @@
 // says the model's effort after its name (picked, else its default) and a filled bolt while Fast is on; and each reply
 // sends them as the model's package takes them (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible
 // API's body, the AI SDK's `reasoning` for Google's). A model with levels but no default known says Default, and sends none
-// till one's picked.
+// till one's picked. It opens on the provider clicked last in its column (till one is, the picked model's), in every
+// chat's box, and after a restart.
 // Usage: node e2e/model-menu.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
@@ -114,18 +115,23 @@ const threads = () =>
   fs.existsSync(path.join(DATA, "threads")) ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))) : [];
 
 (async () => {
-  const app = await electron.launch({
-    executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
-    env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(KEYS) },
-    timeout: 30000,
-  });
-  const page = await app.firstWindow();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   const logs = [];
-  page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && logs.push(`[${m.type()}] ${m.text()}`));
-  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
-  await page.waitForSelector(".sidebar");
+  /** The app on this test's data, its catalog and its keys: again, on the same, after a restart. */
+  const launch = async () => {
+    const app = await electron.launch({
+      executablePath: ELECTRON,
+      args: [APP, "--hidden", "--mock-ai"],
+      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(KEYS) },
+      timeout: 30000,
+    });
+    const page = await app.firstWindow();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+    page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && logs.push(`[${m.type()}] ${m.text()}`));
+    page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+    await page.waitForSelector(".sidebar");
+    return { app, page };
+  };
+  const { app, page } = await launch();
   const shot = async (name) => {
     if (!PREFIX) return;
     for (const mode of ["light", "dark"]) {
@@ -271,6 +277,14 @@ const threads = () =>
   check(same(await sizeOf(), opened), "filtered, the menu keeps its size", { opened, filtered: await sizeOf() });
   check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("All providers")) === "false", "OpenAI's clicked: its models alone, its icon on", await headings());
   await shot("filtered");
+  // Shut and opened again: on OpenAI's still, the one clicked last, not the picked model's provider (Opus's, Anthropic).
+  await closeMenu();
+  await openMenu();
+  check(
+    same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true" && (await pressed("Anthropic")) === "false",
+    "shut and opened again: on the one clicked last, OpenAI's, not the picked model's provider's",
+    await headings(),
+  );
   await railButton("OpenAI").click();
   await sleep(300);
   check(same(await headings(), ["OpenAI"]) && (await pressed("OpenAI")) === "true", "clicked again, it stays on: no going back to every provider's by it (All providers does that)", await headings());
@@ -306,6 +320,8 @@ const threads = () =>
   await query.pressSequentially(" o");
   await sleep(300);
   check((await query.inputValue()) === "claude o" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models alone, as more's typed", { query: await query.inputValue(), headings: await headings() });
+  // All providers clicked last: what a chat's own box opens on too (below).
+  await railButton("All providers").click();
   await closeMenu();
   // + last in its column: clicked, says what it's for, a menu of one at its left (Add provider), nothing done yet; that
   // clicked, the model menu shuts and Settings opens on Providers.
@@ -342,6 +358,8 @@ const threads = () =>
   check(first === JSON.stringify({ anthropic: { fallbacks: "default" } }), "none picked, nothing's sent but what each reply has: its provider's defaults apply", first);
   await page.locator(".composer textarea").waitFor();
   await openMenu();
+  const chatBox = { headings: await headings(), all: await pressed("All providers"), newChat: await page.locator(".new-chat").count() };
+  check(same(chatBox, { headings: ["Anthropic", "OpenAI", "Google", "DeepSeek"], all: "true", newChat: 0 }), "in the chat's own box too, it opens on the one clicked last: All providers, every one's", chatBox);
   check((await effortRow.innerText()).replace(/\s+/g, " ").trim() === "Effort Medium", "Effort: its name and its level, its menu beside it", await effortRow.innerText());
   const opusLevels = await levels();
   check(same(opusLevels, ["Low", "Medium ✓", "High", "Extra", "Max"]), "its small menu: its five levels, low to max, on its default, Medium", opusLevels);
@@ -460,8 +478,29 @@ const threads = () =>
     { fast: settings.fast, models: settings.models.filter((m) => m.fast).map((m) => m.id) },
   );
 
-  check(logs.length === 0, "no errors or warnings in the page", logs);
+  // ---- restarted: it opens on the provider clicked last still, DeepSeek's, not the picked model's (whichever box it's in)
+  await openMenu();
+  await railButton("DeepSeek").click();
+  await closeMenu();
   await app.close();
+  const again = await launch();
+  const againPill = again.page.locator('.composer button[aria-label="Model"]');
+  const againMenu = again.page.locator(".model-menu");
+  await againPill.click();
+  await againMenu.waitFor();
+  const restarted = {
+    model: (await againPill.innerText()).trim(),
+    headings: await againMenu.locator("[cmdk-group-heading]").allInnerTexts(),
+    on: await againMenu.locator('.model-menu-rail button[aria-pressed="true"]').evaluateAll((els) => els.map((el) => el.getAttribute("aria-label"))),
+  };
+  check(
+    same(restarted.headings, ["DeepSeek"]) && same(restarted.on, ["DeepSeek"]) && !restarted.model.startsWith("DeepSeek"),
+    "after a restart, it opens on the one clicked last, DeepSeek's, not the picked model's provider's",
+    restarted,
+  );
+
+  check(logs.length === 0, "no errors or warnings in the page", logs);
+  await again.app.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);
 })().catch((err) => {

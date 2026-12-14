@@ -40,6 +40,8 @@ const Initialized = z.object({ fast_mode_disabled_reason: z.string().optional() 
 const NO_FAST = new Set(["free", "preference", "extra_usage_disabled", "not_first_party", "disabled_by_env", "model_not_allowed"]);
 /** A model's `fast`: Claude Code's fast mode, turned on with its `fastMode` setting. */
 const FAST = "fast";
+/** Its auto-compact window: 1M, which Claude Code caps at the model's own, so a chat compacts only near its model's whole window. */
+const WHOLE_WINDOW = 1_000_000;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof EFFORTS)[number];
 const isEffort = (effort: string | null): effort is Effort => EFFORTS.some((e) => e === effort);
@@ -98,7 +100,8 @@ function permissions(turn: AgentTurn): CanUseTool {
     turn.mcp !== null && splitName(tool).server === turn.mcp.name ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: "Use this app's tools (the void MCP server's)." };
 }
 
-function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: AbortController }): Options {
+/** What Claude Code's run with for a turn: e2e/claude-code-compaction.js runs the real one with these, against a stand-in API. */
+export function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: AbortController }): Options {
   const { mcp } = turn;
   return {
     cwd: turn.cwd,
@@ -106,8 +109,9 @@ function options(found: Found, turn: AgentTurn & { stderr: string[]; abort: Abor
     env: agentEnv(turn.env, DROP),
     ...(turn.model === "default" || !turn.model ? {} : { model: turn.model }),
     ...(isEffort(turn.effort) && { effort: turn.effort }),
-    // Opted in to as the Agent SDK has it be: its flag settings' fastMode (none of the user's own settings are read).
-    ...(turn.fast === FAST && { settings: { fastMode: true } }),
+    // Its flag settings (none of the user's own are read): fast mode, opted in to as the Agent SDK has it be; and the whole
+    // window before compacting, not the 400K Claude Code otherwise picks for a 1M model (compacting near 367K).
+    settings: { autoCompactWindow: WHOLE_WINDOW, ...(turn.fast === FAST && { fastMode: true }) },
     ...(turn.session ? { resume: turn.session } : {}),
     // The app's system prompt and tools in place of Claude Code's; none of the user's Claude Code settings (their hooks,
     // permissions or CLAUDE.md: the app's prompt has the worktree's instructions already).

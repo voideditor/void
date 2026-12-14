@@ -199,10 +199,10 @@ export interface Api {
   browserForward: (id: string) => Promise<void>;
   browserReload: (id: string) => Promise<void>;
   /**
-   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of the chat whose
-   * agent made it: that chat, for the page to open, and the page's address.
+   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
+   * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
    */
-  previewOpen: (id: string) => Promise<{ chat: string; url: string }>;
+  previewOpen: (id: string, chat: string | null) => Promise<{ chat: string; url: string }>;
   getTheme: () => Promise<Theme>;
   setTheme: (theme: Theme) => Promise<Theme>;
   getSearchEngine: () => Promise<SearchEngine>;

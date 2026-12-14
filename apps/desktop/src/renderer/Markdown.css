@@ -141,10 +141,9 @@
   vertical-align: -1px;
 }
 
-/* A preview's link: its agent's chat › the preview, one link, the chevron (12, --faint) 4 from each. */
+/* A preview's link: its agent (as its tab's named) › the preview, one link, the chevron (12) in its words' color, 4 from each. */
 .chat-link > .preview-link-sep {
   margin-left: 4px;
-  color: var(--faint);
 }
 
 /*

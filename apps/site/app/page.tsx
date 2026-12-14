@@ -32,8 +32,8 @@ export default async function Home() {
       <section className="feature">
         <h2>See it running</h2>
         <p className="feature-line">
-          Subagents start previews of what they build: a page, or the app itself on a dev server. The Swarm Manager links you to each one, and to
-          the agent that made it.
+          Agents start previews of what they build: a page, or the app itself on a dev server. The Swarm Manager links each one, and it opens
+          right beside you.
         </p>
         <div className="showcase-frame">
           <PreviewsDemo />

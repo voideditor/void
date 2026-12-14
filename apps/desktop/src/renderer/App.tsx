@@ -26,7 +26,7 @@ import { SettingsModal } from "./SettingsModal";
 import { ProjectSettingsModal } from "./settings/ProjectSettings";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
-import { useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
+import { tabNames, useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
 import { Sidebar } from "./Sidebar";
@@ -312,7 +312,9 @@ function agentTabs(shell: ShellModel, actions: ShellActions): AgentTab[] {
   });
   const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];
-  return [...all.filter((a) => !reviewing(a)).map((a, i) => toTab(a, `Agent ${i + 1}`)), ...all.filter(reviewing).map((a, i) => toTab(a, `Reviewer ${i + 1}`))];
+  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
+  const names = tabNames(all);
+  return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }
 
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */

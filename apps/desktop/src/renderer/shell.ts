@@ -129,6 +129,22 @@ function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat
   ].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
 }
 
+/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age, then its reviewers', Reviewer 1, 2… */
+export function tabNames(agents: AgentChat[]): Map<string, string> {
+  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
+  const named = (some: AgentChat[], word: string) => some.map((a, i): [string, string] => [a.chat.id, `${word} ${i + 1}`]);
+  return new Map([...named(agents.filter((a) => !reviewing(a)), "Agent"), ...named(agents.filter(reviewing), "Reviewer")]);
+}
+
+/** A chat's tab's name on its task's page, as its tab has it (Agent 1, Reviewer 2…): none for a task's own chat, or one in no task. */
+export function tabNameOf(state: AppState, chatId: string): string | null {
+  const chat = state.threads.find((t) => t.id === chatId);
+  const root = chat && taskRootOf(state, chat);
+  if (!chat || !root || root.id === chat.id) return null;
+  const project = state.projects.find((p) => p.id === chat.projectId);
+  return tabNames(agentsOf(state.threads, project?.git ? taskAt(project, chat) : null, root)).get(chat.id) ?? null;
+}
+
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */
 function boardOf(view: View, project: Project | undefined): Scope | null {
   if (view.kind === "all") return { kind: "all" };

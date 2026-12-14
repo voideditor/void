@@ -3,6 +3,8 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Bot, FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { linkedChat } from "../shared/chatLinks";
+import { reportedAs } from "../shared/reports";
 import { callText, sentText, userCall } from "../shared/spec";
 import { interrupted, open as workLeft, savedLog, specOf, toldText } from "../shared/specState";
 import type { ChatMode, RequestAnswer, Thread, UserRequest } from "../shared/types";
@@ -16,9 +18,10 @@ import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { PermissionPicker } from "./PermissionPicker";
-import { useStableCallbacks } from "./queries";
+import { useAppState, useStableCallbacks } from "./queries";
 import { RightClickMenus } from "./RightClickMenu";
 import { scrollQuietly } from "./scroll";
+import { tabNameOf } from "./shell";
 import { SpecView, subagentsRunning, Working } from "./SpecView";
 import { Fold, inputOf, isRecord, isTodo, RequestCard, running, TodoList, ToolGroup, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -375,12 +378,21 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   );
 }
 
-/** A branch's agent's report to its Swarm Manager (main/agent/branches.ts), the app's, not the user's: its first line, which opens to the rest. */
+/**
+ * A branch's agent's report to its Swarm Manager (main/agent/branches.ts), the app's, not the user's: a line, the agent named
+ * as its tab is (Agent 1…) and how its turn ended, which opens to the rest.
+ */
 function AgentReport({ text }: { text: string }) {
+  const state = useAppState();
   const [line = "", ...rest] = text.split("\n");
+  const body = rest.join("\n").trim();
+  // The agent, by its chat's link in the report ("- Chat: [Add the page](void-desktop://chat/…)").
+  const agent = linkedChat(/\]\(([^)\s]+)\)/.exec(body)?.[1] ?? "");
+  const { name, ended } = reportedAs(line);
+  const tab = state && agent ? tabNameOf(state, agent) : null;
   return (
-    <Fold className="agent-report" icon={Bot} title={line} body="agent-report-body">
-      <Markdown text={rest.join("\n").trim()} />
+    <Fold className="agent-report" icon={Bot} title={`${tab ?? name} ${ended}`.trim()} body="agent-report-body">
+      <Markdown text={body} />
     </Fold>
   );
 }

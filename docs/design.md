@@ -427,13 +427,15 @@ A number after words (a tab's, a menu choice's tag): 18 tall, `--radius-full`, `
 Words in `--accent`, underlined in `--faint` 3px under them, the line in their color when pointed at: a reply's links,
 the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
-a task's agent links its subagents): the sidebar's icon for it (`Bot`, 12) 4 before its words; clicking opens the chat,
-as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its agent's chat>/preview/<id>)`) is
-one link too, a crumb: its agent's chat (`Bot`, its title) › (`ChevronRight`, 12, `--faint`, 4 from each) the preview
-(`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the icons and the chevron too); in that
-chat itself, the preview alone. Clicked, the agent's chat opens at once, its column open on the preview's tab, in front, which
-loads its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer
-doesn't have says so (Error popup, "Couldn’t open the preview").
+a Swarm Manager links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
+Reviewer 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
+words; clicking opens the chat, as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its
+agent's chat>/preview/<id>)`) is one link too, a crumb: its agent, named as its tab is (else its chat's title), › (`ChevronRight`,
+12, in its words' color, 4 from each) the preview (`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the
+icon and the chevron too), "Agent 1 › Settings page"; in that agent's chat itself, the preview alone. Clicked, the preview opens
+at once in the column of the chat the link's in, where the user stays (no switching to the agent), its tab in front, which loads
+its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer doesn't have
+says so (Error popup, "Couldn’t open the preview").
 
 ### Menu — `.menu`
 
@@ -741,7 +743,7 @@ last change, as it's left, and as it closes; no Save button.
   its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
   list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
   none for a turn the user began in the agent's tab, or stopped. In Chat view, a line (`Fold`, `.agent-report`: `Bot`, the
-  agent's name and how its turn ended) that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -793,7 +795,8 @@ last change, as it's left, and as it closes; no Save button.
   opening another. Made again with the same title by the same chat, it's the same preview, its link
   the same, its server started anew. A Swarm Manager hands work to its branches wherever it can, has their agents start
   previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
-  chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
+  tab's name › the preview ("Agent 1 › Settings page") and opens beside the Swarm Manager's chat, where the user is, when it
+  tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New Side Chat
   (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
   and CI (without a folder, Browser and PR alone).

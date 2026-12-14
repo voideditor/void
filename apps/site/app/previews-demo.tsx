@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { LuAppWindow, LuArrowLeft, LuArrowRight, LuBot, LuCheck, LuChevronDown, LuChevronRight, LuGlobe, LuInfo, LuMinus, LuPanelRight, LuPlus, LuRotateCw } from "react-icons/lu";
+import { LuAppWindow, LuArrowLeft, LuArrowRight, LuCheck, LuChevronDown, LuChevronRight, LuGlobe, LuInfo, LuMinus, LuPanelRight, LuPlus, LuRotateCw } from "react-icons/lu";
 import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
@@ -9,36 +9,18 @@ import "./previews-demo.css";
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
 const ITEM = "Try three designs for the pricing page";
 
-/**
- * Each agent's design (Agent 1, 2, 3): its chat's title (its preview's too), what the Swarm Manager asked of it, what it
- * said once it was done, and the port its preview's server got (a free one, picked by the app).
- */
+/** Each agent's design (Agent 1, 2, 3): its preview's title, and the port its server got (a free one, picked by the app). */
 const DESIGNS = [
-  {
-    title: "Tiered cards",
-    brief: "Redesign the pricing page as tiered cards, Pro's picked out. When it's done, start a preview of the site running.",
-    done: "Done: three cards, Pro's marked Popular.",
-    port: 53187,
-  },
-  {
-    title: "Comparison table",
-    brief: "Redesign the pricing page as a comparison table, Pro's column picked out. When it's done, start a preview of the site running.",
-    done: "Done: one comparison table, a column a plan.",
-    port: 53104,
-  },
-  {
-    title: "Yearly toggle",
-    brief: "Redesign the pricing page as one plan, billed monthly or yearly. When it's done, start a preview of the site running.",
-    done: "Done: one plan, billed monthly or yearly.",
-    port: 53121,
-  },
+  { title: "Tiered cards", port: 53187 },
+  { title: "Comparison table", port: 53104 },
+  { title: "Yearly toggle", port: 53121 },
 ];
 
 /** The order the agents finish in: Agent 2's, then 3's, then 1's. A note under the item each, in that order. */
 const FINISHED = [1, 2, 0];
 
-/** Where the pointer goes: a note's link (by its place among the notes), or the Swarm Manager's tab. */
-type Target = { note: number } | "manager";
+/** Where the pointer goes: a note's link, by its place among the notes. */
+type Target = { note: number };
 
 /** The window at a moment of the walkthrough. */
 interface Frame {
@@ -51,29 +33,27 @@ interface Frame {
   agents: number;
   /** How many have finished (FINISHED's order): the Swarm Manager's note under the item for each, a link to its preview. */
   notes: number;
-  /** The tab shown: the Swarm Manager's (its spec), or an agent's (its chat, its page beside it), by its design. */
-  view: "manager" | number;
-  /** The spec's been left and come back to: what changed meanwhile is just there. */
-  back: boolean;
+  /** The preview open beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
+  preview: number | null;
   /** The note whose link the pointer's on (its line in the text's color, as a link's is pointed at). */
   over: number | null;
-  /** The agent's page, loading while its preview's server starts: its tab blank, its reload a spinner. */
+  /** The preview's page, loading while its server starts: its tab blank, its reload a spinner. */
   loading: boolean;
-  /** The user's pointer: going to a note's link or the Swarm Manager's tab, pressing it; going away; gone. */
+  /** The user's pointer: going to a note's link, pressing it; going away; gone. */
   pointer: { to: Target; press: boolean } | "out" | null;
 }
 
-const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, view: "manager", back: false, over: null, loading: false, pointer: null };
+const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, over: null, loading: false, pointer: null };
 
 const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
- * The walkthrough, in milliseconds from its start (about 26s). The item comes into the input box whole and is sent; the
+ * The walkthrough, in milliseconds from its start (about 22s). The item comes into the input box whole and is sent; the
  * Swarm Manager starts three agents (a tab each). They finish out of order (2, 3, then 1), each with a preview of its design
- * running, and as each does, the Swarm Manager's note comes in under the item: a link to its agent and its preview. The user
- * clicks the first: Agent 2's tab at once, its chat, and beside it its page, loading a moment as its server starts, then
- * there. They go back to the Swarm Manager's tab (its column closed: it opened none), where the others came in meanwhile and
- * the item's done, and click the last: Agent 1's, the same way.
+ * running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its agent's
+ * tab. The user clicks the first: its page opens beside the spec at once, in the Swarm Manager's column, loading a moment as
+ * its server starts, then there; the user stays on the spec, where the others come in and the item's done. Then the last:
+ * Agent 1's page, the same way, in its place.
  */
 function script() {
   const s = new Script<Frame>();
@@ -89,50 +69,42 @@ function script() {
   for (const n of [1, 2, 3]) at(1000 + (n - 1) * 400, (f) => void (f.agents = n));
   for (const ms of [6000, 10000, 13000]) at(ms, (f) => void f.notes++);
   at(13600, (f) => void (f.item = "done"));
-  /** The pointer to `to` (on a link, pointing at it once there), pressed, `ms` on: what it opens shows at once. */
-  const click = (to: Target, ms: number, open: (f: Frame) => void) => {
-    at(ms, (f) => void (f.pointer = { to, press: false }));
-    if (to !== "manager") at(ms + 1100, (f) => void (f.over = to.note));
-    at(ms + 1200, (f) => void (f.pointer = { to, press: true }));
+  /**
+   * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the spec at once,
+   * in the Swarm Manager's column, loading while its server starts, then there.
+   */
+  const preview = (note: number, ms: number) => {
+    at(ms, (f) => void (f.pointer = { to: { note }, press: false }));
+    at(ms + 1100, (f) => void (f.over = note));
+    at(ms + 1200, (f) => void (f.pointer = { to: { note }, press: true }));
     at(ms + 1350, (f) => {
       f.over = null;
-      open(f);
-    });
-  };
-  /** A note's link, clicked: its agent's tab, at once; its page loading beside it while its server starts, then there. */
-  const agent = (note: number, ms: number) => {
-    click({ note }, ms, (f) => {
-      f.view = FINISHED[note] ?? 0;
+      f.preview = FINISHED[note] ?? 0;
       f.loading = true;
     });
     at(ms + 1350 + 1200, (f) => void (f.loading = false));
   };
-  agent(0, 7300);
-  click("manager", 13300, (f) => {
-    f.view = "manager";
-    f.back = true;
-  });
-  agent(2, 16200);
-  at(19400, (f) => void (f.pointer = "out"));
-  at(20300, (f) => void (f.pointer = null));
-  // A while on Agent 1's chat and page before it ends.
-  at(23500, () => {});
+  preview(0, 7300);
+  preview(2, 14600);
+  at(17800, (f) => void (f.pointer = "out"));
+  at(18700, (f) => void (f.pointer = null));
+  // A while on the spec and Agent 1's page beside it before it ends.
+  at(21500, () => {});
   return s.sorted();
 }
 
 const END = ending(START, script(), copy);
 
-/** Where a target is: a note's link, or the Swarm Manager's tab. */
+/** Where a target is: a note's link. */
 function find(win: HTMLElement, to: Target): Element | null {
-  if (to === "manager") return win.querySelector(".aw-main .aw-tabs .aw-tab");
   return win.querySelectorAll(".pv-note")[to.note]?.querySelector(".pv-crumb") ?? null;
 }
 
 /**
  * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a design and
- * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its agent's
- * preview; clicked, that agent's tab, its chat, and beside it its page, running at its own address. Each tab has its own
- * column: the Swarm Manager's is closed, as it opened none.
+ * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
+ * named by its agent's tab (Agent 2 › Comparison table); clicked, its page opens beside the spec, in the Swarm Manager's own
+ * column, running at its own address, the user staying where they are.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -165,8 +137,7 @@ export default function PreviewsDemo() {
     rise(win, start, text, item.querySelectorAll(".aw-id, .aw-state, .aw-chevron"));
   }, [sent]);
 
-  // The pointer: in from the window's foot to the first note's link, a click; to the Swarm Manager's tab; to the last note's
-  // link; then off.
+  // The pointer: in from the window's foot to the first note's link, a click; to the last note's link, a click; then off.
   const pointer = frame.pointer;
   const pointing = pointer === null ? "" : pointer === "out" ? "out" : `${JSON.stringify(pointer.to)}:${pointer.press}`;
   useLayoutEffect(() => {
@@ -195,14 +166,14 @@ export default function PreviewsDemo() {
     // Each move once, as what it points at (`pointing`, which names it) changes.
   }, [pointing]);
 
-  const agent = frame.view === "manager" ? null : frame.view;
+  const shown = frame.preview;
   return (
     <>
       <div
         ref={windowRef}
-        className={`aw pv${live ? " live" : ""}${agent === null ? "" : " open"}${agent !== null || frame.back ? " switched" : ""}`}
+        className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
         role="img"
-        aria-label="Void: a task's Swarm Manager hands three designs for a pricing page to three agents, which finish out of order, each with a preview running; under the item, a link to each agent's preview, which opens its tab, its chat and its page running beside it"
+        aria-label="Void: a task's Swarm Manager hands three designs for a pricing page to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which opens the page running beside the spec"
       >
         <Sidebar projects={["desktop", "site", "api"]} board={null} />
         <TitleBar project="site" title="Pricing page" />
@@ -210,9 +181,9 @@ export default function PreviewsDemo() {
         <main className="aw-main">
           <div className="aw-tabs">
             <LuArrowLeft className="aw-back" />
-            <span className={`aw-tab${agent === null ? " selected" : ""}`}>Swarm Manager</span>
+            <span className="aw-tab selected">Swarm Manager</span>
             {Array.from({ length: frame.agents }, (_, i) => (
-              <span key={i} className={`aw-tab aw-tab-new${agent === i ? " selected" : ""}`}>
+              <span key={i} className="aw-tab aw-tab-new">
                 Agent {i + 1}
               </span>
             ))}
@@ -220,11 +191,11 @@ export default function PreviewsDemo() {
             <span className="aw-grow" />
             <LuPanelRight className="aw-dim aw-bar-icon" />
           </div>
-          {agent === null ? <Spec frame={frame} sent={sent} /> : <AgentChat design={agent} />}
-          <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder={agent === null ? "Add to the spec" : "Reply"} />
+          <Spec frame={frame} sent={sent} />
+          <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
         </main>
 
-        <aside className="aw-side">{agent !== null && <Browser design={agent} loading={frame.loading} />}</aside>
+        <aside className="aw-side">{shown !== null && <Browser design={shown} loading={frame.loading} />}</aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
@@ -236,7 +207,7 @@ export default function PreviewsDemo() {
 /** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished. */
 function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
   return (
-    <div className={`aw-spec${frame.back ? " pv-back" : ""}`}>
+    <div className="aw-spec">
       {sent && (
         <div className={`aw-item ${frame.item === "done" ? "done" : "working"}`}>
           <div className="aw-line">
@@ -266,48 +237,22 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
 }
 
 /**
- * The Swarm Manager's link to an agent's preview, as the app draws one: the agent's chat, then its preview, a › between, one
- * link (one line under all of it, in the text's color while it's pointed at: `over`).
+ * The Swarm Manager's link to an agent's preview, as the app draws one: the agent, named as its tab is, then its preview, a ›
+ * between, one link (one line under all of it, in the text's color while it's pointed at: `over`).
  */
 function Crumb({ design, over }: { design: number; over: boolean }) {
   return (
     <span className={`pv-crumb${over ? " over" : ""}`}>
-      <LuBot />
-      {DESIGNS[design]?.title}
+      Agent {design + 1}
       <LuChevronRight className="pv-crumb-sep" />
       <LuAppWindow />
-      Preview
+      {DESIGNS[design]?.title}
     </span>
   );
 }
 
-/** An agent's tab: its chat, a conversation: what the Swarm Manager asked of it, then its reply, its preview's line and link. */
-function AgentChat({ design }: { design: number }) {
-  const shown = DESIGNS[design];
-  if (!shown) return null;
-  const { title, brief, done } = shown;
-  return (
-    <div className="pv-chat">
-      <div className="pv-message">{brief}</div>
-      <div className="pv-reply">
-        <div className="pv-tool">
-          <LuAppWindow />
-          Preview: {title}
-        </div>
-        <p>
-          {done}{" "}
-          <span className="pv-crumb">
-            <LuAppWindow />
-            Preview
-          </span>
-        </p>
-      </div>
-    </div>
-  );
-}
-
 /**
- * An agent's column: the browser tab its preview opened in, at its address, its page; `loading` (its server starting), the tab
+ * The Swarm Manager's column: the browser tab a preview opened in, at its address, its page; `loading` (its server starting), the tab
  * named by its host as it has no title yet, its reload a spinner, its page blank.
  */
 function Browser({ design, loading }: { design: number; loading: boolean }) {

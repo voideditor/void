@@ -101,7 +101,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(same(kinds(saved(M).messages), ["message", "reply", "report", "reply", "report", "reply"]), "each starts a turn of the Swarm Manager's", kinds(saved(M).messages));
   check(saved(M).messages[3].text.includes("> [agent report] Quick one finished") && saved(M).messages[5].text.includes("> [agent report] Slow one finished"), "which takes it in", saved(M).messages.map((m) => m.text.slice(0, 50)));
   const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
-  check(same(folds, ["Quick one finished", "Slow one finished"]), "in its chat, a line each", folds);
+  check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "in its chat, a line each, its agent named as its tab is", folds);
 
   // ---- one that finishes while the Swarm Manager works on (not waiting for it): its report once that turn ends, not into it
   let had = saved(M).messages.length;

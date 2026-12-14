@@ -89,7 +89,7 @@ export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | nul
 
 /**
  * A reviewer agent in a swarm (the Swarm Manager's start_reviewer): a chat in its worktree, beside its manager, its instructions
- * its spec; in Spec mode if new reviewers start in it (`spec`, Settings › Configurations).
+ * its spec; in Spec mode if new reviewers start in it (`spec`, Settings › Toggles).
  */
 export async function makeReviewer(manager: Thread, instructions: string, spec: boolean): Promise<Thread> {
   const words = instructions.trim();

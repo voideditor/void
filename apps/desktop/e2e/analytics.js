@@ -4,7 +4,7 @@
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
 // getting started done, a project added, a spec made in a new worktree, its reply, an item sent to it, a pane chosen from a
 // new tab; each with the app's version, the system and the chip. None says what was typed, a name or a
-// path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Configurations › Share analytics?,
+// path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Toggles › Share analytics?,
 // on till it's turned off, then sends nothing more, then or the next time the app opens (not even app_opened); on again,
 // it does, and an install opened before sends first_open false.
 // Usage: node e2e/analytics.js [shots-prefix]
@@ -119,10 +119,10 @@ const pastConnections = async (page) => {
   for (let i = 0; i < 50 && (await ticked.count()) > 0; i++) await ticked.first().click();
   await step.getByRole("button", { name: "Continue", exact: true }).click();
 };
-const openConfigurations = async (page) => {
+const openToggles = async (page) => {
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   const row = page.locator(".setting-switch", { hasText: "Share analytics?" });
   await row.waitFor();
   return row.getByRole("switch");
@@ -213,8 +213,8 @@ const openConfigurations = async (page) => {
     const before = events.length;
     const { app, page, logs } = await launch();
     await page.waitForSelector(".sidebar");
-    const toggle = await openConfigurations(page);
-    check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Share analytics?, on");
+    const toggle = await openToggles(page);
+    check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Toggles › Share analytics?, on");
     await shot(app, "sharing-on");
     await toggle.click();
     await until(() => saved().privacy === true);
@@ -242,7 +242,7 @@ const openConfigurations = async (page) => {
     const { app, page, logs } = await launch();
     await page.waitForSelector(".sidebar");
     await sleep(500);
-    const toggle = await openConfigurations(page);
+    const toggle = await openToggles(page);
     check((await toggle.getAttribute("aria-checked")) === "false", "opened again, it's still off");
     await page.evaluate(() => window.api.trackPane("terminal"));
     await sleep(300);

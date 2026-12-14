@@ -6,7 +6,7 @@ const OPTIONS = [
   { value: "full", label: "Full" },
 ];
 
-/** Whether commands and file changes wait for the user's OK (Settings › Configurations' setting, for replies under way too); hidden with no model. */
+/** Whether commands and file changes wait for the user's OK (Settings › Toggles' setting, for replies under way too); hidden with no model. */
 export function PermissionPicker() {
   const settings = useAiSettings();
   if (!settings?.models.length) return null;

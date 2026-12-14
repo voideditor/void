@@ -552,7 +552,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
   // New projects, the last section: its folders, and New worktree mode's switch.
@@ -568,7 +568,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   // Settings' Version, with it known: Update in Check for updates' place.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator(".setting", { has: page.locator('.setting-label:text-is("Version")') }).scrollIntoViewIfNeeded();
   await sleep(500);
   await shot("settings-update");

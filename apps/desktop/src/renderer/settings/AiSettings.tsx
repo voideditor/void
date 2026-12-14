@@ -7,12 +7,15 @@ import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings 
 import { api, errorMessage } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { Picker } from "../Picker";
-import { aiSettingsKey as settingsKey } from "../queries";
+import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { ModeChoice } from "../ModeSwitch";
 import "./Settings.css";
 
-/** The AI settings, and the one way to change them: every change answers with the new settings (why one failed shows in a popup). */
+/**
+ * The AI settings, and how a provider's connected or disconnected: each answers with the new settings, shown then (why one
+ * failed shows in a popup). Toggles' rows change theirs at once instead (ChatSettings).
+ */
 function useAiSettingsChange() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: settingsKey, queryFn: api.getAiSettings });
@@ -204,9 +207,12 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
-/** In Settings › Configurations: the default model, whether to ask before commands and edits, and the view each kind of new chat starts in. */
+/**
+ * In Settings › Toggles: the default model, whether to ask before commands and edits, and the view each kind of new chat
+ * starts in. Each changed shown at once, with the click, then saved (queries.ts's aiSetting), as the chat's own pickers are.
+ */
 export function ChatSettings() {
-  const { settings, change } = useAiSettingsChange();
+  const settings = useAiSettings();
   if (!settings) return null;
   return (
     <>
@@ -219,13 +225,13 @@ export function ChatSettings() {
             label="Default model"
             value={settings.model ?? ""}
             groups={settings.providers.map((p) => ({ label: p.name, options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })) }))}
-            onChange={(model) => void change(() => api.setModel(model)).catch(() => {})}
+            onChange={setDefaultModel}
           />
         </div>
       )}
       <label className="setting setting-switch">
         <span>Ask before running commands or changing files</span>
-        <Switch.Root className="switch" checked={!settings.autoApprove} onCheckedChange={(ask) => void change(() => api.setAutoApprove(!ask)).catch(() => {})}>
+        <Switch.Root className="switch" checked={!settings.autoApprove} onCheckedChange={(ask) => setAutoApprove(!ask)}>
           <Switch.Thumb className="switch-thumb" />
         </Switch.Root>
       </label>
@@ -233,7 +239,7 @@ export function ChatSettings() {
       {DEFAULTS.map(({ role, label }) => (
         <div key={role} className="setting setting-switch">
           <span>{label}</span>
-          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => void change(() => api.setStartInSpec(role, mode === "spec")).catch(() => {})} align="end" />
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" />
         </div>
       ))}
     </>

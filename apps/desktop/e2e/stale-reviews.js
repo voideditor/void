@@ -1,7 +1,7 @@
 // Cancel stale PR reviewers (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
 // commit is reviewed, those under it never are; a review going whose branch gets a newer commit (one on top of its own, or
 // its own amended) is stopped and canceled, its worktree removed, what it read kept; the newer one's reviewed instead. Past
-// Reviews shows a canceled run's slashed magnifier, and opened, why. Settings › Configurations' switch (its tooltip saying
+// Reviews shows a canceled run's slashed magnifier, and opened, why. Settings › Toggles' switch (its tooltip saying
 // what it does) turns it off: then every commit's reviewed, the older ones too. The mock reviews a commit whose changes say
 // "review slowly" a minute late, so it's going when the newer one comes. A fake gh says no branch has a pull request;
 // nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
@@ -135,15 +135,15 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
   );
 
-  // ---- Settings › Configurations: its switch, on, its tooltip saying what it does; turned off, the older ones are reviewed
+  // ---- Settings › Toggles: its switch, on, its tooltip saying what it does; turned off, the older ones are reviewed
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
-  await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
+  await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   const row = page.locator(".setting-switch", { hasText: "Cancel stale PR reviewers" });
   await row.waitFor();
   const toggle = row.getByRole("switch");
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
-  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Cancel stale PR reviewers: a switch, on");
+  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Toggles › Cancel stale PR reviewers: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
   check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
   await page.mouse.move(4, 300);

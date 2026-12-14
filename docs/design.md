@@ -771,7 +771,7 @@ last change, as it's left, and as it closes; no Save button.
   it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
   finish_review; its verdict and feedback are a run of that reviewer on that task (Past Reviews; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
-  with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Configurations; on
+  with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Toggles; on
   at first), a branch's newest commit alone is reviewed, those under it never; a review going whose branch gets a newer
   commit (one on top of its own, or its own amended or rebased) is stopped within a look (5s), canceled (its run's
   verdict; what its chat read kept, its worktree gone), and the newer one is reviewed instead. Off, every commit is,
@@ -932,12 +932,12 @@ last change, as it's left, and as it closes; no Save button.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
-  alone, at the right). Configurations has, after Ask before running commands or changing files, the view each kind of new
+  alone, at the right). Toggles has, after Ask before running commands or changing files, the view each kind of new
   chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
   its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
   was saved, as that was), Agent default and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it
   after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancel a run if a newer commit is created"
-  (PR reviewers). Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
+  (PR reviewers). Toggles ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the

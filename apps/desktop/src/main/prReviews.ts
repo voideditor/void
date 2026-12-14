@@ -19,7 +19,7 @@ import type { StoredProject } from "./store";
  * each review ends, those not reviewed yet are looked for: one queue for the app, newest commits first, two at a time. A
  * review: in a worktree of its own checked out at the commit, a review chat there, told the commit and the files it
  * changed (it reads the changes itself: commit_diff), the app's own reply (no window need show it), its verdict its run's
- * (reviewRuns.ts); its worktree goes once it's done. With Cancel stale PR reviewers on (Settings › Configurations; on at
+ * (reviewRuns.ts); its worktree goes once it's done. With Cancel stale PR reviewers on (Settings › Toggles; on at
  * first), only a branch's newest commit is reviewed: one going whose branch has a newer commit since is stopped, canceled.
  */
 const EVERY = 5000;
@@ -51,7 +51,7 @@ function claim(run: ReviewRun): boolean {
   return true;
 }
 
-/** Settings › Configurations' Cancel stale PR reviewers (pr-reviews.json): on unless it's turned off. */
+/** Settings › Toggles' Cancel stale PR reviewers (pr-reviews.json): on unless it's turned off. */
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 

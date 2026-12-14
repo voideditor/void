@@ -644,7 +644,7 @@ export interface AiSettings {
   fast: Partial<Record<string, boolean>>;
   /** How chats work: a chat with no mode of its own (from before chats had theirs) goes by it. */
   mode: ChatMode;
-  /** Whether a new chat starts in Spec mode, by who it is (Settings › Configurations): at first, Swarm Managers do. */
+  /** Whether a new chat starts in Spec mode, by who it is (Settings › Toggles): at first, Swarm Managers do. */
   startInSpec: Record<ChatRole, boolean>;
 }
 

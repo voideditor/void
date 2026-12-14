@@ -12,7 +12,7 @@ const isMode = (value: string): value is ChatMode => Object.hasOwn(MODES, value)
 
 /**
  * Chat view or Spec view, a pill of the one picked, its icon and name, its list both (docs/design.md, Pill), as the task
- * box's Makes is: a chat's mode (ModeSwitch), or the one a kind of new chat starts in (Settings › Configurations, its list
+ * box's Makes is: a chat's mode (ModeSwitch), or the one a kind of new chat starts in (Settings › Toggles, its list
  * lined up with the pill's right, `align`, as the pill's at the row's right).
  */
 export function ModeChoice({ label, spec, onChange, align = "start" }: { label: string; spec: boolean; onChange: (mode: ChatMode) => void; align?: "start" | "end" | undefined }) {

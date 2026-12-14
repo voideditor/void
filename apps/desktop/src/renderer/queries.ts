@@ -1,7 +1,7 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useState } from "react";
 import { flushSync } from "react-dom";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, ChatRole, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
@@ -57,15 +57,29 @@ export function useAiSettings(): AiSettings | undefined {
   return useQuery(aiSettingsQuery).data;
 }
 
+/** AI settings changes made so far: an earlier one's answer, coming once a later one's shown, would undo the later one a moment. */
+let aiChanges = 0;
+
+/**
+ * An AI setting changed: shown at once (useAiSettings draws it with the click), then saved, and the answer shown, unless a
+ * later change has been shown since (its answer, after, has this one in it too: saves go one at a time). Failed, it says
+ * so, and the settings are read again.
+ */
 const aiSetting =
   <A extends unknown[]>(save: (...args: A) => Promise<AiSettings>, change: (settings: AiSettings, ...args: A) => AiSettings) =>
   (...args: A) => {
+    const made = ++aiChanges;
     // A read already on its way has the settings from before this change.
     void queryClient.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
     queryClient.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
     save(...args).then(
-      (next) => queryClient.setQueryData(aiSettingsKey, next),
-      () => void queryClient.invalidateQueries({ queryKey: aiSettingsKey }),
+      (next) => {
+        if (made === aiChanges) queryClient.setQueryData(aiSettingsKey, next);
+      },
+      (err: unknown) => {
+        showError("Couldn’t save the change", err);
+        void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
+      },
     );
   };
 
@@ -74,6 +88,7 @@ export const setEffort = aiSetting(api.setEffort, (s, model: string, effort: Eff
 export const setFast = aiSetting(api.setFast, (s, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } }));
 export const setChatMode = aiSetting(api.setChatMode, (s, mode: ChatMode) => ({ ...s, mode }));
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
+export const setStartInSpec = aiSetting(api.setStartInSpec, (s, role: ChatRole, on: boolean) => ({ ...s, startInSpec: { ...s.startInSpec, [role]: on } }));
 
 export function refreshWorktree(client: QueryClient, worktree: string): void {
   const has = (data: unknown) => typeof data === "object" && data !== null && worktree in data;

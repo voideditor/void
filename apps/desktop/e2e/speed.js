@@ -802,7 +802,7 @@ function installPointer() {
     await click(page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }));
     await page.waitForFunction(settingsShown);
     const section = (label) => [() => clickOn(page.locator(".settings-nav-item", { hasText: label }).first()), (l) => document.querySelector('.settings-nav-item[data-state="active"]')?.textContent === l, label];
-    const times = await rounds(3, [section("Configurations"), section("Skills"), section("Closed chats"), section("Providers"), section("New projects")]);
+    const times = await rounds(3, [section("Toggles"), section("Skills"), section("Closed chats"), section("Providers"), section("New projects")]);
     within("a section of Settings", times.flat(), SWITCH);
     await page.keyboard.press("Escape");
     await page.waitForFunction(closedNow);

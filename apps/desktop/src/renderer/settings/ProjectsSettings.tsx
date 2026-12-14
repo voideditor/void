@@ -17,7 +17,7 @@ const MODES: Segment<WorktreeMode>[] = [
 ];
 
 /**
- * How new worktrees are made, each an icon named by its tooltip, at the row's right as a switch is (as Configurations' views
+ * How new worktrees are made, each an icon named by its tooltip, at the row's right as a switch is (as Toggles' views
  * are): by Void's copy-on-write tool, the repository's ignored files (node_modules…) cloned in; or by git alone.
  */
 function WorktreeModeRow() {

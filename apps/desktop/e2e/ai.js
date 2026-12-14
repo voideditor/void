@@ -134,7 +134,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Configurations", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "New projects"]),
     "settings: a sidebar of sections, none a project's own (those are its Settings…'s)",
     tabs,
   );
@@ -148,7 +148,7 @@ const litIn = (page, selector) =>
   });
   check(sectionDark.section === sectionDark.setting, "settings: a section's name is as dark as its settings' names (--text)", sectionDark);
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
-  await section("Configurations");
+  await section("Toggles");
   check(await page.isVisible("text=Connect a provider to choose a model"), "settings: no models without a provider");
   await shot(app, "2-settings-empty.png");
   await section("Providers");
@@ -167,7 +167,7 @@ const litIn = (page, selector) =>
   const saved = JSON.parse(keysFile).anthropic;
   check(saved?.hint === "ABCD" && Buffer.from(saved.encrypted, "base64").toString() === anthropicKey, "save key: stored via the fake encryptor");
   check(!keysFile.includes(anthropicKey), "save key: plain key not in the file");
-  await section("Configurations");
+  await section("Toggles");
   check(((await page.textContent('button[aria-label="Default model"]')) ?? "").includes("Claude Opus 5.5"), "default model: Claude Opus 5.5");
   await section("Providers");
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
@@ -176,7 +176,7 @@ const litIn = (page, selector) =>
   await page.click('button[aria-label="Disconnect Anthropic"]');
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
-  await section("Configurations");
+  await section("Toggles");
   check(await page.isVisible("text=Connect a provider to choose a model"), "disconnect: models gone");
   await section("Providers");
 
@@ -186,7 +186,7 @@ const litIn = (page, selector) =>
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await page.click('button[aria-label="Connect OpenAI"]');
   await page.waitForSelector("text=API key ••••WXYZ");
-  await section("Configurations");
+  await section("Toggles");
   await page.click('button[aria-label="Default model"]');
   await page.getByRole("listbox").waitFor();
   const groups = await page.$$eval('[role="listbox"] [role="group"]', (els) =>
@@ -208,7 +208,7 @@ const litIn = (page, selector) =>
   await section("Providers");
   await page.click('button[aria-label="Disconnect OpenAI"]');
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
-  await section("Configurations");
+  await section("Toggles");
   await page.click(".page-back", { force: true }); // force: it's aria-disabled
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: trying to close shows the unsaved key, as typed");
@@ -244,10 +244,10 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings", { timeout: 5000 });
   check(settingsItem?.label === "Settings…" && settingsItem.accelerator === "CmdOrCtrl+,", "⌘, opens Settings (its menu item)", settingsItem);
 
-  // Configurations' theme, for the whole app, remembered. (Playwright pins the page to light
+  // Toggles' theme, for the whole app, remembered. (Playwright pins the page to light
   // mode; let the app decide, as it does outside tests.)
   await page.emulateMedia({ colorScheme: null });
-  await section("Configurations");
+  await section("Toggles");
   const pickTheme = async (name) => {
     await page.click('button[aria-label="Theme"]');
     await page.getByRole("option", { name, exact: true }).click();
@@ -271,8 +271,8 @@ const litIn = (page, selector) =>
   check((await themeSource()) === "system" && readJson("appearance.json").theme === "system", "theme: System follows the system again");
   await page.emulateMedia({ colorScheme: "light" });
 
-  // Configurations' search engine: what the browser's address bar searches with, remembered.
-  await section("Configurations");
+  // Toggles' search engine: what the browser's address bar searches with, remembered.
+  await section("Toggles");
   const engine = page.locator('button[aria-label="Search engine"]');
   check((await engine.innerText()) === "Google", "browser: it searches with Google at first", await engine.innerText());
   await engine.click();

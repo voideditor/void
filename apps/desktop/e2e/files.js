@@ -203,11 +203,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.keyboard.press("Escape");
   await until(async () => (await page.locator(".menu").count()) === 0, 2000);
 
-  // ---- no setting picks a default to open in: Settings › Configurations has no Editor
+  // ---- no setting picks a default to open in: Settings › Toggles has no Editor
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: /^Configurations$/ }).click();
+  await page.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
   await page.locator(".settings-page .setting").first().waitFor();
-  check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Configurations has no Editor to pick a default from");
+  check((await page.locator('.settings-page button[aria-label="Editor"]').count()) === 0, "Settings › Toggles has no Editor to pick a default from");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 

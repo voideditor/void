@@ -166,7 +166,7 @@ async function begin(repo: string, run: ReviewRun): Promise<void> {
   let worktree: Worktree | null = null;
   try {
     const short = run.commit.sha.slice(0, 7);
-    worktree = await createWorktree(repo, branchName(`review ${short}`), reviewRuns.worktreesFolder(), { from: run.task, base: run.commit.sha });
+    worktree = await createWorktree(repo, branchName(`review ${short}`), reviewRuns.worktreesFolder(), { from: run.task, base: run.commit.sha, mode: await store.worktreeMode() });
     const changes = await reviewDiff(worktree.path, run.commit.sha, null);
     const text = `Review commit ${short} (“${run.commit.subject}”) against your instructions. Its changes:\n\n${diffBlock(changes)}\n\nEnd with finish_review.`;
     // The model the task's own chat replies with.

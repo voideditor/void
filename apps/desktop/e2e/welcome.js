@@ -261,6 +261,8 @@ const pastConnections = async (page) => {
     check((await row.locator(".setting-value").innerText()) === EMAIL, "Settings › Account: the account's email", await row.innerText());
     await shot(app, "settings-account");
     await row.getByRole("button", { name: "Sign out" }).click();
+    const farewell = await page.getByRole("alertdialog").locator(".alert-description").innerText();
+    check(farewell === "See you again soon, someone.", "Sign out asks, seeing them off by name (offline, the email's first part)", farewell);
     await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
     check(!!(await worded(page, SIGN_UP)) && (await title(page)) === WELCOME, "signed out: back to getting started, on signing up", { title: await title(page), words: await words(page) });
     check(fake(FRESH).user === null, "signed out of the account", fake(FRESH).user);

@@ -10,8 +10,8 @@ import { usePlayback } from "./walkthrough";
  * creation time as a bar, and its worktree's memory as boxes, filling in as it goes, played four times as fast as it went.
  * Rendered as it ends, for reduced motion and without scripts.
  */
-const VOID = { name: "Void worktree", ms: 4351, mb: 95, ours: true };
-const OTHERS = { name: "Default worktree", ms: 26411, mb: 1923, ours: false };
+const VOID = { name: "Void worktree", ms: 4351, mb: 105, ours: true };
+const OTHERS = { name: "Default worktree", ms: 26411, mb: 2125, ours: false };
 const WAYS = [VOID, OTHERS];
 
 /** Void's memory as 20 boxes, the default's to scale. */

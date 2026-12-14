@@ -10,7 +10,7 @@ import { Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 /** Shown changed at once; read again if it can't be saved. */
-function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T) => Promise<T>) {
+export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T) => Promise<T>) {
   const client = useQueryClient();
   const value = useQuery({ queryKey: [key], queryFn: get }).data;
   const change = (next: T) => {

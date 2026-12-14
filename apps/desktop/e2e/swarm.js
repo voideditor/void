@@ -6,7 +6,7 @@
 // Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
-// Usage: node e2e/swarm.js
+// Usage: node e2e/swarm.js (WORKTREE_MODE=git: the same, its worktrees made by git, as Settings' Git default has them)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -48,6 +48,7 @@ const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
+if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
   id: `aaaaaaaa-0000-4000-8000-00000000000${n}`,

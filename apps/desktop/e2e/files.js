@@ -273,7 +273,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-main").click();
   await until(async () => (await editorText()).startsWith("# Demo"));
   check((await editorText()).includes("How to run it. Quickly.") && same(await fileTabs(), ["app.ts", "README.md • *"]), "an unsaved edit is kept while another file's in front", await fileTabs());
-  // Closing it asks first.
+  // Its ×, pointed at: a background behind it, as every ×. Closing it asks first.
+  await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").hover();
+  await page.waitForTimeout(150);
+  const fileX = await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(fileX !== "rgba(0, 0, 0, 0)", "a file tab's × pointed at: a background behind it, as every ×", fileX);
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").click();
   const ask = page.getByRole("alertdialog");
   await ask.waitFor({ timeout: 5000 });

@@ -122,9 +122,9 @@
 }
 
 /*
- * A file a reply mentions, and a chat a reply links: links (.link), in their line. Clicked, the file opens beside the chat,
- * the chat as its row opens it. A file in `code` keeps code's look; a chat has the sidebar's icon for it (Bot, 12) 4 before
- * its words.
+ * A file a reply mentions, and a chat or a preview a reply links: links (.link), in their line. Clicked, the file opens beside
+ * the chat, the chat as its row opens it. A file in `code` keeps code's look; a chat has the sidebar's icon for it (Bot, 12) 4
+ * before its words; a preview, AppWindow, after its agent's chat (Bot, its title, ›) unless it's the chat it's in.
  */
 .file-link,
 .chat-link {
@@ -139,4 +139,24 @@
 .chat-link > svg {
   margin-right: 4px;
   vertical-align: -1px;
+}
+
+/* A preview's link: its agent's chat › the preview, one link, the chevron (12, --faint) 4 from each. */
+.chat-link > .preview-link-sep {
+  margin-left: 4px;
+  color: var(--faint);
+}
+
+/*
+ * It reads as one link: .link's line (--faint; pointed at, its words' color) drawn under all of it, its icons and chevron too,
+ * not the words' own underline, which stops at each icon. Where .link's sits, 3 under the words' baseline, in a reply and in a
+ * spec's note alike: the box is a line tall, its baseline about half a line, less 0.36em, over its foot.
+ */
+.chat-link.preview-link {
+  background: linear-gradient(var(--faint), var(--faint)) left 0 bottom calc(0.5lh - 0.36em - 4px) / 100% 1px no-repeat;
+  text-decoration: none;
+}
+
+.chat-link.preview-link:hover {
+  background-image: linear-gradient(currentColor, currentColor);
 }

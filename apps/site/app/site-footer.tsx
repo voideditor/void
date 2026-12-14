@@ -28,9 +28,6 @@ export default function SiteFooter() {
                 <li>
                   <Link href="/enterprise">Enterprise</Link>
                 </li>
-                <li>
-                  <a href={`${REPO}/releases`}>Releases</a>
-                </li>
               </ul>
             </div>
             <div>

@@ -1,5 +1,6 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorktreeStatus, WorktreesFolder } from "./types";
+import type { WorktreeMode } from "./worktreeMode";
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -192,6 +193,11 @@ export interface Api {
   browserBack: (id: string) => Promise<void>;
   browserForward: (id: string) => Promise<void>;
   browserReload: (id: string) => Promise<void>;
+  /**
+   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of the chat whose
+   * agent made it: that chat, for the page to open, and the page's address.
+   */
+  previewOpen: (id: string) => Promise<{ chat: string; url: string }>;
   getTheme: () => Promise<Theme>;
   setTheme: (theme: Theme) => Promise<Theme>;
   getSearchEngine: () => Promise<SearchEngine>;
@@ -203,6 +209,8 @@ export interface Api {
   getWorktreesFolder: () => Promise<WorktreesFolder>;
   /** Asks for a folder with no path; null goes back to the default. */
   setWorktreesFolder: (path?: string | null) => Promise<WorktreesFolder>;
+  getWorktreeMode: () => Promise<WorktreeMode>;
+  setWorktreeMode: (mode: WorktreeMode) => Promise<WorktreeMode>;
   getProjectsFolder: () => Promise<FolderSetting>;
   /** Asks for a folder with no path; null goes back to the default. */
   setProjectsFolder: (path?: string | null) => Promise<FolderSetting>;

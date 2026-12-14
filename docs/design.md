@@ -131,7 +131,8 @@ still be pointed at.
 ### Icon button — `.icon-button`
 
 28 square (`.small`: 24), `--radius-sm`, its icon in `--muted`; `--hover` behind it when pointed at, its icon's color as
-it was (pointing at a thing, or its tooltip showing, never darkens it: not a row's ⋯, nor a tab's or a chip's ×);
+it was (pointing at a thing, or its tooltip showing, never darkens it: not a row's ⋯, nor a tab's or a chip's ×). Every ×
+shows what's behind it when pointed at: an icon button's, `--hover`; a tab's or a chip's, `--selected`, over the tab's own;
 `--selected` while pressed (`.on`) or its menu's open, its icon as it was (clicking never darkens a thing); off (disabled, or aria-disabled when its
 tooltip says why), its icon `--faint`, nothing behind it. Named by a tooltip (`Tip`) only where its icon doesn't say
 what it does: × and a bin don't need one, nor the browser's Back, Forward and Reload, nor a + by tabs.
@@ -411,7 +412,8 @@ Over a group of rows, naming it: `--text-xs` 500 in `--text`, as dark as they ar
 
 ### Divider — `.divider`
 
-A page's part's name, over it (Settings' sections, the Plugins page's): a row 36 tall, its words at the left,
+A page's part's name, over it (Settings' sections, and only those: a group within one, as the Plugins section's Added,
+is named by a section label): a row 36 tall, its words at the left,
 `--text-sm` 500 in `--text` (as dark as the rows it names), then 12 after them a line, 1px `--border`, through the row's
 middle on to the right. `.divider.middle`, a word between two ways to do something (the Welcome screen's "or"): its word in
 `--muted`, in the middle, and from either side to 12 short of it a line.
@@ -426,7 +428,12 @@ Words in `--accent`, underlined in `--faint` 3px under them, the line in their c
 the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
 a task's agent links its subagents): the sidebar's icon for it (`Bot`, 12) 4 before its words; clicking opens the chat,
-as its row does.
+as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its agent's chat>/preview/<id>)`) is
+one link too, a crumb: its agent's chat (`Bot`, its title) › (`ChevronRight`, 12, `--faint`, 4 from each) the preview
+(`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the icons and the chevron too); in that
+chat itself, the preview alone. Clicked, the agent's chat opens at once, its column open on the preview's tab, in front, which
+loads its page there (while its server starts again: its address, Reload turning, nothing in it yet); one this computer
+doesn't have says so (Error popup, "Couldn’t open the preview").
 
 ### Menu — `.menu`
 
@@ -449,8 +456,8 @@ searched (the models) fades only at its end, so nothing under its search looks l
 The model menu (`ModelPicker`), in `--text-sm`, its rows and search 24 tall (`.compact`'s), one size, 180 wide (as narrow as Effort, its longest level beside it, leaves room for) and 280
 tall (or as tall as there's room for), whatever's picked: its models, scrolled if need be, fill what's over Effort and
 Fast, no provider's name over its models (its icon beside the menu says whose they are; a screen reader still hears it),
-a separator between one provider's and the next's. With more than one provider, their icons (Provider icon) in a card of
-their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
+a separator between one provider's and the next's. Always (one provider too, so its + is there), their icons (Provider
+icon) in a card of their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
 then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
 level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
@@ -476,8 +483,8 @@ unseen (a screen reader's, the page's text).
 ### Tooltip — `.tooltip`
 
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60% (Keys). Only
-where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain, as said
-aloud, no colons ("Expand ⇧↩", "Only you", "Filter by person", "Write now, but don’t start yet"). It shows while its thing is pointed at,
+where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
+no apostrophes, colons or commas ("Expand ⇧↩", "Only you", "Filter by person"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
@@ -661,7 +668,7 @@ last change, as it's left, and as it closes; no Save button.
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `Repeat`, with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
   again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
-  makes in its tooltip (Menu): "Send now", "Write now, but don’t start yet", "Starts an agent to review new pull
+  makes in its tooltip (Menu): "Send now", "Queue for later", "Starts an agent to review new pull
   requests", "Creates a Chat that runs every interval"); a PR reviewer or a recurring task runs on this computer, nothing
   to pick (the cloud's out of the app for now). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; pointed at, "Not shared with
@@ -754,6 +761,20 @@ last change, as it's left, and as it closes; no Save button.
   starts with its own, hidden, with no tabs. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Closed chats, they're back in it.
+- **A preview** (`main/previews.ts`, an agent's start_preview): what an agent made for the user to look at, a page they open
+  from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
+  `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
+  on localhost (never `file://`, whose pages can read every file of the user's; only to localhost, nothing outside the file's
+  folder); or the work's dev server, its command (asked
+  first, as a command is) run in its chat's worktree as that chat's background task, with `PORT` set to a port that's free as
+  it starts, a new one each time. Made, it opens in a browser tab beside its agent's chat (in that chat's column, wherever the
+  user is), for the agent to check; its link is its id, never its address, so no link finds another's server on a port its
+  own left. A server runs till its chat is archived or deleted, its agent stops it (task_stop), or the app quits; a link to
+  one that's stopped starts it again, on a free port, in the tab it was last in there (sent to its new port), rather than
+  opening another. Made again with the same title by the same chat, it's the same preview, its link
+  the same, its server started anew. A Swarm Manager hands work to its branches wherever it can, has their agents start
+  previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
+  chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is what the Swarm Manager reads.
 - **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New Side Chat
   (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
   and CI (without a folder, Browser and PR alone).
@@ -766,7 +787,8 @@ last change, as it's left, and as it closes; no Save button.
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
-  field, then its parts, each its name in a divider: Added, In your other apps, and All plugins: the curated ones, about
+  field, then its parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
+  is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its
@@ -795,7 +817,11 @@ last change, as it's left, and as it closes; no Save button.
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
-  GitHub of its own.
+  GitHub of its own: New project folder and New worktree folder (each its folder, Reset once another's chosen, and Choose
+  folder…), then New worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of
+  how every new worktree (a task's, a branch's, a review's) is made: Void CoW (recommended) (`Rocket`), by the copy-on-write
+  tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git default (slower) (`GitBranch`), by
+  git alone, without them.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
@@ -832,11 +858,12 @@ last change, as it's left, and as it closes; no Save button.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm Manager and its agents' tabs (no ×,
   no +), its spec's items without their buttons, or an agent's chat; no input box and no column beside it.
-- **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks (`main/teamChats.ts`): the
-  tasks, by teammate, repository, status or since when (`list_team_tasks`), what was said in them (`search_team_chats`),
-  and a task's chats (`read_team_chat`); of the team the task is shared with, unless it asks for every team the user's
-  in; never the chat's own task, nor a team the user isn't in. They ask no one: their calls are lines as any other's,
-  `Users` their icon (Listed the team's tasks, Looked for team chats about …, Read a team chat). Before it first changes
+- **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
+  (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
+  until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,
+  paged (`read_chat`); of the team the task is shared with, unless it asks for every team the user's in; never the chat
+  itself, nor a team the user isn't in. They ask no one: their calls are lines as any other's, `MessagesSquare` their
+  icon (Listed the team's chats in …, Searched for "…" in chats, Read a chat). Before it first changes
   anything for a task in a repository on GitHub, it checks that no teammate is on it already (Settings › Skills' Check
   for overlap, the user's to change): the same thing, it asks first (its question's card: go ahead, or stop); only
   related, a line, and it goes on; nothing, it says nothing of it.

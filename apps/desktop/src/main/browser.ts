@@ -89,6 +89,12 @@ export function closeTab(id: string): void {
   tab.view.webContents.close();
 }
 
+/** Whether the browser tab is still open. */
+export const hasTab = (id: string): boolean => tabs.has(id);
+
+/** The address of the page in a browser tab ("" if it's closed). */
+export const tabUrl = (id: string): string => tabs.get(id)?.view.webContents.getURL() ?? "";
+
 function tabOf(id: string): Tab {
   const tab = tabs.get(id);
   if (!tab) throw new Error(`Browser tab ${id} is closed.`);
@@ -145,6 +151,24 @@ export function agentTab(threadId: string, id: string | undefined): Tab {
 }
 
 export const page = (tab: Tab) => ({ tab: tab.id, url: tab.view.webContents.getURL(), title: tab.view.webContents.getTitle() });
+
+/**
+ * A new tab beside the chat, in front in its column, its page to come (a preview's, its server starting): loading, with
+ * nothing in it yet. Its id.
+ */
+export function openLoading(threadId: string): string {
+  const tab = openTab(threadId);
+  lastUsed.set(threadId, tab.id);
+  emit("browser:state", tab.id, { ...state(tab.view.webContents), loading: true });
+  emit("browser:opened", threadId, tab.id);
+  return tab.id;
+}
+
+/** A tab's page on its way (a preview's server starting): its address, loading, till it's loaded there. */
+export function pageComing(id: string, url: string): void {
+  const tab = tabs.get(id);
+  if (tab) emit("browser:state", id, { ...state(tab.view.webContents), url, loading: true });
+}
 
 export async function openPage(threadId: string, url: string) {
   normalizeUrl(url); // a bad one is refused before a tab opens for it

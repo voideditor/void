@@ -101,17 +101,16 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
-          {groups.length > 1 && (
-            <ProviderRail
-              groups={groups}
-              filter={filter}
-              onFilter={setFilter}
-              onAdd={() => {
-                setOpen(false);
-                onOpenSettings();
-              }}
-            />
-          )}
+          {/* Always, with one provider too: its + (Add provider) is there whatever's connected. */}
+          <ProviderRail
+            groups={groups}
+            filter={filter}
+            onFilter={setFilter}
+            onAdd={() => {
+              setOpen(false);
+              onOpenSettings();
+            }}
+          />
           <div className="model-menu-main">
             <div className="model-menu-models">
               {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}

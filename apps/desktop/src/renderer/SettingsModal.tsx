@@ -119,7 +119,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     onDelete: () => actions.deleteWorktree(project.id, worktree.path),
   }));
   return [
-    { id: "account", label: "Account", content: <AccountSettings /> },
+    { id: "account", label: "Account", content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
     { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },

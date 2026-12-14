@@ -658,6 +658,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   await sleep(150);
   const over = await tabLook();
   check(away.background === "rgba(0, 0, 0, 0)" && over.background !== away.background && away.color === over.color && away.weight === over.weight && away.x === "0" && over.x === "1", "26. Tabs pointed at: a background, as rows; nothing bolder or darker; their × only then", { away, over });
+  // Its ×, pointed at: a background of its own, over the tab's, as every × has.
+  await tab.locator(".main-tab-close").hover();
+  await sleep(150);
+  const x = await tab.locator(".main-tab-close").evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color }));
+  check(x.background !== "rgba(0, 0, 0, 0)", "26b. A tab's × pointed at: a background behind it, as every × has", x);
   const pickedTab = await page.locator(".main-tab-item.selected").first().evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, line: getComputedStyle(el, "::after").content }));
   check(pickedTab.background !== "rgba(0, 0, 0, 0)" && (pickedTab.line === "none" || pickedTab.line === "normal"), "52. The tab shown: a background, as a picked row's; no line under it", pickedTab);
   const sideRow = page.locator(".tree .row", { hasText: "site" }).first();

@@ -49,8 +49,9 @@
 
 /*
  * Chosen: the row or tab shown, a toggle pressed or its menu open, a menu's entry picked or on: --selected behind it, its
- * icon as it was (clicking never darkens a thing), never a check. So is a button pointed at in a row, or in a chip, and a
- * pull request's line's number (clicked, it writes a comment on the line), the number as it was.
+ * icon as it was (clicking never darkens a thing), never a check. So is a button pointed at in a row, in a chip, or in a tab
+ * (every ×: over the tab's own --hover or --selected, it shows), and a pull request's line's number (clicked, it writes a
+ * comment on the line), the number as it was.
  */
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
@@ -63,6 +64,9 @@
 .file-chip:has(.file-chip-open:hover),
 .file-chip-remove:hover,
 .pill-remove:hover,
+.side-tab-close:hover,
+.main-tab-close:hover,
+.file-tab-close:hover,
 .main-tab-item.selected,
 .side-tab.selected,
 .settings-nav-item[data-state="active"],

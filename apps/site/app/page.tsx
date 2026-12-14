@@ -1,6 +1,7 @@
 import { gitHubStars } from "../lib/github";
 import Sky from "./sky";
 import Downloads, { DownloadButton, GitHubButton } from "./downloads";
+import PreviewsDemo from "./previews-demo";
 import SpecDemo from "./spec-demo";
 import TasksDemo from "./tasks-demo";
 import Stars from "./stars";
@@ -26,6 +27,16 @@ export default async function Home() {
         </p>
         <div className="showcase-frame">
           <SpecDemo />
+        </div>
+      </section>
+      <section className="feature">
+        <h2>See it running</h2>
+        <p className="feature-line">
+          Subagents start previews of what they build: a page, or the app itself on a dev server. The Swarm Manager links you to each one, and to
+          the agent that made it.
+        </p>
+        <div className="showcase-frame">
+          <PreviewsDemo />
         </div>
       </section>
       <section className="feature">

@@ -197,16 +197,16 @@ async function launch(providerEnv) {
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "it opens Settings on Providers");
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   const listed = await page.locator(".connect-list [cmdk-group]").evaluateAll((groups) =>
-    groups.map((g) => [g.querySelector("[cmdk-group-heading]").textContent, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.textContent)]),
+    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.textContent)]),
   );
   check(
     same(listed, [
-      // The coding agents, run as their own programs on the user's own plans, first (cli-agents).
-      ["Coding agents, on your own plan", require(path.join(APP, "dist/main/cli-agents/index.js")).AGENTS.map((a) => a.name)],
+      // The coding agents, run as their own programs on the user's own plans, first (cli-agents), under no heading.
+      [null, require(path.join(APP, "dist/main/cli-agents/index.js")).AGENTS.map((a) => a.name)],
       ["Popular", ["Anthropic", "OpenAI", "Amazon Bedrock", "OpenRouter"]],
       ["All providers", ["Cloudflare Workers AI", "DeepSeek", "Groq", "Other (OpenAI-compatible)"]],
     ]),
-    "with none connected, straight to the list: the coding agents, then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
+    "with none connected, straight to the list: the coding agents (no heading over them), then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
     listed,
   );
   check(
@@ -267,6 +267,9 @@ async function launch(providerEnv) {
   await search.waitFor();
   // The menu takes the focus as it opens, then its search, a moment after.
   check(await until(() => search.evaluate((el) => el === document.activeElement), 2000), "with many models, the menu opens on a search");
+  // With one provider, its column all the same: All providers, Bedrock's, then + (Add provider).
+  const column = await page.locator(".model-menu-rail button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+  check(same(column, ["All providers", "Amazon Bedrock", "Add provider"]), "one provider connected: its column there all the same, its + (Add provider) last", column);
   const models = await page.locator(".model-menu [cmdk-item]").allInnerTexts();
   check(
     models.length === 11 && models.includes("Claude Opus 5.5 (Global)") && models.includes("Llama 4 Maverick 17B Instruct") && !models.some((m) => /EU|Titan|^Claude Opus 5\.5$/.test(m)),

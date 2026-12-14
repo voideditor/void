@@ -206,7 +206,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { saved, list },
   );
 
-  // ---- Runs: as the Running tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
+  // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
   // newest first, a card each (36 tall): its verdict, its robot (its kind), its task's title, its commit and when
   await tab("Runs").click();
   const pastCards = '.bot-page .running-part[data-part="Past"] .running-card';
@@ -221,11 +221,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       { run: "run:run-totals", verdict: "failed", robot: true, task: "Fix the totals", commit: "f0e1d2c Round totals to cents", tall: 36 },
       { run: "run:run-receipt", verdict: "passed", robot: true, task: "Add the receipt", commit: "a1b2c3d Add the receipt page", tall: 36 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Running now", "true"], ["Past", "true"]]) && runsPicked === "Runs",
-    "Runs (picked), as the Running tab lists what ran: Running now, then Past (open), its own runs alone, newest first, a card each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
+    "Runs (picked), as the Background tab lists what ran: Running now, then Past (open), its own runs alone, newest first, a card each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
     { listed, parts, runsPicked },
   );
 
-  // ---- a run clicked: its page in the tab's place, as the Running tab opens one (A run): Back and Runs › its task, what it
+  // ---- a run clicked: its page in the tab's place, as the Background tab opens one (A run): Back and Runs › its task, what it
   // found, then its review chat, on the bot's page still; Back, the list again, Past open as it was
   await page.locator(pastCards).first().click();
   await page.locator(".bot-page .running-item .run-view .message").first().waitFor({ timeout: 5000 });

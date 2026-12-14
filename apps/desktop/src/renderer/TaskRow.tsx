@@ -115,8 +115,8 @@ function RowState({ row }: { row: Row }) {
     return (
       <span className="task-state">
         {dot}
-        <Tip label="Run">
-          <button type="button" className="row-button task-run" aria-label="Run" onClick={() => startTask(chat)}>
+        <Tip label="Start">
+          <button type="button" className="row-button task-run" aria-label="Start" onClick={() => startTask(chat)}>
             <Play size={14} />
           </button>
         </Tip>

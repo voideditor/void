@@ -72,15 +72,16 @@
   font-size: var(--text-md);
 }
 
-.changed-file-header:is(:hover, :has([aria-expanded="true"])) {
+.changed-file-header:is(:hover, :has([aria-haspopup][aria-expanded="true"])) {
   background: linear-gradient(var(--hover) 0 0) var(--sidebar);
 }
 
+/* Its ↗ and ⋯ only while it's pointed at, tabbed to, or its menu's open: a click on it never leaves them showing. */
 .changed-file-header .row-button {
   opacity: 0;
 }
 
-.changed-file-header:is(:hover, :focus-within) .row-button,
+.changed-file-header:is(:hover, :has(:focus-visible)) .row-button,
 .changed-file-header .row-button[aria-expanded="true"] {
   opacity: 1;
 }

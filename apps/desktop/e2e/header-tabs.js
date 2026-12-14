@@ -26,11 +26,10 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+/** The New tab's choices shown (all at once: nothing's folded), Changes, Files, Terminal, PR and CI among them. */
 async function openByHand(page) {
-  const more = page.locator(".side-body .side-new-more");
-  await more.waitFor();
-  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+  // Every choice shows at once (nothing folded): there once the New tab is.
+  await page.locator(".side-body .side-new-option").first().waitFor();
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -101,7 +100,6 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   const headerIs = (tabs) => until(async () => same(await header(), tabs));
   /** What the chat's one tab shows, as its mode has it: "spec", or "chat" (the conversation). */
   const view = () => page.locator(".main-header .main-tab").first().getAttribute("data-view");
-  const space = page.locator(".main-header .main-header-space");
   const menuItems = () => page.locator(".menu .menu-item").allTextContents();
   /** Drags `from` to where `to` is, a few pixels past its middle, as a hand would. */
   const drag = async (from, to) => {
@@ -128,7 +126,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
   await until(async () => chatMode() !== undefined, 20000);
-  check(same(await header(), ["Swarm Manager*"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, as set here), what it was asked its first message, with Swarm Manager (no Tests tab)", {
+  check(same(await header(), ["Swarm Manager*×"]) && chatMode() === "legacy" && appMode() === undefined, "the chat's a conversation (chat mode, as set here), what it was asked its first message, with Swarm Manager (no Tests tab)", {
     header: await header(),
     chat: chatMode(),
     app: appMode(),
@@ -158,7 +156,9 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
 
   // ---- the chat's one tab, its mode's, right-clicked (and nothing else in the header): the other mode; no tab has an ×
-  await space.click({ button: "right" });
+  // The bar's own room, past its tabs' +.
+  const newAgent = await page.locator('.main-header button[aria-label="New agent"]').boundingBox();
+  await page.mouse.click(newAgent.x + newAgent.width + 120, newAgent.y + newAgent.height / 2, { button: "right" });
   await page.waitForTimeout(200);
   const elsewhere = await page.locator(".menu .menu-item").count();
   await page.keyboard.press("Escape");
@@ -193,8 +193,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await pickMode("Spec view");
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
-    same(await header(), ["Swarm Manager*"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 0,
-    "Spec view makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
+    same(await header(), ["Swarm Manager*×"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 1,
+    "Spec view makes the chat a spec, its one tab still Swarm Manager, showing it so, its × the task's archive; not new chats' (they start in chat mode)",
     { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
   );
   const inSpec = await pill();
@@ -214,7 +214,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await pickMode("Chat view");
   await until(async () => (await view()) === "chat" && chatMode() === "legacy");
   check(
-    same(await header(), ["Swarm Manager*"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
+    same(await header(), ["Swarm Manager*×"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
     "Chat view makes it a conversation again, its messages shown",
     { header: await header(), view: await view(), chat: chatMode() },
   );
@@ -308,6 +308,27 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     "more tabs than fit: they scroll in their own bar, the page doesn't; their scrollbar a thin thumb over the bar's bottom edge (moving none), there while they're pointed at, fading after",
     { ...overflow, topBefore, topAfter, thumbShown, thumbLook, faded },
   );
+
+  // A tab cut off at the bar's right, clicked: its list scrolls it whole into sight (its × too), a generous 64 before it and
+  // 32 after (or the list's end), only the list scrolling.
+  await list.evaluate((el) => {
+    el.scrollLeft = 0;
+  });
+  const cut = await page.evaluate(() => {
+    const edge = document.querySelector(".main-header .main-tab-list").getBoundingClientRect().right;
+    return [...document.querySelectorAll(".main-header .main-tab-item")].findIndex((t) => t.getBoundingClientRect().right > edge + 1 && t.getBoundingClientRect().left < edge - 24);
+  });
+  await page.locator(".main-header .main-tab-item").nth(cut).locator(".main-tab").click({ position: { x: 8, y: 10 } });
+  const shownWhole = await until(() =>
+    page.evaluate(() => {
+      const el = document.querySelector(".main-header .main-tab-list");
+      const [list, tab] = [el.getBoundingClientRect(), document.querySelector('.main-header .main-tab[data-state="active"]').closest(".main-tab-item").getBoundingClientRect()];
+      const [before, after] = [Math.round(tab.left - list.left), Math.round(list.right - tab.right)];
+      const end = el.scrollLeft >= el.scrollWidth - el.clientWidth - 1;
+      return before >= 64 && (after >= 32 || (end && after >= 0)) && document.querySelector(".main").scrollLeft === 0 && { before, after };
+    }),
+  2000);
+  check(cut > 0 && !!shownWhole, "a tab cut off at the bar's right, clicked: scrolled whole into sight, 64 before it and 32 after, only its list scrolling", { cut, shownWhole });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

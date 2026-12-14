@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type NewProjectKind, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
+import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
@@ -11,7 +12,7 @@ import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
 import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, closedSide, showing, type Box, type Shell } from "./shell";
+import { botPage, boxAt, closedSide, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
@@ -185,6 +186,31 @@ const instructing = (s: Shell) => (projectId: string, worktreePath: string, text
   // In either mode: the agent gets it in its reply going, or in one of its own.
   void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
 };
+
+/**
+ * A task's Swarm Manager's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
+ * opening as it's pointed at, the one picked taking over (its conversation the Swarm Manager's, its own chat and tab gone);
+ * with none, Start new, a new Swarm Manager there. Either way the old one's chat goes; the task stays as it was.
+ */
+function closeManager(s: Shell) {
+  void (async () => {
+    const root = s.taskRoot;
+    if (!root) return;
+    const names = tabNames(s.agentChats ?? []);
+    const agents = (s.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+    let picked: string | null;
+    if (agents.length > 0) {
+      const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
+      picked = await s.choose({ title: "Close Swarm Manager?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
+    } else {
+      picked = (await s.confirm({ title: "Close Swarm Manager?", description: "Deletes its chat and starts a new one. Can’t be undone.", action: "Start new", danger: true })) ? "" : null;
+    }
+    if (picked === null) return;
+    await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));
+    // Its conversation as now saved: the one picked's, or none.
+    void showSaved(root.id);
+  })().catch(report);
+}
 
 function taskActions(s: Shell) {
   const instructIn = instructing(s);
@@ -383,7 +409,7 @@ export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
-  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id) });
+  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
   const sideActions = useStableCallbacks({
     /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
     show: (key: string) => {

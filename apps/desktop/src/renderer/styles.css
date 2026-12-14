@@ -803,7 +803,7 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-.task-row:is(:hover, :focus-within, [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.task-run) > .activity-dot {
+.task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.task-run) > .activity-dot {
   visibility: hidden;
 }
 

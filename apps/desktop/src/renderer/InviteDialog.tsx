@@ -5,7 +5,7 @@ import { ShareSettings } from "./settings/ShareSettings";
 
 /**
  * Invite people… (the team switcher's): the team's settings in a dialog, as Settings › Team has them (its name, renamed in
- * place by its owners; its invite link to copy, and New link; its members, and Leave); at the buttons' left, Create a new
+ * place by its owners; its invite link to copy, and Reset link; its members, and Leave); at the buttons' left, Create a new
  * team, which shows it in Settings › Team. Escape, Done or a click outside closes it; Done has the focus as it opens
  * (Enter closes it), the link's field none till it's clicked.
  */

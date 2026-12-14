@@ -15,17 +15,16 @@
 .option:hover,
 .pill:not(.static):is(:hover, [data-state="open"]),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
-.side-new-more:hover,
 .running-fold:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row):is(:hover, :has([aria-expanded="true"])):not(:disabled),
+.list-item:not(.task-row, .bot-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
 .page-back:hover:not([aria-disabled="true"]),
-.sidebar-head:is(:hover, :has([aria-expanded="true"]))::before,
+.sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
 .row:hover::before,
 .team-switcher[data-state="open"] .row::before,
 /* :where() keeps this weaker than .selected. */
@@ -37,7 +36,7 @@
 .side-tab:hover,
 .ci-item[href]:hover,
 .settings-nav-item:hover,
-.setting-list li:is(:hover, :has([aria-expanded="true"])),
+.setting-list li:is(:hover, :has([aria-haspopup][aria-expanded="true"])),
 .connect-method:hover,
 .question-option:hover,
 .spec-line:hover,
@@ -748,9 +747,9 @@
 }
 
 /*
- * A × that removes or closes something shows only while that thing is pointed at (or holds the focus, or its menu's open), as
- * a tab's does, its room kept: a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a
- * project setting's, a dialog's.
+ * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
+ * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
 :is(.just-me .pill-remove, .file-chip-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
 .side-tab-close,
@@ -759,17 +758,17 @@
   opacity: 0;
 }
 
-.just-me:is(:hover, :focus-within) .pill-remove,
-.file-chip:is(:hover, :focus-within) .file-chip-remove,
-.pr-comment:is(:hover, :focus-within) .pr-comment-delete,
-.error-popup:is(:hover, :focus-within) .error-popup-close,
-.command-search:is(:hover, :focus-within) > .icon-button,
-.project-folder-setting:is(:hover, :focus-within) > .icon-button,
-.setting-list li:is(:hover, :focus-within) > .icon-button,
+.just-me:is(:hover, :has(:focus-visible)) .pill-remove,
+.file-chip:is(:hover, :has(:focus-visible)) .file-chip-remove,
+.pr-comment:is(:hover, :has(:focus-visible)) .pr-comment-delete,
+.error-popup:is(:hover, :has(:focus-visible)) .error-popup-close,
+.command-search:is(:hover, :has(:focus-visible)) > .icon-button,
+.project-folder-setting:is(:hover, :has(:focus-visible)) > .icon-button,
+.setting-list li:is(:hover, :has(:focus-visible)) > .icon-button,
 .modal:hover .modal-header > .icon-button,
-.side-tab:is(:hover, :focus-within, [data-state="open"]) .side-tab-close,
-.main-tab-item:is(:hover, :focus-within, [data-state="open"]) .main-tab-close,
-.file-tab:is(:hover, :focus-within, [data-state="open"]) .file-tab-close {
+.side-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .side-tab-close,
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close,
+.file-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .file-tab-close {
   opacity: 1;
 }
 
@@ -1305,14 +1304,17 @@
   color: inherit;
 }
 
-/* As far in on its right as on its left: its words (or icon) the same distance from either end of its half. */
+/*
+ * Every gap in it what the eye sees as 8, not what the box says: from its left edge to its icon (whose own drawing starts a
+ * hair in), from its words to the line, and either side of its arrow (12 wide, drawn 3 in from each side) to its right edge.
+ */
 .split-button-main {
-  padding: 0 10px;
+  padding: 0 8px 0 7px;
   border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
 .split-button-more {
-  width: 24px;
+  width: 22px;
   border-left: 1px solid color-mix(in srgb, var(--on-banner) 30%, transparent);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
@@ -1323,16 +1325,12 @@
 }
 
 /*
- * Create PR on Auto-merge (PrButton): not clicked, its agent making, fixing and merging it unasked. On the void's black, its
- * words white, a rainbow runs round its edge, slowly; picked, a beam of light crosses it once, as the void's beams do. Still,
- * where motion's turned down.
+ * Create PR on Auto-merge (PrButton): not clicked, its agent making, fixing and merging it unasked. The other way round from
+ * the page, so it never blends in: black with white words and static in light mode, whitish with near-black ones in dark
+ * (--auto-ink, --on-auto); a hairline of its words' color round it; its icon as Create PR's; its words bold; behind them
+ * the Void logo's grain, still, as fine as the screen's pixels (VoidStatic), kept clear round its icon, words and arrow.
+ * Nothing on it moves.
  */
-@property --pr-auto-turn {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
 .split-button.pr-auto {
   position: relative;
   isolation: isolate;
@@ -1340,86 +1338,38 @@
   color: var(--on-auto);
 }
 
+/* Its hairline over the grain (drawn on its own background, the grain would cover it), the grain kept off it. */
 .split-button.pr-auto::before {
   content: "";
   position: absolute;
-  inset: -1.5px;
-  z-index: -1;
+  inset: 0;
   border-radius: inherit;
-  background: conic-gradient(from var(--pr-auto-turn), var(--rainbow-1), var(--rainbow-2), var(--rainbow-3), var(--rainbow-4), var(--rainbow-5), var(--rainbow-1));
-  animation: pr-auto-turn 4s linear infinite;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-auto) 24%, transparent);
+  pointer-events: none;
 }
 
-.split-button.pr-auto::after {
-  content: "";
+/* The grain (VoidStatic), behind its icon, words and arrow, filling it to its rounded edge. */
+.split-button > .void-static {
   position: absolute;
   inset: 0;
   z-index: -1;
+  width: 100%;
+  height: 100%;
   border-radius: inherit;
-  background: var(--auto-ink);
+  pointer-events: none;
 }
 
 .split-button.pr-auto > .split-button-main:disabled {
   cursor: default;
-  background: linear-gradient(90deg, var(--rainbow-1), var(--rainbow-3), var(--rainbow-5));
-  background-clip: text;
-  color: transparent;
 }
 
-.split-button.pr-auto > .split-button-main:disabled > svg {
-  color: var(--rainbow-1);
+/* Its words bold, in the clear the grain leaves round them (VoidStatic): no outline on the letters. */
+.split-button.pr-auto > .split-button-main {
+  font-weight: 700;
 }
 
 .split-button.pr-auto > .split-button-more {
-  border-left-color: color-mix(in srgb, var(--on-auto) 20%, transparent);
-}
-
-.split-button.pr-auto-in {
-  animation: pr-auto-in 900ms ease-out;
-}
-
-.split-button.pr-auto-in::after {
-  background: linear-gradient(110deg, var(--auto-ink) 35%, color-mix(in srgb, var(--on-auto) 55%, var(--auto-ink)) 50%, var(--auto-ink) 65%) var(--auto-ink);
-  background-size: 300% 100%;
-  animation: pr-auto-beam 900ms ease-out both;
-}
-
-@keyframes pr-auto-turn {
-  to {
-    --pr-auto-turn: 360deg;
-  }
-}
-
-@keyframes pr-auto-in {
-  40% {
-    transform: scale(1.06);
-  }
-}
-
-@keyframes pr-auto-beam {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .split-button.pr-auto::before,
-  .split-button.pr-auto-in,
-  .split-button.pr-auto-in::after {
-    animation: none;
-  }
-}
-
-/* The tab shown's Create PR (or Merge PR), at its tabs' bar's right, by the side panel's toggle (or at its end, the column shown). */
-.main-header > :is(.pr-button, .pr-merge) {
-  margin-left: auto;
-}
-
-.main-header > :is(.pr-button, .pr-merge) + .panel-toggles {
-  margin-left: 8px;
+  border-left-color: color-mix(in srgb, var(--on-auto) 40%, transparent);
 }
 
 /* Its icon before its words, as a button's is. */
@@ -1842,6 +1792,11 @@
   color: var(--muted);
   line-height: var(--leading-md);
   overflow-wrap: anywhere;
+}
+
+/* A menu from an alert's button (its choices, useChoose): over the alert, as the alert's over the page. */
+.menu.alert-menu {
+  z-index: 52;
 }
 
 /* What an alert asks for, under its words: a command to read, fields to fill, 16 down and 12 apart. */

@@ -19,7 +19,7 @@ export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string
   const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });
   const messages = useMemo((): UIMessage[] => (data ?? []).map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [data]);
   if (!run) return null;
-  // Under its page's crumb (Running › its bot), which names it: its verdict, the commit, and when.
+  // Under its page's crumb (Background › its bot), which names it: its verdict, the commit, and when.
   const head = (
     <>
       {reviewerIcon(run.review)}

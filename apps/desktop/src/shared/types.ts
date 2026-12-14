@@ -309,7 +309,7 @@ export interface Thread {
   reviewing?: boolean;
   reviewedWork?: string;
   reviewRound?: number;
-  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Running tab's, a bot's Runs'). */
+  /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
   messages: Message[];
 }

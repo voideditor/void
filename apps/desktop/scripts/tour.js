@@ -82,7 +82,7 @@ thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 })
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
-// reviews of the checkout's commit (its Running tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// reviews of the checkout's commit (its Background tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
@@ -275,11 +275,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
-  /** The New tab's Work by hand opened (it's kept as it's left), for what's under it. */
+  /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
-    const more = page.locator(".side-body .side-new-more");
-    await more.waitFor();
-    if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+    await page.locator(".side-body .side-new-option").first().waitFor();
   };
   // A task, from its project's Kanban: shop's row in the sidebar, then the task's row (clicked, or right-clicked).
   const openTask = async (title, options) => {
@@ -328,7 +326,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Run" }).click();
+    await page.locator("[role=option]", { hasText: "Start" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }
@@ -345,7 +343,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".bot-page .doc").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
-    // Its Runs, as the Running tab lists them; one opened in its place (Runs › its task): what it found, then its review chat.
+    // Its Runs, as the Background tab lists them; one opened in its place (Runs › its task): what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-card").first().waitFor();
     await page.mouse.move(0, 400);
@@ -437,9 +435,6 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
-  await openByHand();
-  await sleep(300);
-  await shot("side-new-by-hand");
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
     await openByHand();

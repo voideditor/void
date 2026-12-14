@@ -21,7 +21,7 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
  * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, as the
- * Running tab lists them, each opening its page in the tab's place.
+ * Background tab lists them, each opening its page in the tab's place.
  */
 export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
@@ -72,7 +72,6 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
         {TABS.map(({ value, label, icon }) => (
           <TabItem key={value} value={value} label={label} icon={icon} selected={value === tab} onPick={() => onPick(value)} />
         ))}
-        <span className="main-header-space" />
       </Tabs.List>
       {scrollbar.bar}
     </Tabs.Root>
@@ -99,7 +98,7 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 }
 
 /**
- * The tasks a bot reviewed as the Running tab lists them (RunningList): Running now, then Past, a card each with its task's
+ * The tasks a bot reviewed as the Background tab lists them (RunningList): Running now, then Past, a card each with its task's
  * title where its bot's name is (each is this bot's); clicked, its page in the tab's place, under Back and Runs › its task
  * (RunningItem), a file it names opening beside its task's chat. None yet: Empty.
  */

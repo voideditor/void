@@ -383,6 +383,7 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? ((shell.task && statuses?.[shell.task.worktreePath]?.total) ?? NO_LINES) : undefined}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
+      {...(shell.taskRoot && { onClose: actions.closeManager })}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
     />
   );

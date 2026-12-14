@@ -129,7 +129,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.every((bg) => bg === looks.headings[0]),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Run), no icon by its title; every heading on --hover, always, as Linear's are",
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Start), no icon by its title; every heading on --hover, always, as Linear's are",
     looks,
   );
   // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
@@ -247,7 +247,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Run"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
+  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Start"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
@@ -299,7 +299,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     const last = [...document.querySelectorAll(".kanban .composer-props .pill")].at(-1)?.getAttribute("aria-label");
     return makes && send && { last, gap: Math.round(send.left - makes.right), level: Math.round(makes.top + makes.height / 2 - (send.top + send.height / 2)) };
   });
-  check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Run) right by Send, at its left, the last of its choices", byRun);
+  check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Start) right by Send, at its left, the last of its choices", byRun);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -350,8 +350,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
   );
   check(
-    makes === "Run" && arrow.makesClosed === 0 && same(kinds, [["Run", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
-    "13. What it makes, in the box opened out (not under it; Run till then): Run, Backlog, PR reviewer, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
+    makes === "Start" && arrow.makesClosed === 0 && same(kinds, [["Start", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
+    "13. What it makes, in the box opened out (not under it; Start till then): Start, Backlog, PR reviewer, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
     { makes, makesClosed: arrow.makesClosed, kinds },
   );
   check(
@@ -457,9 +457,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   await page.fill(".kanban .composer textarea", "");
 
-  // ---- A backlog task's Run: a task of its own (no subtasks, no row under another)
+  // ---- A backlog task's Start: a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
-  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Run", exact: true });
+  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Start", exact: true });
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
@@ -468,7 +468,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, column: !!b.closest(".task-state"), centered: Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2)) <= 0.5 };
   });
   check(
-    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Run" && startLook.column && startLook.centered,
+    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Start" && startLook.column && startLook.centered,
     "14. A backlog row's Run: ▶, in its dot's column, under its heading's icon, its tooltip only “Run”",
     { ...startLook, tip: startTip },
   );

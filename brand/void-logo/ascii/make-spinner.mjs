@@ -1,5 +1,6 @@
-// The Braille concept as a loader: one loop of the cube's tumble (poseAt, held as the icon a moment, then turning once and
-// settling back), drawn in Braille dots on a fixed grid, frame by frame, for an app to draw as ascii-canvas.js does (round
+// The Braille concept as a loader: one loop of the cube's turn (poseAt as a turntable, held as the icon a moment, then
+// turning once about the vertical, its top staying on top, and settling back: no bow toward you, no roll, which made it
+// look to dive as it turned), drawn in Braille dots on a fixed grid, frame by frame, for an app to draw as ascii-canvas.js does (round
 // dots, each cell in its own gray).
 // Each frame is its cells in order (cols × rows, row by row): `frames` their Braille characters (U+2800 where empty), `tones`
 // their gray as a digit, 0 (darkest) to 9 (the edges' white), a space where empty.
@@ -26,7 +27,7 @@ const rows = Math.ceil(size) + 2;
 const frames = [];
 const tones = [];
 for (let i = 0; i < Math.round(period * fps); i++) {
-  const R = poseAt(i / fps, { period, hold, tumble: period - hold });
+  const R = poseAt(i / fps, { period, hold, tumble: period - hold, bow: 0, roll: 0 });
   const f = renderFrame(R, { cols, rows, scale, aspect, cx: cols / 2, cy: rows / 2, mode: 'braille', theme: 'dark' });
   let dots = '';
   let tone = '';

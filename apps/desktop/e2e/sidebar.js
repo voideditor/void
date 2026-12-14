@@ -27,11 +27,10 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+/** The New tab's choices shown (all at once: nothing's folded), Changes, Files, Terminal, PR and CI among them. */
 async function openByHand(page) {
-  const more = page.locator(".side-body .side-new-more");
-  await more.waitFor();
-  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+  // Every choice shows at once (nothing folded): there once the New tab is.
+  await page.locator(".side-body .side-new-option").first().waitFor();
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -518,7 +517,7 @@ const savedThreads = () =>
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You", "Run"], makes: ["Run", "Backlog", "PR reviewer", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You", "Start"], makes: ["Start", "Backlog", "PR reviewer", "Recurring"] }),
     "No project's box is a project's: opened out, what it makes, a priority and you",
     noProjectBox,
   );

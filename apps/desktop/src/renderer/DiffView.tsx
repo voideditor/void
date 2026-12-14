@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { memo, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
 import type { ChangesScope } from "../shared/types";
@@ -137,6 +138,17 @@ function useDrawn(files: FileData[] | undefined) {
       setNear((now) => (now.has(key) ? now : new Set([...now, key])));
       requestAnimationFrame(() => nodes.current.get(key)?.scrollIntoView({ block: "start" }));
     },
+    /**
+     * A file opened or folded (`change`). Folded with its header stuck at the view's top (its lines scrolled past under it), the
+     * view's kept on it, its header where it was, not left as far down as it was, in some file after it.
+     */
+    toggled: (key: string, open: boolean, change: () => void) => {
+      const el = nodes.current.get(key);
+      const root = scroller.current;
+      const stuck = !open && !!el && !!root && el.getBoundingClientRect().top < root.getBoundingClientRect().top;
+      flushSync(change);
+      if (stuck) root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    },
   };
 }
 
@@ -168,7 +180,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   // Files opened or closed by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = (key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open }));
-  const { scroller, drawn, node, reveal } = useDrawn(files);
+  const { scroller, drawn, node, reveal, toggled } = useDrawn(files);
   const show = (next: ChangesScope) => {
     setScope(next);
     setOpened({});
@@ -185,7 +197,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
         <div className="changes" ref={scroller}>
           {files.map((file) => {
             const key = keyOf(file);
-            const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => setOpen(key, open) };
+            const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => toggled(key, open, () => setOpen(key, open)) };
             return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
           })}
         </div>

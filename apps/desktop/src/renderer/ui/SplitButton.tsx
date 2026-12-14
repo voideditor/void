@@ -21,13 +21,15 @@ export interface SplitChoice<T extends string> {
  * with its key (1, 2, 3…) at its right and what it does under it, the one picked by its background; a key, or a click,
  * picks one, which changes what it does.
  */
-export function SplitButton<T extends string>({ value, choices, label, icon, disabled = false, menuLabel, heading, className, onChange, onClick }: {
+export function SplitButton<T extends string>({ value, choices, label, icon, backdrop, disabled = false, menuLabel, heading, className, onChange, onClick }: {
   value: T;
   choices: SplitChoice<T>[];
   /** Its words, if not the picked one's own. */
   label?: string;
   /** Before its words. */
   icon?: ReactNode;
+  /** Behind its words and arrow, filling it (Auto-merge's static). */
+  backdrop?: ReactNode;
   /** Its words not to be clicked (what's picked does it unasked); its arrow still opens its choices. */
   disabled?: boolean;
   /** Its arrow's name. */
@@ -46,6 +48,7 @@ export function SplitButton<T extends string>({ value, choices, label, icon, dis
   };
   return (
     <span className={clsx("split-button", className)}>
+      {backdrop}
       <button type="button" className="split-button-main" disabled={disabled} onClick={onClick}>
         {icon}
         {label ?? picked?.label}

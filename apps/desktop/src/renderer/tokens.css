@@ -41,7 +41,7 @@
   --banner-merge: #8250df;
   --on-banner: #ffffff;
   /* Create PR on Auto-merge: the void's black, white on it, and a rainbow round its edge. */
-  --auto-ink: #0c0c10;
+  --auto-ink: #000000;
   --on-auto: #ffffff;
   --rainbow-1: #ff5f6d;
   --rainbow-2: #ffc371;
@@ -131,6 +131,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    /* Auto-merge the other way round from the page, so it never blends in: whitish, its words and static near black. */
+    --auto-ink: #efeff2;
+    --on-auto: #0c0c10;
     --bg: #191817;
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);

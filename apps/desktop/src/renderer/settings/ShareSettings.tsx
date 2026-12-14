@@ -1,4 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CloudState, Team } from "../../shared/types";
 import { api } from "../api";
@@ -65,7 +66,7 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
   const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
   const asked = (question: Confirmation, failed: string, action: () => Promise<unknown>) => void confirm(question).then((yes) => yes && attempt(failed, action));
   const reset = () =>
-    asked({ title: "Make a new invite link?", description: "The current link will stop working.", action: "New link" }, "Couldn’t make a new link", async () =>
+    asked({ title: "Reset the invite link?", description: "The current link stops working.", action: "Reset link" }, "Couldn’t reset the link", async () =>
       client.setQueryData(["invite-link", team.id], await api.resetInvite(team.id)),
     );
   const remove = (userId: string, name: string) =>
@@ -74,7 +75,7 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
       await client.invalidateQueries({ queryKey: ["team-members", team.id] });
     });
   const deleteTeam = () =>
-    asked({ title: `Delete ${team.name}?`, description: "Everything in this team will be deleted. This can’t be undone.", action: "Delete", danger: true }, `Couldn’t delete ${team.name}`, async () => {
+    asked({ title: `Delete ${team.name}?`, description: "Deletes everything in it, for everyone. Can’t be undone.", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
       await api.deleteTeam(team.id);
       await client.invalidateQueries({ queryKey: stateKey });
     });
@@ -97,7 +98,12 @@ function TeamSettings({ team, me, deletable }: { team: Team; me: string | undefi
       )}
       <Setting label="Invite link">
         <CopyField value={link} label="Invite link" />
-        {owner && <button type="button" className="button ghost" disabled={!link} onClick={reset}>New link</button>}
+        {owner && (
+          <button type="button" className="button ghost" disabled={!link} onClick={reset}>
+            <RotateCcw size={14} />
+            Reset link
+          </button>
+        )}
       </Setting>
       {members.map((member, i) => (
         <Setting key={member.userId} label={i === 0 ? "Members" : ""} className="share-member">

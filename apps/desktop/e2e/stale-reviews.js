@@ -218,13 +218,13 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   clearInterval(sampling);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- its Running tab: the canceled runs among the others under Past, each a slashed magnifier; one opened, why it was canceled
+  // ---- its Background tab: the canceled runs among the others under Past, each a slashed magnifier; one opened, why it was canceled
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('.side-tabs button[aria-label="New tab"]').click();
-  await page.locator(".side-new-option", { hasText: "Running" }).click();
+  await page.locator(".side-new-option", { hasText: "Background" }).click();
   const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
@@ -236,7 +236,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
     listed.length === runs().length && cut.length === 4 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
-    "its Running tab, under Past: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
+    "its Background tab, under Past: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
   await shot("running-reviews");
@@ -251,7 +251,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }));
   check(
     opened.found === "Canceled: a newer commit was created" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
-    "a canceled run opened, in the Running tab: “Canceled: a newer commit was created”, then its chat, only to read",
+    "a canceled run opened, in the Background tab: “Canceled: a newer commit was created”, then its chat, only to read",
     { ...opened, given: opened.given.slice(0, 160) },
   );
   await shot("canceled-run");

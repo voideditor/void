@@ -165,8 +165,8 @@ export function RunningList({ entries, folds, onFold, onPick, empty = "Nothing h
   );
 }
 
-/** One's page, as a task's is from its board: Back and Running (a bot's: Runs) › what it is, then what it did (A run). */
-export function RunningItem({ pick, entry, cwd, onBack, onOpenFile, crumb = "Running" }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; crumb?: string }) {
+/** One's page, as a task's is from its board: Back and Background (a bot's: Runs) › what it is, then what it did (A run). */
+export function RunningItem({ pick, entry, cwd, onBack, onOpenFile, crumb = "Background" }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; crumb?: string }) {
   return (
     <div className="running-item">
       <div className="bar sub-bar">
@@ -188,7 +188,7 @@ export function RunningItem({ pick, entry, cwd, onBack, onOpenFile, crumb = "Run
 }
 
 /**
- * The column's Running tab (docs/design.md, Running): its chat's background agents and commands, and its task's reviews, a
+ * The column's Background tab (docs/design.md, Running): its chat's background agents and commands, and its task's reviews, a
  * card each, in Running now (with Stop) and Past (folded at first); one clicked (`pick`), its page in the tab's place, Back
  * to the list, folded as it was.
  */

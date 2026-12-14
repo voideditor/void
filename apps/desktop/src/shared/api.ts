@@ -86,7 +86,7 @@ export interface Api {
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
-  /** Its reviews stay its tasks' (their Running tabs). */
+  /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
@@ -97,6 +97,8 @@ export interface Api {
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
+  /** A task's Swarm Manager (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
+  replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
   /** A worktree's changes as a unified diff: uncommitted ones, unless `scope` says otherwise. */

@@ -2,11 +2,15 @@
   gap: 8px;
 }
 
-/* 2 in from the bar's left, as its tabs are from its top and bottom (Back, when it's there, the same: ui.css .bar-back). */
+/*
+ * 2 in from the bar's left, as its tabs are from its top and bottom (Back, when it's there, the same: ui.css .bar-back). As
+ * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
+ * the window) after that; more tabs than fit, it narrows and they scroll.
+ */
 .main-tabs {
   position: relative;
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   align-self: stretch;
   min-width: 0;
   margin-left: -6px;
@@ -80,16 +84,19 @@
 }
 
 /*
- * A tab's end (TabItem): its branch's lines on one line, as everywhere they're shown (.line-counts: +N −M, each as numbers
- * are shortened, 7, 128, 1.2K, 12K, 1.2M), and its × over their end, which takes their place while it's pointed at. As
- * wide as they are, at least the ×'s 18 (kept from the first as soon as the tab has a branch to count). All of it picks the
- * tab, as the tab's words do.
+ * A tab's end (TabItem): one slot, the ×'s (18 and a little: 24), whatever's in it: a tab's as wide with its lines as with
+ * its × alone. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
+ * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
+ * 12k), --text-2xs in the font's condensed width, digits tabular, at the slot's right and 2 past it (3 in from the tab's edge),
+ * reaching into its words' padding but never nearer them than 4 (28 in all); the few longer than that shrunk to fit. Its × over them takes their place while it's
+ * pointed at. All of it picks the tab, as the tab's words do.
  */
 .main-tab-end {
+  position: relative;
   display: grid;
   flex: none;
   align-items: center;
-  min-width: 18px;
+  width: 24px;
   height: 100%;
   margin-right: 5px;
   cursor: pointer;
@@ -106,17 +113,22 @@
 
 /* Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). */
 .main-tab-lines {
+  position: absolute;
+  top: 50%;
+  right: -2px;
+  display: flex;
+  gap: 1.5px;
   pointer-events: none;
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: "wdth" 60;
+  white-space: nowrap;
+  transform: translateY(-50%) scale(var(--fit, 1));
+  transform-origin: right center;
 }
 
-.main-tab-item:is(:hover, :focus-within, [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
+.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
   opacity: 0;
-}
-
-.main-header-space {
-  flex: 1;
-  align-self: stretch;
-  -webkit-app-region: drag;
 }
 
 /* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */
@@ -226,25 +238,17 @@
 }
 
 /*
- * A new tab: what it can become, its choices in the middle of the column; Work by hand 12 under them, opening down, so they
- * stay put as it opens.
+ * A new tab: what it can become, its choices in the middle of the column. Changes says its worktree's lines (+N −M) right
+ * after its word, as a row's indicators follow its words.
  */
 .side-new {
-  display: grid;
+  display: flex;
   flex: 1;
-  grid-template-rows: 1fr auto 1fr;
-  justify-items: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 12px;
   padding: var(--inset);
-}
-
-.side-new > .side-new-group {
-  grid-row: 2;
-}
-
-.side-new > .side-new-fold {
-  grid-row: 3;
-  align-self: start;
 }
 
 .side-new-group {
@@ -252,30 +256,6 @@
   flex-direction: column;
   gap: 2px;
   width: min(240px, 100%);
-}
-
-/* Work by hand: a quiet line (--text-sm, --muted; its caret after it), 8 in as a section label is, opening to the rest under it, 4 down. */
-.side-new-fold {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: min(240px, 100%);
-}
-
-/* Its words at their own size, as every heading's (never a smaller label's), only quieter. */
-.side-new-more {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  height: var(--control-sm);
-  padding: 0 var(--inset-row);
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-}
-
-.side-new-fold > .side-new-group {
-  width: 100%;
 }
 
 .ci {
@@ -373,7 +353,7 @@
 }
 
 /*
- * A reviewer's verdict (docs/design.md, A task; a PR review's, Running): a magnifier, a check (--added) once it passed
+ * A reviewer's verdict (docs/design.md, A task; a PR review's, Background): a magnifier, a check (--added) once it passed
  * the work, a cross (--removed) once it failed it. On a tab, 6 before its words, as any icon on a tab is (a bot's Runs').
  */
 .reviewer-icon,
@@ -620,7 +600,3 @@
   background: var(--bg);
 }
 
-/* Changes, among a new tab's choices: its worktree's lines (+N −M) at its right end, as its task's tabs count them. */
-.side-new-option > .line-counts {
-  margin-left: auto;
-}

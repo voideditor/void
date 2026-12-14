@@ -4,7 +4,7 @@
 // chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
 // removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
 // take turns in one queue, newest commits first, two at once. No reviewer reviews a commit twice: not once it's merged into
-// another branch, nor once its task's deleted. Each is a run on its task, listed in its Running tab with its verdict
+// another branch, nor once its task's deleted. Each is a run on its task, listed in its Background tab with its verdict
 // (the mock fails a commit whose changes say "do not ship"), and opens to what it found and its review chat. A fake gh says
 // feature's pull request is open (no other branch has one); nothing reaches GitHub. Driven through the built app, hidden,
 // with --mock-ai.
@@ -267,7 +267,7 @@ const short = (sha) => sha.slice(0, 7);
   check(runs().length === 20 && Object.keys(times).length === 20 && !runs().some((r) => r.task === IDLE), "each of the five commits reviewed once by each of the four reviewers: twenty runs, none twice; none of idle's task", times);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- the task's reviews, in its side column's Running tab (no tab of their own): under Past, newest first, a card each
+  // ---- the task's reviews, in its side column's Background tab (no tab of their own): under Past, newest first, a card each
   // (its verdict, its bot's robot and name, Reviewer its tooltip, the commit and when)
   const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
   const board = async () => {
@@ -279,11 +279,11 @@ const short = (sha) => sha.slice(0, 7);
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
     await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
   };
-  /** The side column's Running tab, from its New tab, its Past open: the task's reviews, a card each. */
-  const openRunningTab = async () => {
+  /** The side column's Background tab, from its New tab, its Past open: the task's reviews, a card each. */
+  const openBackgroundTab = async () => {
     if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
     await page.locator('.side-tabs button[aria-label="New tab"]').click();
-    await page.locator(".side-new-option", { hasText: "Running" }).click();
+    await page.locator(".side-new-option", { hasText: "Background" }).click();
     const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
     await past.waitFor({ timeout: 5000 });
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
@@ -301,7 +301,7 @@ const short = (sha) => sha.slice(0, 7);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
   await openTask("Write the notes");
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "its tab bar: Swarm Manager and its agent, no tab for its reviews", await tabs());
-  await openRunningTab();
+  await openBackgroundTab();
   const listed = (await until(async () => {
     const all = await listedRuns();
     return all.length === 16 && all;
@@ -314,7 +314,7 @@ const short = (sha) => sha.slice(0, 7);
       listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
       same([...new Set(listed.map((r) => r.name))].sort(), ALL) &&
       listed.every((r) => r.key.startsWith("run:") && r.robot && /ago|just now/.test(r.when ?? "")),
-    "its Running tab, under Past: its reviews newest first (its agent's commit's too), each its verdict (failed, passed), its bot's robot and name, the commit and when",
+    "its Background tab, under Past: its reviews newest first (its agent's commit's too), each its verdict (failed, passed), its bot's robot and name, the commit and when",
     listed,
   );
   await page.locator(`${pastCards} .running-kind`).first().hover();
@@ -322,7 +322,7 @@ const short = (sha) => sha.slice(0, 7);
   check(kindTip === "Reviewer", "a review's kind, named by its tooltip: Reviewer", kindTip);
   await page.mouse.move(0, 0);
 
-  // ---- a review, picked: its page in the tab's place (Back, Running › its bot, its robot), what it found, then its chat,
+  // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,
   // only to read; Back, the list again, another picked, its page
   await page.locator(pastCards).first().click();
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
@@ -339,8 +339,8 @@ const short = (sha) => sha.slice(0, 7);
   }));
   const firstName = listed[0]?.name;
   check(
-    opened.tab === "Running" && opened.crumb === "Running" && opened.title === firstName && opened.robot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a review picked: its page in the side column's Running tab (Running › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in",
+    opened.tab === "Background" && opened.crumb === "Background" && opened.title === firstName && opened.robot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a review picked: its page in the side column's Background tab (Background › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
@@ -354,12 +354,12 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- solo's task, with no pull request: its commit's four reviews. Idle's, with no commit: none
   await openTask("Tidy alone");
-  await openRunningTab();
+  await openBackgroundTab();
   const solos = (await until(async () => {
     const all = await listedRuns();
     return all.length === 4 && all;
   }, 5000)) || (await listedRuns());
-  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Running tab, its commit reviewed by all four", solos);
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   await sleep(300);
   check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: Swarm Manager's tab alone", await tabs());

@@ -29,11 +29,10 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+/** The New tab's choices shown (all at once: nothing's folded), Changes, Files, Terminal, PR and CI among them. */
 async function openByHand(page) {
-  const more = page.locator(".side-body .side-new-more");
-  await more.waitFor();
-  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+  // Every choice shows at once (nothing folded): there once the New tab is.
+  await page.locator(".side-body .side-new-option").first().waitFor();
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -148,10 +147,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".side").waitFor();
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(same(options, ["Side Chat", "Browser", "Running"]), "offering a side chat, the browser and Running, the rest under Work by hand, folded", options);
-  await openByHand(page);
-  const all = await page.locator(".side-new-option .label").allInnerTexts();
-  check(same(all, ["Side Chat", "Browser", "Running", "Changes", "Files", "Terminal", "PR", "CI"]), "Work by hand opens to changes, files, the terminal, a PR review and CI Overview", all);
+  check(
+    same(options, ["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
+    "offering, all at once, a side chat and Background, then changes and files, the terminal and the browser, a PR review and CI Overview",
+    options,
+  );
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");
@@ -466,6 +466,29 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "a long file's lines, in tables of 200, read as one: in order, their columns lined up, no @@ line between them",
     { ...pieces, codes: pieces.codes.length },
   );
+  // Folded with its header stuck at the top (its lines scrolled past under it): the view stays on it, its header where it
+  // was, not left as far down as it was, in some file after it.
+  await page.locator(".changes").evaluate((el) => (el.scrollTop += 1500));
+  await sleep(200);
+  const stuckAt = await bigRow.evaluate((el) => Math.round(el.querySelector(".changed-file-header").getBoundingClientRect().top - document.querySelector(".changes").getBoundingClientRect().top));
+  await bigRow.locator(".changed-file-toggle").click();
+  await sleep(200);
+  const kept = await bigRow.evaluate((el) => {
+    const scroller = document.querySelector(".changes");
+    const view = scroller.getBoundingClientRect();
+    const atEnd = Math.abs(scroller.scrollTop + scroller.clientHeight - scroller.scrollHeight) <= 1;
+    return { state: el.dataset.state, top: Math.round(el.getBoundingClientRect().top - view.top), atEnd, height: Math.round(view.height) };
+  });
+  // At the top, or (too near the end for that: big.txt's next to last) as near as the list goes, its header in view.
+  const stayed = Math.abs(kept.top) <= 1 || (kept.atEnd && kept.top > 0 && kept.top < kept.height - 28);
+  check(stuckAt === 0 && kept.state === "closed" && stayed, "a long file folded from its header stuck at the top: the view stays on it, its header in view", { stuckAt, ...kept });
+  await bigRow.locator(".changed-file-toggle").click();
+  await page.locator(".changes").evaluate((el) => (el.scrollTop = 0));
+  // Clicked, then pointed away: its ↗ and ⋯ go with the pointer (a click leaves nothing showing as if it were still pointed at).
+  await page.mouse.move(0, 0);
+  await sleep(250);
+  const lingering = await bigRow.locator(".changed-file-header .row-button").evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+  check(lingering.length > 0 && lingering.every((o) => o === "0"), "a file's row clicked, then pointed away from: its ↗ and ⋯ don't stay", lingering);
   await shot("changes-list");
   // A commit: listed; all the changes still since main; those not committed, only what's left.
   git(FEATURE, "add", "src/app.ts", ".gitkeep");

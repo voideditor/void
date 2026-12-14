@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
+import { branchTurnEnded } from "./agent/branches";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -51,9 +52,10 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   recurring.start(makeRecurring);
   const ai = await registerAiIpc(store, stateChanged);
   registerReviews({ say, replying: replyingThreads, failed: replyFailed });
-  onReplyEnded((threadId) => {
+  onReplyEnded((threadId, outcome) => {
     void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err));
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
+    void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("A branch's report failed:", err));
   });
   startPrReviews();
   onTasksChange(stateChanged);

@@ -222,10 +222,13 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(popup.includes("Couldn’t open the preview"), "a link to a preview this computer doesn't have says so", popup);
   await page.keyboard.press("Escape");
 
-  // ---- a branch's agent's preview: list_branches gives its link, beside its chat's
-  r = await call("start_branch", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) });
-  const branchChat = threads().find((t) => t.worktreePath === r.out?.worktree);
-  r = await call("wait_for_branches", { timeout_seconds: 60 });
+  // ---- a branch's agent's preview: list_branches gives its link, beside its chat's. Its turns here are waited for in the turns
+  // that begin them (wait_for_branches), which shows the Swarm Manager the branch: no report of them after.
+  const waitFor = (call) => `${tool(...call)}\n${tool("wait_for_branches", { timeout_seconds: 60 })}`;
+  const outputOf = (message, name) => message.parts.findLast((p) => p.type === `tool-${name}`)?.output;
+  const started = (await ask(waitFor(["start_branch", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }]))).reply;
+  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_branch")?.worktree);
+  r = { out: outputOf(started, "wait_for_branches") };
   const listed = r.out?.branches?.[0];
   check(
     listed?.link === `[Add pricing](void-desktop://chat/${branchChat?.id})` && listed.previews?.length === 1 && new RegExp(`^\\[Pricing\\]\\(void-desktop://chat/${branchChat?.id}/preview/[0-9a-f-]{36}\\)$`).test(listed.previews[0].link) && listed.previews[0].title === "Pricing",
@@ -245,16 +248,17 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(revealed.tab === "Agent 1" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens the agent's tab, its column open on the preview, in front", revealed);
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager", "back on the Swarm Manager", 5000);
-  r = await call("message_branch", { branch: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) });
+  const slowTurn = ask(waitFor(["message_branch", { branch: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }]));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
-  await call("wait_for_branches", { timeout_seconds: 60 });
+  await slowTurn;
   const slowLink = (await call("list_branches", {})).out?.branches?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
-  r = await call("message_branch", { branch: listed?.branch, message: "/system" });
-  await call("wait_for_branches", { timeout_seconds: 60 });
+  await ask(waitFor(["message_branch", { branch: listed?.branch, message: "/system" }]));
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("your preview's link") && !told.includes("start_branch"), "a branch's agent is told the Swarm Manager reads its last reply, its preview's link in it", told.slice(-1600));
+  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("your last reply as your report") && told.includes("your preview's link") && !told.includes("start_branch"), "a branch's agent is told its last reply is its report to the Swarm Manager, its preview's link in it", told.slice(-1600));
+  await sleep(1500);
+  check(!saved(threadId).messages.some((m) => m.text.startsWith("[agent report]")), "turns the Swarm Manager waited for (wait_for_branches) send it no report", saved(threadId).messages.slice(-3).map((m) => m.text.slice(0, 60)));
 
   // ---- the Swarm Manager reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

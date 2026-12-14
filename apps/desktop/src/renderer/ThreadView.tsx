@@ -1,9 +1,9 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
+import { Bot, FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
-import { callText, sentText } from "../shared/spec";
+import { callText, sentText, userCall } from "../shared/spec";
 import { interrupted, open as workLeft, savedLog, specOf, toldText } from "../shared/specState";
 import type { ChatMode, RequestAnswer, Thread, UserRequest } from "../shared/types";
 import { api, errorMessage } from "./api";
@@ -361,7 +361,10 @@ function steered(m: UIMessage): UIMessage[] {
 /** As typed: its number (what the agent goes by) not shown, a task's name atop its first; files alone, with no words, no bubble. */
 function UserMessage({ message: m }: { message: UIMessage }) {
   const files = m.parts.filter((part) => part.type === "file");
-  const text = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("").replace(/^\[(?:text )?\d+\] ?/, "");
+  const said = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+  const call = userCall(said);
+  if (call.name === "report") return <AgentReport text={call.text} />;
+  const text = said.replace(/^\[(?:text )?\d+\] ?/, "");
   // The name typed for a task with its first message (savedLog's metadata).
   const title = isRecord(m.metadata) && typeof m.metadata.title === "string" ? m.metadata.title : null;
   return (
@@ -369,6 +372,16 @@ function UserMessage({ message: m }: { message: UIMessage }) {
       {files.length > 0 && <div className="message-files">{files.map((file, i) => <FileChip key={i} file={file} />)}</div>}
       {(title || text) && <div className="message">{title && <strong className="message-title">{title}</strong>}{text}</div>}
     </>
+  );
+}
+
+/** A branch's agent's report to its Swarm Manager (main/agent/branches.ts), the app's, not the user's: its first line, which opens to the rest. */
+function AgentReport({ text }: { text: string }) {
+  const [line = "", ...rest] = text.split("\n");
+  return (
+    <Fold className="agent-report" icon={Bot} title={line} body="agent-report-body">
+      <Markdown text={rest.join("\n").trim()} />
+    </Fold>
   );
 }
 

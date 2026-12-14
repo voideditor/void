@@ -1,3 +1,4 @@
+import { userCall } from "../shared/spec";
 import type { Message } from "../shared/types";
 
 /**
@@ -38,6 +39,8 @@ function callLine(part: Part, resultChars: number): string | null {
  * its tool calls on a line of its own, in turn (results cut to `resultChars`); `going`, a reply still being written.
  */
 export function linesOf(message: Message, { user = "User", resultChars = RESULT_CHARS, going = false } = {}): string[] {
+  // A branch's agent's report to its Swarm Manager: the app's, as it says, not the user's.
+  if (message.role === "user" && userCall(message.text).name === "report") return [message.text];
   if (message.role === "user" || !message.parts) return [`${message.role === "user" ? user : "Assistant"}: ${message.text}`];
   const lines = message.parts.flatMap((part) => {
     if (part.type === "text") return part.text.trim() ? [`Assistant: ${part.text}`] : [];

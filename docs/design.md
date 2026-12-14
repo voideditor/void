@@ -400,7 +400,7 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 ### Caret — `Caret`
 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--faint`, pointing right while it's folded and down while
-it's open, after its name. In a chat, what opens (a run of tool calls, a compaction) has the
+it's open, after its name. In a chat, what opens (a run of tool calls, a compaction, an agent's report) has the
 same chevron before its words, turning down as it opens, as has a group's heading on the board, at its left. A spec's
 item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
 theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
@@ -723,7 +723,13 @@ last change, as it's left, and as it closes; no Save button.
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
-  chat too, its worktree its own. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  chat too, its worktree its own. Each turn of its the Swarm Manager began (start_branch, message_branch) ends with its
+  report in the Swarm Manager's chat (`main/agent/branches.ts`), the app's, not the user's: "[agent report] Add the page
+  finished", then its branch as list_branches has it (its chat's and previews' links, its commits and uncommitted files,
+  its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
+  list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
+  none for a turn the user began in the agent's tab, or stopped. In Chat view, a line (`Fold`, `.agent-report`: `Bot`, the
+  agent's name and how its turn ended) that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -775,7 +781,7 @@ last change, as it's left, and as it closes; no Save button.
   opening another. Made again with the same title by the same chat, it's the same preview, its link
   the same, its server started anew. A Swarm Manager hands work to its branches wherever it can, has their agents start
   previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
-  chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is what the Swarm Manager reads.
+  chat › the preview, when it tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **The New tab**: its choices as large list items, 240 wide, in the pane's middle, in groups 12 apart: New Side Chat
   (`MessageSquare`) alone first, beside a chat with a worktree; then in pairs, Changes and Files, Terminal and Browser, PR
   and CI (without a folder, Browser and PR alone).

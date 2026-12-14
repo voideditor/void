@@ -2,7 +2,8 @@ import type { UIMessage } from "ai";
 
 /**
  * What the user sends the agent, as its message's text: "[text 3] …" is item 3 (or more about it, if there is one), "[revoke 3]",
- * "[unrevoke 3]", "[done 3]" and "[undone 3]" act on it, "[keep going]" goes on once stopped. Earlier versions' are read as
+ * "[unrevoke 3]", "[done 3]" and "[undone 3]" act on it, "[keep going]" goes on once stopped. The app's own, to a Swarm Manager:
+ * "[agent report] …", a branch's agent's report as it ends a turn (agent/branches.ts), no item. Earlier versions' are read as
  * these: "[3] …", "[add to 3] …" and "[response 3] …" as "[text 3] …"; from before every message was numbered, a message with
  * no header (or "[question] …"), and "[response] …", a reply about the newest of those.
  */
@@ -11,7 +12,8 @@ type UserCall =
   | { name: Action; id: number }
   | { name: "keep going" }
   | { name: "message"; text: string }
-  | { name: "reply"; text: string };
+  | { name: "reply"; text: string }
+  | { name: "report"; text: string };
 
 export type Action = "revoke" | "unrevoke" | "done" | "undone";
 const ACTIONS: readonly string[] = ["revoke", "unrevoke", "done", "undone"] satisfies Action[];
@@ -23,6 +25,8 @@ export function userCall(text: string): UserCall {
   const [, action, id] = /^\[(revoke|unrevoke|done|undone) (\d+)\]$/.exec(text.trim()) ?? [];
   if (isAction(action)) return { name: action, id: Number(id) };
   if (text.trim() === "[keep going]") return { name: "keep going" };
+  const report = /^\[agent report\] ([\s\S]+)$/.exec(text)?.[1];
+  if (report !== undefined) return { name: "report", text: report };
   const reply = /^\[response(?: "[^"]*")?\] ([\s\S]+)$/.exec(text)?.[1];
   if (reply !== undefined) return { name: "reply", text: reply };
   return { name: "message", text: /^\[question\] ([\s\S]+)$/.exec(text)?.[1] ?? text };
@@ -43,8 +47,13 @@ export function callText(call: UserCall): string {
       return call.text;
     case "reply":
       return `[response] ${call.text}`;
+    case "report":
+      return `[agent report] ${call.text}`;
   }
 }
+
+/** Not about an item of the user's: going on once stopped, or a branch's agent's report. */
+export const itemless = (call: UserCall): call is Extract<UserCall, { name: "keep going" | "report" }> => call.name === "keep going" || call.name === "report";
 
 /** Not for the agent: taking an item out of its hands, a plain message (whose reply the page asks for), or a revoke taken back (see specSent). */
 const NOT_FOR_AGENT = new Set<UserCall["name"]>(["message", "revoke", "unrevoke", "done"]);

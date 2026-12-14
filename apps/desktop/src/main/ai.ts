@@ -49,7 +49,9 @@ const going = (threadId: string) => {
 };
 /** Chats whose last reply failed: the message it was saved as far as (which a retry goes on from), or null. */
 const failed = new Map<string, string | null>();
-let ended: (threadId: string) => void = () => {};
+/** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
+export type ReplyOutcome = "done" | "stopped" | "error";
+let ended: (threadId: string, outcome: ReplyOutcome) => void = () => {};
 let autoApprove = false;
 
 let ai: { store: Store; providers: Providers; envVars: EnvVars; settingsFile: string; onChange: () => void } | null = null;
@@ -58,7 +60,7 @@ function app() {
   return ai;
 }
 
-export function onReplyEnded(listener: (threadId: string) => void): void {
+export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
 export const liveReply = (threadId: string): UIMessage | null => going(threadId)?.message ?? null;
@@ -276,7 +278,7 @@ export async function reply(id: string): Promise<void> {
       replies.delete(id);
       app().onChange();
       void settle(id, entry);
-      ended(id);
+      ended(id, outcomeOf(id, entry));
     });
   } catch (err) {
     replies.delete(id);
@@ -392,7 +394,7 @@ async function compactChat(id: string): Promise<Message> {
 }
 
 /** How a reply ended, for analytics. */
-const outcomeOf = (threadId: string, entry: Going) => {
+const outcomeOf = (threadId: string, entry: Going): ReplyOutcome => {
   if (entry.stopped) return "stopped";
   return failed.has(threadId) ? "error" : "done";
 };

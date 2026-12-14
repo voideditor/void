@@ -146,6 +146,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
             return Math.round(words.getBoundingClientRect().left - s.firstElementChild.getBoundingClientRect().left);
           })(),
           lines: ["::before", "::after"].filter((side) => getComputedStyle(s.firstElementChild, side).content !== "none"),
+          dividers: s.querySelectorAll(".divider").length,
         })),
         names: [...document.querySelectorAll(".page.settings .settings-nav-item")].map((n) => n.textContent),
         chosen: [...document.querySelectorAll('.page.settings .settings-nav-item[data-state="active"]')].map((n) => n.textContent),
@@ -197,6 +198,11 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     got.sections.every((s) => s.lead === 0 && same(s.lines, ["::after"])),
     "each divider's name at its left, its line on to the right of it",
     got.sections.map(({ id, lead, lines }) => ({ id, lead, lines })),
+  );
+  check(
+    got.sections.every((s) => s.dividers === 1),
+    "a divider (its line) names a section and nothing in it: a group within one (Plugins' Added, All plugins) has a section label",
+    got.sections.map(({ id, dividers }) => ({ id, dividers })),
   );
   check(
     got.sections.every((s, i) => s.height === s.filled && (i === 0 || s.top === got.sections[i - 1].top + got.sections[i - 1].height + 24)),

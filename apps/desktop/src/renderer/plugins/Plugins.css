@@ -76,6 +76,8 @@
   min-width: 0;
 }
 
+/* A part: its section label over its rows, 4 apart; parts 24 apart (the Plugins page's first 24 under its search). */
+.plugins-part,
 .connect-step-part {
   display: flex;
   flex-direction: column;

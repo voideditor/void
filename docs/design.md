@@ -412,7 +412,8 @@ Over a group of rows, naming it: `--text-xs` 500 in `--text`, as dark as they ar
 
 ### Divider — `.divider`
 
-A page's part's name, over it (Settings' sections, the Plugins page's): a row 36 tall, its words at the left,
+A page's part's name, over it (Settings' sections, and only those: a group within one, as the Plugins section's Added,
+is named by a section label): a row 36 tall, its words at the left,
 `--text-sm` 500 in `--text` (as dark as the rows it names), then 12 after them a line, 1px `--border`, through the row's
 middle on to the right. `.divider.middle`, a word between two ways to do something (the Welcome screen's "or"): its word in
 `--muted`, in the middle, and from either side to 12 short of it a line.
@@ -786,7 +787,8 @@ last change, as it's left, and as it closes; no Save button.
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
-  field, then its parts, each its name in a divider: Added, In your other apps, and All plugins: the curated ones, about
+  field, then its parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
+  is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its

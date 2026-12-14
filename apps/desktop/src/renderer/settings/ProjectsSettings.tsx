@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Rocket } from "lucide-react";
 import type { FolderSetting } from "../../shared/types";
-import type { WorktreeMode } from "../../shared/worktreeMode";
-import { api } from "../api";
+import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
+import { api, platform } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { Segmented, type Segment } from "../ui/Segmented";
 import { useSetting } from "./ConfigurationSettings";
 import { FolderLabel, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
+// The one picked at first is recommended, the other slower: on Windows, where Void's clones are, git's.
+const windows = defaultWorktreeMode(platform) === "git";
 const MODES: Segment<WorktreeMode>[] = [
-  { value: "cow", label: "Void CoW (recommended)", icon: <Rocket size={14} /> },
-  { value: "git", label: "Git default (slower)", icon: <GitBranch size={14} /> },
+  { value: "cow", label: windows ? "Void CoW (slower)" : "Void CoW (recommended)", icon: <Rocket size={14} /> },
+  { value: "git", label: windows ? "Git default (recommended)" : "Git default (slower)", icon: <GitBranch size={14} /> },
 ];
 
 /**

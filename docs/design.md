@@ -822,7 +822,8 @@ last change, as it's left, and as it closes; no Save button.
   folder…), then New worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of
   how every new worktree (a task's, a branch's, a review's) is made: Void CoW (recommended) (`Rocket`), by the copy-on-write
   tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git default (slower) (`GitBranch`), by
-  git alone, without them.
+  git alone, without them. On Windows the other way round (`defaultWorktreeMode`), its clones file by file and so far slower
+  than git: Git default (recommended), picked at first, and Void CoW (slower).
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,

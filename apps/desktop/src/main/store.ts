@@ -5,7 +5,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { callText, itemIds } from "../shared/spec";
 import { NO_PROJECT, type FolderSetting, type Thread } from "../shared/types";
-import type { WorktreeMode } from "../shared/worktreeMode";
+import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -223,10 +223,14 @@ export class Store {
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */
   worktreesFolder = (): Promise<FolderSetting> => this.folder("worktrees.json", defaultWorktreesFolder());
   saveWorktreesFolder = (folder: string | null): Promise<FolderSetting> => this.saveFolder("worktrees.json", folder, defaultWorktreesFolder());
-  /** How new worktrees are made: Void's copy-on-write tool unless Git default's chosen in Settings. */
-  worktreeMode = async (): Promise<WorktreeMode> => ((await readJson<{ mode?: unknown }>(this.file("worktree-mode.json")).catch(() => null))?.mode === "git" ? "git" : "cow");
+  /** How new worktrees are made: as chosen in Settings, else as this platform has them at first (on Windows, by git). */
+  worktreeMode = async (): Promise<WorktreeMode> => {
+    const saved = (await readJson<{ mode?: unknown }>(this.file("worktree-mode.json")).catch(() => null))?.mode;
+    return saved === "git" || saved === "cow" ? saved : defaultWorktreeMode(process.platform);
+  };
+  /** Kept only if it isn't the platform's own, so the first one's what a platform has. */
   saveWorktreeMode = async (mode: WorktreeMode): Promise<WorktreeMode> => {
-    await writeJson(this.file("worktree-mode.json"), mode === "git" ? { mode } : {});
+    await writeJson(this.file("worktree-mode.json"), mode === defaultWorktreeMode(process.platform) ? {} : { mode });
     return this.worktreeMode();
   };
   /** Where new projects go: the folder chosen in Settings, else the Desktop (with data of its own, as the checks have, in it). */

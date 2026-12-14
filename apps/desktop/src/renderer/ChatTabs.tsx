@@ -3,6 +3,7 @@ import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X
 import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
+import { compact } from "./LineCounts";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
@@ -35,9 +36,6 @@ type Lines = { added: number; removed: number };
 
 export const agentTabValue = (key: string) => `agent:${key}`;
 
-/** A task's Past Reviews' tab (docs/design.md, Past Reviews). */
-export const PAST_REVIEWS = "past-reviews";
-
 /**
  * A reviewer's icon (docs/design.md, A task; a PR review's too): a magnifier, checked once it passed the work, crossed once it
  * failed it, turning while it reviews; a PR review's slashed once it's canceled (a newer commit came).
@@ -51,19 +49,18 @@ export function reviewerIcon(review: Review | undefined) {
 
 /**
  * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
- * over a task (docs/design.md, A task), its agents' tabs, then Past Reviews (with any: `onPastReviews`), then + for another (⌘T).
+ * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, lines, onChange, agents = [], onPastReviews, onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, menu, lines, onChange, agents = [], onAddAgent }: {
   mode: MainView;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
-  /** The tab shown: the chat's, an agent's (`agentTabValue`), or Past Reviews (PAST_REVIEWS). */
+  /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
   manager?: boolean;
   menu?: MenuEntry[] | undefined;
   onChange: (view: MainView) => void;
   agents?: AgentTab[] | undefined;
-  onPastReviews?: (() => void) | undefined;
   onAddAgent?: (() => void) | undefined;
 }) {
   const list = useRef<HTMLDivElement>(null);
@@ -72,11 +69,10 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, a
   const tabs: (AgentTab & { value: string })[] = [
     { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
-    ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past reviews" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
         {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries, lines: counts }) => {
           const tab = (
             <TabItem
@@ -123,13 +119,6 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
  * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
  * goes on its box. A bot's page's tabs are these too (BotPage).
  */
-/** A count in three characters at most (four past 99k), rounded, never cut short: 7, 128, 1k, 12k, 120k, 1M. */
-export function few(n: number): string {
-  if (n < 1000) return String(n);
-  if (n < 999_500) return `${Math.round(n / 1000)}k`;
-  return `${Math.round(n / 1_000_000)}M`;
-}
-
 export function TabItem({ value, label, icon, after, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
   // Clicked anywhere but its ×, the tab's picked, as its words are.
@@ -146,9 +135,9 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
       {(onClose || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
           {counts && (
-            <span className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-              <span className="added">+{few(counts.added)}</span>
-              <span className="removed">−{few(counts.removed)}</span>
+            <span className="line-counts main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+              <span className="added">+{compact.format(counts.added)}</span>
+              <span className="removed">−{compact.format(counts.removed)}</span>
             </span>
           )}
           {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}

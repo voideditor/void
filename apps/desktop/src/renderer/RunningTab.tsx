@@ -5,7 +5,7 @@ import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
-import { ReviewRunView } from "./PastReviews";
+import { ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
 import { workIcon } from "./Running";
 import { StateIcon, standing, WorkView } from "./RunView";
@@ -67,8 +67,8 @@ function workEntry(chat: string, w: WorkItem): Entry {
   };
 }
 
-/** A review of a commit of the task's (a PR reviewer's run): its verdict, its bot (Bot icon), and the commit. */
-function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
+/** A review of a commit of the task's (a PR reviewer's run): its verdict, its bot (Bot icon), and the commit. A bot's Runs say it too (BotPage). */
+export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
   const going = run.review.state === "running";
   return {
     key: `run:${run.id}`,
@@ -147,12 +147,12 @@ function Part({ label, entries, open, onFold, onPick }: { label: string; entries
   );
 }
 
-type Folds = { now: boolean; past: boolean };
+export type Folds = { now: boolean; past: boolean };
 
-/** Running now (newest first), then Past (the latest to end first), each folding; a card each, opening its page. */
-function RunningList({ entries, folds, onFold, onPick }: { entries: Entry[]; folds: Folds; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void }) {
+/** Running now (newest first), then Past (the latest to end first), each folding; a card each, opening its page. A bot's Runs too (BotPage). */
+export function RunningList({ entries, folds, onFold, onPick, empty = "Nothing has run yet" }: { entries: Entry[]; folds: Folds; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string }) {
   const listed = entries.filter((e) => e.listed);
-  if (listed.length === 0) return <EmptyState>Nothing has run yet</EmptyState>;
+  if (listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   const now = listed.filter((e) => e.going).sort((a, b) => b.since - a.since);
   const past = listed.filter((e) => !e.going).sort((a, b) => (b.ended ?? b.since) - (a.ended ?? a.since));
   return (
@@ -165,18 +165,18 @@ function RunningList({ entries, folds, onFold, onPick }: { entries: Entry[]; fol
   );
 }
 
-/** One's page, as a task's is from its board: Back and Running › what it is, then what it did (A run). */
-function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
+/** One's page, as a task's is from its board: Back and Running (a bot's: Runs) › what it is, then what it did (A run). */
+export function RunningItem({ pick, entry, cwd, onBack, onOpenFile, crumb = "Running" }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; crumb?: string }) {
   return (
     <div className="running-item">
       <div className="bar sub-bar">
-        <Tip label="Back to Running">
-          <button type="button" className="icon-button bar-back" aria-label="Back to Running" onClick={onBack}>
+        <Tip label={`Back to ${crumb}`}>
+          <button type="button" className="icon-button bar-back" aria-label={`Back to ${crumb}`} onClick={onBack}>
             <ArrowLeft size={16} />
           </button>
         </Tip>
         <button type="button" className="crumb" onClick={onBack}>
-          Running
+          {crumb}
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
         {entry?.bot}

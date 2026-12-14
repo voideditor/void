@@ -4,7 +4,7 @@
 // chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
 // removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
 // take turns in one queue, newest commits first, two at once. No reviewer reviews a commit twice: not once it's merged into
-// another branch, nor once its task's deleted. Each is a run on its task, listed in its Past Reviews tab with its verdict
+// another branch, nor once its task's deleted. Each is a run on its task, listed in its Running tab with its verdict
 // (the mock fails a commit whose changes say "do not ship"), and opens to what it found and its review chat. A fake gh says
 // feature's pull request is open (no other branch has one); nothing reaches GitHub. Driven through the built app, hidden,
 // with --mock-ai.
@@ -267,7 +267,8 @@ const short = (sha) => sha.slice(0, 7);
   check(runs().length === 20 && Object.keys(times).length === 20 && !runs().some((r) => r.task === IDLE), "each of the five commits reviewed once by each of the four reviewers: twenty runs, none twice; none of idle's task", times);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- Past Reviews: on feature's task, after its tabs; newest first, each its verdict, reviewer, commit and when
+  // ---- the task's reviews, in its side column's Running tab (no tab of their own): under Past, newest first, a card each
+  // (its verdict, its bot's robot and name, Reviewer its tooltip, the commit and when)
   const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
   const board = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
@@ -278,9 +279,19 @@ const short = (sha) => sha.slice(0, 7);
     await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
     await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
   };
+  /** The side column's Running tab, from its New tab, its Past open: the task's reviews, a card each. */
+  const openRunningTab = async () => {
+    if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
+    await page.locator('.side-tabs button[aria-label="New tab"]').click();
+    await page.locator(".side-new-option", { hasText: "Running" }).click();
+    const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+    await past.waitFor({ timeout: 5000 });
+    if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
+  };
+  const pastCards = '.side-body .running-part[data-part="Past"] .running-card';
   const listedRuns = () =>
-    page.locator(".past-reviews .past-review").evaluateAll((all) =>
-      all.map((r) => ({ verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, name: r.querySelector(".label")?.textContent, commit: r.querySelector(".list-detail")?.textContent, when: r.querySelector(".list-time")?.textContent })),
+    page.locator(pastCards).evaluateAll((all) =>
+      all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), name: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent })),
     );
   await board();
   const rows = await until(async () => {
@@ -289,11 +300,12 @@ const short = (sha) => sha.slice(0, 7);
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
   await openTask("Write the notes");
-  await until(async () => (await tabs()).includes("Past Reviews"), 5000);
-  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Past Reviews"]), "its tab bar: Swarm Manager, its agent, then Past Reviews", await tabs());
-  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
-  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
-  const listed = await listedRuns();
+  check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "its tab bar: Swarm Manager and its agent, no tab for its reviews", await tabs());
+  await openRunningTab();
+  const listed = (await until(async () => {
+    const all = await listedRuns();
+    return all.length === 16 && all;
+  }, 5000)) || (await listedRuns());
   const commitOf = (sha, subject) => `${short(sha)} ${subject}`;
   check(
     listed.length === 16 &&
@@ -301,68 +313,56 @@ const short = (sha) => sha.slice(0, 7);
       listed.slice(4, 8).every((r) => r.verdict === "passed" && r.commit === commitOf(side, "Add a side note")) &&
       listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
       same([...new Set(listed.map((r) => r.name))].sort(), ALL) &&
-      listed.every((r) => /ago|just now/.test(r.when ?? "")),
-    "Past Reviews: its runs newest first (its agent's commit's too), each its verdict (failed, passed), reviewer, commit and when",
+      listed.every((r) => r.key.startsWith("run:") && r.robot && /ago|just now/.test(r.when ?? "")),
+    "its Running tab, under Past: its reviews newest first (its agent's commit's too), each its verdict (failed, passed), its bot's robot and name, the commit and when",
     listed,
   );
-  const selected = await page.locator(".main-header .main-tab-item.selected .label").innerText();
-  check(selected === "Past Reviews" && (await page.locator(".thread-composer").count()) === 0, "its tab picked out, nothing to type in", selected);
+  await page.locator(`${pastCards} .running-kind`).first().hover();
+  const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
+  check(kindTip === "Reviewer", "a review's kind, named by its tooltip: Reviewer", kindTip);
+  await page.mouse.move(0, 0);
 
-  // ---- a run, picked: in the side column's Running tab (A run), its page (Back, Running › its bot, its robot), what it found,
-  // then its chat, only to read; the list stays, its row picked out; another picked, its page in the same tab
-  await page.locator(".past-reviews .past-review").first().click();
+  // ---- a review, picked: its page in the tab's place (Back, Running › its bot, its robot), what it found, then its chat,
+  // only to read; Back, the list again, another picked, its page
+  await page.locator(pastCards).first().click();
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
-    list: document.querySelectorAll(".past-reviews .past-review").length,
-    picked: document.querySelector(".past-reviews .past-review.selected") === document.querySelector(".past-reviews .past-review"),
     tab: document.querySelector('.side-tab.selected[data-side-tab="running"] .label')?.textContent ?? null,
     crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent ?? null,
     title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
     robot: document.querySelector(".side-body .sub-bar .crumb-sep + .bot-icon + .bar-title") !== null,
-    rowRobot: document.querySelector(".past-reviews .past-review .bot-icon") !== null,
-    found: document.querySelector(".side-body .run-view .past-review-found .block-head")?.textContent ?? null,
-    critique: document.querySelector(".side-body .run-view .past-review-found .block-body")?.textContent?.trim() ?? null,
+    found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
+    critique: document.querySelector(".side-body .run-view .review-found .block-body")?.textContent?.trim() ?? null,
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
     calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group)").length,
-    composer: document.querySelectorAll(".thread-composer").length,
+    composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   const firstName = listed[0]?.name;
   check(
-    opened.list === 16 && opened.picked && opened.tab === "Running" && opened.crumb === "Running" && opened.title === firstName && opened.robot && opened.rowRobot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a run picked: its page in the side column's Running tab (Running › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in; the list stays, its row picked out, a robot by each bot's name",
+    opened.tab === "Running" && opened.crumb === "Running" && opened.title === firstName && opened.robot && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a review picked: its page in the side column's Running tab (Running › its bot, its robot), what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
   // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
   const steps = await page.locator(".side-body .run-view .tool-call-title").allInnerTexts();
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
-  await page.locator(".past-reviews .past-review").last().click();
-  const second = await until(async () => (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === listed.at(-1)?.name && (await page.locator(".past-reviews .past-review").last().evaluate((r) => r.classList.contains("selected"))), 3000);
-  check(!!second, "another run picked: its page in the same Running tab, its row picked out");
-  // ---- Back: the Running tab's list, the task's reviews under Past (opened), a card each (its verdict, its bot's robot and
-  // name, Reviewer its tooltip, the commit)
   await page.locator(".side-body .sub-bar .bar-back").click();
-  await page.locator('.side-body .running-part[data-part="Past"] > .running-fold').click();
-  const cards = await page.locator('.side-body .running-part[data-part="Past"] .running-card').evaluateAll((all) => all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), label: c.querySelector(".label")?.textContent, detail: c.querySelector(".list-detail")?.textContent })));
-  await page.locator(".side-body .running-card .running-kind").first().hover();
-  const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(cards.length === 16 && cards.every((c) => c.key.startsWith("run:") && c.robot && c.verdict && ALL.includes(c.label) && /^[0-9a-f]{7} /.test(c.detail ?? "")) && kindTip === "Reviewer", "Back: the Running tab's list, the task's 16 reviews under Past, a card each (its verdict, its bot's robot and name, Reviewer its tooltip, the commit)", { cards: cards.slice(0, 3), kindTip });
-  await page.mouse.move(0, 0);
-  await page.locator(".side-body .running-card").first().click();
-  check((await page.locator(".side-body .running-item .past-review-found").count()) === 1 && (await page.locator(".past-reviews .past-review.selected").count()) === 1, "a review's card clicked: its page, and its row in Past Reviews picked out");
-  await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
-  await page.locator(".thread-composer textarea").waitFor({ timeout: 3000 });
-  check((await page.locator(".past-reviews").count()) === 0, "the Swarm Manager's tab: its chat again");
+  await page.locator(pastCards).last().click();
+  const second = await until(async () => (await page.locator(".side-body .sub-bar .bar-title").innerText().catch(() => "")) === listed.at(-1)?.name, 3000);
+  check(!!second, "Back, then another review picked: its page in the same tab");
+  await page.locator(".side-body .sub-bar .bar-back").click();
 
-  // ---- solo's task, with no pull request: its Past Reviews, its commit's four. Idle's, with no commit: none, no tab
+  // ---- solo's task, with no pull request: its commit's four reviews. Idle's, with no commit: none
   await openTask("Tidy alone");
-  await until(async () => (await tabs()).includes("Past Reviews"), 5000);
-  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
-  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
-  const solos = await listedRuns();
-  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Past Reviews, its commit reviewed by all four", solos);
+  await openRunningTab();
+  const solos = (await until(async () => {
+    const all = await listedRuns();
+    return all.length === 4 && all;
+  }, 5000)) || (await listedRuns());
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Running tab, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   await sleep(300);
-  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: no reviews, no Past Reviews tab", await tabs());
+  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: Swarm Manager's tab alone", await tabs());
 
   // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
   git(IDLE, "merge", "-q", "--ff-only", "solo");

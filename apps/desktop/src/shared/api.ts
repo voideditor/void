@@ -86,9 +86,9 @@ export interface Api {
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr" }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
-  /** Its reviews stay its tasks' (Past Reviews). */
+  /** Its reviews stay its tasks' (their Running tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
-  /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
+  /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
   getCancelStaleReviews: () => Promise<boolean>;

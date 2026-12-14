@@ -1,17 +1,16 @@
 import { Tabs } from "radix-ui";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { titled } from "../shared/instructions";
 import type { AppState, RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { TabItem } from "./ChatTabs";
-import { readRun, RunLine } from "./PastReviews";
 import { updateState } from "./queries";
+import { runEntry, RunningItem, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
-import { openRunning } from "./sideTabs";
+import { openFile, type RunningPick } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
-import { EmptyState } from "./ui/EmptyState";
 import { MarkdownDoc } from "./ui/MarkdownDoc";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
@@ -21,8 +20,8 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
- * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, each
- * opening its task's Past Reviews on that run.
+ * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, as the
+ * Running tab lists them, each opening its page in the tab's place.
  */
 export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
@@ -42,9 +41,9 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
         <Runs
           state={shell.state}
           bot={bot}
-          onOpen={(threadId, run) => {
-            shell.openFrom({ kind: "thread", threadId, reviews: true });
-            shell.openBeside((p) => openRunning(p, { kind: "run", id: run }), threadId);
+          onOpenFile={(threadId, file, line) => {
+            shell.openFrom({ kind: "thread", threadId });
+            shell.openBeside((p) => openFile(p, file, line), threadId);
           }}
         />
       ) : (
@@ -100,22 +99,24 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 }
 
 /**
- * The tasks a bot reviewed, newest first, each run a row as Past Reviews' (its task's title where its reviewer's name is);
- * clicked, its task's Past Reviews on it (its Back back here), its chat read as its row's pointed at, so it shows whole.
- * None yet: Empty.
+ * The tasks a bot reviewed as the Running tab lists them (RunningList): Running now, then Past, a card each with its task's
+ * title where its bot's name is (each is this bot's); clicked, its page in the tab's place, under Back and Runs › its task
+ * (RunningItem), a file it names opening beside its task's chat. None yet: Empty.
  */
-function Runs({ state, bot, onOpen }: { state: AppState; bot: RepoReviewer; onOpen: (threadId: string, run: string) => void }) {
+function Runs({ state, bot, onOpenFile }: { state: AppState; bot: RepoReviewer; onOpenFile: (threadId: string, file: string, line: number | null) => void }) {
   const runs = useMemo(() => runsOf(state.reviewRuns, state.threads, bot.id), [state.reviewRuns, state.threads, bot.id]);
-  if (runs.length === 0) return <EmptyState>No runs yet</EmptyState>;
-  return (
-    <div className="messages">
-      <div className="messages-inner bot-runs">
-        {runs.map(({ run, chat, title }) => (
-          <button key={run.id} type="button" className="list-item bot-run" data-run={run.id} disabled={!chat} onPointerEnter={() => readRun(run)} onFocus={() => readRun(run)} onClick={() => chat && onOpen(chat.id, run.id)}>
-            <RunLine run={run} task={title} />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  // Its robot's in the page's title, not again before each run's.
+  const entries = useMemo(() => runs.map(({ run, title }) => {
+    const { bot: _, ...entry } = runEntry(run, state.repoReviewers);
+    return { ...entry, title };
+  }), [runs, state.repoReviewers]);
+  // Past open at first: a bot's runs are mostly done, and they're what its page is for.
+  const [folds, setFolds] = useState<Folds>({ now: true, past: true });
+  const [pick, setPick] = useState<RunningPick>(null);
+  const picked = pick && runs.find(({ run }) => run.id === pick.id);
+  if (pick && picked) {
+    const { run, chat } = picked;
+    return <RunningItem crumb="Runs" pick={pick} entry={entries.find((e) => e.key === `run:${run.id}`)} cwd={run.task} onBack={() => setPick(null)} onOpenFile={(file, line) => chat && onOpenFile(chat.id, file, line)} />;
+  }
+  return <RunningList empty="No runs yet" entries={entries} folds={folds} onFold={setFolds} onPick={setPick} />;
 }

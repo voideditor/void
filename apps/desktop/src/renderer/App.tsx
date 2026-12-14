@@ -8,14 +8,13 @@ import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, 
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { BotPage } from "./BotPage";
-import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS, type AgentTab } from "./ChatTabs";
+import { agentKey, agentTabValue, MainTabs, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
 import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
-import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
 import { PrButton, type PrPlace, type PrTab } from "./prAction";
 import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
@@ -78,12 +77,6 @@ interface ChatProps {
  * would hide them); else they go where there's room, a menu's submenu beside it as it's read, to its right.
  */
 const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElement | null) => (sideShown && panes.side.find((t) => t.key === panes.shown)?.kind === "browser" ? chatPane : null);
-
-/** The review run in front in the column beside the chat, if one is: its row in Past Reviews is picked out. */
-function frontRun({ sideShown, panes }: ShellModel): string | null {
-  const front = sideShown ? panes.side.find((t) => t.key === panes.shown) : undefined;
-  return front?.kind === "running" && front.pick?.kind === "run" ? front.pick.id : null;
-}
 
 function Shell({ state }: { state: AppState }) {
   const shell = useShell(state);
@@ -289,7 +282,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
                   <TaskPrButton shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>
-                {shell.reviewsShown ? <PastReviews runs={shell.reviewRuns} open={frontRun(shell)} onOpen={(run) => shell.openBeside((p) => openRunning(p, { kind: "run", id: run }))} /> : <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />}
+                <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
                 {!thread && agentThread && (
                   <Suspense fallback={null}>
                     <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
@@ -368,12 +361,6 @@ function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: She
   return { shownAgent, chat, foreign, mode };
 }
 
-/** The tab shown: Past Reviews, an agent's, or the chat's (`tab`, for its mode). */
-function shownTabOf({ reviewsShown }: ShellModel, shownAgent: AgentChat | undefined, tab: string): string {
-  if (reviewsShown) return PAST_REVIEWS;
-  return shownAgent ? agentTabValue(shownAgent.key) : tab;
-}
-
 /**
  * The chat's tab, Swarm Manager over a chat of the app's, for its mode (switched under its input box: ModeSwitch).
  * Over a task, its agents' tabs, + for another.
@@ -385,19 +372,18 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
   const tab = mode === "spec" ? "spec" : "chat";
   /** Its own mode, shown at once, then saved; new chats keep starting in the app's (chat, unless it's changed there). */
   const show = (manager: Thread, picked: ChatMode) => {
-    if (shownAgent || shell.reviewsShown) shell.openThread(manager.id);
+    if (shownAgent) shell.openThread(manager.id);
     if ((manager.mode ?? shell.aiSettings?.mode ?? "legacy") !== picked) editThread(manager.id, () => api.setThreadMode(manager.id, picked), (t) => ({ ...t, mode: picked }));
   };
   return (
     <MainTabs
       manager={!foreign}
       mode={tab}
-      view={shownTabOf(shell, shownAgent, tab)}
+      view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? ((shell.task && statuses?.[shell.task.worktreePath]?.total) ?? NO_LINES) : undefined}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
-      {...(shell.reviewRuns.length > 0 && { onPastReviews: () => shell.openReviews(null) })}
     />
   );
 }

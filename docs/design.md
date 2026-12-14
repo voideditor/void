@@ -430,18 +430,6 @@ then "+N" (`--text-sm`) for the rest: a button, `--hover` when pointed at or ope
 one, scrolling past 420), the one picked by its background; while none's picked, Everyone's Avatar (E) alone, so it's never
 taken for your own face; while one's picked, their face first, the others faded (0.35).
 
-### Past Reviews — `PastReviews`
-
-A task's PR reviewers' runs (its Past Reviews tab), in its chat's place, in a column as its chat's (720 at most, in the
-middle, scrolled as it is): newest first, each a list item: its verdict, as a reviewer's tab has it (a magnifier,
-`Search`, 14; a check, `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it
-failed it; turning while it reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its bot's robot (Bot icon) and name, the commit (its short hash and subject,
-`.list-detail`), and when it ran (`.list-time`, as Changes' commits say it: "just now", "5m ago"); rows 2 apart. One clicked
-opens its page in the side column's Running tab, as a background agent's does (A run): Running › its bot's robot and name; the
-list stays, the row of the run open there picked out (`--selected`); another clicked, its page there instead. No page of its own. Its chat is
-read as its row's pointed at, so it shows whole as it's clicked; one not read yet by then is quiet (Page loading) till it
-is. A bot's Runs are these rows too, its task's title where its bot is (A bot).
-
 ### Page loading — `.page-loading`
 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
@@ -648,7 +636,7 @@ and its side chats' background agents and commands, and (the task's own chat's c
 chat's: Running now, then Past, 16 apart, each folding under its heading (its name, as a section label is, then its Count
 and its Caret; pointed at, `--hover` behind it); Past folded at first, each as it was left while the tab stays in front (a
 page opened and Back again). Under each, 4 down, a card each (Card), 6 apart: its state's icon (turning while it goes; then
-`CircleCheck` in `--added` or `CircleX` in `--removed`; a review's verdict, as Past Reviews has it), its kind's icon, named by
+`CircleCheck` in `--added` or `CircleX` in `--removed`; a review's verdict, as a reviewer's tab has it), its kind's icon, named by
 its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Reviewer, its bot's robot: Bot icon), its
 words (what a background agent's for; Running command, Ran command, then a short preview of the command in `--font-mono`,
 `--text-sm`, cut short; a bot's name, then the commit), how it ended (Stopped, Exited with 1; `.list-detail`), and how long
@@ -817,7 +805,7 @@ last change, as it's left, and as it closes; no Save button.
   the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
   lists the files it changed (as `git show --stat` does), never its diff: the chat reads that itself (commit_diff, all of
   it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
-  finish_review; its verdict and feedback are a run of that reviewer on that task (Past Reviews; an agent's commit, its
+  finish_review; its verdict and feedback are a run of that reviewer on that task (its Running tab's, its bot's Runs'; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
   with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Toggles; on
   at first), a branch's newest commit alone is reviewed, those under it never; a review going whose branch gets a newer
@@ -836,7 +824,6 @@ last change, as it's left, and as it closes; no Save button.
   Under it, its tab bar: its tabs: its chat's, one, Swarm Manager
   whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
-  then Past Reviews, once its PR reviewers have reviewed any of its commits (Past Reviews);
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
   its own, as the Swarm Manager's start_branch makes one (a worktree of the task's as it is then, its uncommitted changes
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
@@ -863,7 +850,7 @@ last change, as it's left, and as it closes; no Save button.
   its base branch), reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails goes
   to the Swarm Manager as a message, up to 3 rounds from the user's last message in the task; the Swarm Manager also runs
   them whenever it likes (run_reviewers, their verdicts back to it), lists them (list_reviewers) and talks to them
-  (message_reviewer). Past Reviews, picked, shows the task's PR reviewers' runs in its chat's place (Past Reviews). No Past chats: a closed chat is reopened from Settings ›
+  (message_reviewer). Its PR reviewers' runs are in its side column's Running tab (Running). No Past chats: a closed chat is reopened from Settings ›
   Closed chats. In Chat mode, the chat works from a spec file (`specs/<chat>/spec.md` in the app's folder): its first
   message starts it, what's typed later is added under Follow-ups, and each save tells the agent the lines that changed.
   Atop the chat, the only thing there (the system prompt and instruction files aren't shown in chats, specs or tests: the
@@ -877,10 +864,10 @@ last change, as it's left, and as it closes; no Save button.
   opens, what it checks, a Document, read and changed in place, in a column as a chat's (720 at most, in the middle,
   scrolled as it is): titled Instructions (`# Instructions` over what was typed as it was made; one without a title of its
   own shown with that one), its words as they were typed, every line; then Runs (`History` before its
-  word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, newest first, in that
-  column, each run a row as Past Reviews' are (its verdict, its task's title, the commit and when), the title cut short
-  as the commit is; clicked, its task's page, on its Past Reviews, showing that run, its Back back to the bot's page, on
-  Runs ("Back to Tests"). With none yet, "No runs yet" in its
+  word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, as the Running tab lists what ran
+  (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
+  card each, its task's title where its bot's name is (each is this bot's); clicked, its page in the tab's place (A run),
+  under Back and Runs › its task, Back to the list as it was; a file it names opens beside its task's chat. With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (side chats,
   Browser, Running, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
@@ -899,10 +886,10 @@ last change, as it's left, and as it closes; no Save button.
   branch's, each its icon, title, number and when, one picked opening as a PR tab; "No pull requests" with none), and its
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
-  characters as say each: 128, 1.2K). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is: one slot, 24 wide (the ×'s 18 and a little: a sign and three digits), kept from the first, so numbers coming never
-  move the tab; in it, added over removed, stacked (`--added` +, over `--removed` −, the signs saying it without the
-  colors too, `--text-2xs` on 10px lines, digits tabular), each in three characters at most after its sign (+7, +128, +1k,
-  +12k; +120k past 99k), so none is ever cut short. Pointed at, its × takes their place. All of the slot
+  characters as say each: 128, 1.2K). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, on one line as
+  everywhere (`.line-counts`: `--added` +, then `--removed` −, the signs saying it without the colors too, `--text-sm`,
+  digits tabular, each as numbers are shortened: +7, +128, +1.2K, +12K, +1.2M), its slot as wide as they are, at least
+  the ×'s 18 (kept from the first). Pointed at, its × takes their place at their end. All of the slot
   picks the tab, as its words do (a tab with an × has the × there, pointed at). The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines (+N −M) at its right end. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
@@ -944,7 +931,7 @@ last change, as it's left, and as it closes; no Save button.
   what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read: the command after a prompt (`$`, dimmed), then what it printed, as a
   terminal shows it (its colors, its lines written over), read four times a second while it runs, following what comes
   while it's at its end. Opened from its card in the Running tab, its line in the chat, or
-  (a review) its row in Past Reviews. Only for this run of the app: the app restarted, a background agent's or command's is
+  (a review) its card in its bot's Runs. Only for this run of the app: the app restarted, a background agent's or command's is
   gone (what its report said, or task_output gave, stays in the chat).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, in the pane's middle: Side Chat (`MessageSquare`,
   beside a chat with a worktree), Browser, Running (`Activity`, beside a chat; one open already shows, and the new tab goes).

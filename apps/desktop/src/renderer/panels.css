@@ -80,17 +80,16 @@
 }
 
 /*
- * A tab's end (TabItem): one slot, 24 wide (the ×'s 18 and a little: a sign and three digits), kept from the first as soon
- * as the tab has a branch to count, so numbers coming never move it: its branch's lines stacked in it, added (--added, +)
- * over removed (--removed, −), each in three characters at most after its sign (7, 128, 1k, 12k; 120k, past 99k), --text-2xs
- * on 10px lines, digits tabular; and its × over them, which takes their place while it's pointed at. All of it picks the
+ * A tab's end (TabItem): its branch's lines on one line, as everywhere they're shown (.line-counts: +N −M, each as numbers
+ * are shortened, 7, 128, 1.2K, 12K, 1.2M), and its × over their end, which takes their place while it's pointed at. As
+ * wide as they are, at least the ×'s 18 (kept from the first as soon as the tab has a branch to count). All of it picks the
  * tab, as the tab's words do.
  */
 .main-tab-end {
   display: grid;
   flex: none;
   align-items: center;
-  width: 24px;
+  min-width: 18px;
   height: 100%;
   margin-right: 5px;
   cursor: pointer;
@@ -107,14 +106,7 @@
 
 /* Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). */
 .main-tab-lines {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
   pointer-events: none;
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-  line-height: 10px;
-  white-space: nowrap;
 }
 
 .main-tab-item:is(:hover, :focus-within, [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
@@ -381,7 +373,7 @@
 }
 
 /*
- * A reviewer's verdict (docs/design.md, A task; a PR review's, Past Reviews): a magnifier, a check (--added) once it passed
+ * A reviewer's verdict (docs/design.md, A task; a PR review's, Running): a magnifier, a check (--added) once it passed
  * the work, a cross (--removed) once it failed it. On a tab, 6 before its words, as any icon on a tab is (a bot's Runs').
  */
 .reviewer-icon,
@@ -443,19 +435,6 @@
 .reviewer-cloud {
   margin-left: 6px;
   color: var(--faint);
-}
-
-/*
- * A task's Past Reviews (docs/design.md, Past Reviews), in its chat's place, its column: its runs, list items 2 apart, each's
- * bot whole and its commit cut short, the one open in front in the side column picked out. A bot's Runs, the same rows, each's
- * task's title cut short as its commit is.
- */
-.messages-inner:is(.past-reviews-list, .bot-runs) {
-  gap: 2px;
-}
-
-.past-review > .label {
-  flex: none;
 }
 
 /*

@@ -218,28 +218,34 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   clearInterval(sampling);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- Past Reviews: the canceled runs among the others, each a slashed magnifier; one opened, why it was canceled
+  // ---- its Running tab: the canceled runs among the others under Past, each a slashed magnifier; one opened, why it was canceled
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
-  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
-  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
-  const listed = await page.locator(".past-reviews .past-review").evaluateAll((all) =>
-    all.map((r) => ({ verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, said: r.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: r.querySelector(".list-detail")?.textContent })),
+  if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
+  await page.locator('.side-tabs button[aria-label="New tab"]').click();
+  await page.locator(".side-new-option", { hasText: "Running" }).click();
+  const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+  await past.waitFor({ timeout: 5000 });
+  if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
+  const pastCards = '.side-body .running-part[data-part="Past"] .running-card';
+  await page.locator(pastCards).first().waitFor({ timeout: 5000 });
+  const listed = await page.locator(pastCards).evaluateAll((all) =>
+    all.map((c) => ({ verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, said: c.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: c.querySelector(".list-detail")?.textContent })),
   );
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
     listed.length === runs().length && cut.length === 4 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
-    "Past Reviews: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
+    "its Running tab, under Past: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
-  await shot("past-reviews");
-  await page.locator(".past-reviews .past-review", { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).first().click();
-  // Opened in the side column's Running tab (A run), as pr-reviews.js opens one.
+  await shot("running-reviews");
+  await page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).first().click();
+  // Its page in the tab's place (A run), as pr-reviews.js opens one.
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
-    found: document.querySelector(".side-body .run-view .past-review-found .block-head")?.textContent ?? null,
-    verdict: document.querySelector(".side-body .run-view .past-review-found")?.getAttribute("data-verdict") ?? null,
+    found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
+    verdict: document.querySelector(".side-body .run-view .review-found")?.getAttribute("data-verdict") ?? null,
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));

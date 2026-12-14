@@ -337,14 +337,20 @@ const reviewers = () => {
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
   // ---- each of a task's tabs says its branch's lines at its end (the Swarm Manager's: its commit and its 3 lines not committed;
-  // Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor shrinking
+  // Agent 1's: its 2), on one line where its × is: pointed at, the × takes their place, the tab neither growing nor shrinking
   await row("Fix the totals").click();
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
   await page.mouse.move(0, 0);
+  // Each tab's: its name, its counts, and whether they're on one line (removed after added, on the same line).
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
-    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, Math.round(t.querySelector(".main-tab-end")?.getBoundingClientRect().width ?? 0)]),
+    tabs.map((t) => {
+      const added = t.querySelector(".main-tab-lines .added");
+      const removed = t.querySelector(".main-tab-lines .removed");
+      const [a, r] = [added?.getBoundingClientRect(), removed?.getBoundingClientRect()];
+      return [t.querySelector(".label")?.textContent, added?.textContent ?? null, removed?.textContent ?? null, a && r ? Math.round(a.top) === Math.round(r.top) && r.left >= a.right : null];
+    }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
@@ -353,8 +359,8 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", "−0", 24], ["Agent 1", "+2", "−0", 24]]) && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines in a slot at its end, 24 wide, added over removed (+4 over −0, +2 over −0); pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+4", "−0", true], ["Agent 1", "+2", "−0", true]]) && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's branch's lines at its end, on one line, removed after added (+4 −0, +2 −0); pointed at, its × in their place, the tab as wide",
     { tabLines, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.

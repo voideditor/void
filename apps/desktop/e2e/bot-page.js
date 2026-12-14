@@ -206,75 +206,73 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { saved, list },
   );
 
-  // ---- Runs: the tasks it reviewed, newest first (its own runs only), each its verdict, its task, its commit and when
+  // ---- Runs: as the Running tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
+  // newest first, a card each (36 tall): its verdict, its robot (its kind), its task's title, its commit and when
   await tab("Runs").click();
-  await page.locator(".bot-page .bot-run").first().waitFor({ timeout: 3000 });
-  const listed = await page.locator(".bot-page .bot-run").evaluateAll((all) =>
-    all.map((r) => ({ run: r.dataset.run, verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, task: r.querySelector(".label")?.textContent, commit: r.querySelector(".list-detail")?.textContent, when: r.querySelector(".list-time")?.textContent })),
+  const pastCards = '.bot-page .running-part[data-part="Past"] .running-card';
+  await page.locator(pastCards).first().waitFor({ timeout: 3000 });
+  const listed = await page.locator(pastCards).evaluateAll((all) =>
+    all.map((c) => ({ run: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), task: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent, tall: Math.round(c.getBoundingClientRect().height) })),
   );
+  const parts = await page.locator(".bot-page .running-part > .running-fold").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, ...r }) => r), [
-      { run: "run-totals", verdict: "failed", task: "Fix the totals", commit: "f0e1d2c Round totals to cents" },
-      { run: "run-receipt", verdict: "passed", task: "Add the receipt", commit: "a1b2c3d Add the receipt page" },
-    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && runsPicked === "Runs",
-    "Runs (picked): its runs alone, newest first, each its verdict (failed, passed), its task's title, its commit (short sha and subject) and when",
-    { listed, runsPicked },
+      { run: "run:run-totals", verdict: "failed", robot: true, task: "Fix the totals", commit: "f0e1d2c Round totals to cents", tall: 36 },
+      { run: "run:run-receipt", verdict: "passed", robot: true, task: "Add the receipt", commit: "a1b2c3d Add the receipt page", tall: 36 },
+    ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Running now", "true"], ["Past", "true"]]) && runsPicked === "Runs",
+    "Runs (picked), as the Running tab lists what ran: Running now, then Past (open), its own runs alone, newest first, a card each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
+    { listed, parts, runsPicked },
   );
-  const botRun = await page.locator(".bot-page .bot-run").first().evaluate((r) => {
-    const box = r.getBoundingClientRect();
-    return [Math.round(box.left), Math.round(box.width), Math.round(box.height)];
-  });
 
-  // ---- a run clicked: its task's page, on its Past Reviews, that run open in the side column (A run); Back from there, the
-  // bot's page, on Runs, and from that, its board (e2e/back.js has the rest of the way back)
-  await page.locator(".bot-page .bot-run").first().hover();
-  await page.locator(".bot-page .bot-run").first().click();
-  await page.locator('.side-body .run-view .message').first().waitFor({ timeout: 5000 });
+  // ---- a run clicked: its page in the tab's place, as the Running tab opens one (A run): Back and Runs › its task, what it
+  // found, then its review chat, on the bot's page still; Back, the list again, Past open as it was
+  await page.locator(pastCards).first().click();
+  await page.locator(".bot-page .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const shown = await page.evaluate(() => ({
-    title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
-    picked: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
-    row: document.querySelector(".past-reviews .past-review.selected")?.dataset.run ?? null,
-    tab: document.querySelector('.side-tab.selected[data-side-tab="running"] .label')?.textContent ?? null,
-    titled: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
-    found: document.querySelector(".side-body .run-view .past-review-found .block-head")?.textContent ?? null,
-    said: document.querySelector(".side-body .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
-    bot: document.querySelectorAll(".bot-page").length,
+    crumb: document.querySelector(".bot-page .running-item .sub-bar .crumb")?.textContent ?? null,
+    back: document.querySelector(".bot-page .running-item .sub-bar .bar-back")?.getAttribute("aria-label") ?? null,
+    titled: document.querySelector(".bot-page .running-item .sub-bar .bar-title")?.textContent ?? null,
+    found: document.querySelector(".bot-page .run-view .review-found .block-head")?.textContent ?? null,
+    said: document.querySelector(".bot-page .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
+    page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
-    same(shown, { title: "Fix the totals", picked: "Past Reviews", row: "run-totals", tab: "Running", titled: "Tests", found: "Nothing tests the rounding", said: true, bot: 0 }),
-    "a run clicked: its task's page (Fix the totals), on Past Reviews, its row picked out, that run open in the side column's Running tab (Running › its bot: what it found, its review chat)",
+    same(shown, { crumb: "Runs", back: "Back to Runs", titled: "Fix the totals", found: "Nothing tests the rounding", said: true, page: "Tests" }),
+    "a run clicked: its page in the tab's place (Back to Runs, Runs › its task: what it found, its review chat), the bot's page still",
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
-  // The same column as its task's Past Reviews' rows, as tall, with no column beside them (as the bot's page has none).
-  await page.locator('button[aria-label="Side panel"]').first().click();
-  await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
+  await page.locator(".bot-page .running-item .sub-bar .bar-back").click();
+  const again = await until(async () => (await page.locator(pastCards).count()) === 2, 3000);
+  check(!!again, "Back (to Runs): the list again, Past open as it was");
+
+  // ---- its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title
+  // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none)
+  await page.locator(".bot-page .main-header .bar-back").click();
+  await boardShown("demo");
+  await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
+  await page.locator(".page-title .crumb").waitFor({ timeout: 5000 });
+  if (await page.locator(".side-body").count()) {
+    await page.locator('button[aria-label="Side panel"]').first().click();
+    await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
+  }
   const taskBars = await bars();
-  const pastRow = await page.locator(".past-reviews .past-review").first().evaluate((r) => {
-    const box = r.getBoundingClientRect();
-    return [Math.round(box.left), Math.round(box.width), Math.round(box.height)];
-  });
   // A bot's name has its robot before it (Bot icon): the robot where a task's title starts, its name 20 on (14, then 6).
   const { name: botName, robot, ...botRest } = botBars;
   const { name: taskName, robot: _none, ...taskRest } = taskBars;
   check(
-    same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null && same(botRun, pastRow),
-    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Reviews' are",
-    { botBars, taskBars, botRun, pastRow },
+    same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null,
+    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it",
+    { botBars, taskBars },
   );
-  const runBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
-  await page.locator(".main-header .bar-back").click();
-  const backOnRuns = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
-  check(runBack === "Back to Tests" && !!backOnRuns, "Back from a run's task (“Back to Tests”): the bot's page, on Runs", { runBack, backOnRuns });
-  await page.locator(".bot-page .main-header .bar-back").click();
-  await boardShown("demo");
+  await openBoard();
 
   // ---- a bot with no runs yet: Runs says so, in its middle
   await openBot("Docs");
   await tab("Runs").click();
   const empty = await until(() => page.locator(".bot-page .empty-state").textContent().catch(() => null), 3000);
-  check(empty === "No runs yet" && (await page.locator(".bot-page .bot-run").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
+  check(empty === "No runs yet" && (await page.locator(".bot-page .running-card").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
 
   // ---- Back, ⌘W and its project's name: its board. From All projects, Back goes back there (“Back to All projects”),
   // and ⌘→ in the board's box, empty, goes forward to the page Back left, on the tab it had

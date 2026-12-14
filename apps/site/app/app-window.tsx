@@ -251,13 +251,16 @@ export function TaskBox({ typed, typedRef }: { typed: string; typedRef?: React.R
   );
 }
 
-/** A task's input box, under its spec: what's sent is added to it. Over it, floating, what's next (`suggestion`). */
-export function Composer({ typed, pressed, typedRef, suggestion }: { typed: string; pressed: boolean; typedRef?: React.Ref<HTMLSpanElement>; suggestion?: ReactNode }) {
+/**
+ * A task's input box, under its spec: what's sent is added to it. Over it, floating, what's next (`suggestion`). Under an
+ * agent's chat, its placeholder's Reply.
+ */
+export function Composer({ typed, pressed, typedRef, suggestion, placeholder = "Add to the spec" }: { typed: string; pressed: boolean; typedRef?: React.Ref<HTMLSpanElement>; suggestion?: ReactNode; placeholder?: string }) {
   return (
     <div className="aw-composer">
       {suggestion && <div className="aw-suggestion">{suggestion}</div>}
       <div className="aw-input">
-        <Typed typed={typed} placeholder="Add to the spec" typedRef={typedRef} />
+        <Typed typed={typed} placeholder={placeholder} typedRef={typedRef} />
         <Send ready={!!typed} pressed={pressed} />
       </div>
       <div className="aw-pills">

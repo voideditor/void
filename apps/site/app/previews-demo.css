@@ -1,0 +1,556 @@
+/*
+ * See it running (previews-demo.tsx): a task's window as the app draws it. Each tab has its own column beside its chat: the
+ * Swarm Manager's is closed (it opened none); an agent's is the browser its preview opened in, wider than spec-demo's
+ * Changes so a page reads in it, there in the frame its tab is picked, as the app shows a tab's column. On a phone, it's
+ * under the chat instead.
+ */
+.aw.pv {
+  --pv-side: 380px;
+  grid-template-columns: 220px minmax(0, 1fr) 0px;
+}
+
+.aw.pv.open {
+  grid-template-columns: 220px minmax(0, 1fr) var(--pv-side);
+}
+
+/* The chat's tabs cut at its edge where they don't fit, the column beside them. */
+.aw.pv .aw-main > .aw-tabs {
+  overflow: hidden;
+}
+
+/* Its line at its left only while it's open. */
+.aw.pv .aw-side {
+  overflow: hidden;
+  border-left: 0;
+  box-shadow: inset 1px 0 var(--a-border);
+}
+
+.pv-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pv-tabs {
+  padding-left: 4px;
+}
+
+/* The browser's bar, as the app's: Back and Forward (off: nothing to go back or forward to), Reload, then the address. */
+.pv-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 33px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--a-border);
+  color: var(--a-muted);
+}
+
+.aw .pv-bar svg {
+  width: 15px;
+  height: 15px;
+}
+
+.aw .pv-bar .pv-off {
+  color: var(--a-faint);
+  opacity: 0.6;
+}
+
+/* Reload, turning while the page loads: in the bar's gray, as the app's is (its icon button's color), not the busy orange. */
+.aw .pv-bar .aw-spin {
+  color: inherit;
+}
+
+.pv-address {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin-left: 2px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--a-border);
+  border-radius: 6px;
+  background: var(--a-input);
+  color: var(--a-text);
+  font-size: 12px;
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The page, white as a site is, under the bar. */
+.pv-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),
+   then its preview, each its icon (12, 4 before its words); in the agent's own chat, its preview alone. One link: its words
+   and icons in their colors, one faint line under all of it where a link's underline is (3 under the words), in the text's
+   color while it's pointed at. */
+.pv-crumb {
+  padding-bottom: 0.5px;
+  border-bottom: 1px solid var(--a-faint);
+  color: var(--a-text);
+  white-space: nowrap;
+}
+
+.pv-crumb:hover,
+.pv-crumb.over {
+  border-bottom-color: currentColor;
+}
+
+.aw.pv .pv-crumb svg {
+  display: inline;
+  width: 12px;
+  height: 12px;
+  margin: 0 4px 0 0;
+  color: inherit;
+  vertical-align: -1.5px;
+}
+
+.aw.pv .pv-crumb svg.pv-crumb-sep {
+  margin: 0 4px;
+  color: var(--a-faint);
+}
+
+.pv-note {
+  padding-bottom: 3px;
+}
+
+/* Back on the Swarm Manager's tab, what came in meanwhile is just there: the item's check doesn't pop in again. */
+.aw.pv.live .pv-back .aw-item .aw-state {
+  animation: none;
+}
+
+/* A tab picked shows whole at once: its input box's placeholder too, not fading in as it does once something's sent. */
+.aw.pv.switched .aw-placeholder {
+  animation: none;
+}
+
+/* An agent's tab: its chat, a conversation in the spec's column: what it was asked, the user's bubble at the right; then its
+   reply, its preview's line (a tool call's, quiet) and its words. */
+.pv-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  width: min(600px, calc(100% - 48px));
+  min-height: 0;
+  margin: 0 auto;
+  padding: 18px 0;
+  overflow: hidden;
+}
+
+.pv-message {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--a-bubble);
+  line-height: 1.5;
+}
+
+.pv-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pv-reply p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.pv-tool {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--a-muted);
+}
+
+.aw .pv-tool svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---- The designs' pages: a site's own look, light, its type small as a page's is in a narrow window. */
+.pv-page {
+  --p-text: #0f172a;
+  --p-body: #334155;
+  --p-muted: #64748b;
+  --p-line: #e2e8f0;
+  --p-accent: #4f46e5;
+  --p-tint: #eef2ff;
+  height: 100%;
+  padding: 0 12px 16px;
+  color: var(--p-text);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+.pv-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--p-line);
+  color: var(--p-muted);
+  font-size: 9.5px;
+}
+
+.pv-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  color: var(--p-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pv-logo i {
+  width: 10px;
+  height: 9px;
+  background: var(--p-text);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.pv-nav-cta {
+  padding: 2px 8px;
+  border: 1px solid var(--p-line);
+  border-radius: 6px;
+  color: var(--p-text);
+  font-weight: 600;
+}
+
+.pv-heading {
+  padding: 20px 0 16px;
+  text-align: center;
+}
+
+.pv-heading h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: -0.015em;
+}
+
+.pv-heading p {
+  margin: 3px 0 0;
+  color: var(--p-muted);
+}
+
+.pv-plan {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.pv-price {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.02em;
+}
+
+.pv-price small {
+  margin-left: 1px;
+  color: var(--p-muted);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.pv-button {
+  display: block;
+  margin-top: auto;
+  padding: 4px 0;
+  border: 1px solid var(--p-line);
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.picked .pv-button {
+  border-color: var(--p-accent);
+  background: var(--p-accent);
+  color: #fff;
+}
+
+/* Agent 1's: three tiers side by side, Pro picked out (its line in the accent's color, Popular over it). */
+.pv-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.pv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 7px 8px;
+  border: 1px solid var(--p-line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.pv-card.picked {
+  border-color: var(--p-accent);
+  box-shadow: 0 6px 16px rgb(79 70 229 / 0.14);
+}
+
+.pv-badge {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--p-accent);
+  color: #fff;
+  font-size: 7.5px;
+  font-weight: 600;
+  line-height: 13px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.pv-card ul {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 4px 0 8px;
+  padding: 0;
+  color: var(--p-body);
+  font-size: 8.5px;
+  line-height: 11px;
+  list-style: none;
+}
+
+.pv-card li {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.aw .pv-card li svg {
+  width: 9px;
+  height: 9px;
+  margin-top: 1px;
+  color: var(--p-accent);
+}
+
+/* Agent 2's: the plans as columns, what each has row by row, Pro's column tinted. */
+.pv-table {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--p-line);
+  border-radius: 8px;
+  font-size: 9px;
+  line-height: 12px;
+}
+
+.pv-th {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 2px 6px;
+  border-bottom: 1px solid var(--p-line);
+}
+
+.pv-th .pv-price {
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.pv-td {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  border-bottom: 1px solid #f1f5f9;
+  color: var(--p-body);
+  white-space: nowrap;
+}
+
+.pv-label {
+  justify-content: flex-start;
+  padding-left: 8px;
+  color: var(--p-muted);
+}
+
+.pv-table .picked {
+  background: var(--p-tint);
+}
+
+.aw .pv-yes {
+  width: 11px;
+  height: 11px;
+  color: var(--p-accent);
+}
+
+.aw .pv-no {
+  width: 9px;
+  height: 9px;
+  color: #cbd5e1;
+}
+
+.pv-foot {
+  height: auto;
+  padding: 7px 4px;
+  border-bottom: 0;
+}
+
+.pv-foot .pv-button {
+  width: 100%;
+  font-size: 8px;
+}
+
+/* Agent 3's: Monthly or Yearly (Yearly on, its saving in green), then the one plan. */
+.pv-toggle {
+  display: flex;
+  width: max-content;
+  margin: 0 auto 14px;
+  padding: 2px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: var(--p-muted);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 12px;
+}
+
+.pv-toggle span {
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.pv-toggle .on {
+  background: #fff;
+  color: var(--p-text);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
+}
+
+.pv-toggle b {
+  margin-left: 2px;
+  color: #16a34a;
+}
+
+.pv-solo {
+  width: 200px;
+  margin: 0 auto;
+  padding: 14px 14px 12px;
+  gap: 1px;
+}
+
+.pv-solo .pv-price {
+  font-size: 26px;
+  line-height: 32px;
+}
+
+.pv-price s {
+  margin-left: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.pv-billed {
+  color: var(--p-muted);
+  font-size: 9px;
+}
+
+.pv-solo ul {
+  gap: 5px;
+  margin: 10px 0 14px;
+  font-size: 10px;
+  line-height: 13px;
+}
+
+.aw .pv-solo li svg {
+  width: 11px;
+  height: 11px;
+}
+
+.pv-solo .pv-button {
+  padding: 6px 0;
+  font-size: 10px;
+}
+
+/* Under each design, the same questions, as the rest of the site's page. */
+.pv-faq {
+  margin-top: 24px;
+  color: var(--p-body);
+  font-size: 9.5px;
+}
+
+.pv-faq h5 {
+  margin: 0 0 6px;
+  color: var(--p-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.pv-faq div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-top: 1px solid var(--p-line);
+}
+
+.aw .pv-faq svg {
+  width: 10px;
+  height: 10px;
+  color: var(--p-muted);
+}
+
+/* Narrower: the sidebar gone (app-window.css), the browser a little narrower; narrower still, narrower again. */
+@media (max-width: 1060px) {
+  .aw.pv:not(.board) {
+    --pv-side: 360px;
+    grid-template-columns: minmax(0, 1fr) 0px;
+  }
+
+  .aw.pv.open:not(.board) {
+    grid-template-columns: minmax(0, 1fr) var(--pv-side);
+  }
+}
+
+@media (max-width: 860px) {
+  .aw.pv:not(.board) {
+    --pv-side: 300px;
+  }
+}
+
+/* A phone: an agent's browser under its chat, as wide as it. */
+@media (max-width: 680px) {
+  .aw.pv:not(.board),
+  .aw.pv.open:not(.board) {
+    grid-template: "title" 45px "main" minmax(0, 1fr) "side" auto / minmax(0, 1fr);
+  }
+
+  .aw.pv:not(.board) .aw-side {
+    display: flex;
+    height: 0;
+    box-shadow: inset 0 1px var(--a-border);
+  }
+
+  .aw.pv.open:not(.board) .aw-side {
+    height: 400px;
+  }
+}

@@ -323,8 +323,9 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_branch"), "a branch's chat isn't told of start_branch", message.text.slice(-400));
 
-  // ---- Merge branches: once the branch has work the task hasn't, the task's next step: the suggestion over its input box, and
-  // its row's menu on the board (the board's rows show no next step of their own)
+  // ---- Merge branches: once the branch has work the task hasn't, its header's Create PR (which merges its agents' branches
+  // first) and its row's menu's Merge branches on the board; nothing over its input box (the board's rows show no next step of
+  // their own)
   await showKanban();
   fs.writeFileSync(path.join(BRANCH, "page.html"), "<h1>Page</h1>\n");
   git(BRANCH, "add", ".");
@@ -333,49 +334,51 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await taskRow("Plan the work").hover();
   const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);
-  // On the Kanban, it only goes there: the task, with the suggestion over the input box (not its changes: it has none).
+  // On the Kanban, it only goes there: the task, Create PR in its header (not its changes: its own branch has none).
   await page.mouse.move(700, 400);
   await showChat("Plan the work");
   const messagesBefore = savedThreads().reduce((n, t) => n + t.messages.length, 0);
   const sideBefore = await page.locator(".side .side-tab").allInnerTexts();
   await showKanban();
   await taskRow("Plan the work").click();
-  const suggestion = page.locator('.composer-suggestion .pr-suggestion[data-kind="branches"]');
-  await suggestion.waitFor({ timeout: 15000 });
+  const createPr = page.locator(".main-header .pr-button .split-button-main");
+  await createPr.waitFor({ timeout: 15000 });
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
-  check((await suggestion.innerText()).trim() === "Merge 1 branch", "suggested over the input box: Merge 1 branch", await suggestion.innerText());
+  check((await createPr.innerText()).trim() === "Create PR" && (await page.locator(".pr-suggestion").count()) === 0, "its header: Create PR; nothing over the input box", await createPr.innerText());
   const sideAfter = await page.locator(".side .side-tab").allInnerTexts();
   check(JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && !sideAfter.some((t) => t.trim() === "Changes"), "and no Changes tab beside it", { sideBefore, sideAfter });
   await shot("merge-suggestion");
-  // The suggestion's the task's in its branch too.
+  // Its branch's tab: its own, its agent's name after it (its status read again as its button's shown, five seconds on: the
+  // window's hidden here, so it isn't read every five seconds).
+  await sleep(5500);
   await openAgent();
-  await suggestion.waitFor({ timeout: 5000 }).catch(() => {});
-  check(await suggestion.isVisible(), "in the branch, the suggestion is its task's");
+  const agentPr = await until(async () => (await createPr.innerText({ timeout: 500 }).catch(() => null))?.trim(), 8000);
+  check(agentPr === "Create PR (Agent 1)", "in the branch, its own: Create PR (Agent 1)", { agentPr, header: await page.locator(".main-header").innerText().catch(() => null) });
   // The task's menu, on the Kanban, has it too.
   await showKanban();
   await taskRow("Plan the work").click({ button: "right" });
   const menu = await page.getByRole("menuitem").allInnerTexts();
   await page.keyboard.press("Escape");
-  check(menu[0] === "Priority" && menu[1] === "Status" && menu[2]?.startsWith("Merge branches"), "the task's menu: its Priority and Status, then Merge branches first of what it does", menu);
-  // The suggestion sends the skill to the task's chat.
-  await showChat("Plan the work");
-  await suggestion.waitFor({ timeout: 8000 });
-  await suggestion.click();
+  check(menu[0] === "Priority" && menu[1] === "Status" && menu[2] === "Repeats" && menu[3]?.startsWith("Merge branches"), "the task's menu: its Priority, Status and Repeats, then Merge branches first of what it does", menu);
+  // Its Merge branches sends the skill to the task's chat.
+  await taskRow("Plan the work").click({ button: "right" });
+  await page.getByRole("menuitem").filter({ hasText: /^Merge branches/ }).click();
   const merged = await until(() => savedThreads().find((t) => t.worktreePath === TASK && t.messages.some((m) => m.role === "user" && isMergeMessage(m.text))), 10000);
   check(!!merged, "Merge branches asks the task's chat to merge its branches, review, and open the task's PR", savedThreads().filter((t) => t.worktreePath === TASK).map((t) => t.messages.at(-1)?.text));
   const sent = merged?.messages.find((m) => isMergeMessage(m.text));
   check(sent && !sent.parts?.some((p) => p.type === "file"), "as the message itself, with nothing attached", sent?.parts);
-  check((await shownChat()) === merged?.title && (await shownTab()) === "Swarm Manager", "in the task's chat shown", { chat: await shownChat(), tab: await shownTab() });
+  check((await page.locator(".kanban").count()) === 1, "from the board, which stays shown");
   if (merged) await until(async () => merged && saved(merged).messages.at(-1).role === "assistant" && !(await replying(merged.id)), 20000);
   const skills = await page.evaluate(() => window.api.skills());
   const skill = skills.find((s) => s.id === "merge-worktrees");
   check(skill?.name === "Merge branches" && skill.content.includes("merge all the PRs into the {branch} branch") && skill.content.includes("into {base}."), "it's the Merge branches skill, with the branches filled in", skill);
   // Once the task has its branch's work, the next step is its pull request.
   git(TASK, "merge", "-q", "--no-edit", branch);
-  const created = await page.locator('.composer-suggestion .pr-suggestion[data-kind="create"]').waitFor({ timeout: 15000 }).then(() => true, () => false);
-  check(created, "merged in, the task's next step is Create PR, over its input box");
+  await showChat("Plan the work");
+  const created = await createPr.waitFor({ timeout: 15000 }).then(() => true, () => false);
+  check(created && (await page.locator(".pr-suggestion").count()) === 0, "merged in, the task's own branch has the work: Create PR in its header, nothing over its input box");
 
   // ---- the column beside the chat ends on a New tab, whose × closes the column
   await showChat("Plan the work");

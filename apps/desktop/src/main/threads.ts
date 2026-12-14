@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
 import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { hasSpec, isSideChat, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { hasSpec, isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/branches";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
@@ -20,6 +20,7 @@ import { userWrote } from "./reviewers";
 import { appendSpec, ensureSpec } from "./specFiles";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
 import { isThreadId, type StoredProject } from "./store";
+import { goOnPastMerge, written } from "./taskLife";
 
 /** A message's text and files (data URLs only): with a file, the text can be empty. */
 function message(value: string, given: FileUIPart[] = []) {
@@ -274,6 +275,8 @@ export const threadHandlers = {
   },
   sendMessage: async (threadId, value, attached) => {
     const { withFiles } = await send(threadId, value, attached);
+    // Written to, its task's not done any more: after, so nothing it sends waits on it.
+    void written(threadId).then(stateChanged, () => {});
     // The user wrote in a task: its reviews have their rounds again.
     await userWrote(threadId).catch(() => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
@@ -283,6 +286,7 @@ export const threadHandlers = {
   // gets it between the reply's steps, or in a reply of its own.
   sendSpec: async (threadId, value, attached) => {
     const { message: sent, items, mode, withFiles } = await send(threadId, value, attached);
+    void written(threadId).then(stateChanged, () => {});
     specSent(threadId, sent);
     const spec = (mode ?? (await defaultChatMode())) === "spec";
     track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
@@ -298,6 +302,11 @@ export const threadHandlers = {
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
   setTodo: (threadId, todo) => change(threadId, (thread) => (todo ? void (thread.todo = true) : delete thread.todo)),
   setDone: (threadId, done) => change(threadId, (thread) => (done ? void (thread.doneAt = Date.now()) : delete thread.doneAt)),
+  setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),
+  goOnPastMerge: async (threadId) => {
+    await goOnPastMerge(threadId);
+    return loadState();
+  },
   renameThread: (threadId, value) => {
     const title = oneLine(value);
     return change(threadId, (thread) => void (thread.title = title));
@@ -345,6 +354,26 @@ export const threadHandlers = {
     return { state: await loadState(), threadId: (await store.threads()).find((t) => t.recurringId === id)?.id ?? null };
   },
   deleteRecurring: (id) => stated(recurring.remove(id)),
+  setRecurringEvery: (id, every) => stated(recurring.setEvery(id, every)),
+  // Any task made to repeat: what it was asked (its first message, its number off), again a period from now; one repeating
+  // already (its recurring task still there), how often changed.
+  repeatTask: async (threadId, every) => {
+    const thread = await store.need(threadId);
+    const known = thread.recurringId && (await recurring.list()).find((r) => r.id === thread.recurringId);
+    if (known) return stated(recurring.setEvery(known.id, every));
+    const first = thread.messages.find((m) => m.role === "user")?.text.replace(/^\[(?:text )?\d+\] ?/, "").trim();
+    const id = await recurring.repeat({
+      projectId: thread.projectId ?? NO_PROJECT,
+      title: thread.title,
+      text: first || thread.title,
+      every,
+      visibility: thread.visibility ?? "shared",
+      ...(thread.priority && { priority: thread.priority }),
+    });
+    return change(threadId, (t) => {
+      t.recurringId = id;
+    });
+  },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: ({ projectId, name, instructions }) => {
     if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");

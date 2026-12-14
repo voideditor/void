@@ -1,10 +1,10 @@
 import clsx from "clsx";
 import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useRef, type HTMLAttributes, type ReactNode, type Ref } from "react";
+import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { useTabScrollbar } from "./tabScrollbar";
+import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
@@ -27,7 +27,11 @@ export interface AgentTab {
   /** A reviewer's: its last verdict, and whether it reviews every pull request in the cloud too. */
   reviewer?: { review?: Review | undefined; cloud: boolean } | undefined;
   menu?: MenuEntry[] | undefined;
+  /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
+  lines?: Lines | undefined;
 }
+
+type Lines = { added: number; removed: number };
 
 export const agentTabValue = (key: string) => `agent:${key}`;
 
@@ -46,8 +50,10 @@ export function reviewerIcon(review: Review | undefined) {
  * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then Past Reviews (with any: `onPastReviews`), then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, onChange, agents = [], onPastReviews, onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, menu, lines, onChange, agents = [], onPastReviews, onAddAgent }: {
   mode: MainView;
+  /** The chat's own lines (its branch's, AgentTab's), on its tab. */
+  lines?: Lines | undefined;
   /** The tab shown: the chat's, an agent's (`agentTabValue`), or Past Reviews (PAST_REVIEWS). */
   view: string;
   manager?: boolean;
@@ -59,15 +65,16 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
 }) {
   const list = useRef<HTMLDivElement>(null);
   const scrollbar = useTabScrollbar(list);
+  useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
     ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past reviews" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries }) => {
+        {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries, lines: counts }) => {
           const tab = (
             <TabItem
               key={key}
@@ -78,12 +85,13 @@ export function MainTabs({ mode, view, manager = false, menu, onChange, agents =
               selected={value === view}
               onPick={onPick}
               onClose={onClose}
+              lines={counts}
             />
           );
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (
-          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>}>
+          <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>} side="bottom">
             <button type="button" className="icon-button small main-tab-add" aria-label="New agent" onClick={onAddAgent}><Plus size={14} /></button>
           </Tip>
         )}
@@ -104,13 +112,27 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   selected: boolean;
   onPick: () => void;
   onClose?: (() => void) | undefined;
+  /** Its lines (AgentTab's): at its end, where its × is, which takes their place while it's pointed at. */
+  lines?: Lines | undefined;
 }
 
 /**
  * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
  * goes on its box. A bot's page's tabs are these too (BotPage).
  */
-export function TabItem({ value, label, icon, after, selected, onPick, onClose, ...trigger }: TabItemProps) {
+/** A count in three characters at most (four past 99k), rounded, never cut short: 7, 128, 1k, 12k, 120k, 1M. */
+export function few(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 999_500) return `${Math.round(n / 1000)}k`;
+  return `${Math.round(n / 1_000_000)}M`;
+}
+
+export function TabItem({ value, label, icon, after, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
+  const counts = lines && lines.added + lines.removed > 0 ? lines : null;
+  // Clicked anywhere but its ×, the tab's picked, as its words are.
+  const pick = (e: MouseEvent) => {
+    if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
+  };
   return (
     <div {...trigger} className={clsx("main-tab-item", selected && "selected")} onAuxClick={(e) => e.button === 1 && onClose?.()}>
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
@@ -118,7 +140,17 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
         <span className="label">{label}</span>
         {after}
       </Tabs.Trigger>
-      {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}
+      {(onClose || lines) && (
+        <span className="main-tab-end" role="presentation" onClick={pick}>
+          {counts && (
+            <span className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+              <span className="added">+{few(counts.added)}</span>
+              <span className="removed">−{few(counts.removed)}</span>
+            </span>
+          )}
+          {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}
+        </span>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // The column beside a chat, each tab's own (docs/design.md, The side column): a task's Swarm Manager and its agent each have
 // their own, shown or hidden, its tabs and the one in front, its width and its folder (the agent's, its branch), as they were
-// left there, another tab's shown in the frame it's clicked. Side chats (A side chat): New Side Chat, first in a column's new
+// left there, another tab's shown in the frame it's clicked. Side chats (A side chat): Side Chat, first in a column's new
 // tab, a chat there at once (Side Chat 1, Side Chat 2…, numbered in its column), replying in its tab's worktree with its tab's model; no
 // tab or row of the task's, not counted among its agents; closed by its × and back from a link to it; its column's again after
 // a restart; gone with its chat, archived with it, and with its task.
@@ -234,18 +234,18 @@ function installRecorder() {
     { agentWidth, managerWidth, toAgent: widthToAgent, toManager: widthToManager },
   );
 
-  // ---- New Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
+  // ---- Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
   await newTab();
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(options[0] === "New Side Chat" && options.includes("Changes"), "a new tab's choices: New Side Chat first, then the others", options);
+  check(options[0] === "Side Chat" && options.includes("Changes"), "a new tab's choices: Side Chat first, then the others", options);
   const clicked = Date.now();
-  await choose("New Side Chat");
+  await choose("Side Chat");
   const made = await until(async () => {
     const shown = await sideChat();
     return shown.tab === "Side Chat 1" && shown.id ? shown : null;
   }, 2000);
   const took = Date.now() - clicked;
-  check(!!made && took < 400, "New Side Chat: its tab, Side Chat 1, and its chat there at once", { made, took });
+  check(!!made && took < 400, "Side Chat: its tab, Side Chat 1, and its chat there at once", { made, took });
   check(!!(await until(async () => (await sideChat()).focused, 2000)), "its input box has the focus", await sideChat());
   const chat1 = await until(() => byId(made?.id), 10000);
   check(
@@ -270,7 +270,7 @@ function installRecorder() {
 
   // ---- another: Side Chat 2, beside Side Chat 1
   await newTab();
-  await choose("New Side Chat");
+  await choose("Side Chat");
   await until(async () => (await sideChat()).tab === "Side Chat 2");
   const chat2 = await until(() => sideChatsOf(MANAGER.id).find((t) => t.id !== chat1.id), 10000);
   check(same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1", "Side Chat 2*"]) && chat2?.title === "Side Chat 2", "another, Side Chat 2, after Side Chat 1", { side: await side(), title: chat2?.title });
@@ -279,7 +279,7 @@ function installRecorder() {
   const toAgentChat = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
   check(toAgentChat.between.length === 0 && toAgentChat.last.sideChat === null && toAgentChat.first.sideChat === chat2.id, "from a side chat in front, Agent 1's column as it was, in the frame it's clicked", toAgentChat);
   await newTab();
-  await choose("New Side Chat");
+  await choose("Side Chat");
   await until(async () => (await sideChat()).tab === "Side Chat 1");
   const agentChat = await until(() => sideChatsOf(agent.id)[0], 10000);
   check(agentChat?.title === "Side Chat 1" && agentChat.worktreePath === agent.worktreePath, "Agent 1's first side chat is its Side Chat 1, in its branch", agentChat && { title: agentChat.title, worktreePath: agentChat.worktreePath });

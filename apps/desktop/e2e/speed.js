@@ -48,6 +48,8 @@ const SWITCH = { median: 100, worst: 300 };
 const LONG = { median: 250, worst: 500 };
 const LONG_FIRST = { median: 350, worst: 600 };
 const MAKE = { median: 150, worst: 400 };
+/** A pick from a menu: it shuts, then what's picked shows (Changes' file, gone to). */
+const PICKED = { median: 150, worst: 300 };
 /** A frame while the window or a panel's edge is dragged: smooth at the median (two frames at 60 a second), a hitch at the slowest. */
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
@@ -594,7 +596,14 @@ function installPointer() {
   // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts closed: its
   // button opens it, on a new tab.
   await show(heavyC);
-  await click(page.locator('.panel-toggles button[aria-label="Side panel"]'));
+  // Or, shown already with the chat's changes (a chat with changes opens with them beside it): their tab closed, a new tab in
+  // its place.
+  await sleep(300);
+  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await click(page.locator('.panel-toggles button[aria-label="Side panel"]'));
+  else {
+    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side button[aria-label="Close Changes"]').click();
+  }
   await page.waitForFunction(() => !!document.querySelector(".side-body .side-new"));
   await idle();
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);
@@ -636,11 +645,17 @@ function installPointer() {
       const file = [...changes.querySelectorAll(".changed-file")].find((f) => f.querySelector(".changed-file-name")?.textContent === name);
       return !!file?.querySelector(".diff") && Math.abs(file.getBoundingClientRect().top - changes.getBoundingClientRect().top) <= 1;
     };
-    const file = (name) => [() => clickOn(page.locator(".review-file", { has: page.locator(".changed-file-name", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) })), atTop, name];
+    /** A picker in Changes' bar opened (not timed), then its entry `name`, pointed at, clicked: the click's timed. */
+    const inPicker = async (label, name) => {
+      await click(page.locator(`.side .review-bar button[aria-label="${label}"]`));
+      await page.locator(".menu").waitFor();
+      return clickOn(page.locator(".menu .menu-item", { has: page.locator(".label", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) }).first());
+    };
+    const file = (name) => [() => inPicker("Files", name), atTop, name];
     const [b, c] = await rounds(3, [file("file25.ts"), file("file7.ts")]);
-    within("a file in the Changes tab's list", [...b, ...c], SWITCH);
-    const scope = (label) => [() => clickOn(page.locator(".review-scope", { hasText: label })), (l) => [...document.querySelectorAll(".review-scope")].find((s) => s.textContent === l)?.getAttribute("aria-pressed") === "true", label];
-    const [d, e] = await rounds(3, [scope("Uncommitted changes"), scope("All changes")]);
+    within("a file picked in the Changes tab's files", [...b, ...c], PICKED);
+    const scope = (label) => [() => inPicker("Changes shown", label), (l) => document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === l, label];
+    const [d, e] = await rounds(3, [scope("Uncommitted"), scope("All changes")]);
     // Its 6000 lines' diff, drawn again (as far as it's in view) each time.
     within("the Changes tab's scope, picked", [...d, ...e], LONG);
   }

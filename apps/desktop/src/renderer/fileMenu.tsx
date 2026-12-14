@@ -25,7 +25,7 @@ export function useFileMenu(): (file: string, relative: string, gone?: boolean) 
     (file: string, relative: string, gone = false): MenuEntry[] => {
       const copy = (text: string) => void navigator.clipboard.writeText(text);
       const copying: MenuEntry[] = [
-        { label: "Copy file path", run: () => copy(file) },
+        { label: "Copy path", run: () => copy(file) },
         { label: "Copy relative path", run: () => copy(relative) },
       ];
       return gone ? copying : [openIn(file), ...copying];

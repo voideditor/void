@@ -60,8 +60,6 @@ function fileTree(paths: string[], cwd: string): Entry[] {
 
 export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
 
-const saveKeys = platform === "darwin" ? "⌘S" : "Ctrl+S";
-
 interface FilesViewProps {
   /** The worktree, whose files the explorer lists; null without one: attachments only. */
   cwd: string | null;
@@ -108,7 +106,7 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
   return (
     <div className="files" onKeyDown={onKeyDown}>
       <Group orientation="horizontal" className="files-split">
-        <Panel id="file-tree" defaultSize="38%" minSize="120px">
+        <Panel id="file-tree" defaultSize="36%" minSize="120px">
           <Explorer entries={tree} selected={tab.active ? inWorktree(tab.active) : null} onOpen={(path) => onOpen(`${cwd}/${path}`)} />
         </Panel>
         <Separator className="split-handle" />
@@ -197,7 +195,8 @@ function FileNode({ node, style }: NodeRendererProps<Entry>) {
   const FolderIcon = node.isOpen ? FolderOpen : Folder;
   return (
     <RightClickMenu entries={node.isLeaf ? fileMenu(node.data.path, node.id) : []} disabled={!node.isLeaf}>
-      <div style={style} className={clsx("file-node", node.isSelected && "selected")} data-path={node.id}>
+      {/* Only an open file is picked: a folder opened or shut isn't. */}
+      <div style={style} className={clsx("file-node", node.isSelected && node.isLeaf && "selected")} data-path={node.id}>
         <ChevronRight size={12} className={clsx("file-node-chevron", node.isOpen && "open", node.isLeaf && "leaf")} />
         {node.isLeaf ? <FileIcon name={node.data.name} size={14} /> : <FolderIcon size={14} />}
         <span className="file-node-name">{node.data.name}</span>
@@ -227,8 +226,8 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
                 onAuxClick={(e) => e.button === 1 && close(file)}
               >
                 <Tabs.Trigger value={file} className="file-tab-main">
-                  {/* Its whole path (and that it's unsaved) in a tooltip, not a native title. */}
-                  <Tip label={attachment ? label : `${name(file)}${drafts.has(file) ? ` (unsaved: ${saveKeys} saves)` : ""}`}>
+                  {/* Its whole path in a tooltip, not a native title (its dot says it's unsaved). */}
+                  <Tip label={attachment ? label : name(file)}>
                     <span className="label">{label}</span>
                   </Tip>
                   {drafts.has(file) && <span className="file-tab-unsaved" role="img" aria-label="Unsaved" />}

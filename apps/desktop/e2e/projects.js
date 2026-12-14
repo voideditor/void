@@ -509,7 +509,7 @@ const threads = () =>
   await page.fill(".composer textarea", "still there?");
   const logged = logs.length;
   await page.press(".composer textarea", "Enter");
-  const said = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "That didn’t work" }) });
+  const said = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t do that" }) });
   const gone = await said.locator(".error-popup-message").textContent({ timeout: 10000 }).catch(() => null);
   const back = { page: await page.locator(".kanban .new-chat").count(), typed: await page.locator(".new-chat .composer textarea").inputValue().catch(() => null) };
   check(gone === `${EMPTY} isn’t there any more.` && back.page === 1, "a new task in a project whose folder is gone says so, in a popup, back on its Kanban", { gone, back });
@@ -538,14 +538,14 @@ const threads = () =>
   const withSuggested = await menuList();
   const heading = await page.locator(".menu .menu-label").evaluate((el) => ({ role: el.getAttribute("role"), size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color })).catch(() => null);
   const faint = await page.evaluate(() => {
-    const probe = document.body.appendChild(Object.assign(document.createElement("span"), { style: "color: var(--faint); font-size: var(--text-xs)" }));
+    const probe = document.body.appendChild(Object.assign(document.createElement("span"), { style: "color: var(--faint); font-size: var(--text-md)" }));
     const look = { size: getComputedStyle(probe).fontSize, color: getComputedStyle(probe).color };
     probe.remove();
     return look;
   });
   check(
     same(withSuggested.slice(-4), ["New project plus", "—", "[Suggested]", "other-repo folder"]) && withSuggested.includes("No project folder") && !withSuggested.includes("No project x") && heading?.role !== "menuitem" && heading?.size === faint.size && heading?.color === faint.color,
-    "on every project's board, the box's project picker lists, under Suggested (a group's name, as the guide's), the repositories suggested, a folder each",
+    "on every project's board, the box's project picker lists, under Suggested (a group's name: faint, in the items' own size), the repositories suggested, a folder each",
     { withSuggested, heading, faint },
   );
   await shot("picker-suggested");

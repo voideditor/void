@@ -143,7 +143,7 @@ const chat = (id) => saved().find((t) => t.id === id);
   await tab("Swarm Manager").click();
   await page.locator('button[aria-label="Side panel"]').click();
   await page.locator('.side-tabs button[aria-label="New tab"]').click();
-  await page.locator(".side-new-option", { hasText: "New Side Chat" }).click();
+  await page.locator(".side-new-option", { hasText: "Side Chat" }).click();
   const sideBox = page.locator('[data-pane="side"] .thread-composer textarea');
   await sideBox.fill("Look over the notes");
   await sideBox.press("Enter");

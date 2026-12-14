@@ -12,12 +12,13 @@ import { CiView, ciQuery } from "./CiView";
 import { commitsQuery, diffQuery, DiffView } from "./DiffView";
 import { FilesView, filesQuery } from "./FilesView";
 import { PullRequestView } from "./PullRequestView";
-import { openWhenRead, queryClient, useBrowserState } from "./queries";
+import { openWhenRead, queryClient, useBrowserState, useProjectStatus } from "./queries";
 import type { SideActions } from "./shellActions";
 import { chooseSide, choosePullRequest, closeFile, openFile, openSide, showFile, type Panes, type SideTab } from "./sideTabs";
 import { SortableTabs, useSortableTab } from "./sortableTabs";
 import { TerminalView } from "./TerminalView";
-import { useTabScrollbar } from "./tabScrollbar";
+import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
+import { LineCounts } from "./LineCounts";
 
 type Kind = Exclude<SideTab["kind"], "new" | "chat">;
 
@@ -93,7 +94,7 @@ function SideBody({ tab, cwd, projectId, browserVisible, actions, canChat, chat 
     case "chat":
       return chat(tab.id);
     case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} canChat={canChat} actions={actions} />;
+      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canChat={canChat} actions={actions} />;
   }
 }
 
@@ -117,6 +118,7 @@ function SideTabs({ panes, chats, actions, toggles }: { panes: Panes; chats: rea
   }, [panes.shown]);
   const index = (side: SideTab[], key: string) => side.findIndex((t) => t.key === key);
   const scrollbar = useTabScrollbar(list);
+  useShownTabInView(list, panes.shown);
   return (
     <Tabs.Root className="bar side-tabs" value={panes.shown ?? ""} activationMode="manual" onValueChange={actions.show}>
       <Tabs.List ref={list} className="side-tab-list" aria-label="Side panel tabs" {...scrollbar.events}>
@@ -127,10 +129,8 @@ function SideTabs({ panes, chats, actions, toggles }: { panes: Panes; chats: rea
         </SortableTabs>
       </Tabs.List>
       {scrollbar.bar}
-      <button type="button" className="icon-button tab-add" aria-label="New tab" onClick={() => actions.update((p) => openSide(p, "new"))}>
-        <span className="tab-add-look">
-          <Plus size={12} />
-        </span>
+      <button type="button" className="icon-button small tab-add" aria-label="New tab" onClick={() => actions.update((p) => openSide(p, "new"))}>
+        <Plus size={14} />
       </button>
       {toggles}
     </Tabs.Root>
@@ -166,7 +166,10 @@ function SideTabItem({ tab, chats, selected, onClose }: { tab: SideTab; chats: r
  * chat with a worktree, a side chat; one open already goes to its tab. What one shows is read as the pointer (or the focus)
  * comes to it.
  */
-function NewTab({ tabKey, cwd, canChat, actions }: { tabKey: string; cwd: string | null; canChat: boolean; actions: SideActions }) {
+function NewTab({ tabKey, cwd, projectId, canChat, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canChat: boolean; actions: SideActions }) {
+  // Changes says how many lines its worktree's branch has changed, as its task's tabs count them.
+  const statuses = useProjectStatus(projectId);
+  const total = cwd ? statuses?.[cwd]?.total : undefined;
   const read = (kind: Kind) => (cwd === null ? undefined : KINDS[kind].read?.(cwd));
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
@@ -189,7 +192,7 @@ function NewTab({ tabKey, cwd, canChat, actions }: { tabKey: string; cwd: string
         <div className="side-new-group">
           <button type="button" className="list-item large side-new-option" onClick={newChat}>
             <MessageSquare size={16} />
-            <span className="label">New Side Chat</span>
+            <span className="label">Side Chat</span>
           </button>
         </div>
       )}
@@ -202,6 +205,7 @@ function NewTab({ tabKey, cwd, canChat, actions }: { tabKey: string; cwd: string
               <button key={kind} type="button" className="list-item large side-new-option" onPointerEnter={preread} onFocus={preread} onClick={() => choose(kind)}>
                 <Icon size={16} />
                 <span className="label">{label}</span>
+                {kind === "changes" && total && <LineCounts lines={total} />}
               </button>
             );
           })}

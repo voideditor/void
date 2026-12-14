@@ -236,7 +236,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   // another's swarm, nor shown under another's row)
   await page.locator(".page-title .crumb").click();
   await row("Show a receipt on the checkout page").hover();
-  await row("Show a receipt on the checkout page").getByRole("button", { name: "Send" }).click();
+  await row("Show a receipt on the checkout page").getByRole("button", { name: "Run" }).click();
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
@@ -246,7 +246,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
   await row("Write the privacy policy").hover();
-  await row("Write the privacy policy").getByRole("button", { name: "Send" }).click();
+  await row("Write the privacy policy").getByRole("button", { name: "Run" }).click();
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
@@ -359,7 +359,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     await sleep(300);
     const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
     const left = { task: !!byId(tidy.id), taskFolder: fs.existsSync(tidy.worktreePath), agent: !!byId(helper?.id), agentFolder: fs.existsSync(helper?.worktreePath ?? ""), marks: branches(), popups: await page.locator(".error-popup").allInnerTexts() };
-    check(!!cleared && warned.includes("its agents’ branch") && !rows.includes("Agent 1") && !rows.includes(title), "Delete… a task: its agent's branch with it (the alert says so), no task left of either", { warned, rows, left });
+    check(!!cleared && warned.includes("its agent’s branch") && !rows.includes("Agent 1") && !rows.includes(title), "Delete… a task: its agent's branch with it (the alert says so), no task left of either", { warned, rows, left });
   }
 
   check(logs.length === 0, "no errors", logs);

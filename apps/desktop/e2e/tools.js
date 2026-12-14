@@ -224,7 +224,7 @@ const server = http.createServer((req, res) => {
       await page.locator(".tool-call .spin").waitFor({ timeout: 15000 }); // the sleep, running
       // This time from the picker under the reply box.
       const permissions = page.getByRole("combobox", { name: "Permissions" });
-      check((await permissions.textContent()) === "Full", "the picker under the reply box shows it too");
+      check((await permissions.textContent()) === "Full access", "the picker under the reply box shows it too");
       await permissions.click();
       await page.getByRole("option", { name: "Ask" }).click();
       await page.locator(".approval").waitFor({ timeout: 15000 });
@@ -294,7 +294,8 @@ const server = http.createServer((req, res) => {
   check((await reply.locator('button[aria-label="Run in terminal"]').count()) === 1, "and only that block gets the button (not the ts one)");
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  const sideTabs = () => page.locator(".side-tabs .side-tab .label").allInnerTexts();
+  // Changes aside: it opens by itself once the agent's written something, if the column's not been opened before.
+  const sideTabs = async () => (await page.locator(".side-tabs .side-tab .label").allInnerTexts()).filter((t) => t !== "Changes");
   const shownSide = () => page.locator(".side-tabs .side-tab.selected .label").innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });

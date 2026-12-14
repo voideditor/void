@@ -72,7 +72,7 @@ export function BrowserView({ id, visible }: { id: string; visible: boolean }) {
         />
       </form>
       {/* A page on its way (a preview's server starting) shows nothing meanwhile; only an empty tab says what goes in it. */}
-      <div className="browser-viewport" ref={viewport}>{blank && !page?.loading && <EmptyState>Pages you or the agent open show here</EmptyState>}</div>
+      <div className="browser-viewport" ref={viewport}>{blank && !page?.loading && <EmptyState>No page open</EmptyState>}</div>
     </div>
   );
 }

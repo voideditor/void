@@ -36,6 +36,16 @@ export async function add(input: Omit<Recurring, "id" | "nextAt">): Promise<stri
 
 export const remove = (id: string): Promise<void> => change((all) => all.filter((r) => r.id !== id));
 
+/** A task there already, made to repeat: not made again now (it's run), but asked its words a period from now: its id. */
+export async function repeat(input: Omit<Recurring, "id" | "nextAt">): Promise<string> {
+  const id = randomUUID();
+  await change((all) => [...all, { ...input, id, nextAt: Date.now() + PERIOD[input.every] }]);
+  return id;
+}
+
+/** How often one's asked again, changed: next a period of it from now. */
+export const setEvery = (id: string, every: Every): Promise<void> => change((all) => all.map((r) => (r.id === id ? { ...r, every, nextAt: Date.now() + PERIOD[every] } : r)));
+
 /** Tasks deleted: a recurring one's not made again (deleting it is the end of it, as of any task). */
 export async function stopRepeating(deleted: Thread[]): Promise<void> {
   for (const id of new Set(deleted.flatMap((t) => t.recurringId ?? []))) await remove(id);

@@ -1,6 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { BotIcon as Bot } from "./stateIcons";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, Shapes, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Checkbox, Collapsible, RadioGroup } from "radix-ui";
@@ -175,6 +176,8 @@ const TOOLS: [string, Describe][] = [
   ["wait_for_branches", () => step(Hourglass, "Wait for", "the branches")],
   ["message_branch", on(MessagesSquare, "Message", field("branch"), clip)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
+  // A PR reviewer's verdict, given: its own line, not the tool's name.
+  ["finish_review", () => named(CircleCheck, "Finished review")],
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 

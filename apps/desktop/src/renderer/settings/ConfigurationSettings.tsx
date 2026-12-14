@@ -41,7 +41,7 @@ export function PrivacySettings() {
   // Its row from the first frame, set once it's read: nothing under it moves as it comes.
   return (
     <label className="setting setting-switch">
-      <span>Share analytics?</span>
+      <span>Share analytics</span>
       <Switch.Root className="switch" checked={privacy === false} disabled={privacy === undefined} onCheckedChange={(sharing) => change(!sharing)}>
         <Switch.Thumb className="switch-thumb" />
       </Switch.Root>

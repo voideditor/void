@@ -65,7 +65,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
     return (
       <button type="button" className="pill" onClick={onOpenSettings}>
         <Plug size={14} />
-        <span className="pill-label">Connect a provider</span>
+        <span className="pill-label">Add provider</span>
       </button>
     );
   }

@@ -179,7 +179,7 @@ async function launch(providerEnv) {
   };
   /** Picks a provider in the list, searched for. */
   const choose = async (search, name) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Connect a provider")');
+    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Add provider")');
     await page.fill('.connect-list input[cmdk-input]', search);
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.locator(`form[aria-label="Connect ${name}"]`).waitFor();
@@ -191,8 +191,8 @@ async function launch(providerEnv) {
 
   // ---- none yet: the reply box offers to connect one, which opens Settings on the list
   await page.locator(".new-chat").waitFor();
-  check(await page.isVisible('.composer button.pill:has-text("Connect a provider")'), "no provider: the reply box offers to connect one");
-  await page.click('.composer button.pill:has-text("Connect a provider")');
+  check(await page.isVisible('.composer button.pill:has-text("Add provider")'), "no provider: the reply box offers to connect one");
+  await page.click('.composer button.pill:has-text("Add provider")');
   await page.locator(".page.settings").waitFor();
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "it opens Settings on Providers");
   await page.locator(".connect-list [cmdk-item]").first().waitFor();

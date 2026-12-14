@@ -513,9 +513,9 @@ function installRecorder() {
   const testsShown = (count) => [(n) => document.querySelectorAll(".tests-view .test-suite").length === n && !!document.querySelector(".tests-view .tests-refresh"), count];
 
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
-  // A side chat (New Side Chat) last: its chat and its input box there from its first frame, as it's made.
-  const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "New Side Chat"]];
-  const VIEWS = { changes: ".review .review-lines > *", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, > .empty-state", chat: ".thread .thread-composer textarea" };
+  // A side chat (Side Chat) last: its chat and its input box there from its first frame, as it's made.
+  const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"]];
+  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, > .empty-state", chat: ".thread .thread-composer textarea" };
   const front = (kind) => [
     ([kind, view]) =>
       document.querySelector(".side-tab.selected")?.dataset.sideTab === kind &&
@@ -675,6 +675,12 @@ function installRecorder() {
   const columns = async (opened) => {
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Spec chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
+      // A chat with changes opens with them beside it: their tab closed, a new tab in its place, as its button opens it on.
+      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
+      if (opened && (await changes.count()) > 0) {
+        await changes.hover();
+        await page.locator('.side button[aria-label="Close Changes"]').click();
+      }
       if ((await page.locator(".side").count()) > 0 !== opened) await page.click('.panel-toggles button[aria-label="Side panel"]');
       await page.waitForFunction((opened) => !!document.querySelector(".side .side-tab") === opened, opened);
     }

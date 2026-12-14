@@ -62,7 +62,7 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
           onEscapeChange={onEscapeChange}
         />
       ) : (
-        <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>Connect a provider</button>
+        <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>Add provider</button>
       )}
     </>
   );
@@ -211,7 +211,7 @@ export function ChatSettings() {
   return (
     <>
       {settings.models.length === 0 ? (
-        <p className="setting empty">Connect a provider to choose a model</p>
+        <p className="setting empty">No provider yet</p>
       ) : (
         <div className="setting">
           <span className="setting-label">Default model</span>

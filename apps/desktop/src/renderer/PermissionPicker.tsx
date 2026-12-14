@@ -3,7 +3,7 @@ import { setAutoApprove, useAiSettings } from "./queries";
 
 const OPTIONS = [
   { value: "ask", label: "Ask" },
-  { value: "full", label: "Full" },
+  { value: "full", label: "Full access" },
 ];
 
 /** Whether commands and file changes wait for the user's OK (Settings › Configurations' setting, for replies under way too); hidden with no model. */

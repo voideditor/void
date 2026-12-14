@@ -47,6 +47,8 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
   for (const w of listed) {
     const task = layout.branches[w.path];
     if (task && listed.some((t) => t.path === task)) w.task = task;
+    const past = layout.pastBranches[w.path];
+    if (past?.length) w.past = past;
   }
   return { git, worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }

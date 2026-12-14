@@ -13,11 +13,11 @@
 .button:not(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .icon-button:hover,
 .option:hover,
-.pill:is(:hover, [data-state="open"]),
+.pill:not(.static):is(:hover, [data-state="open"]),
 .bar.page-title > .crumb:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row):hover:not(:disabled),
+.list-item:not(.task-row, .bot-row):is(:hover, :has([aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
@@ -25,6 +25,7 @@
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-expanded="true"]))::before,
 .row:hover::before,
+.team-switcher[data-state="open"] .row::before,
 /* :where() keeps this weaker than .selected. */
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
@@ -39,10 +40,8 @@
 .question-option:hover,
 .spec-line:hover,
 .run-button:hover,
-.review-file:is(:hover, [data-state="open"], :has([aria-expanded="true"])),
-.review-scope:hover,
 .file-node:is(:hover, [data-state="open"]),
-.file-tab:hover,
+.file-tab:is(:hover, [data-state="open"]),
 .pr-list-item:hover {
   background: var(--hover);
 }
@@ -67,10 +66,10 @@
 .side-tab-close:hover,
 .main-tab-close:hover,
 .file-tab-close:hover,
+.pr-comment-delete:hover,
 .main-tab-item.selected,
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
-.review-scope.selected,
 .changes .commentable .diff-gutter:hover,
 .file-node.selected,
 .file-tab.selected {
@@ -103,8 +102,7 @@
 .pr-comment-head b,
 .pr-list-title,
 .working-what,
-.spec-text,
-.review-scope > * {
+.spec-text {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -184,10 +182,12 @@
   color: var(--on-danger);
 }
 
-/* Pointed at, a button in its own color (and the suggestion over the input box) is a shade brighter. */
+/* Pointed at, a button in its own color (Resume over the input box, the update button too) has a film of its words' color
+   over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
-.pr-suggestion:hover:not(:disabled) {
-  filter: brightness(1.08);
+.pr-suggestion:hover:not(:disabled),
+.update-button:hover:not(:disabled) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
 
 /* Icon buttons: 28 square (small: 24), the icon in --muted; pointed at, --hover; pressed or its menu open, --selected. */
@@ -334,7 +334,7 @@
 }
 
 .field-name {
-  font-weight: var(--weight-medium);
+  font-weight: inherit;
 }
 
 .field-optional {
@@ -562,22 +562,32 @@
 }
 
 /*
- * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading, its title in where that
- * heading's name is (--title-in); every row the same columns: its title (its pull request's number after it; its state is
- * its group's heading's); who sees it (the team, or just them), who made it (their face) and when it last changed; its ⋯ at
- * its end, on hover, as far in from its end as from its background's top and bottom (5). Right after its title, each in a
- * column of its own: its next step (72: a backlog one's Send, on hover; else its +N −M, or what it's ready for), then its
- * priority (24).
+ * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading; every row the same
+ * columns (a bot's too, empty where it has nothing). Its state (32): a box as wide as a row button under its heading's
+ * icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot or Send in it. Its title where
+ * its heading's name is (--title-in), taking the room. Then, as far right as the rest lets them: its pull requests (84,
+ * See PR or See PRs from its left edge), its lines not committed (56, +N −M at its right end), its priority (24), who
+ * sees it (14: the team, or just them), who made it (20, their face), when it last changed (32), and its ⋯ (30), on hover,
+ * as far in from its end as from its background's top and bottom (5).
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 72px 24px 14px 20px 32px 76px;
+  grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 84px 56px 24px 14px 20px 32px 30px;
   gap: 10px;
   height: auto;
   min-height: 36px;
-  padding: 0 0 0 var(--title-in, var(--inset-row));
+  padding: 0 0 0 var(--inset-row);
   border-radius: var(--radius-md);
+}
+
+.task-state {
+  display: grid;
+  place-items: center;
+  justify-self: end;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-right: -7px;
 }
 
 .task-title {
@@ -587,29 +597,62 @@
   min-width: 0;
 }
 
-/* As wide as it is rounded up to a whole pixel, so what follows it (its PR's number) is on whole pixels. */
+/* As wide as it is rounded up to a whole pixel, so what follows it is on whole pixels. */
 .task-title > .label,
 .main-tab > .label {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* A small tag after a title: a pull request's number. */
-.tag {
+/* On every project's board, a task's project, in --faint: at its title's column's right end, so every row's line up there. */
+.task-place {
   flex: none;
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  background: var(--hover);
-  color: var(--muted);
+  margin-left: auto;
+  color: var(--faint);
   font-size: var(--text-sm);
 }
 
-/* On every project's board, a task's project: at its title's column's right end, so every row's line up there. */
-.task-place {
+/* Its pull requests: a row button with its words, its text from the column's left edge; the newest's icon in its color. */
+.task-prs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.row-button.row-pr {
+  display: inline-flex;
+  gap: 6px;
+  width: auto;
+  margin-left: -8px;
+  padding: 0 8px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+
+.task-lines {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* An archived chat's bar, in its input box's place (ThreadView): its icon, Archived, and Restore (or Reopen) at its right;
+   as tall and as round as the box, on the page, its words --muted. */
+.archived-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 5px 5px 5px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+}
+
+.archived-bar > .button {
   margin-left: auto;
 }
 
-/* Its priority, a button its menu opens from, in its column right after its title's; with none, nothing's there (its menu,
-   right-clicked, sets one). A bot's where it runs is there. */
+/* Its priority, a button its menu opens from; with none, nothing's there (its menu, right-clicked, sets one). */
 .task-priority {
   display: grid;
   place-items: center;
@@ -625,7 +668,7 @@
 .task-share-icon,
 .task-avatar {
   display: inline-flex;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .task-time,
@@ -879,8 +922,7 @@
 .spec-chevron,
 .changed-file-chevron,
 .file-node-chevron {
-  color: var(--faint);
-  transition: transform 0.15s;
+  color: var(--muted);
 }
 
 .caret.open,
@@ -896,9 +938,8 @@
   margin: 0;
   padding: 0 var(--inset-row);
   color: var(--text);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-xs);
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 /*
@@ -914,9 +955,9 @@
   height: 36px;
   margin: 0;
   color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-sm);
+  /* The words' own size and weight, named outright: an h2's own (the browser's, larger and bold) never shows. */
+  font-size: var(--text-md);
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -1228,10 +1269,9 @@
   display: inline-flex;
   flex: none;
   height: var(--control-md);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   background: var(--banner-create);
   color: var(--on-banner);
-  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   -webkit-app-region: no-drag;
@@ -1243,40 +1283,21 @@
   color: inherit;
 }
 
+/* As far in on its right as on its left: its words (or icon) the same distance from either end of its half. */
 .split-button-main {
-  padding: 0 10px 0 12px;
-  border-radius: var(--radius-full) 0 0 var(--radius-full);
+  padding: 0 10px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
 .split-button-more {
   width: 24px;
   border-left: 1px solid color-mix(in srgb, var(--on-banner) 30%, transparent);
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .split-button > button:hover,
 .split-button > button[data-state="open"] {
   background: color-mix(in srgb, var(--on-banner) 12%, transparent);
-}
-
-/* A menu entry with what it does under its name (a split button's ways): its two lines as tall as they are. */
-.menu-item:has(.menu-description) {
-  height: auto;
-  min-height: var(--control-md);
-  padding-block: 6px;
-}
-
-.menu-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.menu-description {
-  max-width: 240px;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  white-space: normal;
 }
 
 /*
@@ -1323,6 +1344,10 @@
   color: transparent;
 }
 
+.split-button.pr-auto > .split-button-main:disabled > svg {
+  color: var(--rainbow-1);
+}
+
 .split-button.pr-auto > .split-button-more {
   border-left-color: color-mix(in srgb, var(--on-auto) 20%, transparent);
 }
@@ -1366,13 +1391,30 @@
   }
 }
 
-/* The tab shown's Create PR, at its tabs' bar's right, by the side panel's toggle (or at its end, the column shown). */
-.main-header > .pr-button {
+/* The tab shown's Create PR (or Merge PR), at its tabs' bar's right, by the side panel's toggle (or at its end, the column shown). */
+.main-header > :is(.pr-button, .pr-merge) {
   margin-left: auto;
 }
 
-.main-header > .pr-button + .panel-toggles {
+.main-header > :is(.pr-button, .pr-merge) + .panel-toggles {
   margin-left: 8px;
+}
+
+/* Its icon before its words, as a button's is. */
+.split-button > .split-button-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Merge PR: shaped as Create PR is, as every button is (--radius-sm), outlined, not green (only Create PR is); the merge in
+   --pr-merged, as GitHub draws a merged pull request's. */
+.button.pr-merge {
+  font-weight: var(--weight-medium);
+}
+
+.pr-merge > svg {
+  color: var(--pr-merged);
 }
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
@@ -1502,6 +1544,34 @@
   font-size: var(--text-sm);
 }
 
+/*
+ * A choice with what it does under its name (SplitButton's, as Claude's mode menu has them): its name, then that in
+ * --muted, the words' own size; its key level with its name, at its right.
+ */
+.menu-item.menu-choice {
+  align-items: flex-start;
+  height: auto;
+  padding-block: 5px;
+  white-space: normal;
+}
+
+.menu-choice-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-width: 260px;
+  line-height: var(--leading-md);
+}
+
+.menu-description {
+  color: var(--muted);
+}
+
+.menu-choice > .menu-key {
+  line-height: var(--leading-md);
+}
+
 .menu-item.danger .menu-key {
   color: inherit;
   opacity: 0.6;
@@ -1522,13 +1592,11 @@
   background: var(--border);
 }
 
-/* A group's name, over its entries (a menu's, or a searched list's): small and faint, its weight the entries' own. */
+/* A group's name, over its entries (a menu's, or a searched list's): faint, in the entries' own size and weight. */
 .menu-label,
 .command [cmdk-group-heading] {
   padding: 6px var(--inset-row) 2px;
   color: var(--faint);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
 }
 
 /* A searched list (cmdk): its search, then its entries in groups, as a menu's. */
@@ -1662,7 +1730,6 @@
 
 .segmented-item[data-state="on"] {
   background: var(--selected);
-  color: var(--text);
 }
 
 .segmented-item:disabled {
@@ -1737,8 +1804,15 @@
   line-height: var(--leading-xl);
 }
 
+/* A dialog's words, its title and what it says, can be selected and copied (a branch's name in them), as a message's can. */
 .alert-title {
   overflow-wrap: anywhere;
+}
+
+.alert-title,
+.alert-description {
+  cursor: auto;
+  user-select: text;
 }
 
 .alert-description {
@@ -1859,7 +1933,7 @@
 
 /*
  * A page (Settings): the whole window, in place of the app, nothing dimmed. At the left, where the sidebar is, as wide and
- * in its color, a column of what's in it, Back at its top where New chat is; beside it, what's chosen. Both start under
+ * in its color, a column of what's in it, Back at its top where New task is; beside it, what's chosen. Both start under
  * the title bar's height, and only that moves the window.
  */
 .page {

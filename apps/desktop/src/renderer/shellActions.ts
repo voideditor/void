@@ -65,9 +65,16 @@ function boxActions(s: Shell) {
 }
 
 /** Asked first: a worktree deleted (and with it what its detail says), its name if it's to go. */
-async function deletion(s: Shell, projectId: string, worktreePath: string) {
+/**
+ * Asked first: "Delete Agent 1?" (`name`, its tab's), or a task's "Delete “its title”?"; under it what goes with it, its
+ * branch by name (main's worktreeDeletion). Its folder's name (its label) is what it's reported by, if it fails.
+ */
+async function deletion(s: Shell, projectId: string, worktreePath: string, name?: string) {
   const { label, detail } = await api.worktreeDeletion(projectId, worktreePath);
-  return (await s.confirm({ title: `Delete “${label}”?`, description: detail, action: "Delete", danger: true })) ? label : null;
+  // Its task's title (its first chat's, archived or not), as its row says it; its folder's name only with none.
+  const title = s.state.threads.filter((t) => t.worktreePath === worktreePath && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
+  const what = name ?? `“${title ?? label}”`;
+  return (await s.confirm({ title: `Delete ${what}?`, description: detail, action: "Delete", danger: true })) ? label : null;
 }
 
 /** A project made: its row and its board at once, quiet while its folder (and its GitHub repository) is made; then the project's own. */
@@ -217,10 +224,10 @@ function taskActions(s: Shell) {
         }
       })().catch(report),
     /** An agent on a branch's ×: its branch deleted, asking first, its tab gone at once; if it was shown, its task's own chat shows. */
-    removeAgent: (projectId: string, branch: string) =>
+    removeAgent: (projectId: string, branch: string, name: string) =>
       void (async () => {
         const { thread, taskRoot } = s;
-        if ((await deletion(s, projectId, branch)) === null) return;
+        if ((await deletion(s, projectId, branch, name)) === null) return;
         if (thread?.worktreePath === branch && taskRoot) s.openThread(taskRoot.id);
         const done = startDeleting([branch]);
         try {
@@ -237,11 +244,14 @@ function taskActions(s: Shell) {
       if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
       s.openThread(threadId);
     },
-    remove: (threadId: string) => {
+    /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
+    viewChat: (threadId: string) => s.openThread(threadId),
+    /** A chat deleted, asked first: "Delete Reviewer 1?" (`name`, its tab's), or "Delete “its title”?". */
+    remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;
       void (async () => {
-        if (!(await s.confirm({ title: `Delete “${gone.title}”?`, description: "This can’t be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes its chat. Can’t be undone.", action: "Delete", danger: true }))) return;
         const next = await api.deleteThread(threadId);
         s.leaveChat(gone.id);
         queryClient.setQueryData(stateKey, next);

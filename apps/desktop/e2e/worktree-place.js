@@ -1,6 +1,6 @@
 // Where new worktrees go: ~/.void/worktrees/<repository>/<branch>, in the home the app sees (a
 // scratch one here), or under a folder chosen in Settings › Worktrees, which stays chosen after a
-// reload until Reset. Worktrees made before stay where they are. How they're made, New worktree mode: Void CoW at first,
+// reload until Reset. Worktrees made before stay where they are. How they're made, Worktree mode: Void CoW at first,
 // the repository's ignored files cloned in; Git default, by git alone, without them (a task's worktree and a branch's),
 // kept after a reload; a mode it doesn't know is Void CoW. Replies come from the mock model (--mock-ai).
 // Usage: node e2e/worktree-place.js [shots-prefix]
@@ -92,8 +92,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   /** The project's row in the sidebar, which opens its Kanban. */
   const project = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
   const settings = page.locator(".page.settings");
-  // Its row in Settings › New projects (New project folder has a folder to choose too).
-  const section = settings.locator(".setting", { has: page.locator('.setting-label:text-is("New worktree folder")') });
+  // Its row in Settings › New projects (Project folder has a folder to choose too).
+  const section = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Worktree folder")') });
   const folder = section.locator(".folder-setting");
   const choose = section.getByRole("button", { name: "Choose folder…" });
   const reset = section.getByRole("button", { name: "Reset" });
@@ -200,8 +200,8 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(third?.worktreePath === thirdAt && worktrees().includes(thirdAt), "and the next new chat's worktree goes there again", where(third));
   check(worktrees().includes(secondAt), "the one in the folder chosen stays there", worktrees());
 
-  // ---- New worktree mode: Void CoW at first; Git default makes the next one by git alone, without the ignored files
-  const modeRow = settings.locator(".setting", { has: page.locator('.setting-label:text-is("New worktree mode")') });
+  // ---- Worktree mode: Void CoW at first; Git default makes the next one by git alone, without the ignored files
+  const modeRow = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Worktree mode")') });
   // Each an icon, named by its tooltip (and its aria-label).
   const segment = (name) => modeRow.locator(`.segmented-item[aria-label="${name}"]`);
   const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label").catch(() => null);
@@ -211,15 +211,15 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     for (let i = 0; i < 50 && (savedMode() !== mode || (await picked()) !== name); i++) await sleep(100);
   };
   await openSettings();
-  check((await picked()) === "Void CoW (recommended)" && savedMode() === undefined, "New worktree mode: Void CoW picked at first", await picked());
-  await segment("Git default (slower)").click();
-  await settled("git", "Git default (slower)");
-  check((await picked()) === "Git default (slower)" && savedMode() === "git", "Git default, clicked, is picked and saved", { picked: await picked(), saved: savedMode() });
+  check((await picked()) === "Fast copy" && savedMode() === undefined, "Worktree mode: Void CoW picked at first", await picked());
+  await segment("Git").click();
+  await settled("git", "Git");
+  check((await picked()) === "Git" && savedMode() === "git", "Git default, clicked, is picked and saved", { picked: await picked(), saved: savedMode() });
   await shot("git-default");
   await page.reload();
   await page.waitForSelector(".sidebar .row");
   await openSettings();
-  check((await picked()) === "Git default (slower)", "it's still picked after a reload", await picked());
+  check((await picked()) === "Git", "it's still picked after a reload", await picked());
   await closeSettings();
   const plain = await newChat("plain chat");
   const plainAt = path.join(DEFAULT, "demo-repo", plain?.worktreeLabel || "?");
@@ -241,9 +241,9 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   );
   check(!!gitBranch && !fs.existsSync(path.join(gitBranch.worktreePath, "deps")), "and has none of them", gitBranch && where(gitBranch));
   await openSettings();
-  await segment("Void CoW (recommended)").click();
-  await settled(undefined, "Void CoW (recommended)");
-  check((await picked()) === "Void CoW (recommended)" && savedMode() === undefined, "Void CoW, clicked again, is picked and saved as at first", { picked: await picked(), saved: savedMode() });
+  await segment("Fast copy").click();
+  await settled(undefined, "Fast copy");
+  check((await picked()) === "Fast copy" && savedMode() === undefined, "Void CoW, clicked again, is picked and saved as at first", { picked: await picked(), saved: savedMode() });
   await closeSettings();
   const cow = await newChat("cow chat");
   check(fs.existsSync(path.join(DEFAULT, "demo-repo", cow?.worktreeLabel || "?", "deps", "lib.js")), "and the next one has the ignored files again", where(cow));
@@ -266,7 +266,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const logged = logs.length;
   await startChat("fourth chat");
   // Its page shows at once; then it's back where it was started, saying why, in a popup (docs/design.md, Error popup).
-  const said = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "That didn’t work" }) });
+  const said = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t do that" }) });
   const gone = await said.locator(".error-popup-message").textContent({ timeout: 10000 }).catch(() => null);
   check(gone === `${GONE} isn’t there any more.`, "a new chat when the folder chosen is gone says so, in a popup", gone);
   await shot("gone");

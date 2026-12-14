@@ -12,9 +12,14 @@ export interface WorktreeStatus {
   /** Uncommitted lines (staged, unstaged and untracked) added and removed. */
   added: number;
   removed: number;
+  /**
+   * Its branch's lines since it left its base branch (its task's, or the default one), committed or not: what the Changes
+   * tab's All shows, its tab's counts.
+   */
+  total: { added: number; removed: number };
   merge: MergeState;
   pr?: { number: number; url: string };
-  /** Pull requests from its branch since the worktree was made, newest first. */
+  /** Pull requests from its branch, and its earlier ones (Worktree.past), since the worktree was made, newest first. */
   prs: PullRequestSummary[];
   /** When it last saw work, in ms: its latest commit, or when it was made if that's later. */
   activeAt: number;

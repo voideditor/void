@@ -303,7 +303,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
   const { option, effort, fast, mode } = await modelFor(thread);
-  if (!option) throw new Error("Connect a provider in Settings to get replies.");
+  if (!option) throw new Error("Add a provider in Settings to get replies.");
   const via = await providers.agentFor(option);
   const window = appWindow();
   const { id, projectId } = thread;
@@ -380,7 +380,7 @@ async function compactChat(id: string): Promise<Message> {
   const thread = await app().store.thread(id);
   if (!thread) throw new Error("Chat not found.");
   const { option, effort, fast, mode } = await modelFor(thread);
-  if (!option) throw new Error("Connect a provider in Settings to compact.");
+  if (!option) throw new Error("Add a provider in Settings to compact.");
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
   const system = systemPrompt(await promptContext(thread, thread.mode ?? mode, option.id));

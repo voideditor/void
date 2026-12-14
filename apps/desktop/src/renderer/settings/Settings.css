@@ -149,7 +149,6 @@
 .connect-title {
   position: relative;
   top: -1px;
-  font-weight: var(--weight-bold);
 }
 
 .connect-note {
@@ -232,7 +231,6 @@
 .skill-name {
   flex: 1;
   min-width: 0;
-  font-weight: var(--weight-medium);
 }
 
 /* A whole pixel tall a line, so the sections under Skills, taller than the page, start on whole pixels. */

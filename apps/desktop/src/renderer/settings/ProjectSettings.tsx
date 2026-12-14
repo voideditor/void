@@ -118,22 +118,19 @@ function RepoSettings({ projectId }: { projectId: string }) {
     <>
       <ListSetting
         label="Reviewers"
-        empty="None yet: pick PR reviewer under a task box"
+        empty="No reviewers"
         items={saved.map((r) => ({
           id: r.id,
           name: r.name,
-          detail: "on each commit in a task",
           icon: <Search size={14} />,
           onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
         }))}
       />
       <ListSetting
         label="Recurring"
-        empty="None yet: pick Recurring under a task box"
+        empty="No recurring tasks"
         items={recurring.map((r) => ({ id: r.id, name: r.title, detail: EVERY[r.every], icon: <Repeat size={14} />, onRemove: removing(r.title, () => update(() => api.deleteRecurring(r.id))) }))}
       />
-      <ListSetting label="Memories" empty="Coming soon" items={[]} />
-      <ListSetting label="Skills" empty="Coming soon" items={[]} />
     </>
   );
 }

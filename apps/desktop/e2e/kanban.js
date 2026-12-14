@@ -124,7 +124,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "the board: the project's name and ⋯, no tabs or column, the box at the bottom; under it, its arrows and its worktree (what it makes is in the box opened out); nothing to say where a task goes",
     home,
   );
-  const stateOf = (title) => row(title).evaluate((el) => el.querySelector(".task-title > .status-icon")?.dataset.status ?? null).catch(() => null);
+  const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);
   check((await groupOf("Plan the work")) === "in_progress" && (await stateOf("Plan the work")) === "ready", "the task already there is In progress, its icon Ready's", { group: await groupOf("Plan the work"), state: await stateOf("Plan the work") });
   const ends = { top: await page.locator(".sidebar-top .row-main .label").allInnerTexts(), bottom: await page.locator(".sidebar-bottom .row-main .label").allInnerTexts() };
   check(JSON.stringify(ends) === JSON.stringify({ top: ["New task"], bottom: ["Settings"] }), "New task is at the sidebar's top, Settings at its bottom (New project is the + by Projects)", ends);
@@ -141,7 +141,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
-  check((await row("Write the docs").locator('button[aria-label="Send"]').count()) === 1, "its row has Send (shown on hover)");
+  check((await row("Write the docs").locator('button[aria-label="Run"]').count()) === 1, "its row has Run (shown on hover)");
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
   // ---- Just me, from the board's ⋯ (with Settings…): a person by its name and the window tinted; the next task made isn't
@@ -171,7 +171,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Private chore").waitFor({ timeout: 5000 }).catch(() => {});
   const sees = (title) => row(title).locator(".task-share-icon").getAttribute("aria-label");
   const ghosts = { chore: await sees("Private chore"), docs: await sees("Write the docs") };
-  check(ghosts.chore === "Only you" && ghosts.docs === "Shared with team", "who sees it, at its row's right: just you; a shared one's, the team", ghosts);
+  check(ghosts.chore === "Just me" && ghosts.docs === "Shared with team", "who sees it, at its row's right: just you; a shared one's, the team", ghosts);
   const unghosted = await page.locator(".kanban .composer .just-me").waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false);
   check(
     unghosted && (await background()) === plain && (await page.evaluate(() => localStorage.getItem("task-visibility:p-demo"))) === "shared",
@@ -191,25 +191,26 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- a row, as Linear's: its title, its next step's column, who sees it, who made it (their face), when; Send and ⋯ only on hover; its group's
-  // name with a count, its title starting where that name does
+  // ---- a row, as Linear's: its state (Send, on hover, for a backlog one), its title, its pull requests, its lines, its
+  // priority, who sees it, who made it (their face), when; Send and ⋯ only on hover; its group's name with a count, its title
+  // starting where that name does
   await page.mouse.move(2, 400);
   const rowLook = await page.evaluate(() => {
     const r = [...document.querySelectorAll(".kanban .task-row")].find((el) => el.dataset.title === "Write the docs");
     const group = r.closest(".kanban-group");
     return {
       columns: [...r.children].map((c) => c.getAttribute("class")),
-      under: Math.round(r.querySelector(".task-title > .status-icon").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
+      under: Math.round(r.querySelector(".task-title > .label").getBoundingClientRect().left - group.querySelector(".kanban-heading .label").getBoundingClientRect().left),
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
-      step: getComputedStyle(r.querySelector(".task-step")).visibility,
+      step: getComputedStyle(r.querySelector(".task-state .task-run")).visibility,
       heading: group.querySelector(".kanban-heading .label").textContent,
       count: group.querySelector(".kanban-count").textContent,
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-title", "task-step", "task-priority", "task-share", "task-person", "task-time", "task-actions"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "task-actions"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
@@ -217,11 +218,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.step === "hidden" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
-    "a row: its state's icon under its group's name, its title, its next step's place, its priority, who sees it, who made it (their face), when; Send and ⋯ only on hover; under Backlog, with its count",
+    "a row: its state (Run), its title where its group's name is, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Run and ⋯ only on hover; under Backlog, with its count",
     rowLook,
   );
   await row("Write the docs").hover();
-  check((await row("Write the docs").getByRole("button", { name: "Send" }).isVisible()) === true, "hovered, a backlog task's row shows Send");
+  check((await row("Write the docs").getByRole("button", { name: "Run" }).isVisible()) === true, "hovered, a backlog task's row shows Run");
 
   // ---- dragged into order: not dragged yet, newest first; one dragged (the board ranked, as it showed), it stays where it's
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
@@ -240,10 +241,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await page.mouse.move(a.x + 10, a.y + a.height / 2 + (b.y > a.y ? 8 : -8), { steps: 3 });
     await page.mouse.move(a.x + 10, b.y + b.height / 2, { steps: 12 });
     await sleep(150);
+    // Mid-drag: no Run shows, on the row passed over nor on the one held (its card, under the pointer).
+    runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).visibility === "visible").length));
     await page.mouse.up();
     await sleep(300);
   };
+  const runs = [];
   await drag("Write the docs", "Tidy the README");
+  check(runs[0] === 0, "while a task's dragged over others, no row shows its Run, the one held neither", runs);
   await until(async () => JSON.stringify(await backlog()) === JSON.stringify(["Write the docs", "Tidy the README", "Private chore"]), 5000).catch(() => {});
   const once = { order: await backlog(), ranks: ranked("Write the docs", "Tidy the README", "Private chore"), board: await page.locator(".kanban").count() };
   check(
@@ -310,7 +315,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- Start: its worktree's made and its agent starts; it leaves the Backlog
   await row("Write the docs").hover();
-  await row("Write the docs").getByRole("button", { name: "Send" }).click();
+  await row("Write the docs").getByRole("button", { name: "Run" }).click();
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;
@@ -488,7 +493,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor({ timeout: 5000 });
-  check((await row(T.title).locator(".task-share-icon").getAttribute("aria-label")) === "Only you", "the task from before tasks were shared: just you (it isn't shared)");
+  check((await row(T.title).locator(".task-share-icon").getAttribute("aria-label")) === "Just me", "the task from before tasks were shared: just you (it isn't shared)");
 
   // ---- back on the first task: its column as it was left there, open
   await row("Add a footer").click();

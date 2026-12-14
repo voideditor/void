@@ -45,7 +45,7 @@ interface ComposerProps {
 export function Composer(composer: ComposerProps) {
   const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
   const { onRemoveFile, dropping, suggestion, head, props, beside, children, trailing } = composer;
-  useErrorPopup(error, "That didn’t work");
+  useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
   const ready = !busy && (text.trim().length > 0 || files.length > 0);
   const submit = async (send = onSubmit) => {

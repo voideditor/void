@@ -272,14 +272,14 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   // ---- right-click: open it in an editor or Finder, or copy its path
   const items = await menuOn(links.first());
   check(
-    JSON.stringify(items) === JSON.stringify(["Open in", "Copy file path", "Copy relative path"]),
-    "right-clicking one: Open in, Copy file path, Copy relative path",
+    JSON.stringify(items) === JSON.stringify(["Open in", "Copy path", "Copy relative path"]),
+    "right-clicking one: Open in, Copy path, Copy relative path",
     items,
   );
   await shot("menu");
   await choose("Copy relative path");
   await menuOn(links.first());
-  await choose("Copy file path");
+  await choose("Copy path");
   await menuOn(links.nth(2));
   await choose("Copy relative path");
   check(

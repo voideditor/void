@@ -36,26 +36,13 @@
   view-transition-name: welcome-copy;
 }
 
-/* From one screen to the next (fade() in Welcome.tsx): the one before fades out, then the next fades in, never both at once. */
-::view-transition-old(welcome-copy) {
-  animation: welcome-out 0.15s ease-in both;
-}
-
+/* From one screen to the next (fade() in Welcome.tsx): at once, no fade. */
+::view-transition-old(welcome-copy),
 ::view-transition-new(welcome-copy) {
-  animation: welcome-in 0.2s ease-out 0.15s both;
+  animation: none;
 }
 
-@keyframes welcome-out {
-  to {
-    opacity: 0;
-  }
-}
 
-@keyframes welcome-in {
-  from {
-    opacity: 0;
-  }
-}
 
 /* A step's title and words; the first run's plugins step's (ConnectStep) as theirs. */
 .welcome-copy > h1,

@@ -101,7 +101,7 @@ const at = (dir, archived) => {
   // An archived task deleted: its branches (its agents') with it, archived as they are; asked about all of them.
   const asked = await call("worktreeDeletion", "p", T);
   check(
-    asked.label === "task-1" && asked.detail === "This worktree has the task-1 branch, and its 1 chat, and its agents’ 2 branches. Are you sure you want to delete them? This is irreversible.",
+    asked.label === "task-1" && asked.detail === "Deletes branch task-1, its chat and its 2 agents’ branches. Can’t be undone.",
     "deleting an archived task asks about its branch, its chat and its agents' branches",
     asked,
   );

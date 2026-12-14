@@ -28,6 +28,7 @@ import { skillHandlers } from "./skills";
 import { say, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks } from "./tasks";
 import { closeTerminals, smokeShell, terminalHandlers } from "./terminal";
+import { finished } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { keepUpdated, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
@@ -52,6 +53,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   const ai = await registerAiIpc(store, stateChanged);
   registerReviews({ say, replying: replyingThreads, failed: replyFailed });
   onReplyEnded((threadId) => {
+    void finished(threadId).then(stateChanged);
     void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err));
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
   });

@@ -1,24 +1,22 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import { Collapsible, Tabs } from "radix-ui";
+import { Collapsible } from "radix-ui";
 import { memo, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
-import { Group, Panel, Separator } from "react-resizable-panels";
 import "react-diff-view/style/index.css";
-import type { ChangesScope, CommitSummary, PullRequestSummary } from "../shared/types";
+import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
-import { PullRequestIcon } from "./PullRequestIcon";
 import { useProjectStatus } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { ago } from "./time";
 import { Tip } from "./Tip";
 import "./DiffView.css";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
+import { ChangesBar, type ListedFile } from "./ChangesBar";
 
 /** Files with more changed lines than this start closed, so the pane opens quickly. */
 const LARGE = 1000;
@@ -61,6 +59,7 @@ function typed(file: FileData): FileData {
   const type = file.type === "modify" && (zero(file.newRevision) ? "delete" : zero(file.oldRevision) && "add");
   return type ? { ...file, type } : file;
 }
+
 
 /** A unified diff's files. */
 export function diffFiles(diff: string): FileData[] {
@@ -142,9 +141,9 @@ function useDrawn(files: FileData[] | undefined) {
 }
 
 /**
- * A worktree's changes, file by file, looked at again every few seconds. At the left, its files (picking one goes to it), and
- * under them which changes show (all its branch's since it left its base, those not committed yet, or a commit's) and its
- * branch's pull requests.
+ * A worktree's changes, file by file, looked at again every few seconds, taking all of the column's width: over them, one
+ * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, or a commit's;
+ * its branch's pull requests), its files (picking one goes to it), and their lines all told.
  */
 export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; projectId: string | null; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
   const fileMenu = useFileMenu();
@@ -156,6 +155,8 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   const commit = isCommit(scope);
   const { data, error, refetch } = useQuery({
     ...diffQuery(cwd, scope),
+    // Another scope picked: what was shown stays till its changes are read, nothing blanking in between.
+    placeholderData: keepPreviousData,
     // A commit's changes stay as they are. Not while it fails: its popup would come back each time.
     refetchInterval: (query) => (commit || query.state.status === "error" ? false : 5000),
     refetchOnWindowFocus: !commit,
@@ -163,6 +164,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   });
   useErrorPopup(error, "Couldn’t load the changes", () => void refetch());
   const files = useMemo(() => (data === undefined ? undefined : diffFiles(data)), [data]);
+  const listed = useMemo(() => files?.map(listedOf), [files]);
   // Files opened or closed by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = (key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open }));
@@ -177,36 +179,26 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   };
   return (
     <div className="review">
-      <Group orientation="horizontal" className="review-split">
-        <Panel id="review-list" defaultSize="36%" minSize="150px" className="review-list">
-          <Group orientation="vertical">
-            <Panel id="review-files" minSize="40px" className="review-files">
-              {files?.map((file) => (
-                <button key={keyOf(file)} type="button" className="review-file" data-type={file.type} onClick={() => goTo(keyOf(file))}><FileLabel file={file} /></button>
-              ))}
-            </Panel>
-            <Separator className="split-handle-row" />
-            <Panel id="review-history" defaultSize="40%" minSize="64px">
-              <History commits={commits} prs={prs} scope={scope} onShow={show} onOpenPr={onOpenPr} />
-            </Panel>
-          </Group>
-        </Panel>
-        <Separator className="split-handle" />
-        <Panel id="review-lines" minSize="200px" className="review-lines">
-          {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
-          {!!files?.length && (
-            <div className="changes" ref={scroller}>
-              {files.map((file) => {
-                const key = keyOf(file);
-                const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => setOpen(key, open) };
-                return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
-              })}
-            </div>
-          )}
-        </Panel>
-      </Group>
+      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} onShow={show} onGoTo={goTo} onOpenPr={onOpenPr} />
+      {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
+      {!!files?.length && (
+        <div className="changes" ref={scroller}>
+          {files.map((file) => {
+            const key = keyOf(file);
+            const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => setOpen(key, open) };
+            return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
+          })}
+        </div>
+      )}
     </div>
   );
+}
+
+/** A file as the bar lists it: its key, name, folder and lines. */
+function listedOf(file: FileData): ListedFile {
+  const path = pathOf(file);
+  const { added, removed } = statsOf(file);
+  return { key: keyOf(file), name: nameOf(path), folder: path.slice(0, Math.max(path.lastIndexOf("/"), 0)), added, removed };
 }
 
 type FileChangesProps = Pick<ChangedFileProps, "file" | "lines" | "control"> & {
@@ -245,51 +237,14 @@ function FileChanges({ file, path, fileMenu, onEdit, node, ...shown }: FileChang
   );
 }
 
-function History({ commits, prs, scope, onShow, onOpenPr }: { commits: CommitSummary[]; prs: PullRequestSummary[]; scope: ChangesScope; onShow: (scope: ChangesScope) => void; onOpenPr: (url: string) => void }) {
-  const choice = (value: ChangesScope, label: string, detail?: string) => (
-    <button key={value} type="button" className={clsx("review-scope", scope === value && "selected")} aria-pressed={scope === value} onClick={() => onShow(value)}>
-      <span className="label">{label}</span>
-      {detail && <span className="review-scope-detail">{detail}</span>}
-    </button>
-  );
-  const tab = (value: string, label: string, count: number) => (
-    <Tabs.Trigger value={value} className="tab review-history-tab">
-      <span className="label">{label}</span>
-      <span className="count review-history-count">{count}</span>
-    </Tabs.Trigger>
-  );
-  return (
-    <Tabs.Root className="review-history" defaultValue="commits">
-      <Tabs.List className="tab-bar review-history-tabs">
-        {tab("commits", "Commits", commits.length)}
-        {tab("prs", "Past PRs", prs.length)}
-      </Tabs.List>
-      <Tabs.Content value="commits" className="review-history-list">
-        {choice("all", "All changes")}
-        {choice("uncommitted", "Uncommitted changes")}
-        {commits.map((c) => choice(c.hash, c.subject, `${c.short} · ${ago(c.at, true)}`))}
-      </Tabs.Content>
-      <Tabs.Content value="prs" className="review-history-list">
-        {prs.length === 0 && <p className="review-scope empty review-empty">No pull requests</p>}
-        {prs.map((pr) => (
-          <button key={pr.url} type="button" className="review-scope review-pr" onClick={() => onOpenPr(pr.url)}>
-            <span className="label"><PullRequestIcon pr={pr} size={13} />{pr.title}</span>
-            <span className="review-scope-detail">{`#${pr.number} · ${ago(pr.createdAt, true)}`}</span>
-          </button>
-        ))}
-      </Tabs.Content>
-    </Tabs.Root>
-  );
-}
-
 /** A changed file's icon, name (green when it's new, red when it's deleted), folder and line counts. */
 function FileLabel({ file }: { file: FileData }) {
   const { added, removed } = statsOf(file);
   const path = pathOf(file);
   const name = nameOf(path);
   const folder = path.slice(0, Math.max(path.lastIndexOf("/"), 0));
-  // Cut short in the middle where there isn't room, so its end (its extension) shows: "pnpm-work…ace.yaml".
-  const end = name.length > 12 ? name.slice(-8) : "";
+  // Cut short in the middle where there isn't room, so its end (its extension) shows: "pnpm-work…ace.yaml", "che…kout.ts".
+  const end = name.length > 8 ? name.slice(-Math.min(8, name.length - 3)) : "";
   return (
     <>
       <FileIcon name={name} size={13} />

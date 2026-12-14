@@ -7,12 +7,14 @@ import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
 
 /**
+ * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
+ * its label may not be (two commits of one subject).
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
  * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `heading`: the name of
  * the group under it (`.menu-label`, docs/design.md).
  */
 export type MenuEntry =
-  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean }
+  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
   | { heading: string }
   | "separator";
@@ -54,7 +56,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
     }
     return (
       <kit.Item
-        key={entry.label}
+        key={entry.id ?? entry.label}
         className={clsx("menu-item", entry.danger && "danger")}
         disabled={entry.disabled}
         data-key={entry.key}
@@ -68,6 +70,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       >
         {entry.icon}
         <span className="label">{entry.label}</span>
+        {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
         {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
       </kit.Item>
     );

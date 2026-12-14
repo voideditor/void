@@ -1,4 +1,4 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, Repeat, Search, User, X } from "lucide-react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
@@ -11,6 +11,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
+import { BotIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -28,10 +29,10 @@ const NEW_WORKTREE = "__new_worktree__";
 type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Run mode", icon: <Play size={14} />, tip: "Send now" },
+  run: { label: "Run", icon: <Play size={14} />, tip: "Send now" },
   backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queue for later" },
-  reviewer: { label: "PR reviewer", icon: <Search size={14} />, tip: "Starts an agent to review new pull requests" },
-  recurring: { label: "Recurring", icon: <Repeat size={14} />, tip: "Creates a Chat that runs every interval" },
+  reviewer: { label: "PR reviewer", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
+  recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
@@ -184,7 +185,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     <div className="new-chat" {...dropProps}>
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
-          placeholder={making === "reviewer" ? "This runs after PRs are made, e.g. “Make sure our tests are thoroughly updated based on the recent changes.”" : `Start a new Chat, ${TO_BACKLOG}`}
+          placeholder={making === "reviewer" ? "Check each PR for…" : TO_BACKLOG}
           // ⌘→ with nothing in it: the page Back left, again.
           onForward={ahead ? goForward : undefined}
           busy={busy}
@@ -357,18 +358,16 @@ function useJustMe(key: string | null) {
   return { on, pill: on && <JustMe onOff={() => setIncognito(on, false)} /> };
 }
 
-/** Just me, on: what it says pointed at; its × turns it off (no tooltip of its own). */
+/** Just me, on: no tooltip (it says what it is); its × turns it off. */
 function JustMe({ onOff }: { onOff: () => void }) {
   return (
-    <Tip label="Not shared with team">
-      <span className="pill static just-me">
-        <User size={14} />
-        <span className="pill-label">Just me</span>
-        <button type="button" className="pill-remove" aria-label="Turn off Just me" onClick={onOff}>
-          <X size={12} />
-        </button>
-      </span>
-    </Tip>
+    <span className="pill static just-me">
+      <User size={14} />
+      <span className="pill-label">Just me</span>
+      <button type="button" className="pill-remove" aria-label="Turn off Just me" onClick={onOff}>
+        <X size={12} />
+      </button>
+    </span>
   );
 }
 
@@ -377,7 +376,7 @@ function AgentChats({ target, onContinue }: { target: Target; onContinue: (threa
   if (chats.length === 0) return null;
   return (
     <div className="new-chat-agents">
-      <p className="section-label new-chat-agents-head">Or, continue these in Void</p>
+      <p className="section-label new-chat-agents-head">Continue in Void</p>
       <div className="new-chat-agents-list">
         {chats.map((thread) => (
           <button key={agentKey(thread)} type="button" className="list-item new-chat-agent" onClick={() => onContinue(thread)}>

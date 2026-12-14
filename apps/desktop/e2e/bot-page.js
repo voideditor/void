@@ -157,7 +157,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], ["lucide-rotate-ccw-clock"]], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
     "a bot clicked: its page (not its project's settings): demo › Tests, Back first, then Instructions (picked) and Runs (History); no text box",
     opened,
   );

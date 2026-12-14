@@ -325,15 +325,15 @@ const threads = () =>
   const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
   await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
-  // What it links to, lit a moment: Providers' Connect a provider.
+  // What it links to, lit a moment: Providers' Add provider.
   const lit = await until(async () => {
     const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
     return now?.lit && now;
   }, 2000);
   await shot("connect-provider-lit");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Connect a provider",
-    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Connect a provider lit",
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add provider",
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add provider lit",
     { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
   );
   await page.keyboard.press("Escape");

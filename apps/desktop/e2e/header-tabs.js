@@ -190,29 +190,40 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     { header: await header(), view: await view(), chat: chatMode() },
   );
 
-  // ---- the column's +: as tall as its row, wider than the header's buttons; its gray only as big as before, hovered anywhere on it
-  // The task's column starts closed: its button opens it, on a new tab.
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
+  // pointed at. Opened by its button on a new tab; or, a task with changes opening with them beside it, shown already.
+  if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   const plus = page.locator(".side-tabs .tab-add");
   await plus.waitFor();
-  const sizes = await page.evaluate(() => {
-    const box = (el) => el.getBoundingClientRect();
-    const add = box(document.querySelector(".side-tabs .tab-add"));
-    const look = box(document.querySelector(".tab-add-look"));
-    const row = box(document.querySelector(".side-tabs"));
-    const toggle = box(document.querySelector('.panel-toggles .icon-button[aria-label="Side panel"]'));
-    return { add: [add.width, add.height], look: [look.width, look.height], row: Math.round(row.height - 1), toggle: [toggle.width, toggle.height], top: add.top - row.top };
-  });
-  check(same(sizes.look, [18, 18]) && sizes.add[1] === sizes.row && sizes.add[0] > sizes.toggle[0] && sizes.add[1] > sizes.toggle[1] && sizes.top === 0, "the + is as tall as its row, wider than the Side panel button, its gray as small as before", sizes);
-  const box = await plus.boundingBox();
-  const gray = () => page.evaluate(() => getComputedStyle(document.querySelector(".tab-add-look")).backgroundColor);
-  await page.mouse.move(box.x + 2, box.y + 2);
-  const atCorner = await gray();
-  await page.mouse.move(box.x + box.width + 40, box.y + box.height / 2);
-  const away = await gray();
-  check(atCorner === "rgba(0, 0, 0, 0)" && away === "rgba(0, 0, 0, 0)", "hovered, at its very corner, or away: nothing behind it (no hover effects on tabs)", { atCorner, away });
+  const looks = () =>
+    page.evaluate(() => {
+      const look = (el) => {
+        if (!el) return null;
+        const [b, svg] = [el.getBoundingClientRect(), el.querySelector("svg").getBoundingClientRect()];
+        return { size: [b.width, b.height], icon: [svg.width, svg.height], bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius, color: getComputedStyle(el).color };
+      };
+      return { side: look(document.querySelector(".side-tabs .tab-add")), main: look(document.querySelector(".main-header .main-tab-add")) };
+    });
+  await page.mouse.move(0, 0);
+  const rest = await looks();
+  const pointAt = async (locator) => {
+    const b = await locator.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForTimeout(150);
+  };
+  await pointAt(plus);
+  const sideHover = (await looks()).side;
+  const mainPlus = page.locator(".main-header .main-tab-add");
+  const mainHover = (await mainPlus.count()) ? (await pointAt(mainPlus), (await looks()).main) : null;
+  await page.mouse.move(0, 0);
+  check(
+    !!rest.main && same(rest.side, rest.main) && same(sideHover, mainHover) && sideHover.bg !== rest.side.bg,
+    "the column's + is the task tabs' own: as big, its icon as big, the same gray behind it pointed at",
+    { rest, sideHover, mainHover },
+  );
   const sideTabs = () => page.evaluate(() => [...document.querySelectorAll(".side-tab")].map((t) => t.textContent + (t.classList.contains("selected") ? "*" : "")));
   const before = (await sideTabs()).length;
+  const box = await plus.boundingBox();
   await page.mouse.click(box.x + 2, box.y + 2);
   await until(async () => (await sideTabs()).length === before + 1);
   check((await sideTabs()).length === before + 1, "clicked at its corner, it opens a new tab", await sideTabs());

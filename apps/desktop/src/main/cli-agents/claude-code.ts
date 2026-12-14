@@ -134,9 +134,14 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
 }
 
 /** A turn's messages, into events: its words as they stream, its tool calls (not its subagents'), how it ended. */
-class ClaudeTurn {
+export class ClaudeTurn {
   private messageId = "";
-  private readonly streamed = new Set<string>();
+  /**
+   * Each message's text as it came streamed. Claude Code then sends the message again, whole, a block to a message (its
+   * text's block 0 there, though it streamed as block 1 after its thinking): its text, said already, is said again only if
+   * it never came streamed. Keyed by block number, a title came out twice ("Fix totalsFix totals").
+   */
+  private readonly streamed = new Map<string, string>();
   /** Tool calls of a subagent (Task), which show only as the Task call. */
   private readonly inner = new Set<string>();
   failure: string | null = null;
@@ -164,15 +169,15 @@ class ClaudeTurn {
     if (event.type === "message_start") this.messageId = event.message.id;
     if (event.type !== "content_block_delta" || event.delta.type !== "text_delta") return;
     this.turn.emit({ type: "text", delta: event.delta.text });
-    this.streamed.add(`${this.messageId}:${String(event.index)}`);
+    this.streamed.set(this.messageId, (this.streamed.get(this.messageId) ?? "") + event.delta.text);
   }
 
   private assistant(message: Extract<SDKMessage, { type: "assistant" }>): void {
-    message.message.content.forEach((block, index) => {
+    message.message.content.forEach((block) => {
       if (block.type === "tool_use" && message.parent_tool_use_id) this.inner.add(block.id);
       else if (block.type === "tool_use") this.turn.emit({ type: "tool-start", id: block.id, ...splitName(block.name), input: block.input });
       // Text that didn't come streamed.
-      else if (block.type === "text" && !message.parent_tool_use_id && !this.streamed.has(`${message.message.id}:${String(index)}`)) this.turn.emit({ type: "text", delta: block.text });
+      else if (block.type === "text" && !message.parent_tool_use_id && !(this.streamed.get(message.message.id) ?? "").includes(block.text)) this.turn.emit({ type: "text", delta: block.text });
     });
     if (message.error) this.failure ??= message.error;
   }

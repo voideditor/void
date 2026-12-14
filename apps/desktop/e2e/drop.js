@@ -114,9 +114,9 @@ const partsOf = (message) =>
     return page.locator(`${scope} .composer-files .file-chip-name`).allTextContents();
   };
   const dropping = (scope) => page.locator(`${scope} .composer-box.dropping`).count();
-  /** What the input box says went wrong, in its popup ("That didn’t work"; docs/design.md, Error popup): once there are `n`, their words. */
+  /** What the input box says went wrong, in its popup ("Couldn’t send"; docs/design.md, Error popup): once there are `n`, their words. */
   const errorText = async (n) => {
-    const words = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "That didn’t work" }) }).locator(".error-popup-message");
+    const words = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t send" }) }).locator(".error-popup-message");
     for (let i = 0; i < 30 && (await words.count()) !== n; i++) await sleep(100);
     return words.allTextContents();
   };

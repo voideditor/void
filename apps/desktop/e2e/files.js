@@ -121,15 +121,24 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await openTask();
   await page.locator(".thread-composer textarea").waitFor();
 
-  // ---- a chat's column starts closed, with no tabs; its button opens it on a new tab; + adds another, at the end
+  // ---- a chat with changes starts with them beside it: its column shown, Changes in front, its button pressed; their tab
+  // closed, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
+  const first = { tabs: await sideTabs(), shown: await shownSideTab().catch(() => null), pressed: await sideButton.getAttribute("aria-pressed") };
+  check(same(first, { tabs: ["Changes"], shown: "Changes", pressed: "true" }), "a chat with changes starts with them beside it: its column shown, Changes in front", first);
+  await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
+  await page.locator('.side button[aria-label="Close Changes"]').click();
+  check(same(await sideTabs(), ["New tab"]), "their tab closed: a new tab in its place", await sideTabs());
+  await sideButton.click();
+  await page.locator(".side").waitFor({ state: "detached" });
   const closed = { side: await page.locator(".side, .side-tab").count(), pressed: await sideButton.getAttribute("aria-pressed") };
-  check(same(closed, { side: 0, pressed: "false" }), "the column beside a chat starts closed, with no tabs", closed);
+  check(same(closed, { side: 0, pressed: "false" }), "its button closes the column", closed);
   await sideButton.click();
   await page.locator(".side").waitFor();
-  check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
-  const options = await page.locator(".side-new-option").allInnerTexts();
-  check(same(options, ["New Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
+  check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "and opens it again, on a new tab", await sideTabs());
+  const options = await page.locator(".side-new-option .label").allInnerTexts();
+  check(same(options, ["Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");
@@ -167,13 +176,13 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await shot("files");
 
   // ---- a file's menu, in the tree and on its tab: Open in (an editor, or Finder); its path
-  const FILE_MENU = ["Open in", "Copy file path", "Copy relative path"];
+  const FILE_MENU = ["Open in", "Copy path", "Copy relative path"];
   const menuItems = async () => {
     await page.locator(".menu").first().waitFor();
     return page.locator(".menu .menu-item .label").allInnerTexts();
   };
   await node("src/app.ts").click({ button: "right" });
-  check(same(await menuItems(), FILE_MENU), "right-clicking a file in the tree: Open in, Copy file path, Copy relative path", await menuItems());
+  check(same(await menuItems(), FILE_MENU), "right-clicking a file in the tree: Open in, Copy path, Copy relative path", await menuItems());
   await page.locator(".menu .menu-item", { hasText: /^Open in$/ }).hover();
   // Into the submenu as a hand goes, across the menu toward it (a jump straight there closes it, as Radix reads it).
   const finder = page.locator(".menu .menu-item", { hasText: /^Finder$/ });
@@ -357,7 +366,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await until(async () => (await page.locator(".menu").count()) === 0, 2000);
   const gitkeepRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^\.gitkeep$/ }) });
   await gitkeepRow.locator('button[aria-label="More"]').click();
-  check(same(await menuItems(), ["Copy file path", "Copy relative path"]), "a deleted file's: only its path", await menuItems());
+  check(same(await menuItems(), ["Copy path", "Copy relative path"]), "a deleted file's: only its path", await menuItems());
   await page.keyboard.press("Escape");
   await until(async () => (await page.locator(".menu").count()) === 0, 2000);
   // ↗ edits it in Files.
@@ -378,33 +387,51 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check((await shownSideTab()) === "Files" && (await marked.innerText()).includes("changed by the agent"), "which opens it in Files, at that line", await marked.innerText().catch(() => null));
   await shot("edit-from-changes");
 
-  // ---- Changes' left column: its files (picking one goes to it), and under them, on a line dragged to give them room, which changes
-  // (Commits: all the branch's, those not committed yet, or a commit's) and Past PRs, a tab each
+  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (All changes,
+  // Uncommitted, a commit's), its files (one picked, it's gone to), and the lines all told at its right
   fs.writeFileSync(path.join(FEATURE, "big.txt"), `${Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n")}\n`);
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
-  await until(async () => (await page.locator(".review-file").count()) === 4, 8000);
-  const listed = () => page.locator(".review-file").evaluateAll((els) => els.map((el) => el.querySelector(".changed-file-name").textContent));
-  const shownFiles = await page.locator(".changes .changed-file-name").allTextContents();
-  check(same(await listed(), shownFiles) && same(shownFiles, [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "at the left, the files changed, as at the right", { listed: await listed(), shownFiles });
-  const scopes = () => page.locator(".review-scope").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  const commitsCount = () => page.locator(".review-history-tab", { hasText: "Commits" }).locator(".review-history-count").textContent();
-  check(same(await scopes(), ["All changes *", "Uncommitted changes"]) && (await commitsCount()) === "0", "under them, on its Commits tab: none yet, all the changes shown", await scopes());
-  // The line over them, dragged up: they get the room, the files less.
-  const historyHeight = () => page.locator(".review-history").evaluate((el) => Math.round(el.getBoundingClientRect().height));
-  const handle = await page.locator(".review-list .split-handle-row").boundingBox();
-  const lower = await historyHeight();
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2 - 60, { steps: 6 });
-  await page.mouse.up();
-  const higher = await historyHeight();
-  check(Math.abs(higher - lower - 60) <= 2, "the line between the files and Commits, dragged up, gives Commits the room", { lower, higher });
+  await until(async () => (await page.locator(".changes .changed-file").count()) === 4, 8000);
+  const listed = () => page.locator(".changes .changed-file-name").allTextContents();
+  /** A picker in Changes' bar opened: its entries ("name *" picked, "· detail"), "[heading]", "—"; shut again. */
+  const menuOf = async (label) => {
+    await page.locator(`.side .review-bar button[aria-label="${label}"]`).click();
+    await page.locator(".menu").waitFor();
+    const got = await page.locator(".menu").evaluate((m) =>
+      [...m.children].map((el) =>
+        el.classList.contains("menu-label") ? `[${el.textContent}]` : el.classList.contains("menu-separator") ? "—" : `${el.querySelector(".label")?.textContent}${el.dataset.checked !== undefined ? " *" : ""}${el.querySelector(".menu-value") ? ` · ${el.querySelector(".menu-value").textContent}` : ""}`,
+      ),
+    );
+    await page.keyboard.press("Escape");
+    await page.locator(".menu").waitFor({ state: "detached" });
+    return got;
+  };
+  const pick = async (label, name) => {
+    await page.locator(`.side .review-bar button[aria-label="${label}"]`).click();
+    await page.locator(".menu .menu-item", { hasText: name }).first().click();
+    await page.locator(".menu").waitFor({ state: "detached" });
+  };
+  const scopes = async () => (await menuOf("Changes shown")).filter((e) => !e.startsWith("[") && e !== "—" && !e.startsWith("No pull requests")).map((e) => e.replace(/ · .*$/, ""));
+  const bar = await page.locator(".side .review-bar").evaluate((b) => ({
+    pickers: [...b.querySelectorAll(".pill-label")].map((l) => l.textContent),
+    totals: b.querySelector(".review-totals")?.textContent.replace(/\s+/g, " "),
+    beside: document.querySelectorAll(".side .review-list, .side .review-file, .side .split-handle-row").length,
+    wide: Math.round(document.querySelector(".side .changes").getBoundingClientRect().width) === Math.round(document.querySelector(".side .review").getBoundingClientRect().width),
+  }));
+  check(
+    same(bar.pickers, ["All changes", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
+    "Changes: a bar over them (All changes, 4 files, the lines all told at its right), nothing beside them, their width the column's",
+    bar,
+  );
+  const files = await menuOf("Files");
+  check(same(files.map((f) => f.replace(/ · .*$/, "")), await listed()) && same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "its files' picker lists the files changed, as below, each with its folder and lines", files);
+  check(same(await scopes(), ["All changes *", "Uncommitted"]), "which changes show: all of them at first, or those not committed; no commits yet", await scopes());
   // Picking a file goes to its lines, opening them (the last can only go as far as the end).
   const bigRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^big\.txt$/ }) });
   await bigRow.locator(".changed-file-toggle").click();
   await page.locator(".changes").evaluate((el) => (el.scrollTop = 0));
   check((await bigRow.getAttribute("data-state")) === "closed", "a file closed by hand stays closed");
-  await page.locator(".review-file", { hasText: "big.txt" }).click();
+  await pick("Files", "big.txt");
   const placed = await until(
     () =>
       page.evaluate(() => {
@@ -414,7 +441,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
       }),
     3000,
   );
-  check(placed, "picking one in the list goes to it, at the top, and opens it");
+  check(placed, "picking one in the files' picker goes to it, at the top, and opens it");
   // Its 300 lines, past 200, in two tables of them, each laid out only near the view: read as one, in order, their columns lined up.
   const pieces = await bigRow.evaluate((el) => {
     const tables = [...el.querySelectorAll(".diff-chunk > table.diff")];
@@ -430,17 +457,18 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   // A commit: listed; all the changes still since main; those not committed, only what's left.
   git(FEATURE, "add", "src/app.ts", ".gitkeep");
   git(FEATURE, "commit", "-qm", "Port from the editor");
-  await until(async () => (await commitsCount()) === "1", 8000);
-  check(same(await scopes(), ["All changes *", "Uncommitted changes", "Port from the editor"]), "the branch's commit is listed under Commits", await scopes());
-  const commitDetail = await page.locator(".review-scope").nth(2).locator(".review-scope-detail").textContent();
-  check(/^[0-9a-f]{7} · (just now|\dm ago)$/.test(commitDetail), "with its short hash and when (not its author: the branch's are the user's own)", commitDetail);
+  await until(async () => (await scopes()).includes("Port from the editor"), 8000);
+  const scopeEntries = await menuOf("Changes shown");
+  check(same(await scopes(), ["All changes *", "Uncommitted", "Port from the editor"]) && scopeEntries.includes("[Commits]"), "the branch's commit is listed, under Commits", scopeEntries);
+  const commitDetail = scopeEntries.find((e) => e.startsWith("Port from the editor"))?.replace(/^.* · (?=[0-9a-f]{7})/, "");
+  check(/^[0-9a-f]{7} · (just now|\dm ago)$/.test(commitDetail ?? ""), "with its short hash and when (not its author: the branch's are the user's own)", commitDetail);
   check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "all the changes are still those since main", await listed());
-  await page.locator(".review-scope", { hasText: "Uncommitted changes" }).click();
+  await pick("Changes shown", "Uncommitted");
   await until(async () => same(await listed(), ["big.txt", "notes.txt"]), 5000);
-  check(same(await listed(), ["big.txt", "notes.txt"]) && same(await scopes(), ["All changes", "Uncommitted changes *", "Port from the editor"]), "Uncommitted changes: only what's not committed", await listed());
-  await page.locator(".review-scope", { hasText: "Port from the editor" }).click();
+  check(same(await listed(), ["big.txt", "notes.txt"]) && same(await scopes(), ["All changes", "Uncommitted *", "Port from the editor"]), "Uncommitted: only what's not committed", await listed());
+  await pick("Changes shown", "Port from the editor");
   await until(async () => same(await listed(), [".gitkeep", "app.ts"]), 5000);
-  check(same(await listed(), [".gitkeep", "app.ts"]), "a commit: only its own changes", await listed());
+  check(same(await listed(), [".gitkeep", "app.ts"]) && (await page.locator('.side .review-bar button[aria-label="Changes shown"] .pill-label').textContent()) === "Port from the editor", "a commit: only its own changes, its subject on the picker", await listed());
 
   // ---- the project's row in the sidebar opens its Kanban, the project's row the selected one; a new chat in the worktree
   // shown is its box's Worktree picker away, the project's row still the selected one

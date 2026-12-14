@@ -1,50 +1,35 @@
-import { Archive, Circle, CircleAlert, CircleCheck, CircleDashed, CircleDot, GitMerge, GitPullRequestArrow, Timer, type LucideIcon } from "lucide-react";
 import type { TaskStatus } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
+import { StateIcon } from "./stateIcons";
 import { showError } from "./ui/ErrorPopups";
 
 /**
- * A task's state (its TaskStatus, shared/kanban.ts: worked out, and shared with the team), an icon at its row's left while
- * it's in progress: Running (working), an agent's at work on it; Needs feedback, it waits on you (needs_you: asking; ready:
- * its agents all done, paused); Created PR (in_pr), its pull request open; Merged PR (merged), its row suggesting Done.
- * Backlog, not started.
+ * A task's state (its TaskStatus, shared/kanban.ts: worked out, and shared with the team): while it's in progress, Running
+ * (working), an agent's at work on it; Needs feedback (needs_you), one asks you; Ready (ready), its agents all done; In PR
+ * (in_pr), its pull request open; Merged (merged). Backlog, not started. Its row says it with a dot (TaskRow).
  */
 export type Status = "working" | "needs_you" | "ready" | "in_pr" | "backlog" | "merged";
 export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", working: "working", ready: "ready", in_pr: "in_pr", unassigned: "backlog", done: "merged" };
 
 /**
- * The board's groups, Linear's: a task moves on its own only from Backlog (or Todo, moved there) to In progress, as it's
- * started; it's Done only once you mark it so (a merged one's row suggests it); Archived, those archived. Then Bots
- * (BoardBots: its PR reviewers). Done and Archived folded at first, as Linear folds what's finished.
+ * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those you marked so
+ * (a task moves on its own only from Backlog, or Todo, to In progress, as it's started); In progress; Todo; Backlog. Then
+ * those out of that line: Recurring, those asked again every hour, day or week; Archived; then Bots (BoardBots: its PR
+ * reviewers). Done and Archived folded at first, as Linear folds what's finished.
  */
-export const GROUPS = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["archived", "Archived"]] as const;
+export const GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["archived", "Archived"]] as const;
 export type GroupId = (typeof GROUPS)[number][0];
 export const FOLDED: GroupId[] = ["done", "archived"];
-export const groupOf = (status: Status, chat?: Thread): GroupId => {
+export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => {
+  if (repeats) return "recurring";
   if (chat?.doneAt) return "done";
   if (status === "backlog") return chat?.todo ? "todo" : "backlog";
   return "in_progress";
 };
-
-/**
- * Each state's icon (lucide's, 14), in its color (styles.css), and each group's on its heading: what needs feedback an
- * alert, what's running a timer, Created PR its pull request, Merged PR its merge; Backlog a dashed ring, Todo a ring, In
- * progress a ring with a dot, Done a check, Archived a box. A row out of In progress has its group's.
- */
-const ICON: Record<Status | GroupId, LucideIcon> = {
-  working: Timer, needs_you: CircleAlert, ready: CircleAlert, in_pr: GitPullRequestArrow, merged: GitMerge,
-  backlog: CircleDashed, todo: Circle, in_progress: CircleDot, done: CircleCheck, archived: Archive,
-};
-
-/** A status's icon (or a group's), in its color (styles.css). */
-export function StatusIcon({ status }: { status: Status | GroupId }) {
-  const Icon = ICON[status];
-  return <Icon size={14} className="status-icon" data-status={status} aria-hidden />;
-}
 
 /**
  * A project's archived tasks (Archived): its worktrees archived, a task's (not an agent's branch), each its swarm manager's
@@ -66,18 +51,30 @@ export function archivedOf(state: AppState, project: Project) {
 function mark(threadId: string, save: () => Promise<AppState>, change: (t: Thread) => Thread, failed: string) {
   void updateState(save, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === threadId ? change(t) : t)) })).catch((err: unknown) => showError(failed, err));
 }
-export const setTodo = (threadId: string, todo: boolean) => mark(threadId, () => api.setTodo(threadId, todo), ({ todo: _, ...t }) => (todo ? { ...t, todo: true } : t), "Couldn’t move it");
-export const setDone = (threadId: string, done: boolean) => mark(threadId, () => api.setDone(threadId, done), ({ doneAt: _, ...t }) => (done ? { ...t, doneAt: Date.now() } : t), "Couldn’t mark it");
+export const setTodo = (threadId: string, todo: boolean) => mark(threadId, () => api.setTodo(threadId, todo), ({ todo: _, ...t }) => (todo ? { ...t, todo: true } : t), "Couldn’t change the status");
+export const setDone = (threadId: string, done: boolean) => mark(threadId, () => api.setDone(threadId, done), ({ doneAt: _, ...t }) => (done ? { ...t, doneAt: Date.now() } : t), "Couldn’t change the status");
 
 /**
  * Its Status submenu, as Linear's: a task not started, Backlog or Todo; a started one, In progress or Done (only ever yours
  * to mark); the one it's in picked out (each with its group's icon).
  */
 export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): MenuEntry[] {
-  const to = (id: GroupId, move: () => void): MenuEntry => ({ label: GROUPS.find(([g]) => g === id)?.[1] ?? id, icon: <StatusIcon status={id} />, checked: group === id, run: group === id ? () => {} : move });
+  const to = (id: GroupId, move: () => void): MenuEntry => ({ label: GROUPS.find(([g]) => g === id)?.[1] ?? id, icon: <StateIcon state={id} />, checked: group === id, run: group === id ? () => {} : move });
   return chat.unassigned
     ? [to("backlog", () => setTodo(chat.id, false)), to("todo", () => setTodo(chat.id, true))]
     : [to("in_progress", () => setDone(chat.id, false)), to("done", () => setDone(chat.id, true))];
+}
+
+/**
+ * A chat archived, or in a task whose worktree is: shown only to read, its input box's place a bar saying so with Restore
+ * (its task's worktree back) or Reopen (its own chat, closed); null for one that isn't.
+ */
+export function restoreOf(state: AppState, chat: Thread): { label: string; run: () => void } | null {
+  if (chat.archivedAt) return { label: "Restore", run: () => unarchive(chat.id) };
+  const project = state.projects.find((p) => p.id === chat.projectId);
+  const archived = chat.worktreePath === null ? undefined : project?.archived.find((w) => w.path === chat.worktreePath);
+  if (!project || !archived) return null;
+  return { label: "Restore", run: () => restoreWorktree(project.id, archived.task ?? archived.path) };
 }
 
 /** An archived task's: back on the board (its worktree restored, or its chat reopened), or deleted. */
@@ -86,5 +83,5 @@ export function archivedMenu({ chat, worktreePath }: { chat: Thread; worktreePat
   if (worktreePath && projectId) {
     return [{ label: "Restore", run: () => restoreWorktree(projectId, worktreePath) }, "separator", { label: "Delete…", key: "d", run: () => actions.deleteWorktree(projectId, worktreePath), danger: true }];
   }
-  return [{ label: "Reopen", run: () => unarchive(chat.id) }, "separator", { label: "Delete…", key: "d", run: () => actions.remove(chat.id), danger: true }];
+  return [{ label: "Restore", run: () => unarchive(chat.id) }, "separator", { label: "Delete…", key: "d", run: () => actions.remove(chat.id), danger: true }];
 }

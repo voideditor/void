@@ -1,13 +1,12 @@
-import { Bot, Cloud, Laptop } from "lucide-react";
 import type { RepoReviewer } from "../shared/types";
 import { RowPeople } from "./RowPeople";
-import { Tip } from "./Tip";
+import { StateIcon } from "./stateIcons";
 import { Caret } from "./ui/Caret";
 
 /**
  * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
- * task here (`Laptop`) or every pull request in the cloud (`Cloud`). Its heading as a group's, `Bot` its icon (one's made in
- * the box, its Makes a PR reviewer). A bot, clicked, its page (BotPage).
+ * task on this computer. Its heading as a group's, Bots' icon (StateIcon) on it, never on a bot's row (one's made in the
+ * box, its Makes a PR reviewer). A bot, clicked, its page (BotPage).
  */
 export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   bots: RepoReviewer[];
@@ -23,7 +22,7 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
     <section className="kanban-group" data-group="bots">
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
         <Caret open={!folded} />
-        <Bot size={14} className="status-icon" data-status="bots" aria-hidden />
+        <StateIcon state="bots" />
         <span className="label">Bots</span>
         <span className="kanban-count">{bots.length}</span>
       </button>
@@ -38,10 +37,8 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   );
 }
 
-/** A bot, a row as a task's is (its name where a task's title is): where it runs where a task's priority is; then shared and who made it, where a task's are. */
+/** A bot, a row in a task's columns (its name where a task's title is), shared and who made it where a task's are. */
 function BotRow({ bot, place, me, onOpen }: { bot: RepoReviewer; place: string | null; me: string | null; onOpen: () => void }) {
-  const local = bot.runs.kind === "local";
-  const where = local ? "Run locally" : "Run in cloud";
   return (
     <div
       className="list-item bot-row"
@@ -55,18 +52,14 @@ function BotRow({ bot, place, me, onOpen }: { bot: RepoReviewer; place: string |
         onOpen();
       }}
     >
+      <span className="task-state" />
       <span className="task-title">
         <span className="label">{bot.name}</span>
-        {place && <span className="tag task-place">{place}</span>}
+        {place && <span className="task-place">{place}</span>}
       </span>
-      <span className="task-step" />
-      <span className="task-priority">
-        <Tip label={where}>
-          <span className="task-share-icon bot-where" role="img" aria-label={where}>
-            {local ? <Laptop size={14} /> : <Cloud size={14} />}
-          </span>
-        </Tip>
-      </span>
+      <span className="task-prs" />
+      <span className="task-lines" />
+      <span className="task-priority" />
       <RowPeople shared person={me} />
       <span className="task-time" />
       <span className="task-actions" />

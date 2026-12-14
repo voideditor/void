@@ -1,7 +1,9 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
+import clsx from "clsx";
+import { Archive, FoldVertical, LoaderCircle, Play, Search } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { callText, sentText } from "../shared/spec";
 import { interrupted, open as workLeft, savedLog, specOf, toldText } from "../shared/specState";
@@ -48,9 +50,11 @@ interface ThreadViewProps {
   autoFocus?: boolean;
   /** Its mode switched, from the switch under its input box (ModeSwitch); none, no switch (a side chat's). */
   onModeChange?: ((mode: ChatMode) => void) | undefined;
+  /** Archived (restoreOf): only to read, a bar in its input box's place, Archived and this (Restore, Reopen). */
+  restore?: { label: string; run: () => void } | null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, autoFocus = true, onModeChange }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, agentsRunning, since, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -108,19 +112,35 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
         </div>
       )}
       <div className="thread-composer">
-        <Composer
-          {...draft.composer}
-          placeholder={spec ? "Add to the spec" : "Reply"}
-          onStop={replying ? () => void stop() : undefined}
-          onBack={onBack}
-          autoFocus={autoFocus}
-          suggestion={resumable ? resume : suggestion}
-          onSubmit={submit}
-          trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
-        >
-          <ModeSwitch spec={spec} onChange={onModeChange} />
-        </Composer>
+        <InputOrArchived restore={restore}>
+          <Composer
+            {...draft.composer}
+            placeholder={spec ? "Add to spec" : "Reply"}
+            onStop={replying ? () => void stop() : undefined}
+            onBack={onBack}
+            autoFocus={autoFocus}
+            suggestion={resumable ? resume : suggestion}
+            onSubmit={submit}
+            trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
+          >
+            <ModeSwitch spec={spec} onChange={onModeChange} />
+          </Composer>
+        </InputOrArchived>
       </div>
+    </div>
+  );
+}
+
+/** Its input box; archived (restoreOf), a bar in its place: its icon, Archived, and Restore (or Reopen). */
+function InputOrArchived({ restore, children }: { restore: ThreadViewProps["restore"]; children: ReactNode }) {
+  if (!restore) return children;
+  return (
+    <div className="archived-bar">
+      <Archive size={14} className="archived-bar-icon" />
+      <span className="label">Archived</span>
+      <button type="button" className="button" onClick={restore.run}>
+        {restore.label}
+      </button>
     </div>
   );
 }
@@ -367,8 +387,41 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   return (
     <>
       {files.length > 0 && <div className="message-files">{files.map((file, i) => <FileChip key={i} file={file} />)}</div>}
-      {(title || text) && <div className="message">{title && <strong className="message-title">{title}</strong>}{text}</div>}
+      {(title || text) && <MessageText title={title} text={text} />}
     </>
+  );
+}
+
+/**
+ * Its words in their bubble; past ten lines, folded there as Claude's are, fading out into the bubble, See more under them
+ * opening it all, See less folding it again. Measured before it's drawn, so it never shows unfolded first.
+ */
+function MessageText({ title, text }: { title: string | null; text: string }) {
+  const words = useRef<HTMLDivElement>(null);
+  const [long, setLong] = useState(false);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const el = words.current;
+    if (!el || open) return;
+    const long = () => el.scrollHeight > el.clientHeight + 1;
+    setLong(long());
+    // Shown later (a kept chat shown again) or resized: measured again before that frame's drawn, never a frame after.
+    const observer = new ResizeObserver(() => flushSync(() => setLong(long())));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, title, open]);
+  return (
+    <div className={clsx("message", long && "long", open && "open")}>
+      <div ref={words} className="message-text">
+        {title && <strong className="message-title">{title}</strong>}
+        {text}
+      </div>
+      {long && (
+        <button type="button" className="button ghost small message-more" onClick={() => setOpen(!open)}>
+          {open ? "See less" : "See more"}
+        </button>
+      )}
+    </div>
   );
 }
 

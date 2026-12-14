@@ -110,8 +110,7 @@ const preview: Describe = (i) => {
 /** A PR reviewer's look at its commit's changes (the Changes tab's icon): some files', or all of them. */
 const commitChanges: Describe = (i) => {
   const paths = Array.isArray(i.paths) ? i.paths.map(str).filter(Boolean) : [];
-  if (paths.length === 0) return step(FileDiff, "Read", "the commit's changes");
-  return step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
+  return paths.length === 0 ? step(FileDiff, "Read", "the commit's changes") : step(FileDiff, "Read", `the changes to ${clip(paths.map(baseName).join(", "))}`, `the changes to ${paths.join(", ")}`);
 };
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
@@ -173,9 +172,7 @@ const TOOLS: [string, Describe][] = [
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
-  ["list_team_tasks", () => step(Users, "List", "the team's tasks")],
-  ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
-  ["read_team_chat", () => step(Users, "Read", "a team chat")],
+  ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
   ["start_preview", preview],
   ["list_branches", () => step(GitBranch, "Check", "on the branches")],

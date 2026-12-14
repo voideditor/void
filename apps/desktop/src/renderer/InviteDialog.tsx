@@ -31,7 +31,7 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
           </div>
           <div className="alert-buttons">
             <button type="button" className="link alert-aside" onClick={onNewTeam}>
-              Create a new team
+              New team
             </button>
             <Dialog.Close ref={done} className="button primary">
               Done

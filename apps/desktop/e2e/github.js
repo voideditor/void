@@ -145,15 +145,15 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const shown = async () => ({
     title: await active.locator(".divider").textContent(),
     labels: await active.locator(".setting-label").allTextContents(),
-    name: await row("New project folder").locator(".folder-name").textContent(),
-    path: await row("New project folder").locator(".folder-path").textContent(),
-    worktrees: await row("New worktree folder").locator(".folder-name").textContent(),
-    reset: await row("New project folder").getByRole("button", { name: "Reset" }).count(),
+    name: await row("Project folder").locator(".folder-name").textContent(),
+    path: await row("Project folder").locator(".folder-path").textContent(),
+    worktrees: await row("Worktree folder").locator(".folder-name").textContent(),
+    reset: await row("Project folder").getByRole("button", { name: "Reset" }).count(),
     lines: await active.evaluate((el) => [...el.querySelectorAll(".setting")].filter((r) => getComputedStyle(r).borderTopWidth !== "0px").length),
   });
   const before = await shown();
   check(
-    before.title === "New projects" && same(before.labels, ["New project folder", "New worktree folder"]) && before.lines === 0 &&
+    before.title === "New projects" && same(before.labels, ["Project folder", "Worktree folder", "Worktree mode"]) && before.lines === 0 &&
       before.name === "projects" && before.path === path.join(DATA, "projects") && before.worktrees === "worktrees" && before.reset === 0,
     "Settings › New projects, named in its divider, its rows undivided: the new project folder (the default: for data of its own, as the tests have, a folder in it) and the new worktree folder; GitHub isn't here",
     before,
@@ -162,8 +162,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await app.evaluate(({ dialog }, dir) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
   }, CHOSEN);
-  await row("New project folder").getByRole("button", { name: "Choose folder…" }).click();
-  await until(async () => (await row("New project folder").locator(".folder-path").textContent()) === CHOSEN, 3000);
+  await row("Project folder").getByRole("button", { name: "Choose folder…" }).click();
+  await until(async () => (await row("Project folder").locator(".folder-path").textContent()) === CHOSEN, 3000);
   const after = await shown();
   check(after.name === "Code" && after.path === CHOSEN && after.reset === 1, "Choose folder…: another, with Reset to go back", after);
 
@@ -279,7 +279,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await shot("made");
 
   // ---- the same name again: there's a folder of it already; said so, in a popup, and nothing made
-  const failure = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "That didn’t work" }) });
+  const failure = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t do that" }) });
   /** What the popup saying it didn't work says (docs/design.md, Error popup), once it shows; then it's closed, by its ×. */
   const saidSo = async () => {
     await failure.waitFor({ timeout: 15000 });

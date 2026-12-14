@@ -20,17 +20,22 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const folder = await stat(w.path).catch(() => null);
       if (!folder?.isDirectory()) return [];
       const branch = w.branch !== defaultBranch ? w.branch : null;
-      // Newest first; its branch's name may have had some before this worktree was made.
+      // Newest first; its branch's name may have had some before this worktree was made. Its earlier branches' too, in its
+      // list (a task gone on after its pull request merged), not in its merge state: that's its branch's now.
       const own = prs.filter((pr) => pr.headRefName === branch);
+      const mine = new Set([branch, ...(w.past ?? [])]);
       const since = folder.birthtimeMs || 0;
       // A task's branches started off it, so they have its commits: they don't count as having taken them in.
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
-      const [lines, merge, committedAt] = await Promise.all([
+      // Its branch's base: its task's branch, for an agent's; else the default one.
+      const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
+      const [lines, total, merge, committedAt] = await Promise.all([
         uncommittedLines(w.path),
+        baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
         mergeState(repo, branch, own[0], taskBranches),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
       ]);
-      return [[w.path, { ...lines, ...merge, prs: own.filter((pr) => pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
+      return [[w.path, { ...lines, total, ...merge, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
     }),
   );
   return Object.fromEntries(statuses.flat());
@@ -39,11 +44,12 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
 const untracked = async (dir: string) => (await git(dir, "ls-files", "--others", "--exclude-standard", "-z").catch(() => "")).split("\0").filter(Boolean).slice(0, 500);
 
 /** Lines added and removed since HEAD, untracked files' counted as added (as far as 8 MB of them). */
-async function uncommittedLines(dir: string): Promise<{ added: number; removed: number }> {
+/** Lines added and removed since a commit, committed or not: tracked files against it, then untracked files, as new. */
+async function linesSince(dir: string, since: string): Promise<{ added: number; removed: number }> {
   let added = 0;
   let removed = 0;
   // A binary file's counts are "-\t-".
-  for (const [, plus = 0, minus = 0] of (await git(dir, "diff", "HEAD", "--numstat", "-z").catch(() => "")).split("\0").map((record) => /^(\d+)\t(\d+)\t/.exec(record) ?? [])) {
+  for (const [, plus = 0, minus = 0] of (await git(dir, "diff", since, "--numstat", "-z").catch(() => "")).split("\0").map((record) => /^(\d+)\t(\d+)\t/.exec(record) ?? [])) {
     added += Number(plus);
     removed += Number(minus);
   }
@@ -56,6 +62,8 @@ async function uncommittedLines(dir: string): Promise<{ added: number; removed: 
   }
   return { added, removed };
 }
+
+const uncommittedLines = (dir: string) => linesSince(dir, "HEAD");
 
 /** A unified diff, plain whatever the user's git config says (colors, external diff tools, prefixes), its paths as they are. */
 const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>

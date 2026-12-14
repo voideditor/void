@@ -1,4 +1,3 @@
-import { History } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useRef, type ReactNode } from "react";
 import { titled } from "../shared/instructions";
@@ -17,7 +16,7 @@ import { MarkdownDoc } from "./ui/MarkdownDoc";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
-  { value: "runs", label: "Runs", icon: <History size={14} className="tab-icon" aria-hidden /> },
+  { value: "runs", label: "Runs" },
 ];
 
 /**

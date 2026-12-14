@@ -25,91 +25,15 @@ export interface Worktree {
   task?: string;
   /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
   own?: boolean;
+  /**
+   * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
+   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
+   */
+  past?: string[];
 }
 
-/**
- * - unmerged: the branch has commits no other branch has
- * - pr-open: a pull request for the branch is open
- * - merged: its commits are in another branch, or its pull request was merged
- * - none: the default branch, a detached HEAD, or a branch with no commits of its own
- */
-export type MergeState = "none" | "unmerged" | "pr-open" | "merged";
-
-export interface WorktreeStatus {
-  /** Uncommitted lines (staged, unstaged and untracked) added and removed. */
-  added: number;
-  removed: number;
-  merge: MergeState;
-  pr?: { number: number; url: string };
-  /** Pull requests from its branch since the worktree was made, newest first. */
-  prs: PullRequestSummary[];
-  /** When it last saw work, in ms: its latest commit, or when it was made if that's later. */
-  activeAt: number;
-}
-
-export type PullRequestState = "OPEN" | "CLOSED" | "MERGED";
-
-/** A pull request on GitHub, as listed. */
-export interface PullRequestSummary {
-  number: number;
-  title: string;
-  url: string;
-  state: PullRequestState;
-  isDraft: boolean;
-  /** Its author's login. */
-  author: string;
-  headRefName: string;
-  createdAt: number;
-}
-
-/** A pull request as its page on GitHub shows it. */
-export interface PullRequestDetails extends PullRequestSummary {
-  body: string;
-  baseRefName: string;
-  additions: number;
-  deletions: number;
-  /** Its comments and reviews, oldest first. */
-  conversation: PullRequestComment[];
-  /** Comments on lines of its changes, oldest first. */
-  reviewComments: ReviewComment[];
-  /** Its changes, as a unified diff; empty when `diffError` says why there's none. */
-  diff: string;
-  diffError?: string;
-}
-
-export interface PullRequestComment {
-  id: string;
-  author: string;
-  body: string;
-  createdAt: number;
-  /** For a review: what it said of the changes. */
-  review?: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "DISMISSED";
-}
-
-/** Which version of a line a comment is on: the old one (a removed line) or the new one. */
-export type DiffSide = "LEFT" | "RIGHT";
-
-export interface ReviewComment {
-  id: number;
-  path: string;
-  /** The line it's on; null once the code under it has changed (outdated). */
-  line: number | null;
-  side: DiffSide;
-  author: string;
-  body: string;
-  createdAt: number;
-  /** The comment its thread starts with, for a reply. */
-  inReplyTo?: number;
-}
-
-/** A comment on a line of a pull request, kept on this computer until the review is submitted. */
-export interface PendingComment {
-  id: string;
-  path: string;
-  line: number;
-  side: DiffSide;
-  body: string;
-}
+/** A worktree's merge state and pull requests (shared/pullRequests.ts). */
+export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
 /** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
 export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
@@ -336,6 +260,14 @@ export interface Thread {
   mode?: ChatMode;
   /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
   unassigned?: true;
+  /** Not started, and moved to the Kanban's Todo (its row's Move to Todo) out of its Backlog. */
+  todo?: true;
+  /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
+  doneAt?: number;
+  /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
+  finishedAt?: number;
+  /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
+  seenAt?: number;
   /** When it was started, a task that waited in the Backlog first (its place on the board from then); unset, when it was made. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */

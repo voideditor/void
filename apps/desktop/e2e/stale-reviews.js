@@ -154,6 +154,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await shot("settings");
   await toggle.click();
   await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === false, 5000);
+  // The page shows it a frame or so after it's saved.
+  await until(async () => (await toggle.getAttribute("aria-checked")) === "false", 5000);
   const turnedOff = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}), switches: await row.getByRole("switch").count() };
   check(turnedOff.shown === "false" && turnedOff.saved === false, "clicked, it's off, and saved so", turnedOff);
   const older = await until(() => {
@@ -163,6 +165,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   check(!!older, "off: the older commits passed over are reviewed after all, by each reviewer", runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]));
   await toggle.click();
   await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === true, 5000);
+  await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
   const turnedOn = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}) };
   check(turnedOn.shown === "true", "clicked again, it's on again", turnedOn);
   await page.click(".page-back");

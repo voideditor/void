@@ -1,7 +1,7 @@
 // Rows' ⋯ menus match their right-click menus, with every action and its key: a project's in the sidebar, a task's on its
 // Kanban; keys choose entries; renaming in place a project and a task's chat (as its row's named); a project's View in
-// Settings; Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker. Replies come from the
-// mock model.
+// Settings; Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
+// lined up with the button's edge on the side of what it's in the button is at. Replies come from the mock model.
 // Usage: node e2e/menus.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -161,13 +161,13 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await closeMenu();
   const frontMore = await moreMenu(task("Plan the store"));
   check(
-    same(frontMore, ["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
+    same(frontMore, ["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) && same(frontMore, frontRight),
     "⋯ and right-click give the same menu: Priority, Open in, Copy worktree name, Rename, Archive, Delete…, each with its key",
     { frontMore, frontRight },
   );
   const sections = await menu.evaluate((el) => [...el.children].map((c) => (c.classList.contains("menu-separator") ? "—" : c.querySelector(".label")?.textContent)));
   check(
-    same(sections, ["Priority", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
+    same(sections, ["Priority", "Status", "Repeats", "—", "Open in", "Copy worktree name", "—", "Rename", "—", "Archive", "Delete…"]),
     "Priority first, on its own; Open in and Copy worktree name; Rename; Archive in Delete's section, just above it",
     sections,
   );
@@ -183,7 +183,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
-  check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Rename, Delete…", await entries());
+  check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Status, Repeats, Rename, Delete…", await entries());
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
   await closeMenu();
   check((await task("Spare parts").count()) === 0, "a worktree whose chats are all closed is no task: it has no row");
@@ -306,9 +306,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.keyboard.press("d");
   await alert.waitFor({ timeout: 5000 });
   check(
-    /Delete “shop-loose”\?/.test(await alert.textContent()) &&
-      (await alert.locator(".alert-description").textContent()) === "This worktree has its 1 chat. Are you sure you want to delete them? This is irreversible.",
-    "D asks to delete it; with no branch, it names just its chat",
+    (await alert.locator(".alert-title").textContent()) === "Delete “Loose ends”?" &&
+      (await alert.locator(".alert-description").textContent()) === "Deletes its chat. Can’t be undone.",
+    "D asks to delete it, by its title; with no branch, it names just its chat",
     await alert.textContent(),
   );
   await alert.getByRole("button", { name: "Cancel" }).click();
@@ -323,6 +323,65 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     if (!archived) await sleep(200);
   }
   check(archived, "A archives it");
+
+  // ---- every menu from a button lines up with the button's edge on the side of what it's in the button is at: at its
+  // right, its right edge (the menu opening leftward); at its left, its left edge
+  /** Which edge of `button` the menu it opens lines up with: "end" (their right edges meet) or "start" (their left), else both boxes. */
+  const edgeOf = async (button, row) => {
+    if (row) await row.hover();
+    // Measured before it opens: then everything else is hidden from the accessibility tree, so found by role no more.
+    const b = await button.boundingBox();
+    await button.click();
+    const popup = page.locator(".menu").first();
+    await popup.waitFor();
+    const m = await popup.boundingBox();
+    await page.keyboard.press("Escape");
+    await popup.waitFor({ state: "detached" });
+    if (Math.abs(b.x + b.width - (m.x + m.width)) <= 1) return "end";
+    if (Math.abs(b.x - m.x) <= 1) return "start";
+    return { button: b, menu: m };
+  };
+  // A priority, so its row has one to click; the window told, as nothing in it changed it.
+  await page.evaluate((id) => window.api.setPriority(id, "high"), noteId);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  const box = page.locator(".kanban .new-chat");
+  const edges = {
+    "Projects' +": await edgeOf(page.locator('.sidebar-head button[aria-label="New project"]')),
+    "a project's ⋯": await edgeOf(project("Shop").getByRole("button", { name: "More" }), project("Shop")),
+    "the board's ⋯": await edgeOf(page.locator('.board-tools button[aria-label="More"]')),
+    "the board's filter": await edgeOf(page.locator('.board-tools button[aria-label="Filter by creator"]')),
+    "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
+    "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
+    "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
+  };
+  await box.locator('button[aria-label="Expand"]').click();
+  await box.locator('.composer-props button[aria-label="Makes"]').waitFor();
+  // Off Collapse, so its tooltip's gone from over the pills.
+  await page.mouse.move(700, 400);
+  await page.locator(".tooltip").waitFor({ state: "detached" });
+  await sleep(400);
+  edges["the box's Priority, opened out"] = await edgeOf(box.locator('.composer-props button[aria-label="Priority"]'));
+  edges["what the box makes, by Send"] = await edgeOf(box.locator('.composer-props button[aria-label="Makes"]'));
+  await box.locator('button[aria-label="Collapse"]').click();
+  await task("Jot it down").click();
+  await taskShown("Jot it down");
+  edges["a task's priority, in its title bar"] = await edgeOf(page.locator('.task-facts button[aria-label="Priority"]'));
+  check(
+    same(edges, {
+      "Projects' +": "end",
+      "a project's ⋯": "end",
+      "the board's ⋯": "end",
+      "the board's filter": "end",
+      "a task's ⋯": "end",
+      "a task's priority on its row": "end",
+      "the box's worktree": "start",
+      "the box's Priority, opened out": "start",
+      "what the box makes, by Send": "end",
+      "a task's priority, in its title bar": "end",
+    }),
+    "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
+    edges,
+  );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

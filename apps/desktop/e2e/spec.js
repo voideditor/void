@@ -234,7 +234,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   );
   await page.locator(".spec").waitFor({ timeout: 5000 }).catch(() => {});
   const asSpec = { placeholder: await page.locator(".thread-composer textarea").getAttribute("placeholder"), conversation: await page.locator(".messages:not([hidden]) :is(.message, .reply)").count() };
-  check(asSpec.placeholder === "Add to the spec" && asSpec.conversation === 0, "the chat shows as a spec over the bar, not as a conversation", asSpec);
+  check(asSpec.placeholder === "Add to spec" && asSpec.conversation === 0, "the chat shows as a spec over the bar, not as a conversation", asSpec);
   check(same(await items(), ["- Plan the app [done]"]), "what was written before is an item of it, unnumbered, done (it has a reply)", await items());
 
   // ---- an item: numbered in the chat; what the agent tells the user shows under it, nothing else of its reply
@@ -732,10 +732,10 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const before = saved().messages.length;
   await add("[revoke 99]");
   // Said in the input box's popup (docs/design.md, Error popup), until something's typed.
-  const refused = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "That didn’t work" }) });
+  const refused = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t send" }) });
   await refused.waitFor({ timeout: 5000 }).catch(() => {});
   const said = await refused.locator(".error-popup-message").innerText({ timeout: 1000 }).catch(() => null);
-  check(saved().messages.length === before && said === "There's no item 99.", "an action on an item there isn't is refused, and says so: That didn’t work, in a popup", said);
+  check(saved().messages.length === before && said === "There's no item 99.", "an action on an item there isn't is refused, and says so: Couldn’t send, in a popup", said);
   await page.locator(".thread-composer textarea").press("End");
   await page.locator(".thread-composer textarea").type(" ");
   const cleared = await refused.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
@@ -797,8 +797,13 @@ const status = (id, state) => ["item_status", { id, status: state }];
   check(same(unmarked(listed[1]), asListed.filter((i) => i.state === "done")), "with states, only the items in them", listed[1]);
 
   // ---- with the browser beside the chat (a view of its own, over the page): an item's last button's tooltip shows inside the
-  // chat's pane, not under the page. The column, closed till then, opens on a new tab.
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  // chat's pane, not under the page. The column opens on a new tab (its button; or, shown already with the chat's changes,
+  // their tab closed, a new tab in its place).
+  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  else {
+    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side button[aria-label="Close Changes"]').click();
+  }
   await page.click('.side-new-option:has-text("Browser")');
   await page.locator(".browser-address").waitFor({ timeout: 5000 });
   await item(1).locator(".spec-line").hover();

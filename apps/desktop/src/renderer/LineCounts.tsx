@@ -1,6 +1,5 @@
-import { Tip } from "./Tip";
-
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+/** A count as few characters say it: 7, 128, 1.2K, 12K, 1.2M. */
+export const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 type Lines = { added: number; removed: number };
 
@@ -10,16 +9,14 @@ export const linesOf = (statuses: Partial<Record<string, Lines>>, paths: string[
 
 /**
  * A task's uncommitted lines added and removed (+N −M): its worktree's and its agents' branches', added up (Kanban), while
- * there are any; its tooltip, Changes (clicked, its row).
+ * there are any; no tooltip (they say what they are).
  */
 export function LineCounts({ lines }: { lines: Lines }) {
   if (lines.added + lines.removed === 0) return null;
   return (
-    <Tip label="Changes">
-      <span className="line-counts" role="img" aria-label={`Uncommitted changes: ${lines.added} lines added, ${lines.removed} removed`}>
-        <span className="added">+{compact.format(lines.added)}</span>
-        <span className="removed">−{compact.format(lines.removed)}</span>
-      </span>
-    </Tip>
+    <span className="line-counts" role="img" aria-label={`Uncommitted changes: ${lines.added} lines added, ${lines.removed} removed`}>
+      <span className="added">+{compact.format(lines.added)}</span>
+      <span className="removed">−{compact.format(lines.removed)}</span>
+    </span>
   );
 }

@@ -124,13 +124,13 @@ const litIn = (page, selector) =>
   await pickWorktree(page);
   await send(page, "Hello there");
   const noProvider = await replyFailed(page);
-  check(noProvider?.message === "Connect a provider in Settings to get replies.", "no provider: a popup says the reply failed, and why", noProvider);
+  check(noProvider?.message === "Add a provider in Settings to get replies.", "no provider: a popup says the reply failed, and why", noProvider);
   await shot(app, "1-no-key.png");
   check(threads().length === 1 && threads()[0].messages.length === 1, "no provider: user message saved, no reply");
-  check(await page.isVisible('.composer button.pill:has-text("Connect a provider")'), "no provider: the reply box offers to connect one");
+  check(await page.isVisible('.composer button.pill:has-text("Add provider")'), "no provider: the reply box offers to connect one");
 
   // 2. Settings: connect, disconnect and connect providers with keys (fake encryptor), pick a model.
-  await page.click('.composer button.pill:has-text("Connect a provider")'); // opens Settings
+  await page.click('.composer button.pill:has-text("Add provider")'); // opens Settings
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
@@ -138,10 +138,10 @@ const litIn = (page, selector) =>
     "settings: a sidebar of sections, none a project's own (those are its Settings…'s)",
     tabs,
   );
-  check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Connect a provider opens it on Providers");
+  check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
   // With none connected, where one's connected: its list, open, its search lit a moment.
   const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
-  check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Connect a provider lights the list's search, where one's picked", searchLit);
+  check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
     return { section: color(".settings-page h2.divider"), setting: color(".settings-page .setting-label") };
@@ -149,13 +149,13 @@ const litIn = (page, selector) =>
   check(sectionDark.section === sectionDark.setting, "settings: a section's name is as dark as its settings' names (--text)", sectionDark);
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
   await section("Toggles");
-  check(await page.isVisible("text=Connect a provider to choose a model"), "settings: no models without a provider");
+  check(await page.isVisible("text=No provider yet"), "settings: no models without a provider");
   await shot(app, "2-settings-empty.png");
   await section("Providers");
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
   const typeKey = async (name, key) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Connect a provider")');
+    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Add provider")');
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.fill(`input[aria-label="${name} API key"]`, key);
   };
@@ -177,7 +177,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
   await section("Toggles");
-  check(await page.isVisible("text=Connect a provider to choose a model"), "disconnect: models gone");
+  check(await page.isVisible("text=No provider yet"), "disconnect: models gone");
   await section("Providers");
 
   await typeKey("Anthropic", anthropicKey);
@@ -606,7 +606,7 @@ const litIn = (page, selector) =>
   // Its status, the icon before its name (its group's In progress, as it's started).
   const statusIs = (want, timeout) =>
     page
-      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"] .task-title > .status-icon')?.dataset.status === want, want, { timeout, polling: 100 })
+      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 100 })
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
@@ -615,19 +615,21 @@ const litIn = (page, selector) =>
     return {
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
-      // Before its name: only its status.
-      before: title.slice(0, title.findIndex((el) => el.matches(".label"))).map((el) => el.dataset.status ?? el.getAttribute("class")),
+      dot: row.querySelector(".task-state .activity-dot")?.dataset.activity ?? null,
+      // Before its name: nothing (its state's in its own column).
+      before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-title", before: ["working"], spinners: 0 }),
-    `status: its task's In progress on the Kanban while the agent's reply streams, Working's icon before its name, its row's first column its title's, nothing turning (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-state", dot: "running", before: 0, spinners: 0 }),
+    `status: its task's In progress on the Kanban while the agent's reply streams, its state a dot in its row's first column (running: the void's static), nothing before its title, nothing turning (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);
   await shot(app, "8-finished.png");
-  check(finished && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's icon Ready's (still In progress), the project's row still with nothing");
+  const newDot = await taskRow.locator(".task-state .activity-dot").getAttribute("data-activity").catch(() => null);
+  check(finished && newDot === "new" && (await projectRow.locator(".row-main > :not(.mark, .label)").count()) === 0, "status: once it's done, its task's Ready (still In progress), its dot blue (done while it wasn't shown), the project's row still with nothing", newDot);
 
   await app.close();
 

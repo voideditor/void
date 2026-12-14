@@ -23,7 +23,7 @@ const stayOpen = (event: Event) => event.preventDefault();
 /** With more models than this, they're searched for, not just listed. */
 const LISTED = 10;
 
-/** Effort's levels' menu, as wide as `.effort-menu` is: room for it is kept at the model menu's right. */
+/** Effort's levels' menu, as wide as `.effort-menu` is. */
 const LEVELS_WIDTH = 112;
 
 /** Effort's levels' rows (`--control-sm`). */
@@ -61,8 +61,6 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const settings = useAiSettings();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<string | null>(null);
-  const [shift, setShift] = useState(0);
-  const trigger = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const bounds = usePopupBounds();
   const many = (settings?.models.length ?? 0) > LISTED;
@@ -79,7 +77,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
     return (
       <button type="button" className="pill" onClick={onOpenSettings}>
         <Plug size={14} />
-        <span className="pill-label">Connect a provider</span>
+        <span className="pill-label">Add provider</span>
       </button>
     );
   }
@@ -87,14 +85,10 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
   const shown = filter ? groups.filter((g) => g.provider.id === filter) : groups;
   // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the provider clicked last
-  // (openedOn), and as far left of its pill as Effort's levels need, to open at its right before the window (or the chat's
-  // pane) ends.
+  // (openedOn), lined up with its pill's right edge (the pill's at the box's right).
   const onOpenChange = (next: boolean) => {
     if (next) {
       setFilter(openedOn(groups, model));
-      const pill = trigger.current?.getBoundingClientRect();
-      const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
-      setShift(levels && pill ? Math.max(0, Math.ceil(pill.right + 2 + LEVELS_WIDTH + bounds.collisionPadding - end)) : 0);
       void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
     }
     setOpen(next);
@@ -102,7 +96,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>
-        <button ref={trigger} type="button" className="pill" aria-label="Model">
+        <button type="button" className="pill" aria-label="Model">
           <span className="pill-label">
             {model.label}
             {effortOf(model, settings)}
@@ -112,7 +106,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
+        <DropdownMenu.Content className="menu model-menu" align="end" sideOffset={6} {...bounds}>
           {/* Always, with one provider too: its + (Add provider) is there whatever's connected. */}
           <ProviderRail
             groups={groups}
@@ -261,19 +255,29 @@ function ListedModels({ groups, picked, onPick }: { groups: Groups; picked: stri
  */
 function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: Effort | undefined; disabled: boolean }) {
   const bounds = usePopupBounds();
+  const row = useRef<HTMLDivElement>(null);
+  const [sideOffset, setSideOffset] = useState(2);
   const pick = (next: string) => {
     const level = model.efforts.find((e) => e === next);
     if (level) setEffort(model.id, level);
   };
+  // At the menu's right where there's room; else at its left, outside it (Effort's row starts after Fast's, the row they share).
+  const onOpenChange = (open: boolean) => {
+    const at = row.current?.getBoundingClientRect();
+    const menu = row.current?.closest(".menu")?.getBoundingClientRect();
+    if (!open || !at || !menu) return;
+    const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
+    setSideOffset(at.right + 2 + LEVELS_WIDTH + bounds.collisionPadding <= end ? 2 : 2 + at.left - menu.left - MENU_INSET);
+  };
   return (
-    <DropdownMenu.Sub>
-      <DropdownMenu.SubTrigger className="menu-item" disabled={disabled}>
+    <DropdownMenu.Sub onOpenChange={onOpenChange}>
+      <DropdownMenu.SubTrigger ref={row} className="menu-item" disabled={disabled}>
         <span className="label">Effort</span>
         {!disabled && <span className="menu-value">{effort ? EFFORT_NAMES[effort] : "Default"}</span>}
         <ChevronRight size={12} className="menu-sub-chevron" />
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={2} alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)} {...bounds}>
+        <DropdownMenu.SubContent className="menu effort-menu" sideOffset={sideOffset} alignOffset={-(MENU_INSET + (model.efforts.length - 1) * LEVEL_ROW)} {...bounds}>
           <DropdownMenu.RadioGroup value={effort ?? ""} onValueChange={pick}>
             {model.efforts.map((level) => (
               <DropdownMenu.RadioItem key={level} value={level} className="menu-item" onSelect={stayOpen}>

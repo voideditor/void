@@ -1,4 +1,5 @@
-import { Bot } from "lucide-react";
+// Our own robot (stateIcons.tsx), not lucide's, as every bot is drawn.
+import { BotIcon as Robot } from "../stateIcons";
 import type { RepoReviewer } from "../../shared/types";
 
 /** The bots' colors (tokens.css `--bot-*`), the least alarming first: a project's first bot is blue, its eighth red. */
@@ -13,5 +14,5 @@ export function botColor(id: string, bots: readonly RepoReviewer[]): string | un
 
 /** A bot's robot, by its name wherever it's named (docs/design.md, Bot icon): 14 (on a tab, 13, as its icons are), in its color; with none (a bot gone), `--muted`. */
 export function BotIcon({ color, size = 14 }: { color: string | undefined; size?: number }) {
-  return <Bot size={size} className="bot-icon" data-color={color} aria-hidden />;
+  return <Robot size={size} className="bot-icon" data-color={color} aria-hidden />;
 }

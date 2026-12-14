@@ -233,7 +233,7 @@ export const reorderProjects = (ids: string[]) =>
 /** A recurring task taken out (its row's Stop repeating, as its × in the project's settings): gone at once, then saved. */
 export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
 
-const started = ({ unassigned: _, ...chat }: Thread): Thread => chat;
+const started = ({ unassigned: _, todo: __, ...chat }: Thread): Thread => chat;
 
 /** Out of the Backlog, its agent at work, at once. */
 export const startTask = (chat: Thread) =>

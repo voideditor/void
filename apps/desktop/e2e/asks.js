@@ -137,7 +137,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     const got = await taskRow(task).evaluate((el) => {
       const why = el.querySelector(".task-title > .task-why");
       // Its state: the icon before its title (its group, In progress, says only that it's started).
-      return { group: el.querySelector(".task-title > .status-icon")?.dataset.status ?? null, why: why?.textContent ?? null, color: why && getComputedStyle(why).color };
+      return { group: el.dataset.status ?? null, why: why?.textContent ?? null, color: why && getComputedStyle(why).color };
     });
     if (back) await open(back);
     return got;
@@ -385,7 +385,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await sleep(300);
   const back = await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .task-why")?.textContent ?? null).catch(() => null);
   check(
-    kanbanBack && !saved(B).archivedAt && back === null && (await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .status-icon")?.dataset.status)) === "needs_you",
+    kanbanBack && !saved(B).archivedAt && back === null && (await taskRow("Plan the API").evaluate((el) => el.dataset.status)) === "needs_you",
     "⌘W on an agent's tab goes back to the project's Kanban; it closes no chat: its wait still counts (its task's icon Needs you's)",
     { kanbanBack, archived: saved(B).archivedAt, back },
   );

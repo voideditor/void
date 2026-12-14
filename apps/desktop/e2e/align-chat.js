@@ -327,8 +327,14 @@ const HELPERS = () => {
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row
   await open("Conversation");
-  // It starts closed: its button opens it, on a new tab.
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  // Opened by its button, on a new tab; or, a chat with changes opening with them beside it, their tab closed, a new tab in
+  // its place.
+  await page.waitForTimeout(500);
+  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  else {
+    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side button[aria-label="Close Changes"]').click();
+  }
   await page.locator(".side").waitFor();
   const choose = async (kind) => {
     if ((await page.locator(".side-new-option").count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');
@@ -355,7 +361,7 @@ const HELPERS = () => {
       const node = (p) => nodes.find((el) => el.dataset.path === p);
       const tab = q(".file-tab.selected");
       return {
-        tabs: [...tabs.map((t) => a.off(q(".side-tab-main > svg", t), q(".label", t))), ...tabs.map((t) => a.off(q(".side-tab-close", t), q(".label", t))), a.off(q(".tab-add-look"), label), ...[...document.querySelectorAll(".side-tabs .panel-toggles svg")].map((svg) => a.off(svg, label))],
+        tabs: [...tabs.map((t) => a.off(q(".side-tab-main > svg", t), q(".label", t))), ...tabs.map((t) => a.off(q(".side-tab-close", t), q(".label", t))), a.off(q(".side-tabs .tab-add"), label), ...[...document.querySelectorAll(".side-tabs .panel-toggles svg")].map((svg) => a.off(svg, label))],
         // The shown tab: a background, as a picked row's, no line under it.
         underline: tabs.filter((t) => t.classList.contains("selected")).map((t) => getComputedStyle(t).backgroundColor !== "rgba(0, 0, 0, 0)" && ["none", "normal"].includes(getComputedStyle(t, "::after").content)),
         tree: nodes.flatMap((el) => [...el.querySelectorAll(":scope > svg, :scope > .file-icon, .file-node-unsaved")].map((icon) => a.off(icon, q(".file-node-name", el)))),
@@ -372,22 +378,22 @@ const HELPERS = () => {
     check(near([got.nested, got.rowSides]), `${theme}: a folder's files with their chevrons under its icon; a row as far in on each side`, { nested: got.nested, sides: got.rowSides });
   });
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
-  await page.locator(".review-file").first().waitFor({ timeout: 10000 });
+  await page.locator(".side .review-bar").waitFor({ timeout: 10000 });
+  await page.locator(".changed-file-header").first().waitFor({ timeout: 10000 });
   await themes("changes", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
-      const rows = [...document.querySelectorAll(".review-file")];
-      const tab = q(".review-history-tab[data-state=active]");
+      const bar = q(".side .review-bar");
+      const pills = [...bar.querySelectorAll(".pill")];
       const header = q(".changed-file-header");
       const buttons = [...header.querySelectorAll(".row-button")];
       return {
-        list: rows.map((r) => a.off(q(".file-icon", r), q(".changed-file-name", r))),
-        inRow: rows.map((r) => a.round(a.words(q(".changed-file-name", r)).xMid - a.box(r).mid)),
-        // The Commits tab's count on its words' baseline.
-        commits: a.round(a.words(q(".label", tab)).baseline - a.words(q(".review-history-count", tab)).baseline),
-        // The Commits tab's words where the files' icons are, and each commit's.
-        columns: [a.words(q(".label", tab)).left - a.box(q(".file-icon", rows[0])).left, a.words(q(".review-scope .label")).left - a.box(q(".file-icon", rows[0])).left].map(a.round),
+        // Its pickers' icons on their words' lowercase letters' middle, and their words and its totals on the bar's middle.
+        pills: pills.map((p) => a.off(q("svg", p), q(".pill-label", p))),
+        middles: [...pills.map((p) => q(".pill-label", p)), q(".review-totals", bar)].map((el) => a.round(a.words(el).xMid - a.box(bar).mid)),
+        // Its totals at its end, 8 in.
+        end: a.round(a.box(bar).right - a.box(q(".review-totals .removed", bar)).right),
         header: [header.querySelector(".changed-file-chevron"), header.querySelector(".file-icon"), ...buttons.map((b) => q("svg", b))].map((icon) => a.off(icon, q(".changed-file-name", header))),
         // Its ⋯ (its last button) as far in from its end as from its top and bottom (docs/design.md, Hover buttons).
         headerEnd: (() => {
@@ -397,8 +403,7 @@ const HELPERS = () => {
         headerInset: a.round(a.box(header).right - a.box(buttons.at(-1)).right),
       };
     });
-    check(near(got.list) && near(got.inRow), `${theme}: Changes' files' icons on their names' lowercase letters' middle, in their rows' middle`, { icons: got.list, inRow: got.inRow });
-    check(near([got.commits, ...got.columns]), `${theme}: the Commits tab's count on its words' baseline, its words where the files' icons are, and each commit's`, got);
+    check(near(got.pills) && near(got.middles) && Math.abs(got.end - 8) <= 1, `${theme}: Changes' bar: its pickers' icons on their words' middle, their words and its totals on its middle line, its totals 8 in from its end`, got);
     check(
       near(got.header) && near(got.headerEnd) && got.headerInset === 2,
       `${theme}: a changed file's chevron, icon and buttons on its name's lowercase letters' middle; its ⋯ as far in from its end as from its top and bottom, 2`,

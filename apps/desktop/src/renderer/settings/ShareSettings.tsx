@@ -129,9 +129,9 @@ function CreateTeam() {
   return (
     <Setting label="" className="share-new">
       {naming ? (
-        <NameInput className="share-new-name" label="New team’s name" placeholder="New team’s name" value="" onDone={create} />
+        <NameInput className="share-new-name" label="Team name" placeholder="Team name" value="" onDone={create} />
       ) : (
-        <button type="button" className="button ghost" onClick={() => setNaming(true)}>Create a new team</button>
+        <button type="button" className="button ghost" onClick={() => setNaming(true)}>New team</button>
       )}
     </Setting>
   );

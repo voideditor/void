@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { Select } from "radix-ui";
 import { useState, type ReactNode } from "react";
-import { MENU_INSET, usePopupBounds } from "./popups";
+import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
@@ -18,7 +18,8 @@ interface Option {
 
 /**
  * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
- * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with.
+ * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
+ * its left unless the pill's at the right of what it's in.
  */
 export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start" }: {
   label: string;
@@ -28,7 +29,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   options?: Option[];
   groups?: { label: string; options: Option[] }[];
   onChange: (value: string) => void;
-  align?: "start" | "end";
+  align?: Align;
 }) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);

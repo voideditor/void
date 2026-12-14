@@ -23,7 +23,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), BIN, MAIN]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+// Fix totals' pull requests on GitHub: an earlier one merged, its newest open (its row's See PRs); made after its worktree,
+// so they're its.
+fs.writeFileSync(path.join(WORK, "prs.json"), JSON.stringify([
+  { number: 12, title: "Round totals to cents", url: "https://github.com/acme/shop/pull/12", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 120_000).toISOString(), isCrossRepository: false },
+  { number: 9, title: "Fix totals", url: "https://github.com/acme/shop/pull/9", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 60_000).toISOString(), isCrossRepository: false },
+]));
+fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\nif [ "$1 $2" = "pr list" ]; then cat "${path.join(WORK, "prs.json")}"; else echo '[]'; fi\n`, { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" });
 const write = (root, file, text) => {
@@ -69,7 +75,8 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   );
 const CHAT = randomUUID();
 const SPEC = randomUUID();
-thread(CHAT, WT, "checkout-flow", "Add the checkout flow");
+// Its agent done since it was last shown: new to you, its row's blue dot.
+thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
 thread(SPEC, WT2, "fix-totals", "Fix totals", { mode: "spec" });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
@@ -293,6 +300,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.mouse.move(0, 400);
     await shot("kanban-picked");
     await page.keyboard.press("Escape");
+    // A task's pull requests, more than one: See PRs' menu, newest first.
+    await page.locator('.kanban .task-row[data-title="Fix totals"] .row-pr').click();
+    await page.locator(".menu .menu-item").first().waitFor();
+    await sleep(200);
+    await shot("kanban-prs");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(0, 400);
   }
   // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
@@ -302,19 +316,19 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
-    // What it makes, by Send, picked from: Run mode (↩), Backlog (⌘↩), PR reviewer, Recurring.
+    // What it makes, by Send, picked from: Run (↩), Backlog (⌘↩), PR reviewer, Recurring.
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // A PR reviewer picked; then Run mode again.
+    // A PR reviewer picked; then Run again.
     await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
     await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
-    await page.locator("[role=option]", { hasText: "Run mode" }).click();
+    await page.locator("[role=option]", { hasText: "Run" }).click();
     // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
     await page.fill(".kanban .composer textarea", "");
   }
@@ -378,7 +392,12 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(2500);
     await shot("running-command");
     await page.locator(".side-body .sub-bar .bar-back").click();
-    for (const stop of await page.locator('.side-body .running-card button[aria-label="Stop"]').all()) await stop.click();
+    // Each stopped: one leaves Running now as it's stopped (its Stop with it), so always the first one left.
+    const stops = page.locator('.side-body .running-card button[aria-label="Stop"]');
+    for (let left = await stops.count(); left > 0; left = await stops.count()) {
+      await stops.first().click();
+      await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-card button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
+    }
     await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
     await closeColumn();
   }
@@ -402,7 +421,27 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
 
+  // Create PR, the tab shown having changes: its ways, one line each, keys 1 to 3; then Auto-merge picked, its rainbow (not
+  // clicked: its agent's asked unasked), past its beam; then Create again.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("pr-"))) {
+    await page.click(".main-header .pr-button .split-button-more");
+    await page.locator(".menu .menu-key").first().waitFor();
+    await shot("pr-ways");
+    await page.locator(".menu .menu-item", { hasText: "Auto-merge" }).click();
+    await sleep(1200);
+    await shot("pr-auto");
+    await page.click(".main-header .pr-button .split-button-more");
+    await page.locator(".menu .menu-item", { hasText: /^Create/ }).first().click();
+  }
+
+  // Its column: a task with changes opens with them beside it (Changes in front, their totals over everything); a new tab, +.
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  const changesFirst = (await page.locator('.side .side-tab[data-side-tab="changes"]').count()) > 0;
+  if (changesFirst) {
+    await sleep(1200);
+    await shot("side-changes");
+    await page.click('.side-tabs button[aria-label="New tab"]');
+  }
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
   await openByHand();
@@ -414,10 +453,16 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".side-new-option", { hasText: kind }).click();
     await sleep(900);
   };
-  await page.locator(".side-new-option", { hasText: "Changes" }).click();
-  await sleep(1200);
-  await shot("side-changes");
-  await open("Files");
+  if (changesFirst) {
+    // The new tab shown: Files picked in it.
+    await page.locator(".side-new-option", { hasText: "Files" }).click();
+    await sleep(900);
+  } else {
+    await page.locator(".side-new-option", { hasText: "Changes" }).click();
+    await sleep(1200);
+    await shot("side-changes");
+    await open("Files");
+  }
   await shot("side-files");
   // A file's menu, its Open in open beside it.
   await page.locator('.file-node[data-path="src"]').click();
@@ -555,7 +600,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
-  // New projects, the last section: its folders, and New worktree mode's switch.
+  // New projects, the last section: its folders, and Worktree mode's switch.
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   await sleep(500);
   await shot("settings-projects");

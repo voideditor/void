@@ -62,7 +62,7 @@ export function showError(title: string, error: unknown) {
 /** What failed, logged, and shown unless it was called off (an abort). */
 export function report(err: unknown) {
   console.error(err);
-  if (!(err instanceof Error && err.name === "AbortError")) showError("That didn’t work", err);
+  if (!(err instanceof Error && err.name === "AbortError")) showError("Couldn’t do that", err);
 }
 
 /**

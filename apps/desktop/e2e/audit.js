@@ -113,55 +113,59 @@ const byId = (id) => saved().find((t) => t.id === id);
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // A task's state is on its row, an icon before its title; its group's heading has its own.
-      onRows: document.querySelectorAll(".kanban .task-row .task-title > .status-icon").length,
+      // A task's state is its row's dot (or none), never an icon by its title; its group's heading has its icon.
+      onRows: document.querySelectorAll(".kanban .task-row .task-title svg").length,
+      states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
-      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".status-icon")),
+      onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".state-icon")),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
     };
   });
   check(
     looks.noPriority &&
-      looks.rows > 0 && looks.onRows === looks.rows &&
+      looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
-      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. The board: a row's priority only once it has one (none, nothing there); its state an icon before its title, on every row; a heading pointed at on a background (--hover), as its rows are, the others on none",
+      looks.headings.every((bg) => bg === looks.headings[0]),
+    "3. The board: a row's priority only once it has one (none, nothing there); its state its first column's (a dot, or Run), no icon by its title; every heading on --hover, always, as Linear's are",
     looks,
   );
   // The board's statuses, each its icon in its color: Working, Needs you (it waits on you), Ready, In PR, Backlog, Bots, Done.
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
-      const icon = h.querySelector("svg.status-icon");
-      return [h.querySelector(".label")?.textContent, icon?.dataset.status, icon && getComputedStyle(icon).color];
+      const icon = h.querySelector(".state-icon");
+      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color];
     }),
   );
-  const GROUPS = { "In progress": "in_progress", Backlog: "backlog", Bots: "bots" };
-  // Light or dark: In progress's and Bots' --muted; a row's Needs you --busy (orange), Working --muted, Ready, In PR and Done
-  // the one check, --added (green).
+  const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Archived: "archived", Bots: "bots" };
+  // Light or dark: Todo's, In progress's and Bots' --muted; Done the check, --added (green). A row's dot: one asking you
+  // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
   const COLOR = {
+    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    needs_you: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
-    working: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    ready: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
-    in_pr: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
+    asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
+    new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
+    running: ["rgb(154, 148, 140)", "rgb(111, 106, 99)"],
   };
   const names = Object.keys(GROUPS);
-  const rowIcons = await page.evaluate(() => [...document.querySelectorAll(".kanban .task-row")].map((r) => {
-    const icon = r.querySelector(".task-title")?.firstElementChild;
-    return icon?.matches(".status-icon") ? [icon.dataset.status, getComputedStyle(icon).color] : [null, null];
-  }));
+  // No row has its group's icon (that's its heading's alone); a row's dot (one doing something) in its color.
+  const rowIcons = await page.evaluate(() =>
+    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group]),
+  );
+  const sameAsHeading = await page.evaluate(() => document.querySelectorAll(".kanban .task-row .state-icon, .kanban .bot-row .state-icon").length === 0);
   check(
     statuses.length > 1 &&
       statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color))) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
-      rowIcons.length > 0 && rowIcons.every(([status, color]) => status !== null && (!COLOR[status] || COLOR[status].includes(color))),
-    "45. The board's two groups and Bots, each its icon in its color, in order: In progress, Backlog, Bots; every task's row its status's icon before its title, in its color (Needs you's orange)",
-    { statuses, rowIcons },
+      rowIcons.every(([state, color]) => COLOR[state]?.includes(color)) &&
+      sameAsHeading,
+    "45. The board's groups and Bots, each its icon in its color, top to bottom: Done, In progress, Todo, Backlog, Recurring, Archived, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
+    { statuses, rowIcons, sameAsHeading },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
@@ -215,7 +219,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await sleep(300);
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
   check(!!tidy && tidy.visibility === "private" && tidy.unassigned === true && after === plain.page, "7. Sent in Just me: that task alone not shared, Just me off again; ⌘↩ adds it to the board's Backlog", { visibility: tidy?.visibility, after });
-  check((await row("Tidy the footer").locator('.task-share-icon[aria-label="Only you"]').count()) === 1 && (await row("Build the checkout page").locator('.task-share-icon[aria-label="Shared with team"]').count()) === 1, "8. Each row says who sees it, at its right: the team, or just you");
+  check((await row("Tidy the footer").locator('.task-share-icon[aria-label="Just me"]').count()) === 1 && (await row("Build the checkout page").locator('.task-share-icon[aria-label="Shared with team"]').count()) === 1, "8. Each row says who sees it, at its right: the team, or just you");
   const text = await words();
   check(!/Read a note/.test(text) && (await page.locator(".task-why").count()) === 0, "9. No “Read a note” on a row");
   check(!/\borgs?\b/i.test(text), "10. No “org” on the board (team, everywhere)", text.match(/.{0,30}\borgs?\b.{0,30}/i)?.[0]);
@@ -243,7 +247,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     ts: await page.locator('.kanban .composer-props button[aria-label="Title"]').count(),
     pills: await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts(),
   });
-  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["Priority", "You", "Run mode"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run mode)", box);
+  check(!!box && box.titles === 1 && box.placeholder === "Title" && box.ts === 0 && same(box.pills.map((p) => p.trim()), ["No priority", "You", "Run"]), "11. The task box, ⇧↩: a title (“Title”), a description, a priority, You, and what it makes (Run)", box);
   const arrow = await page.evaluate(() => {
     const first = document.querySelector(".kanban .composer-footer .composer-options")?.firstElementChild;
     return { arrow: first?.classList.contains("composer-more") ?? false, open: first?.querySelector("svg")?.getAttribute("class") ?? null };
@@ -295,7 +299,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     const last = [...document.querySelectorAll(".kanban .composer-props .pill")].at(-1)?.getAttribute("aria-label");
     return makes && send && { last, gap: Math.round(send.left - makes.right), level: Math.round(makes.top + makes.height / 2 - (send.top + send.height / 2)) };
   });
-  check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Run mode) right by Send, at its left, the last of its choices", byRun);
+  check(!!byRun && byRun.last === "Makes" && byRun.gap >= 0 && byRun.gap <= 10 && Math.abs(byRun.level) <= 2, "46. What it makes (Run) right by Send, at its left, the last of its choices", byRun);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -346,8 +350,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
   );
   check(
-    makes === "Run mode" && arrow.makesClosed === 0 && same(kinds, [["Run mode", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
-    "13. What it makes, in the box opened out (not under it; Run mode till then): Run mode, Backlog, PR reviewer, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
+    makes === "Run" && arrow.makesClosed === 0 && same(kinds, [["Run", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
+    "13. What it makes, in the box opened out (not under it; Run till then): Run, Backlog, PR reviewer, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
     { makes, makesClosed: arrow.makesClosed, kinds },
   );
   check(
@@ -380,8 +384,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".kanban .composer-more").click();
   await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.beforeMakes && openedOut.makesLast === "Makes" && oneLine.chip === 1 && oneLine.tip === "Not shared with team" && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me in the box only while it's on (the board's ⋯ turns it on): right by Send one line, left of what it makes opened out; pointed at, “Not shared with team”; its × turns it off; the box never turns it on",
+    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.beforeMakes && openedOut.makesLast === "Makes" && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me in the box only while it's on (the board's ⋯ turns it on): right by Send one line, left of what it makes opened out; pointed at, no tooltip (it says what it is); its × turns it off; the box never turns it on",
     { offFirst, openedOut, oneLine, removed },
   );
   // Only opening (⇧↩) and folding ease the box: typed in, or narrowed by Just me, its description is as tall as its text at
@@ -418,7 +422,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
     }),
     justMeOff: await heightsWhile(() => chip().locator('button[aria-label="Turn off Just me"]').click()),
-    // A line again (it stays out), then folded by its arrows: eased shut, as it eased open.
+    // A line again (it stays out), then folded by its arrows: at once, as it opened.
     folding: await (async () => {
       await textarea.fill("Write the release notes");
       await sleep(250);
@@ -426,8 +430,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     })(),
   };
   check(
-    eases.opening.length >= 5 && eases.folding.length >= 5 && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
-    "47. Only opening it (⇧↩) and folding it (its arrows) ease the box: typed in, or Just me turned on or off, its description's as tall as its text at once, no jitter",
+    eases.opening.length <= 2 && eases.folding.length <= 2 && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
+    "47. Nothing in the box eases: opened out (⇧↩), folded (its arrows), typed in, or Just me turned on or off, its description's as tall as its text at once, no jitter",
     eases,
   );
   // Sent, the model names it (the checks' model says the name an "AI title:" line gives it): its row's there at once, its
@@ -453,19 +457,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   await page.fill(".kanban .composer textarea", "");
 
-  // ---- A backlog task's Send: a task of its own (no subtasks, no row under another)
+  // ---- A backlog task's Run: a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
-  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Send", exact: true });
+  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Run", exact: true });
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
-    const r = b.closest(".task-row");
-    const [cell, title, priority] = [b.closest(".task-step"), r.querySelector(".task-title"), r.querySelector(".task-priority")].map((el) => el.getBoundingClientRect());
-    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, after: Math.round(cell.left - title.right), priority: Math.round(priority.left - cell.right) };
+    const icon = b.closest(".kanban-group").querySelector(".kanban-heading .state-icon").getBoundingClientRect();
+    const box = b.getBoundingClientRect();
+    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, column: !!b.closest(".task-state"), centered: Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2)) <= 0.5 };
   });
   check(
-    startLook.words === "" && /lucide-circle-arrow-up/.test(startLook.icon ?? "") && startTip === "Send" && startLook.after === 10 && startLook.priority === 10,
-    "14. A backlog row's Send: the box's Send's icon, in its column right after its title's, left of its priority's, its tooltip only “Send”",
+    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Run" && startLook.column && startLook.centered,
+    "14. A backlog row's Run: ▶, in its dot's column, under its heading's icon, its tooltip only “Run”",
     { ...startLook, tip: startTip },
   );
   await start.click();
@@ -485,8 +489,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Reviewers", "Recurring", "Memories", "Skills"]) && soon.every((t) => /Coming soon/.test(t)) && (await page.locator(".page.settings").count()) === 0,
-    "16. The project's ⋯ › Settings…: the repo's own, in a modal: its reviewers, recurring tasks; Memories and Skills to come",
+    same(repo, ["Name", "Folder", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0,
+    "16. The project's ⋯ › Settings…: the repo's own, in a modal: its reviewers, recurring tasks; no Coming soon rows",
     { repo, soon },
   );
   await page.keyboard.press("Escape");

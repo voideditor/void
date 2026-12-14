@@ -223,12 +223,14 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await alert.waitFor({ timeout: 5000 });
   await shot("remove-from-team");
   check(
-    (await alert.locator(".alert-title").textContent()) === "Remove “demo”?" && (await alert.locator(".alert-description").textContent()) === "Are you sure you want to remove this project from Acme? It’s removed for everyone in it.",
+    (await alert.locator(".alert-title").textContent()) === "Remove “demo”?" && (await alert.locator(".alert-description").textContent()) === "Removes it for everyone in Acme. Nothing on disk is deleted.",
     "Remove… in Acme asks first, saying it's for everyone in Acme",
     await alert.textContent(),
   );
   await alert.getByRole("button", { name: "Remove" }).click();
   await projectRow("demo").waitFor({ state: "detached", timeout: 5000 });
+  // Its row goes at once; what's saved here, once the cloud's list has it off.
+  await within(() => typeof readProjects().find((p) => p.id === "p-demo")?.removedAt === "number");
   const demo = readProjects().find((p) => p.id === "p-demo");
   check(
     listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === false && same(demo?.teams, []) && typeof demo?.removedAt === "number" && fs.existsSync(path.join(DEMO, "README.md")),

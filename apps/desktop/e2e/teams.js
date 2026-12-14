@@ -1,6 +1,6 @@
 // Teams, signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the team switcher's menu and Projects' tooltip at their
 // rows' right ends; Invite people… (the team shown's settings, its invite link's words picked out only till a click off,
-// Create a new team a link to Settings › Team, as far down as its Create a new team); Settings › Team, every team the
+// New team a link to Settings › Team, as far down as its New team); Settings › Team, every team the
 // account's in (one it owns and one it was invited to), what only owners can do there for that team's owners alone, all of
 // it there as it opens; no project's own settings in Settings.
 // Usage: node e2e/teams.js
@@ -33,7 +33,7 @@ const ME = id(1);
 const LEE = id(2);
 const ACME = id(100);
 const SIDE = id(101);
-// Acme's, enough members that its Create a new team is under the page's end as Team's shown.
+// Acme's, enough members that its New team is under the page's end as Team's shown.
 const PEOPLE = ["Sam Rivera", "Priya Shah", "Ana Lopez", "Bo Chen", "Cy Diaz", "Dee Fox", "Eli Gray"].map((name, i) => ({ id: id(10 + i), display_name: name }));
 const SEED = {
   profiles: [{ id: ME, display_name: "Andrew", email: "me@example.com" }, { id: LEE, display_name: "Lee Park", github_login: "leep" }, ...PEOPLE],
@@ -116,12 +116,12 @@ const litIn = (page, selector) =>
   // Every team's members read once the teams are known: by now, as the user would open them.
   await sleep(1500);
 
-  // ---- the team switcher's menu: under its row, its right edge at the row's
+  // ---- the team switcher's menu: under its row, its left edge at the row's (the switcher's at the sidebar's left)
   await page.locator(".team-switcher").click();
   await page.locator(".team-menu").waitFor();
   await sleep(200);
   let at = await page.evaluate(boxes, { row: ".team-switcher", menu: ".team-menu" });
-  check(near(at.menu.r, at.row.r) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its right edge at the row's", at);
+  check(near(at.menu.x, at.row.x) && at.menu.y >= at.row.b, "the team switcher's menu: under its row, its left edge at the row's", at);
   const teams = await page.locator(".team-menu .menu-item .label").allTextContents();
   check(same(teams.slice(0, 2), ["Acme", "Side project"]), "its teams: the one it owns and the one it's in", teams);
 
@@ -133,7 +133,7 @@ const litIn = (page, selector) =>
   check(opened.length > 4 && opened.every((f) => f === opened[0]), "Invite people… opens whole: as tall from its first frame (its members read already)", opened);
   const field = dialog.locator(".copy-field input");
   await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/invite-"));
-  check((await dialog.locator(".share-new").count()) === 0 && (await dialog.locator(".setting-label", { hasText: "Name" }).count()) === 1, "it's the team shown's settings alone: no Create a new team row in it");
+  check((await dialog.locator(".share-new").count()) === 0 && (await dialog.locator(".setting-label", { hasText: "Name" }).count()) === 1, "it's the team shown's settings alone: no New team row in it");
   const picked = () => field.evaluate((el) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length, left: el.scrollLeft }));
   await field.click();
   const onClick = await picked();
@@ -146,12 +146,12 @@ const litIn = (page, selector) =>
   const tabbed = await picked();
   check(tabbed.start === tabbed.end, "nor once the focus leaves it", tabbed);
 
-  // ---- Create a new team: a link at the buttons' left, on Done's line; it shows Settings › Team as far down as its button
+  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team as far down as its button
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
   const linkText = await dialog.locator(".alert-aside").textContent();
   check(
-    linkText === "Create a new team" && near(at.link.x, at.title.x) && Math.abs(at.link.y + at.link.h / 2 - (at.done.y + at.done.h / 2)) <= 1,
-    "Create a new team: a link at the buttons' left, as far left as the title, on Done's line",
+    linkText === "New team" && near(at.link.x, at.title.x) && Math.abs(at.link.y + at.link.h / 2 - (at.done.y + at.done.h / 2)) <= 1,
+    "New team: a link at the buttons' left, as far left as the title, on Done's line",
     { linkText, ...at },
   );
   await dialog.locator(".alert-aside").click();
@@ -167,8 +167,8 @@ const litIn = (page, selector) =>
     return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
   });
   const newTeamLit = await litIn(page, '.settings-section[data-section="share"] .share-new .button');
-  check(!!newTeamLit?.lit && newTeamLit.text === "Create a new team", "what it links to lit a moment: Team's Create a new team", newTeamLit);
-  check(shown.chosen === "Team" && shown.top >= shown.pageTop && shown.bottom <= shown.pageBottom && shown.scrolled > 0, "it opens Settings on Team, scrolled down as far as its Create a new team, clear of the fades", shown);
+  check(!!newTeamLit?.lit && newTeamLit.text === "New team", "what it links to lit a moment: Team's New team", newTeamLit);
+  check(shown.chosen === "Team" && shown.top >= shown.pageTop && shown.bottom <= shown.pageBottom && shown.scrolled > 0, "it opens Settings on Team, scrolled down as far as its New team, clear of the fades", shown);
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
   const team = (teamId) => page.locator(`.team-settings[data-team="${teamId}"]`);
@@ -200,7 +200,7 @@ const litIn = (page, selector) =>
     const section = document.querySelector('.settings-section[data-section="share"]');
     return [...section.querySelectorAll(":scope > .team-settings, :scope > .share-new")].map((el) => el.className);
   });
-  check(create === "Create a new team" && lastTeam.at(-1).includes("share-new"), "last, after the teams: Create a new team", { create, lastTeam });
+  check(create === "New team" && lastTeam.at(-1).includes("share-new"), "last, after the teams: New team", { create, lastTeam });
   // No project's own settings here: those are its Settings…'s.
   const sections = await page.locator(".settings-nav-item .label").allTextContents();
   check(!sections.includes("demo") && sections.at(-1) === "New projects", "Settings has no project's own section", sections);
@@ -214,12 +214,11 @@ const litIn = (page, selector) =>
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
 
-  // ---- Projects' tooltip, All projects: over its row, its right edge at the row's
+  // ---- Projects has no tooltip: it says what it does (clicked, All projects)
   await page.locator(".sidebar-head-label").hover();
-  await page.locator(".tooltip", { hasText: "All projects" }).waitFor();
-  await sleep(250);
-  at = await page.evaluate(boxes, { label: ".sidebar-head-label", tip: ".tooltip" });
-  check(near(at.tip.r, at.label.r) && at.tip.b <= at.label.y, "Projects' tooltip, All projects: over its row, its right edge at the row's", at);
+  await sleep(900);
+  check((await page.locator(".tooltip").count()) === 0, "Projects, pointed at: no tooltip (it says what it does)", await page.locator(".tooltip").allInnerTexts());
+  await page.mouse.move(700, 400);
 
   // ---- Delete: by the name of a team it owns, while the account has another; asked first, then gone for everyone, another
   // team shown. The account's only team (Side project, its owner's by then too) has none.

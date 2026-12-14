@@ -308,12 +308,15 @@ export const projectHandlers = {
   worktreeDeletion: async (projectId, worktreePath) => {
     const { worktree, chats, label } = await deletable(projectId, worktreePath);
     const agents = (await branchesOf(worktreePath)).length;
+    // What goes with it, its branch by name: "Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone."
+    const some = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
     const has = [
-      ...(worktree?.branch ? [`the ${worktree.branch} branch`] : []),
-      ...(chats.length ? [`its ${chats.length} ${chats.length === 1 ? "chat" : "chats"}`] : []),
-      ...(agents ? [`its agents’ ${agents === 1 ? "branch" : `${agents} branches`}`] : []),
+      ...(worktree?.branch ? [`branch ${worktree.branch}`] : []),
+      ...(chats.length ? [`its ${some(chats.length, "chat", "chats")}`] : []),
+      ...(agents ? [`its ${some(agents, "agent’s branch", "agents’ branches")}`] : []),
     ];
-    return { label, detail: has.length ? `This worktree has ${has.join(", and ")}. Are you sure you want to delete them? This is irreversible.` : "Are you sure you want to delete this worktree? This is irreversible." };
+    const listed = has.length > 1 ? `${has.slice(0, -1).join(", ")} and ${has.at(-1)}` : (has[0] ?? "its folder");
+    return { label, detail: `Deletes ${listed}. Can’t be undone.` };
   },
   deleteWorktree: async (projectId, where) => {
     const deleted = await deleteTask(projectId, where);

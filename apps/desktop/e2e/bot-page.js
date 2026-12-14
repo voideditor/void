@@ -171,7 +171,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], ["lucide-rotate-ccw-clock"]], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
     "a bot clicked: its page (not its project's settings): demo › Tests, Back first, then Instructions (picked) and Runs (History); no text box",
     opened,
   );
@@ -287,10 +287,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await openBot("Tests");
   await page.locator(".bot-page .page-title .crumb").click();
   const viaName = await boardShown("demo");
-  // ⌃Tab's command: from a bot's page, its board's box, not a chat in its project (the backlog one, at no worktree).
+  // ⌃Tab's command: from a bot's page, nothing (it goes round a task's own tabs, never out of what's shown): its page stays.
   await openBot("Tests");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "next-chat", false)));
-  const viaNext = await boardShown("demo");
+  await sleep(400);
+  const viaNext = (await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).count()) === 1 && (await page.locator(".kanban").count()) === 0;
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
   await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
@@ -303,7 +304,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const forward = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
   check(
     !!viaBack && !!viaClose && !!viaName && !!viaNext && allBack === "Back to All projects" && !!viaAll && !!forward,
-    "Back, ⌘W and its project's name go back to its board (⌃Tab, to its box: no chat's); opened from All projects, Back goes back there; ⌘→ (the box empty) forward to it, on Runs",
+    "Back, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, Back goes back there; ⌘→ (the box empty) forward to it, on Runs",
     { viaBack, viaClose, viaName, viaNext, allBack, viaAll, forward },
   );
 

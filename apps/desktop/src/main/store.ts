@@ -33,6 +33,8 @@ export interface Layout {
   archivedWorktrees: string[];
   /** Branches tasks started: each one's worktree path -> its task's. */
   branches: Record<string, string>;
+  /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
+  pastBranches: Record<string, string[]>;
 }
 
 /** A thread file as older versions wrote it. */
@@ -218,7 +220,7 @@ export class Store {
   async layout(): Promise<Layout> {
     const saved = await readJson<Partial<Layout>>(this.file("sidebar.json"));
     // Only what's known: anything older versions saved is dropped.
-    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {} };
+    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {} };
   }
 
   saveLayout(layout: Layout): Promise<void> {
@@ -233,9 +235,11 @@ export class Store {
     const saved = (await readJson<{ mode?: unknown }>(this.file("worktree-mode.json")).catch(() => null))?.mode;
     return saved === "git" || saved === "cow" ? saved : defaultWorktreeMode(process.platform);
   };
-  /** Kept only if it isn't the platform's own, so the first one's what a platform has. */
+  /** Kept only if it isn't the platform's own, so the first one's what a platform has; one it doesn't know (sent as anything) is its own. */
   saveWorktreeMode = async (mode: WorktreeMode): Promise<WorktreeMode> => {
-    await writeJson(this.file("worktree-mode.json"), mode === defaultWorktreeMode(process.platform) ? {} : { mode });
+    const sent: unknown = mode;
+    const other = (sent === "git" || sent === "cow") && sent !== defaultWorktreeMode(process.platform);
+    await writeJson(this.file("worktree-mode.json"), other ? { mode } : {});
     return this.worktreeMode();
   };
   /** Where new projects go: the folder chosen in Settings, else the Desktop (with data of its own, as the checks have, in it). */

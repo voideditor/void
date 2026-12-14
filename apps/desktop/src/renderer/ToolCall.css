@@ -18,6 +18,22 @@
   text-align: left;
 }
 
+/* Pointed at, --hover behind it, out past its words and icon so they stay where they are (it opens to more). */
+.tool-call-head,
+.tool-group-head {
+  position: relative;
+  isolation: isolate;
+}
+
+:is(.tool-call-head, .tool-group-head):hover::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1px -6px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  content: "";
+}
+
 /* Its icon's middle on its words' lowercase letters' middle (its chevron's, as near as whole pixels go). */
 .tool-call-head > svg,
 .tool-group-head > svg {
@@ -157,7 +173,6 @@
   padding: 8px 10px;
   border-top: 1px solid var(--border);
   background: var(--bubble);
-  font-size: var(--text-sm);
 }
 
 .approval-label {
@@ -196,9 +211,6 @@
   border-radius: var(--radius-xs);
   background: var(--bubble);
   color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
-  line-height: 15px;
 }
 
 .question-options {

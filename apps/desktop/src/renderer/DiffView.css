@@ -1,87 +1,46 @@
-.review-list,
-.review-lines {
+/*
+ * Over Changes (ChangesBar): one bar, as tall as a pane's tabs' bar, its line under it. At its left, 6 in, 4 apart, the
+ * picker of which changes show and the picker of its files: pills as the task box's are, their words --text, the first
+ * cut short (a long commit's subject) before the second is. At its right, as far in as a row's words, the lines what it
+ * shows adds and removes, all told (--text-sm, digits tabular). The changes under it take all of the column's width.
+ */
+.review-bar {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.review-files {
-  overflow: auto;
-  padding: 6px;
-}
-
-/* A changed file in the list; under them, which changes show, and the branch's pull requests (words where the files' icons are). */
-.review-file,
-.review-scope {
-  display: flex;
-  width: 100%;
-  border-radius: var(--radius-sm);
-  text-align: left;
-}
-
-.review-file {
+  flex: none;
   align-items: center;
-  gap: 8px;
-  height: var(--control-md);
-  padding: 0 var(--inset-row);
+  gap: 4px;
+  height: 36px;
+  padding: 0 var(--inset-row) 0 6px;
+  border-bottom: 1px solid var(--border);
 }
 
-.review-scope {
-  flex-direction: column;
-  justify-content: center;
-  min-height: var(--control-md);
-  padding: 4px var(--inset-row);
-  line-height: var(--leading-md);
-}
-
-.review-history {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-}
-
-.review-history-tab {
-  flex: 0 1 auto;
+.review-bar .pill {
   min-width: 0;
-  padding: 0 8px;
+  color: var(--text);
 }
 
-/* Its count's number on its words' baseline, not lifted as words beside icons are (styles.css). */
-.review-history-tab > span.count {
-  top: 0;
+.review-bar .pill:first-child {
+  flex: 0 1 auto;
 }
 
-.review-history-list {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 6px 6px;
+.review-bar .pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.review-history-list > .empty {
-  padding: 4px var(--inset-row);
-}
-
-.review-pr .pr-icon {
-  margin-right: 6px;
-  vertical-align: -2px;
-}
-
-/* None: the line in a pull request's row's place, its words where its title's are (past its icon). */
-.review-scope.review-empty {
-  padding-left: calc(var(--inset-row) + 13px + 6px);
-  color: var(--muted);
-}
-
-.review-scope > * {
-  max-width: 100%;
-}
-
-.review-scope-detail {
-  color: var(--faint);
+.review-totals {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 12px;
   font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A file's folder in the files' menu, before its lines (+N −M). */
+.review-bar-folder {
+  margin-right: 10px;
 }
 
 /* react-diff-view's tables, in the app's colors: a line added or removed has one across its numbers and code, translucent to read on light and dark alike. */
@@ -111,6 +70,19 @@
   padding-right: calc((var(--control-md) - var(--control-sm)) / 2);
   background: var(--sidebar);
   font-size: var(--text-md);
+}
+
+.changed-file-header:is(:hover, :has([aria-expanded="true"])) {
+  background: linear-gradient(var(--hover) 0 0) var(--sidebar);
+}
+
+.changed-file-header .row-button {
+  opacity: 0;
+}
+
+.changed-file-header:is(:hover, :focus-within) .row-button,
+.changed-file-header .row-button[aria-expanded="true"] {
+  opacity: 1;
 }
 
 .changed-file-toggle {
@@ -157,11 +129,11 @@
   flex: none;
 }
 
-:is(.changed-file, .review-file)[data-type="add"] .changed-file-name {
+:is(.changed-file)[data-type="add"] .changed-file-name {
   color: var(--added);
 }
 
-:is(.changed-file, .review-file)[data-type="delete"] .changed-file-name {
+:is(.changed-file)[data-type="delete"] .changed-file-name {
   color: var(--removed);
 }
 
@@ -178,6 +150,7 @@
   margin-left: auto;
   padding-left: 12px;
   font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
 }
 
 .changed-file-header .row-button:disabled {

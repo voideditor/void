@@ -386,7 +386,7 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     }),
   );
   check(suggestionLogos.length === 4 && suggestionLogos.every((t) => t.logo === agentOf[t.title] && !t.titled), "each has its agent's logo, with no title of its own (no native tooltip)", suggestionLogos);
-  check((await page.locator(".new-chat-agents-head").innerText()) === "Or, continue these in Void", "under the header: Or, continue these in Void", await page.locator(".new-chat-agents-head").innerText());
+  check((await page.locator(".new-chat-agents-head").innerText()) === "Continue in Void", "under the header: Continue in Void", await page.locator(".new-chat-agents-head").innerText());
   check(
     suggestionLogos.every((t) => (agentOf[t.title] === "claude" ? t.fill === "rgb(217, 119, 87)" : t.fill === t.color)),
     "Claude’s in its orange, the others in the color of the text around them",

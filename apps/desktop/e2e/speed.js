@@ -55,6 +55,8 @@ const SWITCH = { median: 100, worst: 300 };
 const LONG = { median: 250, worst: 500 };
 const LONG_FIRST = { median: 350, worst: 600 };
 const MAKE = { median: 150, worst: 400 };
+/** A pick from a menu: it shuts, then what's picked shows (Changes' file, gone to). */
+const PICKED = { median: 150, worst: 300 };
 /** A frame while the window or a panel's edge is dragged: smooth at the median (two frames at 60 a second), a hitch at the slowest. */
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
@@ -467,8 +469,6 @@ function installPointer() {
     await idle();
     return time;
   };
-  /** The Kanban, its box's input there: the new chat's, the place's last tab (⌃Tab's to it), as its Worktree picker has it. */
-  const newChatShown = () => !!document.querySelector(".kanban .new-chat .composer textarea");
   /** Back, at the left of the bar over a page in a project: its Kanban (`name`'s), timed. */
   const back = (name) => [() => clickOn(page.locator(".page-title .crumb")), kanbanShown, name];
   /** A project's row in the sidebar: its Kanban, timed. */
@@ -516,20 +516,17 @@ function installPointer() {
     within(`a chat's row, on the ${NONE} Kanban`, q, SWITCH);
   }
 
-  // ---- a project's row (its Kanban) and a task's row there, ⌃Tab through a worktree's tabs
+  // ---- a project's row (its Kanban) and a task's row there, ⌃Tab through a task's tabs, around
   {
     const [a, b] = await rounds(4, [kanban("proj0"), opening(lightC)]);
     within("a project's row, from a chat: its Kanban", a, SWITCH);
     within("a chat's row, from the Kanban", b, SWITCH);
-    // task0's tabs, in order: Heavy A, Heavy B, Light A, Light B, then its new chat's: the Kanban, its box on task0 (picked there).
+    // task0's tabs, as its header has them: Heavy A, Heavy B, Light A, Light B, then its branch's, Fix agent; past it, Heavy A again.
     const tab = (thread) => [() => shortcut("Tab", "control"), chatShown, [...where(thread), lastSaid(thread)]];
-    await toKanban("proj0");
-    await pickWorktree("task0");
     await show(lightB);
-    const times = await rounds(3, [[() => shortcut("Tab", "control"), newChatShown], tab(heavyA), tab(heavyB), tab(lightA), tab(lightB)]);
-    within("⌃Tab, to the new chat: the Kanban, its box on the worktree", times[0], SWITCH);
-    within("⌃Tab, to a chat of 500 messages", [...times[1], ...times[2]], LONG);
-    within("⌃Tab, to a short chat", [...times[3], ...times[4]], SWITCH);
+    const times = await rounds(3, [tab(fixAgent), tab(heavyA), tab(heavyB), tab(lightA), tab(lightB)]);
+    within("⌃Tab, to a chat of 500 messages (past the last tab, the first)", [...times[1], ...times[2]], LONG);
+    within("⌃Tab, to a short chat (a branch's agent's too)", [...times[0], ...times[3], ...times[4]], SWITCH);
   }
 
   // ---- ⌘W on a task's page, whichever tab shows (it closes nothing now): Back to its project's Kanban; deleting the chat shown (an
@@ -612,7 +609,14 @@ function installPointer() {
   // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts closed: its
   // button opens it, on a new tab.
   await show(heavyC);
-  await click(page.locator('.panel-toggles button[aria-label="Side panel"]'));
+  // Or, shown already with the chat's changes (a chat with changes opens with them beside it): their tab closed, a new tab in
+  // its place.
+  await sleep(300);
+  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await click(page.locator('.panel-toggles button[aria-label="Side panel"]'));
+  else {
+    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side button[aria-label="Close Changes"]').click();
+  }
   await page.waitForFunction(() => !!document.querySelector(".side-body .side-new"));
   await idle();
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);
@@ -655,11 +659,17 @@ function installPointer() {
       const file = [...changes.querySelectorAll(".changed-file")].find((f) => f.querySelector(".changed-file-name")?.textContent === name);
       return !!file?.querySelector(".diff") && Math.abs(file.getBoundingClientRect().top - changes.getBoundingClientRect().top) <= 1;
     };
-    const file = (name) => [() => clickOn(page.locator(".review-file", { has: page.locator(".changed-file-name", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) })), atTop, name];
+    /** A picker in Changes' bar opened (not timed), then its entry `name`, pointed at, clicked: the click's timed. */
+    const inPicker = async (label, name) => {
+      await click(page.locator(`.side .review-bar button[aria-label="${label}"]`));
+      await page.locator(".menu").waitFor();
+      return clickOn(page.locator(".menu .menu-item", { has: page.locator(".label", { hasText: new RegExp(`^${name.replace(".", "\\.")}$`) }) }).first());
+    };
+    const file = (name) => [() => inPicker("Files", name), atTop, name];
     const [b, c] = await rounds(3, [file("file25.ts"), file("file7.ts")]);
-    within("a file in the Changes tab's list", [...b, ...c], SWITCH);
-    const scope = (label) => [() => clickOn(page.locator(".review-scope", { hasText: label })), (l) => [...document.querySelectorAll(".review-scope")].find((s) => s.textContent === l)?.getAttribute("aria-pressed") === "true", label];
-    const [d, e] = await rounds(3, [scope("Uncommitted changes"), scope("All changes")]);
+    within("a file picked in the Changes tab's files", [...b, ...c], PICKED);
+    const scope = (label) => [() => inPicker("Changes shown", label), (l) => document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === l, label];
+    const [d, e] = await rounds(3, [scope("Uncommitted"), scope("All changes")]);
     // Its 6000 lines' diff, drawn again (as far as it's in view) each time.
     within("the Changes tab's scope, picked", [...d, ...e], LONG);
   }

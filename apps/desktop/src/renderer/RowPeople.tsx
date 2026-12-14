@@ -7,7 +7,7 @@ import { Avatar } from "./ui/Avatar";
  * nothing there), then who made it (their face, their name its tooltip).
  */
 export function RowPeople({ shared, person }: { shared: boolean | null; person: string | null }) {
-  const sharing = shared ? "Shared with team" : "Only you";
+  const sharing = shared ? "Shared with team" : "Just me";
   return (
     <>
       <span className="task-share">

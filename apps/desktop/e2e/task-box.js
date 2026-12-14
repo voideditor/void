@@ -181,6 +181,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const viaHeader = await until(() => titled("Low thing")?.priority === "medium", 3000);
   check(!!viaHeader, "a task's header's Priority, clicked: 3 picks Medium", titled("Low thing")?.priority ?? null);
   await page.keyboard.press("Escape");
+  // 0 there: No priority again, the pill saying so, its icon before it.
+  await page.locator(".page-title .task-facts .pill", { hasText: "Medium" }).click();
+  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
+  await page.keyboard.press("0");
+  const headerNone = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
+  const headerLabel = (await page.locator(".page-title .task-facts .pill .pill-label").first().innerText()).trim();
+  const headerIcon = await page.locator(".page-title .task-facts .pill").first().locator(".priority-icon").count();
+  check(!!headerNone && headerLabel === "No priority" && headerIcon === 1, "0 in a task's header's Priority: No priority, said so, its icon before it", { priority: titled("Low thing")?.priority ?? null, headerLabel, headerIcon });
+  await page.keyboard.press("Escape");
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
@@ -198,12 +207,12 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     ts: await props.locator('button[aria-label="Title"]').count(),
   };
   check(
-    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["Priority", "You", "Run mode"]) && opened.ts === 0,
-    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); Priority, You, and what it makes (Run mode) right by Send",
+    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["No priority", "You", "Run"]) && opened.ts === 0,
+    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); No priority, You, and what it makes (Run) right by Send",
     opened,
   );
   await title.fill("Release notes");
-  // Its Priority as the row's: no icon till one's picked; 2, High.
+  // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
   const iconBefore = await boxIcons();
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
@@ -211,20 +220,20 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   const boxPicked = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), iconBefore, iconAfter: await boxIcons() };
-  check(same(boxPicked, { label: "High", iconBefore: 0, iconAfter: 1 }), "the box's Priority: no icon till one's picked; 2, High, as on a row", boxPicked);
-  // 0 there: No priority again (it says Priority, no icon); then 2 again, for what's sent below.
+  check(same(boxPicked, { label: "High", iconBefore: 1, iconAfter: 1 }), "the box's Priority: No priority, its icon, till one's picked; 2, High, as on a row", boxPicked);
+  // 0 there: No priority again (it says so, its icon before it); then 2 again, for what's sent below.
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("0");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   const boxNone = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), icon: await boxIcons() };
-  check(same(boxNone, { label: "Priority", icon: 0 }), "the box's Priority: 0, none again", boxNone);
+  check(same(boxNone, { label: "No priority", icon: 1 }), "the box's Priority: 0, No priority again", boxNone);
   await page.locator('.kanban .pill[aria-label="Priority"]').click();
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { "Run mode": "Send now", Backlog: "Queue for later", "PR reviewer": "Starts an agent to review new pull requests", Recurring: "Creates a Chat that runs every interval" };
+  const TIPS = { "Run": "Send now", Backlog: "Queue for later", "PR reviewer": "Reviews new PRs", Recurring: "Runs on a schedule" };
   const kinds = await (async () => {
     await page.locator('.kanban .pill[aria-label="Makes"]').click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -247,10 +256,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Run mode", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Run mode, Backlog, PR reviewer, Recurring", kinds.got);
+  check(same(kinds.got, ["Run", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Run, Backlog, PR reviewer, Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
-    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Send now; Queue for later; Starts an agent to review new pull requests; Creates a Chat that runs every interval. Escape with one showing shuts the menu",
+    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Send now; Queue for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
     kinds,
   );
   await pick("Makes", "Backlog");
@@ -263,7 +272,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   check(
     (await until(async () => (await props.count()) === 0)) && (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await page.locator('.kanban .pill[aria-label="Makes"]').count()) === 0,
-    "sent, the box is one line again, empty; nothing under it says what it makes (Run mode, till it's opened out)",
+    "sent, the box is one line again, empty; nothing under it says what it makes (Run, till it's opened out)",
   );
   // ---- opened out again: its title there at once, empty (what was in it went with what was sent); ⌫ in it, all empty, folds the box
   await page.press(box, "Shift+Enter");
@@ -283,9 +292,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".kanban .composer-more").click();
   await until(async () => (await props.count()) === 0, 3000);
 
-  // ---- Recurring: a task as any other (In progress on the board, its row saying how often), made now and opened, as a run
-  // task is, then asked its words again every hour, day or week. Its row a task's (its priority, its status on it, dragged into
-  // order, its menu, Stop repeating in it); the project's settings list it, their × stopping it too; deleted, it's gone.
+  // ---- Recurring: a task as any other (in the board's Recurring group), made now and opened, as a run task is, then asked
+  // its words again every hour, day or week. Its row a task's (its priority, its icon, Recurring's, dragged into order, its
+  // menu: Repeats in Status's place, how often or Never); the project's settings list it, their × stopping it too; deleted, it's gone.
   const recur = async (title, every) => {
     await page.locator(".kanban .composer-more").click();
     await pick("Makes", "Recurring");
@@ -307,14 +316,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
   );
   await recur("Check the logs", "Every day");
-  // Recurring tasks are among the others In progress (no group of their own), each row saying how often.
+  // Recurring tasks in a group of their own, Recurring, each a task's row, Recurring's icon at its left (nothing says how often).
   const repeatingOf = () =>
     page.evaluate(() => {
-      const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => /^Every /.test(r.querySelector(".task-title > .tag")?.textContent ?? ""));
+      const rows = [...document.querySelectorAll(".kanban .task-row")].filter((r) => r.dataset.every);
       return {
         groups: [...new Set(rows.map((r) => r.closest(".kanban-group").dataset.group))],
-        rows: rows.map((r) => `${r.dataset.title} · ${r.querySelector(".task-title > .tag").textContent}`),
-        status: rows.filter((r) => r.querySelector(".task-title > .status-icon")).length,
+        rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
+        status: rows.filter((r) => r.dataset.status && !r.querySelector(".state-icon, .task-title svg, .tag")).length,
         priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
         recurringGroup: document.querySelectorAll('.kanban-group[data-group="recurring"]').length,
       };
@@ -324,8 +333,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return got.rows.length === 2 && got;
   }, 5000);
   check(
-    !!section && same(section.groups, ["in_progress"]) && same(section.rows, ["Check the logs · Every day", "Update dependencies · Every week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 0,
-    "on the board, In progress among the others (no Recurring group): each a task's row, as any (no priority set, so none shown; newest first), how often, its status before its title",
+    !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.priority === 0 && section.recurringGroup === 1,
+    "on the board, in a Recurring group of their own: each a task's row, as any (no priority set, so none shown; newest first), no icon (Recurring's is its heading's), no tag",
     section,
   );
   const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();
@@ -337,13 +346,25 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await sleep(150);
   await page.mouse.up();
   // In order at once; its place kept once it's saved.
-  const twoOf = async () => (await inGroup("in_progress")).filter((t) => t === "Update dependencies" || t === "Check the logs");
+  const twoOf = async () => (await inGroup("recurring")).filter((t) => t === "Update dependencies" || t === "Check the logs");
   const dragged = await until(async () => same(await twoOf(), ["Update dependencies", "Check the logs"]) && typeof titled("Update dependencies")?.rank === "string", 5000);
   check(!!dragged, "dragged into order, as any task: before the other, its place kept", { order: await twoOf(), rank: titled("Update dependencies")?.rank });
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
-  await page.keyboard.press("Escape");
-  check(its[0] === "Priority" && its[1] === "Stop repeating" && its.includes("Rename") && its.includes("Delete…"), "its menu, a task's: Priority, Stop repeating, then all a task's (Rename, Delete… and the rest)", its);
+  // Repeats: how often, the one it has picked out, and Never. Every hour picked: changed at once, next an hour from now.
+  await page.getByRole("menuitem", { name: "Repeats" }).hover();
+  const hourly = page.locator(".menu .menu-item", { hasText: "Every hour" }).last();
+  await hourly.waitFor();
+  const repeats = await page.locator(".menu").last().evaluate((m) => [...m.querySelectorAll(".menu-item")].map((i) => [i.querySelector(".label")?.textContent, i.matches("[data-checked], [data-state=checked]")]));
+  const at = await hourly.boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 12 });
+  await hourly.click();
+  const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.nextAt > Date.now() + 55 * 60_000), 5000);
+  check(
+    its[0] === "Priority" && its[1] === "Repeats" && !its.includes("Status") && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(repeats, [["Every hour", false], ["Every day", true], ["Every week", false], ["Never", false]]) && !!hour,
+    "its menu, a task's with Repeats in Status's place: Every hour, Every day (picked), Every week, Never; Every hour picked, it's asked again an hour from now",
+    { its, repeats, hour },
+  );
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
   const items = page.locator('.project-settings-modal [data-setting="Recurring"] li');
@@ -353,13 +374,39 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const stopped = await until(() => recurring().length === 1, 5000);
   await page.keyboard.press("Escape");
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
-  const kept = await until(async () => (await row("Update dependencies").locator(".task-title > .tag").count()) === 0 && (await shown()).includes("Update dependencies"), 5000);
-  check(same(inSettings, ["Check the logs every day", "Update dependencies every week"]) && !!stopped && !!kept, "the project's settings list them; × stops one repeating: its task stays, among the others", { inSettings, left: recurring() });
+  const kept = await until(async () => !(await row("Update dependencies").getAttribute("data-every")) && (await shown()).includes("Update dependencies"), 5000);
+  check(same(inSettings, ["Check the logs every hour", "Update dependencies every week"]) && !!stopped && !!kept, "the project's settings list them; × stops one repeating: its task stays, among the others", { inSettings, left: recurring() });
   await row("Check the logs").click({ button: "right" });
-  await page.locator(".menu .menu-item", { hasText: "Stop repeating" }).click();
+  await page.getByRole("menuitem", { name: "Repeats" }).hover();
+  const never = page.locator(".menu .menu-item", { hasText: "Never" }).last();
+  await never.waitFor();
+  const neverAt = await never.boundingBox();
+  await page.mouse.move(neverAt.x + neverAt.width / 2, neverAt.y + neverAt.height / 2, { steps: 12 });
+  await never.click();
   const none = await until(() => recurring().length === 0, 5000);
-  const gone = await until(async () => (await row("Check the logs").locator(".task-title > .tag").count()) === 0 && (await shown()).includes("Check the logs"), 5000);
-  check(!!none && !!gone, "its menu's Stop repeating: no longer asked again; its row says how often no more, the task among the others", recurring());
+  const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
+  check(!!none && !!gone, "Repeats › Never: no longer asked again; a task as any, out of Recurring among the others", recurring());
+  // A task that doesn't repeat (this one, out of Recurring): its menu's Repeats has Never picked; Every week picked, it
+  // repeats again, back in Recurring, asked its words a week from now (not now: it's run).
+  await row("Check the logs").click({ button: "right" });
+  const its2 = await page.getByRole("menuitem").allInnerTexts();
+  await page.getByRole("menuitem", { name: "Repeats" }).hover();
+  const week = page.locator(".menu .menu-item", { hasText: "Every week" }).last();
+  await week.waitFor();
+  const neverPicked = await page.locator(".menu .menu-item", { hasText: "Never" }).last().getAttribute("data-checked");
+  const weekAt = await week.boundingBox();
+  await page.mouse.move(weekAt.x + weekAt.width / 2, weekAt.y + weekAt.height / 2, { steps: 12 });
+  await week.click();
+  const repeatsAgain = await until(() => recurring().length === 1 && recurring()[0], 5000);
+  const back = await until(async () => (await row("Check the logs").getAttribute("data-every")) === "week" && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) === "recurring", 5000);
+  check(
+    its2.map((t) => t.trim()).slice(0, 3).join(",") === "Priority,Status,Repeats" && neverPicked !== null && !!back && repeatsAgain?.every === "week" && repeatsAgain.nextAt > Date.now() + 6 * 86_400_000 && titled("Check the logs")?.recurringId === repeatsAgain.id,
+    "a task that doesn't repeat: Repeats in its menu, Never picked; Every week picked, it repeats again, back in Recurring, asked again a week from now",
+    { its2, neverPicked, repeatsAgain },
+  );
+  // Back as it was for what follows: not repeating.
+  if (repeatsAgain) await page.evaluate((id) => window.api.deleteRecurring(id), repeatsAgain.id);
+  await until(() => recurring().length === 0, 5000);
   await recur("Rotate the keys", "Every hour");
   await row("Rotate the keys").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Delete…" }).click();

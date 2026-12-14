@@ -118,8 +118,12 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
     await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   };
-  /** The Swarm Manager told to make something ("/tool …", which the mock does); what it made, saved. */
+  /**
+   * The Swarm Manager told to make something ("/tool …", which the mock does); what it made, saved. Once nothing's replying:
+   * a branch's agent ending as it's told would have its report come in just after, and the mock answers only the last message.
+   */
   const tell = async (text, made) => {
+    await until(() => page.evaluate(() => window.api.getState().then((s) => s.replying.length === 0)), 30000);
     await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");

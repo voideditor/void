@@ -48,6 +48,8 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
   for (const w of listed) {
     const task = layout.branches[w.path];
     if (task && listed.some((t) => t.path === task)) w.task = task;
+    const past = layout.pastBranches[w.path];
+    if (past?.length) w.past = past;
   }
   return { git, worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
@@ -105,9 +107,12 @@ export function loadState(): Promise<AppState> {
     const team = cloudState().currentTeam;
     const listed = team ? await listedIn(team, stored) : stored.map((project): Listed => ({ project, name: project.name, remote: null }));
     // New projects go under the others, in the order they were added; other teams' keep their places, for when they're shown.
-    const ordered = arrange(listed, (l) => l.project.id, layout.projects, true);
+    // Each project here has its place from the first, in the order added, whichever team's shown then (none yet, signed in
+    // or not): a team shown later finds its own where they were added, not under the first team's.
+    const placed = [...layout.projects, ...stored.map((p) => p.id).filter((id) => !layout.projects.includes(id))];
+    const ordered = arrange(listed, (l) => l.project.id, placed, true);
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
-    layout.projects = inPlaces(layout.projects.filter((id) => known.has(id)), ordered.order);
+    layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
     // A PR review's chat shows only in its task's Past Reviews.
     const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);

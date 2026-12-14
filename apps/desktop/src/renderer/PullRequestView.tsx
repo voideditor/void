@@ -52,7 +52,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
           if (ref.trim()) open.mutate();
         }}
       >
-        <input className="pr-choose-input" aria-label="Pull request" placeholder="A pull request’s number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => setRef(e.target.value)} />
+        <input className="pr-choose-input" aria-label="Pull request" placeholder="PR number or URL" value={ref} spellCheck={false} autoFocus onChange={(e) => setRef(e.target.value)} />
         <button type="submit" className="button" disabled={!ref.trim() || open.isPending}>Open</button>
       </form>
       {!!prs?.length && (

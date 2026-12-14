@@ -217,13 +217,11 @@
   border-radius: var(--radius-full);
   background: var(--banner-review);
   color: var(--on-banner);
-  font-size: var(--text-xs);
-  font-weight: var(--weight-medium);
 }
 
 .pr-comment-delete {
-  width: 22px;
-  height: var(--control-sm);
+  width: 18px;
+  height: 18px;
   margin-left: auto;
 }
 
@@ -237,7 +235,7 @@
 
 .pr-comment-editor textarea,
 .pr-choose-input {
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   user-select: text;
 }
 
@@ -277,7 +275,7 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: safe center;
+  justify-content: flex-start;
   gap: 10px;
   min-height: 0;
   padding: 24px 16px;

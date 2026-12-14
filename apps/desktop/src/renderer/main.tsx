@@ -37,9 +37,27 @@ async function readFirst(): Promise<Welcome | null> {
   const account = queryClient.prefetchQuery(accountQuery);
   // The GitHub account linked, not waited for: what asks for GitHub (Create PR, New GitHub Repo) then knows at once it's connected.
   void queryClient.prefetchQuery(linkedQuery);
-  const state = await queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
+  // The state asked for first, as before: the settings read after it never hold it up.
+  const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
+  // Settings' values, read now (not waited for), so its rows are all there as it opens, none coming in after.
+  const settings: [string, () => Promise<unknown>][] = [
+    ["Theme", api.getTheme],
+    ["Search engine", api.getSearchEngine],
+    ["privacy-mode", api.getPrivacyMode],
+    ["cancel-stale-reviews", api.getCancelStaleReviews],
+    ["Project folder", api.getProjectsFolder],
+    ["Worktree folder", api.getWorktreesFolder],
+    ["Worktree mode", api.getWorktreeMode],
+    ["skills", api.skills],
+  ];
+  for (const [key, get] of settings) void queryClient.prefetchQuery({ queryKey: [key], queryFn: get });
+  // An update ready: its button there from the first frame.
+  const update = queryClient.prefetchQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() });
+  const state = await stateRead;
+  // The system prompt as Settings shows it, by the team it's read for (its team's part comes with one).
+  void queryClient.prefetchQuery({ queryKey: ["own-system-prompt", state?.cloud.currentTeam ?? null], queryFn: api.ownSystemPrompt });
   const projects = (state?.projects ?? []).flatMap((project) => [queryClient.prefetchQuery(statusQuery(project.id)), queryClient.prefetchQuery(agentThreadsQuery(project.id))]);
-  await Promise.race([Promise.all([...projects, account, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
+  await Promise.race([Promise.all([...projects, account, update, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
   return welcome;
 }
 const reading = readFirst().catch(() => null);

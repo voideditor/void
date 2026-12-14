@@ -125,7 +125,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", content: <><ChatSettings /><ReviewSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
-    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Reopen", icon: Undo2 }} items={chats} /> },
+    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
     { id: "projects", label: "New projects", content: <ProjectsSettings /> },
   ];

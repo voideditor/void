@@ -87,13 +87,13 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
 function ProjectsHead({ all, onAll, project }: { all: boolean; onAll: () => void; project: NewProject }) {
   return (
     <div className="sidebar-head">
-      <Tip label="All projects" align="end">
-        <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
-          Projects
-        </button>
-      </Tip>
+      {/* Clicked, All projects: no tooltip, it says so itself. */}
+      <button type="button" className="sidebar-head-label" aria-pressed={all} onClick={onAll}>
+        Projects
+      </button>
       {/* New project's menu: from its +, or opened from elsewhere (double-clicking under the projects). */}
       <Dropdown
+        align="end"
         entries={project.menu.entries}
         open={project.open}
         onOpenChange={(open) => {
@@ -233,7 +233,7 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
         </div>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
+        <DropdownMenu.Content className="menu team-menu" align="start" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
             <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
               <span className="label">{o.name}</span>

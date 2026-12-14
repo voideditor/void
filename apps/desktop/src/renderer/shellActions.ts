@@ -65,9 +65,16 @@ function boxActions(s: Shell) {
 }
 
 /** Asked first: a worktree deleted (and with it what its detail says), its name if it's to go. */
-async function deletion(s: Shell, projectId: string, worktreePath: string) {
+/**
+ * Asked first: "Delete Agent 1?" (`name`, its tab's), or a task's "Delete “its title”?"; under it what goes with it, its
+ * branch by name (main's worktreeDeletion). Its folder's name (its label) is what it's reported by, if it fails.
+ */
+async function deletion(s: Shell, projectId: string, worktreePath: string, name?: string) {
   const { label, detail } = await api.worktreeDeletion(projectId, worktreePath);
-  return (await s.confirm({ title: `Delete “${label}”?`, description: detail, action: "Delete", danger: true })) ? label : null;
+  // Its task's title (its first chat's, archived or not), as its row says it; its folder's name only with none.
+  const title = s.state.threads.filter((t) => t.worktreePath === worktreePath && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
+  const what = name ?? `“${title ?? label}”`;
+  return (await s.confirm({ title: `Delete ${what}?`, description: detail, action: "Delete", danger: true })) ? label : null;
 }
 
 /** A project made: its row and its board at once, quiet while its folder (and its GitHub repository) is made; then the project's own. */
@@ -118,7 +125,7 @@ function projectActions(s: Shell) {
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
         const team = project?.repo ? s.state.cloud.teams.find((t) => t.id === s.state.cloud.currentTeam) : undefined;
-        const description = team ? `Are you sure you want to remove this project from ${team.name}? It’s removed for everyone in it.` : "Are you sure you want to remove this project from the sidebar?";
+        const description = team ? `Removes it for everyone in ${team.name}. Nothing on disk is deleted.` : "Removes it from the sidebar. Nothing on disk is deleted.";
         if (!project || !(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
         // What's shown there goes with it, not after: the first project's board, as at the start.
         s.setView((current) => (showing(s.state, current, projectId) ? null : current));
@@ -200,7 +207,7 @@ function taskActions(s: Shell) {
         // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
         // again here would leave its row a frame after its menu's gone.
         const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
-        const description = `This worktree has uncommitted changes (+${status?.added} −${status?.removed}). Are you sure you want to archive it?`;
+        const description = `Its uncommitted changes (+${status?.added} −${status?.removed}) stay in its folder.`;
         if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
         if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
@@ -226,10 +233,10 @@ function taskActions(s: Shell) {
         }
       })().catch(report),
     /** An agent on a branch's ×: its branch deleted, asking first, its tab gone at once; if it was shown, its task's own chat shows. */
-    removeAgent: (projectId: string, branch: string) =>
+    removeAgent: (projectId: string, branch: string, name: string) =>
       void (async () => {
         const { thread, taskRoot } = s;
-        if ((await deletion(s, projectId, branch)) === null) return;
+        if ((await deletion(s, projectId, branch, name)) === null) return;
         if (thread?.worktreePath === branch && taskRoot) s.openThread(taskRoot.id);
         const done = startDeleting([branch]);
         try {
@@ -246,11 +253,14 @@ function taskActions(s: Shell) {
       if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
       s.openThread(threadId);
     },
-    remove: (threadId: string) => {
+    /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
+    viewChat: (threadId: string) => s.openThread(threadId),
+    /** A chat deleted, asked first: "Delete Reviewer 1?" (`name`, its tab's), or "Delete “its title”?". */
+    remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;
       void (async () => {
-        if (!(await s.confirm({ title: `Delete “${gone.title}”?`, description: "This can’t be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes its chat. Can’t be undone.", action: "Delete", danger: true }))) return;
         const next = await api.deleteThread(threadId);
         s.leaveChat(gone.id);
         queryClient.setQueryData(stateKey, next);

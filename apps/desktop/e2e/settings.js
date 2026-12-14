@@ -383,7 +383,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  for (const label of ["Ask before running commands or changing files", "Cancel stale PR reviewers", "Share analytics?"]) {
+  for (const label of ["Ask before running commands or changing files", "Cancel stale PR reviewers", "Share analytics"]) {
     const toggle = page.locator(".page.settings .setting-switch", { hasText: label }).getByRole("switch");
     const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
     check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);
@@ -403,11 +403,11 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const seen = await clicked(shown, () => pick(), () => pick(first));
     check(!!other && seen.now === other && seen.back === first, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
   }
-  const modeRow = page.locator(".page.settings .setting", { has: page.locator('.setting-label:text-is("New worktree mode")') });
+  const modeRow = page.locator(".page.settings .setting", { has: page.locator('.setting-label:text-is("Worktree mode")') });
   const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label");
   const firstMode = await picked();
   const seenMode = await clicked(picked, () => modeRow.locator('.segmented-item[data-state="off"]').click(), () => modeRow.locator(`.segmented-item[aria-label="${firstMode}"]`).click());
-  check(seenMode.now !== seenMode.was && seenMode.back === seenMode.was, "New worktree mode, the other clicked: picked as it's clicked, and back again", seenMode);
+  check(seenMode.now !== seenMode.was && seenMode.back === seenMode.was, "Worktree mode, the other clicked: picked as it's clicked, and back again", seenMode);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 

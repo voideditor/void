@@ -73,19 +73,19 @@ const CURATED = (
     ["io.github.getsentry/sentry-mcp", "Sentry", "Errors, traces and releases", "https://mcp.sentry.dev/mcp", "sentry"],
     ["com.supabase/mcp", "Supabase", "Databases, auth, storage and edge functions", "https://mcp.supabase.com/mcp", "supabase"],
     // Asked to, it answers that the user should sign in (AWS's sign-in, in the browser); else it lets anyone start.
-    ["io.github.aws/aws-mcp", "AWS", "AWS’s services and documentation", "https://aws-mcp.us-east-1.api.aws/mcp?oauth=initialize", { src: "https://a0.awsstatic.com/libra-css/images/site/touch-icon-ipad-144-smile.png" }],
+    ["io.github.aws/aws-mcp", "AWS", "AWS services and docs", "https://aws-mcp.us-east-1.api.aws/mcp?oauth=initialize", { src: "https://a0.awsstatic.com/libra-css/images/site/touch-icon-ipad-144-smile.png" }],
     ["com.vercel/vercel-mcp", "Vercel", "Projects, deployments and their logs", "https://mcp.vercel.com", "vercel"],
     ["com.stripe/mcp", "Stripe", "Payments, customers and subscriptions", "https://mcp.stripe.com", "stripe"],
     ["com.atlassian/atlassian-mcp-server", "Atlassian", "Jira and Confluence", "https://mcp.atlassian.com/v2/mcp", "atlassian"],
     ["com.posthog/mcp", "PostHog", "Analytics, feature flags and experiments", "https://mcp.posthog.com/mcp", "posthog"],
     ["com.cloudflare.mcp/mcp", "Cloudflare", "Workers, KV, R2 and D1", "https://bindings.mcp.cloudflare.com/mcp", "cloudflare"],
     ["com.neon/mcp", "Neon", "Postgres projects and branches", "https://mcp.neon.tech/mcp", "neon"],
-    ["io.github.upstash/context7", "Context7", "Libraries’ up-to-date docs", "https://mcp.context7.com/mcp", { src: "https://raw.githubusercontent.com/upstash/context7/master/public/icon.png" }],
+    ["io.github.upstash/context7", "Context7", "Up-to-date library docs", "https://mcp.context7.com/mcp", { src: "https://raw.githubusercontent.com/upstash/context7/master/public/icon.png" }],
     // The user's own Chrome (144 and later), once they've turned on remote debugging at chrome://inspect/#remote-debugging:
     // Chrome asks them before it lets it in. Google's usage statistics, off.
-    ["io.github.ChromeDevTools/chrome-devtools-mcp", "Chrome DevTools", "Your own Chrome: pages, console, network and performance", "npm:chrome-devtools-mcp --autoConnect --no-usage-statistics", "googlechrome"],
+    ["io.github.ChromeDevTools/chrome-devtools-mcp", "Chrome DevTools", "Pages, console, network and performance in your Chrome", "npm:chrome-devtools-mcp --autoConnect --no-usage-statistics", "googlechrome"],
     // The user's own Chrome, through the Playwright Extension they add to it.
-    ["microsoft/playwright-mcp", "Playwright", "Your own Chrome, through Playwright’s extension", "npm:@playwright/mcp --extension", { src: "https://playwright.dev/img/playwright-logo.svg" }],
+    ["microsoft/playwright-mcp", "Playwright", "Your Chrome, through the Playwright extension", "npm:@playwright/mcp --extension", { src: "https://playwright.dev/img/playwright-logo.svg" }],
     ["com.datadoghq/mcp", "Datadog", "Logs, metrics, traces and monitors", "https://mcp.datadoghq.com/api/unstable/mcp-server/mcp", "datadog"],
     ["co.huggingface/hf-mcp-server", "Hugging Face", "Models, datasets and Spaces", "https://huggingface.co/mcp?login", "huggingface"],
     ["com.gitlab/mcp", "GitLab", "Projects, issues and merge requests", "https://gitlab.com/api/v4/mcp", "gitlab"],
@@ -106,7 +106,7 @@ const CURATED = (
     ["io.github.buildkite/buildkite-mcp-server", "Buildkite", "Pipelines, builds and test runs", "https://mcp.buildkite.com/mcp", "buildkite"],
     ["com.airtable/mcp", "Airtable", "Bases, tables and records", "https://mcp.airtable.com/mcp", "airtable"],
     ["com.zapier/mcp", "Zapier", "Actions in thousands of apps", "https://mcp.zapier.com/api/v1/connect", "zapier"],
-    ["ai.exa/exa", "Exa", "Web search and pages’ contents", "https://mcp.exa.ai/mcp", "exa"],
+    ["ai.exa/exa", "Exa", "Web search and page contents", "https://mcp.exa.ai/mcp", "exa"],
   ] satisfies [name: string, title: string, description: string, where: string, look: string | { src: string }, headers?: Input[]][]
 ).map(([name, title, description, where, look, headers]): ServerJson => {
   const [, identifier, args = ""] = /^npm:(\S+)(.*)$/.exec(where) ?? [];

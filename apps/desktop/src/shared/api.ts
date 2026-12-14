@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, Every, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -34,11 +34,26 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
+  /** A task not started moved to the Kanban's Todo, or back to its Backlog. */
+  setTodo: (threadId: string, todo: boolean) => Promise<AppState>;
+  /** A task marked done (the Kanban's Done), or not. */
+  setDone: (threadId: string, done: boolean) => Promise<AppState>;
+  /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
+  setSeen: (threadId: string) => Promise<AppState>;
+  /** A chat about to be written to, its task's pull request merged: its task goes on on a new branch (main/taskLife.ts). */
+  goOnPastMerge: (threadId: string) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
   setTaskRanks: (ranks: { id: string; rank: string }[]) => Promise<AppState>;
   /** Made now and again every hour, day or week: its task, made now, too. */
   addRecurring: (recurring: Omit<Recurring, "id" | "nextAt">) => Promise<{ state: AppState; threadId: string | null }>;
   deleteRecurring: (id: string) => Promise<AppState>;
+  /** How often a recurring task's asked again, changed (its task's row's Repeats): next a period of it from now. */
+  setRecurringEvery: (id: string, every: Every) => Promise<AppState>;
+  /**
+   * Any task made to repeat (its row's Repeats): its words asked again a period from now, then every period, in Recurring;
+   * one that repeats already, how often changed.
+   */
+  repeatTask: (threadId: string, every: Every) => Promise<AppState>;
   /** A new agent for the task at `task` (its worktree): a plain chat there; `id`, the page's for it, which shows it at once. */
   createAgent: (task: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   /** A side chat beside the chat `beside` (docs/design.md, A side chat): a plain chat in its worktree; `id`, the page's, which shows it at once. */

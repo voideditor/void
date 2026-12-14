@@ -34,10 +34,20 @@
   --pr-open: #1a7f37;
   --pr-merged: #8250df;
   --pr-closed: #cf222e;
+  /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
+  --unread: #0969da;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
+  /* Create PR on Auto-merge: the void's black, white on it, and a rainbow round its edge. */
+  --auto-ink: #0c0c10;
+  --on-auto: #ffffff;
+  --rainbow-1: #ff5f6d;
+  --rainbow-2: #ffc371;
+  --rainbow-3: #4ade80;
+  --rainbow-4: #60a5fa;
+  --rainbow-5: #c084fc;
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;
@@ -100,6 +110,8 @@
   --control-sm: 24px;
   --control-md: 28px;
   --control-lg: 32px;
+  /* A row's dot, saying what its task's agents are doing: round, Claude's size. */
+  --dot: 8px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --inset: 16px;
@@ -142,6 +154,7 @@
     --pr-open: #3fb950;
     --pr-merged: #a371f7;
     --pr-closed: #f85149;
+    --unread: #4493f8;
     --bot-red: #f85149;
     --bot-orange: #f0883e;
     --bot-yellow: #d29922;

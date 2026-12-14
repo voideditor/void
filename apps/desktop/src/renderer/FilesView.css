@@ -18,7 +18,7 @@
 }
 
 .file-node > svg {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .file-node-chevron {
@@ -87,7 +87,7 @@
   width: 18px;
   height: 18px;
   border-radius: var(--radius-xs);
-  color: var(--faint);
+  color: var(--muted);
   cursor: pointer;
 }
 

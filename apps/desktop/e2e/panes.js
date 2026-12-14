@@ -233,7 +233,7 @@ const server = http.createServer((req, res) => {
     bars.title,
   );
   check(bars.drag === "drag" && bars.noDrag.every((r) => r === "no-drag"), "the column's header moves the window, as the chat's does, but for its tabs and buttons", bars);
-  // + after the column's tabs: a tab's ×'s icon, nothing behind it when hovered (the × has --selected behind it), in a box as tall as the row and wider than the header's other buttons.
+  // + after the column's tabs: the task tabs' own, a small icon button (24, Plus 14), --hover behind it pointed at, as an ×'s is.
   const looks = async (selector) => {
     const el = page.locator(selector).first();
     await el.evaluate((node) => (node.style.visibility = "visible"));
@@ -241,8 +241,7 @@ const server = http.createServer((req, res) => {
     await page.waitForTimeout(150);
     const look = await el.evaluate((node) => {
       const r = node.getBoundingClientRect();
-      // What shows: the button, or what's inside its padding.
-      const shown = node.querySelector(".tab-add-look") ?? node;
+      const shown = node;
       const style = getComputedStyle(shown);
       const edge = (x, y) => node.contains(document.elementFromPoint(x, y));
       return {
@@ -269,15 +268,14 @@ const server = http.createServer((req, res) => {
   check(
     [plusLooks.side].every(
       (plus) =>
-        plus.icon === closeLook.icon &&
-        plus.hovered === "rgba(0, 0, 0, 0)" &&
+        plus.icon === 14 &&
+        plus.hovered !== "rgba(0, 0, 0, 0)" &&
         closeLook.hovered !== "rgba(0, 0, 0, 0)" &&
-        plus.gray === closeLook.gray &&
-        plus.w === 36 &&
-        plus.h === 32 &&
+        plus.w === 24 &&
+        plus.h === 24 &&
         plus.edges,
     ),
-    "the + after the column's tabs: a tab's ×'s icon, with more room around to point at; pointed at, the × has a background, the + none",
+    "the + after the column's tabs: the task tabs' own (24, its icon 14); pointed at, a background behind it, as behind an ×",
     { plusLooks, closeLook },
   );
   check(same(await pressed(), { "Side panel": "true" }), "the header has one button, the side panel's, on", await pressed());
@@ -392,7 +390,7 @@ const server = http.createServer((req, res) => {
   for (let dx = 40; dx <= 800; dx += 40) await page.mouse.move(handle.x + handle.width / 2 + dx, handle.y + handle.height / 2);
   await page.mouse.up();
   const after = await layout();
-  check(after.panes.side.x > before.panes.side.x && after.panes.side.w >= 279, "dragging the chat's edge right moves the column, down to its minimum width", { before: before.panes.side, after: after.panes.side });
+  check(after.panes.side.x > before.panes.side.x && after.panes.side.w >= 219, "dragging the chat's edge right moves the column, down to its minimum width (220)", { before: before.panes.side, after: after.panes.side });
   fit = await pageFits();
   check(fit.ok, "and the page moves with it", fit);
 

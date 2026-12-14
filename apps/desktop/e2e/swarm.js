@@ -70,7 +70,15 @@ const POLICY = chat(2, "Write the privacy policy", { unassigned: true });
 const SITE = chat(4, "Redo the landing", { projectId: "p-site", unassigned: true });
 const NOTE = chat(5, "Draft the release note", { unassigned: true });
 for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+/** The chats saved, each read as it is: one deleted (or being written) between its listing and its reading isn't. */
+const saved = () =>
+  fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).flatMap((f) => {
+    try {
+      return [JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))];
+    } catch {
+      return [];
+    }
+  });
 const byId = (id) => saved().find((t) => t.id === id);
 /** The task each branch is (`layout.branches`: a branch's worktree, its task's), and a worktree's last commit. */
 const branches = () => {
@@ -150,6 +158,18 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await page.locator(".messages:not([hidden])").waitFor();
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm Manager's has)");
 
+  // ---- a change on its branch: Create PR on its tab, its name after it ("Create PR (Agent 1)", asking it); the Swarm
+  // Manager's, "Create PR" (any of its branches' changes count)
+  fs.writeFileSync(path.join(agent.worktreePath, "agent-note.txt"), "A change of Agent 1's.\n");
+  const prWords = page.locator(".main-header .pr-button .split-button-main");
+  const agentLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 20000);
+  await page.locator(".main-header .main-tab-item", { hasText: "Swarm Manager" }).click();
+  await until(async () => (await shownTab()) === "Swarm Manager", 3000);
+  const managerLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 10000);
+  await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).click();
+  await until(async () => (await shownTab()) === "Agent 1", 3000);
+  check(agentLabel === "Create PR (Agent 1)" && managerLabel === "Create PR", "a change on its branch: Create PR (Agent 1) on its tab, Create PR on the Swarm Manager's", { agentLabel, managerLabel });
+
   // ---- its ×, asked first: gone at once, nothing held up
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
   await page.locator(".alert").waitFor();
@@ -224,7 +244,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   // another's swarm, nor shown under another's row)
   await page.locator(".page-title .crumb").click();
   await row("Show a receipt on the checkout page").hover();
-  await row("Show a receipt on the checkout page").getByRole("button", { name: "Send" }).click();
+  await row("Show a receipt on the checkout page").getByRole("button", { name: "Run" }).click();
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
@@ -234,7 +254,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
   await row("Write the privacy policy").hover();
-  await row("Write the privacy policy").getByRole("button", { name: "Send" }).click();
+  await row("Write the privacy policy").getByRole("button", { name: "Run" }).click();
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
@@ -347,7 +367,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     await sleep(300);
     const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
     const left = { task: !!byId(tidy.id), taskFolder: fs.existsSync(tidy.worktreePath), agent: !!byId(helper?.id), agentFolder: fs.existsSync(helper?.worktreePath ?? ""), marks: branches(), popups: await page.locator(".error-popup").allInnerTexts() };
-    check(!!cleared && warned.includes("its agents’ branch") && !rows.includes("Agent 1") && !rows.includes(title), "Delete… a task: its agent's branch with it (the alert says so), no task left of either", { warned, rows, left });
+    check(!!cleared && warned.includes("its agent’s branch") && !rows.includes("Agent 1") && !rows.includes(title), "Delete… a task: its agent's branch with it (the alert says so), no task left of either", { warned, rows, left });
   }
 
   check(logs.length === 0, "no errors", logs);

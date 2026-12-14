@@ -9,11 +9,11 @@ import { useSetting } from "./ConfigurationSettings";
 import { FolderLabel, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
-// The one picked at first is recommended, the other slower: on Windows, where Void's clones are, git's.
+// Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
 const windows = defaultWorktreeMode(platform) === "git";
 const MODES: Segment<WorktreeMode>[] = [
-  { value: "cow", label: windows ? "Void CoW (slower)" : "Void CoW (recommended)", icon: <Rocket size={14} /> },
-  { value: "git", label: windows ? "Git default (recommended)" : "Git default (slower)", icon: <GitBranch size={14} /> },
+  { value: "cow", label: windows ? "Copy (slower)" : "Fast copy", icon: <Rocket size={14} /> },
+  { value: "git", label: "Git", icon: <GitBranch size={14} /> },
 ];
 
 /**
@@ -21,11 +21,11 @@ const MODES: Segment<WorktreeMode>[] = [
  * are): by Void's copy-on-write tool, the repository's ignored files (node_modules…) cloned in; or by git alone.
  */
 function WorktreeModeRow() {
-  const { value, change } = useSetting("New worktree mode", api.getWorktreeMode, api.setWorktreeMode);
+  const { value, change } = useSetting("Worktree mode", api.getWorktreeMode, api.setWorktreeMode);
   if (!value) return null;
   return (
-    <Setting label="New worktree mode" className="setting-switch">
-      <Segmented label="New worktree mode" value={value} segments={MODES} onChange={change} />
+    <Setting label="Worktree mode" className="setting-switch">
+      <Segmented label="Worktree mode" value={value} segments={MODES} onChange={change} />
     </Setting>
   );
 }
@@ -51,8 +51,8 @@ function FolderRow({ label, get, set }: { label: string; get: () => Promise<Fold
 export function ProjectsSettings() {
   return (
     <div className="projects-settings">
-      <FolderRow label="New project folder" get={api.getProjectsFolder} set={api.setProjectsFolder} />
-      <FolderRow label="New worktree folder" get={api.getWorktreesFolder} set={api.setWorktreesFolder} />
+      <FolderRow label="Project folder" get={api.getProjectsFolder} set={api.setProjectsFolder} />
+      <FolderRow label="Worktree folder" get={api.getWorktreesFolder} set={api.setWorktreesFolder} />
       <WorktreeModeRow />
     </div>
   );

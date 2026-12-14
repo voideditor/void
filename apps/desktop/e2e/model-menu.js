@@ -210,15 +210,17 @@ const threads = () =>
   await page.locator(".new-chat").waitFor();
   await until(async () => (await pill.count()) === 1 && (await pillText()) === "Claude Opus 5.5 Medium", 5000);
   check((await pillText()) === "Claude Opus 5.5 Medium" && (await pillBolt()) === null, "the default model, Opus 5.5: its pill its name, then its effort, its default; no bolt", await pillText());
-  // ---- on the board, its box's pill near the window's right edge: the menu opens far enough left that Effort's levels
-  // open at its right, in the window; its providers' icons, a column at its left, each a filter
+  // ---- on the board, its box's pill near the window's right edge: the menu lines up with the pill's right edge, as every
+  // menu from a button at the right of what it's in; Effort's levels at its right where there's room, else its left, in the
+  // window; its providers' icons, a column at its left, each a filter
   await openMenu();
   await levels();
   const room = await page.evaluate(() => {
     const round = (r) => ({ left: Math.round(r.left), right: Math.round(r.right) });
     return { menu: round(document.querySelector(".model-menu").getBoundingClientRect()), levels: round(document.querySelector(".effort-menu").getBoundingClientRect()), pill: round(document.querySelector('.composer button[aria-label="Model"]').getBoundingClientRect()), window: innerWidth };
   });
-  check(room.levels.left >= room.menu.right - 8 && room.levels.right <= room.window && room.menu.right < room.pill.right, "near the window's edge, the menu opens left of its pill, so Effort's levels open at its right", room);
+  const beside = room.levels.left >= room.menu.right - 8 || room.levels.right <= room.menu.left + 8;
+  check(Math.abs(room.menu.right - room.pill.right) <= 1 && beside && room.levels.left >= 0 && room.levels.right <= room.window, "near the window's edge, the menu lines up with its pill's right edge; Effort's levels beside it, in the window", room);
   // Opening upward from Effort: their last, level with it.
   const bottomOf = async (locator) => {
     const box = await locator.boundingBox();
@@ -339,15 +341,15 @@ const threads = () =>
   const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
   await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
-  // What it links to, lit a moment: Providers' Connect a provider.
+  // What it links to, lit a moment: Providers' Add provider.
   const lit = await until(async () => {
     const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
     return now?.lit && now;
   }, 2000);
   await shot("connect-provider-lit");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Connect a provider",
-    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Connect a provider lit",
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add provider",
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add provider lit",
     { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
   );
   await page.keyboard.press("Escape");

@@ -4,11 +4,21 @@ type SingleKind = "changes" | "ci" | "terminal";
 /** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
 
+/** What's open in the Running tab (docs/design.md, Running): a background agent or command (its task, in its chat), or a review's run; null, its list. */
+export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | null;
+
 /**
  * A tab in the column beside the chat: a browser tab (`id` is its page's), a side chat (`id` is its chat's: docs/design.md, A
- * side chat), a pull request (null until one's chosen), or a new tab.
+ * side chat), Running (what's open in it: Running), a pull request (null until one's chosen), or a new tab.
  */
-export type SideTab = { key: string } & ({ kind: SingleKind | "new" } | { kind: "browser" | "chat"; id: string } | { kind: "pr"; url: string | null } | Omit<FilesTab, "key">);
+export type SideTab = { key: string } & (
+  | { kind: SingleKind | "new" }
+  | { kind: "browser"; id: string }
+  | { kind: "chat"; id: string }
+  | { kind: "running"; pick: RunningPick }
+  | { kind: "pr"; url: string | null }
+  | Omit<FilesTab, "key">
+);
 
 /** What's open with a chat: its tabs in the column beside it, left to right, and the one shown. */
 export interface Panes {
@@ -59,6 +69,16 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
+const RUNNING_KEY = "running";
+
+/** The Running tab (one to a column), shown, added at the end if it isn't there, open on `pick` (null: its list). */
+export function openRunning(panes: Panes, pick: RunningPick): Panes {
+  const tab: SideTab = { kind: "running", key: RUNNING_KEY, pick };
+  const side = panes.side.some((t) => t.key === RUNNING_KEY) ? panes.side.map((t) => (t.key === RUNNING_KEY ? tab : t)) : [...panes.side, tab];
+  return { side, shown: RUNNING_KEY };
+}
+
+
 /** A side chat's tab, by its chat's ID. */
 export const chatTab = (id: string): SideTab => ({ kind: "chat", key: `chat:${id}`, id });
 
@@ -101,6 +121,12 @@ export function chooseSide(panes: Panes, key: string, kind: SingleKind | "pr" | 
   const open = kind !== "pr" && panes.side.find((t) => t.kind === kind);
   if (open) return { ...closeSide(panes, key), shown: open.key };
   return replace(panes, key, kind === "files" ? NO_FILES : tabOf(kind));
+}
+
+/** A new tab becomes the Running tab, on its list; one open already shows instead, and the new tab goes. */
+export function chooseRunning(panes: Panes, key: string): Panes {
+  if (panes.side.some((t) => t.key === RUNNING_KEY)) return openRunning(closeSide(panes, key), null);
+  return replace(panes, key, { kind: "running", key: RUNNING_KEY, pick: null });
 }
 
 export const chooseBrowser = (panes: Panes, key: string, id: string): Panes => replace(panes, key, { kind: "browser", key: `browser:${id}`, id });

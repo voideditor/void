@@ -282,7 +282,7 @@
 
 /*
  * Under the spec while its agent works (docs/design.md, Working): its plan in its box; then a line, the Braille cube under the
- * plan's icons and the words under its words (12 in, past the box's 1px line); under that, its subagents working.
+ * plan's icons and the words under its words (12 in, past the box's 1px line).
  */
 .working {
   display: flex;
@@ -321,10 +321,3 @@
   font-variant-numeric: tabular-nums;
 }
 
-.working-agents {
-  margin: 0;
-  padding-left: 35px;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-}

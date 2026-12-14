@@ -22,7 +22,7 @@ export function shellTools(ctx: WorktreeContext) {
         await approve(ctx, toolCallId, "bash", command);
         const vars = await envOf(ctx);
         if (!run_in_background) return redact(await run(command, ctx.cwd, timeout_seconds * 1000, ctx.signal, vars), vars);
-        const task = await startTask(command, ctx.cwd, ctx.threadId, { env: vars, ended: (ended) => commandEnded(ctx.threadId, redact(ended, vars)) });
+        const task = await startTask(command, ctx.cwd, ctx.threadId, { env: vars, toolCallId, ended: (ended) => commandEnded(ctx.threadId, redact(ended, vars)) });
         return { task, note: "Running in the background: when it ends, its report comes to you, so go on, or end your turn. task_output shows its output meanwhile; task_stop stops it." };
       },
     }),
@@ -40,12 +40,12 @@ export function taskTools(ctx: ToolContext) {
   return {
     task_output: tool({
       description:
-        "A background task's output so far (a command's) or its report (a subagent's, once it's done), and whether it's still working: either's report comes to you anyway as it ends. wait_seconds first waits that long for it to finish.",
+        "A background task's output so far (a command's) or its report (a background agent's, once it's done), and whether it's still working: either's report comes to you anyway as it ends. wait_seconds first waits that long for it to finish.",
       inputSchema: z.object({ id: z.string().describe("e.g. task-1"), wait_seconds: z.number().int().min(0).max(600).optional() }),
       execute: async ({ id, wait_seconds = 0 }) => redact(given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)), await envOf(ctx)),
     }),
     task_stop: tool({
-      description: "Stop a background task: a command and everything it started, or a subagent. Stopped, it sends you no report.",
+      description: "Stop a background task: a command and everything it started, or a background agent. Stopped, it sends you no report.",
       inputSchema: z.object({ id: z.string() }),
       execute: async ({ id }) => redact(given(stopTask(id, ctx.threadId)), await envOf(ctx)),
     }),

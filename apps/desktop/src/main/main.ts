@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
-import { branchTurnEnded } from "./agent/branches";
+import { branchTurnEnded, branchWorkStopped } from "./agent/branches";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -27,7 +27,7 @@ import { reviewHandlers } from "./reviews";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
 import { say, stateChanged } from "./state";
-import { onTasksChange, run, stopAllTasks } from "./tasks";
+import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, smokeShell, terminalHandlers } from "./terminal";
 import { makeRecurring, threadHandlers } from "./threads";
 import { keepUpdated, updateHandlers } from "./updates";
@@ -79,6 +79,12 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...skillHandlers,
+    // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
+    taskLog: workLog,
+    stopTask: async (threadId, id) => {
+      await stopWork(threadId, id);
+      await branchWorkStopped(threadId);
+    },
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
     },

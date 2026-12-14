@@ -16,7 +16,7 @@ import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
 import { defaultBranchOf } from "./status";
 import type { Layout, StoredProject } from "./store";
-import { runningSubagents, stopTasksOf } from "./tasks";
+import { runningSubagents, stopTasksOf, workOf } from "./tasks";
 
 /**
  * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's), and
@@ -111,6 +111,7 @@ export function loadState(): Promise<AppState> {
       replying: replyingThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
+      work: workOf(),
       requests: pendingRequests(),
       cloud: cloudState(),
       remoteTasks: remoteTasks(),

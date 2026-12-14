@@ -36,6 +36,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms = 10000) {
   const end = Date.now() + ms;
@@ -155,6 +162,7 @@ const openConfigurations = async (page) => {
     await page.locator(".kanban .task-row", { hasText: PROMPT.split(" ")[0] }).first().click().catch(() => {});
     await page.locator(".thread-composer textarea, .spec-composer textarea, .composer textarea").first().waitFor({ timeout: 10000 }).catch(() => {});
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+    await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
     // Not a pane: sent nowhere.
     await page.evaluate((dir) => window.api.trackPane(dir), REPO);

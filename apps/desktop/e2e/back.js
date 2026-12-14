@@ -94,7 +94,8 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
       const back = seen(".main-header .bar-back")?.getAttribute("aria-label") ?? null;
       if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
-      const run = seen(".past-review-chat")?.dataset.run;
+      // The run open in front in the side column (A run), its row picked out in Past Reviews.
+      const run = seen(".past-reviews .past-review.selected")?.dataset.run;
       return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}${run ? ` / ${run}` : ""}`, back };
     });
   /** Waits till `at` shows (where()'s), giving what showed last. */
@@ -145,7 +146,8 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   // ---- the task's tabs picked meanwhile change nothing: Past Reviews' list, Swarm Manager, then Back: still the bot's page
   await openRuns();
   await openRun();
-  await page.locator('.past-review-head button[aria-label="Back to Past Reviews"]').click();
+  // Its Running tab in the column closed: Past Reviews' list, no run open.
+  await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
   const list = await shows("task Fix the totals / Past Reviews");
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
   const manager = await shows("task Fix the totals / Swarm Manager");

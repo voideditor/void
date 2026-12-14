@@ -30,6 +30,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const until = async (test, ms = 10000) => {
@@ -184,6 +191,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   if (!(await page.locator(".side").count())) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
   await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("PR")');
   const empty = page.locator(".side .empty-state");
   await empty.waitFor({ timeout: 5000 });

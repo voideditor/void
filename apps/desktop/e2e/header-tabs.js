@@ -25,6 +25,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -218,6 +225,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   check((await sideTabs()).length === before + 1, "clicked at its corner, it opens a new tab", await sideTabs());
 
   // ---- the column's tabs, dragged into another order
+  await openByHand(page);
   await page.locator(".side-new-option", { hasText: "Terminal" }).click();
   await until(async () => (await sideTabs()).includes("Terminal*"));
   const was = await sideTabs();

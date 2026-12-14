@@ -1,11 +1,17 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
+import type { CloudState } from "./teams";
+import type { WorkItem } from "./work";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
+/** A chat's background agents and commands, and what one did (shared/work.ts). */
+export type { WorkItem, WorkLog } from "./work";
+/** The account's teams, their members, and the one picked (shared/teams.ts). */
+export type { CloudState, Team, TeamMember } from "./teams";
 
 export interface Worktree {
   path: string;
@@ -186,6 +192,8 @@ export interface Message {
   usage?: number;
   /** A reply's (its last piece's): it ended as the agent ended it, not stopped, failed or out of steps. */
   finished?: true;
+  /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
+  ranOut?: true;
   createdAt: number;
 }
 
@@ -262,7 +270,7 @@ export type Theme = "system" | "light" | "dark";
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
 /** A pane opened, as usage data names it: a side tab chosen from the New tab, or the Tests tab. */
-export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat";
+export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
 export interface FolderSetting {
@@ -417,26 +425,6 @@ export interface RepoReviewer {
 export type Review = { state: "running" | "none" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
 
 
-/** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
-export type Team = { id: string; name: string; role: "owner" | "member" };
-
-/** Someone in a team, as Settings › Team lists them. */
-export interface TeamMember {
-  userId: string;
-  name: string;
-  githubLogin: string | null;
-  role: "owner" | "member";
-}
-
-/** The account's teams and the one picked: whose shared tasks the Kanban shows, and where tasks shared from now on go. */
-export interface CloudState {
-  /** Signed in to an account that can share (not the checks' stand-in), its teams read. */
-  available: boolean;
-  me: { id: string; name: string } | null;
-  teams: Team[];
-  currentTeam: string | null;
-}
-
 /** A task shared with the team picked by someone else (or by this account on another computer): only to read. */
 export interface RemoteTask {
   id: string;
@@ -499,6 +487,8 @@ export interface AppState {
   replyingSince: Record<string, number>;
   /** Subagents working in the background (the agent tool's run_in_background), by chat. */
   subagents: Record<string, number>;
+  /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
+  work: Record<string, WorkItem[]>;
   /** Tool calls waiting for the user, oldest first. */
   requests: UserRequest[];
   /** The account's teams, and the one picked. */

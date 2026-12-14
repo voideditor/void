@@ -8,8 +8,10 @@ import { TabItem } from "./ChatTabs";
 import { readRun, RunLine } from "./PastReviews";
 import { updateState } from "./queries";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
+import { openRunning } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
+import { BotIcon, botColor } from "./ui/BotIcon";
 import { EmptyState } from "./ui/EmptyState";
 import { MarkdownDoc } from "./ui/MarkdownDoc";
 
@@ -30,6 +32,7 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
     <div className="bot-page" data-bot={bot.id}>
       <header className="bar page-title">
         {crumb}
+        <BotIcon color={botColor(bot.id, shell.state.repoReviewers)} />
         <span className="bar-title">{bot.name}</span>
       </header>
       <header className="bar main-header">
@@ -37,7 +40,14 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
         <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
       </header>
       {view.tab === "runs" ? (
-        <Runs state={shell.state} bot={bot} onOpen={(threadId, run) => shell.openFrom({ kind: "thread", threadId, reviews: { run } })} />
+        <Runs
+          state={shell.state}
+          bot={bot}
+          onOpen={(threadId, run) => {
+            shell.openFrom({ kind: "thread", threadId, reviews: true });
+            shell.openBeside((p) => openRunning(p, { kind: "run", id: run }), threadId);
+          }}
+        />
       ) : (
         <div className="messages">
           <div className="messages-inner">
@@ -103,7 +113,7 @@ function Runs({ state, bot, onOpen }: { state: AppState; bot: RepoReviewer; onOp
       <div className="messages-inner bot-runs">
         {runs.map(({ run, chat, title }) => (
           <button key={run.id} type="button" className="list-item bot-run" data-run={run.id} disabled={!chat} onPointerEnter={() => readRun(run)} onFocus={() => readRun(run)} onClick={() => chat && onOpen(chat.id, run.id)}>
-            <RunLine run={run} name={title} />
+            <RunLine run={run} task={title} />
           </button>
         ))}
       </div>

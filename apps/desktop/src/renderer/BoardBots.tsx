@@ -2,6 +2,7 @@ import { Bot, Cloud, Laptop } from "lucide-react";
 import type { RepoReviewer } from "../shared/types";
 import { RowPeople } from "./RowPeople";
 import { Tip } from "./Tip";
+import { BotIcon, botColor } from "./ui/BotIcon";
 import { Caret } from "./ui/Caret";
 
 /**
@@ -30,7 +31,7 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
       {!folded && (
         <div className="kanban-rows">
           {bots.map((bot) => (
-            <BotRow key={bot.id} bot={bot} place={placeOf(bot.projectId)} me={me} onOpen={() => onOpen(bot)} />
+            <BotRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} me={me} onOpen={() => onOpen(bot)} />
           ))}
         </div>
       )}
@@ -38,8 +39,8 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   );
 }
 
-/** A bot, a row as a task's is (its name where a task's title is): where it runs where a task's priority is; then shared and who made it, where a task's are. */
-function BotRow({ bot, place, me, onOpen }: { bot: RepoReviewer; place: string | null; me: string | null; onOpen: () => void }) {
+/** A bot, a row as a task's is (its robot where a task's status is, its name where its title is): where it runs where a task's priority is; then shared and who made it, where a task's are. */
+function BotRow({ bot, color, place, me, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; onOpen: () => void }) {
   const local = bot.runs.kind === "local";
   const where = local ? "Run locally" : "Run in cloud";
   return (
@@ -56,6 +57,7 @@ function BotRow({ bot, place, me, onOpen }: { bot: RepoReviewer; place: string |
       }}
     >
       <span className="task-title">
+        <BotIcon color={color} />
         <span className="label">{bot.name}</span>
         {place && <span className="tag task-place">{place}</span>}
       </span>

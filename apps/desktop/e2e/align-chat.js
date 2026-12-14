@@ -29,6 +29,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Within half a pixel, each of them. */
 const near = (values) => values.length > 0 && values.every((v) => typeof v === "number" && Math.abs(v) <= 0.5);
@@ -325,6 +332,7 @@ const HELPERS = () => {
   await page.locator(".side").waitFor();
   const choose = async (kind) => {
     if ((await page.locator(".side-new-option").count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');
+    await openByHand(page);
     await page.locator(".side-new-option", { hasText: kind }).click();
   };
   await choose("Changes");

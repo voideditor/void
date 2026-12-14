@@ -120,7 +120,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
       };
-      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), tabs: box(".main-header"), back: box(".main-header .bar-back"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
+      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), back: box(".main-header .bar-back"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
   /** Its Instructions as they show: the document's title, its words under it (each block's, a line break kept), and whether it's written in. */
@@ -137,6 +137,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await openBoard();
   const names = await page.locator(".kanban .bot-row").evaluateAll((all) => all.map((r) => r.dataset.bot));
   check(same(names, ["Tests", "Docs"]), "the board's Bots: Tests and Docs", names);
+  // Each its robot (Bot icon), in its own color, where a task's status icon is, its name where a task's title is.
+  const robots = await page.evaluate(() => {
+    const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
+    const task = document.querySelector(".kanban .task-row");
+    return {
+      bots: [...document.querySelectorAll(".kanban .bot-row")].map((r) => ({ icon: left(r.querySelector(".task-title > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: r.querySelector(".bot-icon")?.dataset.color ?? null })),
+      task: { icon: left(task?.querySelector(".task-title > .status-icon")), name: left(task?.querySelector(".task-title > .label")) },
+    };
+  });
+  check(
+    robots.bots.length === 2 && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name) && same(robots.bots.map((b) => b.color), ["blue", "purple"]),
+    "each bot's row: its robot where a task's status icon is (blue, then purple: one color to a bot in its project), its name where a task's title is",
+    robots,
+  );
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");
@@ -212,35 +226,41 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return [Math.round(box.left), Math.round(box.width), Math.round(box.height)];
   });
 
-  // ---- a run clicked: its task's page, on its Past Reviews, showing that run; Back from there, the bot's page, on Runs, and
-  // from that, its board (e2e/back.js has the rest of the way back)
+  // ---- a run clicked: its task's page, on its Past Reviews, that run open in the side column (A run); Back from there, the
+  // bot's page, on Runs, and from that, its board (e2e/back.js has the rest of the way back)
   await page.locator(".bot-page .bot-run").first().hover();
   await page.locator(".bot-page .bot-run").first().click();
-  await page.locator('.past-review-chat[data-run="run-totals"] .message').first().waitFor({ timeout: 5000 });
+  await page.locator('.side-body .run-view .message').first().waitFor({ timeout: 5000 });
   const shown = await page.evaluate(() => ({
     title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
     picked: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
-    found: document.querySelector(".past-review-found .block-head")?.textContent ?? null,
-    said: document.querySelector(".past-review-chat .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
+    row: document.querySelector(".past-reviews .past-review.selected")?.dataset.run ?? null,
+    tab: document.querySelector('.side-tab.selected[data-side-tab="running"] .label')?.textContent ?? null,
+    titled: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
+    found: document.querySelector(".side-body .run-view .past-review-found .block-head")?.textContent ?? null,
+    said: document.querySelector(".side-body .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
     bot: document.querySelectorAll(".bot-page").length,
   }));
   check(
-    same(shown, { title: "Fix the totals", picked: "Past Reviews", found: "Nothing tests the rounding", said: true, bot: 0 }),
-    "a run clicked: its task's page (Fix the totals), on Past Reviews, that run shown (what it found, its review chat)",
+    same(shown, { title: "Fix the totals", picked: "Past Reviews", row: "run-totals", tab: "Running", titled: "Tests", found: "Nothing tests the rounding", said: true, bot: 0 }),
+    "a run clicked: its task's page (Fix the totals), on Past Reviews, its row picked out, that run open in the side column's Running tab (Running › its bot: what it found, its review chat)",
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
+  // The same column as its task's Past Reviews' rows, as tall, with no column beside them (as the bot's page has none).
+  await page.locator('button[aria-label="Side panel"]').first().click();
+  await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
   const taskBars = await bars();
-  // The same column as its task's Past Reviews' rows, as tall.
-  await page.locator('.past-review-head button[aria-label="Back to Past Reviews"]').click();
-  await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 3000 });
   const pastRow = await page.locator(".past-reviews .past-review").first().evaluate((r) => {
     const box = r.getBoundingClientRect();
     return [Math.round(box.left), Math.round(box.width), Math.round(box.height)];
   });
+  // A bot's name has its robot before it (Bot icon): the robot where a task's title starts, its name 20 on (14, then 6).
+  const { name: botName, robot, ...botRest } = botBars;
+  const { name: taskName, robot: _none, ...taskRest } = taskBars;
   check(
-    same(botBars, taskBars) && same(botRun, pastRow),
-    "its bars as a task's: its project's name, its title, Back and its first tab where a task's are; its runs' rows where (and as big as) its task's Past Reviews' are",
+    same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null && same(botRun, pastRow),
+    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Reviews' are",
     { botBars, taskBars, botRun, pastRow },
   );
   const runBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");

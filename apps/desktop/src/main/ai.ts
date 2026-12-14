@@ -6,7 +6,7 @@ import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
-import { apiChunks, fileAsText, historyOf, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
+import { apiChunks, fileAsText, historyOf, MAX_STEPS, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
 import { modelOf, providerOf, track } from "./analytics";
 import { CliAgents } from "./cli-agents";
@@ -270,7 +270,8 @@ export async function reply(id: string): Promise<void> {
     if (!thread) throw new Error("Chat not found.");
     // A reply to the user's message; or (a retry) going on from one cut off partway.
     const last = thread.messages.at(-1);
-    if (last?.role !== "user" && last?.id !== cut) throw new Error("There's no message to reply to.");
+    // Or one that ran out of steps (Resume).
+    if (last?.role !== "user" && last?.id !== cut && !last?.ranOut) throw new Error("There's no message to reply to.");
     const turn = await prepare(thread, entry);
     entry.since = Date.now();
     app().onChange();
@@ -426,9 +427,8 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     }
     await reading;
     const erred = seen.has("error");
-    // Ended as the agent ended it: not stopped, failed or out of steps.
-    const finished = !seen.has("abort") && !erred && finishReason === "stop";
-    const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, usage: usage?.() }) : null;
+    const { finished, ranOut } = howItEnded(seen, finishReason, steps);
+    const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, ranOut, usage: usage?.() }) : null;
     if (!kept || erred) failed.set(thread.id, kept);
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
@@ -441,15 +441,21 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
   }
 }
 
+/** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */
+function howItEnded(seen: Set<string>, finishReason: string | undefined, steps: number): { finished: boolean; ranOut: boolean } {
+  const whole = !seen.has("abort") && !seen.has("error");
+  return { finished: whole && finishReason === "stop", ranOut: whole && finishReason === "tool-calls" && steps >= MAX_STEPS };
+}
+
 /** Saved besides text and finished tool calls (one cut off before its result can't be sent back to a model). */
 const KEPT = new Set(["step-start", "steering-message", "data-compaction"]);
 
 /**
  * Saves the reply after the chat's first `from` messages (in place of the last of them, if it `resumes` it), the messages
  * added while it ran where it took them in, splitting it; the ID of its last piece, which says whether it `finished` and how
- * big the chat was as the model last saw it; null with nothing to save.
+ * big the chat was as the model last saw it, and whether it `ranOut` of steps; null with nothing to save.
  */
-async function saveReply(threadId: string, reply: UIMessage, o: { from: number; resumes: boolean; finished: boolean; usage: number | undefined }): Promise<string | null> {
+async function saveReply(threadId: string, reply: UIMessage, o: { from: number; resumes: boolean; finished: boolean; ranOut: boolean; usage: number | undefined }): Promise<string | null> {
   const parts = reply.parts.filter((part) =>
     part.type === "text" ? part.text.trim() !== "" : KEPT.has(part.type) || ("toolCallId" in part && (part.state === "output-available" || part.state === "output-error")),
   );
@@ -465,6 +471,7 @@ async function saveReply(threadId: string, reply: UIMessage, o: { from: number; 
     const newest = [...woven].reverse().find((m) => m.role === "assistant");
     if (newest && o.usage) newest.usage = o.usage;
     if (newest && o.finished) newest.finished = true;
+    if (newest && o.ranOut) newest.ranOut = true;
     thread.messages = [...thread.messages.slice(0, o.resumes ? o.from - 1 : o.from), ...woven];
     thread.updatedAt = now;
   });

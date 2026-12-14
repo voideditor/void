@@ -1,4 +1,4 @@
-import { getToolName, isToolUIPart, type UIMessage } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import clsx from "clsx";
 import { ArchiveRestore, Check, ChevronDown, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, Pencil, Shapes, Trash2, type LucideIcon } from "lucide-react";
@@ -7,7 +7,8 @@ import { callText } from "../shared/spec";
 import { logOf, shownState, specOf, type Followup, type Item } from "../shared/specState";
 import type { RequestAnswer, Thread, UserRequest } from "../shared/types";
 import { Markdown } from "./Markdown";
-import { Answer, describeCall, inputOf, isRecord, isTodo, PlanSteps, Questions, ReplyField, RequestCard, running, ToolCall, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { Questions, ReplyField } from "./Requests";
+import { Answer, describeCall, inputOf, isRecord, isTodo, PlanSteps, RequestCard, running, ToolCall, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { Tip } from "./Tip";
 import { VoidBraille } from "./ui/VoidBraille";
 import { Widget } from "./Widget";
@@ -266,19 +267,22 @@ function ReplyBar({ onSend, onDone, onClose }: { onSend: Reply; onDone?: (() => 
   );
 }
 
-export const subagentsRunning = (n: number) => (n === 1 ? "1 subagent running" : `${n} subagents running`);
+/** A time taken, as a stopwatch says it: 14s, 11m 14s, 1h 2m. */
+export function elapsed(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(s / 60);
+  if (s < 60) return `${s}s`;
+  return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
 
-/** How long it's been at it, as a stopwatch says it: 14s, 11m 14s, 1h 2m. Shown from when it began, it ticks each second. */
-function Stopwatch({ since }: { since: number }) {
+/** How long it's been at it, as a stopwatch says it (`elapsed`), in `className`. Shown from when it began, it ticks each second. */
+export function Stopwatch({ since, className = "working-time" }: { since: number; className?: string }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const s = Math.max(0, Math.floor((now - since) / 1000));
-  const m = Math.floor(s / 60);
-  if (s < 60) return <span className="working-time">{`${s}s`}</span>;
-  return <span className="working-time">{m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`}</span>;
+  return <span className={className}>{elapsed(now - since)}</span>;
 }
 
 /** What it's doing: the tool it's running, as its line says it; waiting on the user; or thinking. */
@@ -290,24 +294,21 @@ function doing(going: Part[], requests: UserRequest[]): string {
 
 /**
  * Under a spec while its agent works (docs/design.md, Working): the plan it keeps for this reply; the Braille cube, what it's
- * doing and for how long; then how many subagents work: its own, and a task's branches' agents, which go on showing once the
- * reply's over.
+ * doing and for how long. What else is running (its agents, background agents, commands) is over the input box (Running).
  */
-export function Working({ replying, reply, since, requests, agents }: { replying: boolean; reply: UIMessage | undefined; since: number | undefined; requests: UserRequest[]; agents: number }) {
+export function Working({ replying, reply, since, requests }: { replying: boolean; reply: UIMessage | undefined; since: number | undefined; requests: UserRequest[] }) {
   const calls = reply?.parts.filter(isToolUIPart) ?? [];
   const going = calls.filter(running);
-  const subagents = agents + going.filter((call) => getToolName(call) === "agent" && !inputOf(call).run_in_background).length;
   const plan = [...calls].reverse().find(isTodo);
-  if (!replying && subagents === 0) return null;
+  if (!replying) return null;
   return (
     <div className="working">
       {plan && <PlanSteps part={plan} />}
       <p className="working-line">
         <VoidBraille small />
-        <span className="working-what">{replying ? doing(going, requests) : subagentsRunning(subagents)}</span>
-        {replying && since !== undefined && <Stopwatch since={since} />}
+        <span className="working-what">{doing(going, requests)}</span>
+        {since !== undefined && <Stopwatch since={since} />}
       </p>
-      {replying && subagents > 0 && <p className="working-agents">{subagentsRunning(subagents)}</p>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // What the app starts ends with it, however it goes: a command in the background, a terminal's
-// shell and what it's running, a subagent working in the background and its command. A subagent
-// in the background is a task as a command is (task_output, task_stop), and the chat says it's
-// running. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
+// shell and what it's running, a background agent working in the background and its command. A
+// background agent is a task as a command is (task_output, task_stop), and the chat says it's
+// running, over its input box. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
 // reaper leaves none either. Told to quit from outside (Cmd-Q, a signal), it ends.
 // Usage: node e2e/processes.js
 const { _electron: electron } = require("playwright-core");
@@ -104,17 +104,17 @@ const launch = async () => {
   await ask(tool("agent", { description: "Look around", prompt: tool("bash", { command: "sleep 16180" }), run_in_background: true }));
   const started = resultOf("agent");
   const working = await until(() => running("sleep 16180"), 10000);
-  // How many subagents the chat (its spec, here) says are running, under it; null if none.
-  const runningSaid = () => page.locator(".messages:not([hidden])").innerText().then((t) => /\d+ subagents? running/.exec(t)?.[0] ?? null);
+  // What the chat says is running, over its input box (Running); null if nothing.
+  const runningSaid = async () => ((await page.locator(".thread:not([hidden]) .running").count()) ? await page.locator(".thread:not([hidden]) .running .tool-call-title").innerText() : null);
   const said = await until(runningSaid, 5000);
-  check(started?.task === "task-1" && !!working && said === "1 subagent running", "a subagent in the background is task-1, working on (its command running), and the chat says 1 subagent running", { started, working, said });
+  check(started?.task === "task-1" && !!working && said === "1 background agent running", "a background agent is task-1, working on (its command running), and over the chat's input box: 1 background agent running", { started, working, said });
   await ask(tool("task_stop", { id: "task-1" }));
   const stopped = resultOf("task_stop");
   const gone = await until(() => !running("sleep 16180"), 5000);
   await until(async () => (await runningSaid()) === null, 3000);
   check(
     stopped?.id === "task-1" && stopped.subagent === "Look around" && !!gone && (await runningSaid()) === null,
-    "task_stop stops it, and its command: no subagent running any more",
+    "task_stop stops it, and its command: nothing running any more",
     { stopped, gone },
   );
   await ask(tool("task_output", { id: "task-1" }));

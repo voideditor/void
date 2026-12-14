@@ -14,7 +14,9 @@
 .icon-button:hover,
 .option:hover,
 .pill:is(:hover, [data-state="open"]),
-.bar.page-title > .crumb:hover,
+.bar:is(.page-title, .sub-bar) > .crumb:hover,
+.side-new-more:hover,
+.running-fold:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
 .list-item:not(.task-row, .bot-row):hover:not(:disabled),
@@ -80,7 +82,7 @@
 /* Words with no room for all of them: on one line, cut short with an ellipsis. */
 .label,
 .pill-label,
-.bar.page-title > .crumb-sep + .bar-title,
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -520,6 +522,14 @@
 }
 
 /*
+ * A pane's page opened from its list (one of its Running tab's): a bar of its own atop it, a pane's, Back at its very left,
+ * then the list's name › its title, as a page's Project › title is.
+ */
+.bar.sub-bar > .bar-back + .crumb {
+  margin-left: 0;
+}
+
+/*
  * At a bar's right: a task's facts at its title bar's (TaskFacts): its priority (a pill, its menu changes it) and who made it
  * (a pill); the side panel's toggle.
  */
@@ -538,7 +548,7 @@
  * has it, in the same place, the same size and color; pointed at, a rounded --hover behind it, as it goes back to its
  * board. Then a chevron (16, --faint), as far from each.
  */
-.bar.page-title > .crumb {
+.bar:is(.page-title, .sub-bar) > .crumb {
   position: relative;
   top: -1px;
   flex: none;
@@ -554,11 +564,16 @@
   color: var(--faint);
 }
 
-/* The title after it: cut short with an ellipsis, the project's name kept whole. */
-.bar.page-title > .crumb-sep + .bar-title {
+/* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
   padding-left: 0;
+}
+
+/* 6 before its name, with the bar's gap (4). */
+.bar:is(.page-title, .sub-bar) > .crumb-sep + .bot-icon {
+  margin-right: 2px;
 }
 
 /*
@@ -805,6 +820,13 @@
 
 .list-item.large {
   height: var(--control-lg);
+}
+
+/* A card: a list item standing on its own (the Running tab's), outlined, --radius-md, 36 tall; cards 6 apart. */
+.list-item.card {
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 
 /*

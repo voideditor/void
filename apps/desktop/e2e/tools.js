@@ -24,6 +24,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 600)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, what, timeout = 20000) {
   const start = Date.now();
@@ -251,7 +258,8 @@ const server = http.createServer((req, res) => {
   // checks the reports)
   ({ reply } = await ask(tool("bash", { command: "sleep 4; echo bg-done", run_in_background: true })));
   check((await replyText(reply)).includes("task-1"), "a background task starts and gets an id", await replyText(reply));
-  check((await toolTitle(reply)) === "Started sleep", "shown as Started <its program>", await toolTitle(reply));
+  const preview = await reply.locator(".tool-call-preview").first().textContent().catch(() => null);
+  check((await toolTitle(reply)) === "Running command" && preview === "sleep 4; echo bg-done", "shown as Running command, then a short preview of it", { title: await toolTitle(reply), preview });
   ({ reply } = await ask(tool("task_output", { id: "task-1", wait_seconds: 10 })));
   const taskText = await replyText(reply);
   check(taskText.includes("bg-done") && taskText.includes('"running":false'), "task_output waits for it and shows its output", taskText);
@@ -372,6 +380,7 @@ const server = http.createServer((req, res) => {
   await terminalTab.waitFor({ state: "detached" });
   check((await page.locator(".side .browser-view").count()) === 1, "the Terminal tab's × closes only it");
   await page.click('.side-tabs button[aria-label="New tab"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("Terminal")');
   await terminalTab.waitFor();
   check(JSON.stringify(await sideTabs()) === '["Second","Test page","Terminal"]' && (await shownSide()) === "Terminal", "+ then Terminal opens it again, at the end", await sideTabs());
@@ -461,9 +470,9 @@ const server = http.createServer((req, res) => {
   ({ reply } = await ask(tool("read_chat", { id: otherId })));
   check((await replyText(reply)).includes("Make the login page blue"), "read_chat reads one", await replyText(reply));
 
-  // ---- a subagent
+  // ---- a background agent (a subagent its reply waits on)
   ({ saved, reply } = await ask(tool("agent", { description: "Read the readme", prompt: view("README.md") })));
-  check((await toolTitle(reply)) === "Subagent: Read the readme", "a subagent shows as one block", await toolTitle(reply));
+  check((await toolTitle(reply)) === "Background agent: Read the readme", "a background agent shows as one line", await toolTitle(reply));
   const sub = saved.parts.find((p) => p.type === "tool-agent");
   check(sub?.output?.report?.includes("hello world"), "it runs its own tool calls and reports back", sub?.output);
 

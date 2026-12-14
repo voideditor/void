@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest } from "../shared/types";
+import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { BotPage } from "./BotPage";
@@ -28,6 +28,7 @@ import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type AgentChat, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
+import { openRunning } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
@@ -45,6 +46,8 @@ requestIdleCallback(() => {
 });
 
 const noRequests: UserRequest[] = [];
+const noWork: WorkItem[] = [];
+const noRuns: ReviewRun[] = [];
 
 export function App() {
   const state = useAppState();
@@ -71,6 +74,12 @@ interface ChatProps {
  * would hide them); else they go where there's room, a menu's submenu beside it as it's read, to its right.
  */
 const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElement | null) => (sideShown && panes.side.find((t) => t.key === panes.shown)?.kind === "browser" ? chatPane : null);
+
+/** The review run in front in the column beside the chat, if one is: its row in Past Reviews is picked out. */
+function frontRun({ sideShown, panes }: ShellModel): string | null {
+  const front = sideShown ? panes.side.find((t) => t.key === panes.shown) : undefined;
+  return front?.kind === "running" && front.pick?.kind === "run" ? front.pick.id : null;
+}
 
 function Shell({ state }: { state: AppState }) {
   const shell = useShell(state);
@@ -244,7 +253,7 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
                   <TaskTabs shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>
-                {shell.reviewsShown ? <PastReviews runs={shell.reviewRuns} shown={shell.reviewsShown.run} onShow={shell.openReviews} /> : <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />}
+                {shell.reviewsShown ? <PastReviews runs={shell.reviewRuns} open={frontRun(shell)} onOpen={(run) => shell.openBeside((p) => openRunning(p, { kind: "run", id: run }))} /> : <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />}
                 {!thread && agentThread && (
                   <Suspense fallback={null}>
                     <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
@@ -279,6 +288,8 @@ function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; togg
             projectId={shell.at?.projectId ?? null}
             browserVisible={!shell.settingsOpen && !asking && !connecting}
             actions={actions}
+            owner={shell.thread?.id ?? null}
+            runs={shell.taskRoot && shell.taskRoot.id === shell.thread?.id ? shell.reviewRuns : noRuns}
             chats={shell.sideChats}
             canChat={canChat}
             chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
@@ -346,15 +357,12 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
 }
 
 function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<ChatProps, "kept">) {
-  const { state, thread, task, aiSettings } = shell;
+  const { state, thread, aiSettings } = shell;
   // The same array while they're the same: its messages don't draw again for each change elsewhere.
   const requests = useMemo(() => {
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // A side chat on a branch is no agent of the task's (docs/design.md, A side chat).
-  const onBranches = state.threads.filter((t) => state.replying.includes(t.id) && !isSideChat(t) && task?.branches.some((b) => b.path === t.worktreePath)).length;
-  const agentsRunning = thread ? (state.subagents[thread.id] ?? 0) + (thread.worktreePath === task?.worktreePath ? onBranches : 0) : 0;
   // A backlog task starts as it's written to: its worktree first, then what was sent.
   const sendTo = (chat: Thread, request: () => Promise<AppState>) =>
     updateState(async () => {
@@ -373,7 +381,9 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 thread={chat}
                 mode={chat.mode ?? aiSettings?.mode ?? "legacy"}
                 requests={shown ? requests : noRequests}
-                agentsRunning={shown ? agentsRunning : 0}
+                work={state.work[chat.id] ?? noWork}
+                onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
+                onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
                 since={state.replyingSince[chat.id]}
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}

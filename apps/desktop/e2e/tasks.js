@@ -32,6 +32,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -166,8 +173,8 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     message.text.slice(-1800),
   );
   check(
-    message.text.includes("its work goes to its branches by default") && message.text.includes("(void-desktop://chat/…)") && message.text.includes("A branch's agent and a subagent aren't the same"),
-    "its work goes to its branches by default (each an agent in a tab), linked as start_branch and list_branches give them; a subagent told apart from a branch's agent",
+    message.text.includes("its work goes to its branches by default") && message.text.includes("(void-desktop://chat/…)") && message.text.includes("A branch's agent and a background agent aren't the same"),
+    "its work goes to its branches by default (each an agent in a tab), linked as start_branch and list_branches give them; a background agent told apart from a branch's agent",
     message.text.slice(-1400),
   );
 
@@ -300,15 +307,15 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     listed,
   );
 
-  // ---- a reply that links the branch's chat: a link with an agent's icon (Bot) for it, which opens the chat
+  // ---- a reply that links the branch's chat: a link with an agent's icon (Sparkles) for it, which opens the chat
   await ask(T, `It's in ${started?.link}, and [a page](https://example.com) isn't`);
   const chatLink = page.locator(".messages:not([hidden]) .reply .chat-link").last();
-  const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-bot") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
+  const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
   const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
   check(
     linked.text === "Add the page" && linked.icon && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link, the Bot icon before its title (a web link beside it as ever); clicked, it opens that chat",
+    "a reply's link to the branch's chat shows as a link, Sparkles before its title (a web link beside it as ever); clicked, it opens that chat",
     { linked, shown: await shownTab() },
   );
   // Older chats' links, void:// (not the Void editor's now) and, from before Void, dispatch://: still the chat's, and open it.
@@ -321,12 +328,13 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   check(JSON.stringify(olderLinks) === JSON.stringify(["Add the page", "Add the page"]) && olderOpened === true, "older chats' void:// and dispatch:// links are the chat's links still, and open it", { olderLinks, shown: await shownTab() });
   await showChat("Plan the work");
 
-  // ---- message_branch, then wait_for_branches until it's done; meanwhile, under the task's chat, its branch's agent running
+  // ---- message_branch, then wait_for_branches until it's done; meanwhile, nothing of its branch's agent over the task's input
+  // box: an agent is a session of its own, in its tab (Running lists only the chat's background agents and commands)
   const asking = ask(T, `${tool("message_branch", { branch, message: "Also add a footer" })}\n${tool("wait_for_branches", { timeout_seconds: 60 })}`, 60000);
-  const running = await page.locator(".messages .agents-running", { hasText: "1 subagent running" }).waitFor({ timeout: 20000 }).then(() => true, () => false);
+  const working = await until(() => replying(branchChat.id), 20000);
+  const strip = await page.locator(".thread:not([hidden]) .running").count();
   message = await asking;
-  await until(async () => (await page.locator(".messages .agents-running").count()) === 0, 3000);
-  check(running && (await page.locator(".messages .agents-running").count()) === 0, "while its branch's agent works, the task's chat says 1 subagent running at its bottom; once it's done, nothing");
+  check(!!working && strip === 0, "while its branch's agent works, nothing of it over the task's input box (it's a session of its own, in its tab)", { working, strip });
   check(outputOf(message, "message_branch")?.sent === true, "message_branch sends the branch's agent a message");
   let waited = outputOf(message, "wait_for_branches");
   check(
@@ -416,7 +424,10 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await showChat("Plan the work");
   if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  if ((await page.locator(".side .side-tab", { hasText: "Changes" }).count()) === 0) await page.locator(".side-new-option", { hasText: "Changes" }).click();
+  if ((await page.locator(".side .side-tab", { hasText: "Changes" }).count()) === 0) {
+    await openByHand(page);
+    await page.locator(".side-new-option", { hasText: "Changes" }).click();
+  }
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();

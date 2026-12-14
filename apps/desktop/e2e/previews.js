@@ -183,7 +183,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   // ---- a reply's link to it: the preview's icon; clicked, its page in front beside the chat
   await ask(`Both are up: ${demoLink} and [Pricing cards](void-desktop://chat/${threadId}/preview/${cards})`);
   const links = await previewLinks().allTextContents();
-  const crumbs = await previewLinks().evaluateAll((els) => els.filter((el) => el.querySelector("svg.lucide-bot")).length);
+  const crumbs = await previewLinks().evaluateAll((els) => els.filter((el) => el.querySelector("svg.lucide-sparkles")).length);
   check(JSON.stringify(links.slice(-2)) === JSON.stringify(["Demo app", "Pricing cards"]) && crumbs === 0, "a reply's links to its own chat's previews: links, the preview's icon before their words, no chat before them", { links, crumbs });
   await previewLinks().filter({ hasText: "Pricing cards" }).last().click();
   await until(async () => (await shownAddress()).includes(`/${cards}/`), "the page of its own in front", 8000);
@@ -238,7 +238,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
   const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
-  check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-bot", "lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Swarm Manager's chat: one link, its agent's chat › the preview", parts);
+  check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-sparkles", "lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Swarm Manager's chat: one link, its agent's chat › the preview", parts);
   const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize }));
   check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline", line);
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");

@@ -1,19 +1,20 @@
 import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Bot, Camera, Check, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, Shapes, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
-import { Checkbox, Collapsible, RadioGroup } from "radix-ui";
-import { useState, type ReactElement, type ReactNode } from "react";
-import type { Question, RequestAnswer, UserRequest } from "../shared/types";
+import { Blocks, Camera, ChevronRight, Circle, CircleCheck, CircleX, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { Collapsible } from "radix-ui";
+import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import type { RequestAnswer, UserRequest, WorkItem } from "../shared/types";
+import { Markdown } from "./Markdown";
+import { Questions, Secret, type Reply } from "./Requests";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
 type Input = Record<string, unknown>;
 export type OnAnswer = (id: string, answer: RequestAnswer) => void;
-/** Says something to the agent: a secret's card has a line to reply on, in place of Skip. */
-export type Reply = (text: string) => Promise<void>;
+export type { Reply } from "./Requests";
 
 export const isRecord = (value: unknown): value is Input => typeof value === "object" && value !== null;
 const isString = (value: unknown): value is string => typeof value === "string";
@@ -115,7 +116,8 @@ const patch: Describe = (i) => {
 
 /** What each tool's calls do: the app's, and Claude Code's, Codex's, OpenCode's and Cursor's (and earlier versions' names). */
 const TOOLS: [string, Describe][] = [
-  ["bash", (i) => run(i.run_in_background ? "Start" : "Run")(i)],
+  // One in the background: Running command, and (WorkLine) a short preview of it.
+  ["bash", (i) => (i.run_in_background ? step(SquareTerminal, "Run", "command", command(i)) : run("Run")(i))],
   ["Bash exec_command shell shell_command run_terminal_cmd run_terminal_command_v2", run("Run")],
   ["read_file Read read read_file_v2", read],
   ["write_file Write write", write],
@@ -130,7 +132,7 @@ const TOOLS: [string, Describe][] = [
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
-  ["agent Task Agent spawn_agent task task_v2", (i) => named(Bot, `Subagent: ${pick(i, "description task_name")}`)],
+  ["agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "description task_name")}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user", questions],
   ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
@@ -170,6 +172,8 @@ const TOOLS: [string, Describe][] = [
   ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   ["read_team_chat", () => step(Users, "Read", "a team chat")],
   ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
+  // A reviewer's verdict, with its magnifier (as its tab and its runs have it).
+  ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
   ["list_branches", () => step(GitBranch, "Check", "on the branches")],
   ["wait_for_branches", () => step(Hourglass, "Wait for", "the branches")],
@@ -184,7 +188,7 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  */
 export function describeCall(part: Part, whole = false): [LucideIcon, string] {
   const name = getToolName(part);
-  const { icon, verb, what, full } = tools.get(name)?.(inputOf(part)) ?? named(Bot, part.title || name);
+  const { icon, verb, what, full } = tools.get(name)?.(inputOf(part)) ?? named(Blocks, part.title || name);
   if (!verb) return [icon, whole ? full : what];
   if (whole) return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -198,8 +202,8 @@ export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && p
 const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
 /** Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user shows on its own. */
-export function ToolGroup({ calls, waiting, onAnswer, onReply }: { calls: Part[]; waiting: ReadonlyMap<string, UserRequest>; onAnswer: OnAnswer; onReply?: Reply | undefined }) {
-  const [open, setOpen] = useState(false);
+export function ToolGroup({ calls, waiting, onAnswer, onReply, opened = false }: { calls: Part[]; waiting: ReadonlyMap<string, UserRequest>; onAnswer: OnAnswer; onReply?: Reply | undefined; opened?: boolean | undefined }) {
+  const [open, setOpen] = useState(opened);
   // Until it has what it asked for: once it has, it's a line, even before the request's gone.
   const asks = (call: Part) => running(call) && waiting.has(call.toolCallId);
   const quiet = calls.filter((call) => !asks(call));
@@ -236,10 +240,26 @@ function menuOf(part: Part): MenuEntry[] {
 }
 
 /**
- * A quiet line saying what the call does, which opens only to what came back that reads as itself, or its error; its input
- * and output are copied from its right-click menu. A card while it waits for the user.
+ * The chat's background agents and commands, by the call that started each, and opening one's tab in the side column
+ * (docs/design.md, A run): its line opens it (ThreadView's, for its chat).
  */
-export function ToolCall({ part, request, onAnswer, onReply }: { part: Part; request?: UserRequest | undefined; onAnswer: OnAnswer; onReply?: Reply | undefined }) {
+export const WorkLinks = createContext<{ itemOf: (toolCallId: string) => WorkItem | undefined; open: (id: string) => void } | null>(null);
+
+/**
+ * A quiet line saying what the call does, which opens only to what came back that reads as itself, or its error; its input
+ * and output are copied from its right-click menu. A card while it waits for the user. A background agent's or command's
+ * opens its tab in the side column (an arrow where a chevron is), turning while it works.
+ */
+export function ToolCall(props: CallProps) {
+  const links = useContext(WorkLinks);
+  const work = props.request ? undefined : links?.itemOf(props.part.toolCallId);
+  return work && links ? <WorkLine part={props.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...props} />;
+}
+
+type CallProps = { part: Part; request?: UserRequest | undefined; onAnswer: OnAnswer; onReply?: Reply | undefined };
+
+/** A call's line, as ToolCall says. */
+function CallLine({ part, request, onAnswer, onReply }: CallProps) {
   const [Icon, title] = describeCall(part, !!request);
   const body = part.state === "output-error" ? <p className="tool-call-error">{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
@@ -262,11 +282,36 @@ export function ToolCall({ part, request, onAnswer, onReply }: { part: Part; req
   );
 }
 
-/** For a tool call that isn't in the reply shown: a subagent's approval. */
+/** A command, as its line and its row over the input box show it: a short preview of it, on one line. */
+export const commandPreview = (command: string) => command.replace(/\s+/g, " ").trim();
+
+/**
+ * A background agent's or command's line: as any call's, but it opens its tab (A run), and turns while it works; a command's
+ * says Running command (Ran command, once it's ended), then a short preview of it.
+ */
+function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: () => void }) {
+  const [Icon, title] = describeCall(part);
+  const going = running(part) || work.endedAt === null;
+  const command = work.kind === "command";
+  return (
+    <MenuOn entries={() => menuOf(part)}>
+      <div className={clsx("tool-call", part.state === "output-error" && "failed")} data-work={work.id}>
+        <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
+          {going ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
+          <span className="tool-call-title">{command ? `${going ? "Running" : "Ran"} command` : title}</span>
+          {command && <code className="tool-call-preview">{commandPreview(work.title)}</code>}
+          <ArrowUpRight size={12} className="tool-call-chevron" />
+        </button>
+      </div>
+    </MenuOn>
+  );
+}
+
+/** For a tool call that isn't in the reply shown: a background agent's approval. */
 export function RequestCard({ request, onAnswer }: { request: UserRequest; onAnswer: OnAnswer }) {
   if (request.kind !== "approval") return null;
-  const { icon: Icon, verb } = tools.get(request.tool)?.({}) ?? named(Bot, "");
-  const label = request.always ? "A subagent wants to use this:" : `A subagent wants to ${verb?.toLowerCase() ?? request.tool}:`;
+  const { icon: Icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
+  const label = request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:`;
   return (
     <div className="tool-call asking">
       <div className="tool-call-head"><Icon size={13} /><span className="tool-call-title">{request.summary}</span></div>
@@ -290,125 +335,12 @@ export function Answer({ request, onAnswer, label = "Allow this?", onReply }: { 
   );
 }
 
-/** Each question with its options (one, or several for multiSelect), and a box for an answer of one's own: for one choice, it stands in for the option. */
-export function Questions({ questions, onAnswer }: { questions: Question[]; onAnswer: (answer: RequestAnswer) => void }) {
-  const [picked, setPicked] = useState<Partial<Record<string, string[]>>>({});
-  const [typed, setTyped] = useState<Partial<Record<string, string>>>({});
-  const answerTo = (q: Question) => [...(picked[q.question] ?? []), typed[q.question]?.trim() ?? ""].filter(Boolean).join(", ");
-  const ready = questions.every(answerTo);
-  const pick = (q: Question, labels: string[]) => setPicked((all) => ({ ...all, [q.question]: labels }));
-  const type = (q: Question, text: string) => setTyped((all) => ({ ...all, [q.question]: text }));
-  return (
-    <form
-      className="questions"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (ready) onAnswer(Object.fromEntries(questions.map((q) => [q.question, answerTo(q)])));
-      }}
-    >
-      {questions.map((q) => {
-        const chosen = picked[q.question] ?? [];
-        const options = q.options.map((o) => (
-          <label key={o.label} className="question-option">
-            {q.multiSelect ? (
-              <Checkbox.Root className="checkbox" checked={chosen.includes(o.label)} onCheckedChange={(on) => pick(q, on === true ? [...chosen, o.label] : chosen.filter((l) => l !== o.label))}>
-                <Checkbox.Indicator><Check size={11} strokeWidth={3} /></Checkbox.Indicator>
-              </Checkbox.Root>
-            ) : (
-              <RadioGroup.Item className="radio" value={o.label}><RadioGroup.Indicator className="radio-dot" /></RadioGroup.Item>
-            )}
-            <span className="question-option-text">
-              <span className="question-option-label">{o.label}</span>
-              {o.description && <span className="question-option-description">{o.description}</span>}
-            </span>
-          </label>
-        ));
-        const choose = (label: string) => {
-          pick(q, [label]);
-          type(q, "");
-        };
-        const other = (text: string) => {
-          type(q, text);
-          if (!q.multiSelect && text.trim()) pick(q, []);
-        };
-        return (
-          <div key={q.question} className="question" role="group" aria-label={q.question}>
-            <p className="question-text"><span className="question-header">{q.header}</span><span>{q.question}</span></p>
-            {q.multiSelect ? (
-              <div className="question-options">{options}</div>
-            ) : (
-              <RadioGroup.Root className="question-options" aria-label={q.question} value={chosen.at(0) ?? ""} onValueChange={choose}>{options}</RadioGroup.Root>
-            )}
-            <input className="question-other" aria-label={`Your own answer to: ${q.question}`} placeholder="Something else…" value={typed[q.question] ?? ""} onChange={(e) => other(e.target.value)} />
-          </div>
-        );
-      })}
-      <div className="request-buttons">
-        <button type="submit" className="button primary" disabled={!ready}>Submit</button>
-        <button type="button" className="button" onClick={() => onAnswer(null)}>Skip</button>
-      </div>
-    </form>
-  );
-}
-
-/**
- * A secret typed into a hidden field: it goes to the main process only, which keeps it encrypted. With `onReply`, a line to
- * reply on in place of Skip: the reply goes to the agent, then the call ends with no secret, so the agent has it as it goes on.
- */
-function Secret({ name, reason, onAnswer, onReply }: { name: string; reason: string; onAnswer: (answer: RequestAnswer) => void; onReply?: Reply | undefined }) {
-  const [value, setValue] = useState("");
-  return (
-    <div className="secret">
-      <p className="secret-reason">{reason}</p>
-      <form
-        className="secret-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (value) onAnswer({ value });
-        }}
-      >
-        <input type="password" className="secret-input" aria-label={name} placeholder={name} value={value} autoComplete="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
-        <button type="submit" className="button primary" disabled={!value}>Save</button>
-        {!onReply && <button type="button" className="button" onClick={() => onAnswer(null)}>Skip</button>}
-      </form>
-      <p className="secret-note">Encrypted on your computer. The AI never sees this key.</p>
-      {onReply && <ReplyField onSend={(text) => onReply(text).then(() => onAnswer(null))} />}
-    </div>
-  );
-}
-
-/** A line to reply to the agent on, as tall as what's typed: Enter sends it, cleared as it goes, back if it fails. `onCancel`: Escape closes it, as leaving it empty does. */
-export function ReplyField({ onSend, autoFocus, onCancel }: { onSend: Reply; autoFocus?: boolean; onCancel?: (() => void) | undefined }) {
-  const [text, setText] = useState("");
-  return (
-    <textarea
-      autoFocus={autoFocus}
-      className="spec-reply-input"
-      aria-label="Reply"
-      placeholder="Reply"
-      rows={1}
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && onCancel) return onCancel();
-        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-        e.preventDefault();
-        const typed = text.trim();
-        if (!typed) return;
-        setText("");
-        void onSend(typed).catch(() => setText(typed));
-      }}
-      onBlur={() => !text.trim() && onCancel?.()}
-    />
-  );
-}
-
-/** A line that opens to what's under it: a checklist's steps (the one pinned under the chat open at first), what a compacted chat was. */
-export function Fold({ className, icon: Icon, title, open = false, body, children }: { className: string; icon: LucideIcon; title: string; open?: boolean; body?: string; children: ReactNode }) {
+/** A line that opens to what's under it: a checklist's steps (the one pinned under the chat open at first), what a compacted chat was, what's running (`spin`: its icon turning). */
+export function Fold({ className, icon: Icon, spin = false, title, open = false, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; body?: string; children: ReactNode }) {
   return (
     <Collapsible.Root className={className} defaultOpen={open}>
       <Collapsible.Trigger className="tool-call-head">
-        <Icon size={13} />
+        <Icon size={13} className={clsx(spin && "spin")} />
         <span className="tool-call-title">{title}</span>
         {chevron}
       </Collapsible.Trigger>
@@ -443,9 +375,41 @@ export function outputText(output: unknown): string {
 
 const isLink = (value: unknown): value is { url: string; title?: unknown } => isRecord(value) && isString(value.url);
 
-/** What reads as itself in a call's output, opened: a file it read (an image; else by its name), a search's links, answers, a screenshot. */
+/** What's said after a command's output: it timed out, or the code it exited with, where that isn't 0. */
+function exitNote(exitCode: unknown, timedOut: unknown): string | null {
+  if (timedOut === true) return "Timed out";
+  return typeof exitCode === "number" && exitCode !== 0 ? `Exit code ${exitCode}` : null;
+}
+
+/** A command's output as it printed it, its exit code after it where that isn't 0 (timed out, said so); nothing to show, null. */
+function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): ReactElement | null {
+  const note = exitNote(exitCode, timedOut);
+  if (!printed.trim() && !note) return null;
+  return (
+    <>
+      {printed.trim() && <pre className="tool-call-output">{printed.trimEnd()}</pre>}
+      {note && <p className="tool-call-note">{note}</p>}
+    </>
+  );
+}
+
+/**
+ * What reads as itself in a call's output, opened: a command's output (and a background one's, task_output's), a background
+ * agent's report, a file it read (an image; else by its name), a search's links, answers, a screenshot.
+ */
 function shownOutput(output: unknown): ReactElement | null {
   if (!isRecord(output)) return null;
+  return wordsOutput(output) ?? mediaOutput(output);
+}
+
+/** A command's output, or a background agent's report: words, as it gave them. */
+function wordsOutput(output: Input): ReactElement | null {
+  if (isString(output.output) && "exitCode" in output) return commandOutput(output.output, output.exitCode, output.timedOut);
+  return isString(output.report) && output.report.trim() ? <div className="tool-call-report"><Markdown text={output.report} /></div> : null;
+}
+
+/** A file it read, a search's links, answers, a screenshot. */
+function mediaOutput(output: Input): ReactElement | null {
   const { data, mediaType, sources, answers, image } = output;
   if (isString(data) && isString(mediaType)) {
     if (mediaType.startsWith("image/")) return <img className="tool-call-image" alt={str(output.path) || "Image"} src={`data:${mediaType};base64,${data}`} />;

@@ -69,6 +69,47 @@
   color: var(--muted);
 }
 
+/* A command's output, as it printed it: its words in --font-mono, scrolling past 320 (a command's runs long). */
+.tool-call-output {
+  max-height: 320px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.tool-call-output + .tool-call-note {
+  border-top: 1px solid var(--border);
+}
+
+/* A background agent's report (task_output's): its words as a message's. */
+.tool-call-report {
+  padding: 8px 10px;
+  font-size: var(--text-md);
+}
+
+/* A background agent's or command's line: it opens its tab in the side column (A run), the pointer saying so. */
+.tool-call-opens {
+  cursor: pointer;
+}
+
+/* A command's preview after its line's words (Running command), which stay whole: in --font-mono, one line, cut short. */
+.tool-call-opens > .tool-call-title {
+  flex: none;
+}
+
+.tool-call-preview {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tool-call-error {
   color: var(--danger);
 }

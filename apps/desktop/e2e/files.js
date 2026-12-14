@@ -28,6 +28,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -103,7 +110,10 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const sideTabs = () => page.locator(".side-tabs .side-tab").evaluateAll((els) => els.map((el) => el.innerText.trim()));
   const shownSideTab = () => page.locator('.side-tabs .side-tab-main[data-state="active"]').innerText();
   const newTab = () => page.click('.side-tabs button[aria-label="New tab"]');
-  const choose = (kind) => page.locator(".side-new-option", { hasText: kind }).click();
+  const choose = async (kind) => {
+    await openByHand(page);
+    await page.locator(".side-new-option", { hasText: kind }).click();
+  };
   const node = (p) => page.locator(`.file-node[data-path="${p}"]`);
   const nodes = () => page.locator(".file-node").evaluateAll((els) => els.map((el) => el.dataset.path));
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".file-tab-unsaved") ? " •" : ""}${el.classList.contains("selected") ? " *" : ""}`));
@@ -129,7 +139,10 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".side").waitFor();
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option").allInnerTexts();
-  check(same(options, ["New Side Chat", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering a side chat first, then changes, files, the terminal, the browser, a PR review and CI Overview", options);
+  check(same(options, ["Side Chat", "Browser", "Running"]), "offering a side chat, the browser and Running, the rest under Work by hand, folded", options);
+  await openByHand(page);
+  const all = await page.locator(".side-new-option").allInnerTexts();
+  check(same(all, ["Side Chat", "Browser", "Running", "Changes", "Files", "Terminal", "PR", "CI"]), "Work by hand opens to changes, files, the terminal, a PR review and CI Overview", all);
   await choose("Changes");
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "Changes");

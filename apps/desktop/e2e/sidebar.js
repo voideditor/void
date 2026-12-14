@@ -26,6 +26,13 @@ function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got)}`}`);
   if (!ok) failures++;
 }
+
+/** The New tab's Work by hand opened (it's kept as it's left), for what's under it: Changes, Files, Terminal, PR and CI. */
+async function openByHand(page) {
+  const more = page.locator(".side-body .side-new-more");
+  await more.waitFor();
+  if ((await more.getAttribute("aria-expanded")) === "false") await more.click();
+}
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const gitEnv = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -613,6 +620,7 @@ const savedThreads = () =>
   // ---- its Changes tab beside its chat: each changed file, and its lines. Its column starts closed: its button opens it, on a
   // new tab.
   await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await openByHand(page);
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .changed-file").nth(1).waitFor({ timeout: 10000 });
   const changesPane = () =>
@@ -728,6 +736,7 @@ const savedThreads = () =>
   await page.waitForTimeout(200);
   const otherChat = await sideOf();
   await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   await page.locator('.side [data-side-tab="ci"]').waitFor({ timeout: 5000 });
   await showTab("Plan the shop");
@@ -882,6 +891,7 @@ const savedThreads = () =>
   await titleIs(DOCS_TASK);
   await shortcut("B", "meta", "alt");
   // The column comes back on a new tab: Changes, from it.
+  await openByHand(page);
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .empty-state").waitFor({ timeout: 10000 }).catch(() => {});
   check(

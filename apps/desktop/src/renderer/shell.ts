@@ -12,7 +12,7 @@ import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
-import { closeSide, isLoneNewTab, noPanes, openChat, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
+import { closeSide, isLoneNewTab, noPanes, openChat, openRunning, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -29,8 +29,8 @@ export interface Box {
  */
 export type View =
   | ({ kind: "new" } & Box)
-  // `reviews`, its task's Past Reviews in the chat's place: their list, or one's chat (`run`).
-  | { kind: "thread"; threadId: string; reviews?: { run: string | null } }
+  // `reviews`, its task's Past Reviews in the chat's place: their runs' list (a run opens in the side column: A run).
+  | { kind: "thread"; threadId: string; reviews?: true }
   | { kind: "agent"; projectId: string; thread: AgentThread }
   | { kind: "remote"; taskId: string }
   // A bot's page (docs/design.md, A bot), on one of its tabs.
@@ -165,7 +165,7 @@ function backOf(view: View, project: Project | undefined) {
 
 /** A task's PR reviewers' reviews of its commits, newest first; and its Past Reviews, if they're shown (View's `reviews`). */
 function reviewsOf(state: AppState, view: View, task: Task | null) {
-  return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [], reviewsShown: view.kind === "thread" ? (view.reviews ?? null) : null };
+  return { reviewRuns: task ? state.reviewRuns.filter((r) => r.task === task.worktreePath).reverse() : [], reviewsShown: view.kind === "thread" && view.reviews === true };
 }
 
 /**
@@ -458,8 +458,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
 }
 
-/** The task shown's Past Reviews, in its own chat's place: their list (`run` null), or a review's chat. */
-const reviewsAt = (s: ShellState) => (run: string | null) => s.taskRoot && s.setView({ kind: "thread", threadId: s.taskRoot.id, reviews: { run } });
+/** The task shown's Past Reviews, in its own chat's place: their list; with `run`, that run open in its column's Running tab (A run). */
+const reviewsAt = (s: ShellState, { openBeside }: ReturnType<typeof sideColumn>) => (run: string | null) => {
+  if (!s.taskRoot) return;
+  s.setView({ kind: "thread", threadId: s.taskRoot.id, reviews: true });
+  if (run) openBeside((p) => openRunning(p, { kind: "run", id: run }), s.taskRoot.id);
+};
 
 /**
  * Any task's +: by its worktree (a task with none, by its own chat), its tab and chat at once, as they'll be saved
@@ -498,7 +502,7 @@ export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
-  return { ...s, ...side, ...pages(s, side), openReviews: reviewsAt(s), settingsAt: settingsAt(s), confirm: useConfirm(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), openReviews: reviewsAt(s, side), settingsAt: settingsAt(s), confirm: useConfirm(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

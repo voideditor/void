@@ -1,4 +1,4 @@
-import { AppWindow, Bot, ChevronRight, Play } from "lucide-react";
+import { AppWindow, ChevronRight, Play, Sparkles } from "lucide-react";
 import { createContext, isValidElement, memo, useContext, useMemo, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -65,7 +65,7 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
   if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{children}</FileOf> : link;
   return (
     <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-      <Bot size={12} />
+      <Sparkles size={12} />
       {children}
     </button>
   );
@@ -91,7 +91,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
     <button type="button" className="chat-link link preview-link" onClick={open}>
       {agent !== undefined && (
         <>
-          <Bot size={12} />
+          <Sparkles size={12} />
           {agent}
           <ChevronRight size={12} className="preview-link-sep" />
         </>

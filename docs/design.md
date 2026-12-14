@@ -707,7 +707,7 @@ last change, as it's left, and as it closes; no Save button.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
   priority and who made it (Project › title). Under its input box, at its left, its mode (`ModeSwitch`), a pill as the
-  task box's Makes is, the one it's in, its icon and name: Chat mode (`MessageSquare`), a conversation, or Spec mode
+  task box's Makes is, the one it's in, its icon and name: Chat view (`MessageSquare`), a conversation, or Spec view
   (`ListChecks`), the chat as a spec, its items. Its list has both, the one it's in picked; the other picked, shown at once,
   then saved (a side chat has none: it's a conversation). In a narrow
   chat it keeps its room: the model's pill beside it is cut short first, never over it.
@@ -729,8 +729,8 @@ last change, as it's left, and as it closes; no Save button.
   finished", then its branch as list_branches has it (its chat's and previews' links, its commits and uncommitted files,
   its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
   list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
-  none for a turn the user began in the agent's tab, or stopped. In Chat mode, a line (`Fold`, `.agent-report`: `Bot`, the
-  agent's name and how its turn ended) that opens to the rest, in the box a compaction's has; no item in Spec mode. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  none for a turn the user began in the agent's tab, or stopped. In Chat view, a line (`Fold`, `.agent-report`: `Bot`, the
+  agent's name and how its turn ended) that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -834,10 +834,10 @@ last change, as it's left, and as it closes; no Save button.
   Providers: each connected one's name, how it's signed in and Disconnect; then Connect a provider, which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
-  alone, at the right). Configurations has, after Ask before running commands or changing files, the mode each kind of new
-  chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat mode or Spec mode, at the row's right as a switch is,
-  its list lined up with its right): Swarm Manager default (Spec mode at first; where the one mode new chats all started in
-  was saved, as that was), Agent default and Reviewer default (Chat mode at first); a chat's own (`ModeSwitch`) changes it
+  alone, at the right). Configurations has, after Ask before running commands or changing files, the view each kind of new
+  chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
+  its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
+  was saved, as that was), Agent default and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it
   after. Configurations ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.

@@ -4,14 +4,14 @@ import type { ChatMode } from "../shared/types";
 import { Picker } from "./Picker";
 
 const MODES: Record<ChatMode, { label: string; icon: ReactNode }> = {
-  legacy: { label: "Chat mode", icon: <MessageSquare size={14} /> },
-  spec: { label: "Spec mode", icon: <ListChecks size={14} /> },
+  legacy: { label: "Chat view", icon: <MessageSquare size={14} /> },
+  spec: { label: "Spec view", icon: <ListChecks size={14} /> },
 };
 const OPTIONS = Object.entries(MODES).map(([value, mode]) => ({ value, ...mode }));
 const isMode = (value: string): value is ChatMode => Object.hasOwn(MODES, value);
 
 /**
- * Chat mode or Spec mode, a pill of the one picked, its icon and name, its list both (docs/design.md, Pill), as the task
+ * Chat view or Spec view, a pill of the one picked, its icon and name, its list both (docs/design.md, Pill), as the task
  * box's Makes is: a chat's mode (ModeSwitch), or the one a kind of new chat starts in (Settings › Configurations, its list
  * lined up with the pill's right, `align`, as the pill's at the row's right).
  */
@@ -21,7 +21,7 @@ export function ModeChoice({ label, spec, onChange, align = "start" }: { label: 
 }
 
 /**
- * A chat's mode, under its input box at its left (docs/design.md, A task): Chat mode (a conversation) or Spec mode (the chat
+ * A chat's mode, under its input box at its left (docs/design.md, A task): Chat view (a conversation) or Spec view (the chat
  * as a spec, its items); the other picked, shown at once, then saved.
  */
 export function ModeSwitch({ spec, onChange }: { spec: boolean; onChange: ((mode: ChatMode) => void) | undefined }) {

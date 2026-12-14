@@ -323,7 +323,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
     await page.locator(".thread-composer textarea").waitFor();
   }
-  // The chat's mode, its pill's list: Chat mode and Spec mode, the one it's in picked.
+  // The chat's mode, its pill's list: Chat view and Spec view, the one it's in picked.
   if (!ONLY.length || ONLY.includes("mode-menu")) {
     await page.click('.thread-composer button[aria-label="Mode"]');
     await page.locator(".select-menu").waitFor();

@@ -198,7 +198,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   /** Switches the chat's mode, "Chat" or "Spec": its pill under its input box, then the mode in its list (picked already, it stays). */
   const switchTo = async (mode) => {
     await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
-    await page.locator(".select-menu .menu-item", { hasText: `${mode} mode` }).click();
+    await page.locator(".select-menu .menu-item", { hasText: `${mode} view` }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
   };
   const placed = await page.evaluate(() => {

@@ -160,8 +160,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.waitForTimeout(200);
   check((await menuItems()).length === 0, "right-clicking Swarm Manager: no menu (its mode's under its input box)", await menuItems());
   await page.keyboard.press("Escape");
-  // Its mode, under its input box at its left: a pill of the one it's in, its icon and name, Chat mode; clicked, its list,
-  // Chat mode and Spec mode, each its icon and name, Chat mode picked; Spec mode picked, the chat a spec.
+  // Its mode, under its input box at its left: a pill of the one it's in, its icon and name, Chat view; clicked, its list,
+  // Chat view and Spec view, each its icon and name, Chat view picked; Spec view picked, the chat a spec.
   const modePill = page.locator('.thread-composer .pill[aria-label="Mode"]:visible');
   const pill = () => modePill.evaluate((el) => ({ text: el.innerText.trim(), icon: el.querySelector(":scope > svg")?.outerHTML ?? null, left: el.parentElement.matches(".composer-options") }));
   /** Its list, opened: each mode's name, whether it's picked, and its icon. */
@@ -170,7 +170,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     await page.locator(".select-menu").waitFor();
     return page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => ({ name: el.innerText.trim(), picked: el.dataset.state === "checked", icon: el.querySelector(":scope > svg")?.outerHTML ?? null })));
   };
-  /** Mode `name` ("Chat mode" or "Spec mode") picked from its list, opened if it isn't. */
+  /** Mode `name` ("Chat view" or "Spec view") picked from its list, opened if it isn't. */
   const pickMode = async (name) => {
     if ((await page.locator(".select-menu").count()) === 0) await modePill.click();
     await page.locator(".select-menu .menu-item", { hasText: name }).click();
@@ -179,36 +179,36 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   const atFirst = await pill();
   const modes = await modeList();
   check(
-    atFirst.text === "Chat mode" && atFirst.left && same(modes.map((m) => [m.name, m.picked]), [["Chat mode", true], ["Spec mode", false]]) && modes.every((m) => m.icon) && modes[0].icon !== modes[1].icon && atFirst.icon === modes[0].icon && (await page.locator(".select-menu .menu-check").count()) === 0,
-    "under its input box, at its left: a pill of the mode it's in, its icon and name, Chat mode; clicked, its list, Chat mode and Spec mode, each its icon, Chat mode picked by its background",
+    atFirst.text === "Chat view" && atFirst.left && same(modes.map((m) => [m.name, m.picked]), [["Chat view", true], ["Spec view", false]]) && modes.every((m) => m.icon) && modes[0].icon !== modes[1].icon && atFirst.icon === modes[0].icon && (await page.locator(".select-menu .menu-check").count()) === 0,
+    "under its input box, at its left: a pill of the mode it's in, its icon and name, Chat view; clicked, its list, Chat view and Spec view, each its icon, Chat view picked by its background",
     { pill: atFirst, modes },
   );
-  await pickMode("Spec mode");
+  await pickMode("Spec view");
   await until(async () => (await view()) === "spec" && chatMode() === "spec");
   check(
     same(await header(), ["Swarm Manager*"]) && (await view()) === "spec" && chatMode() === "spec" && appMode() === undefined && (await page.locator(".messages:not([hidden]) .spec-item").count()) === 1 && (await page.locator(".main-tab-close").count()) === 0,
-    "Spec mode makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
+    "Spec view makes the chat a spec, its one tab still Swarm Manager, showing it so, with no ×; not new chats' (they start in chat mode)",
     { header: await header(), view: await view(), chat: chatMode(), app: appMode() },
   );
   const inSpec = await pill();
-  check(inSpec.text === "Spec mode" && inSpec.icon === modes[1].icon, "its pill then: Spec mode, its icon", inSpec);
+  check(inSpec.text === "Spec view" && inSpec.icon === modes[1].icon, "its pill then: Spec view, its icon", inSpec);
   // The one it's in, picked again: still so.
-  await pickMode("Spec mode");
+  await pickMode("Spec view");
   await page.waitForTimeout(400);
-  check((await pill()).text === "Spec mode" && (await view()) === "spec" && chatMode() === "spec", "Spec mode picked again: still Spec mode", { pill: await pill(), view: await view() });
+  check((await pill()).text === "Spec view" && (await view()) === "spec" && chatMode() === "spec", "Spec view picked again: still Spec view", { pill: await pill(), view: await view() });
   // A key typed with the focus back on its pill picks nothing (no mode by its first letter): it goes to the input box.
   const focused = await modePill.evaluate((el) => el === document.activeElement);
   await page.keyboard.type("c");
   await page.waitForTimeout(400);
   const replyBox = page.locator(".thread-composer textarea:visible");
   const typed = await replyBox.inputValue();
-  check(focused && typed === "c" && (await pill()).text === "Spec mode" && (await view()) === "spec" && chatMode() === "spec", "a key typed then, its pill focused, picks nothing: it goes to the input box", { focused, typed, pill: await pill(), chat: chatMode() });
+  check(focused && typed === "c" && (await pill()).text === "Spec view" && (await view()) === "spec" && chatMode() === "spec", "a key typed then, its pill focused, picks nothing: it goes to the input box", { focused, typed, pill: await pill(), chat: chatMode() });
   await replyBox.fill("");
-  await pickMode("Chat mode");
+  await pickMode("Chat view");
   await until(async () => (await view()) === "chat" && chatMode() === "legacy");
   check(
     same(await header(), ["Swarm Manager*"]) && (await view()) === "chat" && chatMode() === "legacy" && (await page.locator(".messages:not([hidden]) .message").count()) > 0,
-    "Chat mode makes it a conversation again, its messages shown",
+    "Chat view makes it a conversation again, its messages shown",
     { header: await header(), view: await view(), chat: chatMode() },
   );
 

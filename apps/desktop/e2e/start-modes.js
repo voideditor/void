@@ -1,5 +1,5 @@
-// The mode new chats start in (docs/design.md, Settings; Settings › Configurations): each kind's default, Chat mode or Spec
-// mode, picked as a chat's is: Swarm Managers' Spec mode at first (none saved), agents' and reviewers' Chat mode. A task sent
+// The view new chats start in (docs/design.md, Settings; Settings › Configurations): each kind's default, Chat view or Spec
+// view, picked as a chat's is: Swarm Managers' Spec view at first (none saved), agents' and reviewers' Chat view. A task sent
 // from its board's box starts in Spec; an agent added (+), a branch's agent (start_branch) and a reviewer (start_reviewer) in
 // Chat. Each default picked the other way (kept in chat-settings.json), the next of its kind starts the other way. Driven
 // through the built app, hidden, with --mock-ai.
@@ -89,8 +89,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   };
   const LABELS = ["Swarm Manager default", "Agent default", "Reviewer default"];
   const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-switch .pill[aria-label="${label}"]`);
-  /** Settings › Configurations: each kind's default, Spec mode (true) or Chat mode, as its pill says. */
-  const defaults = async () => Promise.all(LABELS.map(async (label) => (await pillOf(label).locator(".pill-label").innerText().catch(() => null)) === "Spec mode"));
+  /** Settings › Configurations: each kind's default, Spec view (true) or Chat view, as its pill says. */
+  const defaults = async () => Promise.all(LABELS.map(async (label) => (await pillOf(label).locator(".pill-label").innerText().catch(() => null)) === "Spec view"));
   const openConfigurations = async () => {
     await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
     await page.locator(".page.settings .settings-nav-item", { hasText: /^Configurations$/ }).click();
@@ -111,7 +111,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.press(".kanban .composer textarea", "Enter");
     return until(() => saved().find((t) => !t.role && t.messages[0]?.text.endsWith(text)));
   };
-  /** The mode its pill says, under the chat's input box ("Chat mode" or "Spec mode"). */
+  /** The view its pill says, under the chat's input box ("Chat view" or "Spec view"). */
   const modeShows = () => page.locator('.thread-composer .pill[aria-label="Mode"]:visible .pill-label').innerText().catch(() => null);
   const openNotes = async () => {
     await openBoard();
@@ -137,7 +137,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   // ---- at first: Swarm Managers start in Spec, agents and reviewers in Chat
   await openConfigurations();
   const first = await defaults();
-  // Each a pill at its row's right, as a chat's mode is; its list, Chat mode and Spec mode, lined up with its right.
+  // Each a pill at its row's right, as a chat's mode is; its list, Chat view and Spec view, lined up with its right.
   await pillOf(LABELS[0]).click();
   await page.locator(".select-menu").waitFor();
   const modes = await page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.dataset.state === "checked"]));
@@ -150,19 +150,19 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
-    same(first, [true, false, false]) && same(modes, [["Chat mode", false], ["Spec mode", true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
-    "Settings › Configurations: Swarm Manager default Spec mode, Agent default and Reviewer default Chat mode, each a pill at its row's right, its list Chat mode and Spec mode, lined up with its right",
+    same(first, [true, false, false]) && same(modes, [["Chat view", false], ["Spec view", true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
+    "Settings › Configurations: Swarm Manager default Spec view, Agent default and Reviewer default Chat view, each a pill at its row's right, its list Chat view and Spec view, lined up with its right",
     { first, modes, lined },
   );
   await closeSettings();
 
   const task = await sendTask("Plan the launch");
-  const taskShows = await until(async () => ((await modeShows()) === "Spec mode" ? "Spec mode" : null), 10000);
-  check(task?.mode === "spec" && taskShows === "Spec mode", "a task sent from the box: its Swarm Manager in Spec mode, its pill saying so", { mode: task?.mode, shows: await modeShows() });
+  const taskShows = await until(async () => ((await modeShows()) === "Spec view" ? "Spec view" : null), 10000);
+  check(task?.mode === "spec" && taskShows === "Spec view", "a task sent from the box: its Swarm Manager in Spec mode, its pill on Spec view", { mode: task?.mode, shows: await modeShows() });
 
   await openNotes();
   const agent1 = await addAgent();
-  check(agent1.mode === "legacy" && agent1.shows === "Chat mode", "an agent added (+): in Chat mode", agent1);
+  check(agent1.mode === "legacy" && agent1.shows === "Chat view", "an agent added (+): in Chat mode", agent1);
   const branch1 = await tell('/tool start_branch {"title":"Draft the intro","prompt":"Draft the intro."}', (t) => t.role === "agent" && t.title === "Draft the intro");
   check(branch1?.mode === "legacy", "a branch's agent (start_branch): in Chat mode", branch1 && { mode: branch1.mode });
   const reviewer1 = await tell('/tool start_reviewer {"instructions":"Check the notes read well."}', (t) => t.role === "reviewer");
@@ -188,14 +188,14 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
 
   await openNotes();
   const agent2 = await addAgent();
-  check(agent2.mode === "spec" && agent2.shows === "Spec mode", "then an agent added (+): in Spec mode", agent2);
+  check(agent2.mode === "spec" && agent2.shows === "Spec view", "then an agent added (+): in Spec mode", agent2);
   const branch2 = await tell('/tool start_branch {"title":"Draft the outro","prompt":"Draft the outro."}', (t) => t.role === "agent" && t.title === "Draft the outro");
   check(branch2?.mode === "spec", "a branch's agent (start_branch): in Spec mode", branch2 && { mode: branch2.mode });
   const reviewer2 = await tell('/tool start_reviewer {"instructions":"Check the outro reads well."}', (t) => t.role === "reviewer" && t.id !== reviewer1?.id);
   check(reviewer2?.mode === "spec", "a reviewer (start_reviewer): in Spec mode", reviewer2 && { mode: reviewer2.mode });
   const task2 = await sendTask("Ship the launch");
-  const task2Shows = await until(async () => ((await modeShows()) === "Chat mode" ? "Chat mode" : null), 10000);
-  check(task2?.mode === "legacy" && task2Shows === "Chat mode", "a task sent from the box: its Swarm Manager in Chat mode", { mode: task2?.mode, shows: await modeShows() });
+  const task2Shows = await until(async () => ((await modeShows()) === "Chat view" ? "Chat view" : null), 10000);
+  check(task2?.mode === "legacy" && task2Shows === "Chat view", "a task sent from the box: its Swarm Manager in Chat mode", { mode: task2?.mode, shows: await modeShows() });
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

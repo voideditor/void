@@ -37,3 +37,19 @@ export function taskStatus(
   if (chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0)) return "working";
   return BY_MERGE[merge ?? "none"] ?? "ready";
 }
+
+/** Where a row's Status moves a task (its board's groups but Recurring and Archived, which say how it repeats or that it's put away). */
+export type WorkState = "backlog" | "todo" | "in_progress" | "done";
+
+/**
+ * A task moved by its Status, any to any: Backlog or Todo (one started, shelved there: its worktree and work kept as they
+ * are), In progress (out of the others; one not started is started besides, as Run starts it), or Done (marked so).
+ */
+export function moveTo(thread: Thread, to: WorkState, now: number): void {
+  delete thread.doneAt;
+  delete thread.todo;
+  delete thread.shelved;
+  if (to === "done") thread.doneAt = now;
+  if (to === "todo") thread.todo = true;
+  if ((to === "backlog" || to === "todo") && !thread.unassigned) thread.shelved = true;
+}

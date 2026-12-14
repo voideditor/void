@@ -3,12 +3,13 @@ import clsx from "clsx";
 import { Folder, KeyRound, Repeat, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
-import type { Every, Project } from "../../shared/types";
+import type { Project } from "../../shared/types";
 import { api } from "../api";
 import { useAppState, useUpdateState } from "../queries";
 import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
+import { scheduleText } from "../Schedule";
 import "./Settings.css";
 
 /** A row of Settings: its label, then what it shows and its buttons. */
@@ -40,7 +41,6 @@ interface ProjectSettingsProps {
   onSetFolder: (path?: string | null) => Promise<string | undefined>;
 }
 
-const EVERY: Record<Every, string> = { hour: "every hour", day: "every day", week: "every week" };
 
 /** The board's and the sidebar row's ⋯ › Settings…, not the app's Settings. */
 export function ProjectSettingsModal({ project, onClose, ...props }: ProjectSettingsProps & { onClose: () => void }) {
@@ -130,7 +130,7 @@ function RepoSettings({ projectId }: { projectId: string }) {
       <ListSetting
         label="Recurring"
         empty="No recurring tasks"
-        items={recurring.map((r) => ({ id: r.id, name: r.title, detail: EVERY[r.every], icon: <Repeat size={14} />, onRemove: removing(r.title, () => update(() => api.deleteRecurring(r.id))) }))}
+        items={recurring.map((r) => ({ id: r.id, name: r.title, detail: scheduleText(r), icon: <Repeat size={14} />, onRemove: removing(r.title, () => update(() => api.deleteRecurring(r.id))) }))}
       />
     </>
   );

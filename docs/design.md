@@ -211,6 +211,20 @@ one always picked (the one picked, clicked, stays so): Radix's ToggleGroup, as t
 `--radius-xs`, in `--muted`, `--hover` pointed at; the one picked on `--selected`, in `--text`; each one's tooltip its name.
 One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming soon").
 
+### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
+
+When a recurring task's asked again, in a menu (a task's Repeats) or the task box's pill for it (its words, `scheduleText`:
+"Every hour at :15", "Every day at 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM"),
+252 wide: Never (in Repeats only), Hourly, Daily, Weekly, words across it, each as wide (`--control-md` tall,
+`--radius-sm`, `--text`; pointed at `--hover`, picked `--selected`). Each finer one is kept as it's made coarser, and
+back: hourly, At :MM past the hour (a field 44 wide, its colon in it; two digits typed, or ↑ ↓ a minute on); daily, At a time of day (the system's field,
+`--control-md` tall, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM), that minute kept and an hour
+added; weekly, the week's days too between them, round (28 across, each its letter, its name its label, the week starting
+where this computer's does; one at least on), that time kept. So hourly to daily keeps the minute, daily to weekly the
+time, weekly to daily and back the days. Under them, on a task's, "Next: Today at 3:15 PM" (Tomorrow, or the day's short
+name), `--muted`. Each change is made at once; what's typed or picked in it stays in it (its menu takes no keys from it
+but Escape). It's this computer's clock (a change of the clocks too); a time that's passed today is tomorrow's.
+
 ### Split button — `SplitButton`, `.split-button`
 
 A button with its choices beside it, shaped as every button is (`--control-md` tall, `--radius-sm`, the words' own size,
@@ -368,7 +382,8 @@ group's heading, every row's columns the same, 10 apart. First its dot, under it
 row button, its center where the heading's icon's is), only while there's something to see (`ActivityDot`, `--dot`, 8
 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it wins over at work); done since you
 last looked, `--unread`; none once you've seen it. Never its group's icon: that's its heading's alone. A task not started
-(Backlog, Todo) has Start there on hover (`Play`, 14; its tooltip "Start"), which starts it: it goes to In progress. Then its
+(Backlog, Todo) has Run there on hover (`Play`, 14; its tooltip "Run"), which starts it: it goes to In progress (one started
+before and moved back, to In progress again, as it was). Then its
 title, where its heading's name is, taking the room, cut short; nothing after it (no tags: no pull request's number, no
 "Every day"), but on every project's board its project's name, plain (`--text-sm`, `--faint`), at the column's right end
 so every row's line up there. Then, as far right as the rest lets them, its pull requests (84, from its left edge): one,
@@ -382,7 +397,7 @@ icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys b
 out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who sees it (14:
 the team, `Users`, or just them, `User`), right before who made it (20, their Avatar alone, their name its tooltip), when
 it last changed (32, at its right, `--text-sm` in `--faint`: "now", "5m", "3h", "2d"), and its ⋯ (30), at its right,
-shown on hover only, as far in from its end as from its background's top and bottom (Hover buttons). Its buttons (Start,
+shown on hover only, as far in from its end as from its background's top and bottom (Hover buttons). Its buttons (Run,
 See PR, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
@@ -516,7 +531,7 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a row's ⋯ and priority, Projects' +, the board's ⋯ and
-filter, a task's title bar's priority, the task box's model, permissions, How often and what it makes), the button's
+filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes), the button's
 right edge, the menu opening leftward; at its left (the team picker, the box's worktree, project and Priority, a
 setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
@@ -770,31 +785,40 @@ last change, as it's left, and as it closes; no Save button.
   (500) and its count (`--faint`); its rows' titles start where its name does; each group's icon its State icon, the
   same on its rows. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
-  icon's dot saying what its agents are doing, its pull requests a button (See PR, See PRs); Todo, those not started moved
-  there (a row's Status, a submenu under its Priority, as Linear's: Backlog or Todo for one not started, In progress or
-  Done for one started); Backlog, those not started. Then those out of that line: Recurring, the tasks asked again every
-  hour, day or week; Archived, the archived tasks (their worktrees archived, or their chats closed): one clicked opens, only
+  icon's dot saying what its agents are doing, its pull requests a button (See PR, See PRs); Todo, those moved there;
+  Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
+  every task's menu, archived and recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress,
+  3 Done, 4 Archived, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
+  Any task goes to any of them: one started, moved to Backlog or Todo, is shelved there (`shelved`: its worktree, chats
+  and work kept as they are; Run there, In progress, or writing to it, and it's in progress as it was); one not started,
+  moved to In progress, starts as Run starts it; one archived is brought back first (its worktree, or its own chat);
+  Archived archives it as its Archive does (its worktree, the app's; or its own chat closed, one in no worktree or in no
+  repository; one in a worktree the app didn't make can't be, so it's off there). Then those out of that line:
+  Recurring, the tasks asked again on a schedule (in progress: one moved to Done, Backlog or Todo shows there till it's
+  next asked, and comes back); Archived, the archived tasks (their worktrees archived, or their chats closed): one clicked opens, only
   to read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own
-  chat), its menu Restore and Delete…; then Bots. Done and Archived are folded at first. A task moves on its own only from Backlog (or Todo) to In progress, as
+  chat), its menu its Status, Restore and Delete…; then Bots. Done and Archived are folded at first. A task moves on its own only from Backlog (or Todo) to In progress, as
   it's started; Done is only ever yours to mark. Its state as it's worked out and shared with the team (`TaskStatus`:
-  working, needs you, ready, in PR, backlog, done) stays the same; Todo and Done are this computer's. A recurring task is a task as any other (its row a task's: its
-  priority, dragged into order, opened, its whole menu), asked its words again in its chat every hour, day or week, in
-  Recurring; its menu's Repeats in Status's place, a submenu of how often (Every hour, Every day, Every week, the one it
-  has picked out; another picked, next a period of it from now) and Never (as its × in the project's settings: a task as any then, out of Recurring into its own group); deleted, it's gone, not made again. Every task's menu has Repeats too, after its Status (Never picked): an interval picked, it
-  repeats from then on, in Recurring, asked its words (its first message) again a period from now, not now (it's run);
-  so one taken out of Recurring is put back the same way. Then Bots, its project's PR reviewers (every
+  working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
+  priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in
+  Recurring; its menu's Repeats, after its Status, is its schedule (Schedule: Never, Hourly, Daily, Weekly, then its
+  days and time, and when it's next asked; changed, next as the new one has it, from now); Never (as its × in the
+  project's settings) makes it a task as any, out of Recurring into its own group; deleted, it's gone, not made again.
+  Every task's menu has Repeats (Never picked, till it repeats): Hourly, Daily or Weekly picked, it repeats from then on,
+  at now's minute, time and day till they're changed, in Recurring, asked its words (its first message) again at the
+  schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's PR reviewers (every
   project's, on All projects, each with its project's name), shown with none too: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes a PR reviewer); each bot a row as a task's is, nothing in its state's place (the robot is its heading's), in its columns (Task row), its name where a title is,
   then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their Avatar), where a task's are (it
   runs on this computer, so nothing says where); clicked, its page (A bot). No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ to add to backlog" while Start's picked ("Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ to add to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Start's picked ("Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
-  and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
+  and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it, in `--text` as the pills beside them are; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
   way: the title grows in atop, the description to a few lines and the box's whole width, as wide as the title, its
-  scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); opening or folding it (its arrows, a second line typed, ⌫ in it emptied, sent) is at once, as typing in it is: nothing in the box eases; nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
+  scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); opening or folding it (its arrows, a second line typed, ⌫ in it emptied, sent) eases, a fifth of a second (`ease`): the description from the height it had, the title and choices growing in from nothing or shrinking away; nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
   it'll be at once): a title atop (`--text-lg` 600; its placeholder "Title": left blank, the task's named by the default
   model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
   where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
@@ -803,11 +827,11 @@ last change, as it's left, and as it closes; no Save button.
   to read), then at its right end, right by Send, what it makes (Makes: Start, `Play`, at first; Backlog,
   `CircleDashed`; PR reviewer, Bots' robot (`BotIcon`, as its group's): a bot of its project's that reviews every commit in its tasks, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
-  `RotateCw` (as its group's), with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
-  again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
+  `RotateCw` (as its group's), with its schedule before it (a pill saying it, "Every day at 3:42 PM", at first every day
+  at now's time; its menu its fields, Schedule): a task as any, made and opened as a run task is, then asked again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
   makes in its tooltip (Menu): "Adds to In progress", "Queue for later", "Reviews new PRs", "Runs on a schedule"); a PR reviewer or a recurring task runs on this computer, nothing
   to pick (the cloud's out of the app for now). Just me isn't a choice here: only while it's on (the board's ⋯
-  turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; no tooltip, it says what it is; an × that turns it off), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
+  turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; no tooltip, it says what it is; an × that turns it off), right by Send one line, left of what it makes (and its schedule) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository; its project's on All projects), then the model and permissions; nothing says what
@@ -815,12 +839,12 @@ last change, as it's left, and as it closes; no Save button.
   a PR reviewer or a recurring task is a project's). Enter makes it as picked: Start starts a task and opens it; Backlog adds it
   to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer opens its page once it's made (A bot); a
   recurring task opens its task, as Start does. A recurring
-  task is made now, as a task started, then again each hour, day or week while the app's open (one missed while it was
+  task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
-  Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, how
-  often, ×; none, "No recurring tasks"). Nothing that's to come is listed (no "Coming soon" rows).
+  Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
+  schedule in words, "Every day at 9:15 AM", ×; none, "No recurring tasks"). Nothing that's to come is listed (no "Coming soon" rows).
 - **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
   a name and what it checks, its instructions. Every new project starts with three, however it's made (new, an added
   folder, No project): Code quality, UI quality and Flash, each's instructions "Ensure tests exist (and relevant ones were

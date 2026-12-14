@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 
-/** How long the box takes to open out or fold: no time, at once, as typing in it is (the user's rule: nothing in the bar eases). */
-const EASE: KeyframeAnimationOptions = { duration: 0, easing: "ease" };
+/** How long the box takes to open out or fold (its arrows, a second line typed, ⌫ in it emptied, sent): a fifth of a second. */
+const EASE: KeyframeAnimationOptions = { duration: 200, easing: "ease" };
 
 const heights = (from: number, to: number): Keyframe[] => [{ height: `${from}px`, minHeight: `${from}px` }, { height: `${to}px`, minHeight: `${to}px` }];
 

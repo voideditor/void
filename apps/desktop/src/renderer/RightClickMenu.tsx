@@ -16,6 +16,8 @@ import { Keys } from "./ui/Keys";
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
+  // Fields of its own in the menu (a recurring task's schedule): what's typed or picked in it stays in it.
+  | { panel: ReactNode; id: string }
   | { heading: string }
   | "separator";
 
@@ -31,6 +33,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const bounds = usePopupBounds();
   const item = (entry: MenuEntry, i: number): ReactNode => {
     if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
+    if ("panel" in entry) return <div key={entry.id}>{entry.panel}</div>;
     if ("heading" in entry) {
       return (
         <kit.Label key={`heading:${entry.heading}`} className="menu-label">

@@ -260,8 +260,13 @@ export interface Thread {
   mode?: ChatMode;
   /** Added to its project's Kanban with ⌘Enter, not started: no worktree and no reply yet, until it's started (Unassigned). */
   unassigned?: true;
-  /** Not started, and moved to the Kanban's Todo (its row's Move to Todo) out of its Backlog. */
+  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
   todo?: true;
+  /**
+   * Started, and moved back to the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are;
+   * moved on again (In progress, Run, or written to), it's in progress as it was.
+   */
+  shelved?: true;
   /** When it was marked done (the Kanban's Done): only ever yours to mark; written to again, it's not done any more. */
   doneAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
@@ -316,19 +321,30 @@ export interface Thread {
 export type Priority = "urgent" | "high" | "medium" | "low";
 export const PRIORITIES: readonly Priority[] = ["urgent", "high", "medium", "low"];
 
-/** How often a recurring task is made again. */
+/** How often a recurring task is asked again: each hour, day or week (its Schedule says when in it). */
 export type Every = "hour" | "day" | "week";
 
-/** A task made again and again in its project: each time, a new task from its words, started at once. */
-export interface Recurring {
+/**
+ * When a recurring task's asked again: every `every`, at `minute` past the hour; a day's and a week's at `hour` too (0 to
+ * 23, this computer's clock); a week's on `days` too (0 Sunday to 6 Saturday, one at least). All three are kept whatever
+ * `every` is, so going from hourly to daily keeps its minute, daily to weekly its time, and back again keeps them too.
+ */
+export interface Schedule {
+  every: Every;
+  minute: number;
+  hour: number;
+  days: number[];
+}
+
+/** A task made again and again in its project, on its schedule: each time, its task asked its words again (made, if it's gone). */
+export interface Recurring extends Schedule {
   id: string;
   projectId: string;
   title: string;
   text: string;
   priority?: Priority;
   visibility: Visibility;
-  every: Every;
-  /** When it's next made (ms since the epoch). */
+  /** When it's next asked (ms since the epoch). */
   nextAt: number;
 }
 

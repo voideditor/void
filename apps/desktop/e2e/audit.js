@@ -429,9 +429,11 @@ const byId = (id) => saved().find((t) => t.id === id);
       return heightsWhile(() => page.locator(".kanban .composer-more").click());
     })(),
   };
+  // Eased: several heights between, each one further the same way, no jitter.
+  const smooth = (heights, up) => heights.length >= 4 && heights.every((h, i) => i === 0 || (up ? h >= heights[i - 1] : h <= heights[i - 1]));
   check(
-    eases.opening.length <= 2 && eases.folding.length <= 2 && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
-    "47. Nothing in the box eases: opened out (⇧↩), folded (its arrows), typed in, or Just me turned on or off, its description's as tall as its text at once, no jitter",
+    smooth(eases.opening, true) && smooth(eases.folding, false) && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
+    "47. Opened out (⇧↩) or folded (its arrows), the box eases, smoothly one way; typed in, or Just me turned on or off, its description's as tall as its text at once, no jitter",
     eases,
   );
   // Sent, the model names it (the checks' model says the name an "AI title:" line gives it): its row's there at once, its
@@ -457,9 +459,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   await page.fill(".kanban .composer textarea", "");
 
-  // ---- A backlog task's Start: a task of its own (no subtasks, no row under another)
+  // ---- A backlog task's Run: a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
-  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Start", exact: true });
+  const start = row("Show a receipt on the checkout page").getByRole("button", { name: "Run", exact: true });
   await start.hover();
   const startTip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   const startLook = await start.evaluate((b) => {
@@ -468,7 +470,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, column: !!b.closest(".task-state"), centered: Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2)) <= 0.5 };
   });
   check(
-    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Start" && startLook.column && startLook.centered,
+    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Run" && startLook.column && startLook.centered,
     "14. A backlog row's Run: ▶, in its dot's column, under its heading's icon, its tooltip only “Run”",
     { ...startLook, tip: startTip },
   );

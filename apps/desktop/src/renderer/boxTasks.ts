@@ -97,9 +97,9 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
     case "reviewer":
       await makeReviewer(s, inProject(), { name: task.title || firstLine(text), instructions: text });
       return;
-    // A recurring task: a task as any other, made now (opened, as one run is), and again every hour, day or week.
+    // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
     case "recurring": {
-      const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, every: task.every, ...made });
+      const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, ...task.schedule, ...made });
       queryClient.setQueryData(stateKey, next);
       if (threadId) s.openThread(threadId);
     }

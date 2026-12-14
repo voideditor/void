@@ -25,7 +25,9 @@ export function TerminalView({ cwd }: { cwd: string }) {
     const el = host.current;
     if (!el) return;
     const shown = keptTerminal(cwd, el);
-    fitTo(cwd, shown);
+    // Fitted once the commit's done, still before the frame: a column that opens with it is only sized by its group's layout
+    // effects, after this one. Fitted now, it'd be fitted to a sliver first, and its shell's redraw for that would wipe its lines.
+    queueMicrotask(() => fitTo(cwd, shown));
     const observer = new ResizeObserver(() => fitTo(cwd, shown));
     observer.observe(el);
     return () => {

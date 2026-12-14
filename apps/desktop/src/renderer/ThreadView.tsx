@@ -46,7 +46,7 @@ interface ThreadViewProps {
   since: number | undefined;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
-  /** Its mode switched, from the switch under its input box (ModeSwitch); none, no switch (a side chat's). */
+  /** Its mode switched, from the pill under its input box (ModeSwitch); none, no pill (a side chat's). */
   onModeChange?: ((mode: ChatMode) => void) | undefined;
 }
 

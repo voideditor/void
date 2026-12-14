@@ -323,6 +323,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
     await page.locator(".thread-composer textarea").waitFor();
   }
+  // The chat's mode, its pill's list: Chat mode and Spec mode, the one it's in picked.
+  if (!ONLY.length || ONLY.includes("mode-menu")) {
+    await page.click('.thread-composer button[aria-label="Mode"]');
+    await page.locator(".select-menu").waitFor();
+    await sleep(300);
+    await shot("mode-menu");
+    await page.keyboard.press("Escape");
+    await page.locator(".select-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
+  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {

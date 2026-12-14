@@ -195,9 +195,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const onItem = () => toggle.locator('.main-tab[data-state="active"]').innerText();
   // What it shows: its conversation (chat) or its spec; its name is Swarm Manager either way.
   const onView = () => toggle.locator('.main-tab[data-state="active"]').getAttribute("data-view");
-  /** Switches the chat's mode, "Chat" or "Spec": its option in the switch under its input box (picked already, it stays). */
+  /** Switches the chat's mode, "Chat" or "Spec": its pill under its input box, then the mode in its list (picked already, it stays). */
   const switchTo = async (mode) => {
-    await page.locator(`.thread-composer .mode-switch:visible .segmented-item[aria-label="${mode === "Spec" ? "Spec view" : "Chat view"}"]`).click();
+    await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
+    await page.locator(".select-menu .menu-item", { hasText: `${mode} mode` }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
   };
   const placed = await page.evaluate(() => {
     const header = document.querySelector(".main-header").getBoundingClientRect();

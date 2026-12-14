@@ -50,7 +50,9 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
     </Select.Item>
   );
   return (
-    <Select.Root value={value} onValueChange={onChange} open={open} onOpenChange={setOpen}>
+    // Picked only from its list: a key typed while the pill has the focus (it's back on it once one's picked) picks nothing
+    // (Radix's would, by its first letter); it goes to the chat's input box, as one typed on any button does (typeIntoChat).
+    <Select.Root value={value} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
       <Select.Trigger className="pill" aria-label={label}>
         {icon}
         <span className="pill-label"><Select.Value placeholder={placeholder} /></span>

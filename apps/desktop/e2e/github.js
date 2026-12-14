@@ -336,6 +336,24 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     { github: fake().github, calls: calls().slice(-3) },
   );
 
+  // ---- Connect, here: straight to the GitHub CLI's code; approved, the row's @octo with Disconnect at once (Void signed it in)
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await dialog.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor({ timeout: 10000 });
+  const here = await asked();
+  fs.writeFileSync(path.join(GH, "approved"), "");
+  await dialog.waitFor({ state: "detached", timeout: 10000 });
+  await until(async () => (await rowOf()).value === "@octo", 3000);
+  const signedBack = await rowOf();
+  check(
+    here.words === "Enter this code on GitHub" && signedBack.value === "@octo" && same(signedBack.buttons, ["Disconnect"]) && fake().github === undefined,
+    "Connect, here: straight to the GitHub CLI's code (no reason first); approved, the row's @octo with Disconnect at once, nothing else asked",
+    { here, signedBack, github: fake().github },
+  );
+  // Disconnected again, for one signed in before Void.
+  await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+  await dialog.getByRole("button", { name: "Disconnect" }).click();
+  await until(async () => (await rowOf()).value === "Not connected", 5000);
+
   // ---- a GitHub CLI signed in before Void: Connect asks nothing; the row reads @octo, with no Disconnect (Void leaves it be)
   fs.writeFileSync(path.join(GH, "approved"), "");
   fs.writeFileSync(path.join(GH, "signed-in"), "");

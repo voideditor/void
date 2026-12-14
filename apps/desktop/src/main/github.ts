@@ -106,8 +106,10 @@ export const gitHubHandlers = {
     }
     const account = await gitHubAccount();
     const { login } = account;
-    if (login) await ours.change(() => ({ cli: login }));
-    return account;
+    if (!login) return account;
+    await ours.change(() => ({ cli: login }));
+    // Ours from now: read before it was noted, it isn't yet.
+    return { ...account, ours: true };
   },
   cancelGitHubSignIn: () => signingIn?.abort(),
 } satisfies Partial<Handlers>;

@@ -307,14 +307,15 @@ const threads = () =>
   const shown = await page.evaluate(() => {
     const plus = document.querySelector('.model-menu-rail button[aria-label="Add provider"]').getBoundingClientRect();
     const item = [...document.querySelectorAll(".menu .menu-item")].find((el) => el.textContent.includes("Add provider"));
-    return { left: item.closest(".menu").getBoundingClientRect().right <= plus.left, items: item.closest(".menu").querySelectorAll(".menu-item").length };
+    const box = item.closest(".menu").getBoundingClientRect();
+    return { left: box.right <= plus.left, level: Math.abs(box.top + box.height / 2 - (plus.top + plus.height / 2)) <= 1, items: item.closest(".menu").querySelectorAll(".menu-item").length };
   });
   const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
   await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
   check(
-    shown.left && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders,
-    "+ clicked: Add provider, alone, at its left, the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers",
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders,
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers",
     { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null) },
   );
   await page.keyboard.press("Escape");

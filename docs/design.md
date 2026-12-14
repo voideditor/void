@@ -453,7 +453,7 @@ a separator between one provider's and the next's. With more than one provider, 
 their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
 then each provider's, and last + (`Plus`, named Add provider): clicked, it says what it's for, a menu of one at its left,
-Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
+level with it (centered on it), Add provider (`Plug`), which shuts the model menu and opens Settings on Providers to add one;
 each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
 clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's. Its search
 searches the models shown, the provider picked's (every one's on All providers): typing never changes which is picked,

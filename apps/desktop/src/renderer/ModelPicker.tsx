@@ -157,7 +157,7 @@ function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; fil
 }
 
 /**
- * The providers' +: clicked, says what it's for, a menu of one at its left, Add provider, which shuts the model menu and opens
+ * The providers' +: clicked, says what it's for, a menu of one at its left, level with it, Add provider, which shuts the model menu and opens
  * Settings on Providers (`onAdd`), where one's added.
  */
 function AddProvider({ onAdd }: { onAdd: () => void }) {
@@ -170,7 +170,7 @@ function AddProvider({ onAdd }: { onAdd: () => void }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" side="left" align="start" sideOffset={6} {...bounds}>
+        <DropdownMenu.Content className="menu" side="left" align="center" sideOffset={6} {...bounds}>
           <DropdownMenu.Item className="menu-item" onSelect={onAdd}>
             <Plug size={14} />
             <span className="label">Add provider</span>

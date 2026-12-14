@@ -1036,7 +1036,7 @@ const savedThreads = () =>
   const removeAsk = await alertText();
   check(
     removeAsk.title === "Remove “blog”?" &&
-      removeAsk.detail === "Are you sure you want to remove this project from the sidebar?" &&
+      removeAsk.detail === "Removes it from the sidebar. Nothing on disk is deleted." &&
       JSON.stringify(removeAsk.buttons) === JSON.stringify(["Cancel", "Remove"]),
     "Remove… asks first",
     removeAsk,
@@ -1115,7 +1115,7 @@ const savedThreads = () =>
   const archiveAsk = await alertText();
   check(
     archiveAsk.title === "Archive “login-feature”?" &&
-      archiveAsk.detail === "This worktree has uncommitted changes (+1 −0). Are you sure you want to archive it?" &&
+      archiveAsk.detail === "Its uncommitted changes (+1 −0) stay in its folder." &&
       JSON.stringify(archiveAsk.buttons) === JSON.stringify(["Cancel", "Archive"]),
     "archiving a worktree with uncommitted changes asks first",
     archiveAsk,

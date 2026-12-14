@@ -5,7 +5,8 @@ import path from "node:path";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, subagentTool, systemPrompt, type ToolContext } from "../agent";
-import { fileAsText, NO_IMAGE, type Produced } from "../agent/loop";
+import { fileAsText, type Produced } from "../agent/loop";
+import { NO_IMAGE } from "../agent/stream";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
@@ -115,6 +116,25 @@ async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): 
   };
   /** The calls of the agent's own tools under way: the app's own write their calls themselves (mcpTools). */
   const own = new Set<string>();
+  /** The agent's compaction's part: Compacting while it's going, then Compacted, in its place (docs/design.md, Compacted). */
+  let compaction: { id: string; going: boolean } | null = null;
+  const compacted = (state: "started" | "made" | "dropped", summary?: string) => {
+    if (state === "started") {
+      if (compaction?.going) return;
+      closeText();
+      compaction = { id: randomUUID(), going: true };
+      return write({ type: "data-compaction", id: compaction.id, data: { compacting: true } });
+    }
+    if (state === "dropped") {
+      if (compaction?.going) write({ type: "data-compaction", id: compaction.id, data: {} });
+      compaction = null;
+      return;
+    }
+    // Made: in the place of the one going, or of the one just made (its summary, said after it), or new.
+    if (!compaction) closeText();
+    compaction = { id: compaction?.id ?? randomUUID(), going: false };
+    return write({ type: "data-compaction", id: compaction.id, data: { compacted: true, ...(summary && { summary }) } });
+  };
   const emit = (event: AgentEvent) => {
     switch (event.type) {
       case "session":
@@ -135,6 +155,8 @@ async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): 
       case "tool-end":
         if (!own.delete(event.id)) return;
         return write(event.error ? { type: "tool-output-error", toolCallId: event.id, errorText: event.output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: event.id, output: event.output, dynamic: true });
+      case "compaction":
+        return compacted(event.state, event.summary);
     }
   };
   const served = await serve(await mcpTools(tools, { write, closeText }), turn.signal);
@@ -143,6 +165,7 @@ async function agentReply({ agent, found, tools, write, ...turn }: AgentReply): 
     await agent.run(found, { ...turn, mcp: served.mcp, emit });
   } finally {
     closeText();
+    compacted("dropped");
     for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: turn.signal.aborted ? "Stopped." : "It didn't finish.", dynamic: true });
     write({ type: "finish-step" });
     served.stop();

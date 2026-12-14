@@ -1,5 +1,5 @@
 import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
-import { forAgent, userCall, weave, type Action } from "./spec";
+import { forAgent, itemless, userCall, weave, type Action } from "./spec";
 import type { Question, Thread } from "./types";
 
 /**
@@ -198,8 +198,8 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
       return;
     }
     answering = null;
-    // Going on from where it was stopped: the agent says what it's on again.
-    if (call.name === "keep going") return;
+    // Going on from where it was stopped: the agent says what it's on again. An agent's report: no item of the user's.
+    if (itemless(call)) return;
     const item = byId.get(call.id);
     if (call.name !== "text") {
       if (item) act(item, call.name, before);

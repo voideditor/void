@@ -8,7 +8,7 @@ import { store } from "./data";
 import { archivedFrom, worktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
-import { arrange, serialized } from "./layout";
+import { arrange, inPlaces, serialized } from "./layout";
 import { userMessage } from "./messages";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
@@ -17,6 +17,7 @@ import * as reviewRuns from "./reviewRuns";
 import { defaultBranchOf } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { runningSubagents, stopTasksOf } from "./tasks";
+import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
 /**
  * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's), and
@@ -73,8 +74,11 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
   return (worktreePath) => roots.some((root) => worktreePath.startsWith(root + path.sep));
 }
 
-/** A project as the page has it, its worktrees in their saved order (anything new on top) and that order kept in `layout`. */
-async function shownProject(project: StoredProject, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
+/**
+ * A project as the page has it, by its name in the team's list (one of it not on this computer, `remote`: its repository's),
+ * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
+ */
+async function shownProject({ project, name, remote }: Listed, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
   const [{ git, worktrees, archived }, defaultBranch, repo] = await Promise.all([
     projectWorktrees(project, threads, layout),
     project.path ? defaultBranchOf(project.path) : null,
@@ -84,8 +88,10 @@ async function shownProject(project: StoredProject, threads: Thread[], layout: L
   worktrees.sort((a, b) => a.label.localeCompare(b.label));
   const arranged = arrange(worktrees, (w) => w.path, layout.worktrees[project.id]);
   layout.worktrees[project.id] = arranged.order;
+  const { teams, ...shown } = project;
   // Archived ones keep their place in the order, for when they're back.
-  return { ...project, path: project.path ?? null, git, defaultBranch, repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  return remote === null ? listed : { ...listed, remote: true };
 }
 
 /** Projects and worktrees in the order the user dragged them into, anything new placed and that order saved; chats oldest first. */
@@ -97,13 +103,20 @@ export function loadState(): Promise<AppState> {
     const shown = new Set(stored.map((p) => p.id));
     const inShown = <T extends { projectId: string }>(items: T[]) => items.filter((item) => shown.has(item.projectId));
     const before = JSON.stringify([layout.projects, layout.worktrees]);
-    // New projects go under the others, in the order they were added.
-    const ordered = arrange(stored, (p) => p.id, layout.projects, true);
-    layout.projects = ordered.order;
+    // The team shown's (main/teamProjects.ts); signed out, every project here.
+    const team = cloudState().currentTeam;
+    const listed = team ? await listedIn(team, stored) : stored.map((project): Listed => ({ project, name: project.name, remote: null }));
+    // New projects go under the others, in the order they were added; other teams' keep their places, for when they're shown.
+    // Each project here has its place from the first, in the order added, whichever team's shown then (none yet, signed in
+    // or not): a team shown later finds its own where they were added, not under the first team's.
+    const placed = [...layout.projects, ...stored.map((p) => p.id).filter((id) => !layout.projects.includes(id))];
+    const ordered = arrange(listed, (l) => l.project.id, placed, true);
+    const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
+    layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
     // A PR review's chat shows only in its task's Past Reviews.
     const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
-    const projects = await Promise.all(ordered.items.map((project) => shownProject(project, threads, layout, own)));
+    const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list()]);
     return stateAnswer({

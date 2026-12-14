@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchX, X, type LucideIcon } from "lucide-react";
+import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
@@ -38,8 +38,11 @@ export const agentTabValue = (key: string) => `agent:${key}`;
 /** A task's Past Reviews' tab (docs/design.md, Past Reviews). */
 export const PAST_REVIEWS = "past-reviews";
 
-/** A reviewer's icon (docs/design.md, A task; a PR review's too): a magnifier, checked once it passed the work, crossed once it failed it, turning while it reviews. */
-const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"] };
+/**
+ * A reviewer's icon (docs/design.md, A task; a PR review's too): a magnifier, checked once it passed the work, crossed once it
+ * failed it, turning while it reviews; a PR review's slashed once it's canceled (a newer commit came).
+ */
+const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
   const verdict = review?.state ?? "none";
   const [Icon, label] = VERDICTS[verdict];

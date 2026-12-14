@@ -1,6 +1,8 @@
 // Tasks: a worktree's chat starts branches off it (start_branch), each a worktree with an agent of
 // its own working there, one of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The
-// task's agent follows them (list_branches, wait_for_branches) and messages them (message_branch);
+// task's agent follows them (list_branches, wait_for_branches) and messages them (message_branch); each turn of a branch's
+// agent's that it began ends with its report in the task's chat ("[agent report] …", a line of the app's), which starts its
+// turn: none for one it waited for, nor one the user began in the agent's tab;
 // the task's Merge branches sends its chat the Merge branches skill, with its branch filled in.
 // The column beside the chat ends on a New tab, whose × closes the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
@@ -159,6 +161,11 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   let message = await ask(T, "/system");
   check(message.text.includes("This chat is a task, and you lead it") && message.text.includes("start_branch"), "a worktree's chat is a task: its agent leads it, told of start_branch", message.text.slice(-700));
   check(
+    message.text.includes('Start them together, then end your turn: each time one\'s agent ends a turn you began (start_branch, message_branch), you get its report, a message from the app, not the user: "[agent report] Add the settings page finished"') && message.text.includes("Wait with wait_for_branches only when you can't go on without them"),
+    "it's told to end its turn once they're started: each one's report comes as its agent ends a turn it began",
+    message.text.slice(-1800),
+  );
+  check(
     message.text.includes("its work goes to its branches by default") && message.text.includes("(void-desktop://chat/…)") && message.text.includes("A branch's agent and a subagent aren't the same"),
     "its work goes to its branches by default (each an agent in a tab), linked as start_branch and list_branches give them; a subagent told apart from a branch's agent",
     message.text.slice(-1400),
@@ -185,6 +192,29 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     return reply?.role === "assistant" && reply.text.includes("> Write the page") && saved(B).messages.length === 2;
   }, 20000);
   check(answered, "its agent replies to the prompt, once", saved(B).messages.map((m) => [m.role, m.text.slice(0, 60)]));
+
+  // ---- its report: its turn over, a message in the task's chat from the app, which starts the Swarm Manager's turn
+  const reports = () => saved(T).messages.filter((m) => m.role === "user" && m.text.startsWith("[agent report] "));
+  const reported = await until(async () => {
+    const m = saved(T).messages;
+    const i = m.findIndex((x) => x.role === "user" && x.text.startsWith("[agent report] "));
+    return i >= 0 && m[i + 1]?.role === "assistant" && !(await replying(T.id)) && { report: m[i].text, reply: m[i + 1].text, after: m.length - i };
+  }, 20000);
+  const said = reported ? reported.report : "";
+  check(
+    said.startsWith("[agent report] Add the page finished\n") && said.includes(`- Chat: [Add the page](void-desktop://chat/${branchChat?.id})`) && said.includes(`- Branch: ${branch} (0 commits this branch doesn't have, 0 uncommitted files)`) && said.includes("Its last reply:\n\n> ") && said.includes("> > Write the page"),
+    "its turn over, its report goes to the Swarm Manager: how it ended, its chat's link, its branch, its last reply quoted",
+    said,
+  );
+  check(reported && reported.after === 2 && reported.reply.includes("> [agent report] Add the page finished"), "which starts the Swarm Manager's turn, once", saved(T).messages.slice(-3).map((m) => [m.role, m.text.slice(0, 60)]));
+  const fold = page.locator(".messages:not([hidden]) .agent-report");
+  await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
+  const foldLines = await fold.locator(".tool-call-title").allTextContents();
+  check(JSON.stringify(foldLines) === JSON.stringify(["Agent 1 finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent named as its tab is, how its turn ended), not a message of the user's", foldLines);
+  await fold.locator(".tool-call-head").click();
+  const unfolded = await fold.locator(".agent-report-body").innerText().catch(() => "");
+  check(unfolded.includes("Chat: Agent 1") && unfolded.includes(branch) && unfolded.includes("Its last reply:"), "it opens to the rest: its chat's link (named as its tab is), its branch, its last reply", unfolded);
+  await fold.locator(".tool-call-head").click();
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.task === TASK, "the state marks the worktree the task's branch");
 
@@ -270,15 +300,15 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     listed,
   );
 
-  // ---- a reply that links the branch's chat: a link with an agent's icon (Bot) for it, which opens the chat
+  // ---- a reply that links the branch's chat: a link named as the agent's tab is (Agent 1), no icon, which opens the chat
   await ask(T, `It's in ${started?.link}, and [a page](https://example.com) isn't`);
   const chatLink = page.locator(".messages:not([hidden]) .reply .chat-link").last();
   const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-bot") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
   const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
   check(
-    linked.text === "Add the page" && linked.icon && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link, the Bot icon before its title (a web link beside it as ever); clicked, it opens that chat",
+    linked.text === "Agent 1" && !linked.icon && linked.link && linked.web && opened === true,
+    "a reply's link to the branch's chat shows as a link named as its tab is, Agent 1, whatever its words, no icon (a web link beside it as ever); clicked, it opens that chat",
     { linked, shown: await shownTab() },
   );
   // Older chats' links, void:// (not the Void editor's now) and, from before Void, dispatch://: still the chat's, and open it.
@@ -288,7 +318,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const olderLinks = await older.allTextContents();
   await older.last().click();
   const olderOpened = await until(async () => (await shownTab()) === "Agent 1", 5000);
-  check(JSON.stringify(olderLinks) === JSON.stringify(["Add the page", "Add the page"]) && olderOpened === true, "older chats' void:// and dispatch:// links are the chat's links still, and open it", { olderLinks, shown: await shownTab() });
+  check(JSON.stringify(olderLinks) === JSON.stringify(["Agent 1", "Agent 1"]) && olderOpened === true, "older chats' void:// and dispatch:// links are the chat's links still, and open it", { olderLinks, shown: await shownTab() });
   await showChat("Plan the work");
 
   // ---- message_branch, then wait_for_branches until it's done; meanwhile, under the task's chat, its branch's agent running
@@ -317,11 +347,16 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   message = await ask(T, `${tool("message_branch", { branch, message: "Try again" })}\n${tool("wait_for_branches", { timeout_seconds: 60 })}`, 60000);
   waited = outputOf(message, "wait_for_branches");
   check(waited?.branches[0]?.state === "done" && waited.branches[0].lastReply.includes("> Try again"), "messaged again, it replies and is done", waited);
+  await page.waitForTimeout(1500);
+  check(reports().length === 1 && saved(T).messages.at(-1).role === "assistant", "turns the Swarm Manager waited for (wait_for_branches) send it no report after", reports().map((m) => m.text.split("\n")[0]));
 
   // ---- a branch's agent can't start branches of its own
   await openAgent();
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_branch"), "a branch's chat isn't told of start_branch", message.text.slice(-400));
+  check(message.text.includes("when you end a turn the task's Swarm Manager began, it gets your last reply as your report"), "a branch's agent is told its last reply is its report", message.text.slice(-900));
+  await page.waitForTimeout(1500);
+  check(reports().length === 1, "a turn the user began in the agent's tab sends the Swarm Manager no report", reports().map((m) => m.text.split("\n")[0]));
 
   // ---- Merge branches: once the branch has work the task hasn't, its header's Create PR (which merges its agents' branches
   // first) and its row's menu's Merge branches on the board; nothing over its input box (the board's rows show no next step of

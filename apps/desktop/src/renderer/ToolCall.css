@@ -351,7 +351,11 @@
   overflow-y: auto;
 }
 
-.compacted-summary {
+/* What a compacted chat was, an agent's report (a branch's agent's, a subagent's), and what a command run from a reply printed,
+   opened: in a box under its line. */
+.compacted-summary,
+.agent-report-body,
+.terminal-ran-body {
   margin: 6px 0 2px;
   padding: 8px 12px;
   border: 1px solid var(--border);

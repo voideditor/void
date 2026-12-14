@@ -10,7 +10,7 @@ import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import type { NewProjectAsk } from "./newProject";
-import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, closedSide, showing, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
@@ -117,11 +117,15 @@ function projectActions(s: Shell) {
       if (how === "local") return createProject(s, name, how);
       void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && createProject(s, name, how));
     },
-    /** Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. */
+    /**
+     * Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. One on GitHub,
+     * while a team shows, goes from its list, for everyone in it.
+     */
     removeProject: (projectId: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
-        const description = "Are you sure you want to remove this project from the sidebar?";
+        const team = project?.repo ? s.state.cloud.teams.find((t) => t.id === s.state.cloud.currentTeam) : undefined;
+        const description = team ? `Removes it for everyone in ${team.name}. Nothing on disk is deleted.` : "Removes it from the sidebar. Nothing on disk is deleted.";
         if (!project || !(await s.confirm({ title: `Remove “${project.name}”?`, description, action: "Remove" }))) return;
         // What's shown there goes with it, not after: the first project's board, as at the start.
         s.setView((current) => (showing(s.state, current, projectId) ? null : current));
@@ -130,6 +134,11 @@ function projectActions(s: Shell) {
           (st) => ({ ...st, projects: st.projects.filter((p) => p.id !== projectId), threads: st.threads.filter((t) => t.projectId !== projectId) }),
         );
       })().catch(report),
+    /** A team's project not on this computer, set up here (its Set up's Clone or Choose folder…): then the board of the project here. */
+    setUpProject: (projectId: string, how: "clone" | "folder") =>
+      setUpProject(projectId, how).then((here) => {
+        if (here && here !== projectId) s.startNew(projectTarget(here));
+      }),
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
     openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
@@ -198,7 +207,7 @@ function taskActions(s: Shell) {
         // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
         // again here would leave its row a frame after its menu's gone.
         const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
-        const description = `This worktree has uncommitted changes (+${status?.added} −${status?.removed}). Are you sure you want to archive it?`;
+        const description = `Its uncommitted changes (+${status?.added} −${status?.removed}) stay in its folder.`;
         if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
         if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
@@ -262,10 +271,11 @@ function taskActions(s: Shell) {
 
 function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
   return {
-    runCommand: (command: string) => {
+    /** A command from a reply, run in the terminal beside the chat: from a chat's (`chat`), what it printed goes to that chat as it ends. */
+    runCommand: (command: string, chat?: string) => {
       if (!s.cwd) return;
       s.openBeside((p) => openSide(p, "terminal"));
-      void api.terminalRun(s.cwd, command).catch(report);
+      void api.terminalRun(s.cwd, command, chat).catch((err: unknown) => showError("Couldn’t run the command", err));
     },
     /** A file a reply linked: its tab beside the chat, at the line, for the task shown now, wherever the user is once it's read. */
     openFile: (file: string, line: number | null) => {
@@ -401,6 +411,7 @@ export function useShellActions(s: Shell) {
       on("browser:closed", (id) => actions.closeBrowser(id)),
       on("chat:open", (threadId) => actions.openChat(threadId)),
       on("chat:reply", (threadId) => void import("./chat").then((chat) => chat.replyToSaved(threadId)).catch(report)),
+      on("chat:saved", (threadId) => void import("./chat").then((chat) => chat.showSaved(threadId)).catch(report)),
       on("settings:open", () => actions.openSettings()),
       on("app:command", (command, inBrowser) => actions.command(command, inBrowser)),
       listen("pointerdown", noteArea, true),

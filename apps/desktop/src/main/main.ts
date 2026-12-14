@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
+import { branchTurnEnded } from "./agent/branches";
+import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -17,7 +19,7 @@ import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
 import { pluginHandlers } from "./plugins";
 import { previewHandlers } from "./previews";
-import { prReviewEnded, startPrReviews } from "./prReviews";
+import { prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { registerReviews, replyEnded } from "./reviewers";
@@ -27,7 +29,7 @@ import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
 import { say, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks } from "./tasks";
-import { closeTerminals, smokeShell, terminalHandlers } from "./terminal";
+import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { keepUpdated, updateHandlers } from "./updates";
@@ -52,13 +54,17 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   recurring.start(makeRecurring);
   const ai = await registerAiIpc(store, stateChanged);
   registerReviews({ say, replying: replyingThreads, failed: replyFailed });
-  onReplyEnded((threadId) => {
+  onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err));
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
+    // The agents' reports held for it as it replied, and a branch's agent's own (agent/reports.ts, agent/branches.ts).
+    void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
   onTasksChange(stateChanged);
+  // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
+  onCommandRan(terminalRan);
   return {
     ...ai,
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
@@ -77,6 +83,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...gitHubHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
+    ...prReviewHandlers,
     ...skillHandlers,
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);

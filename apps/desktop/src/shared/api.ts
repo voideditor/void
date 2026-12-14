@@ -16,6 +16,11 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
+  /**
+   * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
+   * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
+   */
+  setUpProject: (projectId: string, how: "clone" | "folder", path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** The project's folder: the repository `path` is in, a folder asked for with none, or (null) none. */
   setProjectFolder: (projectId: string, path?: string | null) => Promise<{ state: AppState; error?: string }>;
   /** Deletes the worktree's folder and branch, then its chats once the folder's gone (`deleted`). */
@@ -85,6 +90,9 @@ export interface Api {
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
   reviewChat: (runId: string) => Promise<Message[]>;
+  /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Configurations): on at first. */
+  getCancelStaleReviews: () => Promise<boolean>;
+  setCancelStaleReviews: (on: boolean) => Promise<boolean>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;
@@ -196,8 +204,11 @@ export interface Api {
   terminalOpen: (cwd: string) => Promise<{ screen: string; seq: number }>;
   terminalInput: (cwd: string, data: string) => Promise<void>;
   terminalResize: (cwd: string, cols: number, rows: number) => Promise<void>;
-  /** Types a command into the worktree's terminal and presses Return. */
-  terminalRun: (cwd: string, command: string) => Promise<void>;
+  /**
+   * Types a command into the worktree's terminal and presses Return; rejects while one's running there. From a chat's reply
+   * (`chat`), what it printed goes to that chat once it ends, if its shell marks commands (main/shellMarks.ts).
+   */
+  terminalRun: (cwd: string, command: string, chat?: string) => Promise<void>;
   /** A new, empty browser tab beside the chat whose tab's key is `owner`: its id. */
   browserOpen: (owner: string | null) => Promise<string>;
   browserClose: (id: string) => Promise<void>;
@@ -209,10 +220,10 @@ export interface Api {
   browserForward: (id: string) => Promise<void>;
   browserReload: (id: string) => Promise<void>;
   /**
-   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of the chat whose
-   * agent made it: that chat, for the page to open, and the page's address.
+   * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
+   * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
    */
-  previewOpen: (id: string) => Promise<{ chat: string; url: string }>;
+  previewOpen: (id: string, chat: string | null) => Promise<{ chat: string; url: string }>;
   getTheme: () => Promise<Theme>;
   setTheme: (theme: Theme) => Promise<Theme>;
   getSearchEngine: () => Promise<SearchEngine>;
@@ -269,6 +280,8 @@ export interface Events {
   "chat:open": [threadId: string];
   /** A chat was saved with a message to reply to: reply in it. */
   "chat:reply": [threadId: string];
+  /** A chat was saved with a message of the app's that starts no reply (a command's output): show it. */
+  "chat:saved": [threadId: string];
   "update:changed": [update: AppUpdate | null];
   /** Output from a worktree's shell, numbered per shell. */
   "terminal:data": [cwd: string, data: string, seq: number];

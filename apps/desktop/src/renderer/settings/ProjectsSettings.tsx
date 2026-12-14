@@ -1,16 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GitBranch, Rocket } from "lucide-react";
 import type { FolderSetting } from "../../shared/types";
-import type { WorktreeMode } from "../../shared/worktreeMode";
-import { api } from "../api";
+import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
+import { api, platform } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { Segmented, type Segment } from "../ui/Segmented";
 import { useSetting } from "./ConfigurationSettings";
 import { FolderLabel, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
+// Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
+const windows = defaultWorktreeMode(platform) === "git";
 const MODES: Segment<WorktreeMode>[] = [
-  { value: "cow", label: "Fast copy", icon: <Rocket size={14} /> },
+  { value: "cow", label: windows ? "Copy (slower)" : "Fast copy", icon: <Rocket size={14} /> },
   { value: "git", label: "Git", icon: <GitBranch size={14} /> },
 ];
 

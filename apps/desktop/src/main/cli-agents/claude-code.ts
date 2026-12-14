@@ -133,7 +133,10 @@ export function options(found: Found, turn: AgentTurn & { stderr: string[]; abor
   };
 }
 
-/** A turn's messages, into events: its words as they stream, its tool calls (not its subagents'), how it ended. */
+/**
+ * A turn's messages, into events: its words as they stream, its tool calls (not its subagents'), its compactions, how it
+ * ended. e2e/claude-code-compaction.js gives it a real Claude Code's messages.
+ */
 export class ClaudeTurn {
   private messageId = "";
   /**
@@ -144,6 +147,8 @@ export class ClaudeTurn {
   private readonly streamed = new Map<string, string>();
   /** Tool calls of a subagent (Task), which show only as the Task call. */
   private readonly inner = new Set<string>();
+  /** Its compaction: going (its status says so), ending (its status moved on, its boundary not come yet), made (its summary next). */
+  private compacting: "no" | "going" | "ending" | "made" = "no";
   failure: string | null = null;
   finish: () => void = () => {};
   readonly finished = new Promise<void>((resolve) => (this.finish = resolve));
@@ -152,10 +157,43 @@ export class ClaudeTurn {
 
   handle(message: SDKMessage): void {
     if (message.type === "system") this.turn.emit({ type: "session", id: message.session_id });
+    this.compaction(message);
     if (message.type === "stream_event" && !message.parent_tool_use_id) this.streamEvent(message.event);
     if (message.type === "assistant") this.assistant(message);
     if (message.type === "user") this.results(message);
     if (message.type === "result") this.result(message);
+  }
+
+  /**
+   * Claude Code's own compaction (docs/design.md, Compacted): started as its status says compacting; made at its boundary,
+   * then with its summary, the synthetic message that follows; dropped if something else comes first once its status moves on.
+   */
+  private compaction(message: SDKMessage): void {
+    if (message.type === "system") return this.compactionSaid(message);
+    if (this.compacting === "made") this.summarized(message);
+    else if (this.compacting === "ending") this.turn.emit({ type: "compaction", state: "dropped" });
+    if (this.compacting === "made" || this.compacting === "ending") this.compacting = "no";
+  }
+
+  /** Its status and its boundary: started as its status says compacting, ending as it moves on, made at the boundary. */
+  private compactionSaid(message: Extract<SDKMessage, { type: "system" }>): void {
+    if (message.subtype === "compact_boundary") {
+      this.compacting = "made";
+      return this.turn.emit({ type: "compaction", state: "made" });
+    }
+    if (message.subtype !== "status") return;
+    if (message.status === "compacting" && this.compacting !== "going") {
+      this.compacting = "going";
+      this.turn.emit({ type: "compaction", state: "started" });
+    } else if (message.status !== "compacting" && this.compacting === "going") this.compacting = "ending";
+  }
+
+  /** Its summary: the synthetic message that follows its boundary. */
+  private summarized(message: SDKMessage): void {
+    if (message.type !== "user" || !message.isSynthetic) return;
+    const { content } = message.message;
+    const summary = typeof content === "string" ? content : content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
+    if (summary.trim()) this.turn.emit({ type: "compaction", state: "made", summary: summary.trim() });
   }
 
   private result(message: Extract<SDKMessage, { type: "result" }>): void {

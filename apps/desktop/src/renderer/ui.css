@@ -927,7 +927,7 @@
 
 .caret.open,
 .skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
+:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
 .file-node-chevron.open {
   transform: rotate(90deg);

@@ -158,6 +158,15 @@ export async function createProjectRepo(name: string, folder: string, github: bo
   );
 }
 
+/**
+ * A team's project set up here (main/teamProjects.ts): `repo` (github.com/owner/name) cloned into `folder` by the GitHub CLI,
+ * so a private one clones as the account signed in to it can; given as long as a big one takes.
+ */
+export async function cloneRepo(repo: string, folder: string): Promise<void> {
+  if (existsSync(folder)) throw new Error(`There’s already a folder at ${folder}.`);
+  await gh(["repo", "clone", repo.replace(/^github\.com\//, ""), folder], { timeout: 30 * 60_000 });
+}
+
 /** `-c` options giving a commit an author when git has none: the GitHub account, by its no-reply address. */
 async function identity(folder: string): Promise<string[]> {
   if (await exec("git", ["var", "GIT_COMMITTER_IDENT"], { cwd: folder }).then(() => true, () => false)) return [];

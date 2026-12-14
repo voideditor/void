@@ -10,14 +10,14 @@ import { readJson, writeJson } from "./store";
 /** The PostHog project's (US Cloud). It's public: it can only send events. */
 const TOKEN = "phc_o3UHwx4BQsSnYWnQiKaoynfBZaGtgAo448XjwxpuGWXh";
 
-type MessageKind = "item" | "reply" | "message" | "revoke" | "unrevoke" | "done" | "undone" | "keep_going";
+type MessageKind = "item" | "reply" | "message" | "revoke" | "unrevoke" | "done" | "undone" | "keep_going" | "report" | "terminal";
 
 /** All each event says: kinds, counts, the app's own names for things. Never what the user wrote, a name they gave, or a path. */
 interface Events {
   app_opened: { first_open: boolean };
   welcome_completed: Record<string, never>;
   provider_connected: { provider: string; method: ConnectMethod };
-  project_added: { how: "existing_folder" | "new_project" };
+  project_added: { how: "existing_folder" | "new_project" | "team_set_up" };
   chat_created: { mode: "spec" | "chat"; new_worktree: boolean; with_files: boolean };
   message_sent: { mode: "spec" | "chat"; kind: MessageKind; with_files: boolean };
   reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number };

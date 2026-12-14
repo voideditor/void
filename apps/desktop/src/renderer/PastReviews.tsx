@@ -50,7 +50,7 @@ export function PastReviews({ runs, shown, onShow }: { runs: ReviewRun[]; shown:
   );
 }
 
-/** A review, only to read: back to the list and what its row says; what it found; then its chat (the commit's changes, what it read). */
+/** A review, only to read: back to the list and what its row says; what it found; then its chat (the commit and its files, what it read). */
 function ReviewChat({ run, onBack }: { run: ReviewRun; onBack: () => void }) {
   const { data } = useQuery(chatQuery(run));
   const messages = useMemo((): UIMessage[] => (data ?? []).map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [data]);
@@ -79,14 +79,21 @@ function ReviewChat({ run, onBack }: { run: ReviewRun; onBack: () => void }) {
   );
 }
 
+/** Its verdict's line: what it found, in a line; canceled, why. None given, none. */
+function foundLine(review: Review): string | null {
+  if (review.state === "passed" || review.state === "failed") return review.summary;
+  return review.state === "canceled" ? "Canceled: a newer commit was created" : null;
+}
+
 /** Its verdict's line, and for a fail, all it found (finish_review's): a block. None given, nothing. */
 function Found({ review }: { review: Review }) {
-  if (review.state !== "passed" && review.state !== "failed") return null;
+  const line = foundLine(review);
+  if (line === null) return null;
   return (
     <section className="block past-review-found" data-verdict={review.state}>
       <div className="block-head">
         {reviewerIcon(review)}
-        <span className="label">{review.summary}</span>
+        <span className="label">{line}</span>
       </div>
       {review.state === "failed" && review.critique && (
         <div className="block-body">

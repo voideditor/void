@@ -68,5 +68,16 @@ export async function replyToSaved(threadId: string): Promise<void> {
   if (saved?.messages.at(-1)?.role === "user") void asSaved(saved)?.regenerate();
 }
 
+/**
+ * A chat saved with a message of the app's that starts no reply (a command's output: main/agent/reports.ts): shown, once the
+ * reply that may be closing has. One not drawn yet shows it as it's drawn (chatFor).
+ */
+export async function showSaved(threadId: string): Promise<void> {
+  if (!chats.has(threadId)) return;
+  for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
+  if (saved) asSaved(saved);
+}
+
 /** Asks again for the reply that failed: to the user's message; or, cut off partway, going on from what of it was saved. */
 export const retryReply = (thread: Thread) => void asSaved(thread)?.sendMessage();

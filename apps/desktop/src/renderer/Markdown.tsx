@@ -1,5 +1,4 @@
 import { AppWindow, ChevronRight, Play } from "lucide-react";
-import { BotIcon as Bot } from "./stateIcons";
 import { createContext, isValidElement, memo, useContext, useMemo, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -8,6 +7,7 @@ import { api, platform } from "./api";
 import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
+import { tabNameOf } from "./shell";
 import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
 
@@ -55,7 +55,7 @@ function Code({ children, node: _node, ...props }: ComponentProps<"code"> & Extr
 }
 
 /**
- * To a chat of the app's (a task's subagent's, say), opened as its row would be; to a preview an agent made, its page opened
+ * To a chat of the app's (a task's agent's, say), opened as its row would be; to a preview an agent made, its page opened
  * beside the chat; to a file the worktree has; or to the web.
  */
 function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
@@ -64,10 +64,21 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
   if (preview) return <PreviewLink chat={preview.chat} id={preview.id}>{children}</PreviewLink>;
   const link = <a href={href} {...props} className="link">{children}</a>;
   if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{children}</FileOf> : link;
+  return <ChatLink chat={chat}>{children}</ChatLink>;
+}
+
+/** An agent's name as its tab on its task's page has it (Agent 1, Reviewer 2…), if it's one of a task's agents here. */
+function useTabName(chat: string): string | null {
+  const state = useAppState();
+  return state ? tabNameOf(state, chat) : null;
+}
+
+/** A link to a chat (docs/design.md, Link): an agent's named as its tab is (Agent 1…), any other's by its words; clicked, it opens. */
+function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
+  const tab = useTabName(chat);
   return (
     <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-      <Bot size={12} />
-      {children}
+      {tab ?? children}
     </button>
   );
 }
@@ -76,23 +87,21 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
 export const ChatOf = createContext<string | null>(null);
 
 /**
- * A preview's link (docs/design.md, Link): the chat whose agent made it › the preview (only the preview, in that chat); clicked,
- * that chat at once, its column open on the preview's tab, which loads its page there (its server started again if it stopped).
+ * A preview's link (docs/design.md, Link): the agent that made it, named as its tab is (Agent 1…), › the preview (only the
+ * preview, in that agent's own chat); clicked, the preview's page in the column of the chat it's in, where the user stays,
+ * loading there while its server starts again if it stopped.
  */
 function PreviewLink({ chat, id, children }: { chat: string; id: string; children: ReactNode }) {
   const here = useContext(ChatOf);
+  const tab = useTabName(chat);
   const title = useAppState()?.threads.find((t) => t.id === chat)?.title;
-  // Its agent's chat, unless it's the one it's in (or one this computer doesn't have).
-  const agent = chat === here ? undefined : title;
-  const open = () => {
-    if (agent !== undefined) window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }));
-    void api.previewOpen(id).catch((err: unknown) => showError("Couldn’t open the preview", err));
-  };
+  // Its agent, unless it's the chat it's in (or one this computer doesn't have): by its tab's name, else its chat's.
+  const agent = chat === here ? undefined : (tab ?? title);
+  const open = () => void api.previewOpen(id, here).catch((err: unknown) => showError("Couldn’t open the preview", err));
   return (
     <button type="button" className="chat-link link preview-link" onClick={open}>
       {agent !== undefined && (
         <>
-          <Bot size={12} />
           {agent}
           <ChevronRight size={12} className="preview-link-sep" />
         </>

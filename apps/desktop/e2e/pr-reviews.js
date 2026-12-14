@@ -1,11 +1,13 @@
 // PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): every new project starts with three (Code quality,
-// UI quality, Flash), however it's made. Every commit in a task gets one review per reviewer, a pull request or not, made
-// before the reviewer was or after: its chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree
-// of its own off that commit, removed once it's done. They take turns in one queue, newest commits first, two at once. No
-// reviewer reviews a commit twice: not once it's merged into another branch, nor once its task's deleted. Each is a run on
-// its task, listed in its Past Reviews tab with its verdict (the mock fails a commit that says "do not ship"), and opens to
-// what it found and its review chat. A fake gh says feature's pull request is open (no other branch has one); nothing
-// reaches GitHub. Driven through the built app, hidden, with --mock-ai.
+// UI quality, Flash), however it's made. With Cancel stale PR reviewers off (as it's saved here; stale-reviews.js has it on),
+// every commit in a task gets one review per reviewer, a pull request or not, made before the reviewer was or after: its
+// chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
+// removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
+// take turns in one queue, newest commits first, two at once. No reviewer reviews a commit twice: not once it's merged into
+// another branch, nor once its task's deleted. Each is a run on its task, listed in its Past Reviews tab with its verdict
+// (the mock fails a commit whose changes say "do not ship"), and opens to what it found and its review chat. A fake gh says
+// feature's pull request is open (no other branch has one); nothing reaches GitHub. Driven through the built app, hidden,
+// with --mock-ai.
 // Usage: node e2e/pr-reviews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -84,6 +86,8 @@ if (args[0] === "pr" && args[1] === "list") {
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+// Every commit reviewed, stale or not.
+fs.writeFileSync(path.join(DATA, "pr-reviews.json"), JSON.stringify({ cancelStale: false }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
 const reviewers = () => readJson(path.join(DATA, "repo-reviewers.json"), []);
@@ -195,10 +199,21 @@ const short = (sha) => sha.slice(0, 7);
     places,
   );
   const chats = (firstRuns || []).map((r) => thread(r.chat));
+  /** What a review chat's agent called, each tool's name and what it gave back. */
+  const callsIn = (chat) => chat.messages.flatMap((m) => (m.parts ?? []).filter((p) => p.type.startsWith("tool-")).map((p) => ({ tool: p.type.slice(5), output: JSON.stringify(p.output ?? null) })));
   check(
-    chats.length === 3 && chats.every((c) => c && c.reviewRun && c.messages[0].text.includes("notes.md") && c.messages[0].text.includes("+Ready to read") && c.messages[0].text.includes("End with finish_review.") && c.messages.some((m) => m.role === "assistant")),
-    "its review chat: given the commit's diff, it ends with finish_review",
-    chats.map((c) => c && { first: c.messages[0]?.text.slice(0, 200), replies: c.messages.filter((m) => m.role === "assistant").length }),
+    chats.length === 3 &&
+      chats.every((c) => {
+        const asked = c?.messages[0]?.text ?? "";
+        return c.reviewRun && asked.includes(`Review commit ${short(first)} (“Add the notes”)`) && /notes\.md \| 2 \+-/.test(asked) && !asked.includes("Ready to read") && asked.includes("commit_diff shows its changes. End with finish_review.");
+      }),
+    "its review chat: told the commit and the files it changed (as git show --stat lists them), not its diff",
+    chats.map((c) => c && c.messages[0]?.text.slice(0, 300)),
+  );
+  check(
+    chats.every((c) => same(callsIn(c).map((call) => call.tool), ["commit_diff", "finish_review"]) && callsIn(c)[0].output.includes("+Ready to read")),
+    "it reads the commit's changes itself (commit_diff: its diff), then ends with finish_review",
+    chats.map((c) => c && callsIn(c).map((call) => [call.tool, call.output.slice(0, 120)])),
   );
   const gone = await until(() => places.every((p) => !fs.existsSync(p.where)) && places.every((p) => !worktreeList().includes(p.where)) && git(REPO, "branch", "--list", "review-*") === "", 15000);
   check(!!gone, "done, each review's worktree is removed: its folder, git's record of it and its branch", { left: places.filter((p) => fs.existsSync(p.where)).map((p) => p.where), branches: git(REPO, "branch", "--list", "review-*") });
@@ -301,14 +316,17 @@ const short = (sha) => sha.slice(0, 7);
     found: document.querySelector(".past-review-found .block-head")?.textContent ?? null,
     critique: document.querySelector(".past-review-found .block-body")?.textContent?.trim() ?? null,
     given: document.querySelector(".past-review-chat .message")?.textContent ?? "",
-    calls: document.querySelectorAll(".past-review-chat .tool-call").length,
+    calls: document.querySelectorAll(".past-review-chat :is(.tool-call, .tool-group)").length,
     composer: document.querySelectorAll(".thread-composer").length,
   }));
   check(
-    opened.back && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
-    "a run picked: back, what it found (its verdict, all of it), then its review chat (the commit's diff, its finish_review), nothing to type in",
-    { ...opened, given: opened.given.slice(0, 120) },
+    opened.back && opened.found === "It says do not ship" && opened.critique === "Take out what says do not ship." && opened.given.includes("Hold the notes") && opened.given.includes("notes.md") && !opened.given.includes("do not ship yet") && opened.calls >= 1 && opened.composer === 0,
+    "a run picked: back, what it found (its verdict, all of it), then its review chat (the commit and its files, what it read, its finish_review), nothing to type in",
+    { ...opened, given: opened.given.slice(0, 160) },
   );
+  await page.locator(".past-review-chat .tool-group-head").first().click();
+  const steps = await page.locator(".past-review-chat .tool-call-title").allInnerTexts();
+  check(same(steps.slice(0, 2), ["Read the commit's changes", "Finished review"]), "what it did, opened: Read the commit's changes, then Finished review", steps);
   await page.locator('.past-review-head button[aria-label="Back to Past Reviews"]').click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 3000 });
   const backed = await page.locator(".past-reviews .past-review").count();

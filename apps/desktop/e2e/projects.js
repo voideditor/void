@@ -401,7 +401,7 @@ const threads = () =>
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Remove “Launch”?" &&
-      (await alert.locator(".alert-description").textContent()) === "Are you sure you want to remove this project from the sidebar?",
+      (await alert.locator(".alert-description").textContent()) === "Removes it from the sidebar. Nothing on disk is deleted.",
     "Remove… on a project without a folder asks first",
     await alert.textContent(),
   );

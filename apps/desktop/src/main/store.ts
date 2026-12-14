@@ -5,7 +5,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { callText, itemIds } from "../shared/spec";
 import { NO_PROJECT, type FolderSetting, type Thread } from "../shared/types";
-import type { WorktreeMode } from "../shared/worktreeMode";
+import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -15,6 +15,11 @@ export interface StoredProject {
   path?: string;
   /** Removed from the app: its chats are kept, and come back if it's added again. */
   removedAt?: number;
+  /**
+   * The teams it's been put in here (main/teamProjects.ts): one not on GitHub is in those alone; one on GitHub is on each's
+   * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
+   */
+  teams?: string[];
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */
@@ -225,10 +230,16 @@ export class Store {
   /** Where new worktrees go: the folder chosen in Settings, else ~/.void/worktrees. */
   worktreesFolder = (): Promise<FolderSetting> => this.folder("worktrees.json", defaultWorktreesFolder());
   saveWorktreesFolder = (folder: string | null): Promise<FolderSetting> => this.saveFolder("worktrees.json", folder, defaultWorktreesFolder());
-  /** How new worktrees are made: Void's copy-on-write tool unless Git default's chosen in Settings. */
-  worktreeMode = async (): Promise<WorktreeMode> => ((await readJson<{ mode?: unknown }>(this.file("worktree-mode.json")).catch(() => null))?.mode === "git" ? "git" : "cow");
+  /** How new worktrees are made: as chosen in Settings, else as this platform has them at first (on Windows, by git). */
+  worktreeMode = async (): Promise<WorktreeMode> => {
+    const saved = (await readJson<{ mode?: unknown }>(this.file("worktree-mode.json")).catch(() => null))?.mode;
+    return saved === "git" || saved === "cow" ? saved : defaultWorktreeMode(process.platform);
+  };
+  /** Kept only if it isn't the platform's own, so the first one's what a platform has; one it doesn't know (sent as anything) is its own. */
   saveWorktreeMode = async (mode: WorktreeMode): Promise<WorktreeMode> => {
-    await writeJson(this.file("worktree-mode.json"), mode === "git" ? { mode } : {});
+    const sent: unknown = mode;
+    const other = (sent === "git" || sent === "cow") && sent !== defaultWorktreeMode(process.platform);
+    await writeJson(this.file("worktree-mode.json"), other ? { mode } : {});
     return this.worktreeMode();
   };
   /** Where new projects go: the folder chosen in Settings, else the Desktop (with data of its own, as the checks have, in it). */

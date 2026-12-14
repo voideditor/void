@@ -6,12 +6,13 @@ import { NO_PROJECT, type AppState, type FolderSetting, type Thread, type Worktr
 import { track } from "./analytics";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
+import { cloudSession, cloudState, projectsChanged } from "./cloud";
 import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
 import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
-import { serialized } from "./layout";
+import { inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { addDefaults } from "./repoReviewers";
@@ -19,6 +20,7 @@ import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees
 import { branchCommits, defaultBranchOf, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
+import { joinTeam, leaveTeam, listedIn, renameInTeam, setUpHere } from "./teamProjects";
 import { closeTerminal } from "./terminal";
 
 /** `dir`, or a folder the user picks; null if they cancel. */
@@ -208,10 +210,25 @@ export async function projectWorktreeStatus(projectId: string) {
 }
 
 const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;
+const shownTeam = () => cloudState().currentTeam;
+
+/** Put in the team shown (added, made or set up while it shows), its list in the cloud too: not reached, it's put on it later. */
+async function joinShown(projectId: string): Promise<void> {
+  await joinTeam(cloudSession(), shownTeam(), projectId).catch((err: unknown) => console.error("couldn't put a project on its team's list:", err));
+  await projectsChanged();
+}
+
+/** Folders of projects shown (the team shown's; signed out, all): another team's is suggested, to add to this one too. */
+async function shownFolders(): Promise<string[]> {
+  const stored = (await store.projects()).filter((p) => !p.removedAt);
+  const team = shownTeam();
+  const shown = team ? (await listedIn(team, stored)).map((l) => l.project) : stored;
+  return shown.flatMap((p) => (p.path ? [p.path] : []));
+}
 
 export const projectHandlers = {
   getState: loadState,
-  suggestProjects: async () => suggestProjects((await store.projects()).flatMap((p) => (p.path && !p.removedAt ? [p.path] : []))),
+  suggestProjects: async () => suggestProjects(await shownFolders()),
   addProject: async (dir) => {
     const folder = await folderFor(dir);
     if (!folder) return { state: await loadState(), projectId: null };
@@ -227,6 +244,7 @@ export const projectHandlers = {
       if (fresh) await addDefaults(project.id);
       track("project_added", { how: "existing_folder" });
     }
+    await joinShown(project.id);
     return { state: await loadState(), projectId: project.id };
   },
   // A folder of its name where new projects go, with a first commit; unless it's local, a private repository on GitHub.
@@ -237,13 +255,29 @@ export const projectHandlers = {
     const project: StoredProject = { id: randomUUID(), name, path: folder };
     await serialized(async () => store.saveProjects([...(await store.projects()), project]));
     await addDefaults(project.id);
+    await joinShown(project.id);
     track("project_added", { how: "new_project" });
     const error = pushError === null ? {} : { error: `It’s made, and on GitHub, but pushing its first commit there didn’t work: ${pushError}` };
     return { state: await loadState(), projectId: project.id, ...error };
   },
-  renameProject: (projectId, value) => {
+  // On the team's list, renamed there, for everyone in it; and here (signed out, its name), unless it isn't on this computer.
+  renameProject: async (projectId, value) => {
     const name = oneLine(value);
+    const team = shownTeam();
+    const listed = team !== null && (await renameInTeam(cloudSession(), team, projectId, name));
+    if (listed && !(await projectOf(projectId))) return loadState();
     return changeProject(projectId, (project) => void (project.name = name));
+  },
+  setUpProject: async (projectId, how, dir) => {
+    const team = shownTeam();
+    if (!team) throw new Error("Project not found.");
+    const folder = how === "folder" ? await folderFor(dir) : null;
+    if (how === "folder" && !folder) return { state: await loadState(), projectId: null };
+    const done = await setUpHere(cloudSession(), team, projectId, folder);
+    if ("error" in done) return { state: await loadState(), projectId: null, error: done.error };
+    track("project_added", { how: "team_set_up" });
+    await projectsChanged();
+    return { state: await loadState(), projectId: done.projectId };
   },
   setProjectFolder: async (projectId, dir) => {
     if (dir === null) return { state: await changeProject(projectId, (project) => delete project.path) };
@@ -254,10 +288,15 @@ export const projectHandlers = {
     if (other) return { state: await loadState(), error: `That folder is already ${other.name}’s.` };
     return { state: await changeProject(projectId, (project) => void (project.path = root)) };
   },
-  // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too).
+  // Any project but No project while it has tasks (its sidebar menu's Remove… is off then too). While a team shows, out of
+  // that team (off its list, for everyone in it), No project from every team.
   removeProject: async (projectId) => {
     if (projectId === NO_PROJECT && (await store.threads()).some((t) => t.projectId === NO_PROJECT && !t.archivedAt)) throw new Error("No project has tasks in it: delete them first.");
-    return changeProject(projectId, (project) => void (project.removedAt = Date.now()), true);
+    const team = shownTeam();
+    if (!team || projectId === NO_PROJECT) return changeProject(projectId, (project) => void (project.removedAt = Date.now()), true);
+    await leaveTeam(cloudSession(), team, projectId);
+    await projectsChanged();
+    return loadState();
   },
   getProjectsFolder: () => store.projectsFolder(),
   setProjectsFolder: (dir) => chooseFolder(dir, store.projectsFolder, store.saveProjectsFolder),
@@ -287,7 +326,8 @@ export const projectHandlers = {
   reorder: (kind, parent, ids) =>
     stated(
       editLayout((layout) => {
-        if (kind === "project") layout.projects = ids;
+        // The team shown's, in their places: other teams' keep theirs.
+        if (kind === "project") layout.projects = inPlaces(layout.projects, ids);
         else if (parent) layout.worktrees[parent] = ids;
         else throw new Error("Invalid list.");
       }),

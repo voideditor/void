@@ -116,67 +116,10 @@
 
 .aw.pv .pv-crumb svg.pv-crumb-sep {
   margin: 0 4px;
-  color: var(--a-faint);
 }
 
 .pv-note {
   padding-bottom: 3px;
-}
-
-/* Back on the Swarm Manager's tab, what came in meanwhile is just there: the item's check doesn't pop in again. */
-.aw.pv.live .pv-back .aw-item .aw-state {
-  animation: none;
-}
-
-/* A tab picked shows whole at once: its input box's placeholder too, not fading in as it does once something's sent. */
-.aw.pv.switched .aw-placeholder {
-  animation: none;
-}
-
-/* An agent's tab: its chat, a conversation in the spec's column: what it was asked, the user's bubble at the right; then its
-   reply, its preview's line (a tool call's, quiet) and its words. */
-.pv-chat {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 12px;
-  width: min(600px, calc(100% - 48px));
-  min-height: 0;
-  margin: 0 auto;
-  padding: 18px 0;
-  overflow: hidden;
-}
-
-.pv-message {
-  align-self: flex-end;
-  max-width: 85%;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--a-bubble);
-  line-height: 1.5;
-}
-
-.pv-reply {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.pv-reply p {
-  margin: 0;
-  line-height: 1.5;
-}
-
-.pv-tool {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--a-muted);
-}
-
-.aw .pv-tool svg {
-  width: 13px;
-  height: 13px;
 }
 
 /* ---- The designs' pages: a site's own look, light, its type small as a page's is in a narrow window. */

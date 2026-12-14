@@ -31,6 +31,18 @@ const LEVEL_ROW = 24;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
+/** The provider clicked last in the menu's column, by its ID ("" for All providers), kept for it to open on (this Mac's). */
+const CLICKED = "void.model-menu-provider";
+
+/** What the menu opens on: the provider clicked last (All providers, null) while it's still there; else the picked model's. */
+function openedOn(groups: Groups, model: ModelOption): string | null {
+  const clicked = localStorage.getItem(CLICKED);
+  if (clicked === "") return null;
+  const there = (id: string | null) => groups.some((g) => g.provider.id === id);
+  if (there(clicked)) return clicked;
+  return there(model.provider) ? model.provider : null;
+}
+
 interface ModelPickerProps {
   /** A chat's own model; the default model when unset. */
   value?: string | undefined;
@@ -41,9 +53,9 @@ interface ModelPickerProps {
 /**
  * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
  * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first), one clicked
- * its models alone (its search searches them), the picked model's provider's as it opens; a name cut short, said
- * whole in a tooltip; under them, what that model can be told, disabled where it can't: how hard it thinks (Effort, a menu
- * of its levels) and its fast mode. With no provider yet, a way to Settings instead.
+ * its models alone (its search searches them), the one clicked last's as it opens (till one is, the picked model's
+ * provider's); a name cut short, said whole in a tooltip; under them, what that model can be told, disabled where it can't:
+ * how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way to Settings instead.
  */
 export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
@@ -72,11 +84,11 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const levels = model.efforts.length > 1;
   const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
   const shown = filter ? groups.filter((g) => g.provider.id === filter) : groups;
-  // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the picked model's provider's
-  // models, lined up with its pill's right edge (the pill's at the box's right).
+  // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the provider clicked last
+  // (openedOn), lined up with its pill's right edge (the pill's at the box's right).
   const onOpenChange = (next: boolean) => {
     if (next) {
-      setFilter(groups.some((g) => g.provider.id === model.provider) ? model.provider : null);
+      setFilter(openedOn(groups, model));
       void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
     }
     setOpen(next);
@@ -121,13 +133,18 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
 
 /**
  * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's
- * button on (clicked again, still: All providers shows every one's); last, + (AddProvider).
+ * button on (clicked again, still: All providers shows every one's), and kept, for the menu to open on next; last, +
+ * (AddProvider).
  */
 function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
+  const click = (id: string | null) => {
+    localStorage.setItem(CLICKED, id ?? "");
+    onFilter(id);
+  };
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
       <Tip label="All providers" side="left">
-        <button type="button" className={clsx("icon-button small", filter === null && "on")} aria-label="All providers" aria-pressed={filter === null} onClick={() => onFilter(null)}>
+        <button type="button" className={clsx("icon-button small", filter === null && "on")} aria-label="All providers" aria-pressed={filter === null} onClick={() => click(null)}>
           <LayoutGrid size={14} />
         </button>
       </Tip>
@@ -138,7 +155,7 @@ function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; fil
             className={clsx("icon-button small", filter === provider.id && "on")}
             aria-label={provider.name}
             aria-pressed={filter === provider.id}
-            onClick={() => onFilter(provider.id)}
+            onClick={() => click(provider.id)}
           >
             <ProviderIcon provider={provider} />
           </button>

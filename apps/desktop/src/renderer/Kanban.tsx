@@ -10,7 +10,7 @@ import { BoardBots } from "./BoardBots";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
-import { LineCounts } from "./LineCounts";
+import { LineCounts, linesOf } from "./LineCounts";
 import { NameInput } from "./NameInput";
 import { EVERY } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -206,15 +206,17 @@ function stepOf(row: Row): Step | null {
   return { label: "Send", icon: <CircleArrowUp size={16} />, run: () => startTask(chat) };
 }
 
-/** A started task's worktree's work, in its next step's column: its uncommitted lines (+N −M); with none, what it's ready for (RowReady). */
+/** A started task's work, in its next step's column: its uncommitted lines (+N −M), its agents' branches' too; with none, what it's ready for (RowReady). */
 type Work = { counts: ReactNode; pr: ReactNode };
 function workOf(row: Row, { projects, statuses }: MenuContext): Work | null {
   if (row.kind !== "local" || !row.worktreePath) return null;
   const task = row.worktreePath;
   const project = projects.find((p) => p.id === row.chat.projectId);
   if (!project) return null;
-  const unmerged = project.worktrees.filter((w) => w.task === task && statuses[w.path]?.merge === "unmerged").length;
-  return { counts: <LineCounts status={statuses[task]} />, pr: <RowReady work={{ status: statuses[task], unmerged, done: row.status !== "working" && row.status !== "needs_you" }} /> };
+  const branches = project.worktrees.filter((w) => w.task === task);
+  const unmerged = branches.filter((w) => statuses[w.path]?.merge === "unmerged").length;
+  const lines = linesOf(statuses, [task, ...branches.map((w) => w.path)]);
+  return { counts: <LineCounts lines={lines} />, pr: <RowReady work={{ status: statuses[task] && { ...statuses[task], ...lines }, unmerged, done: row.status !== "working" && row.status !== "needs_you" }} /> };
 }
 
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {

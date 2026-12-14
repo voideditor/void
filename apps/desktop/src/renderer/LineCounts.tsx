@@ -1,16 +1,24 @@
-import type { WorktreeStatus } from "../shared/types";
 import { Tip } from "./Tip";
 
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
-/** A task's worktree's uncommitted lines added and removed (+N −M), while it has any; its tooltip, Changes (clicked, its row). */
-export function LineCounts({ status }: { status: WorktreeStatus | undefined }) {
-  if (!status || status.added + status.removed === 0) return null;
+type Lines = { added: number; removed: number };
+
+/** Worktrees' uncommitted lines (`paths`, as their statuses have them), added up: a task's, and its agents' branches'. */
+export const linesOf = (statuses: Partial<Record<string, Lines>>, paths: string[]): Lines =>
+  paths.reduce((all, path) => ({ added: all.added + (statuses[path]?.added ?? 0), removed: all.removed + (statuses[path]?.removed ?? 0) }), { added: 0, removed: 0 });
+
+/**
+ * A task's uncommitted lines added and removed (+N −M): its worktree's and its agents' branches', added up (Kanban), while
+ * there are any; its tooltip, Changes (clicked, its row).
+ */
+export function LineCounts({ lines }: { lines: Lines }) {
+  if (lines.added + lines.removed === 0) return null;
   return (
     <Tip label="Changes">
-      <span className="line-counts" role="img" aria-label={`Uncommitted changes: ${status.added} lines added, ${status.removed} removed`}>
-        <span className="added">+{compact.format(status.added)}</span>
-        <span className="removed">−{compact.format(status.removed)}</span>
+      <span className="line-counts" role="img" aria-label={`Uncommitted changes: ${lines.added} lines added, ${lines.removed} removed`}>
+        <span className="added">+{compact.format(lines.added)}</span>
+        <span className="removed">−{compact.format(lines.removed)}</span>
       </span>
     </Tip>
   );

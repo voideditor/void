@@ -219,12 +219,17 @@ const threads = () =>
   await openMenu();
   const rail = menu.locator(".model-menu-rail button");
   const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
+  /** What `target` says in its tooltip, pointed at. */
+  const tipOf = async (target) => {
+    await target.hover();
+    return until(async () => (await page.locator(".tooltip").allInnerTexts()).join() || null, 3000);
+  };
   const pressed = (name) => railButton(name).getAttribute("aria-pressed");
   const headings = () => menu.locator("[cmdk-group-heading]").allInnerTexts();
   const railNames = await rail.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
   check(
-    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek"]) && same(await headings(), ["Anthropic"]) && (await pressed("Anthropic")) === "true" && (await pressed("All providers")) === "false",
-    "a column of its providers' icons, All providers first, each named; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
+    same(railNames, ["All providers", "Anthropic", "OpenAI", "Google", "DeepSeek", "Add provider"]) && same(await headings(), ["Anthropic"]) && (await pressed("Anthropic")) === "true" && (await pressed("All providers")) === "false",
+    "a column of its providers' icons, All providers first, each named, + (Add provider) last; it opens on the picked model's provider (Opus's, Anthropic): its models alone, its icon on",
     { railNames, headings: await headings() },
   );
   // Its providers float beside it: a card of their own at its left, from just under its search, as tall as their icons
@@ -297,6 +302,14 @@ const threads = () =>
   await sleep(300);
   check((await query.inputValue()) === "claude o" && (await pressed("Anthropic")) === "true" && same(await headings(), ["Anthropic"]), "a provider clicked then: its models alone, as more's typed", { query: await query.inputValue(), headings: await headings() });
   await closeMenu();
+  // + (Add provider), last in its column, pointed at says so; clicked, the menu shuts and Settings opens on Providers.
+  await openMenu();
+  const addTip = await tipOf(railButton("Add provider"));
+  await railButton("Add provider").click();
+  const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
+  check(addTip === "Add provider" && !!toProviders, "+ (Add provider), last in its providers: the menu shut, Settings open on Providers, to add one", { addTip, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null) });
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
   await page.fill(".new-chat textarea", "/options");
   await page.press(".new-chat textarea", "Enter");
   const first = await until(() => threads()[0]?.messages.at(1)?.text, 15000);

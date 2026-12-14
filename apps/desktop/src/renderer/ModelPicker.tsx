@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Command } from "cmdk";
-import { ChevronDown, ChevronRight, LayoutGrid, Plug, Zap } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutGrid, Plug, Plus, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { Fragment, useEffect, useRef, useState, type RefObject } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
@@ -101,7 +101,17 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="menu model-menu" align="end" alignOffset={shift} sideOffset={6} {...bounds}>
-          {groups.length > 1 && <ProviderRail groups={groups} filter={filter} onFilter={setFilter} />}
+          {groups.length > 1 && (
+            <ProviderRail
+              groups={groups}
+              filter={filter}
+              onFilter={setFilter}
+              onAdd={() => {
+                setOpen(false);
+                onOpenSettings();
+              }}
+            />
+          )}
           <div className="model-menu-main">
             <div className="model-menu-models">
               {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={onChange} /> : <ListedModels groups={shown} picked={model.id} onPick={onChange} />}
@@ -116,8 +126,11 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   );
 }
 
-/** The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's button on (clicked again, still: All providers shows every one's). */
-function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void }) {
+/**
+ * The providers' icons, a card floating at the menu's left (`.model-menu-rail`): one clicked, its models alone, its icon's
+ * button on (clicked again, still: All providers shows every one's); last, + (Add provider), Settings' Providers, the menu shut.
+ */
+function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   return (
     <div className="model-menu-rail" role="group" aria-label="Providers">
       <Tip label="All providers" side="left">
@@ -138,6 +151,11 @@ function ProviderRail({ groups, filter, onFilter }: { groups: Groups; filter: st
           </button>
         </Tip>
       ))}
+      <Tip label="Add provider" side="left">
+        <button type="button" className="icon-button small" aria-label="Add provider" onClick={onAdd}>
+          <Plus size={14} />
+        </button>
+      </Tip>
     </div>
   );
 }

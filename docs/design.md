@@ -327,11 +327,11 @@ request's number (`.tag`); nothing says why it waits on you (its icon does: Need
 column of its own (72) left of its priority's, so every row's lines up there, its next step: a
 backlog task's Send (`CircleArrowUp`, 16, the box's Send's icon; its tooltip "Send"), a hover button, which starts it; a
 started one's readiness, shown always, only to say so (its tooltip; clicking it is clicking the row), once its agents are
-done (neither at work nor waiting on you) and it has no lines not committed: Ready to PR (`GitPullRequestArrow`,
+done (neither at work nor waiting on you) and it has no lines not committed (nor its agents' branches): Ready to PR (`GitPullRequestArrow`,
 `--pr-open`), its work committed and no pull request yet; Ready to Merge (`GitMerge`, `--pr-merged`), its pull request
 open (none while a review's comments wait to be posted), or its agents' branches with work it hasn't (`Merge`). Lines not
-committed are there instead, shown always (+N −M, `--text-xs`, `--added` and `--removed`, its digits tabular; its tooltip,
-Changes); the column is 72 wide, what's in it at its right end.
+committed are there instead, shown always, its worktree's and its agents' branches' added up (+N −M, `--text-xs`,
+`--added` and `--removed`, its digits tabular; its tooltip, Changes); the column is 72 wide, what's in it at its right end.
 Its priority is in a column of its own (24) after its next step's, so every row's
 lines up there, once it has one (a button, its icon, Priority icon; clicked, its menu: No priority, Urgent, High, Medium,
 Low, Linear's keys by them (0, 1 to 4), the one it has picked out); with none, or someone else's task's, nothing there
@@ -452,6 +452,7 @@ Fast, no provider's name over its models (its icon beside the menu says whose th
 a separator between one provider's and the next's. With more than one provider, their icons (Provider icon) in a card of
 their own floating at its left, 4 apart (on `--input`, outlined, `--radius-md`, 4 in), from its first model (just under
 its search) down only as far as its icons go, never past its bottom (scrolled then): All providers (`LayoutGrid`) first,
+then each provider's, and last + (`Plus`, "Add provider"), which shuts the menu and opens Settings on Providers to add one;
 each an `.icon-button.small` named by its tooltip (at its left); one clicked, its models alone (its button `.on`;
 clicked again, still: only All providers shows every one's), the picked model's provider's as it opens; All providers, every one's. Its search
 searches the models shown, the provider picked's (every one's on All providers): typing never changes which is picked,

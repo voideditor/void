@@ -379,8 +379,9 @@ function UserMessage({ message: m }: { message: UIMessage }) {
 }
 
 /**
- * A branch's agent's report to its Swarm Manager (main/agent/branches.ts), the app's, not the user's: a line, the agent named
- * as its tab is (Agent 1…) and how its turn ended, which opens to the rest.
+ * An agent's report (main/agent/reports.ts: a branch's agent's to its Swarm Manager, a background agent's or command's to its
+ * chat), the app's, not the user's: a line, a branch's agent named as its tab is (Agent 1…) and how its turn ended, which opens
+ * to the rest.
  */
 function AgentReport({ text }: { text: string }) {
   const state = useAppState();

@@ -339,7 +339,7 @@
   overflow-y: auto;
 }
 
-/* What a compacted chat was, and an agent's report to its Swarm Manager, opened: in a box under its line. */
+/* What a compacted chat was, and an agent's report (a branch's agent's, a subagent's), opened: in a box under its line. */
 .compacted-summary,
 .agent-report-body {
   margin: 6px 0 2px;

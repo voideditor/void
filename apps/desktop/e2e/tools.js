@@ -247,13 +247,17 @@ const server = http.createServer((req, res) => {
   ({ reply } = await ask(view("../outside.txt")));
   check((await reply.locator(".tool-call.failed").count()) === 1, "files outside the worktree are refused");
 
-  // ---- background tasks
-  ({ reply } = await ask(tool("bash", { command: "sleep 1; echo bg-done", run_in_background: true })));
+  // ---- background tasks (it ends as task_output waits for it, which gives its end: no report of it comes after; command-reports.js
+  // checks the reports)
+  ({ reply } = await ask(tool("bash", { command: "sleep 4; echo bg-done", run_in_background: true })));
   check((await replyText(reply)).includes("task-1"), "a background task starts and gets an id", await replyText(reply));
   check((await toolTitle(reply)) === "Started sleep", "shown as Started <its program>", await toolTitle(reply));
   ({ reply } = await ask(tool("task_output", { id: "task-1", wait_seconds: 10 })));
   const taskText = await replyText(reply);
   check(taskText.includes("bg-done") && taskText.includes('"running":false'), "task_output waits for it and shows its output", taskText);
+  await page.waitForTimeout(1000);
+  const reported = threads().find((t) => t.id === threadId).messages.filter((m) => m.text.startsWith("[agent report]"));
+  check(reported.length === 0, "task_output gave it its end: no report of it after", reported.map((m) => m.text.split("\n")[0]));
 
   // ---- the terminal panel
   const terminalText = () => page.locator(".terminal-view .xterm-rows").textContent();

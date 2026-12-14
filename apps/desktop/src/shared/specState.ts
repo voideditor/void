@@ -198,7 +198,7 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
       return;
     }
     answering = null;
-    // Going on from where it was stopped: the agent says what it's on again. A branch's agent's report: no item of the user's.
+    // Going on from where it was stopped: the agent says what it's on again. An agent's report: no item of the user's.
     if (itemless(call)) return;
     const item = byId.get(call.id);
     if (call.name !== "text") {

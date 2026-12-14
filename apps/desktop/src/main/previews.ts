@@ -12,7 +12,8 @@ import { closeTab, hasTab, navigate, openLoading, openPage, pageComing, tabUrl }
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
-import { commandTask, startTask, stopTaskById } from "./tasks";
+import { commandEnded } from "./agent/reports";
+import { commandTask, startTask, stopTaskById, type CommandEnded } from "./tasks";
 
 /**
  * Previews (docs/design.md, A preview): what an agent made for the user to look at, opened from its link
@@ -20,7 +21,8 @@ import { commandTask, startTask, stopTaskById } from "./tasks";
  * folder, out of the repository) or an HTML file of the work's, served by the app over http (never file://: a file's page can
  * read every file of the user's); or a server: its command, run in its chat's worktree as that chat's background task, with
  * PORT set to a port that's free as it starts, a new one each time, so a link never finds another's server on its old port. A
- * server runs till its chat is archived or deleted, its agent stops it, or the app quits; its link starts it again.
+ * server runs till its chat is archived or deleted, its agent stops it, or the app quits; its link starts it again. One that
+ * ends on its own once it served reports to its chat as any background command does (crashed).
  */
 export interface Preview {
   id: string;
@@ -43,8 +45,10 @@ const POLL_MS = 250;
 const PRINTED_CHARS = 3000;
 
 const saved = dataFile<Preview[]>("previews.json", () => []);
-/** Each preview's server while it runs, or starts: its background task, its port, and once it listens there. */
-const runs = new Map<string, { task: string; port: number; up: Promise<void> }>();
+/** A preview's server while it runs, or starts: its background task, its port, once it listens there, and whether it has. */
+type Run = { task: string; port: number; up: Promise<void>; served?: boolean };
+/** Each preview's server, by preview. */
+const runs = new Map<string, Run>();
 /** The browser tab beside its chat each preview's agent last opened it in, shown there again when it's made again. */
 const tabs = new Map<string, string>();
 
@@ -172,6 +176,14 @@ async function listened(task: string, port: number, waitMs: number, env: Record<
   }
 }
 
+/**
+ * A preview's server that ended on its own once it served, as any background command does (agent/reports.ts): its report to its
+ * chat. None for one that never served (its start fails, and says why), nor one stopped (replaced, its chat archived).
+ */
+const crashed = (threadId: string, env: Record<string, string>) => (ended: CommandEnded) => {
+  if ([...runs.values()].some((run) => run.task === ended.id && run.served)) commandEnded(threadId, redact(ended, env));
+};
+
 /** Its server started in its chat's worktree, on a free port (another, once, if that's taken meanwhile): its address once it's up. */
 async function start(preview: Preview, thread: Thread, waitMs: number, coming?: (url: string) => void): Promise<string> {
   const cwd = thread.worktreePath;
@@ -180,11 +192,12 @@ async function start(preview: Preview, thread: Thread, waitMs: number, coming?: 
   for (let tries = 1; ; tries++) {
     const port = await freePort();
     coming?.(addressOf(preview, port));
-    const task = await startTask(preview.command ?? "", cwd, thread.id, { ...env, PORT: String(port) });
-    const run = { task, port, up: listened(task, port, waitMs, env) };
+    const task = await startTask(preview.command ?? "", cwd, thread.id, { env: { ...env, PORT: String(port) }, ended: crashed(thread.id, env) });
+    const run: Run = { task, port, up: listened(task, port, waitMs, env) };
     runs.set(preview.id, run);
     try {
       await run.up;
+      run.served = true;
       return addressOf(preview, port);
     } catch (err) {
       if (runs.get(preview.id) === run) runs.delete(preview.id);

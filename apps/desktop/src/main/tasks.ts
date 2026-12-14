@@ -22,13 +22,29 @@ interface Task {
   stop: () => void;
 }
 
-type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop">;
+type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop"> & {
+  /** The signal that ended it, if one did. */
+  signal: NodeJS.Signals | null;
+  /** Ended by its `stop` (task_stop, its chat archived, the app quitting, a preview's server replaced), not on its own. */
+  stopped: boolean;
+};
 
 /** `command` in the user's shell, in its own process group, so stopping it stops its children too. */
 async function spawn(command: string, cwd: string, env: Record<string, string>): Promise<Proc> {
   const [file, args] = commandLine(command);
   const child = spawnChild(file, args, { cwd, env: { ...(await shellEnv()), ...env }, stdio: ["ignore", "pipe", "pipe"] });
-  const proc: Proc = { output: "", exitCode: null, done: Promise.resolve(), stop: () => proc.exitCode === null && kill(child.pid, true) };
+  const proc: Proc = {
+    output: "",
+    exitCode: null,
+    signal: null,
+    stopped: false,
+    done: Promise.resolve(),
+    stop: () => {
+      if (proc.exitCode !== null) return;
+      proc.stopped = true;
+      kill(child.pid, true);
+    },
+  };
   const append = (data: Buffer) => {
     proc.output = (proc.output + data.toString()).slice(-500_000);
   };
@@ -42,6 +58,7 @@ async function spawn(command: string, cwd: string, env: Record<string, string>):
     });
     child.on("close", (code, signal) => {
       proc.exitCode = code ?? (signal ? 128 : 1);
+      proc.signal = code === null ? signal : null;
       resolve();
     });
   });
@@ -79,23 +96,44 @@ function add(task: Task): string {
   return id;
 }
 
-/** A command that keeps running after the tool returns (a dev server, a long test run): the same object, its output updating. */
-export async function startTask(command: string, cwd: string, threadId: string, env: Record<string, string> = {}): Promise<string> {
-  return add(Object.assign(await spawn(command, cwd, env), { threadId, kind: "command" as const, title: command }));
+/** A command in the background that ended on its own, not stopped: its task, its command, its exit code or the signal that ended it, and what it printed. */
+export type CommandEnded = { id: string; command: string; exitCode: number; signal: string | null; output: string };
+
+/**
+ * A command that keeps running after the tool returns (a dev server, a long test run), run with `env`: the same object, its
+ * output updating; `ended` hears how it ended, unless it was stopped (task_stop, its chat archived, the app quitting, a
+ * preview's server replaced).
+ */
+export async function startTask(command: string, cwd: string, threadId: string, { env = {}, ended }: { env?: Record<string, string>; ended?: (ended: CommandEnded) => void } = {}): Promise<string> {
+  const proc = await spawn(command, cwd, env);
+  const id = add(Object.assign(proc, { threadId, kind: "command" as const, title: command }));
+  void proc.done.then(() => {
+    if (!proc.stopped) ended?.({ id, command, exitCode: proc.exitCode ?? 1, signal: proc.signal, output: proc.output });
+  });
+  return id;
 }
 
-/** A subagent that keeps working after the tool returns: `work` gets the signal that stops it, hears what it says, and gives its report. */
-export function startSubagentTask(title: string, threadId: string, work: (signal: AbortSignal, said: (text: string) => void) => Promise<string>): string {
+/** A subagent in the background that ended, not stopped: its task, its description, whether it failed, and its report. */
+export type SubagentEnded = { id: string; subagent: string; failed: boolean; report: string };
+
+/**
+ * A subagent that keeps working after the tool returns: `work` gets the signal that stops it, hears what it says, and gives its
+ * report; `ended` hears how it ended, unless it was stopped (task_stop, its chat archived, the app quitting).
+ */
+export function startSubagentTask(title: string, threadId: string, work: (signal: AbortSignal, said: (text: string) => void) => Promise<string>, ended: (ended: SubagentEnded) => void): string {
   const controller = new AbortController();
   const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => controller.abort() };
-  const ended = (output: string, exitCode: number) => Object.assign(task, { output, exitCode });
+  const id = add(task);
+  const end = (output: string, exitCode: number) => {
+    Object.assign(task, { output, exitCode });
+    if (!controller.signal.aborted) ended({ id, subagent: title, failed: exitCode !== 0, report: clip(output) });
+  };
   task.done = work(controller.signal, (text) => (task.output = text))
     .then(
-      (report) => void ended(report, 0),
-      (err: unknown) => void ended(`${task.output}\n[${controller.signal.aborted ? "Stopped." : `Failed: ${err instanceof Error ? err.message : String(err)}`}]`.trim(), 1),
+      (report) => end(report, 0),
+      (err: unknown) => end(`${task.output}\n[${controller.signal.aborted ? "Stopped." : `Failed: ${err instanceof Error ? err.message : String(err)}`}]`.trim(), 1),
     )
     .finally(() => changed());
-  const id = add(task);
   changed();
   return id;
 }

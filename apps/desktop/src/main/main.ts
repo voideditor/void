@@ -55,7 +55,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onReplyEnded((threadId, outcome) => {
     void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err));
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("A branch's report failed:", err));
+    // The agents' reports held for it as it replied, and a branch's agent's own (agent/reports.ts, agent/branches.ts).
+    void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
   onTasksChange(stateChanged);

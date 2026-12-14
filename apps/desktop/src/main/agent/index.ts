@@ -14,6 +14,7 @@ import { historyTools } from "./history";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
+import { subagentEnded } from "./reports";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { shellTools, taskTools } from "./shell";
 import { teamLines } from "./team";
@@ -99,12 +100,21 @@ function workLines(ctx: PromptContext): string[] {
     ...(ctx.branch ? ["You're one of a task's agents, on a branch of your own: when you end a turn the task's Swarm Manager began, it gets your last reply as your report, to tell the user of your work, so end with what you did, and your preview's link if you made one."] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
     lead
-      ? "For what needs no branch (research across many files, a review, a check), start subagents with the agent tool: several at once, in the background where you can go on meanwhile; keep your own turns for deciding, following them, and what's left."
-      : "Start subagents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile, and keep your own turns for deciding, following them, and what's left.",
+      ? `For what needs no branch (research across many files, a review, a check), start subagents with the agent tool: several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`
+      : `Start subagents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`,
+    ...(ctx.cwd === null ? [] : [COMMAND_REPORTS]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write.",
   ];
 }
+
+/** How a subagent in the background reports to the chat that started it (agent/reports.ts), as a branch's agent does to its Swarm Manager. */
+const SUBAGENT_REPORTS =
+  "Each one in the background reports to you as it ends, a message from the app, not the user: \"[agent report] Background agent Read the docs finished\", then its report; it starts a turn of yours, or, if you're working, comes once you're done, unless task_output gave you its report since. So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left.";
+
+/** How a command run in the background reports to the chat that ran it (agent/reports.ts), as a background agent does. */
+const COMMAND_REPORTS =
+  "A command you run in the background (bash's run_in_background) reports to you the same way when it ends on its own, so don't wait on it either: [agent report] Background command \"npm test\" failed (exit code 1), then the end of its output; none when it's stopped (task_stop, or a preview's server made again).";
 
 /** A task's Swarm Manager's: its work to its branches, wherever it can go; their agents' chats and previews linked. */
 const LEAD_LINES = [
@@ -179,11 +189,11 @@ function agentTool(ctx: ToolContext, store: Store) {
   });
 }
 
-/** The `agent` tool: a subagent doing `work`, waited for, or working on in the background. */
+/** The `agent` tool: a subagent doing `work`, waited for, or working on in the background, its report coming to this chat as it ends (agent/reports.ts). */
 export function subagentTool(ctx: ToolContext, work: SubagentWork) {
   return tool({
     description:
-      "Start a subagent for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start subagents), works where you do, and returns only its final report. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on: task_output gives its report once it's done, and task_stop stops it.",
+      "Start a subagent for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start subagents), works where you do, and returns only its final report. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on, and its report comes to you as it ends ([agent report]), starting a turn of yours if you've ended yours: don't wait or check on it (task_output) unless you can't go on without it. task_stop stops it.",
     inputSchema: z.object({
       description: z.string().describe("A few words, shown to the user"),
       prompt: z.string().describe("Everything the subagent needs to know"),
@@ -191,8 +201,8 @@ export function subagentTool(ctx: ToolContext, work: SubagentWork) {
     }),
     execute: async ({ description, prompt, run_in_background }, { abortSignal }) => {
       if (!run_in_background) return { report: await work(prompt, abortSignal ?? ctx.signal) };
-      const task = startSubagentTask(description, ctx.threadId, (signal, said) => work(prompt, signal, said));
-      return { task, note: "Working in the background. task_output gives its report once it's done; task_stop stops it." };
+      const task = startSubagentTask(description, ctx.threadId, (signal, said) => work(prompt, signal, said), (ended) => subagentEnded(ctx.threadId, ended));
+      return { task, note: "Working in the background: its report comes to you as it ends, so go on, or end your turn. task_stop stops it." };
     },
   });
 }

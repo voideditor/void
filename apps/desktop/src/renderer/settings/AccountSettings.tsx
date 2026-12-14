@@ -15,14 +15,18 @@ const DISCONNECT = {
   danger: true,
 };
 
-/** Settings › Account: the Void account; GitHub (the GitHub CLI here and the account linked, as one). */
-export function AccountSettings() {
+/**
+ * Settings › Account: the Void account; GitHub (the GitHub CLI here and the account linked, as one). `me`: the account's name,
+ * as the team sees it (null, Void's servers not reached: its email's first part, as the cloud's own stand-in is).
+ */
+export function AccountSettings({ me }: { me: string | null }) {
   const confirm = useConfirm();
   const connect = useConnectGitHub();
   const { cli, linked, connected, known } = useGitHub();
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setup }).data;
+  const name = me ?? setup?.email?.split("@")[0];
   const signOut = () =>
-    void confirm({ title: "Sign out of Void?", description: "You sign in again before you go on.", action: "Sign out" }).then((yes) => {
+    void confirm({ title: "Sign out of Void?", description: name ? `See you again soon, ${name}.` : "See you again soon.", action: "Sign out" }).then((yes) => {
       if (yes) api.signOut().then(showGettingStarted, (err: unknown) => showError("Couldn’t sign out", err));
     });
   const disconnect = () =>

@@ -15,8 +15,9 @@ export const aiSettingsQuery = queryOptions({ queryKey: ["ai-settings"], queryFn
 export const aiSettingsKey = aiSettingsQuery.queryKey;
 
 // Draws as the data changes, with whatever else changed in the same click or answer: the query's own notice comes a task
-// later, so a frame could show the rest without it (a dropped row back in its old place, a renamed row's old name).
-function useDrawnWithChanges(queryKey: QueryKey) {
+// later, so a frame could show the rest without it (a dropped row back in its old place, a renamed row's old name), or a
+// click as if it did nothing (a setting's switch as it was).
+export function useDrawnWithChanges(queryKey: QueryKey) {
   const [, draw] = useReducer((n: number) => n + 1, 0);
   const hash = hashKey(queryKey);
   useLayoutEffect(

@@ -4,8 +4,8 @@
 // chosen, then shown again as Settings opens again. Configurations' last row, the app's Version, with Check for updates
 // (Update once one's known). Skills'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
-// their projects only when there's more than one. And no system prompt atop a spec or a chat: Settings has it; the
-// model still gets the whole of it.
+// their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
+// task later. And no system prompt atop a spec or a chat: Settings has it; the model still gets the whole of it.
 // Usage: node e2e/settings.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -371,6 +371,38 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Archived worktrees$/ }).click();
   await until(async () => (await where("worktrees")).length === 3, 5000);
   check(same(await where("worktrees"), [["checkout", "shop"], ["search", "shop"], ["drafts", "blog"]]), "one of another project's archived too: each with its project", await where("worktrees"));
+
+  // ---- each setting a click changes (useSetting's, in Configurations and New projects): shown changed by the click itself,
+  // not a task later (read as soon as the click's done, nothing waited for), then put back the same way
+  /** What `shown` reads before `change`, as soon as it's done, and as soon as `back` is. */
+  const clicked = async (shown, change, back) => {
+    const was = await shown();
+    await change();
+    const now = await shown();
+    await back();
+    return { was, now, back: await shown() };
+  };
+  for (const label of ["Cancel stale PR reviewers", "Share analytics?"]) {
+    const toggle = page.locator(".page.settings .setting-switch", { hasText: label }).getByRole("switch");
+    const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
+    check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);
+  }
+  for (const [label, other] of [["Theme", "Light"], ["Search engine", "Bing"]]) {
+    const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
+    const shown = () => picker.locator(".pill-label").innerText();
+    const pick = async (name) => {
+      await picker.click();
+      await page.getByRole("option", { name, exact: true }).click();
+    };
+    const first = await shown();
+    const seen = await clicked(shown, () => pick(other), () => pick(first));
+    check(seen.was !== other && seen.now === other && seen.back === seen.was, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
+  }
+  const modeRow = page.locator(".page.settings .setting", { has: page.locator('.setting-label:text-is("New worktree mode")') });
+  const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label");
+  const firstMode = await picked();
+  const seenMode = await clicked(picked, () => modeRow.locator('.segmented-item[data-state="off"]').click(), () => modeRow.locator(`.segmented-item[aria-label="${firstMode}"]`).click());
+  check(seenMode.now !== seenMode.was && seenMode.back === seenMode.was, "New worktree mode, the other clicked: picked as it's clicked, and back again", seenMode);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 

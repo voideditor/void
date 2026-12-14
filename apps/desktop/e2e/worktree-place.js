@@ -206,7 +206,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const segment = (name) => modeRow.locator(`.segmented-item[aria-label="${name}"]`);
   const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label").catch(() => null);
   const savedMode = () => (fs.existsSync(path.join(DATA, "worktree-mode.json")) ? readJson("worktree-mode.json").mode : undefined);
-  // Once it's saved as `mode` and shows `name` picked (a hidden window draws late), or as it is after 5 s.
+  // Once it's saved as `mode` and shows `name` picked, or as it is after 5 s.
   const settled = async (mode, name) => {
     for (let i = 0; i < 50 && (savedMode() !== mode || (await picked()) !== name); i++) await sleep(100);
   };

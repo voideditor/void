@@ -142,9 +142,9 @@ const server = http.createServer((req, res) => {
       threadId = created.id;
     }
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 15000 });
-      asked = await page.locator(".tool-call.asking .tool-call-title").last().textContent();
-      await page.locator(`.approval button:has-text("${answer}")`).last().click();
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+      asked = await page.locator(".asks .asks-title").last().textContent();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     await during?.();
     const saved = await until(() => {
@@ -217,12 +217,12 @@ const server = http.createServer((req, res) => {
   let wasAsking;
   await ask([tool("bash", { command: "echo 1 > mid-1.txt" }), tool("str_replace_based_edit_tool", { command: "create", path: "mid-2.txt", file_text: "2" })].join("\n"), {
     during: async () => {
-      await page.locator(".approval").waitFor({ timeout: 15000 });
+      await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       wasAsking = await setAsking(false);
     },
   });
   check(wasAsking, "Settings asks first by default");
-  check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".approval").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
+  check(inRepo("mid-1.txt") && inRepo("mid-2.txt") && (await page.locator(".asks").count()) === 0, "turning asking off mid-reply runs the call that was waiting, and the reply's later calls");
   check(JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).autoApprove === true, "and is saved");
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
@@ -233,9 +233,9 @@ const server = http.createServer((req, res) => {
       check((await permissions.textContent()) === "Full access", "the picker under the reply box shows it too");
       await permissions.click();
       await page.getByRole("option", { name: "Ask" }).click();
-      await page.locator(".approval").waitFor({ timeout: 15000 });
+      await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");
-      await page.locator('.approval button:has-text("Deny")').click();
+      await page.locator('.asks button:text-is("Deny")').click();
     },
   });
   check(askedAgain && !inRepo("mid-3.txt"), "turning asking on mid-reply, there, makes the reply's next call ask");

@@ -207,7 +207,7 @@ function installRecorder() {
       title: (document.querySelector(".page-title .bar-title") ?? kanban?.querySelector(".board-title"))?.textContent ?? null,
       tasks: kanban ? [...kanban.querySelectorAll(".task-row")].map((r) => r.dataset.title).join("|") : null,
       view: kanban ? "kanban" : page ? "new chat" : (document.querySelector(".thread")?.dataset.title ?? (document.querySelector(".thread") ? "chat" : null)),
-      first: inner?.querySelector(".message, .spec-text")?.textContent ?? null,
+      first: inner?.querySelector(".message")?.textContent ?? null,
       said: said?.textContent ?? null,
       count: inner?.querySelectorAll(".message, .reply, .spec-item, .test-suite, .tests-refresh, .tests-summary").length ?? 0,
       tab: document.querySelector(".main-tab[data-state=active], .main-tab[aria-selected=true]")?.textContent ?? null,
@@ -658,7 +658,7 @@ function installRecorder() {
     await open("Spec chat");
     await inMode("Legacy");
     await sleep(300);
-    await show(`${label}: Spec, over a chat`, await click(await mode("Spec")), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .message"));
+    await show(`${label}: Spec, over a chat`, await click(await mode("Spec")), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .messages-inner > .message"));
     await show(`${label}: Legacy, over it again`, await click(await mode("Legacy")), () => document.querySelectorAll(".messages:not([hidden]) .message").length === 2 && !document.querySelector(".messages:not([hidden]) .spec-view"));
 
     // ⌘W, on a task's page whichever tab shows (it closes nothing now): its project's Kanban, as Back. Deleting the chat shown,
@@ -734,12 +734,12 @@ function installRecorder() {
   // chat's row, a conversation
   await open("Spec chat");
   await (await mode("Spec")).click();
-  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec .spec-item").length === 2);
+  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-view .spec-item").length === 2);
   await open("Alpha one");
   await back.click();
   await page.waitForFunction(...kanban());
   await sleep(300);
-  await show("a spec's row", await click(row("Spec chat")), () => document.querySelectorAll(".messages:not([hidden]) .spec .spec-item").length === 2);
+  await show("a spec's row", await click(row("Spec chat")), () => document.querySelectorAll(".messages:not([hidden]) .spec-view .spec-item").length === 2);
   await show("Back, from a spec: its project's Kanban", await click(back), kanban());
   await show("another chat's row, after a spec", await click(row("Alpha one")), shown("Alpha one"));
 
@@ -765,7 +765,7 @@ function installRecorder() {
   ];
   /** A spec shows, `text` its first item, its reply done. */
   const specReplied = (text) => [
-    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
+    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item > .message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
     text,
   ];
   // What changes as a reply streams in.

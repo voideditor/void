@@ -240,7 +240,7 @@ const threads = () =>
   check(agent?.kind === "agent" && agent.task === "Add dark mode" && agent.asked === undefined, "an agent's chat says its task", agent);
   check(got.output?.chats?.[2]?.by === "you" && got.output?.chats?.[3]?.pullRequest === "https://github.com/acme/demo/pull/12" && same(got.output?.teams, ["Acme"]), "the user's own from another computer says you; one in a PR, its link; the teams read", got.output?.chats?.slice(2, 4));
   check(got.line === "Listed chats", "its line in the chat: Listed chats", got.line);
-  check((await page.locator(".approval").count()) === 0, "read only: no approval asked");
+  check((await page.locator(".asks").count()) === 0, "read only: no approval asked");
 
   // ---- its filters
   const filtered = async (input, want, what) => {
@@ -308,7 +308,7 @@ const threads = () =>
     got = await call("read_chat", { id });
     check(got.error?.includes("No chat here or in your teams has that id"), what, got.error ?? got.output);
   }
-  check((await page.locator(".approval").count()) === 0, "none of them asked for approval");
+  check((await page.locator(".asks").count()) === 0, "none of them asked for approval");
 
   // ---- in a row, as an agent's scan makes them: one quiet line, opened, a line each
   ({ reply } = await ask([tool("list_chats", { who: "others", project: "acme/demo" }), tool("search_chats", { query: "dark mode", who: "others" }), tool("read_chat", { id: CHATS.dark.id })].join("\n")));

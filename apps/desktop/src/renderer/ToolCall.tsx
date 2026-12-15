@@ -5,9 +5,8 @@ import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, S
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
-import type { RequestAnswer, UserRequest, WorkItem } from "../shared/types";
+import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
-import { Questions, Secret, type Reply } from "./Requests";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import "./ToolCall.css";
 
@@ -205,35 +204,30 @@ export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && p
 
 const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
-/** Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user shows on its own. */
-export function ToolGroup({ calls, waiting, onAnswer, onReply, opened = false }: { calls: Part[]; waiting: ReadonlyMap<string, UserRequest>; onAnswer: OnAnswer; onReply?: Reply | undefined; opened?: boolean | undefined }) {
+/**
+ * Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user
+ * is a line as any: what it asks is over the input box (Asks).
+ */
+export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);
-  // Until it has what it asked for: once it has, it's a line, even before the request's gone.
-  const asks = (call: Part) => running(call) && waiting.has(call.toolCallId);
-  const quiet = calls.filter((call) => !asks(call));
-  const first = quiet.at(0);
-  const busy = quiet.some(running);
+  const first = calls.at(0);
+  const busy = calls.some(running);
+  if (calls.length <= 1) return first && <ToolCall part={first} />;
   return (
-    <>
-      {quiet.length > 1 ? (
-        <Collapsible.Root className="tool-group" open={open} onOpenChange={setOpen}>
-          <Collapsible.Trigger className="tool-group-head">
-            {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
-            <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
-            {chevron}
-          </Collapsible.Trigger>
-          {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-          {open && <Collapsible.Content className="tool-group-body">{quiet.map((call) => <ToolCall key={call.toolCallId} part={call} onAnswer={onAnswer} />)}</Collapsible.Content>}
-        </Collapsible.Root>
-      ) : (
-        first && <ToolCall part={first} onAnswer={onAnswer} />
-      )}
-      {calls.filter(asks).map((call) => <ToolCall key={call.toolCallId} part={call} request={waiting.get(call.toolCallId)} onAnswer={onAnswer} onReply={onReply} />)}
-    </>
+    <Collapsible.Root className="tool-group" open={open} onOpenChange={setOpen}>
+      <Collapsible.Trigger className="tool-group-head">
+        {busy ? <LoaderCircle size={13} className="spin" /> : <Wrench size={13} />}
+        <span className="tool-group-title">{busy ? "Running tools" : "Ran tools"}</span>
+        {chevron}
+      </Collapsible.Trigger>
+      {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
+      {open && <Collapsible.Content className="tool-group-body">{calls.map((call) => <ToolCall key={call.toolCallId} part={call} />)}</Collapsible.Content>}
+    </Collapsible.Root>
   );
 }
 
-const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
+/** A call's input, as it's to be given: a plugin's tool shows it to be allowed (Asks). */
+export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
 
 /** Its right-click menu: its input to copy, and what came back, or its error. */
 function menuOf(part: Part): MenuEntry[] {
@@ -251,35 +245,30 @@ export const WorkLinks = createContext<{ itemOf: (toolCallId: string) => WorkIte
 
 /**
  * A quiet line saying what the call does, which opens only to what came back that reads as itself, or its error; its input
- * and output are copied from its right-click menu. A card while it waits for the user. A background agent's or command's
- * opens its tab in the side column (an arrow where a chevron is), turning while it works.
+ * and output are copied from its right-click menu. A background agent's or command's opens its tab in the side column (an
+ * arrow where a chevron is), turning while it works.
  */
-export function ToolCall(props: CallProps) {
+export function ToolCall({ part }: { part: Part }) {
   const links = useContext(WorkLinks);
-  const work = props.request ? undefined : links?.itemOf(props.part.toolCallId);
-  return work && links ? <WorkLine part={props.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...props} />;
+  const work = links?.itemOf(part.toolCallId);
+  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine part={part} />;
 }
 
-type CallProps = { part: Part; request?: UserRequest | undefined; onAnswer: OnAnswer; onReply?: Reply | undefined };
-
 /** A call's line, as ToolCall says. */
-function CallLine({ part, request, onAnswer, onReply }: CallProps) {
-  const [Icon, title] = describeCall(part, !!request);
+function CallLine({ part }: { part: Part }) {
+  const [Icon, title] = describeCall(part);
   const body = part.state === "output-error" ? <p className="tool-call-error">{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      {running(part) && !request ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
+      {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
       <span className="tool-call-title">{title}</span>
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", request && "asking", part.state === "output-error" && "failed")}>
+      <Collapsible.Root className={clsx("tool-call", part.state === "output-error" && "failed")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
-        {/* A plugin's tool, asking: what it's to be given, to judge it by. */}
-        {request?.kind === "approval" && request.always && <pre className="code tool-call-input">{inputText(part)}</pre>}
-        {request && <Answer request={request} onAnswer={onAnswer} onReply={onReply} />}
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
@@ -311,32 +300,10 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
   );
 }
 
-/** For a tool call that isn't in the reply shown: a background agent's approval. */
-export function RequestCard({ request, onAnswer }: { request: UserRequest; onAnswer: OnAnswer }) {
-  if (request.kind !== "approval") return null;
-  const { icon: Icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
-  const label = request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:`;
-  return (
-    <div className="tool-call asking">
-      <div className="tool-call-head"><Icon size={13} /><span className="tool-call-title">{request.summary}</span></div>
-      <Answer request={request} onAnswer={onAnswer} label={label} />
-    </div>
-  );
-}
-
-/** Allow (a plugin's tool, Always allow too) or Deny, the questions' answers, or the secret. */
-export function Answer({ request, onAnswer, label = "Allow this?", onReply }: { request: UserRequest; onAnswer: OnAnswer; label?: string; onReply?: Reply | undefined }) {
-  const answer = (value: RequestAnswer) => onAnswer(request.id, value);
-  if (request.kind === "questions") return <Questions questions={request.questions} onAnswer={answer} />;
-  if (request.kind === "env") return <Secret name={request.name} reason={request.reason} onAnswer={answer} onReply={onReply} />;
-  return (
-    <div className="approval">
-      <span className="approval-label">{label}</span>
-      <button type="button" className="button primary" onClick={() => answer(true)}>Allow</button>
-      {request.always && <button type="button" className="button" onClick={() => answer("always")}>Always allow</button>}
-      <button type="button" className="button" onClick={() => answer(false)}>Deny</button>
-    </div>
-  );
+/** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
+export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
+  const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
+  return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
 /** A line that opens to what's under it: a checklist's steps (the one pinned under the chat open at first), what a compacted chat was, what's running (`spin`: its icon turning). */

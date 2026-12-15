@@ -407,8 +407,7 @@ svg {
 .task-row[data-state="open"] .row-buttons,
 .task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
 .task-row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-run,
-.task-run:focus-visible,
-.spec-line:hover .spec-buttons {
+.task-run:focus-visible {
   visibility: visible;
 }
 

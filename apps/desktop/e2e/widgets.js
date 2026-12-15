@@ -1,8 +1,7 @@
 // Visuals an agent draws (its show_widget tool), in the built app, hidden, driven through the mock model (--mock-ai): in a
 // chat, inline in the reply, as tall as what's in it, in the app's colors, its scripts run; kept apart from the app (no
 // window.api, no reaching the page around it, no fetches); a link in one opens as the app's do (beside the chat; ⌘-clicked,
-// outside). In a spec, under the item it names, waiting on the user as what the agent tells them does: Mark as done, and
-// it's in the item's followups.
+// outside). In a spec, under the item it names, as the agent's reply about it: nothing waits on the user.
 // Usage: node e2e/widgets.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -145,25 +144,17 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
     { browsers: await browsers(), opened: await app.evaluate(() => globalThis.__opened), frame: frame.url().slice(0, 30) },
   );
 
-  // ---- in a spec: under the item it names, waiting on the user (an orange dot), with Mark as done; then in its followups. Plan,
-  // Draw it's task's agent, on its tab.
+  // ---- in a spec: under the item it names, after what was said about it, as the agent's reply; it waits on no one (no card,
+  // nothing to mark done). Plan, Draw it's task's agent, on its tab.
   await openTask();
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
-  await page.locator(".spec .spec-item").first().waitFor({ timeout: 10000 });
+  await page.locator(".messages:not([hidden]) .spec-view > .spec-item").first().waitFor({ timeout: 10000 });
   await send(SPEC, `[text 1] ${tool("show_widget", { id: 1, html: '<svg id="chart" width="200" height="60"><rect width="120" height="60" fill="var(--busy)"/></svg>' })}`);
-  const item = page.locator(".spec .spec-item", { has: page.locator('.spec-id:text-is("1")') });
-  await item.locator("iframe.widget").waitFor({ state: "attached", timeout: 10000 });
-  const under = { classes: await item.evaluate((el) => [...el.children].slice(1).map((c) => c.classList[0])), dot: await item.locator(".spec-state.spec-dot").count(), done: await item.locator(".spec-reply button", { hasText: "Mark as done" }).count() };
-  check(same(under.classes.filter((c) => c !== "spec-followups"), ["spec-visual", "spec-reply"]) && under.dot === 1 && under.done === 1, "in a spec, under the item it names, waiting on the user, with Mark as done and a line to reply on", under);
+  const item = page.locator(".messages:not([hidden]) .spec-view > .spec-item").first();
+  await item.locator(".reply iframe.widget").waitFor({ state: "attached", timeout: 10000 });
+  const under = await item.evaluate((el) => [...el.children].map((c) => c.classList[0]));
+  check(same(under, ["message", "message", "reply"]) && (await page.locator(".asks:visible").count()) === 0, "in a spec, under the item it names, after what was said about it, as the agent's reply: nothing waits on the user", under);
   await shot("spec");
-  await item.locator(".spec-reply button", { hasText: "Mark as done" }).click();
-  await until(async () => (await item.locator(".spec-state.spec-dot").count()) === 0, 5000);
-  // Opened (its arrow), its followups show.
-  await item.locator(".spec-chevron").click();
-  await sleep(300);
-  check((await item.locator(".spec-followups.open .spec-followups-list iframe.widget").count()) === 1 && (await item.locator(".spec-visual").count()) === 0, "marked done, it's in the item's followups, which show once it's opened", await item.locator(".spec-followups-list iframe.widget").count());
-  const sent = saved(SPEC).messages.filter((m) => m.role === "user").map((m) => m.text);
-  check(sent.at(-1) === "[done 1]", "Mark as done sends [done 1]", sent.at(-1));
 
   // But the fetch the visual was refused, above.
   const unexpected = logs.filter((l) => !(/Content Security Policy/.test(l) && /example\.com/.test(l)));

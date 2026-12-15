@@ -31,7 +31,7 @@ const counts = (added: number, removed: number) => (
   </>
 );
 
-/** What shows: all its branch's changes, those not committed yet, or a commit's; its pull requests, each opened beside. */
+/** What shows: all its branch's changes, those not committed yet, or a commit's; its pull requests (over its commits), each opened beside. */
 function scopeMenu({ scope, commits, prs, onShow, onOpenPr }: Pick<BarProps, "scope" | "commits" | "prs" | "onShow" | "onOpenPr">): MenuEntry[] {
   const pulls: MenuEntry[] = prs.length
     ? prs.map((pr) => ({ id: pr.url, label: pr.title, icon: <PullRequestIcon pr={pr} size={14} />, detail: `#${pr.number} · ${ago(pr.createdAt, true)}`, run: () => onOpenPr(pr.url) }))
@@ -39,10 +39,10 @@ function scopeMenu({ scope, commits, prs, onShow, onOpenPr }: Pick<BarProps, "sc
   return [
     { label: "All changes", checked: scope === "all", run: () => onShow("all") },
     { label: "Uncommitted", checked: scope === "uncommitted", run: () => onShow("uncommitted") },
-    ...(commits.length ? ["separator" as const, { heading: "Commits" }, ...commits.map((c): MenuEntry => ({ id: c.hash, label: c.subject, detail: `${c.short} · ${ago(c.at, true)}`, checked: scope === c.hash, run: () => onShow(c.hash) }))] : []),
     "separator",
     { heading: "Pull requests" },
     ...pulls,
+    ...(commits.length ? ["separator" as const, { heading: "Commits" }, ...commits.map((c): MenuEntry => ({ id: c.hash, label: c.subject, detail: `${c.short} · ${ago(c.at, true)}`, checked: scope === c.hash, run: () => onShow(c.hash) }))] : []),
   ];
 }
 

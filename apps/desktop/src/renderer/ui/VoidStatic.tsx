@@ -10,7 +10,7 @@ const tileOf = () => (tile ??= grain(TILE, { cells: TILE, octaves: 3, seed: 7 })
 requestIdleCallback(() => tileOf(), { timeout: 10_000 });
 
 /** How strongly a speck shows, at the grain's standard deviation: its words' color at this much over its button's. */
-const INK = 0.13;
+const INK = 0.38;
 
 /** Its size: in CSS pixels as laid out, and in the screen's own pixels, which it's drawn in. */
 interface Size {

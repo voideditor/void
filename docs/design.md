@@ -240,8 +240,9 @@ arrow (40%) drawn over the grain, its icon as the others' (Create PR's `GitPullR
 behind them the Void logo's grain, still (`VoidStatic`, a canvas painted once, as its size or the theme changes; nothing on
 it moves): the icon's own (`ui/voidGrain.ts`, brand/void-logo's `grain`: smoothed white noise through a log-normal curve,
 fine specks of many sizes with a bright tail, as a spray can leaves), one cell to each of the screen's own pixels (painted
-in them exactly, never blurred), its specks in its words' color over its button's own, as strong as the grain says (13% of
-its words' color at the grain's standard deviation, none under its mean). It's kept clear, soft to the edge, round its
+in them exactly, never blurred), its specks in its words' color over its button's own, as strong as the grain says (38% of
+its words' color at the grain's standard deviation, so they're plainly seen; all of it from about three deviations up; none
+under its mean). It's kept clear, soft to the edge, round its
 icon and words (a rounded box as wide as they are and a little more, a little taller), round its arrow, along the line
 between and just in from its edge, so they read (no outline on the letters). Its arrow still opens its choices.
 
@@ -935,8 +936,8 @@ last change, as it's left, and as it closes; no Save button.
   on, as it's left.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
-  Uncommitted, then under Commits each commit, its subject and its short hash and when; then under Pull requests the
-  branch's, each its icon, title, number and when, one picked opening as a PR tab; "No pull requests" with none), and its
+  Uncommitted, then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
+  tab, "No pull requests" with none; then under Commits each commit, its subject and its short hash and when), and its
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
   characters as say each: 128, 1.2K). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, once it has

@@ -41,8 +41,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Task-based, not chat-based</h2>
         <p className="feature-line">
-          Fire off dozens of tasks in an instant. The task board is self-organizing and syncs across your team, so there&rsquo;s little overhead to
-          quickly knocking out dozens of PRs.
+          Fire off dozens of tasks in an instant. The task board is self-organizing and syncs across your team.
         </p>
         <div className="showcase-frame">
           <TasksDemo />

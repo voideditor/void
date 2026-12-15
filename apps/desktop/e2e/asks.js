@@ -168,25 +168,40 @@ const saved = (t) => JSON.parse(threadFile(t));
   await send(`/tool ask_user_options ${JSON.stringify(questions)}`);
   const asks = page.locator(".asks-dock:not([hidden]) .asks");
   await asks.locator(".question-option").first().waitFor({ timeout: 8000 });
-  /** The step shown: its question, its options (radios or checkboxes) and the box for one's own; the steps along the top; how far along. */
+  /** The step shown: its question, its options (radios or checkboxes), Something else the last of them; the steps along the top; how far along. */
   const step = () =>
     asks.evaluate((el) => ({
       steps: [...el.querySelectorAll(".asks-step")].map((s) => `${s.textContent}${s.getAttribute("aria-selected") === "true" ? "*" : ""}`),
       title: el.querySelector(".asks-title")?.textContent,
       radios: el.querySelectorAll('[role="radio"]').length,
       checkboxes: el.querySelectorAll('[role="checkbox"]').length,
-      options: [...el.querySelectorAll(".question-option")].map((o) => o.innerText.replace(/\s+/g, " ").trim()),
-      other: el.querySelector(".question-other")?.placeholder,
+      options: [...el.querySelectorAll(".question-option:not(.question-option-other)")].map((o) => o.innerText.replace(/\s+/g, " ").trim()),
+      other: el.querySelector(".question-options > :last-child .question-other")?.placeholder,
       count: el.querySelector(".asks-count")?.textContent ?? null,
       buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
     }));
   const first = await step();
   check(
     JSON.stringify(first) ===
-      JSON.stringify({ steps: ["Database*", "Scope"], title: "Which database should we use?", radios: 2, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…", count: "1 of 2", buttons: ["Next", "Skip"] }),
-    "the questions are steps of the sequence over the input box, by their labels: the first shown, a radio button per option and a box for an answer of one's own",
+      JSON.stringify({ steps: ["Database*", "Scope"], title: "Which database should we use?", radios: 3, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…", count: "1 of 2", buttons: ["Next", "Skip"] }),
+    "the questions are steps of the sequence over the input box, by their labels: the first shown, a radio button per option, and Something else one more, the last",
     first,
   );
+  // Something else, a bullet as the options are: its radio in their column, what's typed in it where their words are, no
+  // field of its own (no outline, no fill).
+  const own = await asks.evaluate((el) => {
+    const rows = [...el.querySelectorAll(".question-options > .question-option")];
+    const [option, last] = [rows[0], rows.at(-1)];
+    const typed = last?.querySelector(".question-other");
+    const left = (row, selector) => Math.round(row.querySelector(selector).getBoundingClientRect().left);
+    return {
+      outline: typed && getComputedStyle(typed).borderTopWidth,
+      fill: typed && getComputedStyle(typed).backgroundColor,
+      radio: !!typed && left(last, ".radio") === left(option, ".radio"),
+      words: !!typed && left(last, ".question-other") === left(option, ".question-option-label"),
+    };
+  });
+  check(own.outline === "0px" && own.fill === "rgba(0, 0, 0, 0)" && own.radio && own.words, "Something else a bullet as the options are: its radio in their column, its words where theirs are, no field of its own", own);
   // One surface: its buttons on the card's own background (no strip of a gray of their own), at its left under its words, its
   // main one first, as far in from its bottom as its words are from its left; how far along at its right, as far in.
   const foot = await asks.evaluate((el) => {
@@ -226,7 +241,8 @@ const saved = (t) => JSON.parse(threadFile(t));
 
   await asks.locator(".question-option", { hasText: "Postgres" }).click();
   await asks.locator(".question-other").fill("MySQL");
-  check((await asks.locator('[role="radio"][aria-checked="true"]').count()) === 0, "typing an answer of one's own unpicks the option");
+  const picked = await asks.evaluate((el) => [...el.querySelectorAll('[role="radio"][aria-checked="true"]')].map((r) => !!r.closest(".question-option-other")));
+  check(JSON.stringify(picked) === "[true]", "typing an answer of one's own picks Something else, in place of the option", picked);
   await asks.locator(".question-option", { hasText: "SQLite" }).click();
   check((await asks.locator(".question-other").inputValue()) === "", "and picking an option clears what was typed");
   check(!(await next.isDisabled()), "answered, Next is on");
@@ -234,7 +250,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const second = await step();
   check(
     JSON.stringify(second) ===
-      JSON.stringify({ steps: ["Database", "Scope*"], title: "Which parts should change?", radios: 0, checkboxes: 3, options: ["API", "Web", "CLI"], other: "Something else…", count: "2 of 2", buttons: ["Submit", "Skip"] }),
+      JSON.stringify({ steps: ["Database", "Scope*"], title: "Which parts should change?", radios: 0, checkboxes: 4, options: ["API", "Web", "CLI"], other: "Something else…", count: "2 of 2", buttons: ["Submit", "Skip"] }),
     "Next shows the next: checkboxes for several, Submit on the last",
     second,
   );
@@ -243,6 +259,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await asks.locator(".question-option", { hasText: "API" }).click();
   await asks.locator(".question-option", { hasText: "CLI" }).click();
   await asks.locator(".question-other").fill("docs");
+  check((await asks.locator('.question-option-other [role="checkbox"][aria-checked="true"]').count()) === 1, "typed in, Something else is checked with the options picked");
   check(!(await submit.isDisabled()), "with both answered, Submit is on");
   await submit.click();
   check(await until(async () => (await asks.count()) === 0, 2000), "sent, the sequence goes at once");

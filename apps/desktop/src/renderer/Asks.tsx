@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { Check, Hourglass, KeyRound, MessageCircleQuestion, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
-import { useState, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
 import type { Question, RequestAnswer, UserRequest } from "../shared/types";
 import { Markdown } from "./Markdown";
@@ -29,8 +29,15 @@ const stepsOf = (asks: Ask[]): Step[] =>
 type Answers = { picked: Partial<Record<string, string[]>>; typed: Partial<Record<string, string>> };
 type SetAnswers = Dispatch<SetStateAction<Answers>>;
 
-/** A question's answer: what's picked, then what's typed; none, "". */
-const answerOf = ({ picked, typed }: Answers, key: string) => [...(picked[key] ?? []), typed[key]?.trim() ?? ""].filter(Boolean).join(", ");
+/** Something else, picked: no option's label (those are words), so it's never taken for one. */
+const OTHER = "\u0000other";
+
+/** A question's answer: the options picked, then, Something else picked, what's typed in it; none, "". */
+const answerOf = ({ picked, typed }: Answers, key: string) => {
+  const chosen = picked[key] ?? [];
+  const own = chosen.includes(OTHER) ? (typed[key]?.trim() ?? "") : "";
+  return [...chosen.filter((label) => label !== OTHER), own].filter(Boolean).join(", ");
+};
 
 const clip = (text: string, max = 28) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
@@ -175,43 +182,66 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
   );
 }
 
-/** A question's options (one to pick, or several for multiSelect), then a box for an answer of one's own: for one choice, it stands in for the option. */
+/**
+ * A question's options (one to pick, or several for multiSelect), then Something else, one more of them: its radio (or
+ * checkbox), and what's typed in its words' place, no field of its own. Typing in it, or clicking into it, picks it (for one
+ * choice, in place of the option picked); picking another option, or unpicking it, clears it.
+ */
 function Options({ question: q, answer: key, answers, setAnswers }: { question: Question; answer: string; answers: Answers; setAnswers: SetAnswers }) {
   const chosen = answers.picked[key] ?? [];
+  const typedRef = useRef<HTMLInputElement>(null);
   const pick = (labels: string[]) => setAnswers((all) => ({ ...all, picked: { ...all.picked, [key]: labels } }));
   const type = (text: string) => setAnswers((all) => ({ ...all, typed: { ...all.typed, [key]: text } }));
-  const options = q.options.map((o) => (
-    <label key={o.label} className="question-option">
-      {q.multiSelect ? (
-        <Checkbox.Root className="checkbox" checked={chosen.includes(o.label)} onCheckedChange={(on) => pick(on === true ? [...chosen, o.label] : chosen.filter((l) => l !== o.label))}>
-          <Checkbox.Indicator><Check size={11} strokeWidth={3} /></Checkbox.Indicator>
-        </Checkbox.Root>
-      ) : (
-        <RadioGroup.Item className="radio" value={o.label}><RadioGroup.Indicator className="radio-dot" /></RadioGroup.Item>
-      )}
-      <span className="question-option-text">
-        <span className="question-option-label">{o.label}</span>
-        {o.description && <span className="question-option-description">{o.description}</span>}
-      </span>
-    </label>
-  ));
+  const toggle = (label: string, on: boolean) => {
+    pick(on ? [...chosen, label] : chosen.filter((l) => l !== label));
+    if (label === OTHER && !on) type("");
+  };
   const choose = (label: string) => {
     pick([label]);
-    type("");
+    if (label !== OTHER) type("");
   };
-  const other = (text: string) => {
-    type(text);
-    if (!q.multiSelect && text.trim()) pick([]);
-  };
-  return (
-    <>
-      {q.multiSelect ? (
-        <div className="question-options" role="group" aria-label={q.question}>{options}</div>
-      ) : (
-        <RadioGroup.Root className="question-options" aria-label={q.question} value={chosen.at(0) ?? ""} onValueChange={choose}>{options}</RadioGroup.Root>
-      )}
-      <input className="question-other" aria-label={`Your own answer to: ${q.question}`} placeholder="Something else…" value={answers.typed[key] ?? ""} onChange={(e) => other(e.target.value)} />
-    </>
+  /** Something else, picked as it's typed in or clicked into. */
+  const own = () => !chosen.includes(OTHER) && pick(q.multiSelect ? [...chosen, OTHER] : [OTHER]);
+  /** Its radio or checkbox clicked (not reached by the arrow keys): the cursor into its words. */
+  const into = (e: MouseEvent) => e.detail > 0 && typedRef.current?.focus();
+  const control = (label: string) =>
+    q.multiSelect ? (
+      <Checkbox.Root className="checkbox" checked={chosen.includes(label)} onCheckedChange={(on) => toggle(label, on === true)} onClick={label === OTHER ? into : undefined}>
+        <Checkbox.Indicator><Check size={11} strokeWidth={3} /></Checkbox.Indicator>
+      </Checkbox.Root>
+    ) : (
+      <RadioGroup.Item className="radio" value={label} onClick={label === OTHER ? into : undefined}><RadioGroup.Indicator className="radio-dot" /></RadioGroup.Item>
+    );
+  const options = [
+    ...q.options.map((o) => (
+      <label key={o.label} className="question-option">
+        {control(o.label)}
+        <span className="question-option-text">
+          <span className="question-option-label">{o.label}</span>
+          {o.description && <span className="question-option-description">{o.description}</span>}
+        </span>
+      </label>
+    )),
+    <div key={OTHER} className="question-option question-option-other">
+      {control(OTHER)}
+      <input
+        ref={typedRef}
+        className="question-other question-option-label"
+        aria-label={`Your own answer to: ${q.question}`}
+        placeholder="Something else…"
+        value={answers.typed[key] ?? ""}
+        onPointerDown={own}
+        onChange={(e) => {
+          type(e.target.value);
+          own();
+        }}
+      />
+    </div>,
+  ];
+  return q.multiSelect ? (
+    <div className="question-options" role="group" aria-label={q.question}>{options}</div>
+  ) : (
+    <RadioGroup.Root className="question-options" aria-label={q.question} value={chosen.at(0) ?? ""} onValueChange={choose}>{options}</RadioGroup.Root>
   );
 }
 

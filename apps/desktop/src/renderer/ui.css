@@ -221,7 +221,6 @@
 .input,
 .command-input,
 .setting input,
-.question-other,
 .secret-input,
 .reply-field,
 .skill-editor,
@@ -247,7 +246,6 @@
 }
 
 .input:focus,
-.question-other:focus,
 .secret-input:focus,
 .reply-field:focus,
 .pr-comment-editor textarea:focus,
@@ -261,7 +259,6 @@
 .composer textarea::placeholder,
 .composer-title::placeholder,
 .setting input::placeholder,
-.question-other::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
 .pr-choose-input::placeholder {

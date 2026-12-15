@@ -263,17 +263,22 @@ const HELPERS = () => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
       const asks = q(".asks");
-      const options = [...asks.querySelectorAll(".question-option")];
+      const options = [...asks.querySelectorAll(".question-option:not(.question-option-other)")];
       const steps = [...asks.querySelectorAll(".asks-step")];
-      const other = q(".question-other", asks);
+      // Something else, the last option: its radio against what's typed in it as an option's is against its label, in the
+      // same columns (an input has no words to measure, so their boxes).
+      const own = q(".question-option-other", asks);
+      const [radio, label, ownRadio, typed] = [q(".radio", options[0]), q(".question-option-label", options[0]), q(".radio", own), q(".question-other", own)].map(a.box);
       return {
         icons: [...steps.map((s) => a.off(q("svg", s), s)), ...options.map((o) => a.off(q(".radio", o), q(".question-option-label", o)))],
-        backgrounds: [...steps.map((s) => a.centered(s, q("svg", s))), a.centered(options[1], q(".radio", options[1]))],
-        column: a.round(a.box(q(".radio", options[0])).left - (other.getBoundingClientRect().left + 1 + parseFloat(getComputedStyle(other).paddingLeft))),
+        backgrounds: [...steps.map((s) => a.centered(s, q("svg", s))), a.centered(options[1], q(".radio", options[1])), a.centered(own, q(".radio", own))],
+        own: [a.round(ownRadio.mid - typed.mid - (radio.mid - label.mid)), a.round(ownRadio.left - radio.left), a.round(typed.left - label.left)],
+        last: asks.querySelector(".question-options > :last-child") === own,
       };
     });
     check(got.icons.length === 4 && near(got.icons), `${theme}: the sequence's steps' icons and a question's radios on their words' lowercase letters' middle`, got.icons);
-    check(near([...got.backgrounds, got.column]), `${theme}: a step's and an option's background around what's in it, the radios over the words typed under them`, got);
+    check(near(got.backgrounds), `${theme}: a step's and an option's background around what's in it`, got.backgrounds);
+    check(got.last && near(got.own), `${theme}: Something else the last option, its radio and its words as an option's are, in their columns`, got);
   });
   await page.locator('.asks button:text-is("Skip")').click();
 

@@ -740,9 +740,12 @@ label, the secret's name, what it waits for, the call's line cut short; `--text-
 `--bubble` in `--text`, a question answered but not yet sent with `Check` for its icon; then the step shown, 12 in: what
 it's about (`--text-sm`, `--faint`, one line, cut short), only where nothing around it says (a spec's ask in Chat view, a
 background agent's call), then its question or line (`--text-lg`, 500), then what answers it: its options as a question's
-are (a radio or a checkbox each, its words, what it means under them), then Something else…; the secret's hidden field and
-"Encrypted on your computer. The AI never sees this key."; a field to reply on (`ReplyField`), Enter sending it; a plugin
-tool's input, as it's to be given (Code). Under it, on the card's own `--bg` (no strip of a gray of its own), 12 in as its
+are (a radio or a checkbox each, its words, what it means under them), the last Something else…, one more of them, no field
+of its own: its radio or checkbox, and what's typed in it where an option's words are, in theirs (the words before any,
+`--text`); typing in it or clicking into it picks it (one choice: in place of the option picked), and picking another, or
+unpicking it, clears it; the secret's hidden field and "Encrypted on your computer. The AI never sees this key."; a field to
+reply on (`ReplyField`), Enter sending it; a plugin tool's input, as it's to be given (Code). Under it, on the card's own
+`--bg` (no strip of a gray of its own), 12 in as its
 words are: the step's buttons at its left, under its words, its main one first: Next and Skip (Submit on its call's last
 question; either only once it's answered), Save and Skip, Allow, Always allow (a plugin's tool) and Deny; none for a field
 to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one. Answered, a step goes at

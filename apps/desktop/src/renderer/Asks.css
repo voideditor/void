@@ -97,7 +97,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A question's options: its radio (or checkbox) on its label's lowercase letters' middle, both in the middle of its background, over the words typed under them. */
+/* A question's options: its radio (or checkbox) on its label's lowercase letters' middle, both in the middle of its background; the last, Something else. */
 .question-options {
   display: flex;
   flex-direction: column;
@@ -124,17 +124,32 @@
   line-height: 17px;
 }
 
-.question-other,
+/* Something else: what's typed where an option's label is, as its label is (its words, before any, as dark), no field of its
+   own; the cursor in it as it's clicked. */
+.question-other {
+  flex: 1;
+  min-width: 0;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: text;
+  user-select: text;
+}
+
+.question-other::placeholder {
+  color: var(--text);
+  opacity: 1;
+}
+
 .secret-input {
   width: 100%;
   height: var(--control-md);
   padding: 0 8px;
+  font-family: var(--font-mono);
   font-size: var(--text-sm);
   user-select: text;
-}
-
-.secret-input {
-  font-family: var(--font-mono);
 }
 
 .secret-note {

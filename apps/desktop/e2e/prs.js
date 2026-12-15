@@ -342,7 +342,14 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check((await page.locator(".pr-title").innerText()).startsWith("Read the port from the environment") && (await page.locator(".pr-number").innerText()) === "#7", "it shows the pull request's title and number");
   check((await page.locator(".pr-state").innerText()) === "Open", "that it's open", await page.locator(".pr-state").innerText());
   check((await page.locator(".pr-branches").innerText()).includes("feature → main"), "its branches", await page.locator(".pr-branches").innerText());
-  check((await page.locator(".pr-github").getAttribute("href")) === "https://github.com/acme/demo/pull/7", "and links to it on GitHub");
+  // Its link, pointed at: View on GitHub, a command that can't be read as its state (Open, beside it).
+  await page.locator(".pr-github").hover();
+  const githubTip = await until(async () => {
+    const tips = await page.locator(".tooltip").allInnerTexts();
+    return tips.length === 1 && tips[0];
+  }, 3000);
+  check((await page.locator(".pr-github").getAttribute("href")) === "https://github.com/acme/demo/pull/7" && githubTip === "View on GitHub", "and links to it on GitHub, its tooltip View on GitHub", githubTip);
+  await page.locator(".pr-title").hover();
   const files = await page.locator(".pr-files .changed-file-toggle").evaluateAll((els) => els.map((el) => [el.querySelector(".changed-file-name").textContent, el.querySelector(".changed-file-folder")?.textContent ?? ""]));
   check(JSON.stringify(files) === JSON.stringify([["app.ts", "src"], ["README.md", ""]]), "Files changed shows first, file by file: each one's name, then its folder", files);
   check((await page.locator(".pr-tab", { hasText: "Files changed" }).innerText()).includes("2"), "with their count on its tab");

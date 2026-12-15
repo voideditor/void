@@ -153,6 +153,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "each bot's row: its robot where a task's status icon is (blue, then purple: one color to a bot in its project), its name where a task's title is",
     robots,
   );
+  // Where it runs, where a task's priority is: pointed at, its tooltip says what it does, never a command (Run locally).
+  const whereIcon = botRow("Tests").locator(".bot-where");
+  await whereIcon.hover();
+  const whereTip = await until(async () => {
+    const tips = await page.locator(".tooltip").allInnerTexts();
+    return tips.length === 1 && tips[0];
+  }, 3000);
+  check(whereTip === "Runs locally" && (await whereIcon.getAttribute("aria-label")) === "Runs locally", "where a bot runs, pointed at, says what it does: Runs locally", whereTip);
+  await page.locator(".kanban .board-title").hover();
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");

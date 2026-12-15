@@ -57,7 +57,7 @@ export function ReviewSettings() {
   // Its row from the first frame, set once it's read: nothing under it moves as it comes.
   return (
     <label className="setting setting-switch">
-      <Tip label="Cancel a run if a newer commit is created">
+      <Tip label="Cancels a run if a newer commit is created">
         <span>Cancel stale PR reviewers</span>
       </Tip>
       <Switch.Root className="switch" checked={cancel === true} disabled={cancel === undefined} onCheckedChange={change}>

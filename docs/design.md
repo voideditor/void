@@ -582,7 +582,11 @@ empty box where its own would be (`.composer-hint`, its color and size, the box'
 
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation); a shortcut after its words at 60% (Keys). Only
 where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
-no apostrophes, colons or commas ("Expand ⇧↩", "Just me", "Filter by person"). It shows while its thing is pointed at,
+no apostrophes, colons or commas ("Expand ⇧↩", "Just me", "Filter by person"). They read one way: on a button, what
+clicking it does, a command ("Start", "View on GitHub"); on anything else (a state, an option to pick), what it is or
+does, never a command (a verb in its -s form: "Runs locally", not "Run locally"; "Queues for later"). A first word that's
+a verb and an adjective or a noun too (Open, Clear, Close, Copy, Live) only where the rest says which ("View on GitHub",
+not "Open on GitHub" by a pull request's Open; "Slower copy", not "Copy (slower)"). It shows while its thing is pointed at,
 or focused from the keyboard; never when a menu its thing opened closes and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
@@ -840,7 +844,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `RotateCw` (as its group's), with How often before it: Every hour, day or week: a task as any, made and opened as a run task is, then asked
   again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
-  makes in its tooltip (Menu): "Adds to In progress", "Queue for later", "Reviews new PRs", "Runs on a schedule"); a PR reviewer or a recurring task runs on this computer, nothing
+  makes in its tooltip (Menu): "Adds to In progress", "Queues for later", "Reviews new PRs", "Runs on a schedule"); a PR reviewer or a recurring task runs on this computer, nothing
   to pick (the cloud's out of the app for now). Just me isn't a choice here: only while it's on (the board's ⋯
   turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; no tooltip, it says what it is; an × that turns it off), right by Send one line, left of what it makes (and How often) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
@@ -1054,7 +1058,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how every new worktree (a task's, a branch's, a review's) is made: Fast copy (`Rocket`), by the copy-on-write
   tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git (`GitBranch`), by
   git alone, without them (slower). On Windows the other way round (`defaultWorktreeMode`), its clones file by file and
-  so far slower than git: Git, picked at first, and Copy (slower).
+  so far slower than git: Git, picked at first, and Slower copy.
   Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
   which asks first ("Remove OpenAI?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
   the right under them, + (`Plus`, Add provider), which opens the list
@@ -1064,7 +1068,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
   its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
   was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
-  after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancel a run if a newer commit is created"
+  after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancels a run if a newer commit is created"
   (PR reviewers). Toggles ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
   the sidebar's update button does.

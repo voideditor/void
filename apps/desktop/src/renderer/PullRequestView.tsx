@@ -104,8 +104,8 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
           <span className={clsx("pr-state", state)}><PullRequestIcon pr={pr} size={13} />{label}</span>
           <span className="pr-branches"><b>{pr.author}</b> · <code>{pr.headRefName}</code> → <code>{pr.baseRefName}</code></span>
           <span className="pr-counts"><span className="added">+{pr.additions}</span> <span className="removed">−{pr.deletions}</span></span>
-          <Tip label="Open on GitHub">
-            <a className="icon-button pr-github" href={pr.url} target="_blank" rel="noreferrer" aria-label="Open on GitHub"><ExternalLink size={13} /></a>
+          <Tip label="View on GitHub">
+            <a className="icon-button pr-github" href={pr.url} target="_blank" rel="noreferrer" aria-label="View on GitHub"><ExternalLink size={13} /></a>
           </Tip>
         </div>
       </header>

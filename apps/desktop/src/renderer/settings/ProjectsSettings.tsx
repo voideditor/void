@@ -12,7 +12,7 @@ import "./Settings.css";
 // Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
 const windows = defaultWorktreeMode(platform) === "git";
 const MODES: Segment<WorktreeMode>[] = [
-  { value: "cow", label: windows ? "Copy (slower)" : "Fast copy", icon: <Rocket size={14} /> },
+  { value: "cow", label: windows ? "Slower copy" : "Fast copy", icon: <Rocket size={14} /> },
   { value: "git", label: "Git", icon: <GitBranch size={14} /> },
 ];
 

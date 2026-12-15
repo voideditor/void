@@ -483,6 +483,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(saved?.length === 1 && saved[0].path === "src/app.ts" && saved[0].line === 3 && saved[0].side === "RIGHT", "it's kept on this computer, on line 3 of the new file", saved);
   check(!ghCalls().some((c) => c.args.includes("POST")), "and nothing is posted yet");
   check((await page.locator(".pr-review-bar").innerText()).includes("1 pending comment"), "the files say one comment is pending, with Submit review");
+  const reviewBarFill = await page.locator(".pr-review-bar").evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(reviewBarFill === "rgba(0, 0, 0, 0)", "its bar on the page, as the Changes pane's is, no gray strip of its own", reviewBarFill);
   await shot("light-pr-pending");
 
   // A comment on a removed line is on its old side.

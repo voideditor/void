@@ -188,6 +188,21 @@ const saved = (t) => JSON.parse(threadFile(t));
     "the questions are steps of the sequence over the input box, by their labels: the first shown, a radio button per option and a box for an answer of one's own",
     first,
   );
+  // One surface, as a dialog is: its buttons on the card's own background (no strip of a gray of their own), as far in from
+  // its right and its bottom as its words are from its left.
+  const foot = await asks.evaluate((el) => {
+    const card = el.getBoundingClientRect();
+    const strip = el.querySelector(".asks-foot");
+    const last = strip?.querySelector("button:last-child")?.getBoundingClientRect();
+    const title = el.querySelector(".asks-title")?.getBoundingClientRect();
+    return {
+      fill: strip && getComputedStyle(strip).backgroundColor,
+      left: title && Math.round(title.left - card.left),
+      right: last && Math.round(card.right - last.right),
+      bottom: last && Math.round(card.bottom - last.bottom),
+    };
+  });
+  check(foot.fill === "rgba(0, 0, 0, 0)" && foot.right === foot.left && foot.bottom === foot.left, "its buttons on the card's own background, no gray strip, as far in from its right and bottom as its words from its left", foot);
   check((await page.locator(".messages .asks, .messages .question-option").count()) === 0, "nothing of them in the chat: its call is a line");
   const next = asks.getByRole("button", { name: "Next" });
   check(await next.isDisabled(), "Next waits until the question has an answer");

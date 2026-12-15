@@ -81,14 +81,14 @@
   overflow-y: auto;
 }
 
-/* Under it, a strip of --bubble: how far along at its left, its buttons at its right, its main one last. */
+/* Under it, on the card's own --bg as a dialog's buttons are (no strip of a gray of its own), 12 in as its words are: how far
+   along at its left, its buttons at its right, its main one last. */
 .asks-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 8px 10px;
-  background: var(--bubble);
+  padding: 0 12px 12px;
 }
 
 .asks-count {

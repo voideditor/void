@@ -133,7 +133,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
               <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
             </ChatPane>
           )}
-          <Suggestion>{floating(spec, asks, resume ?? suggestion)}</Suggestion>
+          <Suggestion>{resume ?? suggestion}</Suggestion>
           <PinnedPlan part={pinned} hidden={spec} />
           <Running work={work} onOpen={onOpenRunning} />
           <AsksDock asks={asks} hidden={spec} />
@@ -158,8 +158,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   );
 }
 
-/** What floats over all that's over the input box (Resume, the green button): nothing while Chat view's asks are over it. */
-const floating = (spec: boolean, asks: Ask[], suggestion: ReactNode): ReactNode => (!spec && asks.length > 0 ? null : suggestion);
 
 /** Its input box; archived (restoreOf), a bar in its place: its icon, Archived, and Restore (or Reopen). */
 function InputOrArchived({ restore, children }: { restore: ThreadViewProps["restore"]; children: ReactNode }) {

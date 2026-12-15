@@ -796,8 +796,8 @@ once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat view, every ask a chat waits on (its replies', its background agents', and a spec's seen in
 Chat view) is in one, over its input box (in its column, 6 over it, under the plan and Running), never in
-the chat, whose call is a line as any; while it's there, nothing floats over the input box (Create PR, Resume: back once
-it's answered). In Spec view, each message's own are under it, and those that name none (a tool call
+the chat, whose call is a line as any; Resume and the green button float over it, as over all that's over the input box
+(Ship button). In Spec view, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 Settled, each stays in the chat as its call's line: a call that failed is in `--danger`, opening to its error in it; one the
 user said no to (questions skipped, a secret not given, a call not allowed, an agent's own too: `shared/saidNo.ts`) is no

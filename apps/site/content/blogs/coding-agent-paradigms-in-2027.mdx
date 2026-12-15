@@ -1,5 +1,5 @@
 ---
-title: "Coding Agent Paradigms in 2027"
+title: "Swarm-driven development"
 author: "Andrew Pareles"
 publishedAt: "2026-12-12"
 description: "A few ideas regarding coding agent paradigms."
@@ -8,9 +8,9 @@ description: "A few ideas regarding coding agent paradigms."
 
 
 
-Void introduces a new paradigm, and the goal of this blog is to illustrate how we got here.
+This is a short blog about how we arrived at some of the design principles behind Void.
 
-To start, let's discuss the old paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There is a large speed advantage working with agents this way, but it comes with a cost: context sharding. If two agents overlap even slightly, or a design changes, syncing the agents had a lot of complexity and overhead.
+To start, let's discuss the old coding agent paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There was a large speed advantage working with agents this way, but it came at a cost: context sharding. If two agents overlapped even slightly, or a design changed, syncing the agents had a lot of overhead.
 
 <LabeledImage
   src="/full-duplex/parallel-agents.png"
@@ -22,7 +22,9 @@ To start, let's discuss the old paradigm from 2025, which was to work directly w
 
 
 
-Void was inspired by re-abstracting this paradigm so that context sharding isn't a problem. It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, and although PRs, CI, and even chats are all clunky, we must create abstractions on top of them rather than attempting to replace them. 
+Void was inspired by re-abstracting this paradigm so that context sharding isn't a problem: both in your chats and on your team.
+
+It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, so although PRs, CI, and even chats are clunky, we must create abstractions on top of them rather than attempting to replace them.
 
 
 
@@ -69,8 +71,23 @@ Before the standardization of Tools existed (which specified `id`s and JSON gram
 
 The user-side implementation of Spec mode in Void is done using the same idea.
 
+<Image
+  src="/full-duplex/spec-mode.png"
+  width="765"
+  height="610"
+  className="mx-auto h-auto w-full rounded-lg"
+  alt="Void's Spec view: four spec items. Items 1 to 3 are in progress; under item 3, the agent asked where tokens should go on Linux with no keyring, and the user answered An encrypted file. Item 4, sent last, is done, with the agent's result under it. Tabs show the Swarm Manager and Agents 1 to 3."
+/>
 
-Tests are a long-term specification of your project too. If progress is made from creating abstractions over the specifications of one's project, then it makes sense to create interfaces for managing them too. Void implements bots, a generalization of tests that run on pull requests. They are an intelligent version of CI, and integrate naturally into existing PR and CI pipelines.
+Tests are a long-term specification of your project too, so it makes sense to create interfaces for working with them. Void implements an intelligent version called "bots" that review your change after every commit. They're a dynamic version of CI that syncs across your team, runs locally, and integrates naturally into existing PR and CI pipelines.
+
+<Image
+  src="/full-duplex/bots.png"
+  width="527"
+  height="373"
+  className="mx-auto h-auto rounded-lg"
+  alt="A task's Background tab in Void. Running now: UI quality and Code quality reviewing the newest commit. Past: Security failed the commit before it; Code quality, UI quality and Flash passed it."
+/>
 
 
 Swarm intelligence is new, and companies will soon be bottlenecked on their ability to manage end-to-end software factories that can take advantage of them reliably. We're very excited about this. 2026 was a relatively boring year in terms of AI interface evolution, but 2027 will not be.

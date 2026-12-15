@@ -517,7 +517,7 @@ ends near it (answered without its tools, say) leaves its summary being written 
 way, is at its start. A chat with Claude on Anthropic's own API, whose prompt cache keeps what began its last turn an hour, left
 idle 50 minutes at 200k tokens or more, is compacted then, while the cache still has it (Claude Code's idle compaction):
 Compacted, a message of its own at its end, as /compact's, and the reply after the pause goes on from it. A reply stopped shows
-no Compacting. Nothing in Spec view folds: it's a chat (A spec's messages).
+no Compacting. In Spec view, only a message's followups fold, as a run of tool calls does (A spec's messages).
 
 ### Section label — `.section-label`
 
@@ -756,7 +756,8 @@ Chat view) is in one, over its input box (in its column, 6 over it, under the pl
 the chat, whose call is a line as any; while it's there, nothing floats over the input box (Create PR, Resume: back once
 it's answered). In Spec view, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
-Settled, each stays in the chat as its call's line: a call that failed is in `--danger`, opening to its error in it; one the
+Settled, each stays in the chat as its call's line (in Spec view, a spec's among its message's followups, its answer under
+it): a call that failed is in `--danger`, opening to its error in it; one the
 user said no to (questions skipped, a secret not given, a call not allowed, an agent's own too: `shared/saidNo.ts`) is no
 failure, its line as any call's, opening to Skipped (questions, a secret) or Denied (a call), in `--muted`; the agent's told
 it in full.
@@ -1170,16 +1171,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lowercase letters' middle (`.spec-mark`, 14): what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
   `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
-  `CircleStop` in `--faint`. Under each, in the order the agent put them there, its notes (tell_user) and visuals
-  (show_widget) about it, as a reply's words and visuals are; what it asked them about it, once answered, as a call's quiet
-  line (each question, `MessageCircleQuestion`; a secret, `KeyRound`, Asked for its name; what it waited for, its words as
-  a reply's), then their answer as their message. What it asks and waits on is under it (Asks), and what names no message
-  after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool calls)
-  shows, nor anything to act on a message by but its pencil (Editing a message): no numbers, carets or other buttons, and
+  `CircleStop` in `--faint`. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
+  run of tool calls' is (`MessagesSquare`, "3 followups", its Caret; `--hover` behind it pointed at), closed at first, that
+  opens at once to them along a thin rule, a line each, in the order they went: the agent's notes (tell_user, `Info`, in
+  Markdown, the line's size) and visuals (show_widget, `Shapes`) about it, and what it asked them about it once answered
+  (each question, `MessageCircleQuestion`; what it waited for, `Hourglass`, its few words, then all of it; a secret,
+  `KeyRound`, Asked for its name), in `--muted`; and what the user said about it under what it answers, `CornerDownRight`
+  in `--text`, theirs (answers to questions asked together, each under its own): a followup, never a message of the
+  chat's. Closed, they're there all the same, laid out (a visual measured), taking no room and out of reach, so they open
+  whole; each stays open or closed as it was left. What it asks and waits on is under them (Asks), and what names no
+  message after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool
+  calls) shows, nor anything to act on a message by but its pencil (Editing a message): no numbers or other buttons, and
   nothing marks one done, drops or replies to it (the agent marks it done, item_status). A note or a visual waits on no
-  one. Someone else's task's is the same, its asks as their quiet lines, nothing to answer or edit.
+  one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
-  answer too; not an agent's report, a command's output, or files sent with no words), has a pencil at its left (`Pencil`
+  answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil at its left (`Pencil`
   14, a small icon button, `.message-edit`), 4 from it (from its state, in Spec view), its middle on its first line's
   lowercase letters' middle, as its state's is: shown while the message is pointed at, its space kept while hidden (Hover buttons), no tooltip. Clicked, the
   message is its edit box in place: the bubble as it was, as wide as the column (its state still at its left), its words in

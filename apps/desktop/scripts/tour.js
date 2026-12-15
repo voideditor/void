@@ -78,8 +78,10 @@ const CHAT = randomUUID();
 const SPEC = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
-// A spec as a chat: what its agent told the user about its first message, and a question it asks about its second.
-const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${id}`, state: "output-available", input: { id, ...input }, output });
+// A spec as a chat: its first message's followups (a question its agent asked, the user's answer, what it told them), and a
+// question it asks about its second.
+let calls = 0;
+const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${++calls}`, state: "output-available", input: { id, ...input }, output });
 thread(SPEC, WT2, "fix-totals", "Fix totals", {
   mode: "spec",
   messages: [
@@ -88,10 +90,15 @@ thread(SPEC, WT2, "fix-totals", "Fix totals", {
     {
       id: randomUUID(), role: "assistant", text: "", createdAt: at + 2, finished: true,
       parts: [
-        said("item_status", 1, { status: "done" }),
-        said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }),
+        said("item_status", 1, { status: "in_progress" }),
+        said("ask_user_options", 1, { questions: [{ question: "Should totals already saved round too?", header: "Saved", options: [{ label: "Only new ones" }, { label: "Round them all" }] }] }, { asked: true }),
         said("ask_user_options", 2, { questions: [{ question: "How should refunds round?", header: "Refunds", options: [{ label: "Half up", description: "As totals do" }, { label: "Banker's", description: "Half to even" }] }] }, { asked: true }),
       ],
+    },
+    { id: randomUUID(), role: "user", text: "[text 1] Should totals already saved round too? Only new ones", createdAt: at + 3 },
+    {
+      id: randomUUID(), role: "assistant", text: "", createdAt: at + 4, finished: true,
+      parts: [said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }), said("item_status", 1, { status: "done" })],
     },
   ],
 });
@@ -561,6 +568,12 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
   await shot("spec");
+  // Its first message's followups opened: the question asked, the answer under it, what the agent told them.
+  const followups = page.locator(".messages:not([hidden]) .spec-followups").first();
+  await followups.locator(":scope > .tool-call-head").click();
+  await page.mouse.move(0, 0);
+  await shot("spec-followups");
+  await followups.locator(":scope > .tool-call-head").click();
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();

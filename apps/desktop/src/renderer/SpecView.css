@@ -1,5 +1,5 @@
 /*
- * Spec mode (docs/design.md, A spec's messages): a chat, each of the user's messages with what the agent put to them about it,
+ * Spec mode (docs/design.md, A spec's messages): a chat, each of the user's messages with its followups folded under it,
  * spaced as a chat's are.
  */
 .spec-view,
@@ -51,10 +51,50 @@
   background: var(--busy);
 }
 
-/* What the agent asked them, as its call's line: all of it, wrapping. */
-.spec-asked .tool-call-title {
-  white-space: normal;
+/*
+ * A message's followups: its line (a call's, `.tool-call-head`), then, opened, a line each along a thin rule (ToolCall.css, as
+ * an opened run of calls). Closed, there all the same, laid out at its width, but taking no room and out of reach (inert).
+ */
+.spec-followups[data-state="closed"] > .spec-followups-body {
+  height: 0;
+  overflow: hidden;
+}
+
+/* A followup: its icon, then its words, in --muted as a call's line is; the user's in --text, theirs, the icon too. */
+.spec-followup {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 1px 0;
+  color: var(--muted);
+  line-height: var(--leading-md);
+}
+
+.spec-followup.theirs {
+  color: var(--text);
+}
+
+/* Its middle on its words' first line's lowercase letters' middle, as a call's line's icon is. */
+.spec-followup > svg {
+  flex: none;
+  margin-top: 5px;
+}
+
+/* Its words as they went, every line, to select; a visual as wide as what's left of the line. */
+.spec-followup-body {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+/* A note's (and what an ask waited for in full): in the line's size, not a reply's. */
+.spec-followup-body .markdown {
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
 }
 
 /*

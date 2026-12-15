@@ -1,4 +1,4 @@
-See the [website](https://void-dispatch.com) and [blog](https://void-dispatch.com/blogs/coding-agent-paradigms-in-2027) for details.
+See the [website](https://void-dispatch.com) and [blog](https://void-dispatch.com/blogs/swarm-driven-development) for details.
 
 
 <details>

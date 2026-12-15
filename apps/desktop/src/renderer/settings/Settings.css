@@ -46,6 +46,11 @@
   width: 104px;
 }
 
+/* A picker that's a setting's value: at the row's right, as a switch and a button are (its menu lined up with its right). */
+.setting > .pill {
+  margin-left: auto;
+}
+
 /* A setting's value, or how a provider's signed in. */
 .setting-value,
 .provider-how {
@@ -185,10 +190,6 @@
   margin-top: 4px;
 }
 
-.connect-another {
-  margin-top: 8px;
-}
-
 .setting-switch {
   justify-content: space-between;
   gap: 16px;
@@ -272,18 +273,14 @@
   font-size: var(--text-sm);
 }
 
-.setting.share-new {
-  margin-top: 8px;
+/* Settings › Team's New team: a button under the teams, a little apart, at their left (its name typed in its place). */
+.share-new {
+  margin-top: 16px;
 }
 
 /* Settings › Team's teams, each its rows, apart from the one before it. */
 .team-settings + .team-settings {
   margin-top: 16px;
-}
-
-/* Its words on the values' line: in by the button's padding and border no more. */
-.setting.share-new > .button.ghost {
-  margin-left: -13px;
 }
 
 /* What a link into Settings points at (SettingsModal's LINKS: Create a new team, Connect a provider): on --selected as it's

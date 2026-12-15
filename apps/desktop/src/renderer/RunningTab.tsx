@@ -99,11 +99,14 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
   open();
 };
 
-/** A card: its state's icon, its kind's (named by its tooltip), its words, how long it's been at it (or how long ago it ended), and Stop while it goes. */
-function Card({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
+/**
+ * A card: its state's icon, its kind's (named by its tooltip), its words, how long it's been at it (or how long ago it ended),
+ * and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
+ */
+function Card({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
   const { stop } = entry;
   return (
-    <div className="list-item card running-card" role="button" tabIndex={0} data-running={entry.key} onClick={onOpen} onKeyDown={pressed(onOpen)}>
+    <div className={clsx("list-item card running-card", picked && "selected")} role="button" tabIndex={0} data-running={entry.key} onClick={onOpen} onKeyDown={pressed(onOpen)}>
       {entry.state}
       <Tip label={entry.kindName}>
         <span className="running-kind">{entry.kind}</span>
@@ -132,7 +135,7 @@ function Card({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
 }
 
 /** A part of the list: its name, how many, and its caret, which folds it; its cards, or (none running) a quiet line saying so. */
-function Part({ label, entries, open, onFold, onPick }: { label: string; entries: Entry[]; open: boolean; onFold: (open: boolean) => void; onPick: (pick: Pick) => void }) {
+function Part({ label, entries, open, picked, onFold, onPick }: { label: string; entries: Entry[]; open: boolean; picked: string | undefined; onFold: (open: boolean) => void; onPick: (pick: Pick) => void }) {
   return (
     <Collapsible.Root className="running-part" data-part={label} open={open} onOpenChange={onFold}>
       <Collapsible.Trigger className="running-fold">
@@ -141,7 +144,7 @@ function Part({ label, entries, open, onFold, onPick }: { label: string; entries
         <Caret open={open} />
       </Collapsible.Trigger>
       <Collapsible.Content className="running-cards">
-        {entries.length === 0 ? <p className="list-item card empty">Nothing running</p> : entries.map((e) => <Card key={e.key} entry={e} onOpen={() => onPick(e.pick)} />)}
+        {entries.length === 0 ? <p className="list-item card empty">Nothing running</p> : entries.map((e) => <Card key={e.key} entry={e} picked={e.key === picked} onOpen={() => onPick(e.pick)} />)}
       </Collapsible.Content>
     </Collapsible.Root>
   );
@@ -149,8 +152,11 @@ function Part({ label, entries, open, onFold, onPick }: { label: string; entries
 
 export type Folds = { now: boolean; past: boolean };
 
-/** Running now (newest first), then Past (the latest to end first), each folding; a card each, opening its page. A bot's Runs too (BotPage). */
-export function RunningList({ entries, folds, onFold, onPick, empty = "Nothing has run yet" }: { entries: Entry[]; folds: Folds; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string }) {
+/**
+ * Running now (newest first), then Past (the latest to end first), each folding; a card each, opening its page. A bot's Runs
+ * too (BotPage), the one in its Transcript `picked`.
+ */
+export function RunningList({ entries, folds, picked, onFold, onPick, empty = "Nothing has run yet" }: { entries: Entry[]; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string }) {
   const listed = entries.filter((e) => e.listed);
   if (listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   const now = listed.filter((e) => e.going).sort((a, b) => b.since - a.since);
@@ -158,25 +164,25 @@ export function RunningList({ entries, folds, onFold, onPick, empty = "Nothing h
   return (
     <div className="messages running-page">
       <div className="messages-inner">
-        <Part label="Running now" entries={now} open={folds.now} onFold={(now) => onFold({ ...folds, now })} onPick={onPick} />
-        {past.length > 0 && <Part label="Past" entries={past} open={folds.past} onFold={(past) => onFold({ ...folds, past })} onPick={onPick} />}
+        <Part label="Running now" entries={now} open={folds.now} picked={picked} onFold={(now) => onFold({ ...folds, now })} onPick={onPick} />
+        {past.length > 0 && <Part label="Past" entries={past} open={folds.past} picked={picked} onFold={(past) => onFold({ ...folds, past })} onPick={onPick} />}
       </div>
     </div>
   );
 }
 
-/** One's page, as a task's is from its board: Back and Background (a bot's: Runs) › what it is, then what it did (A run). */
-export function RunningItem({ pick, entry, cwd, onBack, onOpenFile, crumb = "Background" }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile; crumb?: string }) {
+/** One's page, as a task's is from its board: Back and Background › what it is, then what it did (A run). */
+function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
   return (
     <div className="running-item">
       <div className="bar sub-bar">
-        <Tip label={`Back to ${crumb}`}>
-          <button type="button" className="icon-button bar-back" aria-label={`Back to ${crumb}`} onClick={onBack}>
+        <Tip label="Back to Background">
+          <button type="button" className="icon-button bar-back" aria-label="Back to Background" onClick={onBack}>
             <ArrowLeft size={16} />
           </button>
         </Tip>
         <button type="button" className="crumb" onClick={onBack}>
-          {crumb}
+          Background
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
         {entry?.bot}

@@ -155,7 +155,7 @@ const litIn = (page, selector) =>
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
   const typeKey = async (name, key) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('button:has-text("Add provider")');
+    if ((await page.locator(".connect-list").count()) === 0) await page.click('.settings button[aria-label="Add provider"]');
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.fill(`input[aria-label="${name} API key"]`, key);
   };
@@ -173,7 +173,8 @@ const litIn = (page, selector) =>
   const pageKnows = await page.evaluate(async () => JSON.stringify(await window.api.getAiSettings()));
   check(!pageKnows.includes(anthropicKey) && pageKnows.includes("API key ••••ABCD"), "page only learns the hint");
 
-  await page.click('button[aria-label="Disconnect Anthropic"]');
+  await page.click('button[aria-label="Remove Anthropic"]');
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
   check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
   await section("Toggles");
@@ -206,7 +207,8 @@ const litIn = (page, selector) =>
 
   // A typed key keeps Settings open until it's connected or cancelled, though another section's shown: Back shows it.
   await section("Providers");
-  await page.click('button[aria-label="Disconnect OpenAI"]');
+  await page.click('button[aria-label="Remove OpenAI"]');
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await typeKey("OpenAI", "sk-e2e-fake-openai-WXYZ");
   await section("Toggles");
   await page.click(".page-back", { force: true }); // force: it's aria-disabled

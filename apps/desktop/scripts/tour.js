@@ -343,13 +343,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".bot-page .doc").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
-    // Its Runs, as the Background tab lists them; one opened in its place (Runs › its task): what it found, then its review chat.
+    // Its Runs, as the Background tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
     await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-card").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-runs");
     await page.locator(".bot-page .running-card").first().click();
-    await page.locator(".bot-page .running-item .run-view .message").first().waitFor();
+    await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run");
   }

@@ -225,27 +225,30 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { listed, parts, runsPicked },
   );
 
-  // ---- a run clicked: its page in the tab's place, as the Background tab opens one (A run): Back and Runs › its task, what it
-  // found, then its review chat, on the bot's page still; Back, the list again, Past open as it was
+  // ---- a run clicked: its Transcript beside the list, as the side column is beside a chat (its tab, its ×), what the
+  // Background tab shows of it (A run): what it found, then its review chat; the list stays, its card picked out, the bot's
+  // page still. Its × closes it.
   await page.locator(pastCards).first().click();
-  await page.locator(".bot-page .running-item .run-view .message").first().waitFor({ timeout: 5000 });
+  await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const shown = await page.evaluate(() => ({
-    crumb: document.querySelector(".bot-page .running-item .sub-bar .crumb")?.textContent ?? null,
-    back: document.querySelector(".bot-page .running-item .sub-bar .bar-back")?.getAttribute("aria-label") ?? null,
-    titled: document.querySelector(".bot-page .running-item .sub-bar .bar-title")?.textContent ?? null,
-    found: document.querySelector(".bot-page .run-view .review-found .block-head")?.textContent ?? null,
-    said: document.querySelector(".bot-page .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
+    tab: document.querySelector(".bot-page .bot-transcript .side-tab.selected .label")?.textContent ?? null,
+    right: document.querySelector(".bot-page .bot-transcript").getBoundingClientRect().left > document.querySelector(".bot-page .running-page").getBoundingClientRect().right - 1,
+    cards: document.querySelectorAll(".bot-page .running-card").length,
+    picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running),
+    found: document.querySelector(".bot-page .bot-transcript .review-found .block-head")?.textContent ?? null,
+    said: document.querySelector(".bot-page .bot-transcript .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
-    same(shown, { crumb: "Runs", back: "Back to Runs", titled: "Fix the totals", found: "Nothing tests the rounding", said: true, page: "Tests" }),
-    "a run clicked: its page in the tab's place (Back to Runs, Runs › its task: what it found, its review chat), the bot's page still",
+    same(shown, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], found: "Nothing tests the rounding", said: true, page: "Tests" }),
+    "a run clicked: its Transcript at the list's right (what it found, its review chat), the list staying, its card picked out, the bot's page still",
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
-  await page.locator(".bot-page .running-item .sub-bar .bar-back").click();
-  const again = await until(async () => (await page.locator(pastCards).count()) === 2, 3000);
-  check(!!again, "Back (to Runs): the list again, Past open as it was");
+  await page.locator(".bot-page .bot-transcript .side-tab").hover();
+  await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
+  const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-card.selected").count()) === 0, 3000);
+  check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
   // ---- its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none)

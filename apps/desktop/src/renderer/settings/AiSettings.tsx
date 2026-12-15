@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Plus, Trash2 } from "lucide-react";
 import { RadioGroup, Switch } from "radix-ui";
 import { useEffect, useState } from "react";
 import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
 import { api, errorMessage } from "../api";
+import { useConfirm } from "../ConfirmDialog";
+import { Tip } from "../Tip";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
@@ -41,8 +43,14 @@ interface Steps {
  */
 export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
   const { settings, change } = useAiSettingsChange();
+  const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
   if (!settings) return null;
+  // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too).
+  const remove = ({ id, name }: { id: string; name: string }) =>
+    void confirm({ title: `Remove ${name}?`, description: "Its models won’t be offered till it’s connected again.", action: "Remove", danger: true }).then((yes) => {
+      if (yes) void change(() => api.disconnectProvider(id)).catch(() => {});
+    });
   const done = () => {
     setConnecting(false);
     onUnsavedChange(false);
@@ -53,7 +61,11 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
         <div key={p.id} className="setting">
           <span className="setting-label">{p.name}</span>
           <span className="provider-how">{p.how}</span>
-          <button type="button" className="button" aria-label={`Disconnect ${p.name}`} onClick={() => void change(() => api.disconnectProvider(p.id)).catch(() => {})}>Disconnect</button>
+          <Tip label="Remove">
+            <button type="button" className="icon-button" aria-label={`Remove ${p.name}`} onClick={() => remove(p)}>
+              <Trash2 size={14} />
+            </button>
+          </Tip>
         </div>
       ))}
       {/* With none yet, straight to the list. */}
@@ -65,7 +77,13 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
           onEscapeChange={onEscapeChange}
         />
       ) : (
-        <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>Add provider</button>
+        <div className="connect-buttons">
+          <Tip label="Add provider">
+            <button type="button" className="icon-button connect-another" aria-label="Add provider" onClick={() => setConnecting(true)}>
+              <Plus size={14} />
+            </button>
+          </Tip>
+        </div>
       )}
     </>
   );
@@ -195,7 +213,11 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
         </div>
       ))}
       <div className="connect-buttons">
-        <button type="submit" className="button primary" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>Connect</button>
+        <Tip label="Connect">
+          <button type="submit" className="icon-button" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
+            <Plus size={14} />
+          </button>
+        </Tip>
       </div>
     </form>
   );
@@ -203,7 +225,7 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
 
 /** A field to type in, or (with options found, like AWS profiles) to pick in. */
 function FieldInput({ label, field, value, onChange }: { label: string; field: ConnectField; value: string; onChange: (value: string) => void }) {
-  if (field.options?.length) return <Picker label={label} value={value} options={field.options.map((o) => ({ value: o, label: o }))} onChange={onChange} />;
+  if (field.options?.length) return <Picker label={label} value={value} options={field.options.map((o) => ({ value: o, label: o }))} onChange={onChange} align="end" />;
   return <input type={field.secret ? "password" : "text"} aria-label={label} placeholder={field.placeholder ?? ""} value={value} autoComplete="off" spellCheck={false} onChange={(e) => onChange(e.target.value)} />;
 }
 
@@ -226,6 +248,7 @@ export function ChatSettings() {
             value={settings.model ?? ""}
             groups={settings.providers.map((p) => ({ label: p.name, options: settings.models.filter((m) => m.provider === p.id).map((m) => ({ value: m.id, label: m.label })) }))}
             onChange={setDefaultModel}
+            align="end"
           />
         </div>
       )}

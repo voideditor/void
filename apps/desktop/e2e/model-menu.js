@@ -37,7 +37,7 @@ const litIn = (page, selector) =>
     if (!el || !view) return null;
     const box = el.getBoundingClientRect();
     const page = view.getBoundingClientRect();
-    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
+    return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || el.getAttribute("aria-label") || "").trim() };
   }, selector);
 async function until(fn, ms = 10000) {
   const end = Date.now() + ms;

@@ -133,12 +133,12 @@ function CreateTeam() {
     })().catch((err: unknown) => showError("Couldn’t make the team", err));
   };
   return (
-    <Setting label="" className="share-new">
+    <div className="share-new">
       {naming ? (
         <NameInput className="share-new-name" label="Team name" placeholder="Team name" value="" onDone={create} />
       ) : (
-        <button type="button" className="button ghost" onClick={() => setNaming(true)}>New team</button>
+        <button type="button" className="button" onClick={() => setNaming(true)}>New team</button>
       )}
-    </Setting>
+    </div>
   );
 }

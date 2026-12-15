@@ -5,6 +5,25 @@ import { useContext, useEffect, useEffectEvent, useRef, type ReactNode } from "r
 import { platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { Keys } from "./ui/Keys";
+
+/** A placeholder's keys (the task box's ↩ and ⌘↩). */
+const KEYS = /([⌘⇧⌥↩]+)/;
+/** Its own unseen, where Hint draws it. */
+const hinted = (placeholder: string) => (KEYS.test(placeholder) ? "hinted" : undefined);
+
+/**
+ * A placeholder with keys in it, drawn over the empty box as its words would be, its keys as Keys draws them (centered on the
+ * words: a font's ↩ sits high and its ⌘ low). The box's own stays, unseen, for what reads the page.
+ */
+function Hint({ text, empty }: { text: string; empty: boolean }) {
+  if (!empty || !KEYS.test(text)) return null;
+  return (
+    <span className="composer-hint" aria-hidden>
+      {text.split(KEYS).map((part, i) => (i % 2 ? <Keys key={i} keys={part} className="composer-hint-keys" /> : part))}
+    </span>
+  );
+}
 
 interface ComposerProps {
   placeholder: string;
@@ -82,6 +101,7 @@ export function Composer(composer: ComposerProps) {
         {files.length > 0 && <div className="composer-files">{files.map((file, i) => <FileChip key={i} file={file} onRemove={() => onRemoveFile(file)} />)}</div>}
         <textarea
           ref={input}
+          className={hinted(placeholder)}
           rows={1}
           value={text}
           placeholder={placeholder}
@@ -108,6 +128,7 @@ export function Composer(composer: ComposerProps) {
             }
           }}
         />
+        <Hint text={placeholder} empty={text === ""} />
         {props && <div className="composer-props">{props}</div>}
         {beside}
         <SendButton ready={ready} busy={busy} onStop={onStop} />

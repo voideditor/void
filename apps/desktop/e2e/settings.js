@@ -239,6 +239,22 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     faded && { padding: faded.padding, fade: faded.fade, top: sectionOf(faded, "configurations").top },
   );
   await shot("configurations");
+  // Its pickers (Theme, Search engine, each kind of chat's view) at their rows' right, as its switches are; each's arrow in
+  // its middle, its words a pixel up beside it, as words beside icons are.
+  const pickers = await page.evaluate(() => {
+    const section = document.querySelector('.settings-page [data-section="configurations"]');
+    const right = (el) => Math.round(el.getBoundingClientRect().right);
+    const switchRight = right(section.querySelector(".setting .switch"));
+    return [...section.querySelectorAll(".setting > .pill")].map((pill) => {
+      const [box, arrow] = [pill.getBoundingClientRect(), pill.querySelector(".pill-chevron svg").getBoundingClientRect()];
+      return [pill.getAttribute("aria-label"), right(pill) === switchRight, Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(pill.querySelector(".pill-label")).top];
+    });
+  });
+  check(
+    pickers.length >= 5 && pickers.every(([, atRight, centered, up]) => atRight && centered && up === "-1px"),
+    "Toggles' pickers at their rows' right, as its switches are; each's arrow in its middle, its words a pixel up",
+    pickers,
+  );
 
   // ---- Toggles' last row, Version: the app's, and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place

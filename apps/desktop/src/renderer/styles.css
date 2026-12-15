@@ -340,7 +340,7 @@ svg {
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
-.composer-footer .pill-label,
+.pill .pill-label,
 .review-bar .pill-label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
@@ -1012,8 +1012,38 @@ svg {
   grid-column: 1 / -1;
 }
 
+/*
+ * A placeholder with keys in it (Composer's Hint: the task box's ↩ and ⌘↩), drawn over the empty box where its own would be,
+ * as it would be (--faint, the box's size and line), its keys drawn (Keys) on its words' middle; the box's own unseen.
+ */
+.composer textarea.hinted::placeholder {
+  color: transparent;
+}
+
+.composer-hint {
+  padding: 4px 0 7px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--text-lg);
+  line-height: 21px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.new-chat .composer-box > .composer-hint {
+  grid-row: 3;
+  grid-column: 1;
+  align-self: start;
+  font-size: var(--text-md);
+}
+
+.new-chat .composer-box.opened > .composer-hint {
+  grid-column: 1 / -1;
+}
+
 /* What's beside it (Just me, while it's on), one line. */
-.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-props, .send) {
+.new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;

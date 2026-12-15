@@ -481,6 +481,12 @@
   color: var(--muted);
 }
 
+/* A picker's arrow: its icon alone, in the pill's middle (on its line's baseline, it'd sit more than a pixel high). */
+.pill-chevron {
+  display: flex;
+  flex: none;
+}
+
 /*
  * Bars: across the top of the chat and each pane, 32 tall over their 1px line. Tabs or a title at the left, actions at the
  * right, 4 apart. Where nothing's in it, it moves the window.

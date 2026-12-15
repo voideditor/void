@@ -29,7 +29,7 @@ function PickerSetting<T extends string>({ label, options, get, set }: { label: 
     const picked = options.find((option) => option.value === next);
     if (picked) change(picked.value);
   };
-  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} /></Setting>;
+  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} align="end" /></Setting>;
 }
 
 const THEMES: { value: Theme; label: string }[] = [{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];

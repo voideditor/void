@@ -1,13 +1,16 @@
+import { ScrollText, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Group, Panel, Separator } from "react-resizable-panels";
 import { titled } from "../shared/instructions";
 import type { AppState, RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { TabItem } from "./ChatTabs";
 import { updateState } from "./queries";
-import { runEntry, RunningItem, RunningList, type Folds } from "./RunningTab";
+import { ReviewRunView } from "./ReviewRunView";
+import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
-import { openFile, type RunningPick } from "./sideTabs";
+import { openFile } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
@@ -21,7 +24,7 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
  * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, as the
- * Background tab lists them, each opening its page in the tab's place.
+ * Background tab lists them, one clicked opening its Transcript beside them.
  */
 export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
@@ -99,8 +102,9 @@ function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
 
 /**
  * The tasks a bot reviewed as the Background tab lists them (RunningList): Running now, then Past, a card each with its task's
- * title where its bot's name is (each is this bot's); clicked, its page in the tab's place, under Back and Runs › its task
- * (RunningItem), a file it names opening beside its task's chat. None yet: Empty.
+ * title where its bot's name is (each is this bot's). One clicked opens its Transcript beside the list, as the side column is
+ * beside a chat (its tab, its ×, the split's handle): what the Background tab shows of it (A run), the list staying, its card
+ * picked out; a file it names opening beside its task's chat. None yet: Empty.
  */
 function Runs({ state, bot, onOpenFile }: { state: AppState; bot: RepoReviewer; onOpenFile: (threadId: string, file: string, line: number | null) => void }) {
   const runs = useMemo(() => runsOf(state.reviewRuns, state.threads, bot.id), [state.reviewRuns, state.threads, bot.id]);
@@ -111,11 +115,38 @@ function Runs({ state, bot, onOpenFile }: { state: AppState; bot: RepoReviewer; 
   }), [runs, state.repoReviewers]);
   // Past open at first: a bot's runs are mostly done, and they're what its page is for.
   const [folds, setFolds] = useState<Folds>({ now: true, past: true });
-  const [pick, setPick] = useState<RunningPick>(null);
-  const picked = pick && runs.find(({ run }) => run.id === pick.id);
-  if (pick && picked) {
-    const { run, chat } = picked;
-    return <RunningItem crumb="Runs" pick={pick} entry={entries.find((e) => e.key === `run:${run.id}`)} cwd={run.task} onBack={() => setPick(null)} onOpenFile={(file, line) => chat && onOpenFile(chat.id, file, line)} />;
-  }
-  return <RunningList empty="No runs yet" entries={entries} folds={folds} onFold={setFolds} onPick={setPick} />;
+  const [open, setOpen] = useState<string | null>(null);
+  const picked = open === null ? undefined : runs.find(({ run }) => run.id === open);
+  return (
+    <Group orientation="horizontal" className="main-split">
+      <Panel id="runs" minSize="360px" className="main-pane">
+        <RunningList empty="No runs yet" entries={entries} folds={folds} picked={picked && `run:${picked.run.id}`} onFold={setFolds} onPick={(pick) => setOpen(pick.id)} />
+      </Panel>
+      {picked && (
+        <>
+          <Separator className="split-handle" />
+          <Panel id="transcript" defaultSize="45%" minSize="280px">
+            <section className="pane side bot-transcript" aria-label="Transcript" data-pane="side">
+              <div className="bar side-tabs">
+                <div className="side-tab-list">
+                  <div className="side-tab selected">
+                    <span className="side-tab-main">
+                      <ScrollText size={13} />
+                      <span className="label">Transcript</span>
+                    </span>
+                    <button type="button" className="side-tab-close" aria-label="Close Transcript" onClick={() => setOpen(null)}>
+                      <X size={12} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div className="side-body">
+                <ReviewRunView key={picked.run.id} id={picked.run.id} cwd={picked.run.task} onOpenFile={(file, line) => picked.chat && onOpenFile(picked.chat.id, file, line)} />
+              </div>
+            </section>
+          </Panel>
+        </>
+      )}
+    </Group>
+  );
 }

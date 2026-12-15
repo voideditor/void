@@ -235,6 +235,8 @@ between and just in from its edge, so they read (no outline on the letters). Its
 
 A picker's button where there's no room for a field (the model, the effort, a worktree, a chat's mode): 28 tall, `--radius-sm`, its
 icon and words in `--muted`, pointed at, open or not (clicking never darkens them); `--hover` when pointed at or open. Its
+words a pixel up, as every word beside an icon is; its arrow (`ChevronDown`, 12), where it has one, in its middle. In a
+setting's row it's at the row's right, as a switch is, its list lined up with its right. Its
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
 (`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
@@ -546,7 +548,8 @@ submenu. A model, a level or Fast picked, the menu stays open: it closes only wh
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥
 and ↩ drawn (lucide's `Command`, `ArrowBigUp`, `Option`, `CornerDownLeft`, 12), as a font's glyphs for them sit off the
 line's middle (↩ high, ⌘ low) and aren't every font's; any other key as typed. A drawn key's character is still its words,
-unseen (a screen reader's, the page's text).
+unseen (a screen reader's, the page's text). A placeholder with keys in it (the task box's) is drawn the same way, over the
+empty box where its own would be (`.composer-hint`, its color and size, the box's own unseen).
 
 ### Tooltip — `.tooltip`
 
@@ -779,7 +782,7 @@ last change, as it's left, and as it closes; no Save button.
   runs on this computer, so nothing says where); clicked, its page (A bot). No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
-  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ to add to backlog" while Start's picked ("Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ to add to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
+  the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ to add to backlog" while Start's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ to add to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
   one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
   and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
@@ -884,8 +887,11 @@ last change, as it's left, and as it closes; no Save button.
   own shown with that one), its words as they were typed, every line; then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, as the Background tab lists what ran
   (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
-  card each, its task's title where its bot's name is (each is this bot's); clicked, its page in the tab's place (A run),
-  under Back and Runs › its task, Back to the list as it was; a file it names opens beside its task's chat. With none yet, "No runs yet" in its
+  card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens beside the list,
+  at its right, as the side column is beside a chat (a pane, the split's handle between): one tab, Transcript (`ScrollText`),
+  with its ×, and what the Background tab shows of the run (A run), its line, what it found, its review chat; the list
+  stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; its × closes it. A file it names
+  opens beside its task's chat. With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (side chats,
   Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
@@ -1004,10 +1010,12 @@ last change, as it's left, and as it closes; no Save button.
   tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git (`GitBranch`), by
   git alone, without them (slower). On Windows the other way round (`defaultWorktreeMode`), its clones file by file and
   so far slower than git: Git, picked at first, and Copy (slower).
-  Providers: each connected one's name, how it's signed in and Disconnect; then Add provider, which opens the list
+  Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
+  which asks first ("Remove OpenAI?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
+  the right under them, + (`Plus`, Add provider), which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
-  picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect,
-  alone, at the right). Toggles has, after Ask before running commands or changing files, the view each kind of new
+  picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; + (`Plus`,
+  Connect), alone, at the right). Toggles has, after Ask before running commands or changing files, the view each kind of new
   chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
   its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
   was saved, as that was), Agent default and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it
@@ -1059,8 +1067,8 @@ last change, as it's left, and as it closes; no Save button.
   Name (an input for its owners, saved on Enter or leaving it; else its name, and Leave, which asks first), Invite link (a
   Copy field, and for its owners Reset link (`RotateCcw`), which asks first: "Reset the invite link?", "The current link stops working."), then a row per member, Members the first one's label (their
   Avatar and name, then their GitHub login and Owner, `--faint`; Remove, for its owners, which asks first). Every team's
-  members and link are read as its teams are known, so the page opens whole. Last, a little apart, New team
-  (ghost), which becomes an input for its name: Enter makes it, theirs, and shows it. Void's servers out of reach (no teams read): a line, `.empty`, Teams
+  members and link are read as its teams are known, so the page opens whole. Last, a little apart (16), under them at
+  their left, New team (a Button), which becomes an input for its name: Enter makes it, theirs, and shows it. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm Manager and its agents' tabs (no ×,

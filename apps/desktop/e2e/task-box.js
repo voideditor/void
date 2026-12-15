@@ -196,6 +196,25 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // ---- its placeholder, Start picked: what ↩ and ⌘↩ do, backlog lowercase
   const hint = await page.locator(box).getAttribute("placeholder");
   check(hint === "↩ to run, ⌘↩ to add to backlog", "the task box's placeholder, Start picked: “↩ to run, ⌘↩ to add to backlog”", hint);
+  const drawnHint = await page.evaluate(() => {
+    const shown = document.querySelector(".new-chat .composer-hint");
+    if (!shown) return null;
+    const box = shown.getBoundingClientRect();
+    const middle = box.top + parseFloat(getComputedStyle(shown).paddingTop) + parseFloat(getComputedStyle(shown).lineHeight) / 2;
+    const icons = [...shown.querySelectorAll(".key-drawn svg")];
+    return {
+      text: shown.textContent,
+      icons: icons.map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")),
+      centered: icons.every((svg) => Math.abs(svg.getBoundingClientRect().top + svg.getBoundingClientRect().height / 2 - middle) <= 2),
+      own: getComputedStyle(document.querySelector(".new-chat .composer textarea"), "::placeholder").color,
+      over: Math.abs(box.left - document.querySelector(".new-chat .composer textarea").getBoundingClientRect().left) < 1,
+    };
+  });
+  check(
+    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left,lucide-command,lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
+    "its keys drawn (Keys: ↩, then ⌘↩), centered on its words, where the box's own placeholder would be (unseen)",
+    drawnHint,
+  );
 
   // ---- ⇧↩ opens the box out: a title atop (its first line's, till one's typed), a priority and You; Backlog under it adds it
   await page.fill(box, "Write the release notes");

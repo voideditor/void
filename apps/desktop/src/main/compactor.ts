@@ -1,6 +1,6 @@
 import type { LanguageModel, ModelMessage, PrepareStepFunction, StepResult, ToolSet, UIMessage, UIMessageChunk } from "ai";
 import { createHash, randomUUID } from "node:crypto";
-import { ceiling, checkpointMessage, checkpointText, estimate, estimateMessages, fromLatest, hasHistory, isCheckpoint, isOverflow, pending, recentText, SHRINK, summarize, summaryRoom, UNKNOWN_WINDOW, type Compaction, type Prompt } from "./compaction";
+import { ceiling, checkpointMessage, checkpointText, compactNow, estimate, estimateMessages, fromLatest, hasHistory, isCheckpoint, isOverflow, pending, recentText, SHRINK, summarize, summaryRoom, UNKNOWN_WINDOW, type Compaction, type Prompt } from "./compaction";
 
 /**
  * A reply's compactions (compaction.ts; docs/design.md, Compacted). Before a call once the chat's at its window less what's kept
@@ -118,6 +118,20 @@ export async function carry(chat: string, o: CarryOptions): Promise<void> {
     carried.done = done;
   });
   carriedSummaries.set(chat, carried);
+}
+
+/** The fewest tokens a chat left idle is compacted at, as Claude Code's (200k): a smaller one costs little to send again. */
+const IDLE_LEAST = (process.argv.includes("--mock-ai") && Number(process.env.VOID_IDLE_COMPACT_TOKENS)) || 200_000;
+
+/**
+ * A chat left idle near the end of the hour Claude's prompt cache keeps it (ai.ts), compacted while the cache still has it, so
+ * the reply after the pause starts from the summary, not the whole chat sent again (Claude Code's idle compaction): as the user's
+ * /compact, sent as its last reply's calls were. None if it's smaller than IDLE_LEAST, or has nothing to compact.
+ */
+export async function compactIdle(o: CarryOptions): Promise<Compaction | null> {
+  const { after, messages } = await fromLatest(o.history, o.tools);
+  const size = measuredSize(o.usage, after) ?? estimateMessages(messages) + estimate(o.system);
+  return size < IDLE_LEAST || !hasHistory(messages) ? null : compactNow(o);
 }
 
 /** `promise`, or the signal's reason once it's aborted. */

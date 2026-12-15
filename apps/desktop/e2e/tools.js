@@ -303,6 +303,22 @@ const server = http.createServer((req, res) => {
   await until(async () => (await terminalText()).includes("mock-run-button\n") || (await terminalText()).split("mock-run-button").length > 2, "the ▶ command", 10000);
   check(true, "▶ on a one-line bash block runs it in the terminal");
   check((await reply.locator('button[aria-label="Run in terminal"]').count()) === 1, "and only that block gets the button (not the ts one)");
+  // Each code block (docs/design.md, Code block): on the reply's own background, colored by its language, Copy always at its
+  // right, not only pointed at; Copy puts its words on the clipboard, a check for a while.
+  await page.mouse.move(0, 0);
+  const blocks = await reply.locator(".code-block").evaluateAll((all) =>
+    all.map((b) => ({ fill: getComputedStyle(b.querySelector("pre")).backgroundColor, colored: !!b.querySelector("pre span[class*=tok-]"), copy: !!b.querySelector('button[aria-label="Copy"]')?.checkVisibility() })),
+  );
+  check(blocks.length === 2 && blocks.every((b) => b.copy && b.fill === "rgba(0, 0, 0, 0)"), "every code block has Copy showing, and no fill of its own", blocks);
+  check(blocks[0]?.colored === true, "the ts block is colored by its language", blocks);
+  // What's copied is noted, not put on the clipboard.
+  await page.evaluate(() => {
+    window.copied = [];
+    navigator.clipboard.writeText = async (text) => void window.copied.push(text);
+  });
+  await reply.locator(".code-block").filter({ hasText: 'const reply = "done";' }).getByRole("button", { name: "Copy" }).click();
+  const copied = await page.evaluate(() => window.copied);
+  check(copied.join("|") === 'const reply = "done";' && (await reply.locator('.code-block button[aria-label="Copied"]').count()) === 1, "Copy copies the block's words, and says Copied", copied);
   // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
   // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
   const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');

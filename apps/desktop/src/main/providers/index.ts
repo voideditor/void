@@ -5,6 +5,7 @@ import { AGENTS, type Agent, type CliAgents, type Found } from "../cli-agents";
 import type { Levels } from "../cli-agents/types";
 import type { Secrets } from "../secrets";
 import { readJson, writeJson } from "../store";
+import { caching } from "./caching";
 import { ModelCatalog, type Catalog } from "./catalog";
 import { awsProfiles, hasAzureCli, vertexProject, type Env } from "./cloud";
 import { callSettings, custom, fromAgent, fromLocal, KEY, kindOf, make, own, PACKAGE_NAMES, type Connected, type Entry, type ProviderModel } from "./connections";
@@ -155,7 +156,8 @@ export class Providers {
 
   /**
    * The model, signed in, sending with each call (its subagents' too) the effort picked for it (with none, its provider's
-   * default applies) and, `fast`, its fast mode. `mock` (for checks) makes it instead.
+   * default applies) and, `fast`, its fast mode; its calls marked to be cached, where its provider caches only where told
+   * (caching.ts). `mock` (for checks) makes it instead.
    */
   async languageModel(option: ModelOption, effort: Effort | null, fast: boolean, mock?: (option: ModelOption) => Promise<ProviderModel>): Promise<LanguageModel> {
     const found = await this.find(option);
@@ -164,11 +166,12 @@ export class Providers {
     if ("agent" in provider) throw new Error(`${provider.agent.name} runs as its own program, not as a model.`);
     const model = mock ? await mock(option) : await make(provider, entry);
     const { settings, reasoning } = callSettings(entry, effort, fast);
-    if (Object.keys(settings).length === 0 && !reasoning) return model;
+    const cached = caching(entry);
+    if (Object.keys(settings).length === 0 && !reasoning && !cached) return model;
     const { defaultSettingsMiddleware, wrapLanguageModel } = await import("ai");
     // defaultSettingsMiddleware doesn't take `reasoning`: a call's own wins over it here too.
     const withReasoning: LanguageModelMiddleware[] = reasoning ? [{ transformParams: async ({ params }) => ({ ...params, reasoning: params.reasoning ?? reasoning }) }] : [];
-    return wrapLanguageModel({ model, middleware: [defaultSettingsMiddleware({ settings }), ...withReasoning] });
+    return wrapLanguageModel({ model, middleware: [defaultSettingsMiddleware({ settings }), ...withReasoning, ...(cached ? [cached] : [])] });
   }
 
   /** Saved in Settings, running here, found in the environment, or a coding agent here; not those disconnected. */

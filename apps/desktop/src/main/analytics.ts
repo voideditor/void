@@ -4,6 +4,7 @@ import path from "node:path";
 import { PostHog } from "posthog-node";
 import { userCall } from "../shared/spec";
 import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
+import type { Tokens } from "./agent/loop";
 import type { Handlers } from "./ipc";
 import { readJson, writeJson } from "./store";
 
@@ -20,7 +21,8 @@ interface Events {
   project_added: { how: "existing_folder" | "new_project" | "team_set_up" };
   chat_created: { mode: "spec" | "chat"; new_worktree: boolean; with_files: boolean };
   message_sent: { mode: "spec" | "chat"; kind: MessageKind; with_files: boolean };
-  reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number };
+  /** Its input tokens over all its calls, and of those, read from its provider's cache and written to it (not a coding agent's, which keeps its own). */
+  reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number; input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number };
   branch_started: Record<string, never>;
   pane_opened: { pane: Pane };
 }
@@ -60,6 +62,12 @@ const privacyListeners: ((on: boolean) => void)[] = [];
 export function modelOf(option: Pick<ModelOption, "id" | "provider">): { provider: string; model?: string } {
   if (option.provider.startsWith("custom-")) return { provider: "custom" };
   return LOCAL.has(option.provider) ? { provider: option.provider } : { provider: option.provider, model: option.id };
+}
+
+/** A reply's reply_finished: its model, how it ended, its steps and seconds, and (a provider's model's) its input tokens, of those read from its cache and written to it. */
+export function trackReply(option: ModelOption, { outcome, steps, began, used }: { outcome: Events["reply_finished"]["outcome"]; steps: number; began: number; used: Tokens | undefined }): void {
+  const cache = used && { input_tokens: used.input, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite };
+  track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
 }
 
 /** By its text as saved (numbered): `items`, the spec's item numbers before it. */

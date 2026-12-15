@@ -408,7 +408,8 @@ const threads = () =>
   check((await pillText()) === "GPT-6 Astra Medium", "GPT-6 Astra: its effort, its default, then the bolt", await pillText());
   await closeMenu();
   const astra = await said("/options");
-  check(astra === JSON.stringify({ openai: { serviceTier: "priority" } }), "GPT-6 Astra, fast: OpenAI's priority service tier", astra);
+  // And with each reply, its chat as its prompt cache key: OpenAI sends a chat's calls where its earlier ones went, which have its start cached.
+  check(astra === JSON.stringify({ openai: { serviceTier: "priority", promptCacheKey: threads()[0]?.id } }), "GPT-6 Astra, fast: OpenAI's priority service tier, and the chat as its prompt cache key", astra);
 
   // ---- an OpenAI-compatible API's fast mode: what the catalog says, in its body
   await pickModel("DeepSeek V4");

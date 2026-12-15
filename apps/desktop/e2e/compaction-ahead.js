@@ -129,7 +129,8 @@ async function reply(chat, plan, s, ai, Mock, stats, where) {
     modelId: "fake",
     doStream: async (call) => {
       const input = estimate(JSON.stringify(call.prompt));
-      if (call.toolChoice?.type === "none") return summarize(call, input);
+      // A summary's request: offered the reply's tools as its calls are (to read their prompt cache), asked for one in words.
+      if (/You MUST summarize the conversation above|Update the existing checkpoint in the conversation above/.test(textOf(call.prompt.at(-1) ?? {}))) return summarize(call, input);
       if (s.limit && input > s.limit) {
         run.rejecting = true;
         throw new Error(`prompt is too long: ${input} tokens > ${s.limit} maximum`);

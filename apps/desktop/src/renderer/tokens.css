@@ -187,8 +187,8 @@
 }
 
 /* Syntax colors, by CodeMirror's token classes (tok-…): GitHub's, light and dark. The Files tab's
-   editor and the diffs in Changes and pull requests use them alike. */
-:is(.code-editor, .changes) {
+   editor, the diffs in Changes and pull requests, and a reply's code blocks use them alike. */
+:is(.code-editor, .changes, .code-block) {
   --tok-keyword: #cf222e;
   --tok-string: #0a3069;
   --tok-string2: #116329;
@@ -201,7 +201,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :is(.code-editor, .changes) {
+  :is(.code-editor, .changes, .code-block) {
     --tok-keyword: #ff7b72;
     --tok-string: #a5d6ff;
     --tok-string2: #7ee787;
@@ -214,66 +214,66 @@
   }
 }
 
-:is(.code-editor, .changes) .tok-keyword {
+:is(.code-editor, .changes, .code-block) .tok-keyword {
   color: var(--tok-keyword);
 }
 
-:is(.code-editor, .changes) .tok-string,
-:is(.code-editor, .changes) .tok-url,
-:is(.code-editor, .changes) .tok-link {
+:is(.code-editor, .changes, .code-block) .tok-string,
+:is(.code-editor, .changes, .code-block) .tok-url,
+:is(.code-editor, .changes, .code-block) .tok-link {
   color: var(--tok-string);
 }
 
-:is(.code-editor, .changes) .tok-string2 {
+:is(.code-editor, .changes, .code-block) .tok-string2 {
   color: var(--tok-string2);
 }
 
-:is(.code-editor, .changes) .tok-number,
-:is(.code-editor, .changes) .tok-bool,
-:is(.code-editor, .changes) .tok-atom,
-:is(.code-editor, .changes) .tok-literal {
+:is(.code-editor, .changes, .code-block) .tok-number,
+:is(.code-editor, .changes, .code-block) .tok-bool,
+:is(.code-editor, .changes, .code-block) .tok-atom,
+:is(.code-editor, .changes, .code-block) .tok-literal {
   color: var(--tok-number);
 }
 
-:is(.code-editor, .changes) .tok-comment {
+:is(.code-editor, .changes, .code-block) .tok-comment {
   color: var(--tok-comment);
   font-style: italic;
 }
 
-:is(.code-editor, .changes) .tok-typeName,
-:is(.code-editor, .changes) .tok-className,
-:is(.code-editor, .changes) .tok-namespace {
+:is(.code-editor, .changes, .code-block) .tok-typeName,
+:is(.code-editor, .changes, .code-block) .tok-className,
+:is(.code-editor, .changes, .code-block) .tok-namespace {
   color: var(--tok-type);
 }
 
-:is(.code-editor, .changes) .tok-definition,
-:is(.code-editor, .changes) .tok-macroName {
+:is(.code-editor, .changes, .code-block) .tok-definition,
+:is(.code-editor, .changes, .code-block) .tok-macroName {
   color: var(--tok-definition);
 }
 
-:is(.code-editor, .changes) .tok-propertyName {
+:is(.code-editor, .changes, .code-block) .tok-propertyName {
   color: var(--tok-property);
 }
 
-:is(.code-editor, .changes) .tok-meta {
+:is(.code-editor, .changes, .code-block) .tok-meta {
   color: var(--tok-meta);
 }
 
-:is(.code-editor, .changes) .tok-heading,
-:is(.code-editor, .changes) .tok-strong {
+:is(.code-editor, .changes, .code-block) .tok-heading,
+:is(.code-editor, .changes, .code-block) .tok-strong {
   font-weight: 600;
 }
 
-:is(.code-editor, .changes) .tok-emphasis {
+:is(.code-editor, .changes, .code-block) .tok-emphasis {
   font-style: italic;
 }
 
-:is(.code-editor, .changes) .tok-inserted {
+:is(.code-editor, .changes, .code-block) .tok-inserted {
   color: var(--added);
 }
 
-:is(.code-editor, .changes) .tok-deleted,
-:is(.code-editor, .changes) .tok-invalid {
+:is(.code-editor, .changes, .code-block) .tok-deleted,
+:is(.code-editor, .changes, .code-block) .tok-invalid {
   color: var(--removed);
 }
 

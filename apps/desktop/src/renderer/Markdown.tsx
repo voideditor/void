@@ -1,5 +1,6 @@
-import { AppWindow, ChevronRight, Play } from "lucide-react";
-import { createContext, isValidElement, memo, useContext, useMemo, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import clsx from "clsx";
+import { AppWindow, Check, ChevronRight, Copy, Play } from "lucide-react";
+import { cloneElement, createContext, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
@@ -29,22 +30,74 @@ function FileOf({ path, plain, children }: { path: string; plain: ReactNode; chi
   return links && ref && file ? <FileLink file={file} line={ref.line} target={links.target}>{children}</FileLink> : plain;
 }
 
-/** The command in a one-line bash (or sh, zsh…) code block, if `children` is one. */
-function runnable(children: ReactNode): string | null {
-  if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) return null;
-  const language = /language-(\S+)/.exec(children.props.className ?? "")?.[1];
-  const code = typeof children.props.children === "string" ? children.props.children.replace(/\n$/, "") : "";
-  return language && SHELLS.has(language) && code.trim() && !code.includes("\n") ? code.trim() : null;
+/** A fenced block's language (its fence's word, if it has one) and its words, with no newline at their end. */
+type Block = { language: string | null; text: string };
+
+/** The block `children` (a pre's) is; null if it's no fenced block. */
+function blockOf(children: ReactNode): Block | null {
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(children) || typeof children.props.children !== "string") return null;
+  return { language: /language-(\S+)/.exec(children.props.className ?? "")?.[1] ?? null, text: children.props.children.replace(/\n$/, "") };
 }
 
+/** The command in a one-line bash (or sh, zsh…) block. */
+const runnable = (block: Block | null): string | null =>
+  block?.language && SHELLS.has(block.language) && block.text.trim() && !block.text.includes("\n") ? block.text.trim() : null;
+
+/** The highlighter (codeHighlight.ts), loaded apart from the chat as the app starts, with the common languages; null till then. */
+let highlighter: typeof import("./codeHighlight") | null = null;
+const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded));
+
+/** A block's words colored by its language: at once once that's loaded, else as they are (null) till it has. */
+function useColored(block: Block | null): ReactNode[] | null {
+  const [, loaded] = useReducer((n: number) => n + 1, 0);
+  const language = block?.language ?? null;
+  const colored = language && block ? (highlighter?.colored(language, block.text) ?? null) : null;
+  const waiting = language !== null && colored === null;
+  useEffect(() => {
+    if (!waiting || !language) return;
+    let shown = true;
+    void highlighting.then((h) => h.load(language)).then((known) => known && shown && loaded());
+    return () => {
+      shown = false;
+    };
+  }, [waiting, language]);
+  return colored;
+}
+
+/** A reply's code block (docs/design.md, Code block): colored by its language; Copy at its top right, Run in terminal before it on a one-line shell command. */
 function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraProps) {
   const { onRun } = useContext(Reply);
-  const command = runnable(children);
+  const block = blockOf(children);
+  const colored = useColored(block);
+  const command = onRun ? runnable(block) : null;
   return (
-    <div className="code-block">
-      <pre {...props}>{children}</pre>
-      {onRun && command && <Tip label="Run in terminal"><button type="button" className="run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={12} /></button></Tip>}
+    <div className={clsx("code-block", command && "runnable")}>
+      <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, ...colored, "\n") : children}</pre>
+      {block && (
+        <div className="code-block-actions">
+          {onRun && command && <Tip label="Run in terminal"><button type="button" className="icon-button small run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={14} /></button></Tip>}
+          <CopyButton text={block.text} />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Copies a block's words: a check in --added for 1.5s once it has, "Copied" its tooltip, as CopyField's. */
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const done = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(done);
+  }, [copied]);
+  const copy = () => navigator.clipboard.writeText(text).then(() => setCopied(true), (err: unknown) => showError("Couldn’t copy the code", err));
+  return (
+    <Tip label={copied ? "Copied" : "Copy"}>
+      <button type="button" className={clsx("icon-button small", copied && "done")} aria-label={copied ? "Copied" : "Copy"} onClick={() => void copy()}>
+        {copied ? <Check size={14} /> : <Copy size={14} />}
+      </button>
+    </Tip>
   );
 }
 

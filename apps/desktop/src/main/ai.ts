@@ -9,13 +9,14 @@ import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
 import { apiChunks, fileAsText, historyOf, MAX_STEPS, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
-import { modelOf, providerOf, track } from "./analytics";
+import { providerOf, track, trackReply } from "./analytics";
 import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
 import { EnvVars } from "./envVars";
 import { isRepository } from "./git";
+import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
@@ -262,6 +263,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
  */
 export async function reply(id: string): Promise<void> {
   if (going(id)) throw new Error("Already replying.");
+  notIdle(id);
   const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, message: null, stopped: false };
   replies.set(id, entry);
   const cut = failed.get(id) ?? undefined;
@@ -378,6 +380,9 @@ const update = (threadId: string, change: (thread: Thread) => void) =>
     return true;
   });
 
+/** The app's chats, to compact one once it's left idle (idle.ts): the page told of it as of a message of the app's (reports.ts). */
+const idleChats: IdleChats = { replying: (id) => replies.has(id), thread: (id) => app().store.thread(id), update, saved: (id) => emit("chat:saved", id) };
+
 /** The user's /compact: the chat's summary, saved as a message of its own, which later replies go on from. */
 async function compactChat(id: string): Promise<Message> {
   if (replies.has(id)) throw new Error("Wait for the reply to end, then compact.");
@@ -407,12 +412,15 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
   const began = Date.now();
   let steps = 0;
   let release = () => {};
+  let tokens: Produced["tokens"];
   try {
     // One slow to connect is left out of this reply.
     const plugins = await pluginTools(approval(ctx, true), ctx.signal);
     ctx.plugins = plugins.tools;
     release = plugins.release;
-    const { chunks, resumed, usage, carry } = await produce();
+    const produced = await produce();
+    const { chunks, resumed, usage, carry, idle } = produced;
+    tokens = produced.tokens;
     const { readUIMessageStream } = await import("ai");
     const [toPage, toMessage] = chunks.tee();
     const reading = (async () => {
@@ -431,8 +439,10 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = entry.message ? await saveReply(thread.id, entry.message, { from: thread.messages.length, resumes: resumed !== undefined, finished, ranOut, usage: usage?.() }) : null;
     if (!kept || erred) failed.set(thread.id, kept);
-    // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another).
+    // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
+    // and, if it's left idle, its compaction.
     if (!erred) await carry?.().catch(() => {});
+    if (!erred) compactWhenIdle(idleChats, thread.id, kept, idle);
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
     failed.set(thread.id, null);
@@ -440,7 +450,7 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
   } finally {
     release();
     send(null);
-    track("reply_finished", { ...modelOf(option), outcome: outcomeOf(thread.id, entry), steps, seconds: Math.round((Date.now() - began) / 1000) });
+    trackReply(option, { outcome: outcomeOf(thread.id, entry), steps, began, used: tokens?.() });
   }
 }
 

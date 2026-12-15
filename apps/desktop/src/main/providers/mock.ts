@@ -23,12 +23,17 @@ const promptText = (m: Prompt[number]) => (typeof m.content === "string" ? m.con
 const PROVIDER_NAMES: Partial<Record<string, string>> = { anthropic: "Anthropic", openai: "OpenAI" };
 const words = (say: string, delay = 50, gap = 1): Answer => ({ say, delay, gap });
 
+/** How long a cache mark's kept (" 1h"), if it says so. */
+const kept = (mark: unknown) => (typeof mark === "object" && mark !== null && "ttl" in mark && typeof mark.ttl === "string" ? ` ${mark.ttl}` : "");
+
 /** Its commands answered in words (a check's view of what the model's sent), and how many ms before they start. */
 const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
   ["/messages", [50, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [] : [`${m.role}: ${promptText(m).replace(/\s+/g, " ").slice(0, 60)}`])).join("\n\n")]],
   ["/system", [100, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n")]],
   ["/no images", [50, ({ prompt }) => mockNoImages(prompt)]],
   ["/options", [100, ({ providerOptions }) => JSON.stringify(providerOptions ?? {})]],
+  // The messages it was sent marked to be cached (caching.ts), each its role, place and how long it's kept, if not 5 minutes: "system 0 1h · user 3 1h".
+  ["/cache", [50, ({ prompt }) => prompt.flatMap((m, i) => { const mark = m.providerOptions?.anthropic?.cacheControl; return mark ? [`${m.role} ${i}${kept(mark)}`] : []; }).join(" · ") || "none"]],
   ["/reasoning", [100, ({ reasoning }) => JSON.stringify(reasoning ?? null)]],
 ]);
 
@@ -38,8 +43,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
     provider: option.provider,
     modelId: option.id,
     doStream: async (call) => {
-      // Its tokens, as a model would count them: a token about four characters.
-      const input = Math.ceil(JSON.stringify(call.prompt).length / 4);
+      // Its tokens, as a model would count them: a token about four characters, the cache marks it's sent with (caching.ts) none.
+      const input = Math.ceil(JSON.stringify(call.prompt, (key, value: unknown) => (key === "cacheControl" || key === "cachePoint" ? undefined : value)).replaceAll(',"providerOptions":{"anthropic":{}}', "").length / 4);
       const finish = (reason: "stop" | "tool-calls", output: number) => ({
         type: "finish" as const,
         finishReason: { unified: reason, raw: undefined },

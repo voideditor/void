@@ -336,17 +336,23 @@ const litIn = (page, selector) =>
   check(threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-sonnet-5-5", "chat model: saved on the chat, default unchanged");
 
   // Effort: under the models in their menu, a menu of the levels that model takes, its default recommended; said after its name in the picker; picked, it's sent with each reply.
-  /** The provider options the mock model was called with, which it replies with to "/options". */
-  const optionsSent = async () => {
+  /** The mock model's reply to one of its commands: "/options", the provider options it was called with. */
+  const commandReply = async (command) => {
     const before = threads()[0].messages.length;
-    await send(page, "/options");
+    await send(page, command);
     await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 }).catch(() => {});
     await settled(page);
     for (let i = 0; i < 50 && threads()[0].messages.length < before + 2; i++) await page.waitForTimeout(100);
     return threads()[0].messages.at(-1)?.text ?? "";
   };
+  const optionsSent = () => commandReply("/options");
   const unpicked = await optionsSent();
   check(!unpicked.includes("effort"), "effort: none picked, none is sent, so the model's own default applies", unpicked);
+  // Prompt caching (providers/caching.ts): a reply's request to Claude marked where it's cached, its system prompt, the message
+  // the reply before it began at ("/options", answered by one message), and its newest ("/cache", which the mock answers with
+  // them), each kept an hour, as what begins a turn is.
+  const cached = /^system 0 1h · user (\d+) 1h · user (\d+) 1h$/.exec(await commandReply("/cache"));
+  check(!!cached && Number(cached[2]) === Number(cached[1]) + 2, "caching: the system prompt, where the reply before began, and the newest message are marked, kept an hour", cached?.[0]);
   check((await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 Medium", "effort: the picker says it after the model's name, its default", await page.textContent('button[aria-label="Model"]'));
   await page.click('button[aria-label="Model"]');
   const effortItem = page.getByRole("menuitem", { name: /^Effort/ });
@@ -640,10 +646,10 @@ const litIn = (page, selector) =>
   // It opens on the project's Kanban: the chats are its task's.
   await page.click('.kanban .task-row[data-title^="Hello there"]');
   await page.waitForSelector(".markdown table");
-  // Its three, the two that told what effort they were asked for, the two retried, and the one that took in a message as it
-  // went, in two pieces around it.
+  // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, and
+  // the one that took in a message as it went, in two pieces around it.
   const savedReplies = threads()[0].messages.filter((message) => message.role === "assistant").length;
-  check(savedReplies === 9 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 9 replies shown", savedReplies);
+  check(savedReplies === 10 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 10 replies shown", savedReplies);
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "restart: reply content");
   await shot(app, "6-after-restart.png");
 

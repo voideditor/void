@@ -177,6 +177,17 @@ A field asked for in a dialog, where its name needs saying: its name (500) over 
 A command or a value shown as it is, to be read before it's run: `--font-mono` `--text-sm` on `--bubble`, `--radius-sm`, 6 by
 8 in, wrapped anywhere, its words selectable.
 
+### Code block — `.code-block`
+
+A reply's fenced code (`Markdown`'s `Pre`), as Claude's are: on the reply's own background (no fill of its own), a 1px
+`--border` around it, `--radius-md`; as wide as its longest line, the reply's width at most, its lines wrapped (never
+scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Colored by its language as the Files tab's
+editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
+colored from their first frame; one with no language, or one CodeMirror doesn't know, is plain. At its top right, on its
+first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
+`--added` for 1.5s once it's copied ("Copied"); before it, 4 apart, Run in terminal (`Play`) on a one-line shell command,
+where the chat has a terminal. Its words stop short of them: 40 in on the right, 68 with Run.
+
 ### Logo — `.logo`
 
 A picture in an icon's place, as a plugin's own logo is in its row: 16 square, `--radius-xs`, 8 before its words; where
@@ -461,7 +472,10 @@ that gives none, Codex's, the line alone). Claude Code's and Codex's own compact
 at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
 where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. One that
 ends near it (answered without its tools, say) leaves its summary being written for the next reply, whose Compacted, the same
-way, is at its start. A reply stopped shows no Compacting. A spec's
+way, is at its start. A chat with Claude on Anthropic's own API, whose prompt cache keeps what began its last turn an hour, left
+idle 50 minutes at 200k tokens or more, is compacted then, while the cache still has it (Claude Code's idle compaction):
+Compacted, a message of its own at its end, as /compact's, and the reply after the pause goes on from it. A reply stopped shows
+no Compacting. A spec's
 item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
 theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
 (though the agent had marked it done already), as does its turning done.

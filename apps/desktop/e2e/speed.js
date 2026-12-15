@@ -989,7 +989,7 @@ function installPointer() {
           ([task, text]) =>
             document.querySelector(".page-title .bar-title")?.textContent === task &&
             /^Agent \d+$/.test(document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? "") &&
-            [...document.querySelectorAll(".messages:not([hidden]) :is(.spec-item .spec-text, .message)")].at(-1)?.textContent === text,
+            [...document.querySelectorAll(".messages:not([hidden]) .message")].at(-1)?.textContent === text,
           [heavyA.title, text],
         ),
       );

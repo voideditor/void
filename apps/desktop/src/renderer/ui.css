@@ -39,7 +39,6 @@
 .setting-list li:is(:hover, :has([aria-haspopup][aria-expanded="true"])),
 .connect-method:hover,
 .question-option:hover,
-.spec-line:hover,
 .run-button:hover,
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
@@ -98,12 +97,10 @@
 .skill-name,
 .tool-call-title,
 .tool-group-title,
-.question-header,
 .pr-branches,
 .pr-comment-head b,
 .pr-list-title,
-.working-what,
-.spec-text {
+.working-what {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -223,7 +220,7 @@
 .setting input,
 .question-other,
 .secret-input,
-.spec-reply-input,
+.reply-field,
 .skill-editor,
 .pr-comment-editor textarea,
 .pr-choose-input {
@@ -249,7 +246,7 @@
 .input:focus,
 .question-other:focus,
 .secret-input:focus,
-.spec-reply-input:focus,
+.reply-field:focus,
 .pr-comment-editor textarea:focus,
 .pr-choose-input:focus {
   border-color: var(--accent);
@@ -941,12 +938,11 @@
 /*
  * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, a
  * skill's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
- * open; a spec item's, at its right, down, then up.
+ * open.
  */
 .caret,
 .skill-chevron,
 .tool-call-chevron,
-.spec-chevron,
 .changed-file-chevron,
 .file-node-chevron {
   color: var(--muted);

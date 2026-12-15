@@ -149,8 +149,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await openTab("Swarm Manager");
   await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
   await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
-  await page.locator(".messages:not([hidden]) .spec > .spec-item").first().waitFor({ timeout: 10000 });
-  const items = await page.locator(".messages:not([hidden]) .spec > .spec-item .spec-text").allTextContents();
+  await page.locator(".messages:not([hidden]) .spec-view > .spec-item").first().waitFor({ timeout: 10000 });
+  const items = await page.locator(".messages:not([hidden]) .spec-view > .spec-item > .spec-message .message-text").allTextContents();
   const asked = saved(M).messages.filter((m) => m.role === "user" && m.text.startsWith("[text ")).length;
   check(items.length === asked && !items.some((t) => /agent report|one finished/.test(t)), "in Spec view, the user's items alone: no report among them", { items: items.map((t) => t.slice(0, 50)), asked });
 

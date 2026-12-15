@@ -347,7 +347,7 @@ const threads = () =>
   await sleep(500);
   const toolReply = await page.locator(".messages-inner > .reply").last().textContent();
   check(
-    !fs.existsSync(TOUCHED) && (await page.locator(".approval").count()) === 0 && /bash/.test(toolReply),
+    !fs.existsSync(TOUCHED) && (await page.locator(".asks").count()) === 0 && /bash/.test(toolReply),
     "it can't run commands: its model has no shell, and is told so",
     { touched: fs.existsSync(TOUCHED), toolReply },
   );

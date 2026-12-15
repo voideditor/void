@@ -225,8 +225,8 @@ const server = http.createServer((req, res) => {
   const partOf = (message, type) => message.parts?.find((p) => p.type === type || (p.type === "dynamic-tool" && `tool-${p.toolName}` === type));
   const short = (output) => output && { ...output, data: output.data?.slice(0, 16) };
   const answer = (button) => async () => {
-    await page.locator(".approval").last().waitFor({ timeout: 15000 });
-    await page.locator(`.approval button:text-is("${button}")`).last().click();
+    await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+    await page.locator(`.asks button:text-is("${button}")`).last().click();
   };
 
   // ---- AGENTS.md and CLAUDE.md: the model is told to follow them (the system prompt isn't shown atop the chat: it's in
@@ -413,8 +413,8 @@ const server = http.createServer((req, res) => {
   check(JSON.stringify((await notes())[1]) === JSON.stringify({ title: "Read the docs", body: "Allow a command: echo notified" }), "so does a command waiting to be allowed", await notes());
   await ask(A, tool("ask_user_options", { questions: [{ question: "Which one?", header: "Pick", options: [{ label: "This" }, { label: "That" }] }] }), {
     during: async () => {
-      await page.locator(".questions").waitFor({ timeout: 15000 });
-      await page.click('.questions button:has-text("Skip")');
+      await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
+      await page.click('.asks button:text-is("Skip")');
     },
   });
   check(JSON.stringify((await notes())[2]) === JSON.stringify({ title: "Read the docs", body: "Answer a question" }), "and a question", await notes());

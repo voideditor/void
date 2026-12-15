@@ -422,7 +422,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
 
   // ---- no system prompt atop a spec or a chat (it's in Settings › Skills); the model still gets the whole of it
   await openTask("shop", "Plan");
-  await page.locator(".spec .spec-item").first().waitFor({ timeout: 10000 });
+  await page.locator(".spec-view .spec-item").first().waitFor({ timeout: 10000 });
   await sleep(500);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a spec: no system prompt, no instruction files");
   await shot("spec");

@@ -475,10 +475,7 @@ ends near it (answered without its tools, say) leaves its summary being written 
 way, is at its start. A chat with Claude on Anthropic's own API, whose prompt cache keeps what began its last turn an hour, left
 idle 50 minutes at 200k tokens or more, is compacted then, while the cache still has it (Claude Code's idle compaction):
 Compacted, a message of its own at its end, as /compact's, and the reply after the pause goes on from it. A reply stopped shows
-no Compacting. A spec's
-item has its chevron at its very right, pointing down, turning up as it opens; opening shows all its words and its followups (no line of their own), its height growing to
-theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes it as it's pressed, its followups with it
-(though the agent had marked it done already), as does its turning done.
+no Compacting. Nothing in Spec view folds: it's a chat (A spec's messages).
 
 ### Section label — `.section-label`
 
@@ -685,6 +682,29 @@ its own: Back (`ArrowLeft`, "Back to Background") and Background › its name (P
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
+### Asks — `Asks`, `.asks`
+
+What an agent asked the user and waits on them for, one step at a time, as other agents' apps ask: a question with options
+(ask_user_options, a step each), a secret (ask_user_env_var), what it waits for in their own words (ask_user_text), and a
+tool call to allow (a background agent's too, "A background agent wants to run:"). A card (`--border`, `--radius-lg`): with
+more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
+label, the secret's name, what it waits for, the call's line cut short; `--text-sm`, `--muted`), the one shown on
+`--bubble` in `--text`, a question answered but not yet sent with `Check` for its icon; then the step shown, 12 in: what
+it's about (`--text-sm`, `--faint`, one line, cut short), only where nothing around it says (a spec's ask in Chat view, a
+background agent's call), then its question or line (`--text-lg`, 500), then what answers it: its options as a question's
+are (a radio or a checkbox each, its words, what it means under them), then Something else…; the secret's hidden field and
+"Encrypted on your computer. The AI never sees this key."; a field to reply on (`ReplyField`), Enter sending it; a plugin
+tool's input, as it's to be given (Code). Under it a strip of `--bubble`: "2 of 5" at its left while there's more than one
+step, the step's buttons at its right, its main one last: Skip and Next (Submit on its call's last question; either only
+once it's answered), Skip and Save, Deny, Always allow (a plugin's tool) and Allow; none for a field to reply on. Enter
+presses the main one. Answered, a step goes at once, and the next one waiting shows. What a chat-mode reply ended waiting
+for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
+next message ends it. In Chat view, every ask a chat waits on (its replies', its background agents', and a spec's seen in
+Chat view) is in one, over its input box (in its column, 6 over it, under the plan, Running and what's queued), never in
+the chat, whose call is a line as any; while it's there, nothing floats over the input box (Create PR, Resume: back once
+it's answered). In Spec view, each message's own are under it, and those that name none (a tool call
+to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
+
 ### Empty — `EmptyState`, `.empty`
 
 Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--muted` in the pane's middle, and under
@@ -875,7 +895,7 @@ last change, as it's left, and as it closes; no Save button.
   list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
   none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work goes on till
   their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, a background
-  command's `SquareTerminal`; the agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; no item in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  command's `SquareTerminal`; the agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -1070,7 +1090,20 @@ last change, as it's left, and as it closes; no Save button.
   that ends as the chat replies comes after that reply). None for what the user types in the terminal, nor from a shell that
   doesn't mark commands (fish, PowerShell, bash before 4.4). In Chat view, a line as an agent's report is (`Fold`,
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
-  printed; no item in Spec view.
+  printed; nothing in Spec view.
+- **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
+  Chat view (`.message`, its number not shown) with its state at its left, 8 from it, its middle on its first line's
+  lowercase letters' middle (`.spec-mark`, 14): what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
+  waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
+  `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
+  `CircleStop` in `--faint`. Under each, in the order the agent put them there, its notes (tell_user) and visuals
+  (show_widget) about it, as a reply's words and visuals are; what it asked them about it, once answered, as a call's quiet
+  line (each question, `MessageCircleQuestion`; a secret, `KeyRound`, Asked for its name; what it waited for, its words as
+  a reply's), then their answer as their message. What it asks and waits on is under it (Asks), and what names no message
+  after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool calls)
+  shows, nor anything to act on a message by: no numbers, carets or buttons, and nothing marks one done, drops, edits or
+  replies to it (the agent marks it done, item_status). A note or a visual waits on no one. Someone else's task's is the
+  same, its asks as their quiet lines, nothing to answer.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
@@ -1086,7 +1119,7 @@ last change, as it's left, and as it closes; no Save button.
   aren’t available right now.
 - **Someone else's task**: what its row on the Kanban opens, only to read: its title bar (its project › its title), then a bar
   with Swarm Manager and its agents' tabs (no ×,
-  no +), its spec's items without their buttons, or an agent's chat; no input box and no column beside it.
+  no +), its spec as Spec view has it (A spec's messages), or an agent's chat; no input box and no column beside it.
 - **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), what was said and run in them (`search_chats`), and a chat's messages with its tool calls,

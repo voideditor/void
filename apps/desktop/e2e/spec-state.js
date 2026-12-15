@@ -1,11 +1,12 @@
 // Spec mode's items' states, read from the chat (src/shared/specState.ts, as built): every way the
-// user's actions ([text n] …, [revoke n], [done n], [keep going]) and the agent's tools (item_status,
+// user's messages ([text n] …, [keep going]; an earlier version's [revoke n] and [done n]) and the agent's tools (item_status,
 // tell_user, ask_user_options, ask_user_text, ask_user_env_var) can follow each other, in a saved chat
-// and in a reply going that took messages in between its steps; what waits on the user about each item
-// and what's past (its followups); what an item's line shows with a reply going and with none; and
+// and in a reply going that took messages in between its steps; what waits on the user about each item (only what it
+// asks: a note is past as it's shown) and what's past (its followups); what a message's mark shows; what a chat's last reply
+// ended waiting for; and
 // whether the last reply was cut short. No app: the module itself. Usage: node e2e/spec-state.js
 const path = require("node:path");
-const { interrupted, logOf, open, shownState, specOf } = require(path.join(__dirname, "..", "dist", "shared", "specState.js"));
+const { interrupted, logOf, open, shownState, specOf, waitingFor } = require(path.join(__dirname, "..", "dist", "shared", "specState.js"));
 const { callText, sentText, userCall } = require(path.join(__dirname, "..", "dist", "shared", "spec.js"));
 
 let failures = 0;
@@ -75,11 +76,11 @@ expect("what the agent says about a revoked item doesn't show under it", [user("
 // ---- what the agent puts to the user about an item waits on them, several at once, and done or not
 expect("questions: they wait on the user", [user("[text 1] a"), reply(status(1, "in_progress"), ask(1))], ["1:stopped!options"], ["1:in_progress!options"]);
 expect("what it needs from them: it waits on the user", [user("[text 1] a"), reply(wait(1))], ["1:queued!ask"]);
-expect("a note: it waits on the user to see it, and the item's state stays", [user("[text 1] a"), reply(status(1, "in_progress"), tell(1, "FYI"))], ["1:stopped!note"], ["1:in_progress!note"]);
-expect("done, with a note and questions at once: done, both waiting on the user", [user("[text 1] a"), reply(status(1, "done"), tell(1, "Did it"), ask(1))], ["1:done!note+options"], ["1:done!note+options"]);
+expect("a note: past as it's shown, waiting on no one, and the item's state stays", [user("[text 1] a"), reply(status(1, "in_progress"), tell(1, "FYI"))], ["1:stopped(note)"], ["1:in_progress(note)"]);
+expect("done, with a note and questions at once: done, the questions waiting on the user, the note past", [user("[text 1] a"), reply(status(1, "done"), tell(1, "Did it"), ask(1))], ["1:done!options(note)"], ["1:done!options(note)"]);
 expect("questions after it's done don't go: they wait", [user("[text 1] a"), reply(status(1, "done"), wait(1))], ["1:done!ask"]);
-expect("two notes, questions and a wait: all four wait, in order", [user("[text 1] a"), reply(tell(1, "One"), ask(1), wait(1), tell(1, "Two"))], ["1:queued!note+options+ask+note"]);
-expect("on two items at once: each its own", [user("[text 1] a"), user("[text 2] b"), reply(tell(1, "One"), ask(2), status(1, "done"))], ["1:done!note", "2:queued!options"]);
+expect("two notes, questions and a wait: the notes past, in order; the questions and the wait waiting, in order", [user("[text 1] a"), reply(tell(1, "One"), ask(1), wait(1), tell(1, "Two"))], ["1:queued!options+ask(note,note)"]);
+expect("on two items at once: each its own", [user("[text 1] a"), user("[text 2] b"), reply(tell(1, "One"), ask(2), status(1, "done"))], ["1:done(note)", "2:queued!options"]);
 expect("a wait that failed (its input wrong) shows nothing, nor waits", [user("[text 1] a"), reply(status(1, "in_progress"), call("ask_user_text", { id: 1, awaiting: "Pick host and next step" }, { state: "output-error", output: undefined, errorText: "Say what you're waiting for in 1 to 4 words." }))], ["1:stopped"], ["1:in_progress"]);
 expect("nor do questions that failed", [user("[text 1] a"), reply(call("ask_user_options", { id: 1, questions: [] }, { state: "output-error", output: undefined, errorText: "Invalid input" }))], ["1:queued"]);
 expect("what the agent says about an item there isn't shows under none", [user("[text 1] a"), reply(tell(9, "x"), ask(9), status(9, "done"))], ["1:queued"]);
@@ -104,7 +105,7 @@ expect("as an earlier version had them: [add to 1] and [response 1], more about 
   check(one.text === "Add a page" && same(one.followups.map((f) => f.text), ["With a dark mode"]) && two.text === "b", "an item's words are its first text's; more about it is a followup", { one, two });
 }
 
-// ---- [done n]: what the agent told them seen, and the item done
+// ---- [done n] (an earlier version's): the item done; what the agent asked still waits
 expect("a note marked done: done, the note past (its ⓘ as it was)", [user("[text 1] a"), reply(status(1, "in_progress"), tell(1, "Did it")), user("[done 1]")], ["1:done(note)"], ["1:done(note)"]);
 expect("with questions waiting too: done, the questions still waiting", [user("[text 1] a"), reply(tell(1, "Did it"), ask(1)), user("[done 1]")], ["1:done!options(note)"]);
 expect("marked done, then the agent back on it: in progress", [user("[text 1] a"), reply(tell(1, "Did it")), user("[done 1]"), reply(status(1, "in_progress"))], ["1:stopped(note)"], ["1:in_progress(note)"]);
@@ -204,17 +205,30 @@ const thread = (...messages) => ({ messages: messages.map((m) => ({ id: m.id, ro
   check(same(items(log), ["1:done"]), "a reply saved already is read as saved, not as it streamed", items(log));
 }
 
-// ---- what an item's line shows: waiting on the user (an orange dot) over done, else tied to whether a reply's going
+// ---- what a message's mark shows: waiting on the user (an orange dot) over done, else tied to whether a reply's going; a note
+// on it waits on no one
 {
   const log = [user("[text 1] a"), user("[text 2] b"), user("[text 3] c"), user("[text 4] d"), user("[text 5] e"), user("[revoke 5]"), reply(status(2, "done"), status(3, "done"), tell(3, "Did it"), ask(4))];
   const looks = (replying) => specOf(log, replying).map((i) => shownState(i, replying));
   check(
-    same(looks(true), ["in_progress", "done", "awaiting", "awaiting", "revoked"]) && same(looks(false), ["paused", "done", "awaiting", "awaiting", "revoked"]),
-    "in line: in progress while a reply's going, paused while none is; done; waiting on the user, though done; revoked",
+    same(looks(true), ["in_progress", "done", "done", "awaiting", "revoked"]) && same(looks(false), ["paused", "done", "done", "awaiting", "revoked"]),
+    "in line: in progress while a reply's going, paused while none is; done, a note on it or not; waiting on the user; revoked",
     { going: looks(true), idle: looks(false) },
   );
   const [first] = specOf(log, false);
   check(shownState(first, false, true) === "awaiting", "and one whose reply waits on them for a secret: waiting on them");
+}
+
+// ---- what a chat's last reply ended waiting for (ask_user_text naming no item, as chat mode's), until something's said
+{
+  const chatWait = call("ask_user_text", { awaiting: "Review it" }, { output: { shown: true } });
+  check(
+    same(waitingFor([user("[text 1] a"), reply(bash(), chatWait)]), { key: chatWait.toolCallId, what: "Review it" }) &&
+      waitingFor([user("[text 1] a"), reply(chatWait), user("[text 2] ok")]) === null &&
+      waitingFor([user("[text 1] a"), reply(wait(1))]) === null &&
+      waitingFor([user("[text 1] a"), reply(bash())]) === null,
+    "a chat's last reply ended waiting for the user: what for, until they say something; a spec's names its item instead",
+  );
 }
 
 // ---- what's left to do, as the main process reads it
@@ -223,7 +237,7 @@ check(
   same(left([user("[text 1] a"), user("[text 2] b"), user("[text 3] c"), user("[text 4] d"), user("[revoke 2]"), reply(status(1, "done"), ask(3), wait(4))]), []),
   "nothing's left when every item is done, revoked, or waits on the user's answer",
 );
-check(same(left([user("[text 1] a"), user("[text 2] b"), reply(status(1, "in_progress"), tell(2, "FYI"))]), [1, 2]), "items in line or stopped are left to do, in order, a note waiting on one or not");
+check(same(left([user("[text 1] a"), user("[text 2] b"), reply(status(1, "in_progress"), tell(2, "FYI"))]), [1, 2]), "items in line or stopped are left to do, in order, a note on one or not");
 
 // ---- whether the last reply was cut short (Resume), from the chat as saved
 {

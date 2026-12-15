@@ -5,12 +5,16 @@ import type { Question, Thread } from "./types";
 /**
  * A spec's items and what's become of each, read from its chat (nothing here loads the ESM-only AI SDK, so main can use it).
  * queued: not started, or opened again (more about it, [undone n]); in_progress: the agent's on it; stopped: it was, and no
- * reply's going; done: the agent said so, or the user marked it; revoked: dropped, till taken back ([unrevoke n]). Apart from
- * that, what the agent put to the user about it waits on them (`awaiting`), done or not.
+ * reply's going; done: the agent said so, or (an earlier version's) the user marked it; revoked: dropped, till taken back
+ * ([unrevoke n]), as an earlier version let the user. Apart from that, what the agent asked the user about it waits on them
+ * (`awaiting`), done or not.
  */
 export type ItemState = "queued" | "in_progress" | "stopped" | "done" | "revoked";
 
-/** What the agent put to the user about an item (tell_user, show_widget, ask_user_options, ask_user_text, ask_user_env_var), or their words about it. */
+/**
+ * What the agent put to the user about an item (tell_user, show_widget, ask_user_options, ask_user_text, ask_user_env_var), or
+ * their words about it. Only what it asks (options, ask) waits on them: a note or a visual is past as it's shown.
+ */
 export type Followup =
   | { kind: "note"; key: string; text: string }
   | { kind: "visual"; key: string; html: string }
@@ -27,6 +31,7 @@ export interface Item {
   state: ItemState;
   /** What's past, in order: all but what waits on the user. */
   followups: Followup[];
+  /** What the agent asked them about it that waits for their answer, in order. */
   awaiting: Followup[];
 }
 
@@ -52,7 +57,17 @@ export function toldText(part: ToolPart): string | null {
   return typeof text === "string" && text.trim() ? text : null;
 }
 
-/** An item's line: waiting on the user (its secret asked for, `asking`, too) over done; else in progress while a reply's going, paused while none is. */
+/** What a chat's last reply ended waiting on the user for (ask_user_text naming no item, as chat mode's does): its call, and its few words. */
+export function waitingFor(log: UIMessage[]): { key: string; what: string } | null {
+  const last = log.at(-1);
+  if (last?.role !== "assistant") return null;
+  const call = last.parts.filter(isTool).filter((part) => toolName(part) === "ask_user_text").at(-1);
+  if (call?.state !== "output-available") return null;
+  const { awaiting, id } = fieldsOf(call.input);
+  return typeof awaiting === "string" && typeof id !== "number" ? { key: call.toolCallId, what: awaiting } : null;
+}
+
+/** A message's state as Spec view marks it: waiting on the user (its secret asked for, `asking`, too) over done; else in progress while a reply's going, paused while none is. */
 export function shownState(item: Item, replying: boolean, asking = false): "revoked" | "awaiting" | "done" | "in_progress" | "paused" {
   if (item.state === "revoked") return "revoked";
   if (asking || item.awaiting.length > 0) return "awaiting";
@@ -60,11 +75,8 @@ export function shownState(item: Item, replying: boolean, asking = false): "revo
   return replying ? "in_progress" : "paused";
 }
 
-/** What the agent only showed the user (told them, or drew), which holds nothing up. */
-const shown = (followup: Followup) => followup.kind === "note" || followup.kind === "visual";
-
 /** Work left for the agent: not done or dropped, nor waiting on the user's answer. */
-export const open = (item: Item) => item.state !== "done" && item.state !== "revoked" && !item.awaiting.some((followup) => !shown(followup));
+export const open = (item: Item) => item.state !== "done" && item.state !== "revoked" && item.awaiting.length === 0;
 
 /** The newest reply was cut short (not `finished`), or something for the agent's come since with no reply. */
 export function interrupted(messages: Thread["messages"]): boolean {
@@ -88,13 +100,13 @@ export function logOf(thread: Thread, live: UIMessage | null): UIMessage[] {
   return [...saved.slice(0, start), ...woven];
 }
 
-/** Moves what waits on the user about an item (what `which` picks, else all of it) to what's past. */
-function settle(item: Item, which: (followup: Followup) => boolean = () => true): void {
-  item.followups.push(...item.awaiting.filter(which));
-  item.awaiting = item.awaiting.filter((followup) => !which(followup));
+/** Moves what waits on the user about an item to what's past. */
+function settle(item: Item): void {
+  item.followups.push(...item.awaiting);
+  item.awaiting = [];
 }
 
-/** More from the user about an item: a reply to what waits on them (answers shown without their questions), or more for it. */
+/** More from the user about an item: their answer to what waits on them (without its questions), or more for it. */
 function said(item: Item, key: string, text: string): void {
   const asked = item.awaiting.flatMap((f) => (f.kind === "options" ? f.questions.map((q) => `${q.question} `) : []));
   const reply = text.split("\n").map((line) => line.slice(asked.find((q) => line.startsWith(q))?.length ?? 0)).join("\n");
@@ -103,6 +115,7 @@ function said(item: Item, key: string, text: string): void {
   item.state = "queued";
 }
 
+/** What an earlier version let the user do with an item: drop it or mark it done, and take either back. */
 function act(item: Item, action: Action, before: Map<Item, ItemState>): void {
   if (item.state === "revoked") {
     if (action === "unrevoke") item.state = before.get(item) ?? "queued";
@@ -118,9 +131,8 @@ function act(item: Item, action: Action, before: Map<Item, ItemState>): void {
       if (item.state === "done") item.state = "queued";
       break;
     case "done":
-      // What the agent showed them, seen; what it asked them still waits for their answer.
+      // What the agent asked them still waits for their answer.
       item.state = "done";
-      settle(item, shown);
       break;
     case "unrevoke":
       break;
@@ -134,16 +146,17 @@ const TOOLS: Partial<Record<string, (item: Item, part: ToolPart, input: Fields) 
     if (status === "in_progress" || status === "working") item.state = "in_progress";
     else if (status === "done" || status === "irrelevant") item.state = "done";
   },
+  // What it tells them, or draws, waits on no one: it's what it says about the item.
   tell_user: (item, part) => {
     const text = toldText(part);
-    if (text) item.awaiting.push({ kind: "note", key: part.toolCallId, text });
+    if (text) item.followups.push({ kind: "note", key: part.toolCallId, text });
   },
   show_widget: (item, part, { html }) => {
-    if (part.state !== "output-error" && typeof html === "string" && html.trim()) item.awaiting.push({ kind: "visual", key: part.toolCallId, html });
+    if (part.state !== "output-error" && typeof html === "string" && html.trim()) item.followups.push({ kind: "visual", key: part.toolCallId, html });
   },
   ask_user_options: (item, part, input) => {
     if (part.state === "output-error" || !isQuestions(input.questions)) return;
-    // Asked in a chat, not a spec, they wait in a card of their own below the items; answered there, nothing waits under an item.
+    // Asked in a chat, not a spec, they wait as a request of their own (Asks); answered there, nothing waits under an item.
     const answers = part.state === "output-available" ? fieldsOf(part.output).answers : undefined;
     if ((typeof input.id !== "number" && part.state === "input-available") || (typeof answers === "object" && answers !== null)) return;
     item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions });

@@ -562,14 +562,14 @@ async function browse(url) {
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
     let card = null;
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 20000 });
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 20000 });
       card = {
-        title: await page.locator(".tool-call.asking .tool-call-title").last().textContent(),
-        input: await page.locator(".tool-call.asking .tool-call-input").last().textContent(),
-        buttons: await page.locator(".approval").last().locator("button").allInnerTexts(),
+        title: await page.locator(".asks .asks-title").last().textContent(),
+        input: await page.locator(".asks .asks-input").last().textContent(),
+        buttons: await page.locator(".asks .asks-foot").last().locator("button").allInnerTexts(),
       };
       await shot("approval");
-      await page.locator(`.approval button:text-is("${answer}")`).last().click();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     const reply = await until(() => {
       const t = threads().find((t) => t.id === threadId);
@@ -583,7 +583,7 @@ async function browse(url) {
   check(result.call?.title === "Notes: List notes", "the call's named by its plugin and its title", result.call?.title);
   result = await ask('/tool mcp__notes__delete_note {"id":3}', "Always allow");
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
-  check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny", result.card?.buttons);
+  check(same(result.card?.buttons.map((b) => b.trim()), ["Deny", "Always allow", "Allow"]), "Deny, Always allow or Allow (its main one last)", result.card?.buttons);
   check(output(result.call) === "Deleted note 3", "allowed, it runs", result.call);
   check(plugins().find((p) => p.id === "notes")?.tools?.delete_note === "allow", "Always allow is kept, for that tool");
   result = await ask('/tool mcp__notes__delete_note {"id":4}');

@@ -132,24 +132,22 @@ const LEAD_LINES = [
 function specLines(folder: boolean, lead: boolean): string[] {
   return [
     "The user works from a spec. Their messages are its items, numbered, and what they do with them:",
-    "- [text 3] Add a settings page: item 3, if there's none yet; else more about item 3: their reply to what you put to them about it, or more for it to do. Either way, it's open again",
-    "- [revoke 3]: drop item 3, whatever it was; [unrevoke 3]: they took that back, and it's as it was",
-    "- [done 3]: they marked item 3 done (having seen what you told them about it, if you told them anything): there's nothing left to do on it; [undone 3]: they took that back: it isn't done, and it's yours to finish",
+    "- [text 3] Add a settings page: item 3, if there's none yet; else more about item 3: their answer to what you asked them about it, or more for it to do. Either way, it's open again",
     "- [keep going]: they stopped you: go on from where you were",
     "Messages can come in while you work: you get them between your steps.",
     "They see the spec, with what these tools show under each item, by its number, and not your replies' text or your other tool calls:",
     "- item_status(3, in_progress | done): in_progress when you start on item 3 or go back to it (after [text 3], say); done as soon as it's finished, each time, before you go on to anything else: only then does it show as done. Done too when it no longer needs doing, or was a question you've answered",
-    "- tell_user(3, text): what they should see about item 3: the answer to what they asked, a decision they'd want to know of, a problem, something only they can do. It waits on them until they reply ([text 3]) or mark it done ([done 3]). Never a question; briefly",
+    "- tell_user(3, text): what they should see about item 3: the answer to what they asked, a decision they'd want to know of, a problem, something only they can do. It shows under item 3, as your reply to it. Never a question; briefly",
     "- ask_user_options(3, questions): questions with options to pick; their answers come as [text 3]",
     "- ask_user_text(3, what, message): what you need from them to go on with item 3, to reply to in their own words: message is all of it, as they see nothing else; their reply comes as [text 3]; go on with the others",
     ...(folder ? ["- ask_user_env_var(3, name, reason): a secret your commands need for item 3, like an API key"] : []),
-    "- show_widget(3, html): a visual under item 3 (a diagram, a chart, a mockup) when a picture says it better than words; it waits on them as tell_user's notes do",
+    "- show_widget(3, html): a visual under item 3 (a diagram, a chart, a mockup) when a picture says it better than words",
     "- list_items(states?): the items, with where each stands, as they see them",
-    "You can use several of these at once, on one item or on several: each shows under its item, and what you put to them waits there until they answer.",
+    "You can use several of these at once, on one item or on several: each shows under its item, and what you ask them waits there until they answer.",
     lead
       ? "By default, each item goes to a branch of its own (start_branch, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and one that needs another's work once that's merged. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its branch's agent is done and its branch merged."
       : "Hand items to background agents where they can go on side by side (the agent tool), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its background agent's done.",
-    "Before you end your turn, every item (revoked ones aside) is marked done with item_status or has your response under it (tell_user, ask_user_options, ask_user_text or show_widget): leave none in progress, or without a word from you.",
+    "Before you end your turn, every item is marked done with item_status or has your response under it (tell_user, ask_user_options, ask_user_text or show_widget): leave none in progress, or without a word from you.",
   ];
 }
 

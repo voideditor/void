@@ -5,8 +5,8 @@
 // project's name stays until its row takes its place; a task archived from its row's menu on the Kanban goes with
 // the menu; a chat
 // sent from the Kanban's box shows at once, whole, its reply started, nothing between; a
-// reply streaming in keeps the chat at its bottom in every frame; an answered question goes straight to
-// its line; the changes and a file open colored, the files' tree drawn, from their first frame, each tab
+// reply streaming in keeps the chat at its bottom in every frame; an answered question leaves the
+// sequence over the input box at once; the changes and a file open colored, the files' tree drawn, from their first frame, each tab
 // straight from the one before; a file opened replaces the last one at once.
 // Usage: node e2e/flicker-sweep.js
 const { _electron: electron } = require("playwright-core");
@@ -350,18 +350,23 @@ const RECORDER = `(() => {
   const questions = { questions: [{ question: "Which database should we use?", header: "Database", options: [{ label: "Postgres" }, { label: "SQLite" }] }] };
   await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(questions)}`);
   await page.press(".thread-composer textarea", "Enter");
-  await page.locator(".questions").waitFor({ timeout: 15000 });
-  await page.locator('.question-option:has-text("SQLite")').click();
+  await page.locator(".asks .question-option").first().waitFor({ timeout: 15000 });
+  await page.locator('.asks .question-option:has-text("SQLite")').click();
   {
     const log = await watch(
-      () => {
-        const call = [...document.querySelectorAll(".thread .tool-call")].find((c) => c.textContent.includes("Which database"));
-        return call ? { card: !!call.querySelector(".questions"), line: call.querySelector(".tool-call-head")?.tagName === "BUTTON", spinning: !!call.querySelector(".tool-call-head .spin") } : null;
-      },
-      () => page.click('.questions button:has-text("Submit")'),
+      () => ({
+        asked: !!document.querySelector(".asks-dock:not([hidden]) .asks"),
+        line: [...document.querySelectorAll(".thread .tool-call .tool-call-title")].some((t) => t.textContent.includes("Which database")),
+      }),
+      () => page.click('.asks button:text-is("Submit")'),
       2500,
     );
-    check(JSON.stringify(values(log)) === JSON.stringify([{ card: true, line: false, spinning: false }, { card: false, line: true, spinning: false }]), "an answered question's card goes straight to its line", values(log));
+    const seen = values(log);
+    check(
+      seen.length === 2 && seen[0].asked && !seen[1].asked && seen.every((v) => v.line),
+      "an answered question leaves the sequence over the input box at once, for good; its call's line there all along",
+      seen,
+    );
   }
   await replied();
 

@@ -77,7 +77,23 @@ const CHAT = randomUUID();
 const SPEC = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
-thread(SPEC, WT2, "fix-totals", "Fix totals", { mode: "spec" });
+// A spec as a chat: what its agent told the user about its first message, and a question it asks about its second.
+const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${id}`, state: "output-available", input: { id, ...input }, output });
+thread(SPEC, WT2, "fix-totals", "Fix totals", {
+  mode: "spec",
+  messages: [
+    { id: randomUUID(), role: "user", text: "[text 1] Totals should round to cents, half up.", createdAt: at },
+    { id: randomUUID(), role: "user", text: "[text 2] Round refunds the same way", createdAt: at + 1 },
+    {
+      id: randomUUID(), role: "assistant", text: "", createdAt: at + 2, finished: true,
+      parts: [
+        said("item_status", 1, { status: "done" }),
+        said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }),
+        said("ask_user_options", 2, { questions: [{ question: "How should refunds round?", header: "Refunds", options: [{ label: "Half up", description: "As totals do" }, { label: "Banker's", description: "Half to even" }] }] }, { asked: true }),
+      ],
+    },
+  ],
+});
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
@@ -494,10 +510,26 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
+  // What a chat's agent asks it waits on, over its input box, a step at a time: two questions, the first shown.
+  if (!ONLY.length || ONLY.includes("chat-asks")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const questions = [
+      { question: "Where should the receipt go?", header: "Receipt", options: [{ label: "Email", description: "Sent once paid" }, { label: "On the page", description: "Shown after checkout" }] },
+      { question: "Which payments should checkout take?", header: "Payments", multiSelect: true, options: [{ label: "Cards" }, { label: "Apple Pay" }, { label: "PayPal" }] },
+    ];
+    await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify({ questions })}`);
+    await page.press(".thread-composer textarea", "Enter");
+    const chatAsks = page.locator(".asks-dock:not([hidden]) .asks:visible");
+    await chatAsks.locator(".question-option").first().waitFor();
+    await shot("chat-asks");
+    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await until(async () => !(await replying(CHAT)), 30000);
+  }
+
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
-  await send(SPEC, "Totals should round to cents, half up.");
-  await send(SPEC, '/tool ask_user_options {"question":"Which rounding?","options":["Half up","Banker\'s"]}');
+  await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
   await shot("spec");
 
   await openTask("Add the checkout flow", { button: "right" });
@@ -574,10 +606,11 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".thread-composer textarea").waitFor();
   await page.fill(".thread-composer textarea", '/tool mcp__notes__delete_note {"id":2}');
   await page.press(".thread-composer textarea", "Enter");
-  // The shown chat's: a chat kept drawn keeps its Tests view too, hidden, which shows the same request.
-  await page.locator(".messages:not([hidden]) .approval").waitFor();
+  // The shown chat's sequence over its input box (a chat kept drawn has its own, hidden).
+  const asks = page.locator(".asks-dock:not([hidden]) .asks:visible");
+  await asks.getByRole("button", { name: "Allow", exact: true }).waitFor();
   await shot("plugins-approval");
-  await page.locator(".messages:not([hidden]) .approval").getByRole("button", { name: "Deny" }).click();
+  await asks.getByRole("button", { name: "Deny" }).click();
   await until(async () => !(await replying(CHAT)), 30000);
   await page.evaluate(() => window.api.setAutoApprove(true));
 

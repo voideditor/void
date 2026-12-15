@@ -26,7 +26,7 @@ export function userTools(ctx: ToolContext) {
     ...envTool(ctx),
     show_widget: tool({
       description: spec
-        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, and it waits on them as tell_user's notes do: they reply to it ([text <id>]) or mark it done ([done <id>])."
+        ? "Show the user a visual under an item of their spec, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, under the item, as tell_user's notes are."
         : "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
       inputSchema: z.object({
         ...(spec && { id: itemId }),
@@ -144,13 +144,13 @@ function specTools(ctx: ToolContext, shown: (input: object) => Promise<string>) 
   return {
     tell_user: tool({
       description:
-        "Show the user what they should see about an item of their spec: the answer to what they asked, a decision they'd want to know of, a problem you hit, or something only they can do. They work from a spec and don't read your replies' text; this shows under the item, and waits on them until they reply to it ([text <id>]) or mark it done ([done <id>]). Never a question: ask with ask_user_options or ask_user_text. Briefly, and never a summary of routine work.",
+        "Show the user what they should see about an item of their spec: the answer to what they asked, a decision they'd want to know of, a problem you hit, or something only they can do. They work from a spec and don't read your replies' text; this shows under the item, as your reply to it. Never a question: ask with ask_user_options or ask_user_text. Briefly, and never a summary of routine work.",
       inputSchema: z.object({ id: itemId, text: z.string().describe("Markdown, shown to the user under the item") }),
       execute: shown,
     }),
     list_items: tool({
       description:
-        'List the items of the user\'s spec as they see them: each one\'s number, its words, and where it stands: queued (not started, or opened again by more from them), in_progress (you said you\'re on it), done (as you said, or as they marked it), or revoked (they dropped it); and waiting, when what you put to them about it waits on them. With states, only those in them, as ["queued", "in_progress"] for what\'s left to do.',
+        'List the items of the user\'s spec as they see them: each one\'s number, its words, and where it stands: queued (not started, or opened again by more from them), in_progress (you said you\'re on it), done (as you said, or as they marked it), or revoked (they dropped it); and waiting, when what you asked them about it waits for their answer. With states, only those in them, as ["queued", "in_progress"] for what\'s left to do.',
       inputSchema: z.object({ states: z.array(z.enum(["queued", "in_progress", "done", "revoked"])).optional().describe("Only items in these states; all of them if none") }),
       execute: async ({ states }) => {
         const only = states && new Set<string>(states);

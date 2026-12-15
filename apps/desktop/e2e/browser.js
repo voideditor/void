@@ -145,9 +145,9 @@ const server = http.createServer((req, res) => {
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${text}`), "the new chat")).id;
     let asked = null;
     if (answer) {
-      await page.locator(".approval").last().waitFor({ timeout: 15000 });
-      asked = await page.locator(".tool-call.asking .tool-call-title").last().textContent();
-      await page.locator(`.approval button:has-text("${answer}")`).last().click();
+      await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
+      asked = await page.locator(".asks .asks-title").last().textContent();
+      await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     const saved = await until(() => {
       const t = threads().find((t) => t.id === threadId);

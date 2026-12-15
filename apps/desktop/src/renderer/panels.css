@@ -220,7 +220,8 @@
 .side-body .messages,
 .side-body .thread-composer,
 .side-body .queued,
-.side-body .pinned-plan {
+.side-body .pinned-plan,
+.side-body .asks-dock {
   padding-inline: var(--inset);
 }
 

@@ -58,18 +58,18 @@ const toTop = (frame: Frame, key: string) => {
 };
 
 /**
- * The walkthrough, in milliseconds from its start (about 29s). The board starts empty. You queue three tasks from its box
- * (⌘↩), one after another, each whole in the box, then up into the top of Backlog. Your teammate's first comes in, at work,
- * in In progress. You start yours, the first queued first: the pointer to its Send, pressed; each, started, moves up to the
- * top of In progress, and the next slides under the pointer. Then they go by themselves, all at once, the lines each has
- * changed and not committed (+N −M) growing: your teammate's second comes in; Stripe's agent asks you something (its icon
- * orange); your teammate's first is done (its check); you queue another as they work; Apple Pay is done, its work
- * committed, Ready to PR; dark mode is done, Ready to Merge (its agents' branches into it). Each keeps its place as it
- * changes, the board's newest first by when each was started: only its icon, and what's after its title, tell.
+ * The walkthrough, in milliseconds from its start (about 27s). The board starts empty. You queue three tasks from its box
+ * (⌘↩), one after another (the first at once, as it comes into view), each whole in the box, then up into the top of
+ * Backlog. Your teammate's first comes in, at work, in In progress. You start yours, the first queued first: the pointer
+ * to its Send, pressed; each, started, moves up to the top of In progress, and the next slides under the pointer. Then they
+ * go by themselves, all at once, the lines each has changed and not committed (+N −M) growing: your teammate's second comes
+ * in; Stripe's agent asks you something (its icon orange); your teammate's first is done (its check); you queue another as
+ * they work; Apple Pay is done, its work committed, Ready to PR; dark mode is done, Ready to Merge (its agents' branches
+ * into it). Each keeps its place as it changes, the board's newest first by when each was started: only its icon, and
+ * what's after its title, tell.
  */
 function script() {
   const s = new Script<Frame>();
-  s.time = 1000;
   // Queued from the box: what's typed there whole, `pause` after it's empty, then sent (⌘↩) to the top of Backlog.
   const queue = (key: string, pause: number) => {
     s.after(pause, (f) => void (f.typed = TASKS[key]?.title ?? ""));
@@ -96,7 +96,7 @@ function script() {
       f.pointer = next ? { key: next, phase: "still" } : "out";
     });
   };
-  queue("pay", 600);
+  queue("pay", 0);
   queue("webhooks", 500);
   queue("dark", 500);
   s.after(1000, arrive("node"));
@@ -109,23 +109,23 @@ function script() {
 
   // Their uncommitted lines as they go, the board looking again every few seconds.
   const lines = (key: string, at: number, counts: [number, number]) => s.at(at, (f) => void (f.counts[key] = counts));
-  lines("pay", 10200, [8, 1]);
-  lines("pay", 12800, [31, 4]);
-  lines("pay", 15600, [64, 9]);
-  lines("pay", 18800, [97, 12]);
-  lines("webhooks", 11600, [5, 2]);
-  lines("webhooks", 13900, [18, 3]);
-  lines("dark", 13200, [12, 3]);
-  lines("dark", 16200, [46, 11]);
-  lines("dark", 19400, [118, 29]);
-  lines("dark", 23600, [164, 37]);
-  s.at(14400, arrive("alt"));
+  lines("pay", 8600, [8, 1]);
+  lines("pay", 11200, [31, 4]);
+  lines("pay", 14000, [64, 9]);
+  lines("pay", 17200, [97, 12]);
+  lines("webhooks", 10000, [5, 2]);
+  lines("webhooks", 12300, [18, 3]);
+  lines("dark", 11600, [12, 3]);
+  lines("dark", 14600, [46, 11]);
+  lines("dark", 17800, [118, 29]);
+  lines("dark", 22000, [164, 37]);
+  s.at(12800, arrive("alt"));
   // Stripe's agent asks you something: its icon orange, in its place; what it's changed so far still there.
-  s.at(15500, (f) => void (f.status.webhooks = "needs_you"));
+  s.at(13900, (f) => void (f.status.webhooks = "needs_you"));
   // Your teammate's first is done: its check (nothing more on a teammate's row), in its place.
-  s.at(17600, (f) => void (f.status.node = "ready"));
+  s.at(16000, (f) => void (f.status.node = "ready"));
   // You queue another as they work: Backlog's back.
-  s.time = 19200;
+  s.time = 17600;
   queue("search", 500);
   // Done, its work committed: its check, in its place, and what it's ready for in place of its lines.
   const done = (key: string, at: number, ready: Ready) =>
@@ -134,9 +134,9 @@ function script() {
       delete f.counts[key];
       f.ready[key] = ready;
     });
-  done("pay", 22800, "pr");
-  done("dark", 26400, "merge");
-  s.at(29000, () => {});
+  done("pay", 21200, "pr");
+  done("dark", 24800, "merge");
+  s.at(27400, () => {});
   return s.sorted();
 }
 

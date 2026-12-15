@@ -48,7 +48,7 @@ const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes
 const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
- * The walkthrough, in milliseconds from its start (about 22s). The item comes into the input box whole and is sent; the
+ * The walkthrough, in milliseconds from its start (about 22s). The item's in the input box at once, whole, and is sent; the
  * Swarm Manager starts three agents (a tab each). They finish out of order (2, 3, then 1), each with a preview of its design
  * running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its agent's
  * tab. The user clicks the first: its page opens beside the spec at once, in the Swarm Manager's column, loading a moment as
@@ -57,8 +57,7 @@ const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (fr
  */
 function script() {
   const s = new Script<Frame>();
-  s.time = 1000;
-  s.after(600, (f) => void (f.typed = ITEM));
+  s.at(0, (f) => void (f.typed = ITEM));
   s.after(800, (f) => void (f.pressed = true));
   const sent = s.after(120, (f) => {
     f.typed = "";

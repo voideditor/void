@@ -460,7 +460,7 @@ const TREE: Scene = {
       id: "1",
       from: "home",
       to: "n1",
-      at: 1800,
+      at: 0,
       items: [
         { kind: "spec", n: 1, text: "Sign in with a magic link" },
         { kind: "spec", n: 2, text: "Clear cookies when it expires" },
@@ -503,8 +503,8 @@ const CLUSTER: Scene = {
     { id: "f", x: 920, y: 300, r: 19 },
   ],
   flights: [
-    { id: "a", from: "home", to: "a", at: 900 },
-    { id: "b", from: "home", to: "b", at: 1500, items: [{ kind: "spec", n: 3, text: "Keep tokens in the keychain" }] },
+    { id: "a", from: "home", to: "a", at: 0 },
+    { id: "b", from: "home", to: "b", at: 600, items: [{ kind: "spec", n: 3, text: "Keep tokens in the keychain" }] },
     { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "d", from: "c", to: "d", after: "c", delay: 500 },
     { id: "e", from: "c", to: "e", after: "c", delay: 1200, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
@@ -525,10 +525,10 @@ const RING: Scene = {
     { id: "w", x: 200, y: 210, r: 25 },
   ],
   flights: [
-    { id: "e", from: "home", to: "e", at: 900, items: [{ kind: "spec", n: 4, text: "Retry webhooks with backoff" }] },
-    { id: "se", from: "home", to: "se", at: 2400 },
-    { id: "sw", from: "home", to: "sw", at: 3600, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
-    { id: "w", from: "home", to: "w", at: 5600 },
-    { id: "n", from: "home", to: "n", at: 6800, items: [{ kind: "task", text: "Export invoices as CSV", person: MORGAN }] },
+    { id: "e", from: "home", to: "e", at: 0, items: [{ kind: "spec", n: 4, text: "Retry webhooks with backoff" }] },
+    { id: "se", from: "home", to: "se", at: 1500 },
+    { id: "sw", from: "home", to: "sw", at: 2700, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
+    { id: "w", from: "home", to: "w", at: 4700 },
+    { id: "n", from: "home", to: "n", at: 5900, items: [{ kind: "task", text: "Export invoices as CSV", person: MORGAN }] },
   ],
 };

@@ -71,17 +71,16 @@ const START: Frame = { typed: "", pressed: false, items: [], agents: 0, reviews:
 const copy = (frame: Frame): Frame => ({ ...frame, items: frame.items.map((item) => ({ ...item })), files: [...frame.files] });
 
 /**
- * The walkthrough, in milliseconds from its start. The user sends 1, and a few seconds on, 2, as the Swarm Manager starts an
- * agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile; another agent starts); their pointer comes in and
- * answers 3's question, 5 (a quick question) is answered, and they send 6; they send 7, 4 is done, and they send 8 and 9. A
- * while on, 9 is done, then the rest, out of order (7, 1, 8, 3, 6), one each 1.8s; beside it, its PR reviewers review its
- * last commit (the column's Background tab) and pass it, and Create PR floats over the input box. Its files and commits come
- * in as the agents go.
+ * The walkthrough, in milliseconds from its start. The user sends 1 (in the input box at once, as it comes into view), and a
+ * few seconds on, 2, as the Swarm Manager starts an agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile;
+ * another agent starts); their pointer comes in and answers 3's question, 5 (a quick question) is answered, and they send 6;
+ * they send 7, 4 is done, and they send 8 and 9. A while on, 9 is done, then the rest, out of order (7, 1, 8, 3, 6), one
+ * each 1.8s; beside it, its PR reviewers review its last commit (the column's Background tab) and pass it, and Create PR
+ * floats over the input box. Its files and commits come in as the agents go.
  */
 function script() {
   const s = new Script<Frame>();
   const sent: number[] = [];
-  s.time = 1000;
   /** The user sends item i: the input box empty `pause`ms, then the item comes into it, whole, and is sent. */
   const send = (i: number, pause: number) => {
     s.after(pause, (f) => void (f.typed = ITEMS[i] ?? ""));
@@ -98,7 +97,7 @@ function script() {
   const at = (i: number, ms: number, apply: (f: Frame) => void) => s.at((sent[i] ?? 0) + ms, apply);
   const item = (f: Frame, i: number) => f.items[i] ?? { state: "working", more: false };
 
-  send(0, 600);
+  send(0, 0);
   send(1, 2500);
   resolve(1, 2200);
   send(2, 1000);

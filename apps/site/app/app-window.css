@@ -786,10 +786,11 @@
   font-weight: 500;
 }
 
+/* A heading's caret, in the gray of the icon beside it, as the app's (no icon on a heading dimmer than another). */
 .aw .aw-caret {
   width: 12px;
   height: 12px;
-  color: var(--a-faint);
+  color: var(--a-muted);
 }
 
 .aw .aw-caret.folded {
@@ -803,8 +804,8 @@
 }
 
 /* A status's icon, before a task's title (and a group's, on its heading), in its color: what's working gray and still (what's
-   at work shows in its rows, not a spinner), what needs you orange, Ready (In PR and Done the same check) green, Backlog
-   faint; In progress and Bots gray. */
+   at work shows in its rows, not a spinner), what needs you orange, Ready (In PR and Done the same check) green; Backlog,
+   In progress and Bots the one gray, none dimmer, as the app's. */
 .aw-status {
   color: var(--a-muted);
 }
@@ -815,10 +816,6 @@
 
 .aw-status.ready {
   color: var(--a-added);
-}
-
-.aw-status.backlog {
-  color: var(--a-faint);
 }
 
 /* A task's row: its status and title, its next step (72: Send, its uncommitted lines, or what it's ready for), its priority,

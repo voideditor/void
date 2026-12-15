@@ -15,6 +15,7 @@ import { usePopupBounds } from "./popups";
 import { renameProject, reorderProjects, switchTeam, useAppUpdate } from "./queries";
 import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
+import { readSettings } from "./SettingsModal";
 import type { ShellActions } from "./shellActions";
 import { Tip } from "./Tip";
 
@@ -78,7 +79,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
       </DndContext>
       <div className="sidebar-bottom">
         <UpdateButton />
-        <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} />
+        <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} onPointerEnter={() => void readSettings()} onFocus={() => void readSettings()} />
       </div>
     </nav>
   );

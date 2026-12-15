@@ -8,9 +8,10 @@ import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
+import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
-import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
+import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
 import { closeSide, isLoneNewTab, noPanes, openChat, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
@@ -43,8 +44,14 @@ export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPar
 /** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
 export type BotTab = "instructions" | "runs";
 
-/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions. */
-export const botPage = (bot: RepoReviewer, tab: BotTab = "instructions"): View => ({ kind: "bot", projectId: bot.projectId, botId: bot.id, tab });
+/** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
+const botTabs = new Map<string, BotTab>();
+
+/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions; after, the tab it was last on. */
+export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "instructions"): View {
+  botTabs.set(bot.id, tab);
+  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
+}
 
 /** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
 interface Side {
@@ -115,9 +122,9 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, as its header's tabs have them: its agents, then its reviewers, each oldest first; every task's (so any can
- * have more): in its worktree, its chats but its own, and on each of its branches, the first; those linked to its own chat
- * (a task with no worktree's, `task` none).
+ * A task's agents, as its header's tabs have them, oldest first; every task's (so any can have more): in its worktree, its
+ * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
+ * none).
  */
 function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
@@ -127,18 +134,13 @@ function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat
         ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
       ]
     : [];
-  const reviewer = (a: AgentChat) => Number(a.chat.role === "reviewer");
-  return [...inWorktree, ...linked].sort((a, b) => reviewer(a) - reviewer(b) || a.chat.createdAt - b.chat.createdAt);
+  return [...inWorktree, ...linked].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
 }
 
-/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age, then its reviewers', Reviewer 1, 2… */
-export function tabNames(agents: AgentChat[]): Map<string, string> {
-  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
-  const named = (some: AgentChat[], word: string) => some.map((a, i): [string, string] => [a.chat.id, `${word} ${i + 1}`]);
-  return new Map([...named(agents.filter((a) => !reviewing(a)), "Agent"), ...named(agents.filter(reviewing), "Reviewer")]);
-}
+/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
+export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
 
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, Reviewer 2…): none for a task's own chat, or one in no task. */
+/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
 export function tabNameOf(state: AppState, chatId: string): string | null {
   const chat = state.threads.find((t) => t.id === chatId);
   const root = chat && taskRootOf(state, chat);
@@ -422,6 +424,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     if (beside) openBeside((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
+  /** A chat picked (its tab, ⌃Tab, a task's row): shown once what its column opens with the first time is read (whenChangesRead). */
+  const pickThread = (threadId: string) => {
+    const chat = s.state.threads.find((t) => t.id === threadId);
+    if (!chat) return openThread(threadId);
+    whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
+  };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
@@ -448,7 +456,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, showBoard, goBack, goForward,
+    markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
     /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
     newTask: () => {
       const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
@@ -475,7 +483,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (!s.taskRoot || !s.agentChats) return;
       const chats = [s.taskRoot, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);
-      if (next && next.id !== s.shownKey) openThread(next.id);
+      if (next && next.id !== s.shownKey) pickThread(next.id);
     },
     addAgent: () => addAgent(s, openThread),
   };
@@ -492,11 +500,18 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
   const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
   const done = startMaking(agent);
+  // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
+  // then; what it changes after does (useChangesFirst).
+  const born = copiedStatus(agent.projectId ? queryClient.getQueryData(statusQuery(agent.projectId).queryKey)?.[of] : undefined);
+  if (born) madeWith(agent.id, born.total);
   openThread(agent.id);
   api.createAgent(of, agent.id).then(
     ({ state: next }) => {
       queryClient.setQueryData(stateKey, next);
       done(true);
+      // Its branch's lines read now, not at the next poll (one going since before it was made, without them, cancelled): till
+      // then its tab has them as they'll be (App.tsx agentLines).
+      if (agent.projectId) void queryClient.refetchQueries({ queryKey: statusQuery(agent.projectId).queryKey, exact: true });
     },
     (err: unknown) => {
       const shown = s.viewNow.current;

@@ -4,7 +4,7 @@ import path from "node:path";
 import { savedPart } from "../shared/compacting";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
-import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
+import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
 import { apiChunks, fileAsText, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
@@ -25,10 +25,9 @@ import { pluginTools } from "./plugins";
 import { Providers, type ProviderModel } from "./providers";
 import { mockModel } from "./providers/mock";
 import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
-import { reviewAccess } from "./reviewers";
+import * as reviewRuns from "./reviewRuns";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
-import { specPath } from "./specFiles";
 import { readJson, writeJson, type Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -101,14 +100,15 @@ export function replyTo(threadId: string): void {
 }
 
 /** A message the user added: steered into the reply going, between its steps; else, if it's for the agent, a reply of its own. */
-export function specSent(threadId: string, message: Message): void {
+export async function specSent(threadId: string, message: Message): Promise<void> {
   const call = userCall(message.text);
   const reply = going(threadId);
   if (reply) {
     if (reply.steering) void steer(reply.steering, message);
   } else if (forAgent(call) || call.name === "message") replyTo(threadId);
-  // A revoke taken back: a reply, if what it brings back has work left.
-  else if (call.name === "unrevoke") void workLeftOn(threadId, call.id).then((left) => left && replyTo(threadId));
+  // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
+  // the page shows it started as it shows the item back).
+  else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
 }
 
 async function steer(steering: Steering, message: Message): Promise<void> {
@@ -141,12 +141,12 @@ const save = (change: (current: SavedSettings) => SavedSettings) =>
 const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy");
 /** What a chat with no mode of its own (from before chats had theirs) goes by. */
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
-const ROLES: readonly string[] = ["manager", "agent", "reviewer"] satisfies ChatRole[];
+const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
 /**
  * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Swarm Managers do (or as
- * the one mode new chats all started in was saved, before each had its own), agents and reviewers don't.
+ * the one mode new chats all started in was saved, before each had its own), agents don't.
  */
-const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: mode ? mode === "spec" : true, agent: false, reviewer: false, ...startInSpec });
+const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: startInSpec?.manager ?? (mode ? mode === "spec" : true), agent: startInSpec?.agent ?? false });
 /** Whether a new chat of `role` starts in Spec mode. */
 export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
 
@@ -258,7 +258,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -356,15 +356,14 @@ async function providerModel(option: ModelOption, effort: Effort | null, fast: b
   return model;
 }
 
-/** What the system prompt says that's the chat's, read for each reply. A task's reviewer reads the task's worktree, not its own. */
+/** What the system prompt says that's the chat's, read for each reply. A PR review's chat reads its worktree off the commit. */
 async function promptContext(thread: Thread, mode: ChatMode, model: string): Promise<PromptContext> {
-  const review = await reviewAccess(thread);
-  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, specFile: null, lead: null, branch: false, review, team: null };
+  const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
+  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, lead: null, branch: false, review, team: null };
   const cwd = thread.worktreePath;
-  const specFile = mode === "legacy" && hasSpec(thread) ? specPath(app().store.dir, thread.id) : null;
   const team = await teamPrompt(await taskRepo(thread, app().store));
   const branch = thread.role === "agent";
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(thread, model), branch, review: null, team };
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", lead: await leadOf(thread, model), branch, review: null, team };
 }
 
 /** The task a swarm manager leads: its chat has no role, in a project's repository's worktree that isn't a task's branch. */

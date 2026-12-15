@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { WorkItem } from "../shared/types";
 import { api } from "./api";
 import { CommandTerminal } from "./CommandTerminal";
+import { useShown } from "./kept";
 import { elapsed, Stopwatch } from "./SpecView";
 import { ChatPane, MessageList, useChatScroll } from "./ThreadView";
 
@@ -75,6 +76,8 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
   const { data } = useQuery({
     queryKey: ["task-log", chat, id],
     queryFn: () => api.taskLog(chat, id),
+    // Not while it's kept out of sight (its tab's), till it's shown again.
+    enabled: useShown(),
     refetchInterval: (query) => {
       const item = query.state.data?.item;
       return item?.endedAt === null && (item.kind === "command" ? 250 : 1000);

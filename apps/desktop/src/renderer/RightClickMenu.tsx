@@ -10,11 +10,12 @@ import { Keys } from "./ui/Keys";
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
  * its label may not be (two commits of one subject).
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
- * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `heading`: the name of
- * the group under it (`.menu-label`, docs/design.md).
+ * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it shows,
+ * read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of the group
+ * under it (`.menu-label`, docs/design.md).
  */
 export type MenuEntry =
-  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string }
+  | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
   | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
   | { heading: string }
   | "separator";
@@ -62,6 +63,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
         data-key={entry.key}
         data-checked={entry.checked || undefined}
         aria-keyshortcuts={entry.key?.toUpperCase()}
+        onFocus={entry.read}
         onSelect={(event) => {
           if (entry.keep) event.preventDefault();
           else chosen.current = true;

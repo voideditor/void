@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { Worktree } from "../shared/types";
 import { WHY } from "./ConnectGitHub";
 import { PR_MODES, setPrMode, usePrMode, type PrMode } from "./prMode";
-import { useProjectStatus } from "./queries";
+import { copiedStatus, useProjectStatus } from "./queries";
 import type { ShellActions } from "./shellActions";
 import { SplitButton, type SplitChoice } from "./ui/SplitButton";
 import { VoidStatic } from "./ui/VoidStatic";
@@ -30,6 +30,9 @@ export interface PrTab {
   paths: string[];
   agent: string | null;
   idle: boolean;
+  /** An agent's: its task's worktree, its branch a copy of it; and whether it's being made (its branch as it'll be till read). */
+  copyOf?: string;
+  making?: boolean;
 }
 
 /** Its agent asked to make its pull request the way picked: the Swarm Manager merging every agent's branch into its own first. */
@@ -53,11 +56,13 @@ const autoAsked = new Set<string>();
 export function PrButton({ projectId, tab, actions }: { projectId: string; tab: PrTab; actions: Pick<ShellActions, "askWithSkill"> }) {
   const statuses = useProjectStatus(projectId);
   const mode = usePrMode();
+  // An agent's branch being made, or made and not read yet: as it'll be (copiedStatus).
+  const statusOf = (path: string) => (tab.making ? undefined : statuses?.[path]) ?? (tab.copyOf === undefined ? undefined : copiedStatus(statuses?.[tab.copyOf]));
   const changed = tab.paths.some((path) => {
-    const status = statuses?.[path];
+    const status = statusOf(path);
     return !!status && (status.added + status.removed > 0 || status.merge === "unmerged");
   });
-  const own = statuses?.[tab.worktree];
+  const own = statusOf(tab.worktree);
   const shown = changed && own?.merge !== "pr-open" && own?.merge !== "merged";
   const auto = mode === "merge";
   useEffect(() => {

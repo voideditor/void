@@ -33,6 +33,8 @@ const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (aw
  */
 async function readFirst(): Promise<Welcome | null> {
   const setup = await api.setup().catch(() => null);
+  // Kept for Settings › Account, whose email and Sign out show with it from its first frame.
+  if (setup) queryClient.setQueryData(["setup"], setup);
   const welcome = setup?.needed ? await welcomeFor(setup) : null;
   const account = queryClient.prefetchQuery(accountQuery);
   // The state asked for first, as before: the settings read after it never hold it up.
@@ -47,6 +49,8 @@ async function readFirst(): Promise<Welcome | null> {
     ["Worktree folder", api.getWorktreesFolder],
     ["Worktree mode", api.getWorktreeMode],
     ["skills", api.skills],
+    // Providers' Add provider: its list there as it opens, not Loading providers… first.
+    ["provider-choices", api.providerChoices],
   ];
   for (const [key, get] of settings) void queryClient.prefetchQuery({ queryKey: [key], queryFn: get });
   // An update ready: its button there from the first frame.

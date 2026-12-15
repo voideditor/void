@@ -7,18 +7,34 @@ export type FilesTab = { key: string; kind: "files"; open: string[]; active: str
 /** What's open in the Running tab (docs/design.md, Running): a background agent or command (its task, in its chat), or a review's run; null, its list. */
 export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | null;
 
+/** A pull request's tab's part in front: its Conversation, or its Files changed (at first). */
+export type PrPart = "conversation" | "files";
+
 /**
  * A tab in the column beside the chat: a browser tab (`id` is its page's), a side chat (`id` is its chat's: docs/design.md, A
- * side chat), Running (what's open in it: Running), a pull request (null until one's chosen), or a new tab.
+ * side chat), Running (what's open in it: Running), a pull request (null until one's chosen; and its part in front), or a
+ * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: SingleKind | "new" }
+  | { kind: "changes" }
+  | { kind: "ci" }
+  | { kind: "terminal" }
+  | { kind: "new" }
   | { kind: "browser"; id: string }
   | { kind: "chat"; id: string }
   | { kind: "running"; pick: RunningPick }
-  | { kind: "pr"; url: string | null }
+  | { kind: "pr"; url: string | null; part: PrPart }
   | Omit<FilesTab, "key">
 );
+
+/**
+ * The kinds of tab kept drawn as they were left once shown (docs/design.md, As it was left): Changes, Files, PR, CI and
+ * Background. A terminal and a browser tab keep themselves (their shell, their page), a side chat is kept as chats are, and a
+ * new tab has nothing to keep.
+ */
+const KEPT = ["changes", "files", "pr", "ci", "running"] as const;
+export type KeptTab = Extract<SideTab, { kind: (typeof KEPT)[number] }>;
+export const isKept = (tab: SideTab): tab is KeptTab => (KEPT as readonly string[]).includes(tab.kind);
 
 /** What's open with a chat: its tabs in the column beside it, left to right, and the one shown. */
 export interface Panes {
@@ -33,7 +49,7 @@ const NO_FILES: FilesTab = { kind: "files", key: "files", open: [], active: null
 let opened = 0;
 /** Pull requests' and new tabs repeat, so they're numbered; a kind that opens once is its own key. */
 const tabOf = (kind: SingleKind | "pr" | "new", url: string | null = null): SideTab =>
-  kind === "pr" ? { kind, key: `pr:${++opened}`, url } : { kind, key: kind === "new" ? `new:${++opened}` : kind };
+  kind === "pr" ? { kind, key: `pr:${++opened}`, url, part: "files" } : { kind, key: kind === "new" ? `new:${++opened}` : kind };
 
 /** Shows the tab with `tab`'s key, adding `tab` at the end if there's none. */
 function show(panes: Panes, tab: SideTab): Panes {
@@ -136,6 +152,12 @@ export const chooseChat = (panes: Panes, key: string, id: string): Panes => repl
 export const unchooseChat = (panes: Panes, id: string): Panes => replace(panes, chatTab(id).key, tabOf("new"));
 
 export const choosePullRequest = (panes: Panes, key: string, url: string): Panes => ({ ...panes, side: panes.side.map((t) => (t.key === key && t.kind === "pr" ? { ...t, url } : t)) });
+
+/** A pull request's tab `key` on its `part`, as it stays till another's picked. */
+export function pickPrPart(panes: Panes, key: string, part: PrPart): Panes {
+  if (!panes.side.some((t) => t.key === key && t.kind === "pr" && t.part !== part)) return panes;
+  return { ...panes, side: panes.side.map((t) => (t.key === key && t.kind === "pr" ? { ...t, part } : t)) };
+}
 
 /** A chat with no tabs left beside it gets a new tab when the column's shown. */
 export const withFirstTab = (panes: Panes): Panes => (panes.side.length > 0 ? panes : { side: [NEW], shown: NEW.key });

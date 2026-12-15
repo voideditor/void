@@ -269,7 +269,7 @@
   margin-right: 6px;
 }
 
-/* A reviewer's magnifier, checked once it's passed the work. */
+/* A review's magnifier, checked once it's passed the commit. */
 .aw .aw-passed {
   color: var(--a-added);
 }
@@ -664,6 +664,91 @@
 .aw-scope-detail {
   color: var(--a-faint);
   font-size: 12px;
+}
+
+/*
+ * The column's Background tab (the app's, RunningTab.tsx): Running now, then Past, 16 apart, each its name, count and caret
+ * over its cards (4 under it), 6 apart. A card a run, 36 tall: its verdict (turning, gray, while it reviews; a magnifier,
+ * checked, once it's passed), its bot's robot, its name, then the commit; or, nothing running, a line saying so.
+ */
+.aw-runs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 6px;
+}
+
+.aw-runs-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.aw-runs-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+}
+
+.aw .aw-runs-fold > svg {
+  width: 12px;
+  height: 12px;
+  color: var(--a-muted);
+}
+
+.aw-runs-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aw-run {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.aw .aw-run > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.aw .aw-run > .aw-spin {
+  color: var(--a-muted);
+}
+
+.aw-run-detail {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--a-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.aw-run.none {
+  color: var(--a-muted);
+}
+
+/* A bot's robot (BotRobot) in its color, as the app draws it dark (tokens.css --bot-*): in the window, and on the stars' ships. */
+.aw-bot[data-color="blue"] {
+  color: #5b93ff;
+}
+
+.aw-bot[data-color="purple"] {
+  color: #a371f7;
+}
+
+.aw-bot[data-color="teal"] {
+  color: #39c5bb;
 }
 
 /* A board: its tasks in two groups, In progress and Backlog, then Bots, each its heading (its caret, its icon, its name and

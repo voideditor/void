@@ -341,8 +341,8 @@
 }
 
 /*
- * A reviewer's verdict (docs/design.md, A task; a PR review's, Background): a magnifier, a check (--added) once it passed
- * the work, a cross (--removed) once it failed it. On a tab, 6 before its words, as any icon on a tab is (a bot's Runs').
+ * A PR review's verdict (docs/design.md, Background): a magnifier, a check (--added) once it passed the commit, a cross
+ * (--removed) once it failed it. An icon on a tab (a bot's Runs'), 6 before its words.
  */
 .reviewer-icon,
 .tab-icon {
@@ -350,7 +350,7 @@
   color: var(--muted);
 }
 
-.main-tab > :is(.reviewer-icon, .tab-icon) {
+.main-tab > .tab-icon {
   margin-right: 6px;
 }
 
@@ -398,11 +398,6 @@
 
 .bot-icon[data-color="pink"] {
   color: var(--bot-pink);
-}
-
-.reviewer-cloud {
-  margin-left: 6px;
-  color: var(--faint);
 }
 
 /*
@@ -586,5 +581,11 @@
   height: 100%;
   min-width: 0;
   background: var(--bg);
+}
+
+/* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */
+.bot-main {
+  display: flex;
+  flex-direction: column;
 }
 

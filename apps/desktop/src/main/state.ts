@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { AppState, Project, Thread, Worktree } from "../shared/types";
+import { isHiddenChat, type AppState, type Project, type Thread, type Worktree } from "../shared/types";
 import { interrupt, replyingThreads, replyStarts, specSent } from "./ai";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
@@ -37,7 +37,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     else w.path = from;
     away.add(w.path);
   }
-  const chats = threads.filter((t) => t.projectId === project.id && !t.reviewRun);
+  const chats = threads.filter((t) => t.projectId === project.id && !isHiddenChat(t));
   for (const t of chats) {
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
@@ -114,8 +114,8 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only on its run's page (Running, a bot's Runs).
-    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
+    // A PR review's chat shows only on its run's page (Running, a bot's Runs); a reviewer agent from before, nowhere.
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list()]);
@@ -187,7 +187,7 @@ export async function say(threadId: string, text: string): Promise<void> {
     .catch(() => null);
   if (!sent) return;
   stateChanged();
-  specSent(threadId, sent);
+  await specSent(threadId, sent);
 }
 
 /** A name: one line, not empty. */

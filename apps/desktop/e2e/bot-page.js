@@ -262,6 +262,51 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
+
+  // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
+  // with the page's (Back and the tabs over the list alone), the split's handle between, down to the page's foot
+  const placed = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const [title, tabs, side, sideTabs, list, whole] = [".bot-page .page-title", ".bot-page .main-header", ".bot-page .bot-transcript", ".bot-page .bot-transcript .side-tabs", ".bot-page .running-page", ".bot-page"].map(box);
+    return { under: Math.round(side.top - title.bottom), level: [Math.round(sideTabs.top - tabs.top), Math.round(sideTabs.height - tabs.height)], beside: Math.round(side.left - tabs.right), list: Math.round(side.left - list.right), foot: Math.round(whole.bottom - side.bottom) };
+  });
+  check(
+    same(placed, { under: 0, level: [0, 0], beside: 1, list: 1, foot: 0 }),
+    "its Transcript a column at the page's right, as a task's side column is: under the title bar, its tab bar level with the page's (Back and the tabs over the list alone), the split's handle between, down to the page's foot",
+    placed,
+  );
+
+  // ---- atop it, a bar (as atop a run's page in a task's Background tab): Go to its task, ArrowUpRight after it
+  const goTo = await page.evaluate(() => {
+    const go = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to");
+    return { words: go?.textContent ?? null, arrow: !!go?.querySelector(":scope > svg.lucide-arrow-up-right"), first: !!go && go.closest(".side-body")?.firstElementChild === go.parentElement };
+  });
+  check(same(goTo, { words: "Go to Fix the totals", arrow: true, first: true }), "atop the Transcript, a bar: Go to its task, ArrowUpRight after it", goTo);
+
+  // ---- it stays as the tabs change, as a task's column does: Instructions beside it; back on Runs, its card still picked out
+  await tab("Instructions").click();
+  await page.locator(".bot-page .bot-main .message").waitFor({ timeout: 3000 });
+  const kept = (await page.locator(".bot-page .bot-transcript .run-view .message").count()) > 0;
+  await tab("Runs").click();
+  await page.locator(pastCards).first().waitFor({ timeout: 3000 });
+  const stillPicked = await page.locator(".bot-page .running-card.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
+  check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
+
+  // ---- Go to: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
+  await page.locator(".bot-page .bot-transcript .go-to").click();
+  await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
+  const went = await page.evaluate(() => ({
+    page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
+    tab: document.querySelector('[data-pane="side"] .side-tab.selected .label')?.textContent ?? null,
+    run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
+    said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
+  }));
+  check(same(went, { page: "Fix the totals", tab: "Background", run: "Tests", said: true }), "Go to: the task's page, its column on its Background tab, open on the run (its review chat)", went);
+  await page.locator(".main-header .bar-back").locator("visible=true").click();
+  await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
+  const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running) }));
+  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "Back: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
+
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-card.selected").count()) === 0, 3000);

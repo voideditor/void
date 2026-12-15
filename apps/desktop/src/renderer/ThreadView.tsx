@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { Archive, LoaderCircle, Search } from "lucide-react";
+import { Archive, LoaderCircle } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { compactionShown } from "../shared/compacting";
@@ -11,7 +11,7 @@ import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
 import { useFileDrop } from "./attachments";
-import { chatFor, retryReply, sentAsSaved } from "./chat";
+import { chatFor, retryReply, sentAsSaved, useReplying } from "./chat";
 import { useChatEditing } from "./chatEditing";
 import { Composer, FileChip } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
@@ -74,7 +74,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const draft = useDraft();
   const chatScroll = useChatScroll(true, spec);
   const specScroll = useChatScroll(true, !spec);
-  const replying = status === "submitted" || status === "streaming";
+  const replying = useReplying(thread, status);
   const { reply } = useStableCallbacks({ reply: (said: string) => onSendSpec(said, []) });
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const last = messages.at(-1);
@@ -266,7 +266,6 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun"> {
 function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub }: ChatLogProps) {
   return (
     <>
-      {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
       <MessageList messages={messages} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />

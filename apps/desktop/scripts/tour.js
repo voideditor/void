@@ -368,6 +368,22 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run");
+    // The Transcript stays as the tabs change, as a task's column does: Instructions beside it.
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
+    await page.locator(".bot-page .bot-main .message").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-run-instructions");
+    // Go to its task: its page, the run open in its column's Background tab. Then that column as the task first opens it
+    // (Changes alone), for the screens after.
+    await page.locator(".bot-page .bot-transcript .go-to").click();
+    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot-run-task");
+    await page.click('.side-tabs button[aria-label="New tab"]');
+    await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
+    // Changes, chosen, shows once its diff is read: then Background closed.
+    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
+    await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
   }
 
   await openTask("Add the checkout flow");

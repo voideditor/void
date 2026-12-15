@@ -238,17 +238,17 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   check(texts().at(-2) === "[text 3] Second, edited (quiet)" && file("b.txt") === "after the edit\n" && undone, "its Undo edit: the chat alone back, and the edit before it has its own Undo edit", { texts: texts(), b: file("b.txt") });
 
   // ---- a message just sent, its reply going: edited as any is, the reply stopped first
-  const long = `Go on: ${Array.from({ length: 2500 }, (_, i) => `word${i}`).join(" ")}`;
-  await page.fill(".thread-composer textarea", long);
+  // Its reply kept going a while by a command (a stream of its own as long would keep a page under load busy, not the reply).
+  await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 3"}');
   await page.press(".thread-composer textarea", "Enter");
-  const going = await until(async () => (await replying()) && (await bubble("Go on:").locator(".message-edit").count()) === 1, 10000);
-  await edit("Go on:");
+  const going = await until(async () => (await replying()) && (await bubble("sleep 3").locator(".message-edit").count()) === 1, 10000);
+  await edit("sleep 3");
   await page.keyboard.type("Shorter (quiet)");
   await page.keyboard.press("Enter");
   await settled(8);
   const last = saved().messages.at(-2);
   check(
-    going && !(await alert()) && same(texts().slice(-2), ["[text 4] Shorter (quiet)", "> Noted."]) && last.edit?.previous[0].text.startsWith("[text 4] Go on:") && last.edit.previous.length <= 2,
+    going && !(await alert()) && same(texts().slice(-2), ["[text 4] Shorter (quiet)", "> Noted."]) && last.edit?.previous[0].text.startsWith("[text 4] /tool bash") && last.edit.previous.length <= 2,
     "a message just sent, edited while its reply goes: the reply stopped (kept with what Undo edit brings back), it sent again as edited",
     { going, texts: texts(), previous: last.edit?.previous.map((m) => m.text.slice(0, 30)) },
   );
@@ -259,11 +259,13 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   await page.locator(".select-menu").waitFor({ state: "detached" });
   const item = (words) => shown().locator(".spec-item", { has: page.locator(".spec-message", { hasText: words }) });
   await item("Hello").locator(".spec-message .message").hover();
+  // Measured once its state's still: a turning one's box is wider as it turns.
   const specPlaced = await until(() => item("Hello").evaluate((el) => {
     const pencil = el.querySelector(".message-edit");
-    const [box, mark] = [pencil.getBoundingClientRect(), el.querySelector(".spec-mark").getBoundingClientRect()];
-    return getComputedStyle(pencil).opacity === "1" && { gap: Math.round(mark.left - box.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
-  }), 2000);
+    const still = el.querySelector(".spec-mark:not(.spin)");
+    const [box, mark] = [pencil.getBoundingClientRect(), still?.getBoundingClientRect()];
+    return getComputedStyle(pencil).opacity === "1" && !!mark && { gap: Math.round(mark.left - box.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
+  }), 15000);
   check(same(specPlaced, { gap: 4, middles: 0 }), "in Spec view, its pencil at the left of its state, 4 from it, their middles on one line, shown as it's pointed at", specPlaced);
   await item("Hello").locator(".message-edit").click();
   await shown().locator(".spec-message .message.editing textarea").waitFor({ timeout: 3000 });

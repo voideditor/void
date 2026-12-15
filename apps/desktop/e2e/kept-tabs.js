@@ -1,0 +1,201 @@
+// Tabs and their parts come back as they were left (docs/design.md, As it was left). Beside a task's chat, a pull request's
+// tab on Files changed (a file folded, a comment half written, scrolled down): its Conversation and back, another tab and
+// back, the board and back, another task and back, the column hidden and shown: each time as it was, drawn whole from the
+// frame it shows (lib/frames.js); left on Conversation, it's on Conversation again. Changes scrolled and a file folded, the
+// same. Files: a folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another
+// file's tab and back (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and
+// back. A bot's page: Runs with a run's Transcript open, Instructions and back, the board and back (its row again): on
+// Runs, the Transcript open.
+// Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
+// Usage: node e2e/kept-tabs.js
+const fs = require("node:fs");
+const path = require("node:path");
+const { seed, launch } = require("./lib/world");
+const { watch, describe } = require("./lib/frames");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
+  if (!ok) failures++;
+}
+
+const world = seed("kept-tabs");
+// Its pull request's files long enough to scroll: three, forty lines of each changed.
+const changed = (name) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1,40 +1,40 @@\n${Array.from({ length: 40 }, (_, i) => `-export const was${i} = ${i};\n+export const now${i} = ${i};`).join("\n")}\n`;
+fs.writeFileSync(path.join(world.WORK, "pr.diff"), ["src/cart.ts", "src/checkout.ts", "src/tax.ts"].map(changed).join(""));
+
+async function run(page) {
+  const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
+  const showBoard = async () => {
+    await shop.click();
+    await page.locator(".kanban").waitFor();
+  };
+  const openTask = async (title) => {
+    await showBoard();
+    await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
+    await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !document.querySelector(".kanban"), title);
+  };
+  const sideTab = (label) => page.locator(".side-tabs .side-tab", { hasText: label }).locator(".side-tab-main");
+  const newTab = async (kind) => {
+    await page.click('.side-tabs button[aria-label="New tab"]');
+    await page.locator(".side-body .side-new-option").first().waitFor();
+    await page.locator(".side-body .side-new-option", { hasText: kind }).click();
+  };
+  /**
+   * `target` clicked (pointed at first, so its hover isn't the click's), drawn whole: every frame the one before it or the one
+   * after (lib/frames.js); and what's in front then, `place()`.
+   */
+  const back = async (what, target, place, was) => {
+    await target.hover();
+    const frames = await watch(page, () => target.click());
+    const now = await place();
+    check(frames.problems.length === 0 && same(now, was), `${what}: as it was left, from the frame it shows`, { now, was, frames: describe(frames) });
+  };
+
+  // ---- a task's column: Changes in front (its worktree has changes), scrolled, a file folded
+  await openTask("Add the checkout flow");
+  await page.locator(".side-body .review .changes .changed-file").first().waitFor();
+  await page.locator(".side-body .changed-file-toggle", { hasText: "receipt.ts" }).click();
+  await page.locator(".side-body .changes").evaluate((el) => (el.scrollTop = 240));
+  const changesPlace = () =>
+    page.evaluate(() => {
+      const changes = document.querySelector(".side-body .review .changes");
+      return changes && { top: Math.round(changes.scrollTop), folded: [...changes.querySelectorAll('.changed-file[data-state="closed"] .changed-file-name')].map((n) => n.textContent) };
+    });
+  const changesWas = await changesPlace();
+  check(changesWas?.top === 240 && same(changesWas.folded, ["receipt.ts"]), "Changes scrolled, a file folded", changesWas);
+
+  // ---- a pull request's tab: Files changed, a file folded, a comment half written, scrolled down
+  await newTab("PR");
+  await page.locator(".pr-list-item", { hasText: "#12" }).click();
+  await page.locator(".pr-files .changed-file").first().waitFor();
+  await page.locator(".pr-files .changed-file-toggle", { hasText: "tax.ts" }).click();
+  await page.locator(".pr-files tr.diff-line", { hasText: "now2 = 2" }).locator("td.diff-gutter").nth(1).click();
+  await page.fill(".pr-comment-editor textarea", "Half a thought");
+  await page.locator(".pr-tab-content[data-state=active]").evaluate((el) => (el.scrollTop = 900));
+  const prPlace = () =>
+    page.evaluate(() => {
+      const content = document.querySelector(".side-body .pr-tab-content[data-state=active]");
+      return {
+        tab: document.querySelector(".side-tab.selected .label")?.textContent ?? null,
+        part: document.querySelector(".pr-tab[data-state=active]")?.firstChild?.textContent.trim() ?? null,
+        top: content ? Math.round(content.scrollTop) : null,
+        folded: [...(content?.querySelectorAll('.changed-file[data-state="closed"] .changed-file-name') ?? [])].map((n) => n.textContent),
+        comment: content?.querySelector(".pr-comment-editor textarea")?.value ?? null,
+      };
+    });
+  const prWas = await prPlace();
+  check(same(prWas, { tab: "PR #12", part: "Files changed", top: 900, folded: ["tax.ts"], comment: "Half a thought" }), "the pull request on Files changed: a file folded, a comment half written, scrolled down", prWas);
+
+  await page.locator(".pr-tab", { hasText: "Conversation" }).click();
+  await page.locator(".pr-conversation").waitFor();
+  await back("its Conversation, then Files changed again", page.locator(".pr-tab", { hasText: "Files changed" }), prPlace, prWas);
+  await back("another tab (Changes) in front", sideTab("Changes"), changesPlace, changesWas);
+  await back("then the pull request's again", sideTab("PR #12"), prPlace, prWas);
+  await showBoard();
+  await back("the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
+  await openTask("Fix totals");
+  await showBoard();
+  await back("another task, then this one again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
+  const toggle = page.locator('.panel-toggles button[aria-label="Side panel"]');
+  await toggle.click();
+  await page.locator(".side-body").waitFor({ state: "detached" });
+  await back("the column hidden, then shown again", toggle, prPlace, prWas);
+
+  // Left on its Conversation, it's on its Conversation again.
+  await page.locator(".pr-tab", { hasText: "Conversation" }).click();
+  await page.locator(".pr-conversation").waitFor();
+  const onConversation = await prPlace();
+  await showBoard();
+  await back("left on Conversation: the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, onConversation);
+  check(onConversation.part === "Conversation", "on Conversation still", onConversation);
+
+  // ---- Files: a folder open, a file scrolled, another opened, then the first's tab again; then another tab and back
+  await newTab("Files");
+  await page.locator('.file-node[data-path="src"]').click();
+  await page.locator('.file-node[data-path="src/long.ts"]').click();
+  await page.locator(".file-editor .cm-content").first().waitFor();
+  await page.locator(".file-editor-pane .cm-scroller").evaluate((el) => (el.scrollTop = 600));
+  await page.locator('.file-node[data-path="src/cart.ts"]').click();
+  await page.waitForFunction(() => document.querySelector(".file-tab.selected .label")?.textContent === "cart.ts");
+  const filesPlace = () =>
+    page.evaluate(() => ({
+      file: document.querySelector(".file-tab.selected .label")?.textContent ?? null,
+      top: Math.round(document.querySelector(".file-editor-pane .cm-scroller")?.scrollTop ?? -1),
+      open: !!document.querySelector('.file-node[data-path="src/long.ts"]'),
+    }));
+  await back("the first file's tab again", page.locator(".file-tab", { hasText: "long.ts" }).locator(".file-tab-main"), filesPlace, { file: "long.ts", top: 600, open: true });
+  // Its editor kept, edits and all: what's typed, then undone once it's shown again.
+  const firstLine = async () => {
+    await page.locator(".file-editor-pane .cm-scroller").evaluate((el) => (el.scrollTop = 0));
+    return page.locator(".file-editor-pane .cm-line").first().textContent();
+  };
+  const before = await firstLine();
+  await page.locator(".file-editor-pane .cm-line").first().click();
+  await page.keyboard.press("Home");
+  await page.keyboard.type("// kept ");
+  const typed = await firstLine();
+  await page.locator(".file-tab", { hasText: "cart.ts" }).locator(".file-tab-main").click();
+  await page.locator(".file-tab", { hasText: "long.ts" }).locator(".file-tab-main").click();
+  await page.locator(".file-editor-pane .cm-line").first().click();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  await sleep(200);
+  const undone = await firstLine();
+  check(typed === `// kept ${before}` && undone === before && (await page.locator(".file-tab .file-tab-unsaved").count()) === 0, "an edit undone after its tab's shown again: its editor's the one it was", { before, typed, undone });
+  const filesWas = await filesPlace();
+  await sideTab("Changes").click();
+  await back("Files again, after another tab", sideTab("Files"), filesPlace, filesWas);
+
+  // ---- Background: Past unfolded, a run's page and Back; another tab and back
+  await newTab("Background");
+  const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
+  await past.click();
+  await page.locator('.side-body .running-part[data-part="Past"] .running-card').first().waitFor();
+  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), past: document.querySelector('.side-body .running-part[data-part="Past"] > .running-fold')?.getAttribute("aria-expanded") ?? null }));
+  const runningWas = await runningPlace();
+  await page.locator('.side-body .running-part[data-part="Past"] .running-card').first().click();
+  await page.locator(".side-body .running-item").waitFor();
+  await back("a run's page, then Back", page.locator(".side-body .sub-bar .bar-back"), runningPlace, runningWas);
+  await sideTab("Changes").click();
+  await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
+
+  // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
+  await showBoard();
+  await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+  await page.locator(".bot-page").waitFor();
+  const botTab = (name) => page.locator(".bot-page .main-header .main-tab", { hasText: name });
+  await botTab("Runs").click();
+  await page.locator(".bot-page .running-card").first().click();
+  await page.locator(".bot-page .bot-transcript").waitFor();
+  const botPlace = () =>
+    page.evaluate(() => ({
+      tab: document.querySelector(".bot-page .main-tab[data-state=active] .label")?.textContent ?? null,
+      transcript: !!document.querySelector(".bot-page .bot-transcript"),
+      picked: document.querySelector(".bot-page .running-card.selected")?.dataset.running ?? null,
+    }));
+  const botWas = await botPlace();
+  check(botWas.tab === "Runs" && botWas.transcript && botWas.picked !== null, "a bot's Runs, a run's Transcript open beside them", botWas);
+  await botTab("Instructions").click();
+  await page.locator(".bot-page .bot-main .message").waitFor();
+  await back("its Instructions, then Runs again", botTab("Runs"), botPlace, botWas);
+  await showBoard();
+  await back("the board, then its row again", page.locator('.kanban .bot-row[data-bot="Code quality"]'), botPlace, botWas);
+}
+
+(async () => {
+  // Wide enough for the column's tabs to fit in its bar: none scrolled into sight as it's clicked (a test's, not a person's).
+  const { app, page, errors } = await launch(world, { width: 1680 });
+  try {
+    await run(page);
+  } finally {
+    check(errors.length === 0, "no errors in the console", errors);
+    await app.close();
+  }
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

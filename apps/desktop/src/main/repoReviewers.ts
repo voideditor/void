@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RepoReviewer } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
-import { dataFile, store } from "./data";
+import { dataFile } from "./data";
 
 /**
  * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
@@ -51,18 +51,10 @@ export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS
 /** A project's reviewers that run here. */
 export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local");
 
-/** Taken off its project: a bot it had in the cloud gone; a task's reviewer agents copied from it (before they weren't) that never ran go, the others stay theirs alone. */
+/** Taken off its project, a bot it had in the cloud with it. Its runs stay its tasks' (their Background tab). */
 export async function remove(id: string): Promise<void> {
   const saved = (await list()).find((r) => r.id === id);
   if (!saved) return;
   if (saved.runs.kind === "pr") await deleteBot(saved.runs.bot).catch(() => {});
   await file.change((all) => all.filter((r) => r.id !== id));
-  for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) {
-    if (t.messages.length === 0) await store.deleteThread(t.id);
-    else
-      await store.update(t.id, (thread) => {
-        delete thread.repoReviewer;
-        delete thread.cloudBot;
-      });
-  }
 }

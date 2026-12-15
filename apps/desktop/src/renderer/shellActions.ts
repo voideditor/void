@@ -7,6 +7,7 @@ import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
+import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
@@ -146,7 +147,7 @@ function projectActions(s: Shell) {
     /** A bot's row, clicked: its page (docs/design.md, A bot). */
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
-    openSettings: () => s.setSettingsOpen(true),
+    openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
     // Settings › Providers, its Connect a provider lit (with none connected, its list's search).
     openApiKeys: () => s.settingsAt("connect-provider"),
     openShare: () => s.setInviting(true),
@@ -197,7 +198,7 @@ function closeManager(s: Shell) {
     const root = s.taskRoot;
     if (!root) return;
     const names = tabNames(s.agentChats ?? []);
-    const agents = (s.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
+    const agents = s.agentChats ?? [];
     let picked: string | null;
     if (agents.length > 0) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
@@ -277,11 +278,12 @@ function taskActions(s: Shell) {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
-      s.openThread(threadId);
+      // With its changes beside it, whole, from its first frame.
+      s.pickThread(threadId);
     },
     /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
-    viewChat: (threadId: string) => s.openThread(threadId),
-    /** A chat deleted, asked first: "Delete Reviewer 1?" (`name`, its tab's), or "Delete “its title”?". */
+    viewChat: (threadId: string) => s.pickThread(threadId),
+    /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;
@@ -306,7 +308,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     /** A file a reply linked: its tab beside the chat, at the line, for the task shown now, wherever the user is once it's read. */
     openFile: (file: string, line: number | null) => {
       const key = s.sideKey;
-      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key));
+      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key), s.cwd);
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {
@@ -416,7 +418,8 @@ export function useShellActions(s: Shell) {
       s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key }));
       if (s.panes.side.some((t) => t.key === key && t.kind === "chat")) focusSideChat();
     },
-    update: (change: (panes: Panes) => Panes) => s.updatePanes(change),
+    /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
+    update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(change, key),
     close: s.closeSideTab,
     /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
     openBrowser: (key: string) => {

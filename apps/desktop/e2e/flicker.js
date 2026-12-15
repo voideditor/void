@@ -193,7 +193,8 @@ function installRecorder() {
     const selected = document.querySelector(".tree .row.selected");
     const said = inner ? [...inner.querySelectorAll(".message")].at(-1) : null;
     // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words.
-    const view = document.querySelector(".side-body")?.firstElementChild;
+    // A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
+    const view = document.querySelector(".side-body > .kept-place > .kept-view > *, .side-body > :not(.kept-place)");
     const page = document.querySelector(".new-chat");
     const kanban = document.querySelector(".kanban");
     return JSON.stringify({
@@ -526,7 +527,7 @@ function installRecorder() {
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
   // A side chat (Side Chat) last: its chat and its input box there from its first frame, as it's made.
   const KINDS = [["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"]];
-  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, > .empty-state", chat: ".thread .thread-composer textarea" };
+  const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, .kept-view > .empty-state", chat: ".thread .thread-composer textarea" };
   const front = (kind) => [
     ([kind, view]) =>
       document.querySelector(".side-tab.selected")?.dataset.sideTab === kind &&

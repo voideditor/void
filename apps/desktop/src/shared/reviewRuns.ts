@@ -14,6 +14,8 @@ export interface ReviewRun {
   review: Review;
   /** When it started (ms since the epoch). */
   at: number;
-  /** Its review chat: a thread kept out of the state's (Thread.reviewRun). */
+  /** Its review chat: a thread kept out of the state's (Thread.reviewRun); none's made for one canceled before it started. */
   chat: string;
+  /** A fail its task's Swarm Manager was told of, to fix (main/prReviews.ts tell). */
+  told?: true;
 }

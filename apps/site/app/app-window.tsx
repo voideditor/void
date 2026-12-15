@@ -1,10 +1,9 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import type { IconType } from "react-icons";
+import { GenIcon, type IconType } from "react-icons";
 import {
   LuArrowUp,
-  LuBot,
   LuChevronDown,
   LuChevronRight,
   LuChevronsUpDown,
@@ -119,11 +118,29 @@ export type Status = "working" | "needs_you" | "ready" | "backlog";
 /** A board's groups, in its order: In progress, every started task; Backlog, those not started yet; then Bots, its PR reviewers. */
 export type Group = "in_progress" | "backlog" | "bots";
 
+/** A bot's color, as the app gives a project's PR reviewers theirs by their place among them: its first three's. */
+export type BotColor = "blue" | "purple" | "teal";
+
+/**
+ * A bot's robot, as the app draws every bot (its own, not lucide's: stateIcons.tsx BotIcon); in its color with `aw-bot` and
+ * `data-color` (app-window.css).
+ */
+export const BotRobot: IconType = GenIcon({
+  tag: "svg",
+  attr: { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round" },
+  child: [
+    { tag: "rect", attr: { x: "3.5", y: "8", width: "17", height: "12", rx: "5" }, child: [] },
+    { tag: "path", attr: { d: "M12 8V5.25" }, child: [] },
+    { tag: "circle", attr: { cx: "12", cy: "3.75", r: "1.5", fill: "currentColor", stroke: "none" }, child: [] },
+    { tag: "path", attr: { d: "M9.25 13.25v1.5M14.75 13.25v1.5" }, child: [] },
+  ],
+});
+
 /**
  * Each status's icon, and each group's, in its color (app-window.css): what's working a timer, gray and still; what needs you
  * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot; Bots a robot.
  */
-const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle, bots: LuBot };
+const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle, bots: BotRobot };
 
 export function StatusIcon({ status, className }: { status: Status | Group; className?: string }) {
   const Icon = ICON[status];

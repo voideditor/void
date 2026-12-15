@@ -85,6 +85,8 @@ export class Store {
   private writes = new Map<string, Promise<unknown>>();
   /** Threads being made, by the IDs the page gave them (it shows each at once): until one's saved, what's asked of it waits. */
   private making = new Map<string, Promise<void>>();
+  /** Told of each thread deleted (onDelete). */
+  private deleted: ((thread: Thread) => void)[] = [];
 
   constructor(readonly dir: string) {}
 
@@ -176,6 +178,7 @@ export class Store {
     if (!isThreadId(id)) return;
     const making = this.making.get(id);
     if (making) await making;
+    const gone = await this.thread(id).catch(() => null);
     const name = `${id}.json`;
     await serialized(() =>
       this.writing(name, async () => {
@@ -183,6 +186,12 @@ export class Store {
         this.kept.delete(name);
       }),
     );
+    if (gone) for (const told of this.deleted) told(gone);
+  }
+
+  /** Told of each thread deleted, as it was: its checkpoints go with it (main.ts, checkpoints.ts). */
+  onDelete(listener: (thread: Thread) => void): void {
+    this.deleted.push(listener);
   }
 
   private keep(name: string, thread: Thread, size: number, mtimeMs: number): void {

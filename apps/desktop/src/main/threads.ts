@@ -6,6 +6,7 @@ import { hasSpec, isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring
 import { branchOf } from "./agent/branches";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
+import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { store } from "./data";
 import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
@@ -355,6 +356,8 @@ export const threadHandlers = {
   replaceManager: async (managerId, agentId) => {
     const agent = agentId ? await store.need(agentId) : null;
     stopChat(managerId);
+    // The checkpoints of the conversation it takes on (checkpoints.ts), its own gone.
+    await handOver(await store.need(managerId), agent);
     await store.update(managerId, (t) => {
       const sameFolder = agent?.worktreePath === t.worktreePath;
       Object.assign(t, { messages: agent?.messages ?? [], updatedAt: Date.now() }, agent?.model && { model: agent.model }, agent?.mode && { mode: agent.mode });

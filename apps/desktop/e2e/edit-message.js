@@ -4,8 +4,8 @@
 // starts, the worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched);
 // if they've changed since the message edited was sent, sending asks first: Cancel (back to the edit box), Chat only, or
 // Chat and files (put back as they were). Undo edit, under the message sent as edited, brings back the chat as it was, and
-// the files if the edit put them back. A message just sent is edited as any is, its reply going stopped first. Driven
-// through the built app, hidden, --mock-ai, in a real git worktree.
+// the files if the edit put them back. A message just sent is edited as any is, its reply going stopped first. A chat
+// deleted takes its checkpoints' refs with it. Driven through the built app, hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/edit-message.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -281,6 +281,13 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     "its edit box in place, its state still at its left; sent (from before its files were kept: nothing asked), the spec back to before it, it sent again as edited",
     { specBox, texts: texts(), items },
   );
+
+  // ---- its task deleted (its worktree first, then its chats): its checkpoints' refs gone too, found from the project's folder
+  const kept = git("for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${CHAT}`).split("\n").filter(Boolean);
+  const gone = await page.evaluate(({ project, worktree }) => window.api.deleteWorktree(project, worktree).then((r) => r.deleted), { project: "p-demo", worktree: REPO });
+  const refsLeft = () => execFileSync("git", ["for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${CHAT}`], { cwd: MAIN, env, encoding: "utf8" }).trim();
+  const cleaned = await until(() => !fs.existsSync(path.join(DATA, "threads", `${CHAT}.json`)) && refsLeft() === "", 10000);
+  check(kept.length > 0 && gone && cleaned, "its task deleted: its chat's checkpoints' refs deleted from the repository with it", { kept: kept.length, gone, left: refsLeft() });
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

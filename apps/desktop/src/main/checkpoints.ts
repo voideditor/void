@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { userCall } from "../shared/spec";
 import type { Thread } from "../shared/types";
-import { exec } from "./children";
+import { exec, spawnChild } from "./children";
 import { store } from "./data";
 import { oneAtATime } from "./layout";
 
@@ -14,6 +14,9 @@ import { oneAtATime } from "./layout";
  * (refs/void/checkpoints/<chat>/<commit>), apart from its branch's history. An edit puts them back (edits.ts): the files as
  * they were, its branch, commits and staging left as they are.
  */
+
+/** Where a chat's checkpoints are kept: under it, a ref each (refs/void/checkpoints/<chat>/<commit>). */
+const PREFIX = "refs/void/checkpoints/";
 
 /** Who a checkpoint's commit says made it: git asks for someone, set or not. */
 const MAKER = { GIT_AUTHOR_NAME: "Void", GIT_AUTHOR_EMAIL: "void@localhost", GIT_COMMITTER_NAME: "Void", GIT_COMMITTER_EMAIL: "void@localhost" };
@@ -46,7 +49,7 @@ export async function checkpoint(worktree: string, chat: string): Promise<string
     const tree = await treeOf(worktree);
     const head = await git(worktree, ["rev-parse", "--verify", "-q", "HEAD"]).catch(() => "");
     const commit = await git(worktree, ["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", "Void checkpoint"]);
-    await git(worktree, ["update-ref", `refs/void/checkpoints/${chat}/${commit}`, commit]);
+    await git(worktree, ["update-ref", `${PREFIX}${chat}/${commit}`, commit]);
     return commit;
   } catch {
     return null;
@@ -99,4 +102,43 @@ export async function checkpointed(thread: Thread): Promise<void> {
       if (message) message.checkpoint = kept;
     })
     .catch(() => {});
+}
+
+/** A chat's checkpoints' refs, in the repository `place` is in (an error, if it's in none, or gone). */
+const refsOf = async (place: string, chat: string) => (await git(place, ["for-each-ref", "--format=%(refname)", `${PREFIX}${chat}/`])).split("\n").filter(Boolean);
+const commitOf = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1);
+
+/** Refs changed in one go (update-ref --stdin): each line a command, "delete <ref>" or "update <ref> <commit>". */
+function updateRefs(place: string, lines: string[]): Promise<void> {
+  if (lines.length === 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const child = spawnChild("git", ["update-ref", "--stdin"], { cwd: place, stdio: ["pipe", "ignore", "ignore"] });
+    child.once("error", reject);
+    child.once("exit", (code) => (code === 0 ? resolve() : reject(new Error(`git update-ref failed (${code})`))));
+    child.stdin?.end(`${lines.join("\n")}\n`);
+  });
+}
+
+/**
+ * A chat deleted: its checkpoints' refs gone from its repository (from the first of `places` that's in it: its worktree, else
+ * its project's folder once that's gone), and with them what only they kept, for git to clean up.
+ */
+export async function forget(chat: string, places: (string | null | undefined)[]): Promise<void> {
+  for (const place of places) {
+    const refs = place ? await refsOf(place, chat).catch(() => null) : null;
+    if (place && refs) return updateRefs(place, refs.map((ref) => `delete ${ref}`)).catch(() => {});
+  }
+}
+
+/**
+ * A task's own chat taking on an agent's conversation (threads.ts replaceManager): its own checkpoints gone, as its messages
+ * are, and the agent's its own, with the messages that name them, before the agent's chat is deleted; none taken on, its own
+ * gone alone.
+ */
+export async function handOver(manager: Thread, agent: Thread | null): Promise<void> {
+  const place = manager.worktreePath;
+  if (!place) return;
+  await forget(manager.id, [place]);
+  const refs = agent ? await refsOf(place, agent.id).catch(() => []) : [];
+  await updateRefs(place, refs.flatMap((ref) => [`update ${PREFIX}${manager.id}/${commitOf(ref)} ${commitOf(ref)}`, `delete ${ref}`])).catch(() => {});
 }

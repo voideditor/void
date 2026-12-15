@@ -10,6 +10,7 @@ import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } 
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { browserHandlers } from "./browser";
+import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { openStore, store } from "./data";
@@ -27,7 +28,7 @@ import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
-import { say, stateChanged } from "./state";
+import { liveProject, say, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished } from "./taskLife";
@@ -64,6 +65,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   });
   startPrReviews();
   onTasksChange(stateChanged);
+  // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
+  store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forget(thread.id, [thread.worktreePath, project?.path])));
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
   onCommandRan(terminalRan);
   return {

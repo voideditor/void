@@ -171,8 +171,8 @@ async function dueIn(project: StoredProject, newestOnly: boolean): Promise<Found
 
 /**
  * A project's chats' worktrees on a branch (a side chat's is its chat's, a review chat's none), each with its task and the refs
- * whose commits aren't its: the branch it came from (an agent's branch, its task's; else the default one), then the default
- * one, each here and on origin.
+ * whose commits aren't its: the branch it came from (an agent's branch, its task's; else the one it merges into, the default
+ * one unless its task says), then the default one, each here and on origin.
  */
 async function placesOf(project: StoredProject, repo: string): Promise<Place[]> {
   const defaultBranch = await defaultBranchOf(repo);
@@ -182,7 +182,7 @@ async function placesOf(project: StoredProject, repo: string): Promise<Place[]> 
   return worktrees.flatMap((w) => {
     if (!withChats.has(w.path) || !w.branch) return [];
     const task = worktrees.find((t) => t.path === w.task);
-    const bases = [...new Set([task?.branch ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
+    const bases = [...new Set([task?.branch ?? w.mergeInto ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
     return [{ worktree: w.path, branch: w.branch, task: task?.path ?? w.path, bases }];
   });
 }

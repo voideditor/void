@@ -10,6 +10,7 @@ import { archivedFrom, worktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
+import { markMerges } from "./mergeInto";
 import { userMessage } from "./messages";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
@@ -53,6 +54,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
   }
+  markMerges(listed, chats);
   return { git, branch: ownBranch(project.path, found.worktrees), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
 

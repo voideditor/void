@@ -15,6 +15,8 @@ export interface StoredProject {
   path?: string;
   /** Removed from the app: its chats are kept, and come back if it's added again. */
   removedAt?: number;
+  /** The branch its new tasks merge into (Project.mergeInto); none, the default branch. */
+  mergeInto?: string;
   /**
    * The teams it's been put in here (main/teamProjects.ts): one not on GitHub is in those alone; one on GitHub is on each's
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.

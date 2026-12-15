@@ -3,7 +3,7 @@ import { GitMerge, GitPullRequestArrow } from "lucide-react";
 import { useEffect } from "react";
 import type { Worktree } from "../shared/types";
 import { WHY } from "./ConnectGitHub";
-import { PR_MODES, setPrMode, usePrMode, type PrMode } from "./prMode";
+import { PR_MODES, prAsk, setPrMode, usePrMode, type PrMode } from "./prMode";
 import { copiedStatus, useProjectStatus } from "./queries";
 import type { ShellActions } from "./shellActions";
 import { SplitButton, type SplitChoice } from "./ui/SplitButton";
@@ -33,11 +33,14 @@ export interface PrTab {
   /** An agent's: its task's worktree, its branch a copy of it; and whether it's being made (its branch as it'll be till read). */
   copyOf?: string;
   making?: boolean;
+  /** The branch its pull request goes into, its task's (Thread.mergeInto); null, the default one. */
+  into: string | null;
 }
 
 /** Its agent asked to make its pull request the way picked: the Swarm Manager merging every agent's branch into its own first. */
 function createPrIn(actions: Pick<ShellActions, "askWithSkill">, projectId: string, tab: PrTab, mode: PrMode) {
-  const { text, skills } = PR_MODES[mode];
+  const { skills } = PR_MODES[mode];
+  const text = prAsk(mode, tab.into);
   const ask = tab.agent ? text : `Merge all the changes from the agents' branches into this branch, then ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
   actions.askWithSkill(projectId, tab.worktree, { why: WHY.createPr, text: ask, skills });
 }

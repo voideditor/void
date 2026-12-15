@@ -299,12 +299,18 @@ opened from All projects, "Back to All projects"; one a link on another page ope
 with its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
-the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
-priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. In its tabs'
+the project's name is. At the title bar's right, a task's facts (`TaskFacts`): first, in a repository, where it merges
+into (`MergeIntoPill`: a pill, `GitMerge` and the branch, the default one while it has none of its own; its tooltip "Merges
+into main"; its menu, lined up with its right edge, "Merge into" over the project's branches and origin's, each `GitBranch`,
+the default one first, "default" at its right, then the rest the newest first, but its own branch and its agents', the one
+it merges into by its background; one picked, its pull requests go there (its agents told so, for one asked for in words),
+its lines are counted from it, the default one picked, it has none of its own again: `Thread.mergeInto`); then, as its row on the board has them, its priority (a pill,
+its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and
+who made it (a pill only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. In its tabs'
 bar under it, right after its tabs (8 after their +, nothing between: the bar's own room after it), while the tab shown has changes (lines not committed, or commits in no pull request) and no pull request of its own, a
 green Split button: Create PR with its icon (`GitPullRequestArrow`), its agent's name after it on an agent's tab ("Create PR
-(Agent 1)"), nothing else saying whose (no tooltip), which asks that tab's agent to make it, the Swarm Manager's first
+(Agent 1)"), nothing else saying whose (no tooltip), which asks that tab's agent to make it, into the branch its task
+merges into (its message saying so where that isn't the default one, "Create a PR into andrew"), the Swarm Manager's first
 merging every agent's branch into its own (its changes and theirs counting), the way picked from its arrow (Create, "Opens a PR, then stops"; Create & fix, "Opens a PR, then fixes what reviews and
 checks flag", the button then saying "Create & fix", no PR, or it'd be long; Auto-merge, "Opens, fixes and merges it once
 checks pass", no click needed: keys 1, 2, 3; the one picked kept, this Mac's; the Create PR skill attached, Merge PR's too for
@@ -456,8 +462,8 @@ chat's with no worktree: Priority, Status, Rename, Delete…. Start makes a back
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
-Written to once its pull request merged, it goes on on a branch of its own off the default branch's newest (its name and
-the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
+Written to once its pull request merged, it goes on on a branch of its own off the newest of the branch it merges into (its
+name and the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See PRs.
 
@@ -882,8 +888,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository; its project's on All projects), then the model and permissions; nothing says what
   it makes (Start, till it's opened out). The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
-  `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
-  default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
+  `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (the one its project's new tasks merge
+  into, where that's set: its newest, here or on origin; else its project's own checkout's, the default branch as a rule; a
+  plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
   label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
   attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
@@ -893,7 +900,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
-  over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
+  over its rows, each a label (104) and what it is: Name, Folder, New tasks merge into (in a repository: its words, then at
+  the row's right a pill, `GitMerge` and the branch, as a setting's picker is, its menu the title bar's, all its branches:
+  the branch each task made from then on merges into and comes off, the default one at first; tasks made before keep their
+  own; `Project.mergeInto`), Env variables (while its agents have asked for some),
   Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
   schedule in words, "Every day at 9:15 AM", ×; none, "No recurring tasks"). Nothing that's to come is listed (no "Coming soon" rows).
 - **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
@@ -902,7 +912,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   run) to …". Every commit in a task (not an archived one) is reviewed by each of them, once, a pull request or not: those
   made before the reviewer was, and each one after. A task's commits are its chats' (a side chat's are its chat's: it works
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
-  task's own, the default branch), nor the default branch here or on origin, merges aside. One reviewer never reviews a
+  task's own, the branch it merges into), nor the default branch here or on origin, merges aside. One reviewer never reviews a
   commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
   in a worktree of its own checked out at that commit (the copy-on-write tool's, in the app's folder, never shown as one of
   the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
@@ -987,7 +997,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its part in front too); a tab made (+)
   starts with its own, hidden, with no tabs (what its agent's made with, its task's changes copied, doesn't open it); a tab
   whose column's never been opened opens it, Changes in front, once its branch has changes (its lines since it left its
-  base, as its tab counts them): as it's shown, or as they come, with them read first, never "0 files" first; from then
+  base, as its tab counts them: an agent's branch's, its task's; a task's, the branch it merges into, here or on origin,
+  whichever it left later): as it's shown, or as they come, with them read first, never "0 files" first; from then
   on, as it's left.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,

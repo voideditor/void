@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
 import { moveTo } from "../shared/kanban";
-import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
+import { chatTitle, givenOf, isBranchName, mergeOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/branches";
@@ -10,7 +10,7 @@ import { messageKind, track } from "./analytics";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { store } from "./data";
-import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
+import { branchTip, createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
 import { branchName, userMessage } from "./messages";
@@ -32,16 +32,27 @@ function message(value: string, given: FileUIPart[] = []) {
   return { text, files };
 }
 
-/** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
-async function newWorktree(repo: string, name: string): Promise<Worktree> {
-  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder(), { mode: await store.worktreeMode() }) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
-  if (!worktree) throw new Error("Worktree not found.");
-  return worktree;
+/**
+ * A new worktree in `repo`, its branch named after `name`, off the newest of the branch its task merges into (`onto`), where
+ * that's set and here, else as the repository's own checkout is; with no commit to branch from (a plain folder), the folder
+ * itself.
+ */
+async function newWorktree(repo: string, name: string, onto?: string): Promise<Worktree> {
+  if (!(await hasCommit(repo))) {
+    const own = (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
+    if (!own) throw new Error("Worktree not found.");
+    return own;
+  }
+  const base = onto ? await branchTip(repo, onto) : null;
+  return createWorktree(repo, branchName(name), await store.worktreesFolder(), { mode: await store.worktreeMode(), ...(base && { base }) });
 }
 
-/** A new chat's worktree: the one it's in (`worktreePath`); else, in a project with a folder, a new one named after `name` (null: none yet). */
-async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string | null): Promise<Worktree | null> {
-  if (worktreePath === null) return project?.path && name !== null ? newWorktree(project.path, name) : null;
+/**
+ * A new chat's worktree: the one it's in (`worktreePath`); else, in a project with a folder, a new one named after `name`
+ * (null: none yet), off the branch its task merges into (`onto`).
+ */
+async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string | null, onto?: string): Promise<Worktree | null> {
+  if (worktreePath === null) return project?.path && name !== null ? newWorktree(project.path, name, onto) : null;
   const worktree = (project?.path ? (await worktreesOf(project.path)).worktrees : []).find((w) => w.path === worktreePath);
   if (!worktree) throw new Error("Worktree not found.");
   return worktree;
@@ -74,7 +85,9 @@ async function saveChat(id: string, input: CreateThreadInput) {
   const fresh = input.worktreePath === null;
   // A backlog task: its worktree's made, and its agent starts, when it's started (startThread).
   const backlog = fresh && input.start === false;
-  const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch);
+  // A new task merges into the branch its project's new ones do, and its worktree comes off it.
+  const merge = mergeOf(project, fresh);
+  const worktree = await worktreeFor(project, input.worktreePath, backlog ? null : names.branch, merge.mergeInto);
   const now = Date.now();
   const thread: Thread = {
     id,
@@ -84,6 +97,7 @@ async function saveChat(id: string, input: CreateThreadInput) {
     createdAt: now,
     updatedAt: now,
     ...givenOf(input, project !== null, backlog),
+    ...merge,
     ...(await origin()),
     // By the ID the page shows it by, so it's the message it edits (UserBubble).
     messages: [{ ...userMessage(text, files, now, []), id: messageId, ...(names.given !== "" && { title: names.given }) }],
@@ -237,7 +251,7 @@ async function start(threadId: string) {
   const thread = await store.need(threadId);
   if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
   const project = await liveProject(thread.projectId);
-  const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
+  const worktree = project?.path ? await newWorktree(project.path, thread.title, thread.mergeInto) : null;
   const now = Date.now();
   await store.update(threadId, (t) => {
     Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
@@ -327,6 +341,10 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
+  setMergeInto: (threadId, branch) => {
+    if (branch !== null && !isBranchName(branch)) throw new Error("That’s not a branch.");
+    return change(threadId, (thread) => (branch ? void (thread.mergeInto = branch) : delete thread.mergeInto));
+  },
   // Its Status, any to any: one not started moved to In progress is started besides, as Run starts it.
   setStatus: async (threadId, status) => {
     const { unassigned } = await store.need(threadId);

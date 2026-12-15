@@ -17,6 +17,10 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
+  /** The branch the project's new tasks merge into (Project.mergeInto); null, the default branch. */
+  setProjectMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
+  /** The project's branches and origin's, to merge into: the newest first; none outside a repository. */
+  branches: (projectId: string) => Promise<string[]>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
    * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
@@ -35,6 +39,8 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
+  /** The branch a task's work merges into (its own chat's, Thread.mergeInto); null, the default branch. */
+  setMergeInto: (threadId: string, branch: string | null) => Promise<AppState>;
   /**
    * A task moved by its Status, any to any (shared/kanban.ts moveTo): Backlog or Todo (one started, shelved: its work kept),
    * In progress (one not started, started as Run starts it), or Done.

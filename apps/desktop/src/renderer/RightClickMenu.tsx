@@ -4,6 +4,7 @@ import { ContextMenu, DropdownMenu } from "radix-ui";
 import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
+import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
 /**
@@ -168,13 +169,21 @@ export function MenuOn({ entries, children }: { entries: () => MenuEntry[]; chil
 
 /**
  * A menu from `trigger`, or opened from elsewhere (`open`), lined up with its `align` edge. `picker`: a pill's list, as
- * Picker's is (6 under it, at least as wide, the focus back on it once one's picked).
+ * Picker's is (6 under it, at least as wide, the focus back on it once one's picked). `tip`: `trigger`'s tooltip, on its
+ * `tipSide` (over it, unless it's in the title bar).
  */
-export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false }: { entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean }) {
+export function Dropdown({ entries, open, onOpenChange, trigger, align, picker = false, tip, tipSide = "top" }: { entries: MenuEntry[]; open?: boolean; onOpenChange?: (open: boolean) => void; trigger: ReactElement; align: Align; picker?: boolean; tip?: ReactNode; tipSide?: "top" | "bottom" }) {
   const menu = useMenu(entries, DropdownMenu, picker);
+  const button = <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>;
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
+      {tip ? (
+        <Tip label={tip} side={tipSide}>
+          {button}
+        </Tip>
+      ) : (
+        button
+      )}
       <DropdownMenu.Portal>
         <DropdownMenu.Content align={align} sideOffset={picker ? 6 : 4} {...menu.content} className={clsx(menu.content.className, picker && "pill-menu")}>
           {menu.items}

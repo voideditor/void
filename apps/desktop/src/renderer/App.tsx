@@ -172,13 +172,15 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   if (!place) return null;
   const { shownAgent } = headerOf(shell);
-  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done };
+  // Every tab's pull request goes where its task merges into.
+  const into = shell.taskRoot?.mergeInto ?? null;
+  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done, into };
   const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
   if (!worktree) return null;
   const { id } = shownAgent.chat;
   const agents = shell.agentChats ?? [];
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
-  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle, copyOf: place.task, making: !!shownAgent.chat.making };
+  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle, copyOf: place.task, making: !!shownAgent.chat.making, into };
 }
 
 /** The tab shown's Create PR, over a task in a repository (PrButton). */

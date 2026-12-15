@@ -438,6 +438,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
     await page.locator(".select-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
+  // Where the task merges into, its title bar's pill's list: the project's branches, the default one first, but its own.
+  if (!ONLY.length || ONLY.includes("merge-into")) {
+    await page.click('.page-title button[aria-label="Merges into"]');
+    await page.locator(".pill-menu .menu-label", { hasText: "Merge into" }).waitFor();
+    await sleep(300);
+    await shot("merge-into");
+    await page.keyboard.press("Escape");
+    await page.locator(".pill-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
+  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
@@ -572,6 +581,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
     await page.locator(".project-settings-modal").waitFor();
     await shot("project-settings");
+    // Where its new tasks merge into: its branches.
+    await page.click('.project-settings-modal button[aria-label="New tasks merge into"]');
+    await page.locator(".pill-menu .menu-item").first().waitFor();
+    await sleep(300);
+    await shot("project-merge-into");
+    await page.keyboard.press("Escape");
+    await page.locator(".pill-menu").waitFor({ state: "detached" });
     await page.keyboard.press("Escape");
     await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   }

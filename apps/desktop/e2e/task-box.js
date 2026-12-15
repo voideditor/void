@@ -187,8 +187,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
   await page.keyboard.press("0");
   const headerNone = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
-  const headerLabel = (await page.locator(".page-title .task-facts .pill .pill-label").first().innerText()).trim();
-  const headerIcon = await page.locator(".page-title .task-facts .pill").first().locator(".priority-icon").count();
+  // Its Priority pill (where it merges into is before it).
+  const priorityPill = page.locator('.page-title .task-facts .pill[aria-label="Priority"]');
+  const headerLabel = (await priorityPill.locator(".pill-label").innerText()).trim();
+  const headerIcon = await priorityPill.locator(".priority-icon").count();
   check(!!headerNone && headerLabel === "No priority" && headerIcon === 1, "0 in a task's header's Priority: No priority, said so, its icon before it", { priority: titled("Low thing")?.priority ?? null, headerLabel, headerIcon });
   await page.keyboard.press("Escape");
   await page.locator(".page-title .crumb").click();

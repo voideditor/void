@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { chatTitle, givenOf, mergeOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { NO_PROJECT, type AppState, type CreateThreadInput, type Thread } from "../shared/types";
 
 /**
@@ -99,6 +99,7 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
     createdAt: now,
     updatedAt: now,
     ...givenOf(input, !!project, input.worktreePath === null && input.start === false),
+    ...mergeOf(project, input.worktreePath === null),
     ...origin,
     ...(currentTeam && { teamId: currentTeam }),
     messages: [given ? { ...message, title: given } : message],

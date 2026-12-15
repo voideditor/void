@@ -27,9 +27,14 @@ export interface Worktree {
   own?: boolean;
   /**
    * The branches it was on before this one, oldest first: a task written to again after its pull request merged goes on
-   * on a branch of its own off the default branch (main/taskLife.ts), its earlier pull requests those branches'.
+   * on a branch of its own off the branch it merges into (main/taskLife.ts), its earlier pull requests those branches'.
    */
   past?: string[];
+  /**
+   * A task's (its own worktree's, not its agents' branches', which merge into it): the branch its work merges into, as its own
+   * chat has it (Thread.mergeInto); unset, the default branch.
+   */
+  mergeInto?: string;
 }
 
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
@@ -92,6 +97,11 @@ export interface Project {
    * (or with its folder gone).
    */
   branch: string | null;
+  /**
+   * The branch its new tasks merge into (Thread.mergeInto), picked in its settings; unset, the default branch. A task takes it
+   * as it's made: changed, only tasks made after take the new one.
+   */
+  mergeInto?: string;
   /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
@@ -306,6 +316,11 @@ export interface Thread {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
+  /**
+   * A task's own chat's: the branch its work merges into (its pull requests go into it, its worktree comes off it, its lines
+   * are counted from it), picked in its title bar; its project's as it's made (Project.mergeInto). Unset: the default branch.
+   */
+  mergeInto?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**

@@ -27,8 +27,9 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const since = folder.birthtimeMs || 0;
       // A task's branches started off it, so they have its commits: they don't count as having taken them in.
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
-      // Its branch's base: its task's branch, for an agent's; else the default one.
-      const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
+      // Its branch's base: its task's branch, for an agent's; else the one it merges into (the default one, unless its task
+      // says).
+      const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || w.mergeInto || defaultBranch;
       const [lines, total, merge, committedAt] = await Promise.all([
         uncommittedLines(w.path),
         baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
@@ -109,13 +110,14 @@ export async function defaultBranchOf(repo: string): Promise<string | null> {
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
-/** Where the worktree's branch left `baseBranch` (its task's, or the default one). */
+/** Where the worktree's branch left `baseBranch` (its task's, or the one it merges into), here or on origin: the newer. */
 export async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
-  for (const ref of baseBranch ? [baseBranch, `origin/${baseBranch}`] : []) {
-    const base = await git(worktree, "merge-base", "HEAD", ref).then((out) => out.trim(), () => "");
-    if (base) return base;
-  }
-  return null;
+  const mergeBase = (ref: string) => git(worktree, "merge-base", "HEAD", ref).then((out) => out.trim(), () => "");
+  const [own, origin] = baseBranch ? await Promise.all([mergeBase(baseBranch), mergeBase(`origin/${baseBranch}`)]) : ["", ""];
+  if (!own || !origin || own === origin) return own || origin || null;
+  // The newer of the two (a branch made off origin's, ahead of the branch here; or one that's taken in origin's since): what's
+  // in either isn't its own work.
+  return (await git(worktree, "merge-base", "--is-ancestor", own, origin).then(() => true, () => false)) ? origin : own;
 }
 
 export async function branchCommits(worktree: string, baseBranch: string | null): Promise<CommitSummary[]> {

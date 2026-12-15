@@ -31,6 +31,13 @@ export function userMessage(sent: { id: string; typed: string; files: FileUIPart
   return { id, role: "user", text, ...(files.length > 0 && { parts }), createdAt };
 }
 
+/** A new task's branch to merge into: its project's (Project.mergeInto), for one with a worktree of its own to come (`fresh`). */
+export const mergeOf = (project: { mergeInto?: string | undefined } | null | undefined, fresh: boolean): Pick<Thread, "mergeInto"> =>
+  fresh && project?.mergeInto ? { mergeInto: project.mergeInto } : {};
+
+/** A branch's name as the user picks one to merge into: one git could have, not one it'd take for an option. */
+export const isBranchName = (name: unknown): name is string => typeof name === "string" && name.length > 0 && name.length < 256 && !name.startsWith("-") && !/[\s~^:?*[\\]|\p{Cc}|\.\.|@\{/u.test(name);
+
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 

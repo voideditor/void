@@ -5,6 +5,7 @@ import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import type { Project } from "../../shared/types";
 import { api } from "../api";
+import { MergeIntoSetting } from "../mergeInto";
 import { useAppState, useUpdateState } from "../queries";
 import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
@@ -104,6 +105,7 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
           <button type="button" className="button" onClick={() => setFolder()}>Add folder…</button>
         )}
       </Setting>
+      <MergeIntoSetting project={project} />
       {envVars.length > 0 && <ListSetting label="Env variables" mono items={envVars.map((name) => ({ id: name, name, icon: <KeyRound size={14} />, onRemove: removeEnvVar(name) }))} />}
     </>
   );

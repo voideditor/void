@@ -19,6 +19,8 @@ export interface PromptContext {
   review: ReviewAccess | null;
   /** Signed in to a team: its shared tasks are the agent's to read. */
   team: TeamPrompt | null;
+  /** The branch its task's work merges into (Thread.mergeInto), where that isn't the default one: its pull requests go there. */
+  mergeInto?: string;
 }
 
 /** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */

@@ -63,7 +63,7 @@ export function systemPrompt(ctx: PromptContext, subagent = false): string {
   if (ctx.review && !subagent) return [...reviewerPrompt(ctx.review), ...(ctx.instructions ? [ctx.instructions] : [])].join("\n\n");
   return [
     ...(subagent ? ["You are a background agent doing one task for an agent. When you're done, reply with a concise report of what you found or changed; it's all the agent will see."] : []),
-    ...placeLines(ctx.cwd, ctx.worktreeLabel, subagent),
+    ...placeLines(ctx.cwd, ctx.worktreeLabel, subagent, ctx.mergeInto),
     ...(subagent ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, subagent) : []),
     "Be concise.",
@@ -71,8 +71,8 @@ export function systemPrompt(ctx: PromptContext, subagent = false): string {
   ].join("\n");
 }
 
-/** Where the agent works, and with what. */
-function placeLines(cwd: string | null, label: string, subagent: boolean): string[] {
+/** Where the agent works, and with what; and where its work goes, where its task merges into a branch but the default one. */
+function placeLines(cwd: string | null, label: string, subagent: boolean, mergeInto?: string): string[] {
   if (cwd === null) {
     return [
       ...(subagent ? [] : ["You are an assistant in Void, a desktop app for chats with coding agents."]),
@@ -90,6 +90,7 @@ function placeLines(cwd: string | null, label: string, subagent: boolean): strin
     ...(marksCommands(userShell) ? [RAN_IN_TERMINAL] : []),
     `When you make a commit, end its message with a blank line and then this line, as it is: ${CO_AUTHOR}`,
     `When you open a pull request, end its description with a blank line and then this line, as it is: ${MADE_WITH}`,
+    ...(mergeInto ? [`This task's work goes into the ${mergeInto} branch, not the default one: open its pull requests into ${mergeInto} (gh pr create --base ${mergeInto}).`] : []),
   ];
 }
 

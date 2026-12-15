@@ -20,6 +20,7 @@ import { isRepository } from "./git";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
+import { mergeIntoOf } from "./mergeInto";
 import { notifyWaiting } from "./notify";
 import { pluginTools } from "./plugins";
 import { Providers, type ProviderModel } from "./providers";
@@ -380,7 +381,7 @@ async function promptContext(thread: Thread, mode: ChatMode, model: string): Pro
   const cwd = thread.worktreePath;
   const team = await teamPrompt(await taskRepo(thread, app().store));
   const branch = thread.role === "agent";
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", lead: await leadOf(thread, model), branch, review: null, team };
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", lead: await leadOf(thread, model), branch, review: null, team, ...(await mergeIntoOf(app().store, thread)) };
 }
 
 /** The task a swarm manager leads: its chat has no role, in a project's repository's worktree that isn't a task's branch. */

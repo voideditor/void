@@ -229,6 +229,39 @@ export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   return prs;
 }
 
+const Check = z.object({ name: z.string().optional(), context: z.string().optional(), status: z.string().optional(), conclusion: z.string().nullish(), state: z.string().optional() });
+const Checked = z.object({ statusCheckRollup: z.array(Check).nullish() });
+const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
+
+/**
+ * A pull request's checks as GitHub has them now: how many, whether any's still going, and the names of those that failed.
+ * Null if it can't be asked (signed out, offline).
+ */
+export async function pullRequestChecks(repo: string, number: number): Promise<{ count: number; going: boolean; failed: string[] } | null> {
+  const viewed = await json(Checked, ["pr", "view", String(number), "--json", "statusCheckRollup"], { cwd: repo, timeout: 15_000 }).catch(() => null);
+  if (!viewed) return null;
+  const checks = viewed.statusCheckRollup ?? [];
+  // A check run says when it's done (status); a commit status only its state.
+  const done = (c: z.infer<typeof Check>) => (c.status !== undefined ? c.status === "COMPLETED" : c.state !== "PENDING" && c.state !== "EXPECTED");
+  const failed = checks.filter((c) => done(c) && FAILED.has((c.conclusion ?? c.state ?? "").toUpperCase())).map((c) => c.name ?? c.context ?? "A check");
+  return { count: checks.length, going: checks.some((c) => !done(c)), failed };
+}
+
+/** A branch's pull requests, newest first, not forks'; null if GitHub can't be asked (signed out, offline, no GitHub remote). */
+export async function branchPullRequests(repo: string, branch: string): Promise<PullRequestSummary[] | null> {
+  const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,isCrossRepository";
+  const all = await json(Listed, ["pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", fields], { cwd: repo, timeout: 15_000 }).catch(() => null);
+  return all?.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt) ?? null;
+}
+
+/** Whether the GitHub CLI's account has ever opened a pull request, anywhere on GitHub; null if it can't be told (no CLI, signed out, offline). */
+export async function hasPullRequests(): Promise<boolean | null> {
+  const login = (await ghBinary()) === "gh" ? null : await ghUser();
+  if (!login) return null;
+  const count = await gh(["api", "-X", "GET", "search/issues", "-f", `q=is:pr author:${login}`, "-f", "per_page=1", "--jq", ".total_count"], { timeout: 10_000 }).then((out) => Number(out.trim()), () => NaN);
+  return Number.isFinite(count) ? count > 0 : null;
+}
+
 /** One may have been opened or merged, say by an agent. */
 export function forgetPullRequests(): void {
   listed.clear();

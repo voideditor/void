@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
+import type { ShipState } from "./ship";
 import type { CloudState } from "./teams";
 import type { WorkItem } from "./work";
 
@@ -8,6 +9,7 @@ import type { WorkItem } from "./work";
 export type { Api, Bridge, Events } from "./api";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
+export type { ShipFlow, ShipMode, ShipRun, ShipSettings, ShipStage, ShipState, ShipStep } from "./ship";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
@@ -36,7 +38,7 @@ export interface Worktree {
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
 /** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
-export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
+export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
 
 /** A skill as the app uses it: as built in, or as the user changed it in Settings. */
 export interface Skill {
@@ -454,6 +456,8 @@ export interface AppState {
   repoReviewers: RepoReviewer[];
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
+  /** What a task's green button does, its settings, and the tasks it's at work on (shared/ship.ts). */
+  ship: ShipState;
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */

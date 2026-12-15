@@ -192,12 +192,13 @@ function checksEnv(): Record<string, string> {
 export async function registerAiIpc(store: Store, onChange: () => void) {
   const encryptor = mockAi ? fakeEncryptor : safeStorageEncryptor;
   const fixture = process.env.VOID_MODELS_PATH;
-  // The coding agents run as their own programs, on the user's own plans: never for checks.
+  // The coding agents run as their own programs, on the user's own plans: never for checks, but a real run's (VOID_REAL_AGENTS).
   const providers = new Providers(store.dir, new Secrets(path.join(store.dir, "api-keys.json"), encryptor), {
     mock: mockAi,
     env: async () => (mockAi ? checksEnv() : shellEnv()),
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
-    agents: new CliAgents(store.dir, { mock: mockAi, env: shellEnv, changed: onChange }),
+    // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here.
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS, env: shellEnv, changed: onChange }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor);
   ai = { store, providers, envVars, settingsFile: path.join(store.dir, "chat-settings.json"), onChange };

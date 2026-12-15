@@ -1,0 +1,327 @@
+// The green button over a task's input box (docs/design.md, Ship button; main/ship.ts): its mode before one's picked (Create
+// PR for someone whose GitHub has a pull request of theirs, else Push), its menu (the five ways; beside them the card of the
+// one pointed at, its diagram and its switches, each switch changing its part of the diagram), and the modes that go by
+// themselves: once the task's agents are done, its reviews here waited for, what fails sent to its agent to fix (once a
+// commit), then its push or merge asked for once everything passes (or anyway), stopping with why when it can't go on, and
+// going on once its work moves on. The mock agent does nothing it's asked, so this check does it by hand: a commit, a push,
+// the pull request merged. A fake gh answers from files here; nothing reaches GitHub. Driven through the built app, hidden,
+// with --mock-ai.
+// Usage: node e2e/ship.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "ship");
+const DATA = path.join(WORK, "data");
+const FRESH = path.join(WORK, "fresh-data");
+const BIN = path.join(WORK, "bin");
+const HOME = path.join(WORK, "home");
+const REPO = path.join(WORK, "demo");
+const ORIGIN = path.join(WORK, "origin.git");
+const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
+const GH = { log: path.join(WORK, "gh.log"), prs: path.join(WORK, "gh-prs.json"), checks: path.join(WORK, "gh-checks.json"), count: path.join(WORK, "gh-count.txt") };
+const CHAT = "aaaaaaaa-0000-4000-8000-000000000001";
+const TITLE = "Write the notes";
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 800)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [path.join(DATA, "threads"), FRESH, BIN, HOME, REPO]) fs.mkdirSync(dir, { recursive: true });
+const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+git(REPO, "init", "-qb", "main");
+git(REPO, "add", ".");
+git(REPO, "commit", "-qm", "init");
+// Its origin, a bare repository here: pushes go to it, and its branches are origin's.
+git(WORK, "init", "-q", "--bare", ORIGIN);
+git(REPO, "remote", "add", "origin", ORIGIN);
+git(REPO, "push", "-q", "origin", "main");
+git(REPO, "worktree", "add", "-qb", "feature", TASK);
+/** A commit in the task's worktree writing `text` to `file`: its sha. */
+const commit = (file, text, subject) => {
+  fs.writeFileSync(path.join(TASK, file), text);
+  git(TASK, "add", ".");
+  git(TASK, "commit", "-qm", subject);
+  return git(TASK, "rev-parse", "HEAD");
+};
+const push = () => git(TASK, "push", "-q", "origin", "feature");
+const first = commit("notes.md", "Ready to read\n", "Add the notes");
+// A fake gh: its login, how many pull requests it's opened (GH.count), the repository's (GH.prs) and their checks (GH.checks).
+fs.writeFileSync(
+  path.join(BIN, "gh"),
+  `#!/usr/bin/env node
+const fs = require("fs");
+const args = process.argv.slice(2);
+const read = (file, empty) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return empty; } };
+fs.appendFileSync(${JSON.stringify(GH.log)}, JSON.stringify(args) + "\\n");
+const after = (flag) => args[args.indexOf(flag) + 1];
+if (args[0] === "config" && args[1] === "get") process.stdout.write("octo\\n");
+else if (args[0] === "auth" && args[1] === "token") process.stdout.write("gho_fake\\n");
+else if (args[0] === "api" && args.includes("search/issues")) process.stdout.write(fs.readFileSync(${JSON.stringify(GH.count)}, "utf8"));
+else if (args[0] === "pr" && args[1] === "list") {
+  const all = read(${JSON.stringify(GH.prs)}, []);
+  process.stdout.write(JSON.stringify(args.includes("--head") ? all.filter((pr) => pr.headRefName === after("--head")) : all));
+} else if (args[0] === "pr" && args[1] === "view" && args.includes("statusCheckRollup")) process.stdout.write(JSON.stringify({ statusCheckRollup: read(${JSON.stringify(GH.checks)}, []) }));
+else {
+  process.stderr.write("unknown command: " + args.join(" ") + "\\n");
+  process.exit(1);
+}
+`,
+  { mode: 0o755 },
+);
+const ghCalls = () => (fs.existsSync(GH.log) ? fs.readFileSync(GH.log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+const pr = (state) => [{ number: 7, title: TITLE, url: "https://github.com/acme/demo/pull/7", state, isDraft: false, author: { login: "octo" }, headRefName: "feature", createdAt: new Date().toISOString(), isCrossRepository: false }];
+const checksSay = (conclusion) => fs.writeFileSync(GH.checks, JSON.stringify([{ name: "build", status: "COMPLETED", conclusion }]));
+
+const key = JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
+for (const dir of [DATA, FRESH]) fs.writeFileSync(path.join(dir, "api-keys.json"), key);
+// Data used before (not a first run's Welcome), the first launch's too: no reviewers there, nor chats.
+for (const dir of [DATA, FRESH]) fs.writeFileSync(path.join(dir, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
+// One reviewer here (the mock fails a commit whose changes say "do not ship").
+fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify([{ id: "r-quality", projectId: "p-demo", name: "Code quality", instructions: "# Instructions\n\nFail what's not ready.", runs: { kind: "local" } }]));
+const at = Date.now() - 30 * 60_000;
+fs.writeFileSync(
+  path.join(DATA, "threads", `${CHAT}.json`),
+  JSON.stringify({
+    id: CHAT,
+    projectId: "p-demo",
+    worktreePath: TASK,
+    worktreeLabel: "feature",
+    title: TITLE,
+    createdAt: at,
+    updatedAt: at,
+    readAt: at,
+    finishedAt: at,
+    seenAt: at,
+    mode: "legacy",
+    messages: [{ id: "m-1", role: "user", text: `[text 1] ${TITLE}`, createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at + 1 }],
+  }),
+);
+const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
+const chat = () => readJson(path.join(DATA, "threads", `${CHAT}.json`), null);
+/** What the run's asked its agent, in order: each user message after the first, its words and its files' names. */
+const asks = () => (chat()?.messages ?? []).filter((m) => m.role === "user").slice(1).map((m) => ({ text: m.text.replace(/^\[text \d+\] /, ""), files: (m.parts ?? []).filter((p) => p.type === "file").map((p) => p.filename) }));
+const runOf = () => readJson(path.join(DATA, "ship.json"), {}).runs?.[TASK] ?? null;
+const verdicts = (sha) => readJson(path.join(DATA, "review-runs.json"), []).filter((r) => r.commit.sha === sha).map((r) => r.review.state);
+
+const launch = async (data) => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_SHIP_EVERY: "400" } });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
+  await page.waitForSelector(".sidebar");
+  return { app, page };
+};
+/** Says `text` in the task's chat, as the user types it: its reply comes, and once it's ended, it's new work. */
+const say = async (page, text) => {
+  await page.fill(".thread-composer textarea", text);
+  await page.press(".thread-composer textarea", "Enter");
+};
+const until = async (fn, ms = 30000) => {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await sleep(100);
+  }
+  return got;
+};
+
+(async () => {
+  // ---- before a mode's picked, GitHub's history says which: none of theirs, Push
+  fs.writeFileSync(GH.count, "0");
+  {
+    const { app, page } = await launch(FRESH);
+    await until(() => ghCalls().some((args) => args[0] === "api"), 10000);
+    await sleep(1000);
+    const ship = await page.evaluate(async () => (await window.api.getState()).ship);
+    const asked = ghCalls().find((args) => args[0] === "api");
+    check(ship.mode === "push" && ship.picked === false, "nothing picked, and no pull request of theirs on GitHub: Push", ship);
+    check(!!asked && asked.includes("q=is:pr author:octo"), "GitHub's asked whether their account has opened one (its gh's login)", asked);
+    await app.close();
+  }
+
+  // ---- one of theirs: Create PR, till one's picked
+  fs.writeFileSync(GH.count, "3");
+  const { app, page } = await launch(DATA);
+  const logs = [];
+  page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && logs.push(`[${m.type()}] ${m.text()}`));
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  const state = () => page.evaluate(() => window.api.getState());
+  const suggested = await until(async () => {
+    const { ship } = await state();
+    return ship.mode === "pr" && !ship.picked && ship;
+  }, 10000);
+  check(!!suggested, "a pull request of theirs on GitHub: Create PR, not picked yet", suggested);
+
+  // ---- the task: over its input box, Create PR
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(`.kanban .task-row[data-title="${TITLE}"]`).click();
+  const button = page.locator(".composer-suggestion .ship-button");
+  const main = button.locator(".ship-button-main");
+  await button.waitFor({ timeout: 15000 });
+  check((await main.textContent()) === "Create PR", "the task's button over its input box: Create PR", await main.textContent());
+  const tipOf = async (locator) => {
+    await locator.hover();
+    const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
+    await page.mouse.move(5, 5);
+    return tip;
+  };
+
+  // ---- its menu: Auto-push pointed at, its card (Build, Review, Push; "if all pass"; Fix failures on, Push anyway off); a
+  // switch pointed at shows its one part as a click would make it, faded, and nothing else: Fix failures, the loop; Push
+  // anyway, the last arrow's words ("always"); clicked, it's so, nothing faded
+  await button.locator(".ship-button-more").click();
+  const menu = page.locator(".ship-menu");
+  await menu.waitFor();
+  const card = () =>
+    menu.evaluate((m) => ({
+      boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
+      words: [...m.querySelectorAll(".ship-words:not(.off)")].map((w) => w.textContent),
+      arrows: [...m.querySelectorAll(".ship-diagram g")].filter((g) => !g.classList.contains("off")).length,
+      faded: [...m.querySelectorAll(".ship-diagram .ghost")].map((g) => `${g.dataset.part}${g.textContent ? ` ${g.textContent}` : ""}`),
+      switches: [...m.querySelectorAll(".ship-setting[data-shown]")].map((s) => [s.querySelector(".label").textContent, s.querySelector(".switch").getAttribute("aria-checked")]),
+    }));
+  await menu.locator(".menu-item", { hasText: "Auto-push" }).hover();
+  await until(async () => (await card()).boxes.length === 3, 3000);
+  const autoPush = await card();
+  await menu.locator(".ship-setting", { hasText: "Fix failures" }).hover();
+  const fixPointed = await until(async () => (await card()).faded.length > 0 && card(), 3000);
+  await menu.locator(".ship-setting", { hasText: "Push anyway" }).hover();
+  const anywayPointed = await until(async () => (await card()).faded[0]?.startsWith("gate") && card(), 3000);
+  const settingSwitch = (name) => menu.locator(".ship-setting", { hasText: name }).locator(".switch");
+  await settingSwitch("Push anyway").click();
+  await until(async () => (await card()).faded.length === 0, 3000);
+  const anyway = { ...(await card()), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000) };
+  await settingSwitch("Push anyway").click();
+  await settingSwitch("Fix failures").click();
+  await until(async () => (await card()).arrows === 2, 3000);
+  const unfixed = await card();
+  await settingSwitch("Fix failures").click();
+  await until(async () => (await card()).arrows === 3, 3000);
+  const base = { boxes: ["Build", "Review", "Push"], words: ["if all pass"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Push anyway", "false"]] };
+  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop, if all pass before Push; Fix failures on, Push anyway off", autoPush);
+  check(same(fixPointed, { ...base, faded: ["loop"] }), "Fix failures pointed at: the loop alone faded (a click would take it away), nothing else changed", fixPointed);
+  check(same(anywayPointed, { ...base, words: ["always"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
+  check(anyway.words[0] === "always" && same(anyway.faded, []) && anyway.kept?.anyway === true, "Push anyway clicked: always, there as it is (nothing faded); kept", anyway);
+  check(unfixed.arrows === 2 && unfixed.words[0] === "if all pass" && same(unfixed.faded, []), "Fix failures off: no loop", unfixed);
+
+  // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
+  // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
+  await page.keyboard.press("2");
+  await until(async () => (await main.textContent()) === "Auto-push", 3000);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  const picked = readJson(path.join(DATA, "ship.json"), {});
+  check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
+  const pushAsked = await until(() => asks().length === 1 && asks()[0], 40000);
+  check(same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && same(verdicts(first), ["passed"]), "its review passed: its push asked for, the Push skill attached", { pushAsked, verdicts: verdicts(first) });
+  const stopped = await until(() => runOf()?.stage === "stopped" && runOf(), 15000);
+  await until(async () => (await main.textContent()) === "Push", 5000);
+  check(stopped?.why === "Not pushed" && (await main.textContent()) === "Push" && (await tipOf(main)) === "Not pushed", "the agent doesn't push: it stops, the button Push, saying why", stopped);
+
+  // ---- pushed by hand: its run's done, and with nothing to push, the button goes
+  push();
+  const done = await until(() => runOf() === null, 10000);
+  const gone = await until(async () => (await button.count()) === 0, 15000);
+  check(done && gone, "pushed by hand: its run's done, the button gone (nothing to push)", { run: runOf(), buttons: await button.count() });
+
+  // ---- new work (its reply's ended): its run begins, waiting for its review (a slow one), the button Auto-push, not clicked,
+  // saying so
+  commit("slow.md", "review slowly\n", "Take it slow");
+  await say(page, "Take it slow");
+  await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true", 20000);
+  const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
+  check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for reviews" }), "new work: its run begins, Auto-push not clicked, Waiting for reviews", waiting);
+
+  // ---- newer work, that a review fails (the slow review stale, canceled): its agent asked to fix it, once (round 1 of 3, what
+  // it found); it doesn't, so it stops, saying why
+  const marked = commit("notes.md", "Ready to read\ndo not ship\n", "Mark it");
+  const fixAsked = await until(() => asks().find((a) => a.text.startsWith("Reviews found problems")), 40000);
+  check(
+    !!fixAsked &&
+      fixAsked.text === "Reviews found problems (round 1 of 3)\n\nCode quality: It says do not ship\n\nTake out what says do not ship.\n\nFix them, then commit." &&
+      fixAsked.files.length === 0 &&
+      same(verdicts(marked), ["failed"]),
+    "its reply's ended, new work: what the review failed sent to its agent to fix (round 1 of 3), nothing attached",
+    fixAsked,
+  );
+  const stillFails = await until(() => runOf()?.why === "A review still fails" && runOf(), 15000);
+  await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Push", 15000);
+  check(!!stillFails && (await tipOf(main)) === "A review still fails", "the agent doesn't fix it: it stops, saying why, not asking again", { run: runOf(), asks: asks().length });
+
+  // ---- Push anyway turned on: the run goes on, its push asked for though the review fails; off again, it asks nothing more
+  const before = asks().length;
+  await button.locator(".ship-button-more").click();
+  await menu.waitFor();
+  await settingSwitch("Push anyway").click();
+  const pushedAnyway = await until(() => asks().length === before + 1 && asks().at(-1), 15000);
+  check(same(pushedAnyway, { text: "Push this branch", files: ["push.md"] }), "Push anyway on: its push asked for, though the review still fails", pushedAnyway);
+  await until(() => runOf()?.why === "Not pushed", 15000);
+  await settingSwitch("Push anyway").click();
+  await page.keyboard.press("Escape");
+  await sleep(2000);
+  check(asks().length === before + 1 && runOf()?.stage === "stopped", "off again: nothing more asked of the same commit", { asks: asks().length, run: runOf() });
+
+  // ---- its work moves on (a commit by hand): the run goes on by itself, its new commit reviewed, then its push asked for;
+  // pushed by hand, done
+  const checked = commit("checked.md", "Checked\n", "Check the notes");
+  const resumed = await until(() => asks().length === before + 2 && asks().at(-1), 40000);
+  check(same(resumed, { text: "Push this branch", files: ["push.md"] }) && same(verdicts(checked), ["passed"]), "a new commit: the run goes on, its review passed, its push asked for", { resumed, verdicts: verdicts(checked) });
+  await until(() => runOf()?.why === "Not pushed", 15000);
+  push();
+  check(!!(await until(() => runOf() === null, 10000)), "pushed by hand: done");
+
+  // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
+  // stops, the button Merge PR, saying why
+  await until(async () => (await button.count()) === 0, 15000);
+  fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
+  checksSay("FAILURE");
+  await page.evaluate(() => window.api.setShipMode("auto-merge"));
+  const more = commit("more.md", "More\n", "Add more notes");
+  push();
+  const asksBefore = asks().length;
+  await say(page, "Add more notes");
+  const checkFix = await until(() => asks().slice(asksBefore).find((a) => a.text.startsWith("Reviews found problems")), 40000);
+  check(
+    !!checkFix && checkFix.text.includes("These checks failed on the pull request: build.") && checkFix.text.endsWith("Fix them, then commit and push.") && same(verdicts(more), ["passed"]),
+    "a check fails on its pull request: its agent's asked to fix it, then commit and push",
+    checkFix,
+  );
+  await until(() => runOf()?.why === "A check still fails", 15000);
+  const merge = await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Merge PR" && (await main.textContent()), 15000);
+  check(merge === "Merge PR" && (await tipOf(main)) === "A check still fails", "it stops: the button Merge PR, saying why", { merge, run: runOf() });
+
+  // ---- the check fixed (a commit by hand, pushed): reviewed, its checks pass, its merge asked for, the Merge PR skill attached;
+  // merged (on GitHub), its run's done and the button gone
+  checksSay("SUCCESS");
+  const fixed = commit("build.md", "Fixed\n", "Fix the build");
+  push();
+  const mergeAsked = await until(() => asks().at(-1)?.text === "Merge PR #7" && asks().at(-1), 40000);
+  check(same(mergeAsked, { text: "Merge PR #7", files: ["merge-pr.md"] }) && same(verdicts(fixed), ["passed"]), "everything passes: its merge asked for, the Merge PR skill attached", { mergeAsked, verdicts: verdicts(fixed) });
+  await until(() => runOf()?.why === "Not merged", 15000);
+  fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
+  const merged = await until(() => runOf() === null, 10000);
+  const hidden = await until(async () => (await button.count()) === 0, 20000);
+  check(merged && hidden, "merged on GitHub: its run's done, the button gone", { run: runOf(), buttons: await button.count() });
+
+  check(logs.length === 0, "no errors or warnings in the console", logs);
+  await app.close();
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -14,6 +14,7 @@ import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
+import { shipState } from "./shipStore";
 import { defaultBranchOf } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { runningSubagents, stopTasksOf, workOf } from "./tasks";
@@ -118,7 +119,7 @@ export function loadState(): Promise<AppState> {
     const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list()]);
+    const [recurrings, reviewers, runs, ship] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState()]);
     return stateAnswer({
       projects,
       threads,
@@ -134,6 +135,7 @@ export function loadState(): Promise<AppState> {
       // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own.
       repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local")),
       reviewRuns: inShown(runs),
+      ship,
     });
   });
 }

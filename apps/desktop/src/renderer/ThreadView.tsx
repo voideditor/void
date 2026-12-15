@@ -63,6 +63,15 @@ interface ThreadViewProps {
   restore?: { label: string; run: () => void } | null;
 }
 
+/** The task's next step (Resume, its green button): over the bottom of its messages, above all that's over its input box. */
+function Suggestion({ children }: { children: ReactNode }) {
+  return children ? (
+    <div className="thread-suggestion">
+      <div className="composer-suggestion">{children}</div>
+    </div>
+  ) : null;
+}
+
 export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
@@ -117,6 +126,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
             <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
           </ChatPane>
         )}
+        <Suggestion>{resume ?? suggestion}</Suggestion>
         <PinnedPlan part={pinned} hidden={spec} />
         <Running work={work} onOpen={onOpenRunning} />
         {queued.length > 0 && (
@@ -132,7 +142,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
               onStop={replying ? () => void stop() : undefined}
               onBack={onBack}
               autoFocus={autoFocus}
-              suggestion={resume ?? suggestion}
               onSubmit={submit}
               trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
             >

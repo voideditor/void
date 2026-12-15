@@ -34,8 +34,11 @@ type Step =
   | { kind: "authorize"; both: boolean }
   | { kind: "accounts"; cli: string; linked: string };
 
-/** Resolves true once GitHub's connected, at once if it is; with `why`, the dialog asks first, saying it. */
-type Connect = (why?: string) => Promise<boolean>;
+/**
+ * Resolves true once GitHub's connected, at once if it is; with `why`, the dialog asks first, saying it. `cli`: the GitHub CLI
+ * alone (a pull request opened or merged by an agent here needs nothing else), never the Void account's link.
+ */
+type Connect = (why?: string, only?: "cli") => Promise<boolean>;
 const ConnectContext = createContext<Connect>(async () => false);
 const OpenContext = createContext(false);
 export const useConnectGitHub = () => useContext(ConnectContext);
@@ -77,6 +80,8 @@ function useConnecting() {
     settle.current = null;
     setStep(null);
   }, []);
+  // What's asked for: the CLI alone, or the account's link too.
+  const cliOnly = useRef(false);
   /** Each step not done yet, in turn; `relink`, the account linked again (another, picked on GitHub's page). */
   const steps = useCallback(
     async (relink = false) => {
@@ -88,6 +93,10 @@ function useConnecting() {
       try {
         const cli = await cliNow();
         if (!cli.gh) return show({ kind: "install" });
+        if (cliOnly.current) {
+          await signedIn(cli, false, show);
+          return live() ? finish(true) : undefined;
+        }
         const known = relink ? null : await linkedNow();
         const both = !cli.signedIn && known === null;
         const account = await signedIn(cli, both, show);
@@ -105,17 +114,19 @@ function useConnecting() {
     [finish],
   );
   const connect = useCallback<Connect>(
-    async (why) => {
+    async (why, only) => {
       // Connected as last read: at once (what asked goes on with nothing waiting), the CLI read again for next time.
-      if (queryClient.getQueryData(accountQuery.queryKey)?.signedIn && typeof queryClient.getQueryData(linkedQuery.queryKey) === "string") {
+      const linkedNeeded = only !== "cli";
+      if (queryClient.getQueryData(accountQuery.queryKey)?.signedIn && (!linkedNeeded || typeof queryClient.getQueryData(linkedQuery.queryKey) === "string")) {
         void queryClient.refetchQueries({ queryKey: accountQuery.queryKey });
         return true;
       }
-      const [cli, known] = await Promise.all([cliNow().catch(() => null), linkedNow()]);
+      const [cli, known] = await Promise.all([cliNow().catch(() => null), linkedNeeded ? linkedNow() : undefined]);
       if (cli?.signedIn && known !== null) return true;
       return new Promise<boolean>((resolve) => {
         settle.current?.(false);
         settle.current = resolve;
+        cliOnly.current = !linkedNeeded;
         if (why) setStep({ kind: "ask", why });
         else void steps();
       });

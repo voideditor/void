@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
+import type { ShipMode, ShipSettings } from "./ship";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -185,6 +186,13 @@ export interface Api {
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
+  /** What a task's green button does: the mode picked (kept; every task's run of the one before it gone), and one of a mode's settings. */
+  setShipMode: (mode: ShipMode) => Promise<AppState>;
+  setShipSetting: (mode: ShipMode, key: keyof ShipSettings, on: boolean) => Promise<AppState>;
+  /** A task's run of the mode picked, begun now (its button clicked); `opening`, its pull request was just asked for by the click. */
+  startShipping: (projectId: string, worktree: string, opening: boolean) => Promise<AppState>;
+  /** A task's run, gone. */
+  stopShipping: (worktree: string) => Promise<AppState>;
   skills: () => Promise<Skill[]>;
   saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
   resetSkill: (id: SkillId) => Promise<Skill[]>;

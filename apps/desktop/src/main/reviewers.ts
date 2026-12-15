@@ -44,7 +44,7 @@ async function chatsOf(task: string): Promise<Thread[]> {
 }
 
 /** The task a chat's in (its worktree, or a branch's task), its chats, and its Swarm Manager: its first chat with no role. */
-async function taskOf(thread: Thread) {
+export async function taskOf(thread: Thread) {
   // A side chat's no part of its task's reviews: its replies start no round, and what's written in it resets none.
   if (!thread.worktreePath || isSideChat(thread)) return null;
   const task = (await store.layout()).branches[thread.worktreePath] ?? thread.worktreePath;

@@ -42,6 +42,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME, OUT]) fs.mkdirSync(dir, { recursive: true });
+// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Its chats show as conversations (Chat), not specs.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
@@ -365,9 +367,8 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await page.waitForTimeout(1500);
   check(reports().length === 1, "a turn the user began in the agent's tab sends the Swarm Manager no report", reports().map((m) => m.text.split("\n")[0]));
 
-  // ---- Merge branches: once the branch has work the task hasn't, its header's Create PR (which merges its agents' branches
-  // first) and its row's menu's Merge branches on the board; nothing over its input box (the board's rows show no next step of
-  // their own)
+  // ---- Merge branches: once the branch has work the task hasn't, Create PR over its input box (which merges its agents'
+  // branches first) and its row's menu's Merge branches on the board (the board's rows show no next step of their own)
   await showKanban();
   fs.writeFileSync(path.join(BRANCH, "page.html"), "<h1>Page</h1>\n");
   git(BRANCH, "add", ".");
@@ -376,19 +377,19 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await taskRow("Plan the work").hover();
   const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);
-  // On the Kanban, it only goes there: the task, Create PR in its header (not its changes: its own branch has none).
+  // On the Kanban, it only goes there: the task, Create PR over its input box (not its changes: its own branch has none).
   await page.mouse.move(700, 400);
   await showChat("Plan the work");
   const messagesBefore = savedThreads().reduce((n, t) => n + t.messages.length, 0);
   const sideBefore = await page.locator(".side .side-tab").allInnerTexts();
   await showKanban();
   await taskRow("Plan the work").click();
-  const createPr = page.locator(".main-header .pr-button .split-button-main");
+  const createPr = page.locator(".composer-suggestion .ship-button-main");
   await createPr.waitFor({ timeout: 15000 });
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
-  check((await createPr.innerText()).trim() === "Create PR" && (await page.locator(".pr-suggestion").count()) === 0, "its header: Create PR; nothing over the input box", await createPr.innerText());
+  check((await createPr.innerText()).trim() === "Create PR" && (await page.locator(".main-header .ship-button").count()) === 0, "over its input box: Create PR; nothing in its header", await createPr.innerText());
   const sideAfter = await page.locator(".side .side-tab").allInnerTexts();
   check(JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && !sideAfter.some((t) => t.trim() === "Changes"), "and no Changes tab beside it", { sideBefore, sideAfter });
   await shot("merge-suggestion");
@@ -420,7 +421,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   git(TASK, "merge", "-q", "--no-edit", branch);
   await showChat("Plan the work");
   const created = await createPr.waitFor({ timeout: 15000 }).then(() => true, () => false);
-  check(created && (await page.locator(".pr-suggestion").count()) === 0, "merged in, the task's own branch has the work: Create PR in its header, nothing over its input box");
+  check(created, "merged in, the task's own branch has the work: Create PR over its input box");
 
   // ---- the column beside the chat ends on a New tab, whose × closes the column
   await showChat("Plan the work");

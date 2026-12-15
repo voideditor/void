@@ -1354,111 +1354,188 @@
 }
 
 /*
- * A button with its choices beside it (SplitButton): one pill, as tall as a pill, its words then its arrow (`ChevronDown`, 12),
- * a line between them; on --banner-create, its words --on-banner, as the suggestion over the input box is (a task's Create
- * PR). Pointed at, or its menu open, each half a little lighter.
+ * A task's green button, over its input box (ShipButton; docs/design.md, Ship button): round, on --banner-create, its words
+ * --on-banner, 500, the same for every mode; its icon and words, then its arrow (`ChevronDown`, 12) after a line. Pointed at,
+ * or its menu open, each half a film of its words' color over it; its words while its run's at it, none.
  */
-.split-button {
+.ship-button {
   display: inline-flex;
   flex: none;
   height: var(--control-md);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--banner-create);
   color: var(--on-banner);
+  font-size: var(--text-md);
   font-weight: var(--weight-medium);
   white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
   -webkit-app-region: no-drag;
 }
 
-.split-button > button {
-  display: grid;
-  place-items: center;
+.ship-button > button {
+  display: inline-flex;
+  align-items: center;
   color: inherit;
 }
 
-/*
- * Every gap in it what the eye sees as 8, not what the box says: from its left edge to its icon (whose own drawing starts a
- * hair in), from its words to the line, and either side of its arrow (12 wide, drawn 3 in from each side) to its right edge.
- */
-.split-button-main {
-  padding: 0 8px 0 7px;
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+/* Every gap what the eye sees as 8 or so: its icon's drawing starts a hair in, its arrow's 3 in from either side. */
+.ship-button-main {
+  gap: 6px;
+  padding: 0 9px 0 11px;
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 
-.split-button-more {
-  width: 22px;
+.ship-button-more {
+  justify-content: center;
+  width: 27px;
+  padding-right: 2px;
   border-left: 1px solid color-mix(in srgb, var(--on-banner) 30%, transparent);
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 
-.split-button > button:hover,
-.split-button > button[data-state="open"] {
+.ship-button > button:hover,
+.ship-button > button[data-state="open"] {
   background: color-mix(in srgb, var(--on-banner) 12%, transparent);
 }
 
-/*
- * Create PR on Auto-merge (PrButton): not clicked, its agent making, fixing and merging it unasked. The other way round from
- * the page, so it never blends in: black with white words and static in light mode, whitish with near-black ones in dark
- * (--auto-ink, --on-auto); a hairline of its words' color round it; its icon as Create PR's; its words bold; behind them
- * the Void logo's grain, still, as fine as the screen's pixels (VoidStatic), kept clear round its icon, words and arrow.
- * Nothing on it moves.
- */
-.split-button.pr-auto {
-  position: relative;
-  isolation: isolate;
-  background: var(--auto-ink);
-  color: var(--on-auto);
-}
-
-/* Its hairline over the grain (drawn on its own background, the grain would cover it), the grain kept off it. */
-.split-button.pr-auto::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-auto) 24%, transparent);
-  pointer-events: none;
-}
-
-/* The grain (VoidStatic), behind its icon, words and arrow, filling it to its rounded edge. */
-.split-button > .void-static {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.split-button.pr-auto > .split-button-main:disabled {
+.ship-button > .ship-button-main[aria-disabled="true"] {
+  background: none;
   cursor: default;
 }
 
-/* Its words bold, in the clear the grain leaves round them (VoidStatic): no outline on the letters. */
-.split-button.pr-auto > .split-button-main {
-  font-weight: 700;
-}
-
-.split-button.pr-auto > .split-button-more {
-  border-left-color: color-mix(in srgb, var(--on-auto) 40%, transparent);
-}
-
-/* Its icon before its words, as a button's is. */
-.split-button > .split-button-main {
-  display: inline-flex;
-  align-items: center;
+/*
+ * Its menu (ShipMenu), opening upward from its arrow: two boxes, each a menu's, 6 apart: the modes (each its icon, name and
+ * what it does, its key at its right), and the card of the one pointed at, its diagram over its switches.
+ */
+.ship-menu {
+  z-index: 50;
+  display: flex;
+  align-items: stretch;
   gap: 6px;
+  -webkit-app-region: no-drag;
 }
 
-/* Merge PR: shaped as Create PR is, as every button is (--radius-sm), outlined, not green (only Create PR is); the merge in
-   --pr-merged, as GitHub draws a merged pull request's. */
-.button.pr-merge {
+.menu-choice > .menu-choice-icon {
+  flex: none;
+  margin-top: 3px;
+}
+
+/* As tall as the list beside it: its diagram and switches together in its middle, the same place for every mode. */
+.menu.ship-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  max-width: none;
+  padding: 10px 12px 6px;
+}
+
+.ship-settings {
+  display: grid;
+  gap: 2px;
+}
+
+/* A switch's row, the whole row its label; pointed at, --hover, as a menu's item is. */
+.ship-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--control-md);
+  margin: 0 calc(-1 * var(--inset-row));
+  padding: 0 var(--inset-row);
+  border-radius: var(--radius-xs);
+}
+
+.ship-setting:hover {
+  background: var(--hover);
+}
+
+.ship-setting:not([data-shown]) {
+  visibility: hidden;
+}
+
+/*
+ * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
+ * --border, so they read as boxes on the menu's own background; arrows and the fix loop (at the column's right, from Review up
+ * to the step over it) in --faint, an arrow's words at its right in --muted, "you click" in --added. Another mode or setting: a
+ * box slides or fades, an arrow bends, in 0.3s.
+ */
+.ship-diagram {
+  --ship-line: color-mix(in srgb, var(--text) 22%, var(--input));
+  --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  flex: none;
+  align-self: center;
+}
+
+.ship-diagram > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.ship-diagram path {
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    d 0.3s var(--ship-ease),
+    stroke 0.2s;
+}
+
+.ship-diagram g {
+  transition: opacity 0.18s;
+}
+
+.ship-box {
+  position: absolute;
+  top: var(--y);
+  left: 52px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 96px;
+  height: 28px;
+  border: 1px solid var(--ship-line);
+  border-radius: var(--radius-xs);
+  background: var(--input);
+  color: var(--text);
+  transition:
+    top 0.3s var(--ship-ease),
+    opacity 0.18s,
+    border-color 0.2s;
+}
+
+.ship-words {
+  position: absolute;
+  top: var(--y);
+  left: 109px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  transition:
+    top 0.3s var(--ship-ease),
+    opacity 0.18s,
+    color 0.2s;
+}
+
+.ship-words.yours {
+  color: var(--added);
   font-weight: var(--weight-medium);
 }
 
-.pr-merge > svg {
-  color: var(--pr-merged);
+.ship-diagram .off {
+  opacity: 0;
+}
+
+/* A setting pointed at: its one part (the loop, or the last arrow's words) as a click would make it, faded; nothing else. */
+.ship-diagram .ghost {
+  opacity: 0.4;
 }
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
@@ -2096,6 +2173,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .ship-diagram *,
   .name-in,
   .error-popup,
   .loading,

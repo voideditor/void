@@ -96,6 +96,8 @@ fs.mkdirSync(plain, { recursive: true });
 
 // ---- scratch data dir
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
+// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Its chats show as conversations (Chat), not specs.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
@@ -905,22 +907,22 @@ const savedThreads = () =>
   await shortcut("B", "meta", "alt");
   await page.locator(".side").waitFor({ state: "detached" });
 
-  // ---- a task's row clicked: its page, Create PR in its header (its branch has work of its own and no pull request), nothing
-  // over its input box; its branch's changes beside it (a branch with changes opens with them)
+  // ---- a task's row clicked: its page, Create PR over its input box (its branch has work of its own and no pull request),
+  // nothing in its header; its branch's changes beside it (a branch with changes opens with them)
   const loginBefore = JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length));
   await openKanban("shop");
   await loginRow.click();
   const openedByAction = await titleIs("Add login");
-  const suggested = await page.locator(".main-header .pr-button").waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const suggested = await page.locator(".composer-suggestion .ship-button").waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.waitForTimeout(500);
   check(
     openedByAction &&
       suggested &&
-      (await page.locator(".pr-suggestion").count()) === 0 &&
-      (await page.locator(".main-header .pr-button .split-button-main").innerText()).trim() === "Create PR" &&
+      (await page.locator(".main-header .ship-button").count()) === 0 &&
+      (await page.locator(".composer-suggestion .ship-button-main").innerText()).trim() === "Create PR" &&
       (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1 &&
       JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length)) === loginBefore,
-    "clicking its row opens that worktree: Create PR in its header, nothing over its input box, its Changes beside it; it sends nothing",
+    "clicking its row opens that worktree: Create PR over its input box, nothing in its header, its Changes beside it; it sends nothing",
     { openedByAction, suggested, side: await page.locator(".side-tab.selected .label").textContent().catch(() => null) },
   );
 

@@ -5,6 +5,7 @@ import { ExecError } from "./children";
 import { readStart } from "./files";
 import { git, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
+import { isReviewWorktree } from "./reviewRuns";
 import { emit } from "./ipc";
 
 /** An agent just ran tools in the worktree: the page looks at its changes now rather than at its next look. */
@@ -14,7 +15,9 @@ export function worktreeChanged(worktree: string): void {
 
 /** Each worktree's uncommitted lines and merge state, and the pull requests its branch has had since it was made. */
 export async function projectStatus(repo: string, worktrees: Worktree[]): Promise<Record<string, WorktreeStatus>> {
-  const [defaultBranch, prs] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo)]);
+  const [defaultBranch, prs, refs, listed] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo), branchRefs(repo), listWorktrees(repo).catch((): Worktree[] => [])]);
+  // A review's worktree's branch, at the commit it reviews: not another branch that has a task's commits.
+  const reviewing = listed.flatMap((w) => (w.branch && isReviewWorktree(w.path) ? [w.branch] : []));
   const statuses = await Promise.all(
     worktrees.map(async (w): Promise<[string, WorktreeStatus][]> => {
       const folder = await stat(w.path).catch(() => null);
@@ -32,10 +35,12 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const [lines, total, merge, committedAt] = await Promise.all([
         uncommittedLines(w.path),
         baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
-        mergeState(repo, branch, own[0], taskBranches),
+        mergeState(repo, branch, own[0], [...taskBranches, ...reviewing]),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
       ]);
-      return [[w.path, { ...lines, total, ...merge, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
+      const here = branch ? refs.get(`refs/heads/${branch}`) : undefined;
+      const pushed = here !== undefined && refs.get(`refs/remotes/origin/${branch}`) === here;
+      return [[w.path, { ...lines, total, ...merge, pushed, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
     }),
   );
   return Object.fromEntries(statuses.flat());
@@ -80,6 +85,17 @@ export async function diffSince(dir: string, since: string): Promise<string> {
     added.push(...(await Promise.all(diffs)));
   }
   return tracked + added.join("");
+}
+
+/** The repository's branches and origin's, each's commit, by its full ref: one call tells which branches origin has as they are here. */
+export async function branchRefs(repo: string): Promise<Map<string, string>> {
+  const out = await git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/origin/").catch(() => "");
+  return new Map(
+    out.split("\n").flatMap((line): [string, string][] => {
+      const [sha = "", ref = ""] = line.split(" ");
+      return sha && ref ? [[ref, sha]] : [];
+    }),
+  );
 }
 
 /** Its newest pull request's state, else whether another branch (`others` aside) has all its commits. */

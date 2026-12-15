@@ -8,7 +8,7 @@ import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
 import { shownWorktrees, stopChat } from "./state";
-import { commitFiles, defaultBranchOf } from "./status";
+import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
 
 /**
@@ -119,7 +119,7 @@ async function dueIn(project: StoredProject, newestOnly: boolean): Promise<Due[]
   const reviewers = repo ? await repoReviewers.localOf(project.id) : [];
   const places = repo && reviewers.length > 0 ? await placesOf(project, repo) : [];
   if (!repo || places.length === 0) return [];
-  const refs = await refsOf(repo);
+  const refs = await branchRefs(repo);
   const due: Due[] = [];
   for (const place of places) {
     const commits = await commitsOf(repo, place, refs);
@@ -145,17 +145,6 @@ async function placesOf(project: StoredProject, repo: string): Promise<Place[]> 
     const bases = [...new Set([task?.branch ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
     return [{ worktree: w.path, branch: w.branch, task: task?.path ?? w.path, bases }];
   });
-}
-
-/** The repository's branches and origin's, each's commit, by its full ref: what tells whether a chat's commits need listing again. */
-async function refsOf(repo: string): Promise<Map<string, string>> {
-  const out = await git(repo, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/", "refs/remotes/origin/").catch(() => "");
-  return new Map(
-    out.split("\n").flatMap((line): [string, string][] => {
-      const [sha = "", ref = ""] = line.split(" ");
-      return sha && ref ? [[ref, sha]] : [];
-    }),
-  );
 }
 
 /** A chat's commits: as last listed, unless its branch or one of its bases has moved since. */
@@ -273,6 +262,27 @@ async function settleLeft(): Promise<void> {
     const chat = await store.thread(run.chat);
     await finish(run, chat && worktreeOf(chat));
   }
+}
+
+/**
+ * A chat's worktree's newest commit's reviews, for what ships it (ship.ts): going while one of the project's reviewers here
+ * has yet to start or end its review of it, then what each one that failed it found. With no reviewer, or no commit of its
+ * own, nothing's going and nothing failed.
+ */
+export async function headReviews(projectId: string, worktree: string): Promise<{ commit: string | null; going: boolean; failed: { reviewer: string; summary: string; critique?: string }[] }> {
+  const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
+  const reviewers = project?.path ? await repoReviewers.localOf(project.id) : [];
+  const place = project?.path && reviewers.length > 0 ? (await placesOf(project, project.path)).find((p) => p.worktree === worktree) : undefined;
+  const newest = project?.path && place ? (await commitsOf(project.path, place, await branchRefs(project.path))).at(0) : undefined;
+  if (!newest) return { commit: null, going: false, failed: [] };
+  const runs = await reviewRuns.list();
+  const taken = await reviewRuns.reviewed(runs);
+  const verdicts = reviewers.map((r) => ({ reviewer: r.name, taken: taken.has(reviewRuns.keyOf(r.id, newest.sha)), review: runs.find((run) => run.reviewerId === r.id && run.commit.sha === newest.sha)?.review }));
+  return {
+    commit: newest.sha,
+    going: verdicts.some((v) => !v.taken || v.review?.state === "running"),
+    failed: verdicts.flatMap((v) => (v.review?.state === "failed" ? [{ reviewer: v.reviewer, summary: v.review.summary, ...(v.review.critique ? { critique: v.review.critique } : {}) }] : [])),
+  };
 }
 
 /** A task deleted: its reviews go with it, those going stopped and their worktrees removed first (the next ones' turn). */

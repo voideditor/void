@@ -352,6 +352,7 @@ svg {
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
+.ship-button-main > .label,
 .composer-footer .pill-label,
 .review-bar .pill-label,
 .review-totals,
@@ -924,6 +925,16 @@ svg {
   pointer-events: auto;
 }
 
+/*
+ * A chat's (ThreadView): no room taken, just over all that's over its input box (its pinned plan, what's running, messages
+ * waiting), so its suggestion floats 8 over the top of them, never on them.
+ */
+.thread-suggestion {
+  position: relative;
+  flex: none;
+  height: 0;
+}
+
 /* A stopped spec's Resume, floating over the input box (the only suggestion there). */
 .pr-suggestion {
   display: flex;
@@ -1173,8 +1184,8 @@ svg {
   padding: 8px 32px 24px;
 }
 
-/* Room under the last message for a suggestion floating over the input box. */
-.thread:has(.pr-suggestion) .messages {
+/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). */
+.thread:has(.pr-suggestion, .ship-button) .messages {
   padding-bottom: 60px;
 }
 

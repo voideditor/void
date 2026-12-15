@@ -23,6 +23,7 @@ import { prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { registerReviews, replyEnded } from "./reviewers";
+import { replyEnded as shipReplyEnded, shipHandlers, watchShipping } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
@@ -59,10 +60,13 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void finished(threadId).then(stateChanged);
     void replyEnded(threadId).then(stateChanged, (err: unknown) => console.error("A review failed:", err));
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
+    // What ships its task by itself (ship.ts): its run's next step, or its run begun.
+    void shipReplyEnded(threadId).catch((err: unknown) => console.error("Shipping a task failed:", err));
     // The agents' reports held for it as it replied, and a branch's agent's own (agent/reports.ts, agent/branches.ts).
     void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
+  watchShipping();
   onTasksChange(stateChanged);
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
   onCommandRan(terminalRan);
@@ -82,6 +86,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...projectHandlers,
     ...threadHandlers,
     ...gitHubHandlers,
+    ...shipHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...prReviewHandlers,

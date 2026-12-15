@@ -34,6 +34,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
@@ -281,29 +283,27 @@ const reviewers = () => {
   const popups = await page.locator(".error-popup").allInnerTexts();
   check(popups.length === 0, "no error said on the way", popups);
 
-  // ---- a ready task's header: a green Create PR, the pull request's icon before it; its arrow a compact menu of the ways to
-  // make one under "Pull request" (Create, Create & fix, Auto-merge; keys 1 to 3), each with what it does under it; 2 pressed
-  // picks Create & fix, which the button then says, and which is kept
-  // (the button still says Create PR; nothing over the input box); clicked, its agent's asked that way
+  // ---- a ready task: over its input box the round green button, Create PR (the way picked), the pull request's icon before
+  // its words, nothing in its header; its arrow the menu of what's done with the work, under When the work's done: Push and
+  // Auto-push, a line, Create PR, Auto-PR and Auto-merge (keys 1 to 5), each with what it does under it, and beside them the
+  // card of the one picked: its diagram, square boxes down (Build, PR, Review, Merge), "you click" at the arrows that wait for
+  // you, then its switch; 1 pressed picks Push, which the button then says (the menu still open), the card Push's (Build,
+  // Review, Push); kept; clicked, its agent's asked to push, the Push skill attached
   await row("Add the receipt").click();
-  const prButton = page.locator(".main-header .pr-button");
-  await prButton.waitFor({ timeout: 5000 });
-  const look = await prButton.evaluate((b) => {
+  const ship = page.locator(".composer-suggestion .ship-button");
+  await ship.waitFor({ timeout: 5000 });
+  const look = await ship.evaluate((b) => {
     const probe = document.createElement("span");
     probe.style.background = "var(--banner-create)";
     document.body.append(probe);
     const green = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return {
-      words: b.querySelector(".split-button-main")?.textContent ?? null,
-      icon: !!b.querySelector(".split-button-main svg.lucide-git-pull-request-arrow"),
+      words: b.querySelector(".ship-button-main")?.textContent ?? null,
+      icon: !!b.querySelector(".ship-button-main svg.lucide-git-pull-request-arrow"),
       green: getComputedStyle(b).backgroundColor === green,
-      // Right after its tabs (the bar's 8 after their +), nothing between; the side panel's toggle, if here, at the bar's right.
-      toggle:
-        !!b.previousElementSibling?.matches(".main-tabs") &&
-        Math.round(b.getBoundingClientRect().left - b.previousElementSibling.getBoundingClientRect().right) === 8 &&
-        Math.round(b.previousElementSibling.getBoundingClientRect().right - (b.previousElementSibling.querySelector(".main-tab-add")?.getBoundingClientRect().right ?? 0)) === 0 &&
-        (!b.nextElementSibling || b.nextElementSibling.matches(".panel-toggles")),
+      round: parseFloat(getComputedStyle(b).borderTopLeftRadius) >= b.getBoundingClientRect().height / 2,
+      header: document.querySelectorAll(".main-header .ship-button").length,
     };
   });
   // Its branch has changes (its commit): its column opened, Changes in front, its lines all told over everything.
@@ -311,32 +311,55 @@ const reviewers = () => {
     shown: await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count(),
     totals: (await page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null))?.replace(/\s+/g, " "),
   };
-  await prButton.locator(".split-button-more").click();
-  const ways = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
-  const heading = await page.locator(".menu .menu-label").textContent();
-  await page.keyboard.press("2");
-  await page.locator(".menu").waitFor({ state: "detached", timeout: 3000 });
-  await until(() => page.evaluate(() => localStorage.getItem("void.pr-mode") === "fix"), 3000);
-  const picked = { button: await prButton.locator(".split-button-main").textContent(), over: await page.locator(".pr-suggestion").count(), kept: await page.evaluate(() => localStorage.getItem("void.pr-mode")) };
+  await ship.locator(".ship-button-more").click();
+  const menu = page.locator(".ship-menu");
+  await menu.waitFor({ timeout: 3000 });
+  const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
+  const menuOf = { heading: await menu.locator(".menu-label").textContent(), lines: await menu.locator(".ship-list .menu-separator").count(), picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .label').textContent() };
+  const diagram = () =>
+    menu.evaluate((m) => ({
+      boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
+      words: [...m.querySelectorAll(".ship-words:not(.off)")].map((w) => w.textContent),
+      switches: [...m.querySelectorAll(".ship-setting[data-shown] .label")].map((l) => l.textContent),
+    }));
+  const before = await diagram();
+  await page.keyboard.press("1");
+  await until(async () => (await ship.locator(".ship-button-main").textContent()) === "Push", 3000);
+  const after = { ...(await diagram()), open: await menu.count(), button: await ship.locator(".ship-button-main").textContent(), icon: await ship.locator(".ship-button-main svg.lucide-arrow-up-from-line").count() };
+  const keptMode = await until(() => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(DATA, "ship.json"), "utf8")).mode === "push";
+    } catch {
+      return false;
+    }
+  }, 3000);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached", timeout: 3000 });
+  check(look.words === "Create PR" && look.icon && look.green && look.round && look.header === 0, "a ready task: over its input box, Create PR, round and green, the pull request's icon before it; nothing in its header", look);
   check(
-    look.words === "Create PR" &&
-      look.icon &&
-      look.green &&
-      look.toggle &&
-      heading === "Pull request" &&
-      same(ways, [["Create", "1", "Opens a PR, then stops"], ["Create & fix", "2", "Opens a PR, then fixes what reviews and checks flag"], ["Auto-merge", "3", "Opens, fixes and merges it once checks pass"]]),
-    "a ready task's Swarm Manager tab: Create PR with its icon, green, right after its tabs' + (8 after it, no room between); its arrow: Create, Create and fix, Auto-merge, one line each, keys 1 to 3",
-    { look, ways },
+    menuOf.heading === "When the work’s done" &&
+      menuOf.lines === 1 &&
+      menuOf.picked === "Create PR" &&
+      same(ways, [
+        ["Push", "1", "Pushes when you click"],
+        ["Auto-push", "2", "Pushes by itself"],
+        ["Create PR", "3", "Opens a PR when you click"],
+        ["Auto-PR", "4", "Opens a PR by itself"],
+        ["Auto-merge", "5", "Opens a PR and merges it by itself"],
+      ]),
+    "its arrow: the five ways under When the work’s done, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
+    { menuOf, ways },
   );
-  check(same(picked, { button: "Create & fix", over: 0, kept: "fix" }), "2 pressed: Create & fix picked, the button says so, nothing over the input box; kept", picked);
+  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: ["Fix failures"] }), "beside them, Create PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; its switch, Fix failures", before);
+  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: ["Fix failures"], open: 1, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked (the menu still open), the button says Push with its icon, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
-  await prButton.locator(".split-button-main").click();
+  await ship.locator(".ship-button-main").click();
   const said = await until(() => {
     const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TASKS[0].id}.json`), "utf8"));
-    return t.messages.find((m) => m.role === "user" && m.text.includes("Merge all the changes from the agents' branches into this branch, then create a PR, then read what review bots"));
+    return t.messages.find((m) => m.role === "user" && m.text.replace(/^\[text \d+\] /, "") === "Push this branch");
   }, 10000);
   const skills = (said?.parts ?? []).filter((part) => part.type === "file").map((part) => part.filename);
-  check(!!said && same(skills, ["create-pr.md"]), "clicked: its agent's asked to make it that way, the Create PR skill attached", { text: said?.text, skills });
+  check(!!said && same(skills, ["push.md"]), "clicked: its agent's asked to push this branch, the Push skill attached", { text: said?.text, skills });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 

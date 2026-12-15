@@ -42,7 +42,9 @@
 .run-button:hover,
 .file-node:is(:hover, [data-state="open"]),
 .file-tab:is(:hover, [data-state="open"]),
-.pr-list-item:hover {
+.pr-list-item:hover,
+.schedule-option:hover,
+.schedule-day:hover {
   background: var(--hover);
 }
 
@@ -71,7 +73,9 @@
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
-.file-tab.selected {
+.file-tab.selected,
+.schedule-option[data-state="on"],
+.schedule-day[data-state="on"] {
   background: var(--selected);
 }
 
@@ -1236,6 +1240,74 @@
   box-shadow: var(--shadow-md);
   font-size: var(--text-md);
   -webkit-app-region: no-drag;
+}
+
+/*
+ * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's): Never, Hourly, Daily, Weekly, words across it;
+ * a week's days under them, round, each its letter (its name its label); then At and its time (a minute past the hour,
+ * hourly); then, on a task's, when it's next asked, --muted. Pointed at --hover, picked --selected, as every option.
+ */
+.schedule {
+  display: grid;
+  gap: 6px;
+  width: 252px;
+}
+
+.schedule-every {
+  display: flex;
+  gap: 2px;
+}
+
+.schedule-option {
+  flex: 1;
+  height: var(--control-md);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+}
+
+.schedule-days {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.schedule-day {
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: 50%;
+  color: var(--text);
+}
+
+.schedule-at {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+}
+
+.schedule-at-word {
+  color: var(--muted);
+}
+
+.input.schedule-time {
+  width: 116px;
+  font: inherit;
+}
+
+/* The system's clock button: its hour, minute and AM/PM are typed, or stepped with ↑ ↓. */
+.schedule-time::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.input.schedule-minute {
+  width: 44px;
+  padding: 0;
+  text-align: center;
+}
+
+.schedule-next {
+  padding: 0 8px 2px;
+  color: var(--muted);
 }
 
 /* A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay put. */

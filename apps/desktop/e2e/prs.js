@@ -313,8 +313,9 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     await page.locator(".menu").waitFor();
   };
   // The menu's entries after its Pull requests heading.
-  const pastRows = page.locator(".menu .menu-label:text-is('Pull requests') ~ .menu-item");
-  const pastCount = async () => String(await page.locator(".menu .menu-label:text-is('Pull requests') ~ .menu-item:not([data-disabled])").count());
+  // Its pull requests' rows (each its icon), or "No pull requests": over its commits, which follow them.
+  const pastRows = page.locator(".menu .menu-item:has(.pr-icon), .menu .menu-item:has-text('No pull requests')");
+  const pastCount = async () => String(await page.locator(".menu .menu-item:has(.pr-icon):not([data-disabled])").count());
   await showKanban();
   await feature.click();
   const featureShown = await page

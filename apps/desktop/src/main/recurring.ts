@@ -1,26 +1,31 @@
 import { randomUUID } from "node:crypto";
-import type { Every, Recurring, Thread } from "../shared/types";
+import { nextRun, scheduleAt } from "../shared/schedule";
+import type { Recurring, Schedule, Thread } from "../shared/types";
 import { dataFile } from "./data";
 
 /**
  * The projects' recurring tasks (recurring.json): each a task as any other, that's made, started at once, when it's added,
- * then asked its words again every hour, day or week while the app's open (one due while it was closed, once, within a
- * minute of it opening); its task gone, it's made again.
+ * then asked its words again on its schedule (every hour at a minute past it, every day at a time, every week on some days
+ * at a time: shared/schedule.ts) while the app's open (one due while it was closed, once, within a minute of it opening);
+ * its task gone, it's made again.
  */
-const file = dataFile<Recurring[]>("recurring.json", () => []);
-const PERIOD: Record<Every, number> = { hour: 3_600_000, day: 86_400_000, week: 604_800_000 };
+type Saved = Omit<Recurring, "minute" | "hour" | "days"> & Partial<Pick<Recurring, "minute" | "hour" | "days">>;
+const file = dataFile<Saved[]>("recurring.json", () => []);
 let make: (recurring: Recurring) => Promise<void> = async () => {};
 
-export const list = (): Promise<Recurring[]> => file.read();
+/** Its schedule whole: one saved before schedules had a time and days, at its next time's (when it'd have been asked). */
+const whole = (saved: Saved): Recurring => ({ ...scheduleAt(saved.every, saved.nextAt), ...saved });
 
-/** Changed by `edit`; then what's due is made (one at a time, not under the store's lock: making a task takes it), next due a period on. */
+export const list = async (): Promise<Recurring[]> => (await file.read()).map(whole);
+
+/** Changed by `edit`; then what's due is made (one at a time, not under the store's lock: making a task takes it), next due as its schedule has it. */
 async function change(edit: (all: Recurring[]) => Recurring[]): Promise<void> {
   let due: Recurring[] = [];
-  await file.change((all) => {
+  await file.change((saved) => {
     const now = Date.now();
-    const edited = edit(all);
+    const edited = edit(saved.map(whole));
     due = edited.filter((r) => r.nextAt <= now);
-    return edited.map((r) => (r.nextAt <= now ? { ...r, nextAt: now + PERIOD[r.every] } : r));
+    return edited.map((r) => (r.nextAt <= now ? { ...r, nextAt: nextRun(r, now) } : r));
   });
   for (const r of due) await make(r).catch((err: unknown) => console.error(`“${r.title}” wasn’t made:`, err));
 }
@@ -36,15 +41,16 @@ export async function add(input: Omit<Recurring, "id" | "nextAt">): Promise<stri
 
 export const remove = (id: string): Promise<void> => change((all) => all.filter((r) => r.id !== id));
 
-/** A task there already, made to repeat: not made again now (it's run), but asked its words a period from now: its id. */
+/** A task there already, made to repeat: not made again now (it's run), but asked its words at its schedule's next time: its id. */
 export async function repeat(input: Omit<Recurring, "id" | "nextAt">): Promise<string> {
   const id = randomUUID();
-  await change((all) => [...all, { ...input, id, nextAt: Date.now() + PERIOD[input.every] }]);
+  await change((all) => [...all, { ...input, id, nextAt: nextRun(input, Date.now()) }]);
   return id;
 }
 
-/** How often one's asked again, changed: next a period of it from now. */
-export const setEvery = (id: string, every: Every): Promise<void> => change((all) => all.map((r) => (r.id === id ? { ...r, every, nextAt: Date.now() + PERIOD[every] } : r)));
+/** When it's asked again, changed: next as its new schedule has it, from now. */
+export const setSchedule = (id: string, schedule: Schedule): Promise<void> =>
+  change((all) => all.map((r) => (r.id === id ? { ...r, ...schedule, nextAt: nextRun(schedule, Date.now()) } : r)));
 
 /** Tasks deleted: a recurring one's not made again (deleting it is the end of it, as of any task). */
 export async function stopRepeating(deleted: Thread[]): Promise<void> {

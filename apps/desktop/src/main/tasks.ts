@@ -2,6 +2,7 @@ import type { UIMessage } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkItem, WorkLog } from "../shared/types";
 import { signal as kill, spawnChild } from "./children";
+import { watch } from "./runaway";
 import { commandLine, shellEnv } from "./shellEnv";
 
 /** The start and end of long output, which is where errors and summaries are. */
@@ -49,16 +50,25 @@ type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop"> & {
 async function spawn(command: string, cwd: string, env: Record<string, string>): Promise<Proc> {
   const [file, args] = commandLine(command);
   const child = spawnChild(file, args, { cwd, env: { ...(await shellEnv()), ...env }, stdio: ["ignore", "pipe", "pipe"] });
+  // One that runs away (hundreds of processes, or most of the memory): stopped at once, all of it, saying why (runaway.ts).
+  // Watched till nothing of it's left: what it started can run on after its first process ends.
+  const watching = watch(child.pid, (why) => {
+    if (proc.exitCode === null) proc.output += `\n${why}\n`;
+    kill(child.pid, true, "SIGKILL");
+  });
   const proc: Proc = {
     output: "",
     exitCode: null,
     signal: null,
     stopped: false,
     done: Promise.resolve(),
+    // All of it, what's left once its first process has ended too (a dev server outliving the npm that started it): asked to
+    // end, then made to, a few seconds on, if any of it's still there.
     stop: () => {
-      if (proc.exitCode !== null) return;
-      proc.stopped = true;
+      if (!watching.alive()) return;
+      if (proc.exitCode === null) proc.stopped = true;
       kill(child.pid, true);
+      setTimeout(() => watching.alive() && kill(child.pid, true, "SIGKILL"), 5_000).unref();
     },
   };
   const append = (data: Buffer) => {
@@ -68,11 +78,13 @@ async function spawn(command: string, cwd: string, env: Record<string, string>):
   child.stderr?.on("data", append);
   proc.done = new Promise((resolve) => {
     child.on("error", (err) => {
+      watching.ended();
       proc.output += `${err.message}\n`;
       proc.exitCode ??= 127;
       resolve();
     });
     child.on("close", (code, signal) => {
+      watching.ended();
       proc.exitCode = code ?? (signal ? 128 : 1);
       proc.signal = code === null ? signal : null;
       resolve();

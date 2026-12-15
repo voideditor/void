@@ -232,7 +232,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   // another's swarm, nor shown under another's row)
   await page.locator(".page-title .crumb").click();
   await row("Show a receipt on the checkout page").hover();
-  await row("Show a receipt on the checkout page").getByRole("button", { name: "Start" }).click();
+  await row("Show a receipt on the checkout page").getByRole("button", { name: "Run" }).click();
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start: the receipt, though it's like the checkout, a task of its own, its own worktree", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
@@ -242,7 +242,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
   await row("Write the privacy policy").hover();
-  await row("Write the privacy policy").getByRole("button", { name: "Start" }).click();
+  await row("Write the privacy policy").getByRole("button", { name: "Run" }).click();
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));

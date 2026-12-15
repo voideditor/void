@@ -1,6 +1,6 @@
 import { Play } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
-import type { Every, Priority, PullRequestSummary, RemoteTask, Thread } from "../shared/types";
+import type { Priority, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { readChangesOf } from "./changesFirst";
 import type { GroupId, Status } from "./boardStatus";
@@ -23,7 +23,7 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
  * read). `status`, its own; `group`, where it shows (groupOf; Archived, archived). `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `prs`: its pull requests, newest first.
  */
-export type Row = { key: string; title: string; group: GroupId; status: Status; every: Every | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; prs: RowPr[] } & (
+export type Row = { key: string; title: string; group: GroupId; status: Status; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; prs: RowPr[] } & (
   | { kind: "local"; chat: Thread; worktreePath: string | null }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -68,7 +68,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       data-title={row.title}
       // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
       data-status={row.group === "in_progress" ? row.status : row.group}
-      data-every={row.every ?? undefined}
+      data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
@@ -119,8 +119,8 @@ function RowState({ row }: { row: Row }) {
     return (
       <span className="task-state">
         {dot}
-        <Tip label="Start">
-          <button type="button" className="row-button task-run" aria-label="Start" onClick={() => startTask(chat)}>
+        <Tip label="Run">
+          <button type="button" className="row-button task-run" aria-label="Run" onClick={() => startTask(chat)}>
             <Play size={14} />
           </button>
         </Tip>

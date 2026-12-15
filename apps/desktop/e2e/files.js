@@ -495,7 +495,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   git(FEATURE, "commit", "-qm", "Port from the editor");
   await until(async () => (await scopes()).includes("Port from the editor"), 8000);
   const scopeEntries = await menuOf("Changes shown");
-  check(same(await scopes(), ["All changes *", "Uncommitted", "Port from the editor"]) && scopeEntries.includes("[Commits]"), "the branch's commit is listed, under Commits", scopeEntries);
+  check(
+    same(await scopes(), ["All changes *", "Uncommitted", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
+    "the branch's commit is listed, under Commits, after its pull requests (they're on top)",
+    scopeEntries,
+  );
   const commitDetail = scopeEntries.find((e) => e.startsWith("Port from the editor"))?.replace(/^.* · (?=[0-9a-f]{7})/, "");
   check(/^[0-9a-f]{7} · (just now|\dm ago)$/.test(commitDetail ?? ""), "with its short hash and when (not its author: the branch's are the user's own)", commitDetail);
   check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "all the changes are still those since main", await listed());

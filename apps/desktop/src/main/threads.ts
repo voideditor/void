@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
+import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
 import { isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
@@ -120,7 +121,11 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  if (task) return say(task.id, r.text);
+  // Asked again, it's in progress again (in Recurring): one its Status put in Done, Backlog or Todo meanwhile comes back.
+  if (task) {
+    await written(task.id);
+    return say(task.id, r.text);
+  }
   // A task of its own: its Swarm Manager's mode.
   const spec = await startsInSpec("manager");
   const threadId = await createThread({ projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, spec, recurringId: r.id, ...(r.priority && { priority: r.priority }) });
@@ -218,6 +223,38 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
   if (Number(ahead.trim()) === 0 && its === tasks) await deleteTask(thread.projectId, where);
 }
 
+/**
+ * A backlog task, started (Run, Send, a message sent to it, or its Status moved to In progress): in a worktree of its own
+ * (in a repository), a task as any. One started already and moved back (shelved in the Backlog or Todo): in progress
+ * again, as it was.
+ */
+async function start(threadId: string) {
+  const thread = await store.need(threadId);
+  if (!thread.unassigned) return change(threadId, (t) => moveTo(t, "in_progress", Date.now()));
+  const project = await liveProject(thread.projectId);
+  const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
+  const now = Date.now();
+  await store.update(threadId, (t) => {
+    Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
+    delete t.unassigned;
+    delete t.todo;
+    delete t.doneAt;
+  });
+  // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.
+  await makingAgents(async () => {
+    for (const agent of await agentsLinkedTo(threadId)) {
+      // A branch that can't be made: the task's worktree, as Start's made, its agent no less there.
+      const place = worktree ? await agentPlace(thread.projectId, { worktreePath: worktree.path, worktreeLabel: worktree.label }, agent.title).catch(() => placeOf(worktree)) : placeOf(null);
+      await store.update(agent.id, (t) => {
+        Object.assign(t, place);
+        if (worktree) delete t.taskId;
+      });
+    }
+  });
+  replyTo(threadId);
+  return loadState();
+}
+
 export const threadHandlers = {
   createThread: async (input) => {
     const threadId = await createThread(input);
@@ -227,32 +264,7 @@ export const threadHandlers = {
     const { creator, deviceId } = await origin();
     return { ...(creator && { creator }), ...(deviceId && { deviceId }) };
   },
-  // A backlog task, started (Send, or a message sent to it): in a worktree of its own (in a repository), a task as any.
-  startThread: async (threadId) => {
-    const thread = await store.need(threadId);
-    if (!thread.unassigned) return loadState();
-    const project = await liveProject(thread.projectId);
-    const worktree = project?.path ? await newWorktree(project.path, thread.title) : null;
-    const now = Date.now();
-    await store.update(threadId, (t) => {
-      Object.assign(t, placeOf(worktree), { updatedAt: now, startedAt: now });
-      delete t.unassigned;
-      delete t.todo;
-    });
-    // Its agents, made while it waited, go with it: each on a branch of its own off its worktree, as its + makes them now.
-    await makingAgents(async () => {
-      for (const agent of await agentsLinkedTo(threadId)) {
-        // A branch that can't be made: the task's worktree, as Start's made, its agent no less there.
-        const place = worktree ? await agentPlace(thread.projectId, { worktreePath: worktree.path, worktreeLabel: worktree.label }, agent.title).catch(() => placeOf(worktree)) : placeOf(null);
-        await store.update(agent.id, (t) => {
-          Object.assign(t, place);
-          if (worktree) delete t.taskId;
-        });
-      }
-    });
-    replyTo(threadId);
-    return loadState();
-  },
+  startThread: start,
   // A task's +, any task's: a plain chat beside its own, with its model, on a branch of its own (the page shows it at once).
   // `task`, its worktree; a task with none (no project's, a folder's that isn't a repository's, a backlog one's), its own
   // chat's ID, which its agents link to.
@@ -300,8 +312,12 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
-  setTodo: (threadId, todo) => change(threadId, (thread) => (todo ? void (thread.todo = true) : delete thread.todo)),
-  setDone: (threadId, done) => change(threadId, (thread) => (done ? void (thread.doneAt = Date.now()) : delete thread.doneAt)),
+  // Its Status, any to any: one not started moved to In progress is started besides, as Run starts it.
+  setStatus: async (threadId, status) => {
+    const { unassigned } = await store.need(threadId);
+    if (status === "in_progress" && unassigned) return start(threadId);
+    return change(threadId, (thread) => moveTo(thread, status, Date.now()));
+  },
   setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),
   goOnPastMerge: async (threadId) => {
     await goOnPastMerge(threadId);
@@ -377,19 +393,19 @@ export const threadHandlers = {
     return { state: await loadState(), threadId: (await store.threads()).find((t) => t.recurringId === id)?.id ?? null };
   },
   deleteRecurring: (id) => stated(recurring.remove(id)),
-  setRecurringEvery: (id, every) => stated(recurring.setEvery(id, every)),
-  // Any task made to repeat: what it was asked (its first message, its number off), again a period from now; one repeating
-  // already (its recurring task still there), how often changed.
-  repeatTask: async (threadId, every) => {
+  setRecurringSchedule: (id, schedule) => stated(recurring.setSchedule(id, schedule)),
+  // Any task made to repeat: what it was asked (its first message, its number off), again at its schedule's next time; one
+  // repeating already (its recurring task still there), its schedule changed.
+  repeatTask: async (threadId, schedule) => {
     const thread = await store.need(threadId);
     const known = thread.recurringId && (await recurring.list()).find((r) => r.id === thread.recurringId);
-    if (known) return stated(recurring.setEvery(known.id, every));
+    if (known) return stated(recurring.setSchedule(known.id, schedule));
     const first = thread.messages.find((m) => m.role === "user")?.text.replace(/^\[(?:text )?\d+\] ?/, "").trim();
     const id = await recurring.repeat({
       projectId: thread.projectId ?? NO_PROJECT,
       title: thread.title,
       text: first || thread.title,
-      every,
+      ...schedule,
       visibility: thread.visibility ?? "shared",
       ...(thread.priority && { priority: thread.priority }),
     });

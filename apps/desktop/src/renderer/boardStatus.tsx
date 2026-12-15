@@ -1,4 +1,4 @@
-import type { TaskStatus } from "../shared/kanban";
+import { moveTo, type TaskStatus, type WorkState } from "../shared/kanban";
 import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
@@ -17,18 +17,18 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 
 /**
  * The board's groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those you marked so
- * (a task moves on its own only from Backlog, or Todo, to In progress, as it's started); In progress; Todo; Backlog. Then
- * those out of that line: Recurring, those asked again every hour, day or week; Archived; then Bots (BoardBots: its PR
- * reviewers). Done and Archived folded at first, as Linear folds what's finished.
+ * (a task moves on its own only from Backlog, or Todo, to In progress, as it's started or written to); In progress; Todo;
+ * Backlog. Then those out of that line: Recurring, those asked again on a schedule (in progress); Archived; then Bots
+ * (BoardBots: its PR reviewers). Done and Archived folded at first, as Linear folds what's finished.
  */
 export const GROUPS = [["done", "Done"], ["in_progress", "In progress"], ["todo", "Todo"], ["backlog", "Backlog"], ["recurring", "Recurring"], ["archived", "Archived"]] as const;
 export type GroupId = (typeof GROUPS)[number][0];
 export const FOLDED: GroupId[] = ["done", "archived"];
+/** Its group: Done or Backlog or Todo as its Status put it (a recurring one too, till it's asked again), else Recurring or In progress. */
 export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => {
-  if (repeats) return "recurring";
   if (chat?.doneAt) return "done";
-  if (status === "backlog") return chat?.todo ? "todo" : "backlog";
-  return "in_progress";
+  if (status === "backlog" || chat?.shelved) return chat?.todo ? "todo" : "backlog";
+  return repeats ? "recurring" : "in_progress";
 };
 
 /**
@@ -47,22 +47,47 @@ export function archivedOf(state: AppState, project: Project) {
   return [...trees, ...loose];
 }
 
-/** A task's mark, at once, then saved: Todo (not started, out of the Backlog), or Done (only ever yours to mark). */
-function mark(threadId: string, save: () => Promise<AppState>, change: (t: Thread) => Thread, failed: string) {
-  void updateState(save, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === threadId ? change(t) : t)) })).catch((err: unknown) => showError(failed, err));
+/** A task moved by its Status, at once, then saved (shared/kanban.ts moveTo): to In progress, one not started starts too. */
+function setStatus(chat: Thread, to: WorkState) {
+  const starts = to === "in_progress" && !!chat.unassigned;
+  const moved = (t: Thread): Thread => {
+    const next = { ...t };
+    moveTo(next, to, Date.now());
+    if (starts) delete next.unassigned;
+    return next;
+  };
+  void updateState(
+    () => api.setStatus(chat.id, to),
+    (s) => ({ ...s, threads: s.threads.map((t) => (t.id === chat.id ? moved(t) : t)), replying: starts ? [...s.replying, chat.id] : s.replying }),
+  ).catch((err: unknown) => showError("Couldn’t change the status", err));
 }
-export const setTodo = (threadId: string, todo: boolean) => mark(threadId, () => api.setTodo(threadId, todo), ({ todo: _, ...t }) => (todo ? { ...t, todo: true } : t), "Couldn’t change the status");
-export const setDone = (threadId: string, done: boolean) => mark(threadId, () => api.setDone(threadId, done), ({ doneAt: _, ...t }) => (done ? { ...t, doneAt: Date.now() } : t), "Couldn’t change the status");
+
+/** What a Status takes besides: archiving it (null: it can't be, in a worktree the app didn't make), and, archived, bringing it back. */
+export type StatusMoves = { archive: (() => void) | null; restore: (() => Promise<unknown>) | null };
+
+/** The Status menu's places, Linear's keys by them (0 to 4), the same for every task. */
+const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In progress"], ["done", "Done"], ["archived", "Archived"]] as const;
 
 /**
- * Its Status submenu, as Linear's: a task not started, Backlog or Todo; a started one, In progress or Done (only ever yours
- * to mark); the one it's in picked out (each with its group's icon).
+ * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Archived, each
+ * with its group's icon, the one it's in picked out (a recurring one's In progress: Recurring is where that shows). Any one
+ * picked moves it there, whatever it was: archived, it's brought back first; Archived, it's archived.
  */
-export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): MenuEntry[] {
-  const to = (id: GroupId, move: () => void): MenuEntry => ({ label: GROUPS.find(([g]) => g === id)?.[1] ?? id, icon: <StateIcon state={id} />, checked: group === id, run: group === id ? () => {} : move });
-  return chat.unassigned
-    ? [to("backlog", () => setTodo(chat.id, false)), to("todo", () => setTodo(chat.id, true))]
-    : [to("in_progress", () => setDone(chat.id, false)), to("done", () => setDone(chat.id, true))];
+export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }, { archive, restore }: StatusMoves): MenuEntry[] {
+  const now = group === "recurring" ? "in_progress" : group;
+  const move = (to: (typeof PLACES)[number][0]) => {
+    if (to === "archived") return archive?.();
+    if (!restore) return setStatus(chat, to);
+    restore().then(() => setStatus(chat, to), (err: unknown) => showError("Couldn’t change the status", err));
+  };
+  return PLACES.map(([id, label], i) => ({
+    label,
+    key: String(i),
+    icon: <StateIcon state={id} />,
+    checked: now === id,
+    disabled: id === "archived" && now !== id && !archive,
+    run: () => now !== id && move(id),
+  }));
 }
 
 /**

@@ -6,7 +6,7 @@ import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { archivedMenu, archivedOf, FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId } from "./boardStatus";
+import { archivedMenu, archivedOf, FOLDED, GROUPS, groupOf, STATUS, statusMenu, type GroupId, type StatusMoves } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
@@ -15,7 +15,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { renameProject, renameThread, STATUS_EVERY, statusQuery, whenPrRead } from "./queries";
+import { editThread, renameProject, renameThread, STATUS_EVERY, statusQuery, updateState, whenPrRead } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
@@ -71,24 +71,24 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
 function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
   const me = state.cloud.me?.name ?? null;
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // How often each recurring task's asked again: its row says so, as long as it repeats.
-  const repeats = new Map(state.recurring.map((r) => [r.id, r.every]));
+  // When each recurring task's asked again: its row has it, as long as it repeats.
+  const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
   const local = tasks.map(({ chat, worktreePath, group, at, since, unread }): Row => {
-    const every = (chat.recurringId && repeats.get(chat.recurringId)) || null;
+    const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     const status = STATUS[group];
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const prs = worktreePath ? prsOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, every, at, since, status, group: groupOf(status, chat, every !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, prs };
+    return { kind: "local", chat, worktreePath, repeats, at, since, status, group: groupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, prs };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], every: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, prs: remotePrs(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, prs: remotePrs(task) }));
   const archived = projects.flatMap((p) => archivedOf(state, p)).map(({ chat, worktreePath }): Row => {
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    return { kind: "local", chat, worktreePath, every: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread: false, prs: [] };
+    return { kind: "local", chat, worktreePath, repeats: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread: false, prs: [] };
   });
   return [...local, ...remote, ...archived].sort(byOrder);
 }
@@ -127,6 +127,8 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
 }
 
 type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "openSettings" | "openProjectSettings" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+
+type LocalRow = Extract<Row, { kind: "local" }>;
 
 interface MenuContext {
   projects: Project[];
@@ -172,18 +174,36 @@ function openPr(row: Row, url: string, actions: BoardActions) {
   });
 }
 
+/**
+ * What its Status takes besides moving it: archived, it's brought back first (its worktree, or its own chat); else Archived
+ * archives it as its menu's Archive does (its worktree, the app's), or closes its own chat (one in no worktree, or in no
+ * repository); one in a worktree the app didn't make can't be.
+ */
+function movesOf({ chat, worktreePath, group }: LocalRow, { projects, actions }: MenuContext): StatusMoves {
+  const where = projects.find((p) => p.id === chat.projectId);
+  if (group === "archived") {
+    const restore = worktreePath && where ? () => api.archiveWorktree(where.id, worktreePath, false) : () => api.archiveThread(chat.id, false);
+    return { archive: null, restore: () => updateState(restore) };
+  }
+  const worktree = where?.worktrees.find((w) => w.path === worktreePath);
+  if (where && worktree?.own) return { archive: () => actions.archiveWorktree(where.id, worktree.path), restore: null };
+  const loose = worktreePath === null || !where?.path || !where.git;
+  return { archive: loose ? () => editThread(chat.id, () => api.archiveThread(chat.id, true), (t) => ({ ...t, archivedAt: Date.now() })) : null, restore: null };
+}
+
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
   if (row.kind === "remote") return null;
-  if (row.group === "archived") return archivedMenu(row, context.actions);
+  // The same Status on every task's menu: any to any.
+  const status: MenuEntry = { label: "Status", submenu: statusMenu(row, movesOf(row, context)) };
+  if (row.group === "archived") return [status, "separator", ...archivedMenu(row, context.actions)];
   const { chat } = row;
   const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(chat.id) };
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   const own: MenuEntry[] = where && worktree ? worktreeMenu(where, worktree, rename, context) : [rename, "separator", { label: "Delete…", key: "d", run: () => context.actions.remove(chat.id), danger: true }];
-  // Every task's Repeats: how often it's asked again (Never, if it doesn't); a recurring one's in its Status's place.
-  const repeats: MenuEntry = { label: "Repeats", submenu: repeatMenu(chat, row.every) };
-  const timing: MenuEntry[] = row.every ? [repeats] : [{ label: "Status", submenu: statusMenu(row) }, repeats];
-  return [{ label: "Priority", submenu: priorityMenu(chat) }, ...timing, "separator", ...own];
+  // Every task's Repeats: when it's asked again (Never, if it doesn't), after its Status.
+  const repeats: MenuEntry = { label: "Repeats", submenu: repeatMenu(chat, row.repeats) };
+  return [{ label: "Priority", submenu: priorityMenu(chat) }, status, repeats, "separator", ...own];
 }
 
 /**

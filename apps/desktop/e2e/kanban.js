@@ -141,7 +141,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     docs && { unassigned: docs.unassigned, worktreePath: docs.worktreePath, visibility: docs.visibility, creator: docs.creator, deviceId: docs.deviceId, mode: docs.mode },
   );
   check((await groupOf("Write the docs")) === "backlog" && (await page.locator(".kanban").count()) === 1 && (await page.inputValue(box)) === "", "it's in the Backlog, the board still shown, the box empty", await groupOf("Write the docs"));
-  check((await row("Write the docs").locator('button[aria-label="Start"]').count()) === 1, "its row has Start (shown on hover)");
+  const runButtons = await row("Write the docs").locator('button[aria-label="Run"]').count();
+  await row("Write the docs").hover();
+  await row("Write the docs").locator(".task-run").hover();
+  const runTip = await page.locator(".tooltip").first().innerText({ timeout: 3000 }).catch(() => null);
+  await page.mouse.move(700, 60);
+  check(runButtons === 1 && runTip === "Run", "its row has Run (shown on hover), its tooltip Run", { runButtons, runTip });
   check(!(await page.evaluate(() => window.api.getState())).replying.includes(docs?.id), "and nothing's working on it yet");
 
   // ---- Just me, from the board's ⋯ (with Settings…): a person by its name and the window tinted; the next task made isn't
@@ -222,7 +227,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     rowLook,
   );
   await row("Write the docs").hover();
-  check((await row("Write the docs").getByRole("button", { name: "Start" }).isVisible()) === true, "hovered, a backlog task's row shows Start");
+  check((await row("Write the docs").getByRole("button", { name: "Run" }).isVisible()) === true, "hovered, a backlog task's row shows Run");
 
   // ---- dragged into order: not dragged yet, newest first; one dragged (the board ranked, as it showed), it stays where it's
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
@@ -315,7 +320,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 
   // ---- Start: its worktree's made and its agent starts; it leaves the Backlog
   await row("Write the docs").hover();
-  await row("Write the docs").getByRole("button", { name: "Start" }).click();
+  await row("Write the docs").getByRole("button", { name: "Run" }).click();
   const started = await until(() => {
     const t = savedTitled("Write the docs");
     return t && !t.unassigned && t.worktreePath ? t : null;

@@ -1,3 +1,4 @@
+import { moveTo } from "../shared/kanban";
 import { isSideChat, type Thread, type Worktree } from "../shared/types";
 import { exec } from "./children";
 import { store } from "./data";
@@ -19,7 +20,7 @@ export function finished(threadId: string): Promise<void> {
   return store.update(threadId, (t) => void (t.finishedAt = Date.now())).catch(() => {});
 }
 
-/** The user wrote in a chat (not a side chat): its task's not done any more. */
+/** The user wrote in a chat (not a side chat): its task's not done any more, nor shelved in the Backlog or Todo: in progress. */
 export async function written(threadId: string): Promise<void> {
   const thread = await store.need(threadId);
   if (!isSideChat(thread)) await reopen(thread);
@@ -47,11 +48,7 @@ async function taskChats(thread: Thread): Promise<Thread[]> {
 
 async function reopen(thread: Thread): Promise<void> {
   for (const chat of await taskChats(thread)) {
-    if (chat.doneAt) {
-      await store.update(chat.id, (t) => {
-        delete t.doneAt;
-      });
-    }
+    if (chat.doneAt || chat.shelved) await store.update(chat.id, (t) => moveTo(t, "in_progress", Date.now()));
   }
 }
 

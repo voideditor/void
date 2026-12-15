@@ -1209,6 +1209,16 @@ const savedThreads = () =>
   // New project's Existing GitHub Repo, with no repositories to suggest (the app's home is the test's, empty), asks for a
   // folder at once; a plain folder makes a project too, not only a repository's: its chats work in it.
   await pickFolder(plain);
+  // Projects' +, as a row's ⋯: unseen until its heading's pointed at, its place kept.
+  const plusLook = () => page.evaluate(() => {
+    const plus = document.querySelector('.sidebar-head button[aria-label="New project"]');
+    return `${getComputedStyle(plus).opacity} ${Math.round(plus.getBoundingClientRect().width)}`;
+  });
+  await page.mouse.move(700, 400);
+  const plusAway = await plusLook();
+  await page.locator(".sidebar-head-label").hover();
+  const plusOver = await plusLook();
+  check(plusAway === "0 24" && plusOver === "1 24", "Projects' + shows only while its heading's pointed at, its place kept", { plusAway, plusOver });
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
   await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
   await projectRow("plain").waitFor({ timeout: 5000 });

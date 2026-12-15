@@ -1,6 +1,6 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { NO_PROJECT, PRIORITIES, type AgentThread, type Every, type Priority, type Project, type Visibility } from "../shared/types";
+import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
 import { useFileDrop } from "./attachments";
@@ -17,6 +17,7 @@ import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
+import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell, View } from "./shell";
 import type { ShellActions } from "./shellActions";
 import type { Target } from "./target";
@@ -36,7 +37,7 @@ const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 /** What ⌘↩ does, at the end of the box's placeholder (Ctrl+Enter off a Mac). */
-const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} to add to backlog`;
+const TO_BACKLOG = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to backlog`;
 /** The box's placeholder, as what's picked has ↩ do: Start, ↩ runs it (Enter off a Mac); a PR reviewer, what to ask of it. */
 const HINT: Record<Kind, string> = {
   run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BACKLOG}`,
@@ -44,8 +45,6 @@ const HINT: Record<Kind, string> = {
   reviewer: "Check each PR for…",
   recurring: TO_BACKLOG,
 };
-export const EVERY: Record<Every, string> = { hour: "Every hour", day: "Every day", week: "Every week" };
-const isEvery = (value: string): value is Every => Object.hasOwn(EVERY, value);
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
   { value: "none", label: "No priority", icon: <PriorityIcon priority={undefined} />, keys: "0" },
@@ -53,7 +52,7 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; every: Every });
+export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
@@ -154,7 +153,9 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   const to = sendTo.to;
   const project = state.projects.find((p) => p.id === to.projectId);
   const justMe = useJustMe(justMeFor);
-  const [every, setEvery] = useState<Every>("day");
+  // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
+  const [picked, setSchedule] = useState<Schedule | null>(null);
+  const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
   /**
@@ -175,7 +176,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     box.write("");
     const { title, priority } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, every } : { ...t, kind });
+    const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
     try {
       await actions.makeTask({ target: to, send, files }, to, typed, made(how, task));
       if (justMe.on) setIncognito(justMe.on, false);
@@ -206,7 +207,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           dropping={dragging}
           suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <Choices fields={box.fields} onChange={box.change} every={every} onEvery={setEvery} me={state.cloud.me?.name} justMe={justMe.pill} />}
+          props={box.shown && <Choices fields={box.fields} onChange={box.change} schedule={schedule} onSchedule={setSchedule} me={state.cloud.me?.name} justMe={justMe.pill} />}
           // Just me, while it's on: right by Send one line; opened out, left of what it makes.
           beside={!box.shown && justMe.pill}
           // Picking one here makes it the default, as in Settings.
@@ -251,7 +252,7 @@ function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onTo
   );
 }
 
-function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; every: Every; onEvery: (every: Every) => void; me: string | undefined; justMe: ReactNode }) {
+function Choices({ fields, onChange, schedule, onSchedule, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; schedule: Schedule; onSchedule: (schedule: Schedule) => void; me: string | undefined; justMe: ReactNode }) {
   // Its keys by each: ↩ makes what's picked; ⌘↩ adds it to Backlog, whatever's picked.
   const keysOf = (kind: string) => {
     if (kind === fields.kind) return "↩";
@@ -271,10 +272,10 @@ function Choices({ fields, onChange, every, onEvery, me, justMe }: { fields: Fie
         <Avatar name={me ?? "You"} />
         <span className="pill-label">You</span>
       </span>
-      {/* What it makes, right by Send (How often, a recurring task's, before it; Just me, while it's on, before them). */}
+      {/* What it makes, right by Send (when a recurring task's asked again, before it; Just me, while it's on, before them). */}
       <span className="composer-makes">
         {justMe}
-        {fields.kind === "recurring" && <Picker label="How often" value={every} options={Object.entries(EVERY).map(([value, label]) => ({ value, label }))} onChange={(value) => isEvery(value) && onEvery(value)} align="end" />}
+        {fields.kind === "recurring" && <SchedulePill schedule={schedule} onChange={onSchedule} />}
         <Picker
           label="Makes"
           align="end"

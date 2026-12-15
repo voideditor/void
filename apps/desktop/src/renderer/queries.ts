@@ -271,11 +271,11 @@ export const reorderProjects = (ids: string[]) =>
 /** A recurring task taken out (its row's Stop repeating, as its × in the project's settings): gone at once, then saved. */
 export const removeRecurring = (id: string) => save(() => api.deleteRecurring(id), (s) => ({ ...s, recurring: s.recurring.filter((r) => r.id !== id) }));
 
-const started = ({ unassigned: _, todo: __, ...chat }: Thread): Thread => chat;
+const started = ({ unassigned: _, todo: __, shelved: ___, doneAt: ____, ...chat }: Thread): Thread => chat;
 
-/** Out of the Backlog, its agent at work, at once. */
+/** Out of the Backlog (or Todo), at once: its agent at work; one started before and moved back, in progress as it was. */
 export const startTask = (chat: Thread) =>
-  save(() => api.startThread(chat.id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === chat.id ? started(t) : t)), replying: [...s.replying, chat.id] }));
+  save(() => api.startThread(chat.id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === chat.id ? started(t) : t)), replying: chat.unassigned ? [...s.replying, chat.id] : s.replying }));
 
 export const unarchive = (threadId: string) => save(() => api.archiveThread(threadId, false));
 export const restoreWorktree = (projectId: string, worktreePath: string) => save(() => api.archiveWorktree(projectId, worktreePath, false));

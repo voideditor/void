@@ -202,7 +202,7 @@ export function describeCall(part: Part, whole = false): [LucideIcon, string] {
 
 /**
  * A call that failed, its line in --danger: an error, but not the user's no (questions skipped, a secret not given, a call not
- * allowed), which is theirs: its line a call's as any, opening to what the agent was told.
+ * allowed), which is theirs: its line a call's as any, opening to Skipped or Denied (the agent's told it in full).
  */
 export const failedCall = (part: Part) => part.state === "output-error" && !saidNo(part.errorText);
 
@@ -264,8 +264,8 @@ export function ToolCall({ part }: { part: Part }) {
 /** A call's line, as ToolCall says. */
 function CallLine({ part }: { part: Part }) {
   const [Icon, title] = describeCall(part);
-  const failed = failedCall(part);
-  const body = part.state === "output-error" ? <p className={failed ? "tool-call-error" : "tool-call-note"}>{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
+  const no = part.state === "output-error" && saidNo(part.errorText);
+  const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
       {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
@@ -275,7 +275,7 @@ function CallLine({ part }: { part: Part }) {
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failed && "failed")}>
+      <Collapsible.Root className={clsx("tool-call", failedCall(part) && "failed")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>

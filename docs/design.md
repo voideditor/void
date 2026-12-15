@@ -758,7 +758,8 @@ it's answered). In Spec view, each message's own are under it, and those that na
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 Settled, each stays in the chat as its call's line: a call that failed is in `--danger`, opening to its error in it; one the
 user said no to (questions skipped, a secret not given, a call not allowed, an agent's own too: `shared/saidNo.ts`) is no
-failure, its line as any call's, opening to what the agent was told in `--muted`.
+failure, its line as any call's, opening to Skipped (questions, a secret) or Denied (a call), in `--muted`; the agent's told
+it in full.
 
 ### Empty — `EmptyState`, `.empty`
 

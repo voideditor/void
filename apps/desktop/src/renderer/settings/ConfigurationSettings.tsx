@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Switch } from "radix-ui";
 import { useState } from "react";
 import type { SearchEngine, Theme } from "../../shared/types";
 import { api } from "../api";
@@ -38,34 +37,46 @@ const ENGINES: { value: SearchEngine; label: string }[] = [{ value: "google", la
 export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} get={api.getTheme} set={api.setTheme} />;
 export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} get={api.getSearchEngine} set={api.setSearchEngine} />;
 
-export function PrivacySettings() {
-  const { value: privacy, change } = useSetting("privacy-mode", api.getPrivacyMode, api.setPrivacyMode);
-  // Its row from the first frame, set once it's read: nothing under it moves as it comes.
+/** One of an on-or-off setting's two: its words, saying what it does, and the value it sets. */
+type Choice = { label: string; value: boolean };
+
+/**
+ * Something on or off, as a dropdown of the two, each by what it does (docs/design.md, On or off): its row's label what
+ * it's about, `tip` saying more. Its row from the first frame, picked once it's read: nothing under it moves as it comes.
+ */
+function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string; tip?: string; query: string; choices: [Choice, Choice]; get: () => Promise<boolean>; set: (value: boolean) => Promise<boolean> }) {
+  const { value, change } = useSetting(query, get, set);
+  const words = <span>{label}</span>;
+  const options = choices.map((choice) => ({ label: choice.label, value: String(choice.value) }));
   return (
-    <label className="setting setting-switch">
-      <span>Share analytics</span>
-      <Switch.Root className="switch" checked={privacy === false} disabled={privacy === undefined} onCheckedChange={(sharing) => change(!sharing)}>
-        <Switch.Thumb className="switch-thumb" />
-      </Switch.Root>
-    </label>
+    <div className="setting setting-choice">
+      {tip ? <Tip label={tip}>{words}</Tip> : words}
+      <Picker label={label} value={value === undefined ? "" : String(value)} options={options} onChange={(next) => change(next === "true")} align="end" />
+    </div>
   );
 }
 
-/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
-export function ReviewSettings() {
-  const { value: cancel, change } = useSetting("cancel-stale-reviews", api.getCancelStaleReviews, api.setCancelStaleReviews);
-  // Its row from the first frame, set once it's read: nothing under it moves as it comes.
-  return (
-    <label className="setting setting-switch">
-      <Tip label="Cancels a run if a newer commit is created">
-        <span>Cancel stale PR reviewers</span>
-      </Tip>
-      <Switch.Root className="switch" checked={cancel === true} disabled={cancel === undefined} onCheckedChange={change}>
-        <Switch.Thumb className="switch-thumb" />
-      </Switch.Root>
-    </label>
-  );
-}
+/** Whether the app sends usage data (main/analytics.ts; Don’t share, its privacy mode): Share at first. */
+export const PrivacySettings = () => (
+  <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
+);
+
+/** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): Cancel at first. */
+export const ReviewSettings = () => (
+  <ChoiceSetting
+    label="Stale PR reviewers"
+    tip="Cancels a run if a newer commit is created"
+    query="cancel-stale-reviews"
+    choices={[{ label: "Cancel", value: true }, { label: "Don’t cancel", value: false }]}
+    get={api.getCancelStaleReviews}
+    set={api.setCancelStaleReviews}
+  />
+);
+
+/** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
+export const CaffeinateSettings = () => (
+  <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
+);
 
 export function UpdateSettings() {
   const client = useQueryClient();

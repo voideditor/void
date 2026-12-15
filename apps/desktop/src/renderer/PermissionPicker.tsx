@@ -1,7 +1,8 @@
 import { Picker } from "./Picker";
 import { setAutoApprove, useAiSettings } from "./queries";
 
-const OPTIONS = [
+/** Whether commands and file changes wait for the user's OK, as the input box's picker and Settings › Toggles' Permissions say it. */
+export const PERMISSIONS = [
   { value: "ask", label: "Ask" },
   { value: "full", label: "Full access" },
 ];
@@ -10,5 +11,5 @@ const OPTIONS = [
 export function PermissionPicker() {
   const settings = useAiSettings();
   if (!settings?.models.length) return null;
-  return <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={OPTIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />;
+  return <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />;
 }

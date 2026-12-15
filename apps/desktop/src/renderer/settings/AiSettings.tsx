@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { ChevronLeft, Plus, Trash2 } from "lucide-react";
-import { RadioGroup, Switch } from "radix-ui";
+import { RadioGroup } from "radix-ui";
 import { useEffect, useState } from "react";
 import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Tip } from "../Tip";
 import { useErrorPopup } from "../ui/ErrorPopups";
+import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
@@ -252,15 +253,14 @@ export function ChatSettings() {
           />
         </div>
       )}
-      <label className="setting setting-switch">
-        <span>Ask before running commands or changing files</span>
-        <Switch.Root className="switch" checked={!settings.autoApprove} onCheckedChange={(ask) => setAutoApprove(!ask)}>
-          <Switch.Thumb className="switch-thumb" />
-        </Switch.Root>
-      </label>
-      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), at the row's right as a switch is. */}
+      {/* Picked as the input box's Permissions is, from the same two. */}
+      <div className="setting setting-choice">
+        <span>Permissions</span>
+        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+      </div>
+      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice). */}
       {DEFAULTS.map(({ role, label }) => (
-        <div key={role} className="setting setting-switch">
+        <div key={role} className="setting setting-choice">
           <span>{label}</span>
           <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" />
         </div>

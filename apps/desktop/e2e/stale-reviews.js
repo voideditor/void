@@ -1,9 +1,9 @@
-// Cancel stale PR reviewers (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
+// Stale PR reviewers at Cancel (docs/design.md, PR reviewers; main/prReviews.ts), as the app starts: only a branch's newest
 // commit is reviewed; each reviewer's run of one under it is canceled, never started (no chat); a review going whose branch
 // gets a newer commit (one on top of its own, or its own amended) is stopped and canceled, its worktree removed, what it
 // read kept; the newer one's reviewed instead. Its task's Background tab lists every canceled run (a slashed magnifier)
-// under Past, and opened, why. Settings › Toggles' switch (its tooltip saying what it does) turns it off: then every
-// commit's reviewed, and those canceled stay so. The mock reviews a commit whose changes say "review slowly" a minute late,
+// under Past, and opened, why. Settings › Toggles' dropdown (its label's tooltip saying what it does) sets it to Don’t
+// cancel: then every commit's reviewed, and those canceled stay so. The mock reviews a commit whose changes say "review slowly" a minute late,
 // so it's going when the newer one comes. A fake gh says no branch has a pull request; nothing reaches GitHub. Driven
 // through the built app, hidden, with --mock-ai.
 // Usage: node e2e/stale-reviews.js
@@ -139,7 +139,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
 
   // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer;
   // the two under it, each reviewer's run canceled, never started
-  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR reviewers is on at first (nothing saved)");
+  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Stale PR reviewers at Cancel at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   // Its three PR reviewers, made as the box makes them (a new project has none).
   for (const name of ["Code quality", "UI quality", "Flash"]) await page.evaluate(({ projectId, name }) => window.api.addRepoReviewer({ projectId, name, instructions: `Check the ${name.toLowerCase()}.`, runs: "local" }), { projectId, name });
@@ -152,44 +152,51 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
   );
 
-  // ---- Settings › Toggles: its switch, on, its tooltip saying what it does; turned off, every commit's reviewed
+  // ---- Settings › Toggles: its dropdown, at Cancel, its label's tooltip saying what it does; at Don’t cancel, every
+  // commit's reviewed
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  const row = page.locator(".setting-switch", { hasText: "Cancel stale PR reviewers" });
+  const row = page.locator(".setting-choice", { hasText: "Stale PR reviewers" });
   await row.waitFor();
-  const toggle = row.getByRole("switch");
-  await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
-  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Toggles › Cancel stale PR reviewers: a switch, on");
+  const picker = row.locator('button.pill[aria-label="Stale PR reviewers"]');
+  const shown = () => picker.locator(".pill-label").innerText();
+  /** Its list opened, `name` picked. */
+  const pick = async (name) => {
+    await picker.click();
+    await page.getByRole("option", { name, exact: true }).click();
+  };
+  await until(async () => (await shown()) === "Cancel", 5000);
+  check((await shown()) === "Cancel", "Settings › Toggles › Stale PR reviewers: a dropdown, at Cancel");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
+  check(labels.indexOf("Stale PR reviewers") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
   await page.mouse.move(4, 300);
-  await row.locator("span", { hasText: "Cancel stale PR reviewers" }).hover();
+  await row.locator("span", { hasText: "Stale PR reviewers" }).first().hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
   await tip.waitFor({ timeout: 5000 }).catch(() => {});
-  check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its tooltip: "${TOOLTIP}"`);
+  check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its label's tooltip: "${TOOLTIP}"`);
   await shot("settings");
-  await toggle.click();
+  await pick("Don’t cancel");
   // The page shows it a frame or so after it's saved; a loaded Mac, longer.
-  const off = async () => ({ shown: await toggle.getAttribute("aria-checked"), saved: readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale, read: await page.evaluate(() => window.api.getCancelStaleReviews()) });
+  const off = async () => ({ shown: await shown(), saved: readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale, read: await page.evaluate(() => window.api.getCancelStaleReviews()) });
   const turnedOff = await until(async () => {
     const now = await off();
-    return now.shown === "false" && now.saved === false && now.read === false && now;
+    return now.shown === "Don’t cancel" && now.saved === false && now.read === false && now;
   }, 15000);
-  check(!!turnedOff, "clicked, it's off, and saved so", turnedOff || (await off()));
+  check(!!turnedOff, "Don’t cancel picked: it's so, and saved so", turnedOff || (await off()));
   const notes = [commit("Four\n", "Note four"), commit("Five\n", "Note five")];
   const both = await until(() => {
     const all = notes.flatMap(runsOf);
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
   }, 40000);
-  check(!!both, "off: two commits, one on the other: each reviewed by all three, none canceled", notes.flatMap(runsOf).map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  check(!!both, "at Don’t cancel: two commits, one on the other: each reviewed by all three, none canceled", notes.flatMap(runsOf).map((r) => [r.reviewer, r.commit.subject, r.review.state]));
   check([...runsOf(planned[0]), ...runsOf(planned[1])].every((r) => r.review.state === "canceled"), "and the runs canceled before stay so: none reviewed after all");
-  await toggle.click();
+  await pick("Cancel");
   const turnedOn = await until(async () => {
     const now = await off();
-    return now.shown === "true" && now.saved === true && now.read === true && now;
+    return now.shown === "Cancel" && now.saved === true && now.read === true && now;
   }, 15000);
-  check(!!turnedOn, "clicked again, it's on again, and saved so", turnedOn || (await off()));
+  check(!!turnedOn, "Cancel picked again: it's so again, and saved so", turnedOn || (await off()));
   await page.click(".page-back");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 

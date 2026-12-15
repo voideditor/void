@@ -238,22 +238,28 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     faded && { padding: faded.padding, fade: faded.fade, top: sectionOf(faded, "configurations").top },
   );
   await shot("configurations");
-  // Its pickers (Theme, Search engine, each kind of chat's view) at their rows' right, as its switches are; each's arrow in
-  // its middle, its words a pixel up beside it, as words beside icons are.
+  // Every choice in it a dropdown, each in words (docs/design.md, On or off), none a switch anywhere in Settings: each row's
+  // label, and what it's set to. Each at its row's right; each's arrow in its middle, its words a pixel up beside it, as words
+  // beside icons are.
   const pickers = await page.evaluate(() => {
     const section = document.querySelector('.settings-page [data-section="configurations"]');
     const right = (el) => Math.round(el.getBoundingClientRect().right);
-    const switchRight = right(section.querySelector(".setting .switch"));
     return [...section.querySelectorAll(".setting > .pill")].map((pill) => {
       const [box, arrow] = [pill.getBoundingClientRect(), pill.querySelector(".pill-chevron svg").getBoundingClientRect()];
-      return [pill.getAttribute("aria-label"), right(pill) === switchRight, Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(pill.querySelector(".pill-label")).top];
+      const words = pill.querySelector(".pill-label");
+      return [pill.parentElement.firstElementChild.textContent, words.textContent, right(pill) === right(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
     });
   });
+  const switches = await page.locator(".page.settings :is([role=switch], .switch, .segmented)").count();
+  const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
-    pickers.length >= 5 && pickers.every(([, atRight, centered, up]) => atRight && centered && up === "-1px"),
-    "Toggles' pickers at their rows' right, as its switches are; each's arrow in its middle, its words a pixel up",
-    pickers,
+    switches === 0 &&
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Stale PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same([setTo.Permissions, setTo["Stale PR reviewers"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
+    "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Stale PR reviewers Cancel, While agents are running Caffeinate, Analytics Share",
+    { switches, pickers },
   );
+  check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
   // ---- Toggles' last row, Version: the app's, and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
@@ -391,12 +397,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  for (const label of ["Ask before running commands or changing files", "Cancel stale PR reviewers", "Share analytics"]) {
-    const toggle = page.locator(".page.settings .setting-switch", { hasText: label }).getByRole("switch");
-    const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
-    check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);
-  }
-  for (const label of ["Default model", "Swarm Manager default", "Agent default", "Theme", "Search engine"]) {
+  const PICKERS = ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Stale PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  for (const label of PICKERS) {
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
     const first = await shown();
@@ -411,11 +413,6 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const seen = await clicked(shown, () => pick(), () => pick(first));
     check(!!other && seen.now === other && seen.back === first, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
   }
-  const modeRow = page.locator(".page.settings .setting", { has: page.locator('.setting-label:text-is("Worktree mode")') });
-  const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label");
-  const firstMode = await picked();
-  const seenMode = await clicked(picked, () => modeRow.locator('.segmented-item[data-state="off"]').click(), () => modeRow.locator(`.segmented-item[aria-label="${firstMode}"]`).click());
-  check(seenMode.now !== seenMode.was && seenMode.back === seenMode.was, "Worktree mode, the other clicked: picked as it's clicked, and back again", seenMode);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 

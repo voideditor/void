@@ -101,7 +101,7 @@ export function MergeIntoSetting({ project }: { project: Project }) {
   if (!project.git || !project.path || !into) return null;
   const pick = (branch: string | null) => save(() => api.setProjectMergeInto(project.id, branch), (s) => ({ ...s, projects: s.projects.map((p) => (p.id === project.id ? withMergeInto(p, branch) : p)) }));
   return (
-    <div className="setting setting-switch">
+    <div className="setting setting-choice">
       <span>New tasks merge into</span>
       <PillMenu label="New tasks merge into" icon={<GitMerge size={14} />} text={into} align="end" entries={branchEntries({ project, listed, into }, pick)} />
     </div>

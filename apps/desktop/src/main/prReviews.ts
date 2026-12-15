@@ -21,7 +21,7 @@ const checks = process.argv.includes("--mock-ai");
  * each review ends, those not reviewed yet are looked for: one queue for the app, newest commits first, two at a time. A
  * review: in a worktree of its own checked out at the commit, a review chat there, told the commit and the files it
  * changed (it reads the changes itself: commit_diff), the app's own reply (no window need show it), its verdict its run's
- * (reviewRuns.ts); its worktree goes once it's done. With Cancel stale PR reviewers on (Settings › Toggles; on at first),
+ * (reviewRuns.ts); its worktree goes once it's done. With Stale PR reviewers at Cancel (Settings › Toggles; so at first),
  * only a branch's newest commit is reviewed: those under it are canceled, never started, and one going whose branch has a
  * newer commit since is stopped, canceled. Once a commit's reviews are all in, what they failed goes to its task's Swarm
  * Manager, to fix (tell).
@@ -64,7 +64,7 @@ function claim(run: ReviewRun): boolean {
   return true;
 }
 
-/** Settings › Toggles' Cancel stale PR reviewers (pr-reviews.json): on unless it's turned off. */
+/** Settings › Toggles' Stale PR reviewers, Cancel or Don’t cancel (pr-reviews.json): Cancel unless it's set otherwise. */
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 

@@ -431,38 +431,6 @@
   min-width: 0;
 }
 
-/* On or off, changed where it is: Radix's Switch (a setting's). */
-.switch {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  width: 32px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--selected);
-}
-
-.switch[data-state="checked"] {
-  background: var(--accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transform: translateX(2px);
-  transition: transform 0.15s;
-}
-
-.switch-thumb[data-state="checked"] {
-  background: var(--on-accent);
-  transform: translateX(16px);
-}
-
 /* Pills: a picker's button where there's no room for a field (the model, the effort, a worktree). Pointed at or its menu
    open, a background behind it, its words as they were (nothing darkens on hover). */
 .pill {
@@ -1769,41 +1737,6 @@
 .tip-keys {
   margin-left: 8px;
   opacity: 0.6;
-}
-
-/* Segmented: a few icons, one picked where it is (a PR reviewer's Local or Cloud), as tall as a pill: each 24 square, the
-   one picked on --selected; one that can't be picked yet at 40%, its tooltip still there. */
-.segmented {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-  height: var(--control-md);
-}
-
-.segmented-hold {
-  display: inline-flex;
-}
-
-.segmented-item {
-  display: grid;
-  place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
-  border-radius: var(--radius-xs);
-  color: var(--muted);
-}
-
-.segmented-item:enabled:hover {
-  background: var(--hover);
-}
-
-.segmented-item[data-state="on"] {
-  background: var(--selected);
-}
-
-.segmented-item:disabled {
-  opacity: 0.4;
 }
 
 /* A shortcut (Keys): its keys on the line as words are, a pixel apart; ⌘ ⇧ ⌥ ↩ drawn, on its lowercase letters' middle as an

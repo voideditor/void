@@ -103,6 +103,9 @@ export interface Api {
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
   getCancelStaleReviews: () => Promise<boolean>;
   setCancelStaleReviews: (on: boolean) => Promise<boolean>;
+  /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
+  getCaffeinate: () => Promise<boolean>;
+  setCaffeinate: (on: boolean) => Promise<boolean>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;

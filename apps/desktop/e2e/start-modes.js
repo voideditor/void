@@ -87,7 +87,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     return got;
   };
   const LABELS = ["Swarm Manager default", "Agent default"];
-  const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-switch .pill[aria-label="${label}"]`);
+  const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-choice .pill[aria-label="${label}"]`);
   /** Settings › Toggles: each kind's default, Spec view (true) or Chat view, as its pill says. */
   const defaults = async () => Promise.all(LABELS.map(async (label) => (await pillOf(label).locator(".pill-label").innerText().catch(() => null)) === "Spec view"));
   const openToggles = async () => {

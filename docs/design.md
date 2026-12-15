@@ -221,18 +221,13 @@ A choice with a checkbox before its words (bringing other apps' servers over): i
 (`.option-detail`, `--text-sm` in `--muted`, wrapped), 4 by 8 in, the checkbox on the name's middle; `--hover` when
 pointed at, and clicking anywhere on it toggles it.
 
-### Switch — `.switch`
+### On or off — `Picker`, `.setting-choice`
 
-Something on or off, changed where it is (Share analytics): Radix's Switch, 32 by 18, `--radius-full`, in `--selected`,
-its thumb a white circle 14 across, 2 in from its left; on, `--accent`, its thumb `--on-accent` at its right, sliding there
-in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the whole row its label).
-
-### Segmented — `Segmented`, `.segmented`
-
-One of a few, each an icon, picked where it is (New worktree mode: Void CoW, `Rocket`, and Git default, `GitBranch`),
-one always picked (the one picked, clicked, stays so): Radix's ToggleGroup, as tall as a pill, each 24 square,
-`--radius-xs`, in `--muted`, `--hover` pointed at; the one picked on `--selected`, in `--text`; each one's tooltip its name.
-One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming soon").
+Something on or off is never a switch: it's a dropdown of the two (`Picker`, a pill), each in words saying what it does
+(Caffeinate or Don’t caffeinate, Share or Don’t share, Ask or Full access), the one it is in the pill; and so is a choice
+of a few, never icons alone (Worktree mode: Fast copy, `Rocket`, or Git, `GitBranch`, each its icon before its name). In
+a setting's row it's at the row's right, its list lined up with its right, and the row's label says what it's about
+(While agents are running, Analytics), as long as it is (`.setting-choice`).
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -274,7 +269,7 @@ between and just in from its edge, so they read (no outline on the letters). Its
 A picker's button where there's no room for a field (the model, the effort, a worktree, a chat's mode): 28 tall, `--radius-sm`, its
 icon and words in `--muted`, pointed at, open or not (clicking never darkens them); `--hover` when pointed at or open. Its
 words a pixel up, as every word beside an icon is; its arrow (`ChevronDown`, 12), where it has one, in its middle. In a
-setting's row it's at the row's right, as a switch is, its list lined up with its right. Its
+setting's row it's at the row's right, its list lined up with its right (On or off). Its
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
 (`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
@@ -930,11 +925,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
   finish_review; its verdict and feedback are a run of that reviewer on that task (its Background tab's, its bot's Runs'; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
-  with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Toggles; on
+  with many old ones holds up no new one), two at once. With Stale PR reviewers at Cancel (Settings › Toggles; so
   at first), a branch's newest commit alone is reviewed: each reviewer's run of a commit under it is canceled, never
   started (a run with no chat), and a review going whose branch gets a newer commit (one on top of its own, or its own
   amended or rebased) is stopped within a look (5s), canceled (what its chat read kept, its worktree gone); the newer
-  one is reviewed instead. Off, every commit is reviewed from then on; a canceled run stays so. Once a commit's reviews
+  one is reviewed instead. At Don’t cancel, every commit is reviewed from then on; a canceled run stays so. Once a commit's reviews
   are all in, none canceled, what they failed goes to its task's Swarm Manager as one message ("PR reviewers found problems
   in commit …", what each found, "Fix them."), to fix: each fail once, 3 times at most from the user's last message in the
   task. They're a task's only reviewers: there are no reviewer agents.
@@ -1111,7 +1106,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   with Connect (Connect GitHub, straight to its code). No GitHub
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
   GitHub of its own: Project folder and Worktree folder (each its folder, Reset once another's chosen, and Choose
-  folder…), then Worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of
+  folder…), then Worktree mode, a dropdown at the row's right (On or off), each its icon and name, of
   how every new worktree (a task's, a branch's, a review's) is made: Fast copy (`Rocket`), by the copy-on-write
   tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git (`GitBranch`), by
   git alone, without them (slower). On Windows the other way round (`defaultWorktreeMode`), its clones file by file and
@@ -1121,14 +1116,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the right under them, + (`Plus`, Add provider), which opens the list
   to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; + (`Plus`,
-  Connect), alone, at the right). Toggles has, after Ask before running commands or changing files, the view each kind of new
-  chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
-  its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
-  was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
-  after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancels a run if a newer commit is created"
-  (PR reviewers). Toggles ends with Version: the app's, and Check for updates, which looks now (Checking…,
-  then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
-  the sidebar's update button does.
+  Connect), alone, at the right). Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
+  Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
+  (`ModeChoice`: its pill, Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
+  all started in was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
+  after. Then Stale PR reviewers, Cancel (at first) or Don’t cancel, its label's tooltip "Cancels a run if a newer commit
+  is created" (PR reviewers). Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
+  computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
+  agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search
+  engine, and Analytics, Share (at first) or Don’t share. Toggles ends with Version: the app's, and Check for
+  updates, which looks now (Checking…, then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update
+  in its place once one's found, as the sidebar's update button does.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
   › Team, New team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser

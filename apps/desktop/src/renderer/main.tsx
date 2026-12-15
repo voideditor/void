@@ -45,6 +45,7 @@ async function readFirst(): Promise<Welcome | null> {
     ["Search engine", api.getSearchEngine],
     ["privacy-mode", api.getPrivacyMode],
     ["cancel-stale-reviews", api.getCancelStaleReviews],
+    ["caffeinate", api.getCaffeinate],
     ["Project folder", api.getProjectsFolder],
     ["Worktree folder", api.getWorktreesFolder],
     ["Worktree mode", api.getWorktreeMode],

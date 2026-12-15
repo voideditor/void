@@ -46,7 +46,7 @@
   width: 104px;
 }
 
-/* A picker that's a setting's value: at the row's right, as a switch and a button are (its menu lined up with its right). */
+/* A picker that's a setting's value: at the row's right, as a button is (its menu lined up with its right). */
 .setting > .pill {
   margin-left: auto;
 }
@@ -190,7 +190,8 @@
   margin-top: 4px;
 }
 
-.setting-switch {
+/* A setting picked at the row's right, its label as long as it is (Toggles' views, its on-or-off ones). */
+.setting-choice {
   justify-content: space-between;
   gap: 16px;
 }

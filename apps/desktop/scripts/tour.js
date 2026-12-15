@@ -671,7 +671,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
-  // New projects, the last section: its folders, and Worktree mode's switch.
+  // New projects, the last section: its folders, and Worktree mode's dropdown.
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   await sleep(500);
   await shot("settings-projects");

@@ -1,6 +1,6 @@
 // PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): a new project has none, however it's made, and
 // earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for demo (Code
-// quality, UI quality, Flash): with Cancel stale PR reviewers off (as it's saved here; stale-reviews.js has it on),
+// quality, UI quality, Flash): with Stale PR reviewers at Don’t cancel (as it's saved here; stale-reviews.js has it at Cancel),
 // every commit in a task gets one review per reviewer, a pull request or not, made before the reviewer was or after: its
 // chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
 // removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They

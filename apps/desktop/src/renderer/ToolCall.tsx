@@ -5,6 +5,7 @@ import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, S
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, WorkItem } from "../shared/types";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
@@ -199,6 +200,12 @@ export function describeCall(part: Part, whole = false): [LucideIcon, string] {
   return [icon, `${running(part) ? doing : said} ${what}`.trim()];
 }
 
+/**
+ * A call that failed, its line in --danger: an error, but not the user's no (questions skipped, a secret not given, a call not
+ * allowed), which is theirs: its line a call's as any, opening to what the agent was told.
+ */
+export const failedCall = (part: Part) => part.state === "output-error" && !saidNo(part.errorText);
+
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
 
@@ -257,7 +264,8 @@ export function ToolCall({ part }: { part: Part }) {
 /** A call's line, as ToolCall says. */
 function CallLine({ part }: { part: Part }) {
   const [Icon, title] = describeCall(part);
-  const body = part.state === "output-error" ? <p className="tool-call-error">{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
+  const failed = failedCall(part);
+  const body = part.state === "output-error" ? <p className={failed ? "tool-call-error" : "tool-call-note"}>{part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
       {running(part) ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
@@ -267,7 +275,7 @@ function CallLine({ part }: { part: Part }) {
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", part.state === "output-error" && "failed")}>
+      <Collapsible.Root className={clsx("tool-call", failed && "failed")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
@@ -288,7 +296,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
   const command = work.kind === "command";
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <div className={clsx("tool-call", part.state === "output-error" && "failed")} data-work={work.id}>
+      <div className={clsx("tool-call", failedCall(part) && "failed")} data-work={work.id}>
         <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
           {going ? <LoaderCircle size={13} className="spin" /> : <Icon size={13} />}
           <span className="tool-call-title">{command ? `${going ? "Running" : "Ran"} command` : title}</span>

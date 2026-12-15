@@ -198,7 +198,11 @@ const server = http.createServer((req, res) => {
   check(asked === "Run sleep 2 && echo approved > approved.txt && echo ran-it" && (await toolTitle(reply)) === "Ran sleep", "asking, it shows all of the command; once run, just its program", { asked, done: await toolTitle(reply) });
   ({ reply } = await ask(tool("str_replace_based_edit_tool", { command: "create", path: "denied.txt", file_text: "no" }), { answer: "Deny" }));
   check(!fs.existsSync(path.join(REPO, "denied.txt")), "a denied write doesn't happen");
-  check((await reply.locator(".tool-call.failed").count()) === 1 && (await replyText(reply)).includes("declined"), "the model hears it was declined", await replyText(reply));
+  check(
+    (await reply.locator(".tool-call").count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 0 && (await replyText(reply)).includes("declined"),
+    "the model hears it was declined; its line no failure (not red): the user's no",
+    await replyText(reply),
+  );
 
   // ---- Settings › Toggles › "Ask before…", changed while a reply is running
   /** Turns asking on or off in Settings and closes it; resolves to whether it was on. */

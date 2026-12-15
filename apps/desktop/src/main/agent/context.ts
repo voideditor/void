@@ -1,6 +1,7 @@
 import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
+import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
 import type { Question, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
@@ -85,7 +86,7 @@ export type WorktreeContext = ToolContext & { cwd: string };
 
 /** Throws (so the model sees why) unless the user allows it. */
 export async function approve(ctx: ToolContext, toolCallId: string, tool: string, summary: string): Promise<void> {
-  if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error("The user declined this.");
+  if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error(SAID_NO.declined);
 }
 
 /** The absolute path of `file`, which must be inside the worktree. */

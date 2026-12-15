@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { SAID_NO } from "../../shared/saidNo";
 import { asText, parseAs } from "../json";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { stdioServer } from "./bridge";
@@ -184,6 +185,8 @@ class AcpTurn {
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
   private readonly calls: Calls<Described>;
+  /** Calls the user didn't allow: each ends saying so (SAID_NO), whatever the agent says of it. */
+  private readonly declined = new Set<string>();
   private readonly acp: RpcProcess;
 
   constructor(
@@ -237,7 +240,9 @@ class AcpTurn {
     const update = note.data.update;
     if (update.sessionUpdate === "agent_message_chunk") return this.turn.emit({ type: "text", delta: update.content.text ?? "" });
     this.start(update);
-    if (update.status === "completed" || update.status === "failed") this.calls.end(update.toolCallId, { output: outputOf(update), error: failed(update) });
+    if (update.status !== "completed" && update.status !== "failed") return;
+    const ended = this.declined.has(update.toolCallId) ? { output: SAID_NO.declined, error: true } : { output: outputOf(update), error: failed(update) };
+    this.calls.end(update.toolCallId, ended);
   }
 
   /** Reports a call's start, once; gives what it is. */
@@ -251,6 +256,7 @@ class AcpTurn {
     const described = this.start(toolCall);
     // The app's own tools ask the user themselves.
     const allowed = described.server === this.turn.mcp?.name || (await this.turn.approve({ id: toolCall.toolCallId, ...askFor(toolCall, described) }));
+    if (!allowed) this.declined.add(toolCall.toolCallId);
     const [once, always] = allowed ? ["allow_once", "allow_always"] : ["reject_once", "reject_always"];
     const option = this.turn.signal.aborted ? undefined : (options.find((o) => o.kind === once) ?? options.find((o) => o.kind === always));
     return { outcome: option ? { outcome: "selected", optionId: option.optionId } : { outcome: "cancelled" } };

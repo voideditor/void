@@ -337,6 +337,31 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(skipped?.state === "output-error" && skipped.errorText === "The user didn't give OTHER_TOKEN.", "Skip ends the call: the user didn't give it", skipped);
   check((await asks.count()) === 0 && !JSON.parse(fs.readFileSync(path.join(DATA, "env-vars.json"), "utf8"))["p-demo"]?.OTHER_TOKEN, "the sequence is gone, and nothing's kept");
 
+  // Said no to (the secret skipped, a command denied), a call's line is a call's as any, not red, opening to what the agent
+  // was told; one that failed (a file that isn't there, read) is red.
+  await send('/tool bash {"command":"rm -rf dist"}');
+  await asks.getByRole("button", { name: "Deny" }).waitFor({ timeout: 8000 });
+  await asks.getByRole("button", { name: "Deny" }).click();
+  await replyDone(A);
+  await send('/tool read_file {"path":"missing.txt"}');
+  await replyDone(A);
+  const lines = await page.evaluate(() => {
+    const look = (words) => {
+      const call = [...document.querySelectorAll(".messages .tool-call")].find((c) => c.querySelector(".tool-call-title")?.textContent === words);
+      return call && { failed: call.classList.contains("failed"), color: getComputedStyle(call.querySelector(".tool-call-title")).color };
+    };
+    return { set: look("Asked for DEMO_TOKEN"), skipped: look("Asked for OTHER_TOKEN"), denied: look("Run rm"), failed: look("Read missing.txt") };
+  });
+  const { set, skipped: notGiven, denied, failed } = lines;
+  check(
+    !!set && !!notGiven && !!denied && !!failed && !notGiven.failed && !denied.failed && notGiven.color === set.color && denied.color === set.color && failed.failed && failed.color !== set.color,
+    "said no to (a secret skipped, a command denied), a call's line as any, not red; one that failed, red",
+    lines,
+  );
+  await page.locator(".messages .tool-call", { has: page.locator('.tool-call-title:text-is("Run rm")') }).locator(".tool-call-head").click();
+  const told = await page.locator(".messages .tool-call", { has: page.locator('.tool-call-title:text-is("Run rm")') }).locator(".tool-call-body > p").evaluate((p) => ({ className: p.className, text: p.textContent }));
+  check(told.className === "tool-call-note" && told.text === "The user declined this.", "opened, what the agent was told, as a note, not an error", told);
+
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: /^Settings…/ }).click();

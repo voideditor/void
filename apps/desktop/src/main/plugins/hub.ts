@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ListToolsResult, MCPClient, MCPTransport } from "@ai-sdk/mcp";
 import type { Tool, ToolSet } from "ai";
+import { SAID_NO } from "../../shared/saidNo";
 import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/types";
 import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
@@ -332,7 +333,7 @@ export class PluginHub {
               if (!now) throw new Error(`The ${plugin.title} plugin was taken out.`);
               if ((now.tools[definition.name] ?? defaultPermission(definition)) === "ask") {
                 const answer = await approve(options.toolCallId, name, `${title} ${JSON.stringify(input ?? {}).slice(0, 300)}`);
-                if (!answer) throw new Error("The user declined this.");
+                if (!answer) throw new Error(SAID_NO.declined);
                 if (answer === "always") await this.setPermission(plugin.id, definition.name, "allow");
               }
               try {

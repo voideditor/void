@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
 import { asText } from "../json";
 import { conductorCopies, isProgram, pathDirs } from "../which";
@@ -147,7 +148,7 @@ const shortPath = (cwd: string, file: string) => (path.relative(cwd, file).start
 const decision = (allowed: boolean) => ({ decision: allowed ? "accept" : "decline" });
 
 function commandOutcome(item: Extract<Item, { type: "commandExecution" }>): { output: string; error: boolean } {
-  if (item.status === "declined") return { output: "The user didn't allow this command.", error: true };
+  if (item.status === "declined") return { output: SAID_NO.commandNotAllowed, error: true };
   return { output: item.aggregatedOutput ?? "", error: item.status !== "completed" || (item.exitCode ?? 0) !== 0 };
 }
 
@@ -273,6 +274,7 @@ class CodexTurn {
         return this.calls.end(item.id, commandOutcome(item));
       case "fileChange": {
         const done = item.status === "completed";
+        if (item.status === "declined") return this.calls.end(item.id, { output: SAID_NO.changesNotAllowed, error: true });
         return this.calls.end(item.id, { output: done ? `Edited ${this.files.get(item.id)?.join(", ") ?? "files"}.` : `The edit was ${item.status}.`, error: !done });
       }
       case "mcpToolCall":

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SAID_NO } from "../../shared/saidNo";
 import { ENV_NAME } from "../envVars";
 import { tool, type ToolContext } from "./context";
 
@@ -103,7 +104,7 @@ function askTools(ctx: ToolContext) {
           return { asked: true, note: "Their answers will come as a [text <id>] message." };
         }
         const answers = await ctx.ask(toolCallId, { kind: "questions", questions });
-        if (typeof answers !== "object" || answers === null) throw new Error("The user skipped these questions.");
+        if (typeof answers !== "object" || answers === null) throw new Error(SAID_NO.skipped);
         return { answers };
       },
     }),
@@ -131,7 +132,7 @@ function envTool(ctx: ToolContext) {
         if (!replace && (await env.names()).includes(name)) return { name, set: true, note: "It was already set." };
         const answer = await ctx.ask(toolCallId, { kind: "env", name, reason });
         const value = typeof answer === "object" && answer !== null && "value" in answer ? answer.value : undefined;
-        if (!value) throw new Error(`The user didn't give ${name}.`);
+        if (!value) throw new Error(SAID_NO.notGiven(name));
         await env.set(name, value);
         return { name, set: true };
       },

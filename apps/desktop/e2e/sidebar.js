@@ -699,9 +699,10 @@ const savedThreads = () =>
   );
   const sendIcon = await page.evaluate(() => ({
     send: document.querySelector('.composer button[aria-label="Send"] svg')?.getAttribute("class"),
-    enter: document.querySelectorAll(".lucide-corner-down-left").length,
+    // The box's hint draws its keys (↩ to send, ⌘↩): those aside.
+    enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
-  check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere", sendIcon);
+  check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere but its hint's keys", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
   // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.

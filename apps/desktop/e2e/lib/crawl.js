@@ -108,9 +108,9 @@ function finder() {
 /**
  * Goes over `screen`: shown by `enter` (and again whenever `here`, whether it's shown, stops holding), its controls under
  * `roots` (not under `skip`) found, each done as it takes it, every frame watched; `check(ok, what, got)` told each. Its
- * `deny`, what's named so isn't done (it can't be undone); `most`, how many of a kind (2); `last`, what's done after the rest
- * (New agent); `slow`, pickers whose pick the system applies a frame or two after (the theme), by name; `items`, how many of
- * a menu's items (14). `tried` and `menus`, the kinds and menus done already, on screens before: not done again.
+ * `deny`, what's named so isn't done (it can't be undone); `most`, how many of a kind (2); `slow`, pickers whose pick the
+ * system applies a frame or two after (the theme), by name; `items`, how many of a menu's items (14). `tried` and `menus`,
+ * the kinds and menus done already, on screens before: not done again.
  */
 async function crawl(page, screen, check, { typing = true, hover = true, tried = new Set(), menus = new Set() } = {}) {
   const { name, roots, skip = null, deny = null, most = 2 } = screen;
@@ -147,10 +147,7 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
     if (process.env.CRAWL_DEBUG) console.log(`  [${name}] round ${round}: ${controls.length} controls: ${controls.map((c) => `${c.name}#${c.n}${tried.has(`${c.kind}#${c.n}`) ? "✓" : ""}`).join(" | ").slice(0, 3000)}`);
     // A few of each kind (rows among rows): the first ones.
     const untried = controls.filter((c) => !tried.has(`${c.kind}#${c.n}`) && c.n < most);
-    // What changes more than it shows at once (New agent: its branch's worktree, whose lines the task's tabs count a poll
-    // later) goes last, so what comes of it later isn't seen as another control's doing.
-    const later = new RegExp(screen.last ?? "^new agent", "i");
-    const next = untried.find((c) => !later.test(c.name)) ?? untried[0];
+    const next = untried[0];
     if (!next) break;
     tried.add(`${next.kind}#${next.n}`);
     kinds.set(next.kind, (kinds.get(next.kind) ?? 0) + 1);

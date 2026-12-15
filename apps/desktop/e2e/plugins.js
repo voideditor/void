@@ -95,6 +95,8 @@ const seen = { authorize: [], token: [], register: [] };
 const codes = new Map();
 const access = new Map(); // access token → { resource, expired }
 const refreshes = new Map(); // refresh token → { mode, client_id, resource }
+// While /test/hold has them wait, the token endpoint's answers: each let go by /test/release.
+let held = null;
 const registered = new Map(); // DCR client_id → its metadata
 
 /** The registry's entries, in server.json's shape. */
@@ -183,6 +185,16 @@ const server = http.createServer(async (req, res) => {
       for (const token of access.values()) token.expired = true;
       return json(res, 200, { ok: true });
     }
+    if (url.pathname === "/test/hold") {
+      held = [];
+      return json(res, 200, { ok: true });
+    }
+    if (url.pathname === "/test/release") {
+      const waiting = held ?? [];
+      held = null;
+      for (const go of waiting) go();
+      return json(res, 200, { released: waiting.length });
+    }
 
     // Protected resource metadata, and the authorization servers' metadata (RFC 9728, RFC 8414).
     const prm = /^\/\.well-known\/oauth-protected-resource\/(\w+)\/mcp$/.exec(url.pathname);
@@ -235,6 +247,7 @@ const server = http.createServer(async (req, res) => {
       // The token endpoint: a code for tokens (its PKCE verifier checked), or a refresh token for new ones.
       const form = Object.fromEntries(new URLSearchParams(raw));
       seen.token.push({ mode, ...form });
+      if (held) await new Promise((go) => held.push(go));
       const issue = (grant) => {
         const token = randomUUID();
         const refresh = randomUUID();
@@ -608,7 +621,12 @@ async function browse(url) {
   await until(async () => (await row("tickets").count()) && (await detail("tickets")) === "1 tool" && (await detail("notes")) === "2 tools", "connected again after a restart");
   check((await detail("tickets")) === "1 tool" && (await detail("weather")) === "1 tool" && (await opened()) === null, "after a restart, they connect again with what's kept: no sign-in, no key asked for");
 
-  // ---- Remove forgets its sign-in
+  // ---- Remove forgets its sign-in: its token's refresh going as it's removed too (the tokens it brings, after, not kept)
+  await fetch(`${base}/test/expire`);
+  await fetch(`${base}/test/hold`);
+  const before = seen.token.length;
+  void page.evaluate(() => window.api.reconnectPlugin("notes").catch(() => {}));
+  await until(() => seen.token.slice(before).some((t) => t.mode === "cimd" && t.grant_type === "refresh_token"), "Notes' token's refresh asked for");
   await row("notes").locator('button[aria-label="More"]').click();
   await page.getByRole("menuitem", { name: "Remove…" }).click();
   const confirm = page.getByRole("alertdialog");
@@ -616,7 +634,10 @@ async function browse(url) {
   check((await confirm.locator(".alert-title").textContent()) === "Remove “Notes”?", "Remove asks first");
   await confirm.getByRole("button", { name: "Remove" }).click();
   await until(async () => (await row("notes").count()) === 0, "Notes gone");
-  check(!plugins().some((p) => p.id === "notes") && !Object.keys(secrets()).some((k) => k.startsWith("notes:")), "removed, its sign-in and connection are forgotten", Object.keys(secrets()));
+  const released = (await (await fetch(`${base}/test/release`)).json()).released;
+  // Its refresh answered: what it brings would be saved by now.
+  await sleep(1500);
+  check(released > 0 && !plugins().some((p) => p.id === "notes") && !Object.keys(secrets()).some((k) => k.startsWith("notes:")), "removed, its sign-in and connection are forgotten, its token's refresh going as it was too", { released, secrets: Object.keys(secrets()) });
   check((await button("io.test/notes", "Connect").count()) === 1, "and it's offered again");
 
   const shown = errors.filter((e) => !/Failed to load resource/.test(e));

@@ -155,6 +155,13 @@ export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
     staleTime: Infinity,
   });
 
+/**
+ * An agent's branch's status as it'll be, while it's made and till it's read: a copy of its task's worktree (`task`),
+ * uncommitted changes too (main/agent/branches.ts), so its lines are what the task hasn't committed, no commits of its own.
+ */
+export const copiedStatus = (task: WorktreeStatus | undefined): WorktreeStatus | undefined =>
+  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", prs: [], activeAt: task.activeAt };
+
 export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
   return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;
 }

@@ -76,11 +76,6 @@ function seed(name) {
   write(CHECKOUT, "src/receipt.ts", "export const receipt = (n: number) => `${n} items`;\n");
   fs.rmSync(path.join(CHECKOUT, "src/old.ts"));
   write(CHECKOUT, "src/long.ts", Array.from({ length: 120 }, (_, i) => `export const value${i} = ${i % 7 === 0 ? i * 2 : i};`).join("\n") + "\n");
-  write(CHECKOUT, ".void/tests.json", JSON.stringify({
-    unit: { description: "Cart and checkout logic", suites: { cart: { description: "Totals and quantities", files: ["test/cart.test.js"] }, checkout: { description: "Empty carts and receipts", files: ["test/checkout.test.js"] } } },
-    lint: { description: "Types and style", files: ["tsconfig.json"] },
-  }));
-  write(CHECKOUT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'" }, lint: { state: "passed" } }));
 
   fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: path.join(WORK, "worktrees") }));

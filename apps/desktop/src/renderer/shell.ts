@@ -8,9 +8,10 @@ import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
+import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
-import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
+import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
 import { closeSide, isLoneNewTab, noPanes, openChat, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
@@ -417,6 +418,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     if (beside) openBeside((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
+  /** A chat picked (its tab, ⌃Tab, a task's row): shown once what its column opens with the first time is read (whenChangesRead). */
+  const pickThread = (threadId: string) => {
+    const chat = s.state.threads.find((t) => t.id === threadId);
+    if (!chat) return openThread(threadId);
+    whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
+  };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
@@ -443,7 +450,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, showBoard, goBack, goForward,
+    markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
     /** The board of the chat shown, its box's input focused: its project's; else the first project's; with none, every project's. */
     newTask: () => {
       const projectId = s.at?.projectId ?? s.state.projects.at(0)?.id ?? null;
@@ -470,7 +477,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (!s.taskRoot || !s.agentChats) return;
       const chats = [s.taskRoot, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);
-      if (next && next.id !== s.shownKey) openThread(next.id);
+      if (next && next.id !== s.shownKey) pickThread(next.id);
     },
     addAgent: () => addAgent(s, openThread),
   };
@@ -487,11 +494,18 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const spec = queryClient.getQueryData<AiSettings>(aiSettingsKey)?.startInSpec.agent ?? false;
   const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), spec });
   const done = startMaking(agent);
+  // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
+  // then; what it changes after does (useChangesFirst).
+  const born = copiedStatus(agent.projectId ? queryClient.getQueryData(statusQuery(agent.projectId).queryKey)?.[of] : undefined);
+  if (born) madeWith(agent.id, born.total);
   openThread(agent.id);
   api.createAgent(of, agent.id).then(
     ({ state: next }) => {
       queryClient.setQueryData(stateKey, next);
       done(true);
+      // Its branch's lines read now, not at the next poll (one going since before it was made, without them, cancelled): till
+      // then its tab has them as they'll be (App.tsx agentLines).
+      if (agent.projectId) void queryClient.refetchQueries({ queryKey: statusQuery(agent.projectId).queryKey, exact: true });
     },
     (err: unknown) => {
       const shown = s.viewNow.current;

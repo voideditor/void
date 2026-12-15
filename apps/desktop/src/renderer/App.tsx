@@ -17,7 +17,7 @@ import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { PrButton, type PrPlace, type PrTab } from "./prAction";
-import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { answer, copiedStatus, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
@@ -37,7 +37,7 @@ import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
-import { useChangesFirst } from "./changesFirst";
+import { readChangesOf, useChangesFirst } from "./changesFirst";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
 // loaded, its fallback up for 300ms).
@@ -172,7 +172,7 @@ function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   const { id } = shownAgent.chat;
   const agents = shell.agentChats ?? [];
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
-  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
+  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle, copyOf: place.task, making: !!shownAgent.chat.making };
 }
 
 /** The tab shown's Create PR, over a task in a repository (PrButton). */
@@ -330,17 +330,26 @@ function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; togg
 
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
 const NO_LINES = { added: 0, removed: 0 };
+/**
+ * An agent's tab's lines: its branch's (one working in its task's worktree, the task's); being made, or made and not read
+ * yet, as they'll be (copiedStatus, from its task's worktree, `task`).
+ */
+function agentLines(statuses: Record<string, WorktreeStatus> | undefined, task: string | undefined, { branch, chat }: AgentChat) {
+  const own = chat.making ? undefined : statuses?.[branch?.path ?? chat.worktreePath ?? ""];
+  return (own ?? copiedStatus(task === undefined ? undefined : statuses?.[task]))?.total ?? NO_LINES;
+}
 
 /** In a repository, a task's agents: a tab each, Agent 1, 2… (docs/design.md, A task). */
 function agentTabs(shell: ShellModel, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, task, openThread } = shell;
-  const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
-    key,
+  const { agentChats, task, pickThread } = shell;
+  const toTab = (agent: AgentChat, label: string): AgentTab => ({
+    key: agent.key,
     label,
-    lines: statuses?.[branch?.path ?? chat.worktreePath ?? ""]?.total ?? NO_LINES,
-    onPick: () => openThread(chat.id),
+    lines: agentLines(statuses, task?.worktreePath, agent),
+    read: () => readChangesOf(agent.chat.projectId, agent.branch?.path ?? agent.chat.worktreePath),
+    onPick: () => pickThread(agent.chat.id),
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
-    onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path, label) : actions.remove(chat.id, label)),
+    onClose: () => (agent.branch && task ? actions.removeAgent(task.projectId, agent.branch.path, label) : actions.remove(agent.chat.id, label)),
   });
   const all = agentChats ?? [];
   // Named as links to them are too (tabNameOf): Agent 1, 2…
@@ -369,7 +378,7 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
   const tab = mode === "spec" ? "spec" : "chat";
   /** Its own mode, shown at once, then saved; new chats keep starting in the app's (chat, unless it's changed there). */
   const show = (manager: Thread, picked: ChatMode) => {
-    if (shownAgent) shell.openThread(manager.id);
+    if (shownAgent) shell.pickThread(manager.id);
     if ((manager.mode ?? shell.aiSettings?.mode ?? "legacy") !== picked) editThread(manager.id, () => api.setThreadMode(manager.id, picked), (t) => ({ ...t, mode: picked }));
   };
   return (
@@ -379,6 +388,7 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? ((shell.task && statuses?.[shell.task.worktreePath]?.total) ?? NO_LINES) : undefined}
+      {...(chat && { read: () => readChangesOf(chat.projectId, chat.worktreePath) })}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
       {...(shell.taskRoot && { onClose: actions.closeManager })}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}

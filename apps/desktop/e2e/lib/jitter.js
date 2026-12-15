@@ -162,7 +162,8 @@ async function sweep(part, names, only = []) {
     await watched("⌘\\: the column beside the chat closes", () => shortcut("\\", "meta"));
     await watched("⌃Tab: the next chat, the task's agent's", () => shortcut("Tab", "control"));
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
-    await watched("⌘T: a new agent, its tab and chat", () => shortcut("T", "meta"));
+    // Watched till its branch is made (half a second or so): its tab's lines as they'll be from the first, its column as it was.
+    await watched("⌘T: a new agent, its tab and chat, as they are once its branch is made", () => shortcut("T", "meta"), { quiet: 150, timeout: 8000 });
     await watched("⌘W: the task's project's board", () => shortcut("W", "meta"));
     await task("Add the checkout flow");
     await watched("⌘N: a new task's box, on the board", () => shortcut("N", "meta"));

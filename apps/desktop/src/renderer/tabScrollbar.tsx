@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject, type WheelEvent } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject, type UIEvent, type WheelEvent } from "react";
 import { flushSync } from "react-dom";
 
 /** How long its thumb stays once the tabs are scrolled while not pointed at, before it fades (slowly: styles, .tab-thumb). */
@@ -17,6 +17,9 @@ function placeThumb(list: HTMLElement): void {
   bar.style.left = `${offsetLeft + (scrollLeft / scrollWidth) * clientWidth}px`;
   bar.style.width = `${(clientWidth / scrollWidth) * clientWidth}px`;
 }
+
+/** Where the app scrolled a list to itself (the tab shown kept in sight): that scroll isn't the user's, and shows no thumb. */
+const revealedTo = new WeakMap<HTMLElement, number>();
 
 /**
  * A bar's tabs' scrollbar, as VS Code's: the list's own hidden (it scrolls sideways, a wheel turned up or down too), a thin
@@ -45,7 +48,12 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
     if (!over.current) fading.current = window.setTimeout(() => setShown(false), LINGER_MS);
   };
   const events = {
-    onScroll: show,
+    onScroll: (e: UIEvent<HTMLElement>) => {
+      const el = e.currentTarget;
+      const to = revealedTo.get(el);
+      revealedTo.delete(el);
+      if (to === undefined || Math.abs(to - el.scrollLeft) > 0.5) show();
+    },
     onPointerEnter: () => {
       over.current = true;
       show();
@@ -93,6 +101,7 @@ export function useShownTabInView(list: RefObject<HTMLElement | null>, shown: st
     const reveal = () => {
       const to = revealed(el);
       if (to === null || Math.abs(to - el.scrollLeft) <= 0.5) return;
+      revealedTo.set(el, to);
       el.scrollTo({ left: to, behavior: "instant" });
       // Its thumb with it, in this frame (its scroll event comes in the next).
       placeThumb(el);

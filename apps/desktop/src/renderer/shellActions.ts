@@ -7,7 +7,6 @@ import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
-import { whenChangesRead } from "./changesFirst";
 import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
@@ -280,10 +279,10 @@ function taskActions(s: Shell) {
       if (!chat) return;
       if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
       // With its changes beside it, whole, from its first frame.
-      whenChangesRead(chat, () => s.openThread(threadId));
+      s.pickThread(threadId);
     },
     /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
-    viewChat: (threadId: string) => s.openThread(threadId),
+    viewChat: (threadId: string) => s.pickThread(threadId),
     /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);

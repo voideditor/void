@@ -24,7 +24,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
-  frame. Never a spinner in the sidebar, a busy input box, or a screen that waits.
+  frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
+  read, 150ms at most. Never a spinner in the sidebar, a busy input box, or a screen that waits.
 
 ## Tokens
 
@@ -307,7 +308,7 @@ bolder. As rows have it, `--hover` behind one pointed at and `--selected` behind
 a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Tabs are 2 apart, the first 2 in from the
 bar's left; more than fit scroll sideways in their bar (the page never scrolls for them), their scrollbar VS Code's (the
 list's own hidden): a thumb 3 high, `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly
-as they're pointed at or scrolled, and out as soon as the pointer leaves them (scrolled while not pointed at, a moment
+as they're pointed at or scrolled (not as the bar scrolls itself, the tab shown kept in sight), and out as soon as the pointer leaves them (scrolled while not pointed at, a moment
 after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
@@ -854,7 +855,8 @@ last change, as it's left, and as it closes; no Save button.
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
   commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
-  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in the
+  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
+  tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. Each turn of its the Swarm Manager began (start_branch, message_branch) ends with its
@@ -893,8 +895,9 @@ last change, as it's left, and as it closes; no Save button.
   terminal and browser tabs; its width (dragged, kept for that tab; at first 45%; 220 at the least); and its folder, that tab's worktree (an
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's; a tab made (+)
-  starts with its own, hidden, with no tabs; a tab whose column's never been opened opens it, Changes in front, once its
-  branch has changes (its lines since it left its base, as its tab counts them): as it's shown, or as they come; from then
+  starts with its own, hidden, with no tabs (what its agent's made with, its task's changes copied, doesn't open it); a tab
+  whose column's never been opened opens it, Changes in front, once its branch has changes (its lines since it left its
+  base, as its tab counts them): as it's shown, or as they come, with them read first, never "0 files" first; from then
   on, as it's left.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,

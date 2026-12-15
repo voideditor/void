@@ -28,6 +28,8 @@ export interface AgentTab {
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
   lines?: Lines | undefined;
+  /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its column's changes: whenChangesRead). */
+  read?: (() => void) | undefined;
 }
 
 type Lines = { added: number; removed: number };
@@ -49,10 +51,12 @@ export function reviewerIcon(review: Review | undefined) {
  * Across the chat's header: the chat's tab, for its mode (Swarm Manager, whatever its mode, over a chat of the app's: `manager`);
  * over a task (docs/design.md, A task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ mode, view, manager = false, menu, lines, onChange, onClose, agents = [], onAddAgent }: {
+export function MainTabs({ mode, view, manager = false, menu, lines, read, onChange, onClose, agents = [], onAddAgent }: {
   mode: MainView;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
+  /** As its tab's reached (AgentTab's). */
+  read?: (() => void) | undefined;
   /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
   manager?: boolean;
@@ -67,14 +71,14 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, o
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, ...(onClose && { onClose }) },
+    { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, read, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts }) => {
-          const tab = <TabItem key={key} value={value} label={label} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} />;
+        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
+          const tab = <TabItem key={key} value={value} label={label} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (

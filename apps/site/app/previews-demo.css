@@ -81,12 +81,15 @@
   text-overflow: ellipsis;
 }
 
-/* The page, white as a site is, under the bar. */
+/* The page under the bar, black, as its cube's loop is (scripts/render-previews.mjs): on the site's own (--bg), a little
+   lighter, the loop's square would show round the cube. */
 .pv-viewport {
+  --pv-black: #000;
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: #fff;
+  background: var(--pv-black);
+  container-type: size;
 }
 
 /* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),
@@ -122,344 +125,161 @@
   padding-bottom: 3px;
 }
 
-/* ---- The designs' pages: a site's own look, light, its type small as a page's is in a narrow window. */
-.pv-page {
-  --p-text: #0f172a;
-  --p-body: #334155;
-  --p-muted: #64748b;
-  --p-line: #e2e8f0;
-  --p-accent: #4f46e5;
-  --p-tint: #eef2ff;
-  height: 100%;
-  padding: 0 12px 16px;
-  color: var(--p-text);
-  font-size: 10px;
-  line-height: 14px;
-}
-
-.pv-nav {
+/* ---- A take's page: the site itself, a little over half its size, as in a narrow window: its header (site-header.tsx) over
+   its hero (page.tsx), the copy over the cube, as the site has them on an upright screen. Its own font, and its colors
+   (globals.css's tokens). */
+.pv-site {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 36px;
-  margin: 0 -12px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--p-line);
-  color: var(--p-muted);
-  font-size: 9.5px;
+  flex-direction: column;
+  height: 100%;
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
 }
 
-.pv-logo {
-  display: inline-flex;
+/* Its header: the lockup at the left (the cube 12 by 13.5, Void at 10, semibold); Enterprise, Blog and GitHub at the right;
+   then Download; a line at its foot. */
+.pv-site-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 36px;
+  padding: 0 13px;
+  box-shadow: inset 0 -1px 0 var(--line);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.pv-site-bar > span {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.pv-site-bar > .pv-site-lockup {
+  display: flex;
   align-items: center;
   gap: 5px;
   margin-right: auto;
-  color: var(--p-text);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.pv-logo i {
-  width: 10px;
-  height: 9px;
-  background: var(--p-text);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-
-.pv-nav-cta {
-  padding: 2px 8px;
-  border: 1px solid var(--p-line);
-  border-radius: 6px;
-  color: var(--p-text);
-  font-weight: 600;
-}
-
-.pv-heading {
-  padding: 20px 0 16px;
-  text-align: center;
-}
-
-.pv-heading h4 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-  letter-spacing: -0.015em;
-}
-
-.pv-heading p {
-  margin: 3px 0 0;
-  color: var(--p-muted);
-}
-
-.pv-plan {
+  padding: 0;
   font-size: 10px;
   font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
-.pv-price {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 22px;
-  letter-spacing: -0.02em;
-}
-
-.pv-price small {
-  margin-left: 1px;
-  color: var(--p-muted);
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.pv-button {
+.pv-site-lockup img {
   display: block;
-  margin-top: auto;
-  padding: 4px 0;
-  border: 1px solid var(--p-line);
-  border-radius: 6px;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 12px;
-  text-align: center;
-  white-space: nowrap;
+  width: 12px;
+  height: 13.5px;
 }
 
-.picked .pv-button {
-  border-color: var(--p-accent);
-  background: var(--p-accent);
-  color: #fff;
+.pv-site-bar > .pv-site-button {
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 4px;
 }
 
-/* Agent 1's: three tiers side by side, Pro picked out (its line in the accent's color, Popular over it). */
-.pv-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding-top: 4px;
+/* Its hero: the copy (the name, the tagline, then Download and GitHub, one over the other, in the middle of the copy's column),
+   then the cube in the room left under it. */
+.pv-site-hero {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 13px;
 }
 
-.pv-card {
-  position: relative;
+.pv-site-copy {
+  flex: none;
+  width: min(100%, 210px);
+  padding-top: 30px;
+}
+
+.pv-site-copy h4 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 340;
+  line-height: 1.04;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.pv-site-copy p {
+  margin: 8px 0 0;
+  color: var(--lead);
+  font-size: 8.8px;
+  line-height: 1.48;
+  text-wrap: pretty;
+}
+
+.pv-site-buttons {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 12px 7px 8px;
-  border: 1px solid var(--p-line);
-  border-radius: 8px;
-  background: #fff;
+  gap: 5.5px;
+  width: min(100%, 132px);
+  margin: 14px auto 0;
 }
 
-.pv-card.picked {
-  border-color: var(--p-accent);
-  box-shadow: 0 6px 16px rgb(79 70 229 / 0.14);
-}
-
-.pv-badge {
-  position: absolute;
-  top: -7px;
-  left: 50%;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--p-accent);
-  color: #fff;
-  font-size: 7.5px;
-  font-weight: 600;
-  line-height: 13px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.pv-card ul {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin: 4px 0 8px;
-  padding: 0;
-  color: var(--p-body);
-  font-size: 8.5px;
-  line-height: 11px;
-  list-style: none;
-}
-
-.pv-card li {
-  display: flex;
-  align-items: flex-start;
-  gap: 3px;
-}
-
-.aw .pv-card li svg {
-  width: 9px;
-  height: 9px;
-  margin-top: 1px;
-  color: var(--p-accent);
-}
-
-/* Agent 2's: the plans as columns, what each has row by row, Pro's column tinted. */
-.pv-table {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--p-line);
-  border-radius: 8px;
-  font-size: 9px;
-  line-height: 12px;
-}
-
-.pv-th {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px 2px 6px;
-  border-bottom: 1px solid var(--p-line);
-}
-
-.pv-th .pv-price {
-  font-size: 13px;
-  line-height: 17px;
-}
-
-.pv-td {
+/* The site's buttons, a little over half their size: Download, its primary, white; GitHub on the page's black, its line round it. */
+.pv-site-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 24px;
-  border-bottom: 1px solid #f1f5f9;
-  color: var(--p-body);
-  white-space: nowrap;
-}
-
-.pv-label {
-  justify-content: flex-start;
-  padding-left: 8px;
-  color: var(--p-muted);
-}
-
-.pv-table .picked {
-  background: var(--p-tint);
-}
-
-.aw .pv-yes {
-  width: 11px;
-  height: 11px;
-  color: var(--p-accent);
-}
-
-.aw .pv-no {
-  width: 9px;
-  height: 9px;
-  color: #cbd5e1;
-}
-
-.pv-foot {
-  height: auto;
-  padding: 7px 4px;
-  border-bottom: 0;
-}
-
-.pv-foot .pv-button {
-  width: 100%;
-  font-size: 8px;
-}
-
-/* Agent 3's: Monthly or Yearly (Yearly on, its saving in green), then the one plan. */
-.pv-toggle {
-  display: flex;
-  width: max-content;
-  margin: 0 auto 14px;
-  padding: 2px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: var(--p-muted);
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 12px;
-}
-
-.pv-toggle span {
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-
-.pv-toggle .on {
-  background: #fff;
-  color: var(--p-text);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
-}
-
-.pv-toggle b {
-  margin-left: 2px;
-  color: #16a34a;
-}
-
-.pv-solo {
-  width: 200px;
-  margin: 0 auto;
-  padding: 14px 14px 12px;
-  gap: 1px;
-}
-
-.pv-solo .pv-price {
-  font-size: 26px;
-  line-height: 32px;
-}
-
-.pv-price s {
-  margin-left: 6px;
-  color: #94a3b8;
-  font-size: 11px;
+  gap: 4px;
+  height: 22px;
+  border: 1px solid var(--line);
+  border-radius: 4.5px;
+  background: var(--pv-black);
+  color: var(--text);
+  font-size: 7.7px;
   font-weight: 500;
-  letter-spacing: 0;
 }
 
-.pv-billed {
-  color: var(--p-muted);
-  font-size: 9px;
+.pv-site-button.primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--pv-black);
 }
 
-.pv-solo ul {
-  gap: 5px;
-  margin: 10px 0 14px;
-  font-size: 10px;
-  line-height: 13px;
+.aw .pv-site-button svg {
+  width: 8px;
+  height: 8px;
 }
 
-.aw .pv-solo li svg {
-  width: 11px;
-  height: 11px;
-}
-
-.pv-solo .pv-button {
-  padding: 6px 0;
-  font-size: 10px;
-}
-
-/* Under each design, the same questions, as the rest of the site's page. */
-.pv-faq {
-  margin-top: 24px;
-  color: var(--p-body);
-  font-size: 9.5px;
-}
-
-.pv-faq h5 {
-  margin: 0 0 6px;
-  color: var(--p-text);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.pv-faq div {
+/* The cube, as large as the room under the copy allows, 300 at most: the agent's loop, on the page's black as its frames are. */
+.pv-site-cube {
   display: flex;
+  flex: 1;
   align-items: center;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-top: 1px solid var(--p-line);
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
 }
 
-.aw .pv-faq svg {
-  width: 10px;
-  height: 10px;
-  color: var(--p-muted);
+.pv-film {
+  display: block;
+  height: min(100%, 300px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+/* A short page (a phone's, under its chat): the copy higher, Download and GitHub side by side, so the cube has room. */
+@container (max-height: 360px) {
+  .pv-site-copy {
+    padding-top: 16px;
+  }
+
+  .pv-site-buttons {
+    flex-direction: row;
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  .pv-site-buttons > * {
+    flex: 1;
+  }
 }
 
 /* Narrower: the sidebar gone (app-window.css), the browser a little narrower; narrower still, narrower again. */

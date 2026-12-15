@@ -123,13 +123,15 @@ const launch = async () => {
 
   // ---- a runaway: a command in the background that starts 400 processes is stopped, all of it, within a check or two
   // (every 5 s, runaway.ts), its report to the chat saying why
-  const pids = () => {
+  /** How many processes have `text` in their command line. */
+  const count = (text) => {
     try {
-      return execFileSync("pgrep", ["-f", "sleep 27183"]).toString().trim().split("\n").filter(Boolean).length;
+      return execFileSync("pgrep", ["-f", text]).toString().trim().split("\n").filter(Boolean).length;
     } catch {
       return 0;
     }
   };
+  const pids = () => count("sleep 27183");
   await ask(tool("bash", { command: "for i in $(seq 1 400); do sleep 27183 & done; wait", run_in_background: true }));
   const flooded = await until(() => pids() > 256 && pids(), 15000);
   const stoppedAll = await until(() => pids() === 0, 20000);
@@ -140,12 +142,26 @@ const launch = async () => {
     { flooded, left: pids(), told: told?.text?.slice(0, 400) },
   );
   if (pids()) execFileSync("pkill", ["-f", "sleep 27183"]);
+  // What a command started that outlives it (its shell gone, as a dev server outlives the npm that started it): still
+  // watched, so a runaway's stopped, all of it; and what's left ends with the app.
+  // Counted as the chat replies (its command's report comes at once, its shell gone), not after: the guard's within 5 s.
+  const asking = ask(tool("bash", { command: "for i in $(seq 1 400); do sleep 27184 >/dev/null 2>&1 & done; exit 0", run_in_background: true }));
+  const leftFlood = await until(() => count("sleep 27184") > 256 && count("sleep 27184"), 15000);
+  const leftStopped = await until(() => count("sleep 27184") === 0, 20000);
+  await asking;
+  check(leftFlood > 256 && !!leftStopped, "a runaway its command left behind (its shell ended at once) is stopped too, all of it", { leftFlood, left: count("sleep 27184") });
+  if (count("sleep 27184")) execFileSync("pkill", ["-f", "sleep 27184"]);
+  await ask(tool("bash", { command: "sleep 31416 >/dev/null 2>&1 & exit 0", run_in_background: true }));
+  const leftover = await until(() => running("sleep 31416"), 10000);
 
   // ---- quit: a command in the background, and a terminal's, end with the app
   let marks = await start(1);
   await app.close();
   const afterQuit = await until(() => !running(marks.task) && !running(marks.terminal), 5000);
   check(!!afterQuit, "quit, the app's command in the background and its terminal's command end with it", { task: running(marks.task), terminal: running(marks.terminal) });
+  const leftoverGone = await until(() => !running("sleep 31416"), 5000);
+  check(!!leftover && !!leftoverGone, "and what a command left running after its shell ended ends with it too", { leftover: !!leftover, still: running("sleep 31416") });
+  if (running("sleep 31416")) execFileSync("pkill", ["-f", "sleep 31416"]);
 
   // ---- killed outright: the reaper ends them
   ({ app, page, ask, start } = await launch());

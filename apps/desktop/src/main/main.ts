@@ -25,6 +25,7 @@ import * as recurring from "./recurring";
 import { registerReviews, replyEnded } from "./reviewers";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
+import { stopLeftovers } from "./runaway";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
 import { say, stateChanged } from "./state";
@@ -258,8 +259,13 @@ app.on("before-quit", (event) => {
       setImmediate(() => app.quit());
     });
 });
-app.on("will-quit", stopChildren);
-process.on("exit", stopChildren);
+// What's left of commands whose first process ended (runaway.ts) too: stopChildren no longer reaches them.
+const stopEverything = () => {
+  stopLeftovers();
+  stopChildren();
+};
+app.on("will-quit", stopEverything);
+process.on("exit", stopEverything);
 for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(sig, () => app.quit());
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

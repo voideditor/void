@@ -1079,7 +1079,10 @@ last change, as it's left, and as it closes; no Save button.
   agent's report. A command that runs away (an agent's, in the background or not, or a preview's server: past 256
   processes, or half the computer's memory, counted every 5 s, `main/runaway.ts`) is stopped at once, all of it, the end of
   what it printed saying why ("[Stopped by the app: it was running 412 processes using 19.6 GB, past its limit …]"), so
-  one can't take the computer down (a dev server once spawned thousands of workers, 156 GB). A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
+  one can't take the computer down (a dev server once spawned thousands of workers, 156 GB). A command's watched till
+  nothing it started is left, not just till its first process ends (a dev server outlives the npm that started it):
+  stopping it (task_stop, a preview made again, its chat archived) stops what's left too, asked to end, then made to 5 s
+  on if any of it's still there; and what's left ends with the app. A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
   the chat, never into a command running there (Couldn’t run the command, "The terminal’s running a command.", instead). The
   terminal's shell marks where each command's output starts and ends (OSC 133's C and D, from its own hooks, the user's
   startup files read as before: zsh's through a ZDOTDIR of the app's whose .zshenv puts theirs back, bash's through an

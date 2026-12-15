@@ -17,7 +17,8 @@
 // What moves as it should isn't held to it: a CSS animation or transition's own (a spinner turning, a switch's thumb
 // sliding, an error popup sliding in: what it's on is looked at for whether it's there and what it says, not where it is or
 // its opacity); while one grows something (a spec's item opening), what's drawn may be between where it was and where it
-// goes, nothing new in it. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
+// goes, nothing new in it, and what fades as it grows (the task box's title and choices, easing in from nothing) is what
+// before or after draws, however it looks. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
 // the pointer stops) and the macOS scrollbar aren't looked at.
 // Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
 // Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where a menu's gone from
@@ -398,7 +399,12 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
       const bothLooks = new Map();
       for (const [a, n] of beforeLooks) if (afterLooks.has(a)) bothLooks.set(a, Math.min(n, afterLooks.get(a)));
       const frameLooks = looks(atoms);
-      extra = minus(frameLooks, unionLooks);
+      // What fades as it grows (*: under a fade, any look): one of before's or after's that it is, as many as they draw.
+      const anyLook = (a) => a.replace(/\|[^|]*$/, "|*");
+      const unionAny = new Map();
+      for (const [a, n] of unionLooks) unionAny.set(anyLook(a), (unionAny.get(anyLook(a)) ?? 0) + n);
+      const [fading, firm] = [true, false].map((faded) => new Map([...frameLooks].filter(([a]) => a.endsWith("|*") === faded)));
+      extra = [...minus(firm, unionLooks), ...minus(fading, unionAny)];
       missing = minus(bothLooks, frameLooks);
       if (!extra.length && !missing.length) {
         states.push("moving");
@@ -519,6 +525,8 @@ async function selfTest(page) {
     ["words gone a frame before the new ones", "next(() => { a.textContent = ''; }); next(() => { a.textContent = 'new'; });", ["blank"]],
     ["after, then before again, then after", "next(() => { a.textContent = 'B'; }); next(() => { a.textContent = 'first'; }); next(() => { a.textContent = 'B'; });", ["flicker"]],
     ["a box growing, animated", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; });", []],
+    ["a row growing and fading in at once", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'grown'; x.style.cssText = 'height:16px;overflow:hidden'; box.insertBefore(x, c); x.animate([{ height: '0px', opacity: 0 }, { height: '16px', opacity: 1 }], { duration: 200 }); });", []],
+    ["new words fading in while a box grows", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'never'; box.append(x); x.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 400 }); }); next(() => {}); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
     ["a spinner turning", "c.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 300, iterations: Infinity });", []],
   ];
   const results = [];

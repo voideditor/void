@@ -736,11 +736,11 @@ it's about (`--text-sm`, `--faint`, one line, cut short), only where nothing aro
 background agent's call), then its question or line (`--text-lg`, 500), then what answers it: its options as a question's
 are (a radio or a checkbox each, its words, what it means under them), then Something else…; the secret's hidden field and
 "Encrypted on your computer. The AI never sees this key."; a field to reply on (`ReplyField`), Enter sending it; a plugin
-tool's input, as it's to be given (Code). Under it, on the card's own `--bg` as a dialog's buttons are (no strip of a gray
-of its own), 12 in as its words are: "2 of 5" at its left while there's more than one step, the step's buttons at its
-right, its main one last: Skip and Next (Submit on its call's last question; either only once it's answered), Skip and
-Save, Deny, Always allow (a plugin's tool) and Allow; none for a field to reply on. Enter presses the main one. Answered, a
-step goes at once, and the next one waiting shows. What a chat-mode reply ended waiting
+tool's input, as it's to be given (Code). Under it, on the card's own `--bg` (no strip of a gray of its own), 12 in as its
+words are: the step's buttons at its left, under its words, its main one first: Next and Skip (Submit on its call's last
+question; either only once it's answered), Save and Skip, Allow, Always allow (a plugin's tool) and Deny; none for a field
+to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one. Answered, a step goes at
+once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat view, every ask a chat waits on (its replies', its background agents', and a spec's seen in
 Chat view) is in one, over its input box (in its column, 6 over it, under the plan and Running), never in

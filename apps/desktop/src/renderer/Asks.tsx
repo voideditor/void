@@ -120,7 +120,7 @@ interface ShellProps {
   children?: ReactNode;
 }
 
-/** A step: what it's about, its question or line, what answers it; under it a strip, how far along at its left, its buttons at its right. */
+/** A step: what it's about, its question or line, what answers it; under it its buttons at its left (its main one first), how far along at its right. */
 function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -135,8 +135,8 @@ function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps)
       </div>
       {(count || buttons) && (
         <div className="asks-foot">
-          {count && <span className="asks-count">{count}</span>}
           {buttons}
+          {count && <span className="asks-count">{count}</span>}
         </div>
       )}
     </form>
@@ -164,8 +164,8 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
   if (!question) return null;
   const buttons = (
     <>
-      <button type="button" className="button" onClick={skip}>Skip</button>
       <button type="submit" className="button primary" disabled={!ready}>{next ? "Next" : "Submit"}</button>
+      <button type="button" className="button" onClick={skip}>Skip</button>
     </>
   );
   return (
@@ -215,7 +215,7 @@ function Options({ question: q, answer: key, answers, setAnswers }: { question: 
   );
 }
 
-/** A tool call to allow: all of what it does (a plugin's, its input too); Deny, Always allow (a plugin's), Allow. */
+/** A tool call to allow: all of what it does (a plugin's, its input too); Allow, Always allow (a plugin's), Deny. */
 function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: string | null; onDone: () => void }) {
   const answer = (value: RequestAnswer) => {
     ask.answer(value);
@@ -223,9 +223,9 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
   };
   const buttons = (
     <>
-      <button type="button" className="button" onClick={() => answer(false)}>Deny</button>
-      {ask.always && <button type="button" className="button" onClick={() => answer("always")}>Always allow</button>}
       <button type="submit" className="button primary">Allow</button>
+      {ask.always && <button type="button" className="button" onClick={() => answer("always")}>Always allow</button>}
+      <button type="button" className="button" onClick={() => answer(false)}>Deny</button>
     </>
   );
   return (
@@ -244,8 +244,8 @@ function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: strin
   };
   const buttons = (
     <>
-      <button type="button" className="button" onClick={() => answer(null)}>Skip</button>
       <button type="submit" className="button primary" disabled={!value}>Save</button>
+      <button type="button" className="button" onClick={() => answer(null)}>Skip</button>
     </>
   );
   return (

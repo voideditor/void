@@ -183,25 +183,32 @@ const saved = (t) => JSON.parse(threadFile(t));
   const first = await step();
   check(
     JSON.stringify(first) ===
-      JSON.stringify({ steps: ["Database*", "Scope"], title: "Which database should we use?", radios: 2, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…", count: "1 of 2", buttons: ["Skip", "Next"] }),
+      JSON.stringify({ steps: ["Database*", "Scope"], title: "Which database should we use?", radios: 2, checkboxes: 0, options: ["Postgres What production runs", "SQLite No server to run"], other: "Something else…", count: "1 of 2", buttons: ["Next", "Skip"] }),
     "the questions are steps of the sequence over the input box, by their labels: the first shown, a radio button per option and a box for an answer of one's own",
     first,
   );
-  // One surface, as a dialog is: its buttons on the card's own background (no strip of a gray of their own), as far in from
-  // its right and its bottom as its words are from its left.
+  // One surface: its buttons on the card's own background (no strip of a gray of their own), at its left under its words, its
+  // main one first, as far in from its bottom as its words are from its left; how far along at its right, as far in.
   const foot = await asks.evaluate((el) => {
     const card = el.getBoundingClientRect();
     const strip = el.querySelector(".asks-foot");
-    const last = strip?.querySelector("button:last-child")?.getBoundingClientRect();
+    const first = strip?.querySelector("button")?.getBoundingClientRect();
+    const count = strip?.querySelector(".asks-count")?.getBoundingClientRect();
     const title = el.querySelector(".asks-title")?.getBoundingClientRect();
     return {
       fill: strip && getComputedStyle(strip).backgroundColor,
-      left: title && Math.round(title.left - card.left),
-      right: last && Math.round(card.right - last.right),
-      bottom: last && Math.round(card.bottom - last.bottom),
+      main: strip?.querySelector("button")?.classList.contains("primary"),
+      words: title && Math.round(title.left - card.left),
+      left: first && Math.round(first.left - card.left),
+      bottom: first && Math.round(card.bottom - first.bottom),
+      count: count && Math.round(card.right - count.right),
     };
   });
-  check(foot.fill === "rgba(0, 0, 0, 0)" && foot.right === foot.left && foot.bottom === foot.left, "its buttons on the card's own background, no gray strip, as far in from its right and bottom as its words from its left", foot);
+  check(
+    foot.fill === "rgba(0, 0, 0, 0)" && foot.main && foot.left === foot.words && foot.bottom === foot.words && foot.count === foot.words,
+    "its buttons on the card's own background, no gray strip, at its left under its words, its main one first; how far along at its right",
+    foot,
+  );
   check((await page.locator(".messages .asks, .messages .question-option").count()) === 0, "nothing of them in the chat: its call is a line");
   const next = asks.getByRole("button", { name: "Next" });
   check(await next.isDisabled(), "Next waits until the question has an answer");
@@ -227,7 +234,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const second = await step();
   check(
     JSON.stringify(second) ===
-      JSON.stringify({ steps: ["Database", "Scope*"], title: "Which parts should change?", radios: 0, checkboxes: 3, options: ["API", "Web", "CLI"], other: "Something else…", count: "2 of 2", buttons: ["Skip", "Submit"] }),
+      JSON.stringify({ steps: ["Database", "Scope*"], title: "Which parts should change?", radios: 0, checkboxes: 3, options: ["API", "Web", "CLI"], other: "Something else…", count: "2 of 2", buttons: ["Submit", "Skip"] }),
     "Next shows the next: checkboxes for several, Submit on the last",
     second,
   );
@@ -259,7 +266,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await asks.locator(".question-option").first().waitFor();
   const one = await notified();
   check(one === "Answer a question · Plan the API", "one question: Answer a question", one);
-  check((await asks.locator(".asks-steps, .asks-count").count()) === 0 && (await asks.locator(".asks-foot button").allTextContents()).join() === "Skip,Submit", "one step: no steps along the top, no count; Skip and Submit");
+  check((await asks.locator(".asks-steps, .asks-count").count()) === 0 && (await asks.locator(".asks-foot button").allTextContents()).join() === "Submit,Skip", "one step: no steps along the top, no count; Submit and Skip");
   await asks.getByRole("button", { name: "Skip" }).click();
   await replyDone(A);
   check(saved(A).messages.at(-1).text.includes("The user skipped these questions."), "Skip tells the agent they were skipped", saved(A).messages.at(-1).text);
@@ -279,7 +286,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     note: el.querySelector(".secret-note")?.textContent,
     reply: el.querySelector(".reply-field") !== null,
   }));
-  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Skip", "Save"], note: "Encrypted on your computer. The AI never sees this key.", reply: false }), "Skip and Save, its main one last", card);
+  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on your computer. The AI never sees this key.", reply: false }), "Save and Skip, its main one first", card);
   await shot("light-secret");
   await asks.locator(".secret-input").fill(SECRET);
   await save.click();
@@ -293,7 +300,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await asks.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 8000 });
   const command = await notified();
   check(command === "Allow a command: echo token=$DEMO_TOKEN · Plan the API", "so does a command waiting to be allowed", command);
-  check((await asks.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await asks.locator(".asks-foot button").allTextContents()).join() === "Deny,Allow", "all of what it runs, then Deny and Allow");
+  check((await asks.locator(".asks-title").innerText()) === "Run echo token=$DEMO_TOKEN" && (await asks.locator(".asks-foot button").allTextContents()).join() === "Allow,Deny", "all of what it runs, then Allow and Deny");
   await asks.getByRole("button", { name: "Allow", exact: true }).click();
   await replyDone(A);
   const ran = saved(A).messages.at(-1).text;

@@ -491,8 +491,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     };
   });
   check(
-    same(secretShown, { under: ["asks"], reason: "To deploy it.", placeholder: "SPEC_TOKEN", note: "Encrypted on your computer. The AI never sees this key.", buttons: ["Skip", "Save"], view: false }),
-    "a secret the agent asks for shows under the item its call names, Skip and Save, and not after the items",
+    same(secretShown, { under: ["asks"], reason: "To deploy it.", placeholder: "SPEC_TOKEN", note: "Encrypted on your computer. The AI never sees this key.", buttons: ["Save", "Skip"], view: false }),
+    "a secret the agent asks for shows under the item its call names, Save and Skip, and not after the items",
     secretShown,
   );
   await shot("secret");

@@ -1,25 +1,38 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
-import { FaGithub } from "react-icons/fa";
-import { FiDownload } from "react-icons/fi";
-import { LuAppWindow, LuArrowLeft, LuArrowRight, LuCheck, LuChevronDown, LuChevronRight, LuGlobe, LuInfo, LuPanelRight, LuPlus, LuRotateCw } from "react-icons/lu";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import {
+  LuAppWindow,
+  LuArrowLeft,
+  LuArrowRight,
+  LuCheck,
+  LuChevronDown,
+  LuChevronRight,
+  LuGlobe,
+  LuInfo,
+  LuPanelRight,
+  LuPause,
+  LuPlus,
+  LuRocket,
+  LuRotateCcw,
+  LuRotateCw,
+} from "react-icons/lu";
 import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
 
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
-const ITEM = "Try three animations for the hero's cube";
+const ITEM = "Try three simulations for the home page";
 
 /**
- * Each agent's take on the site's cube (Agent 1, 2, 3): its preview's title, the brand's animation it plays (its loop and first
- * frame in public/previews, rendered from brand/void-logo/3d by its tools/frames.mjs), and the port its server got (a free one,
- * picked by the app).
+ * Each agent's simulation (Agent 1, 2, 3): its page's title, what it is (the page's line under it), the simulation it runs
+ * (previews-sims.ts), and the port its server got (a free one, picked by the app).
  */
-const DESIGNS = [
-  { title: "Stardust", film: "stardust", port: 53187 },
-  { title: "Assembly", film: "assembly", port: 53104 },
-  { title: "Hypercube", film: "hypercube", port: 53121 },
+const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
+  { title: "Orbits", line: "A star, five planets, a moon and a comet", sim: "orbits", port: 53187 },
+  { title: "Ink", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
+  { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
 ];
 
 /** The order the agents finish in: Agent 2's, then 3's, then 1's. A note under the item each, in that order. */
@@ -54,12 +67,12 @@ const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes
 const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
- * The walkthrough, in milliseconds from its start (about 22s). The item's in the input box at once, whole, and is sent; the
- * Swarm Manager starts three agents (a tab each). They finish out of order (2, 3, then 1), each with a preview of the site
- * running, its cube their take on it, and as each does, the Swarm Manager's note comes in under the item: a link to its
- * preview, named by its agent's tab. The user clicks the first: its page opens beside the spec at once, in the Swarm
- * Manager's column, loading a moment as its server starts, then there, its cube playing; the user stays on the spec, where
- * the others come in and the item's done. Then the last: Agent 1's page, the same way, in its place.
+ * The walkthrough, in milliseconds from its start (about 27s). The item's in the input box at once, whole, and is sent; the
+ * Swarm Manager starts three agents (a tab each). They finish out of order (2, 3, then 1), each with a preview of its
+ * simulation running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its
+ * agent's tab. The user clicks each in turn, as it comes: its page opens beside the spec at once, in the Swarm Manager's column,
+ * loading a moment as its server starts, then there, its simulation running; the user stays on the spec, where the others come
+ * in and the item's done. Agent 1's page, the last, stays.
  */
 function script() {
   const s = new Script<Frame>();
@@ -72,8 +85,8 @@ function script() {
   });
   const at = (ms: number, apply: (f: Frame) => void) => s.at(sent + ms, apply);
   for (const n of [1, 2, 3]) at(1000 + (n - 1) * 400, (f) => void (f.agents = n));
-  for (const ms of [6000, 10000, 13000]) at(ms, (f) => void f.notes++);
-  at(13600, (f) => void (f.item = "done"));
+  for (const ms of [5200, 9400, 13600]) at(ms, (f) => void f.notes++);
+  at(14200, (f) => void (f.item = "done"));
   /**
    * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the spec at once,
    * in the Swarm Manager's column, loading while its server starts, then there.
@@ -89,12 +102,13 @@ function script() {
     });
     at(ms + 1350 + 1200, (f) => void (f.loading = false));
   };
-  preview(0, 7300);
-  preview(2, 14600);
-  at(17800, (f) => void (f.pointer = "out"));
-  at(18700, (f) => void (f.pointer = null));
+  preview(0, 6200);
+  preview(1, 11200);
+  preview(2, 16600);
+  at(20200, (f) => void (f.pointer = "out"));
+  at(21100, (f) => void (f.pointer = null));
   // A while on the spec and Agent 1's page beside it before it ends.
-  at(21500, () => {});
+  at(26500, () => {});
   return s.sorted();
 }
 
@@ -106,10 +120,10 @@ function find(win: HTMLElement, to: Target): Element | null {
 }
 
 /**
- * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making its take on the
- * site's cube and starting a preview of the site with it, finishing out of order; the Swarm Manager's note under the item for
- * each, a link to its preview, named by its agent's tab (Agent 2 › Assembly); clicked, its page opens beside the spec, in the
- * Swarm Manager's own column, running at its own address, the user staying where they are.
+ * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
+ * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
+ * named by its agent's tab (Agent 2 › Ink); clicked, its page opens beside the spec, in the Swarm Manager's own column,
+ * running at its own address, the user staying where they are.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -142,7 +156,7 @@ export default function PreviewsDemo() {
     rise(win, start, text, item.querySelectorAll(".aw-id, .aw-state, .aw-chevron"));
   }, [sent]);
 
-  // The pointer: in from the window's foot to the first note's link, a click; to the last note's link, a click; then off.
+  // The pointer: in from the window's foot to the first note's link, a click; to each next note's link, a click; then off.
   const pointer = frame.pointer;
   const pointing = pointer === null ? "" : pointer === "out" ? "out" : `${JSON.stringify(pointer.to)}:${pointer.press}`;
   useLayoutEffect(() => {
@@ -178,10 +192,10 @@ export default function PreviewsDemo() {
         ref={windowRef}
         className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
         role="img"
-        aria-label="Void: a task's Swarm Manager hands three animations for the site's cube to three agents, which finish out of order, each with a preview of the site running; under the item, a link to each preview, named by its agent's tab, which opens the page running beside the spec, its cube playing"
+        aria-label="Void: a task's Swarm Manager hands three simulations for a home page to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
       >
-        <Sidebar projects={["desktop", "site", "api"]} board={null} />
-        <TitleBar project="site" title="Hero cube" />
+        <Sidebar projects={["desktop", "sim", "api"]} board={null} />
+        <TitleBar project="sim" title="Home page" />
 
         <main className="aw-main">
           <div className="aw-tabs">
@@ -258,15 +272,16 @@ function Crumb({ design, over }: { design: number; over: boolean }) {
 
 /**
  * The Swarm Manager's column: the browser tab a preview opened in, at its address, its page; `loading` (its server starting), the tab
- * named by its host as it has no title yet, its reload a spinner, its page blank. Its cube plays while the walkthrough does (`play`).
+ * named by its host as it has no title yet, its reload a spinner, its page blank. Its simulation runs while the walkthrough does
+ * (`play`).
  */
 function Browser({ design, loading, play }: { design: number; loading: boolean; play: boolean }) {
-  const port = DESIGNS[design]?.port;
+  const page = DESIGNS[design] ?? DESIGNS[0];
   return (
     <div className="pv-panel">
       <div className="aw-tabs pv-tabs">
         <span className="aw-tab selected">
-          <LuGlobe /> {loading ? `localhost:${port}` : "Void"}
+          <LuGlobe /> {loading ? `localhost:${page.port}` : page.title}
         </span>
         <LuPlus className="aw-tab-add" />
       </div>
@@ -274,66 +289,90 @@ function Browser({ design, loading, play }: { design: number; loading: boolean; 
         <LuArrowLeft className="pv-off" />
         <LuArrowRight className="pv-off" />
         {loading ? <Spinner /> : <LuRotateCw />}
-        <span className="pv-address">http://localhost:{port}/</span>
+        <span className="pv-address">http://localhost:{page.port}/</span>
       </div>
-      <div className="pv-viewport">{!loading && <Page design={design} play={play} />}</div>
+      <div className="pv-viewport">{!loading && <Page key={design} design={design} play={play} />}</div>
     </div>
   );
 }
 
 /**
- * A take's page, as it runs: the site itself (site-header.tsx, page.tsx's hero), dark as it is, its header over its hero, the
- * copy and then the cube, which is the agent's animation.
+ * An agent's page, as it runs: its simulation across the whole of it, live, its name and what it is at its top left, its
+ * controls along its foot and its readout at the right of them, as the simulation keeps it.
  */
 function Page({ design, play }: { design: number; play: boolean }) {
-  const film = DESIGNS[design]?.film ?? "stardust";
+  const page = DESIGNS[design] ?? DESIGNS[0];
+  const stat = useRef<HTMLSpanElement>(null);
   return (
-    <div className="pv-site">
-      <div className="pv-site-bar">
-        <span className="pv-site-lockup">
-          <img src="/brand/cube.png" alt="" />
-          Void
-        </span>
-        <span>Enterprise</span>
-        <span>Blog</span>
-        <span>GitHub</span>
-        <span className="pv-site-button primary">Download</span>
+    <div className="pv-sim">
+      <Canvas sim={page.sim} play={play} stat={stat} />
+      <div className="pv-sim-head">
+        <b>{page.title}</b>
+        <span>{page.line}</span>
       </div>
-      <div className="pv-site-hero">
-        <div className="pv-site-copy">
-          <h4>Get more done with your AI agents.</h4>
-          <p>New interfaces for working with specs, swarms, and dispatch agents.</p>
-          <div className="pv-site-buttons">
-            <span className="pv-site-button primary">
-              <FiDownload />
-              Download
-            </span>
-            <span className="pv-site-button">
-              <FaGithub />
-              GitHub
-            </span>
-          </div>
-        </div>
-        <div className="pv-site-cube">
-          <Film key={film} name={film} play={play} />
-        </div>
+      <div className="pv-sim-foot">
+        <Controls sim={page.sim} />
+        <span ref={stat} className="pv-sim-stat" />
       </div>
     </div>
   );
 }
 
 /**
- * The agent's cube: its loop, muted, round and round from its start once the page is there, its first frame (its poster) till
- * it plays. Not loaded at all (only its first frame) while the walkthrough isn't playing: as the page is first drawn, at its
- * end, and with reduced motion.
+ * The simulation, drawn into its canvas: running once the walkthrough plays; with reduced motion, one frame of it, still; else
+ * (as the page is first drawn, at its end) not at all.
  */
-function Film({ name, play }: { name: string; play: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
+function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObject<HTMLSpanElement | null> }) {
+  const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const video = ref.current;
-    if (!video || !play) return;
-    video.muted = true;
-    video.play().catch(() => {});
-  }, [play]);
-  return <video ref={ref} className="pv-film" src={`/previews/${name}.mp4`} poster={`/previews/${name}.webp`} muted loop playsInline preload="none" />;
+    const canvas = ref.current;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!canvas || !(play || still)) return;
+    return runSim(canvas, sim, still, (text) => {
+      if (stat.current) stat.current.textContent = text;
+    });
+  }, [sim, play, stat]);
+  return <canvas ref={ref} className="pv-sim-canvas" />;
+}
+
+/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Ink's two sliders, Slingshot's Launch. */
+function Controls({ sim }: { sim: SimKind }) {
+  if (sim === "ink")
+    return (
+      <>
+        <Slider label="Viscosity" at={0.25} />
+        <Slider label="Swirl" at={0.7} />
+      </>
+    );
+  if (sim === "slingshot")
+    return (
+      <span className="pv-sim-button">
+        <LuRocket />
+        Launch
+      </span>
+    );
+  return (
+    <>
+      <span className="pv-sim-button">
+        <LuPause />
+        Pause
+      </span>
+      <span className="pv-sim-button">
+        <LuRotateCcw />
+        Reset
+      </span>
+    </>
+  );
+}
+
+/** A slider: its name over its track, filled to its knob, `at` (0 to 1) along it. */
+function Slider({ label, at }: { label: string; at: number }) {
+  return (
+    <span className="pv-sim-slider">
+      {label}
+      <span className="pv-sim-track">
+        <span style={{ width: `${at * 100}%` }} />
+      </span>
+    </span>
+  );
 }

@@ -81,15 +81,12 @@
   text-overflow: ellipsis;
 }
 
-/* The page under the bar, black, as its cube's loop is (scripts/render-previews.mjs): on the site's own (--bg), a little
-   lighter, the loop's square would show round the cube. */
+/* The page under the bar: black till it's drawn, as space is. */
 .pv-viewport {
-  --pv-black: #000;
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: var(--pv-black);
-  container-type: size;
+  background: #000;
 }
 
 /* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),
@@ -125,161 +122,116 @@
   padding-bottom: 3px;
 }
 
-/* ---- A take's page: the site itself, a little over half its size, as in a narrow window: its header (site-header.tsx) over
-   its hero (page.tsx), the copy over the cube, as the site has them on an upright screen. Its own font, and its colors
-   (globals.css's tokens). */
-.pv-site {
-  display: flex;
-  flex-direction: column;
+/* ---- An agent's page: its simulation across the whole of it (previews-sims.ts), and over it, small, as a page's words are in
+   a narrow window: its name and what it is at its top left; its controls along its foot, its readout at the right of them. */
+.pv-sim {
+  position: relative;
   height: 100%;
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   line-height: 1;
-  -webkit-font-smoothing: antialiased;
 }
 
-/* Its header: the lockup at the left (the cube 12 by 13.5, Void at 10, semibold); Enterprise, Blog and GitHub at the right;
-   then Download; a line at its foot. */
-.pv-site-bar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 36px;
-  padding: 0 13px;
-  box-shadow: inset 0 -1px 0 var(--line);
-  font-size: 8px;
-  font-weight: 500;
-}
-
-.pv-site-bar > span {
-  padding: 0 8px;
-  white-space: nowrap;
-}
-
-.pv-site-bar > .pv-site-lockup {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-right: auto;
-  padding: 0;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-
-.pv-site-lockup img {
+.pv-sim-canvas {
+  position: absolute;
+  inset: 0;
   display: block;
-  width: 12px;
-  height: 13.5px;
+  width: 100%;
+  height: 100%;
 }
 
-.pv-site-bar > .pv-site-button {
-  height: 18px;
-  margin-left: 6px;
-  padding: 0 7px;
-  border-radius: 4px;
-}
-
-/* Its hero: the copy (the name, the tagline, then Download and GitHub, one over the other, in the middle of the copy's column),
-   then the cube in the room left under it. */
-.pv-site-hero {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  padding: 0 13px;
-}
-
-.pv-site-copy {
-  flex: none;
-  width: min(100%, 210px);
-  padding-top: 30px;
-}
-
-.pv-site-copy h4 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 340;
-  line-height: 1.04;
-  letter-spacing: -0.032em;
-  text-wrap: balance;
-}
-
-.pv-site-copy p {
-  margin: 8px 0 0;
-  color: var(--lead);
-  font-size: 8.8px;
-  line-height: 1.48;
-  text-wrap: pretty;
-}
-
-.pv-site-buttons {
+.pv-sim-head {
+  position: absolute;
+  top: 14px;
+  left: 14px;
   display: flex;
   flex-direction: column;
-  gap: 5.5px;
-  width: min(100%, 132px);
-  margin: 14px auto 0;
+  gap: 5px;
 }
 
-/* The site's buttons, a little over half their size: Download, its primary, white; GitHub on the page's black, its line round it. */
-.pv-site-button {
+.pv-sim-head b {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pv-sim-head span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.pv-sim-foot {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 8.5px;
+}
+
+/* A control: on a glass of the page's black, a faint line round it. */
+.pv-sim-button {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 4px;
-  height: 22px;
-  border: 1px solid var(--line);
-  border-radius: 4.5px;
-  background: var(--pv-black);
-  color: var(--text);
-  font-size: 7.7px;
-  font-weight: 500;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(4px);
 }
 
-.pv-site-button.primary {
-  border-color: var(--text);
+.aw .pv-sim-button svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* A slider: its name over its track, the track filled to its knob. */
+.pv-sim-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 72px;
+  padding-bottom: 3px;
+  color: var(--muted);
+}
+
+.pv-sim-track {
+  position: relative;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.pv-sim-track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 1px;
   background: var(--text);
-  color: var(--pv-black);
 }
 
-.aw .pv-site-button svg {
+.pv-sim-track span::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -4px;
   width: 8px;
   height: 8px;
+  border-radius: 50%;
+  background: var(--text);
 }
 
-/* The cube, as large as the room under the copy allows, 300 at most: the agent's loop, on the page's black as its frames are. */
-.pv-site-cube {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-}
-
-.pv-film {
-  display: block;
-  height: min(100%, 300px);
-  max-width: 100%;
-  aspect-ratio: 1;
-  object-fit: contain;
-}
-
-/* A short page (a phone's, under its chat): the copy higher, Download and GitHub side by side, so the cube has room. */
-@container (max-height: 360px) {
-  .pv-site-copy {
-    padding-top: 16px;
-  }
-
-  .pv-site-buttons {
-    flex-direction: row;
-    width: 100%;
-    margin-top: 12px;
-  }
-
-  .pv-site-buttons > * {
-    flex: 1;
-  }
+/* Its readout, as the simulation keeps it: at the right, its figures all one width, so they don't jump as they change. */
+.pv-sim-stat {
+  margin-left: auto;
+  padding-bottom: 1px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Narrower: the sidebar gone (app-window.css), the browser a little narrower; narrower still, narrower again. */

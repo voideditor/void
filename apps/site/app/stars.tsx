@@ -1,27 +1,28 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { LuCheck, LuCrosshair, LuSearch, LuX } from "react-icons/lu";
-import { Avatar, ME, MORGAN, Replay } from "./app-window";
+import { LuCheck, LuCrosshair, LuX } from "react-icons/lu";
+import { Avatar, BotRobot, ME, MORGAN, Replay, type BotColor } from "./app-window";
 import { usePlayback } from "./walkthrough";
 
 /*
  * Self-steering's stars: suns (drawn in CSS, stars.css), and spaceships flying out from one to take the rest, a tree of them. A
- * ship that's steered heads a little off course; what steers agents in Void (a spec's items, reviewer agents, tasks
+ * ship that's steered heads a little off course; what steers agents in Void (a spec's items, PR reviewers, tasks
  * from the board, tests that fail) shows over its way, then drops straight into it as it passes under; and it turns back,
  * straight at its sun's middle. Every ship flies at the same speed the whole way; nothing grows or shrinks. A scene is laid out in
  * its own units (`width` by `height`), scaled to fit, and drawn for a moment of it (draw), each frame as it plays.
  */
 
 type Point = { x: number; y: number };
-type Kind = "spec" | "review" | "task" | "test";
+type Kind = "spec" | "bot" | "task" | "test";
 
-/** What a ship picks up: a spec's item (its number), a reviewer, a task (who made it), or its tests' failing (how many). */
+/** What a ship picks up: a spec's item (its number), a PR reviewer (its color), a task (who made it), or its tests' failing (how many). */
 interface Item {
   kind: Kind;
   text: string;
   n?: number;
   person?: string;
+  color?: BotColor;
 }
 
 interface SunDef {
@@ -270,7 +271,7 @@ function ShipArt() {
   );
 }
 
-/** What a ship picks up, as the app draws it: a spec's item (its number, a check), a reviewer (its magnifier), a task (who made it). */
+/** What a ship picks up, as the app draws it: a spec's item (its number, a check), a PR reviewer (its robot), a task (who made it). */
 function ItemArt({ item }: { item: Item }) {
   if (item.kind === "spec")
     return (
@@ -280,10 +281,10 @@ function ItemArt({ item }: { item: Item }) {
         <span>{item.text}</span>
       </>
     );
-  if (item.kind === "review")
+  if (item.kind === "bot")
     return (
       <>
-        <LuSearch />
+        <BotRobot className="aw-bot" data-color={item.color} />
         <span>{item.text}</span>
       </>
     );
@@ -391,7 +392,7 @@ function Sky({ scene }: { scene: Scene }) {
   // As it's drawn before it plays (and without scripts, and with reduced motion): every sun ours, a ship parked on each.
   return (
     <>
-      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, reviewers, tasks or failing tests, and turns back straight at its sun">
+      <div ref={frameRef} className="stars" style={{ aspectRatio: `${scene.width} / ${scene.height}` }} role="img" aria-label="Spaceships flying out from one sun to take the rest, a tree of them; one that heads a little off course picks up a spec's items, PR reviewers, tasks or failing tests, and turns back straight at its sun">
         <div ref={worldRef} className="stars-world" style={{ width: scene.width, height: scene.height }}>
           {scene.suns.map((m, i) => (
             <div key={m.id} data-sun={m.id} className="sun ours" style={{ left: m.x, top: m.y, width: m.r * 2, height: m.r * 2, ["--r" as string]: m.r, ["--h" as string]: HUES[i % HUES.length], ["--d" as string]: (i * 0.618) % 1 }}>
@@ -435,7 +436,7 @@ function Sky({ scene }: { scene: Scene }) {
 }
 
 /**
- * B: a tree, growing to the right. A spec's items steer the first ship, reviewers the second, a task from the board each
+ * B: a tree, growing to the right. A spec's items steer the first ship, PR reviewers the second, a task from the board each
  * of the three after, and failing tests each of the last five.
  */
 const TREE: Scene = {
@@ -472,8 +473,8 @@ const TREE: Scene = {
       after: "1",
       delay: 1500,
       items: [
-        { kind: "review", text: "Reviewer 1" },
-        { kind: "review", text: "Reviewer 2" },
+        { kind: "bot", text: "Code quality", color: "blue" },
+        { kind: "bot", text: "UI quality", color: "purple" },
       ],
     },
     { id: "a", from: "n2", to: "a", after: "2", delay: 1500, items: [{ kind: "task", text: "Retry webhooks with backoff", person: MORGAN }] },
@@ -504,7 +505,7 @@ const CLUSTER: Scene = {
   flights: [
     { id: "a", from: "home", to: "a", at: 900 },
     { id: "b", from: "home", to: "b", at: 1500, items: [{ kind: "spec", n: 3, text: "Keep tokens in the keychain" }] },
-    { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "review", text: "Reviewer 1" }] },
+    { id: "c", from: "a", to: "c", after: "a", delay: 900, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "d", from: "c", to: "d", after: "c", delay: 500 },
     { id: "e", from: "c", to: "e", after: "c", delay: 1200, items: [{ kind: "task", text: "Dark mode for settings", person: ME }] },
     { id: "f", from: "d", to: "f", after: "d", delay: 500 },
@@ -526,7 +527,7 @@ const RING: Scene = {
   flights: [
     { id: "e", from: "home", to: "e", at: 900, items: [{ kind: "spec", n: 4, text: "Retry webhooks with backoff" }] },
     { id: "se", from: "home", to: "se", at: 2400 },
-    { id: "sw", from: "home", to: "sw", at: 3600, items: [{ kind: "review", text: "Reviewer 1" }] },
+    { id: "sw", from: "home", to: "sw", at: 3600, items: [{ kind: "bot", text: "Code quality", color: "blue" }] },
     { id: "w", from: "home", to: "w", at: 5600 },
     { id: "n", from: "home", to: "n", at: 6800, items: [{ kind: "task", text: "Export invoices as CSV", person: MORGAN }] },
   ],

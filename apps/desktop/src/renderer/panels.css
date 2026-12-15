@@ -84,19 +84,16 @@
 }
 
 /*
- * A tab's end (TabItem): one slot, the ×'s (18 and a little: 24), whatever's in it: a tab's as wide with its lines as with
- * its × alone. A tab with a branch has its lines there once it has some, side by side on one line, added (--added, +) then
- * removed (--removed, −), 1.5 apart, no zero said (+4 alone, −3 alone), each two figures at most after its sign (7, 42, .3k,
- * 12k), --text-2xs in the font's condensed width, digits tabular, at the slot's right and 2 past it (3 in from the tab's edge),
- * reaching into its words' padding but never nearer them than 4 (28 in all); the few longer than that shrunk to fit. Its × over them takes their place while it's
- * pointed at. All of it picks the tab, as the tab's words do.
+ * A tab's end (TabItem): its branch's lines on one line, as everywhere they're shown (.line-counts: +N −M, each as numbers
+ * are shortened, 7, 128, 1.2K, 12K, 1.2M), and its × over their end, which takes their place while it's pointed at. As
+ * wide as they are, at least the ×'s 18 (kept from the first as soon as the tab has a branch to count). All of it picks the
+ * tab, as the tab's words do.
  */
 .main-tab-end {
-  position: relative;
   display: grid;
   flex: none;
   align-items: center;
-  width: 24px;
+  min-width: 18px;
   height: 100%;
   margin-right: 5px;
   cursor: pointer;
@@ -113,18 +110,7 @@
 
 /* Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). */
 .main-tab-lines {
-  position: absolute;
-  top: 50%;
-  right: -2px;
-  display: flex;
-  gap: 1.5px;
   pointer-events: none;
-  font-size: var(--text-2xs);
-  font-variant-numeric: tabular-nums;
-  font-variation-settings: "wdth" 60;
-  white-space: nowrap;
-  transform: translateY(-50%) scale(var(--fit, 1));
-  transform-origin: right center;
 }
 
 .main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {

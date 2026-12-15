@@ -439,7 +439,7 @@ svg {
   color: var(--removed);
 }
 
-/* Lines added and removed (+N −M, LineCounts), wherever they're shown (a row, a tab, Changes): `--text-sm`, digits tabular. */
+/* Lines added and removed (+N −M, LineCounts), wherever they're shown (a row, a tab, Changes): `--text-sm` (a tab's a size down), digits tabular. */
 .line-counts {
   display: inline-flex;
   flex: none;

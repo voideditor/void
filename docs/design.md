@@ -904,10 +904,11 @@ last change, as it's left, and as it closes; no Save button.
   branch's, each its icon, title, number and when, one picked opening as a PR tab; "No pull requests" with none), and its
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
-  characters as say each: 128, 1.2K). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, on one line as
-  everywhere (`.line-counts`: `--added` +, then `--removed` −, the signs saying it without the colors too, `--text-sm`,
-  digits tabular, each as numbers are shortened: +7, +128, +1.2K, +12K, +1.2M), its slot as wide as they are, at least
-  the ×'s 18 (kept from the first). Pointed at, its × takes their place at their end. All of the slot
+  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, on one line as
+  everywhere (`.line-counts`: `--added` +, then `--removed` −, the signs saying it without the colors too, a size down,
+  `--text-xs`, digits tabular, each as numbers are shortened: +7, +128, +1.2k, +12k, +1.2m), its slot as wide as they are, at
+  least the ×'s 18 (kept from the first). Pointed at, they stay, its × over their end on a fade: they fade out over the 12
+  before it, gone under it. All of the slot
   picks the tab, as its words do (a tab with an × has the × there, pointed at). The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯

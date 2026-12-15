@@ -85,9 +85,9 @@
 
 /*
  * A tab's end (TabItem): its branch's lines on one line, as everywhere they're shown (.line-counts: +N −M, each as numbers
- * are shortened, 7, 128, 1.2K, 12K, 1.2M), and its × over their end, which takes their place while it's pointed at. As
- * wide as they are, at least the ×'s 18 (kept from the first as soon as the tab has a branch to count). All of it picks the
- * tab, as the tab's words do.
+ * are shortened, 7, 128, 1.2k, 12k, 1.2m), a size down (--text-xs), and its × over their end while it's pointed at, on a
+ * fade: they fade out over the 12 before it, gone under it. As wide as they are, at least the ×'s 18 (kept from the first as
+ * soon as the tab has a branch to count). All of it picks the tab, as the tab's words do.
  */
 .main-tab-end {
   display: grid;
@@ -108,13 +108,14 @@
   margin-right: 0;
 }
 
-/* Only to read: the × over them takes the click (faded, they'd still be on top: a faded thing is drawn over). */
-.main-tab-lines {
+/* Only to read: the × over them takes the click. */
+.main-tab-end > .main-tab-lines {
+  font-size: var(--text-xs);
   pointer-events: none;
 }
 
 .main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-end:has(.main-tab-close) > .main-tab-lines {
-  opacity: 0;
+  mask-image: linear-gradient(to left, transparent 18px, #000 30px);
 }
 
 /* The column beside the chat's tabs: they move the window, as the chat's header does, but for its tabs and buttons. */

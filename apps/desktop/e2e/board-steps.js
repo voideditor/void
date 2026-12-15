@@ -358,12 +358,12 @@ const reviewers = () => {
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
   await sleep(250);
-  const hovered = await agentTab.evaluate((t) => ({ lines: getComputedStyle(t.querySelector(".main-tab-lines")).opacity, close: getComputedStyle(t.querySelector(".main-tab-close")).opacity }));
+  const hovered = await agentTab.evaluate((t) => ({ lines: getComputedStyle(t.querySelector(".main-tab-lines")).opacity, fade: getComputedStyle(t.querySelector(".main-tab-lines")).maskImage.includes("gradient"), close: getComputedStyle(t.querySelector(".main-tab-close")).opacity }));
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", "−0", true], ["Agent 1", "+2", "−0", true]]) && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines at its end, on one line, removed after added (+4 −0, +2 −0); pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+4", "−0", true], ["Agent 1", "+2", "−0", true]]) && same(hovered, { lines: "1", fade: true, close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's branch's lines at its end, on one line, removed after added (+4 −0, +2 −0); pointed at, they stay, its × over their end on a fade, the tab as wide",
     { tabLines, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.

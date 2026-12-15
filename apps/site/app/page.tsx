@@ -31,7 +31,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Organized swarms</h2>
         <p className="feature-line">
-          Work with a Swarm Manager instead of micromanaging every subagent. The Swarm Manager elevates UI, proposals, and questions from your agents.
+          Work with a Swarm Manager instead of micromanaging every subagent. The Swarm Manager elevates UI, proposals, and questions from its agents.
         </p>
         <div className="showcase-frame">
           <PreviewsDemo />

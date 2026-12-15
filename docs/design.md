@@ -505,7 +505,7 @@ Words in `--accent`, underlined in `--faint` 3px under them, the line in their c
 the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
 a Swarm Manager links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
-Reviewer 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
+Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
 words; clicking opens the chat, as its row does. A preview a reply links (A preview: `[its title](void-desktop://chat/<its
 agent's chat>/preview/<id>)`) is one link too, a crumb: its agent, named as its tab is (else its chat's title), › (`ChevronRight`,
 12, in its words' color, 4 from each) the preview (`AppWindow`, its words), one line under all of it (`.link`'s, where its sits, under the
@@ -896,11 +896,16 @@ last change, as it's left, and as it closes; no Save button.
   own shown with that one), its words as they were typed, every line; then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as any icon on a tab is): the tasks it reviewed, as the Background tab lists what ran
   (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
-  card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens beside the list,
-  at its right, as the side column is beside a chat (a pane, the split's handle between): one tab, Transcript (`ScrollText`),
-  with its ×, and what the Background tab shows of the run (A run), its line, what it found, its review chat; the list
-  stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; its × closes it. A file it names
-  opens beside its task's chat. With none yet, "No runs yet" in its
+  card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens in a column at
+  the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
+  (Back and the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
+  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tab, a bar: Go to its task (a crumb, its
+  words cut short, `ArrowUpRight` 14 in `--muted` 4 after them), which opens the task's page with the run open in its
+  column's Background tab (Back comes back); then what that tab shows of the run (A run), its line, what it found, its
+  review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
+  as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
+  was left); its × closes it. A
+  file it names opens beside its task's chat. With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (side chats,
   Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,

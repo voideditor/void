@@ -568,6 +568,33 @@
   color: var(--faint);
 }
 
+/*
+ * A crumb that goes to another page (atop a bot's run's Transcript, Go to its task): its words, cut short, a pixel up as a
+ * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, as a line that opens elsewhere ends.
+ */
+.bar.sub-bar > .crumb.go-to {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  top: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.crumb.go-to > .label {
+  position: relative;
+  top: -1px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb.go-to > svg {
+  flex: none;
+  color: var(--muted);
+}
+
 /* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */
 .bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
   min-width: 0;

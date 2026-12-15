@@ -582,3 +582,9 @@
   background: var(--bg);
 }
 
+/* Under its title bar, beside a run's Transcript as a chat is beside its column: its tab bar, then its tab. */
+.bot-main {
+  display: flex;
+  flex-direction: column;
+}
+

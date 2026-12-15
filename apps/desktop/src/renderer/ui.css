@@ -71,7 +71,6 @@
 .main-tab-item.selected,
 .side-tab.selected,
 .settings-nav-item[data-state="active"],
-.changes .commentable .diff-gutter:hover,
 .file-node.selected,
 .file-tab.selected {
   background: var(--selected);

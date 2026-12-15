@@ -26,6 +26,12 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. Never a spinner in the sidebar, a busy input box, or a screen that waits.
+- **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a
+  page opened from it) or a page, left and come back to (another tab, another task, the board, the column hidden), is as it
+  was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.
+  It's put back, not drawn again: whole from its first frame (`renderer/kept.tsx`: the last few shown kept drawn out of the
+  page, reading nothing again till they're shown; chats as `KeptChats` keeps them). Checks leave and come back
+  (`e2e/kept-tabs.js`).
 
 ## Tokens
 
@@ -339,6 +345,14 @@ hover (and while its menu is open), their space kept while hidden. The last one 
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too), 5 in a
 Kanban task's (34), 2 in a changed file's header (28) and 4 in a plugin's (32). An icon alone at a row's end (the team
 switcher's chevron) is placed by the same rule, its middle on the ⋯' column.
+
+### Add a comment — `.commentable`
+
+A line that takes a comment (a pull request's Files changed), pointed at anywhere along it, has a + at its gutter's end,
+by its code, as GitHub's has: in a lane of its own there (its new number's cell 20 wider than Changes' is), so it covers
+neither the number nor the code. 16 square, `--radius-xs`, `--accent` with its `Plus` (14) in `--on-accent`, a primary
+button's colors; pointed at (it or the line's numbers), a primary button's film. It, or either of the line's numbers,
+clicked: a comment's written under the line, pending till the review's submitted. The numbers show the pointing hand.
 
 ### Avatar — `Avatar`, `.avatar`
 
@@ -658,8 +672,8 @@ background agents and 1 command running", which opens the side column's Backgrou
 The Background tab (`Layers`; named Background, not Running: it lists what's run as well as what runs; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
 chat's: Running now, then Past, 16 apart, each folding under its heading (its name, as a section label is, then its Count
-and its Caret; pointed at, `--hover` behind it); Past folded at first, each as it was left while the tab stays in front (a
-page opened and Back again). Under each, 4 down, a card each (Card), 6 apart: its state's icon (turning while it goes; then
+and its Caret; pointed at, `--hover` behind it); Past folded at first, each as it was left (As it was left: a
+page opened and Back again, another tab or task and back). Under each, 4 down, a card each (Card), 6 apart: its state's icon (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's verdict, as a reviewer's tab has it), its kind's icon, named by
 its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Reviewer, its bot's robot: Bot icon), its
 words (what a background agent's for; Running command, Ran command, then a short preview of the command in `--font-mono`,
@@ -875,8 +889,9 @@ last change, as it's left, and as it closes; no Save button.
 - **A bot** (`BotPage`): one of a project's PR reviewers (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
-  (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +: Instructions, picked as it
-  opens, what it checks, a Document, read and changed in place, in a column as a chat's (720 at most, in the middle,
+  (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +, each as it was left, and the
+  page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
+  the tab it was last on), what it checks, a Document, read and changed in place, in a column as a chat's (720 at most, in the middle,
   scrolled as it is): titled Instructions (`# Instructions` over what was typed as it was made; one without a title of its
   own shown with that one), its words as they were typed, every line; then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as any icon on a tab is): the tasks it reviewed, as the Background tab lists what ran
@@ -894,7 +909,9 @@ last change, as it's left, and as it closes; no Save button.
   (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
   terminal and browser tabs; its width (dragged, kept for that tab; at first 45%; 220 at the least); and its folder, that tab's worktree (an
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
-  Another tab shown shows its column as it was left there, in the frame it's clicked, never another's; a tab made (+)
+  Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
+  it was left (As it was left: Changes, Files, PR, CI and Background kept drawn, the last 8 shown of every column's; a
+  terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its part in front too); a tab made (+)
   starts with its own, hidden, with no tabs (what its agent's made with, its task's changes copied, doesn't open it); a tab
   whose column's never been opened opens it, Changes in front, once its branch has changes (its lines since it left its
   base, as its tab counts them): as it's shown, or as they come, with them read first, never "0 files" first; from then

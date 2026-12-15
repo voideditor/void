@@ -18,6 +18,7 @@ import "./DiffView.css";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
 import { ChangesBar, type ListedFile } from "./ChangesBar";
+import { useShown } from "./kept";
 
 /** Files with more changed lines than this start closed, so the pane opens quickly. */
 const LARGE = 1000;
@@ -176,7 +177,9 @@ function useDrawn(files: FileData[] | undefined) {
  */
 export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; projectId: string | null; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
   const fileMenu = useFileMenu();
-  const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true });
+  // Read again while it's shown: kept out of sight, once it's shown again.
+  const shown = useShown();
+  const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true, enabled: shown });
   const prs = useProjectStatus(projectId)?.[cwd]?.prs ?? [];
   const [chosen, setScope] = useState<ChangesScope>("all");
   // A commit shown that's gone since (amended, say): all the changes again.
@@ -190,6 +193,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
     refetchInterval: (query) => (commit || query.state.status === "error" ? false : 5000),
     refetchOnWindowFocus: !commit,
     staleTime: commit ? Infinity : 0,
+    enabled: shown,
   });
   useErrorPopup(error, "Couldn’t load the changes", () => void refetch());
   const files = useMemo(() => (data === undefined ? undefined : diffFiles(data)), [data]);

@@ -4,10 +4,10 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem, type WorktreeStatus } from "../shared/types";
+import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem, type WorktreeStatus } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { BotPage } from "./BotPage";
+import { KeptBots } from "./BotPage";
 import { agentKey, agentTabValue, MainTabs, type AgentTab } from "./ChatTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
@@ -27,7 +27,8 @@ import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { tabNames, useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
-import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
+import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChat, SIDE_WIDTH, useKeptTabs, useSideWidth, type KeptTabs } from "./SideChats";
+import { KeptPlace } from "./kept";
 import { openRunning } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
@@ -50,7 +51,6 @@ requestIdleCallback(() => {
 
 const noRequests: UserRequest[] = [];
 const noWork: WorkItem[] = [];
-const noRuns: ReviewRun[] = [];
 
 export function App() {
   const state = useAppState();
@@ -68,6 +68,8 @@ interface ChatProps {
   kept: ReturnType<typeof useKeptChats>;
   /** The side chats kept drawn (SideChats.tsx): the one in front goes in its column. */
   sideKept: ReturnType<typeof useKeptChats>;
+  /** The other tabs beside chats kept drawn as they were left (useKeptTabs): the one in front goes in its column. */
+  tabsKept: KeptTabs;
   chatPane: HTMLDivElement | null;
   onChatPane: (pane: HTMLDivElement | null) => void;
 }
@@ -88,6 +90,7 @@ function Shell({ state }: { state: AppState }) {
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
   const sideKept = useKeptChats(shownSideChat(shell), state.threads);
+  const tabsKept = useKeptTabs(shell);
   useTeamsRead(state.cloud);
   // Nothing floats over the input box any more: a task's pull request's next step is its header's (PrButton).
   const page = { shell, actions, suggestion: null };
@@ -100,7 +103,8 @@ function Shell({ state }: { state: AppState }) {
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
           <main className="main">
-            <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} chatPane={chatPane} onChatPane={onChatPane} />
+            <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} tabsKept={tabsKept} chatPane={chatPane} onChatPane={onChatPane} />
+            <KeptBots shell={shell} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -108,6 +112,7 @@ function Shell({ state }: { state: AppState }) {
               </PopupBoundary.Provider>
             </OpenAttachment.Provider>
             <KeptSideChats shell={shell} actions={actions} kept={sideKept} />
+            <KeptSideTabs shell={shell} actions={actions} sideActions={sideActions} kept={tabsKept} />
           </main>
         </Panel>
       </Group>
@@ -129,8 +134,9 @@ function Page(props: PageProps & ChatProps) {
       return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<BoardBox {...props} scope={board} box={box} />} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
+    // Kept as it was left, as the last few are (KeptBots).
     case "bot":
-      return <BotPage shell={shell} view={view} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />;
+      return null;
     case "making-project":
       return <PendingPage view={view} {...props} />;
     case "thread":
@@ -252,7 +258,7 @@ function Toggles({ shown, onToggle }: { shown: boolean; onToggle: () => void }) 
   );
 }
 
-function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, chatPane, onChatPane }: PageProps & ChatProps) {
+function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
   const { state, thread, agentThread, taskRoot, sideShown } = shell;
   const toggles = <Toggles shown={sideShown} onToggle={shell.toggleSide} />;
   const named = taskRoot ?? agentThread;
@@ -291,13 +297,13 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
             </Group>
           </PopupBoundary.Provider>
         </Panel>
-        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} />}
+        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
       </Group>
     </OpenAttachment.Provider>
   );
 }
 
-function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats> }) {
+function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
   const asking = useConfirming();
   const connecting = useConnectingGitHub();
   const { thread } = shell;
@@ -312,15 +318,12 @@ function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; togg
           <SidePanel
             panes={shell.panes}
             toggles={toggles}
-            cwd={shell.cwd}
-            projectId={shell.at?.projectId ?? null}
+            at={columnOf(shell, actions)}
             browserVisible={!shell.settingsOpen && !asking && !connecting}
-            actions={actions}
-            owner={shell.thread?.id ?? null}
-            runs={shell.taskRoot && shell.taskRoot.id === shell.thread?.id ? shell.reviewRuns : noRuns}
             chats={shell.sideChats}
             canChat={canChat}
             chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
+            kept={(key) => <KeptPlace box={tabs.boxes.get(keptTabId(shell.sideKey, key)) ?? null} />}
           />
         </Suspense>
       </Panel>

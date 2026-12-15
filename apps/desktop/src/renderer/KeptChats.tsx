@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Thread } from "../shared/types";
+import { useKept } from "./kept";
 import { scrollQuietly } from "./scroll";
 
 /** How many chats stay drawn once shown: shown again, one is put back as it was, not drawn again. */
@@ -10,15 +11,7 @@ const KEPT_CHATS = 4;
  * The chats shown last (`kept`), the shown one first, each kept while it's there; and their boxes, by chat: one made as a
  * chat's first kept, gone once it isn't.
  */
-export function useKeptChats(shown: string | undefined, threads: Thread[]) {
-  const [ids, setIds] = useState<string[]>([]);
-  if (shown && ids[0] !== shown) setIds([shown, ...ids.filter((id) => id !== shown)].slice(0, KEPT_CHATS));
-  const kept = ids.filter((id) => threads.some((t) => t.id === id));
-  const [boxes] = useState(() => new Map<string, HTMLDivElement>());
-  for (const id of kept) if (!boxes.has(id)) boxes.set(id, Object.assign(document.createElement("div"), { className: "kept-chat" }));
-  for (const id of boxes.keys()) if (!kept.includes(id)) boxes.delete(id);
-  return { kept, boxes };
-}
+export const useKeptChats = (shown: string | undefined, threads: Thread[]) => useKept(shown, (id) => threads.some((t) => t.id === id), KEPT_CHATS, "kept-chat");
 
 /**
  * The chats shown last (`kept`), each drawn into its box, kept as it was: where it was scrolled, what was opened and typed in

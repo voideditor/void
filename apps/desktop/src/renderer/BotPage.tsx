@@ -6,6 +6,7 @@ import { titled } from "../shared/instructions";
 import type { AppState, RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { TabItem } from "./ChatTabs";
+import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
 import { updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
@@ -28,6 +29,7 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
  */
 export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
+  const tabs = useDrawn(view.tab);
   if (!bot) return null;
   return (
     <div className="bot-page" data-bot={bot.id}>
@@ -40,23 +42,51 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
         {back}
         <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
       </header>
-      {view.tab === "runs" ? (
-        <Runs
-          state={shell.state}
-          bot={bot}
-          onOpenFile={(threadId, file, line) => {
-            shell.openFrom({ kind: "thread", threadId });
-            shell.openBeside((p) => openFile(p, file, line), threadId);
-          }}
-        />
-      ) : (
-        <div className="messages">
-          <div className="messages-inner">
-            <MarkdownDoc key={bot.id} text={titled(bot.instructions)} label="Instructions" onSave={(text) => void updateState(() => api.setRepoReviewerInstructions(bot.id, text))} />
-          </div>
-        </div>
-      )}
+      {/* Each tab kept as it was left while the other's shown: its runs folded and the one open beside them, where each is scrolled, its instructions being changed. */}
+      <Kept
+        ids={tabs}
+        shown={view.tab}
+        view={(tab) =>
+          tab === "runs" ? (
+            <Runs
+              state={shell.state}
+              bot={bot}
+              onOpenFile={(threadId, file, line) => {
+                shell.openFrom({ kind: "thread", threadId });
+                shell.openBeside((p) => openFile(p, file, line), threadId);
+              }}
+            />
+          ) : (
+            <div className="messages">
+              <div className="messages-inner">
+                <MarkdownDoc key={bot.id} text={titled(bot.instructions)} label="Instructions" onSave={(text) => void updateState(() => api.setRepoReviewerInstructions(bot.id, text))} />
+              </div>
+            </div>
+          )
+        }
+      />
     </div>
+  );
+}
+
+/** How many bots' pages stay drawn once shown: shown again, one is put back as it was left. */
+const KEPT_BOTS = 4;
+
+/**
+ * Bots' pages shown last, each kept as it was left (docs/design.md, As it was left): its tab, its runs folded and the one
+ * open beside them, where each is scrolled, its instructions being changed. The one shown goes in the page, in its board's
+ * place.
+ */
+export function KeptBots({ shell, crumb, back }: { shell: Shell; crumb: ReactNode; back: ReactNode }) {
+  const { view, state } = shell;
+  const shown = view.kind === "bot" ? view.botId : undefined;
+  const { kept, boxes } = useKept(shown, (id) => state.repoReviewers.some((r) => r.id === id), KEPT_BOTS);
+  const page = (id: string) => (view.kind === "bot" && view.botId === id ? <BotPage shell={shell} view={view} crumb={crumb} back={back} /> : undefined);
+  return (
+    <>
+      {shown && <KeptPlace box={boxes.get(shown) ?? null} />}
+      <KeptViews kept={kept} boxes={boxes} shown={shown} view={page} />
+    </>
   );
 }
 

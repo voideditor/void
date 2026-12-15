@@ -44,8 +44,14 @@ export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPar
 /** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
 export type BotTab = "instructions" | "runs";
 
-/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions. */
-export const botPage = (bot: RepoReviewer, tab: BotTab = "instructions"): View => ({ kind: "bot", projectId: bot.projectId, botId: bot.id, tab });
+/** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
+const botTabs = new Map<string, BotTab>();
+
+/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions; after, the tab it was last on. */
+export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "instructions"): View {
+  botTabs.set(bot.id, tab);
+  return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
+}
 
 /** A column beside a chat (docs/design.md, The side column): shown or not, its tabs, and its width once it's dragged (a percent). */
 interface Side {

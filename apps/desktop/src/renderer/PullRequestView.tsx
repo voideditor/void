@@ -10,6 +10,8 @@ import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { ChangedFile, diffFiles } from "./DiffView";
+import { Kept, useDrawn, useShown } from "./kept";
+import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
@@ -17,17 +19,26 @@ import { prQuery, readPr, usePendingComments, useSubmitReview, whenPrRead } from
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
+interface PullRequestViewProps {
+  url: string | null;
+  /** Its part in front (Conversation, Files changed), as its tab has it; picked, `onPart`. */
+  part: PrPart;
+  projectId: string | null;
+  onChoose: (url: string) => void;
+  onPart: (part: PrPart) => void;
+}
+
 /**
  * A pull request's tab: choosing one, then the pull request much as GitHub shows it, with comments to write on its lines. GitHub
  * isn't connected (the GitHub CLI reads them): asked for in its place.
  */
-export function PullRequestView({ url, projectId, onChoose }: { url: string | null; projectId: string | null; onChoose: (url: string) => void }) {
+export function PullRequestView({ url, part, projectId, onChoose, onPart }: PullRequestViewProps) {
   const { cli } = useGitHub();
   const connect = useConnectGitHub();
   if (cli && !cli.signedIn) {
     return <EmptyState action={<button type="button" className="button primary" onClick={() => void connect()}>Connect GitHub</button>}>Connect GitHub to see this task’s pull requests</EmptyState>;
   }
-  return url ? <PullRequestPage url={url} projectId={projectId} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
+  return url ? <PullRequestPage url={url} part={part} projectId={projectId} onPart={onPart} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }
 
 /** The project's newest pull requests (none without a project), as the PR tab lists them: read before it's drawn (Panes.tsx). */
@@ -76,10 +87,12 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
   );
 }
 
-function PullRequestPage({ url, projectId }: { url: string; projectId: string | null }) {
-  const { data: pr, error, refetch } = useQuery({ ...prQuery(url, projectId), refetchOnWindowFocus: true });
+function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewProps, "url" | "onChoose"> & { url: string }) {
+  // Read again as the window's focused, while it's shown: kept out of sight, once it's shown again.
+  const { data: pr, error, refetch } = useQuery({ ...prQuery(url, projectId), refetchOnWindowFocus: true, enabled: useShown() });
   const diff = pr?.diff ?? "";
   const files = useMemo(() => diffFiles(diff), [diff]);
+  const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
   if (!pr) return error ? null : <LoaderCircle size={16} className="spin pr-loading" />;
   const { state, label } = pullRequestState(pr);
@@ -96,20 +109,33 @@ function PullRequestPage({ url, projectId }: { url: string; projectId: string | 
           </Tip>
         </div>
       </header>
-      {/* Where a review happens, as on GitHub: the files, with their comments. */}
-      <Tabs.Root className="pr-tabs" defaultValue="files">
+      {/* Where a review happens, as on GitHub: the files, with their comments; at first. */}
+      <Tabs.Root className="pr-tabs" value={part} onValueChange={(value) => onPart(value === "conversation" ? "conversation" : "files")}>
         <Tabs.List className="tab-bar pr-tab-list">
           <Tabs.Trigger value="conversation" className="tab pr-tab">Conversation <span className="count">{pr.conversation.length}</span></Tabs.Trigger>
           <Tabs.Trigger value="files" className="tab pr-tab">Files changed <span className="count">{files.length}</span></Tabs.Trigger>
         </Tabs.List>
-        <Tabs.Content value="conversation" className="pr-tab-content">
-          <div className="pr-conversation">
-            <Comment author={pr.author} createdAt={pr.createdAt} body={pr.body} empty="No description provided." />
-            {pr.conversation.map((c) => <Comment key={c.id} {...c} />)}
-          </div>
-        </Tabs.Content>
-        <Tabs.Content value="files" className="pr-tab-content"><FilesChanged pr={pr} files={files} /></Tabs.Content>
+        {/* Each part kept as it was left while the other's in front: where it's scrolled, its files folded, a comment being written. */}
+        <Kept
+          ids={parts}
+          shown={part}
+          view={(shown) => (
+            <Tabs.Content value={shown} forceMount className="pr-tab-content">
+              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files} />}
+            </Tabs.Content>
+          )}
+        />
       </Tabs.Root>
+    </div>
+  );
+}
+
+/** Its description, then its comments and reviews, oldest first. */
+function Conversation({ pr }: { pr: PullRequestDetails }) {
+  return (
+    <div className="pr-conversation">
+      <Comment author={pr.author} createdAt={pr.createdAt} body={pr.body} empty="No description provided." />
+      {pr.conversation.map((c) => <Comment key={c.id} {...c} />)}
     </div>
   );
 }

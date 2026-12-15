@@ -17,6 +17,7 @@ import { attachmentOf, attachmentText, isAttachment } from "./attachmentFiles";
 import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
 import { useFileMenu } from "./fileMenu";
+import { Kept, useDrawn, useShown } from "./kept";
 import { RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import type { FilesTab } from "./sideTabs";
@@ -73,18 +74,29 @@ interface FilesViewProps {
 /** A save that failed: the file, and why. */
 type Failed = { file: string; message: string };
 
-/** The file in front: none; an attachment, read-only; or one of the worktree's, to edit. */
-function front(tab: FilesTab, failed: Failed | null): ReactNode {
+/** An open file: an attachment, read-only; or one of the worktree's, to edit, at its line if it was opened at one in front. */
+function fileView(file: string, tab: FilesTab, failed: Failed | null): ReactNode {
+  if (isAttachment(file)) return <AttachmentView file={attachmentOf(file)} />;
+  const front = file === tab.active;
+  return <OpenFile file={file} line={front ? tab.line : null} at={front ? tab.at : 0} error={failed?.file === file ? failed.message : null} />;
+}
+
+/**
+ * The file in front (none: says so), and those shown before it that are still open, each kept as it was left while another's
+ * in front (Kept): where it's scrolled, what's picked in it, its edits' undo.
+ */
+function OpenFiles({ tab, failed }: { tab: FilesTab; failed: Failed | null }) {
+  const drawn = useDrawn(tab.active, tab.open);
   if (!tab.active) return <EmptyState>No file open</EmptyState>;
-  if (isAttachment(tab.active)) return <AttachmentView key={tab.active} file={attachmentOf(tab.active)} />;
-  return <OpenFile key={tab.active} file={tab.active} line={tab.line} at={tab.at} error={failed?.file === tab.active ? failed.message : null} />;
+  return <Kept ids={drawn} shown={tab.active} view={(file) => fileView(file, tab, failed)} />;
 }
 
 /** The Files tab: the worktree's files, beside those open (and attachments opened there), each a tab over its editor. */
 export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps) {
   useEffect(() => void CodeEditor.preload(), []);
-  // Polled, but not while it fails (docs/design.md, Error popup).
-  const files = useQuery({ ...filesQuery(cwd ?? ""), enabled: cwd !== null, refetchInterval: (query) => (query.state.status === "error" ? false : 10_000), refetchOnWindowFocus: true });
+  // Polled, but not while it fails (docs/design.md, Error popup), nor while it's kept out of sight.
+  const shown = useShown();
+  const files = useQuery({ ...filesQuery(cwd ?? ""), enabled: cwd !== null && shown, refetchInterval: (query) => (query.state.status === "error" ? false : 10_000), refetchOnWindowFocus: true });
   useErrorPopup(files.error, "Couldn’t list the files", () => void files.refetch());
   const tree = useMemo(() => (cwd ? fileTree(files.data ?? [], cwd) : []), [files.data, cwd]);
   const { save, failed } = useSave(cwd);
@@ -99,7 +111,7 @@ export function FilesView({ cwd, tab, onOpen, onShow, onClose }: FilesViewProps)
   const open = (
     <>
       <FileTabs tab={tab} name={inWorktree} onShow={onShow} onClose={onClose} />
-      {front(tab, failed)}
+      <OpenFiles tab={tab} failed={failed} />
     </>
   );
   if (cwd === null) return <div className="files file-editor-pane" onKeyDown={onKeyDown}>{open}</div>;
@@ -161,7 +173,8 @@ function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: s
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const resize = ({ width, height }: { width: number; height: number }) => setSize((now) => (now.width === width && now.height === height ? now : { width, height }));
+    // Out of the page (its tab kept out of sight) it measures nothing: its tree stays as it was, its folders open, till it's back.
+    const resize = ({ width, height }: { width: number; height: number }) => setSize((now) => ((now.width === width && now.height === height) || (width === 0 && height === 0) ? now : { width, height }));
     resize({ width: el.clientWidth, height: el.clientHeight });
     const observer = new ResizeObserver((entries) => flushSync(() => entries.forEach((entry) => resize(entry.contentRect))));
     observer.observe(el);
@@ -253,7 +266,8 @@ function FileTabs({ tab, name, onShow, onClose }: { tab: FilesTab; name: (file: 
 
 /** The file in front: as it is on disk (read again every few seconds), or with the user's edits, which ⌘S in the tab saves. */
 function OpenFile({ file, line, at, error: saveError }: { file: string; line: number | null; at: number; error: string | null }) {
-  const { data, error, refetch } = useQuery({ ...fileQuery(file), refetchInterval: (query) => (query.state.status === "error" ? false : 4000), refetchOnWindowFocus: true });
+  // Read again while it's in front, not while it's kept behind another (or its tab out of sight).
+  const { data, error, refetch } = useQuery({ ...fileQuery(file), refetchInterval: (query) => (query.state.status === "error" ? false : 4000), refetchOnWindowFocus: true, enabled: useShown() });
   const draft = useDrafts().get(file) ?? null;
   useErrorPopup(error, "Couldn’t open the file", () => void refetch());
   useErrorPopup(saveError, "Couldn’t save the file");

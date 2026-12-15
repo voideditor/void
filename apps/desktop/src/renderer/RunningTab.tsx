@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
+import { Kept } from "./kept";
 import { readRun, ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
 import { workIcon } from "./Running";
@@ -203,12 +204,20 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; ent
 /**
  * The column's Background tab (docs/design.md, Running): its chat's background agents and commands, and its task's reviews, a
  * card each, in Running now (with Stop) and Past (folded at first); one clicked (`pick`), its page in the tab's place, Back
- * to the list, folded as it was.
+ * to the list as it was left (Kept: folded, scrolled).
  */
 export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[]; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ now: true, past: false });
-  if (pick) return <RunningItem pick={pick} entry={entries.find((e) => e.key === `${pick.kind}:${pick.id}`)} cwd={cwd} onBack={() => onPick(null)} onOpenFile={onOpenFile} />;
-  return <RunningList entries={entries} folds={folds} onFold={setFolds} onPick={onPick} />;
+  const page = pick && `${pick.kind}:${pick.id}`;
+  return (
+    <Kept
+      ids={page ? ["list", page] : ["list"]}
+      shown={page ?? "list"}
+      view={(id) =>
+        id === "list" ? <RunningList entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenFile={onOpenFile} />
+      }
+    />
+  );
 }

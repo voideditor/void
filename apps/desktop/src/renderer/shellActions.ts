@@ -418,7 +418,8 @@ export function useShellActions(s: Shell) {
       s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key }));
       if (s.panes.side.some((t) => t.key === key && t.kind === "chat")) focusSideChat();
     },
-    update: (change: (panes: Panes) => Panes) => s.updatePanes(change),
+    /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
+    update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(change, key),
     close: s.closeSideTab,
     /** The new tab `key` a browser tab, its page made first, for the tab shown now, wherever the user is by then. */
     openBrowser: (key: string) => {

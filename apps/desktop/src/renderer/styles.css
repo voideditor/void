@@ -1199,9 +1199,14 @@ svg {
  * A chat kept under its Tests tab: no room taken, nothing of it seen, but its lines kept laid out
  * (at the width they're shown at) and where it was scrolled, so it shows again at once.
  */
-/* The chats kept drawn (KeptChats): no boxes of their own, the shown one's chat where it would be. */
+/*
+ * The chats kept drawn (KeptChats), and the views kept as they were left (kept.tsx: a side tab, a tab's part): no boxes of
+ * their own, the shown one where it would be.
+ */
 .chat-place,
-.kept-chat {
+.kept-chat,
+.kept-place,
+.kept-view {
   display: contents;
 }
 

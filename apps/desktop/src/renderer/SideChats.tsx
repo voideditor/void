@@ -1,18 +1,76 @@
-import { useLayoutEffect, useMemo, type RefObject } from "react";
+import { Suspense, useLayoutEffect, useMemo, type RefObject } from "react";
+import { lazyWithPreload } from "react-lazy-with-preload";
 import type { GroupImperativeHandle } from "react-resizable-panels";
-import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
+import type { AppState, ReviewRun, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { useKept } from "./kept";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
 import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
-import type { ShellActions } from "./shellActions";
-import { chooseChat, openRunning, unchooseChat } from "./sideTabs";
+import type { ShellActions, SideActions } from "./shellActions";
+import { chooseChat, isKept, openRunning, unchooseChat } from "./sideTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
-// Side chats (docs/design.md, A side chat): chats in the column beside a chat, its tabs; and the column's width, its tab's own.
+// Side chats (docs/design.md, A side chat): chats in the column beside a chat, its tabs; the column's width, its tab's own;
+// and its other tabs kept as they were left (As it was left).
+
+const KeptTabViews = lazyWithPreload(() => import("./Panes").then((m) => ({ default: m.KeptTabViews })));
+requestIdleCallback(() => void KeptTabViews.preload());
+
+/** How many of the tabs beside chats stay drawn once shown (Changes, Files, PR, CI, Background: isKept), all columns' together. */
+const KEPT_TABS = 8;
+
+/** A tab kept drawn: its column's key (its chat's) and its own. */
+export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
+
+const noRuns: ReviewRun[] = [];
+
+/**
+ * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
+ * task's reviews if it's the task's own chat's.
+ */
+export function columnOf(shell: Shell, actions: SideActions) {
+  const owner = shell.thread?.id ?? null;
+  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : noRuns };
+}
+export type Column = ReturnType<typeof columnOf>;
+
+/**
+ * The tabs beside chats shown last, each kept drawn as it was left while it's in its column (isKept): the one in front of the
+ * column shown, the chat's page showing it, first.
+ */
+export function useKeptTabs({ view, sideShown, sideKey, panes, sides }: Shell) {
+  const front = panes.side.find((t) => t.key === panes.shown);
+  const shown = (view.kind === "thread" || view.kind === "agent") && sideShown && front && isKept(front) ? keptTabId(sideKey, front.key) : undefined;
+  /** A kept tab, as its column has it now. */
+  const tabOf = (id: string) => {
+    const at = id.indexOf("\n");
+    const column = id.slice(0, at);
+    return (column === sideKey ? panes : sides[column]?.panes)?.side.find((t) => t.key === id.slice(at + 1));
+  };
+  const exists = (id: string) => {
+    const tab = tabOf(id);
+    return !!tab && isKept(tab);
+  };
+  return { ...useKept(shown, exists, KEPT_TABS), shown, tabOf };
+}
+export type KeptTabs = ReturnType<typeof useKeptTabs>;
+
+/** The tabs kept drawn (useKeptTabs), each into its box; the one in front put in its column (SidePanel). */
+export function KeptSideTabs({ shell, actions, sideActions, kept }: { shell: Shell; actions: ShellActions; sideActions: SideActions; kept: KeptTabs }) {
+  return (
+    kept.kept.length > 0 && (
+      <OpenAttachment.Provider value={actions.openAttachment}>
+        <Suspense fallback={null}>
+          <KeptTabViews kept={kept} at={columnOf(shell, sideActions)} />
+        </Suspense>
+      </OpenAttachment.Provider>
+    )
+  );
+}
 
 /** The column's width till it's dragged, a percent of the chat's row. */
 export const SIDE_WIDTH = 45;

@@ -137,17 +137,22 @@ const byId = (id) => saved().find((t) => t.id === id);
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => {
       const icon = h.querySelector(".state-icon");
-      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color];
+      const caret = h.querySelector(".caret");
+      return [h.querySelector(".label")?.textContent, icon?.dataset.state, icon && getComputedStyle(icon).color, caret && getComputedStyle(caret).color];
     }),
   );
   const GROUPS = { Done: "done", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Recurring: "recurring", Archived: "archived", Bots: "bots" };
-  // Light or dark: Todo's, In progress's and Bots' --muted; Done the check, --added (green). A row's dot: one asking you
-  // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
+  // Light or dark: every one --muted, the gray of its heading's caret, none dimmer (Backlog's and Archived's too); Done the
+  // check, --added (green). A row's dot: one asking you --busy (orange), one new to you --unread (blue), one at work the
+  // void's static on --faint.
+  const MUTED = ["rgb(111, 105, 98)", "rgb(161, 155, 147)"];
   const COLOR = {
-    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    todo: MUTED,
+    in_progress: MUTED,
+    bots: MUTED,
+    recurring: MUTED,
+    backlog: MUTED,
+    archived: MUTED,
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
@@ -161,11 +166,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   const sameAsHeading = await page.evaluate(() => document.querySelectorAll(".kanban .task-row .state-icon, .kanban .bot-row .state-icon").length === 0);
   check(
     statuses.length > 1 &&
-      statuses.every(([name, status, color]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color))) &&
+      statuses.every(([name, status, color, caret]) => GROUPS[name] === status && (!COLOR[status] || COLOR[status].includes(color)) && (status === "done" || color === caret)) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.every(([state, color]) => COLOR[state]?.includes(color)) &&
       sameAsHeading,
-    "45. The board's groups and Bots, each its icon in its color, top to bottom: Done, In progress, Todo, Backlog, Recurring, Archived, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
+    "45. The board's groups and Bots, each its icon in its color (all but Done's the gray of its caret, none dimmer), top to bottom: Done, In progress, Todo, Backlog, Recurring, Archived, Bots; no row with an icon, only its dot in its color (asking you orange, new to you blue)",
     { statuses, rowIcons, sameAsHeading },
   );
   // A row with none: its priority's menu from its right-click menu's Priority.

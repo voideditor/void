@@ -757,9 +757,9 @@ svg {
 
 /*
  * A board state's icon (StateIcon), the same on a group's heading and in a Status menu, never on a row: 14, lucide's (Bots'
- * our own), in its state's color: Backlog and Archived --faint; Todo, In progress, Recurring and Bots --muted; Done --added,
- * the check. In progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task
- * not started, Run in its place on hover, as its ⋯ shows.
+ * our own), every one --muted, as its heading's caret is (none dimmer than another), but Done's, --added, the check. In
+ * progress's and Recurring's have a dot in their ring, --muted. A row has its dot alone (.activity-dot); a task not started,
+ * Run in its place on hover, as its ⋯ shows.
  */
 .state-icon {
   display: inline-grid;
@@ -773,10 +773,6 @@ svg {
 .state-icon > *,
 .task-state > * {
   grid-area: 1 / 1;
-}
-
-.state-icon:is([data-state="backlog"], [data-state="archived"]) {
-  color: var(--faint);
 }
 
 .state-icon[data-state="done"] {

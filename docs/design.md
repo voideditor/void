@@ -464,15 +464,15 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 ### State icon — `StateIcon`, `.state-icon`
 
 The board's states, each one icon, in one place (stateIcons.tsx), drawn the same wherever it's shown: on its group's
-heading, on each row under it, and by its name in a Status menu; 14, in its color. Done's `CircleCheck` (`--added`); In
-progress's ring (`Circle`, `--muted`) with a dot in it; Todo's `Circle` (`--muted`); Backlog's `CircleDashed` (`--faint`);
-Recurring's cycle (`RotateCw`, `--muted`) with a dot in it; Archived's `Archive` (`--faint`); Bots' robot, our own (one
-soft rounded head, a short antenna with a dot on it, two upright eyes, round caps and joins, lucide's weight, drawn as
-Claude's icons are), `--muted`. The dot (`--dot`, 6, round, inside its ring) says what a task's agents are doing: at work,
-the void's static (faint specks flickering in place on `--faint`, breathing; still when less motion's asked for); one of
-them asking you (a question, an approval, a plan), `--busy`; done since you last looked at the task (any of its chats
-shown), `--unread`; else `--muted`, as its heading's. A teammate's task has the first two, never the blue: what you've
-seen is this computer's.
+heading, on each row under it, and by its name in a Status menu; 14, every one `--muted`, the gray of its heading's caret
+(none dimmer than another), but Done's. Done's `CircleCheck` (`--added`); In progress's ring (`Circle`) with a dot in it;
+Todo's `Circle`; Backlog's `CircleDashed`; Recurring's cycle (`RotateCw`) with a dot in it; Archived's `Archive`; Bots'
+robot, our own (one soft rounded head, a short antenna with a dot on it, two upright eyes, round caps and joins, lucide's
+weight, drawn as Claude's icons are). The dot (`--dot`, 6, round, inside its ring) says what a task's agents are doing:
+at work, the void's static (faint specks flickering in place on `--faint`, breathing; still when less motion's asked
+for); one of them asking you (a question, an approval, a plan), `--busy`; done since you last looked at the task (any of
+its chats shown), `--unread`; else `--muted`, as its heading's. A teammate's task has the first two, never the blue: what
+you've seen is this computer's.
 
 ### Priority icon — `PriorityIcon`, `.priority-icon`
 

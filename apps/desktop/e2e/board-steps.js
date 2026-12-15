@@ -489,8 +489,17 @@ const reviewers = () => {
   await until(async () => (await headings()).includes("Archived") && (await row("Add the receipt").count()) === 0, 5000);
   await page.locator('.kanban-group[data-group="archived"] .kanban-heading').click();
   await row("Add the receipt").waitFor({ timeout: 3000 });
-  // Its row has no icon: Archived's is its heading's.
-  const archivedIcon = await page.evaluate(() => ({ heading: document.querySelector('.kanban-group[data-group="archived"] .kanban-heading .state-icon')?.dataset.state ?? null, row: document.querySelectorAll('.kanban-group[data-group="archived"] .task-row .state-icon').length }));
+  // Its row has no icon: Archived's is its heading's, in its caret's gray (no dimmer than the other groups').
+  const archivedIcon = await page.evaluate(() => {
+    const heading = document.querySelector('.kanban-group[data-group="archived"] .kanban-heading');
+    const icon = heading?.querySelector(".state-icon");
+    const caret = heading?.querySelector(".caret");
+    return {
+      heading: icon?.dataset.state ?? null,
+      row: document.querySelectorAll('.kanban-group[data-group="archived"] .task-row .state-icon').length,
+      asCaret: !!icon && !!caret && getComputedStyle(icon).color === getComputedStyle(caret).color,
+    };
+  });
   await row("Add the receipt").click();
   const bar = page.locator(".archived-bar");
   await bar.waitFor({ timeout: 5000 });
@@ -506,8 +515,8 @@ const reviewers = () => {
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "in_progress" && "in_progress", 5000);
   check(
-    same(archivedIcon, { heading: "archived", row: 0 }) && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
-    "an archived task (no icon on its row, Archived's on its heading): clicked, its page, only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
+    same(archivedIcon, { heading: "archived", row: 0, asCaret: true }) && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
+    "an archived task (no icon on its row, Archived's on its heading, its caret's gray): clicked, its page, only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
     { archivedIcon, reading, back, restoredTo },
   );
 

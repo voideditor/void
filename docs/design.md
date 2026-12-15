@@ -589,7 +589,8 @@ too), its own chat and tab gone, its branch kept with any work on it. With none,
 Can’t be undone.", Start new (no menu): the Swarm Manager's chat emptied. The task stays as it was (its own chat's ID,
 title, place, status, who sees it).
 One that asks for something has it between (`.alert-body`): a command to read (Code), labeled fields, 16 under its words
-and 12 apart.
+and 12 apart. One with two ways to go ahead (`also`) has the other as a plain button between Cancel and its action: an
+edit's Chat only, before Chat and files (Editing a message).
 
 ### Connect GitHub — `ConnectGitHub`
 
@@ -730,15 +731,6 @@ just done that failed; `useErrorPopup(error, title, retry)` for one that stands 
 Content set apart in the page (a tool call, a todo list, a pull request's comment, what a PR review found): outlined,
 `--radius-md`; a head 28 tall with its icon (14) and words in `--muted` (`.block-head`, on `--bubble`, `--text-sm`, a line
 under it where a body follows), then its body (`.block-body`, 8 by 10 in).
-
-### Document — `MarkdownDoc`, `.doc`
-
-Markdown read and written in place, as a document (TipTap, its Markdown extension): it shows as a message's markdown does
-(`.markdown`: its headings, lists, code and quotes at their reading sizes), and what's typed becomes what it shows (`# ` a
-heading, `- ` a list, `**bold**`, `` `code` ``, `> ` a quote; a line break kept). On `--bubble`, a block in the page, so it
-shows it's to write in (its inline code on `--input`, to show on it), `--radius-lg`, 16 by 20 in, at least 240 tall (a
-click under its last line writing after it); no ring; the text cursor over it. Saved as markdown a moment (400ms) after its
-last change, as it's left, and as it closes; no Save button.
 
 ## Layouts
 
@@ -916,9 +908,10 @@ last change, as it's left, and as it closes; no Save button.
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
   (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +: Instructions, picked as it
-  opens, what it checks, a Document, read and changed in place, in a column as a chat's (720 at most, in the middle,
-  scrolled as it is): titled Instructions (`# Instructions` over what was typed as it was made; one without a title of its
-  own shown with that one), its words as they were typed, every line; then Runs (`History` before its
+  opens, what it checks, as a chat (720 at most, in the middle, scrolled as it is): its words as the user's message, as
+  typed, every line (a `# Instructions` line an earlier version put atop them not shown), edited as any message is
+  (Editing a message), its edit box's action Save, which saves them (nothing asked, no Undo edit); under it, as a reply's
+  words, "A new instance of this agent will run automatically when you submit changes for review."; no input box. Then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, as the Background tab lists what ran
   (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
   card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens beside the list,
@@ -1101,9 +1094,28 @@ last change, as it's left, and as it closes; no Save button.
   line (each question, `MessageCircleQuestion`; a secret, `KeyRound`, Asked for its name; what it waited for, its words as
   a reply's), then their answer as their message. What it asks and waits on is under it (Asks), and what names no message
   after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool calls)
-  shows, nor anything to act on a message by: no numbers, carets or buttons, and nothing marks one done, drops, edits or
-  replies to it (the agent marks it done, item_status). A note or a visual waits on no one. Someone else's task's is the
-  same, its asks as their quiet lines, nothing to answer.
+  shows, nor anything to act on a message by but its pencil (Editing a message): no numbers, carets or other buttons, and
+  nothing marks one done, drops or replies to it (the agent marks it done, item_status). A note or a visual waits on no
+  one. Someone else's task's is the same, its asks as their quiet lines, nothing to answer or edit.
+- **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
+  answer too; not an agent's report, a command's output, or files sent with no words), has a pencil at its left (`Pencil`
+  14, a small icon button, `.message-edit`), 4 from it (from its state, in Spec view), its middle on its first line's
+  lowercase letters' middle, as its state's is: shown while the message is pointed at, its space kept while hidden (Hover buttons), no tooltip. Clicked, the
+  message is its edit box in place: the bubble as it was, as wide as the column (its state still at its left), its words in
+  a field that grows with them, focused at their end; under it, at its right, 8 under it, Cancel and Send (primary), 8
+  apart. ↩ sends, ⇧↩ is a new line, Escape cancels. Nothing else changes while it's edited: nothing fades, is crossed out
+  or hides. Sent, the chat goes back to before it (what came after it gone, a reply going stopped first) and it's sent again
+  as edited, with its files and its name, and its reply is asked for. As a reply to a message starts, the chat's worktree's
+  files are kept, as Conductor keeps them, in a commit of their own on a private ref of the repository's
+  (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the ignored ones;
+  its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
+  "Restore the files too?", "Files changed since this message was sent. Chat and files puts them back as they were
+  then.", Cancel, Chat only, Chat and files: Cancel goes back to the edit box; Chat only leaves the files as they are;
+  Chat and files puts them back as they were (its branch, commits and what's staged as they are). Under the message sent as
+  edited, at its right, 4 under it, Undo edit (`.link`, `--text-sm`), while it's the last message the user typed: it
+  brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
+  if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
+  arrows between versions, no versions kept but that one.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

@@ -1,9 +1,10 @@
 import { Chat } from "@ai-sdk/react";
-import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
+import type { ChatTransport, FileUIPart, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../shared/specState";
-import type { Thread } from "../shared/types";
+import type { AppState, Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { whenMade } from "./making";
+import { queryClient, stateKey } from "./queries";
 
 /**
  * The main process replies to the thread as saved (the user's message is saved before it asks), streaming chunks back over
@@ -81,3 +82,13 @@ export async function showSaved(threadId: string): Promise<void> {
 
 /** Asks again for the reply that failed: to the user's message; or, cut off partway, going on from what of it was saved. */
 export const retryReply = (thread: Thread) => void asSaved(thread)?.sendMessage();
+
+/**
+ * What the user sent, for their chat's AI SDK Chat to send: as saved (its main-process save's just in, as its last message), by
+ * its ID there, so it can be edited (UserBubble) before the chat's shown as saved again.
+ */
+export function sentAsSaved(threadId: string, sent: string, files: FileUIPart[]) {
+  const saved = queryClient.getQueryData<AppState>(stateKey)?.threads.find((t) => t.id === threadId)?.messages.at(-1);
+  const parts = [...files, ...(sent ? [{ type: "text" as const, text: sent }] : [])];
+  return saved?.role === "user" && saved.text === sent ? { id: saved.id, role: "user" as const, parts } : { text: sent, files };
+}

@@ -170,7 +170,7 @@ export function stateChanged(): void {
 
 /** A chat deleted or archived: its reply and what it had working in the background, stopped. */
 export function stopChat(threadId: string): void {
-  interrupt(threadId);
+  void interrupt(threadId);
   stopTasksOf(threadId);
 }
 

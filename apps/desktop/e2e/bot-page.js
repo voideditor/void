@@ -1,5 +1,6 @@
 // A bot's page (docs/design.md, A bot): a bot's row on its board opens it, as a task's row opens a task's: its project ›
-// its name; Back first in the bar under it, then Instructions (picked as it opens: what it checks, as typed) and Runs
+// its name; Back first in the bar under it, then Instructions (picked as it opens: what it checks, as a chat: its words as
+// the user's message, edited in place and saved, and under it, as a reply's, what becomes of them) and Runs
 // (History's icon: the tasks it reviewed, newest first, each its verdict, task, commit and when; clicked, that task's Past
 // Reviews on that run; none, "No runs yet"). Back, ⌘W and the project's name go back to the board it came from (All
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. A bot made in the box opens its page;
@@ -52,13 +53,14 @@ thread("aaaaaaaa-0000-4000-8000-000000000001", RECEIPT, "Add the receipt");
 thread("aaaaaaaa-0000-4000-8000-000000000002", TOTALS, "Fix the totals");
 // One in the backlog, with no worktree yet: a chat in the project at no worktree, as a bot's page is.
 thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs", { unassigned: true });
-// Two bots of demo's: Tests, with two runs (its instructions two paragraphs, as typed), and Docs, with none.
+// Two bots of demo's: Tests, with two runs (its instructions two paragraphs, as typed), and Docs, with none (its instructions
+// as an earlier version saved them, under a `# Instructions` line).
 const TESTS = "Ensure every change has a test.\n\nRun the ones it touches, and say which.";
 fs.writeFileSync(
   path.join(DATA, "repo-reviewers.json"),
   JSON.stringify([
     { id: "b-tests", projectId: "p-demo", name: "Tests", instructions: TESTS, runs: { kind: "local" } },
-    { id: "b-docs", projectId: "p-demo", name: "Docs", instructions: "Check the docs read well.", runs: { kind: "local" } },
+    { id: "b-docs", projectId: "p-demo", name: "Docs", instructions: "# Instructions\n\nCheck the docs read well.", runs: { kind: "local" } },
   ]),
 );
 // Its runs, oldest first, as the app keeps them: the receipt's commit passed, then the totals' failed; and one by a bot
@@ -123,14 +125,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), back: box(".main-header .bar-back"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
-  /** Its Instructions as they show: the document's title, its words under it (each block's, a line break kept), and whether it's written in. */
-  const docOf = () =>
+  /** Its Instructions as they show: the user's message's words, what's in its column (the message, the reply under it), the reply's words. */
+  const chatOf = () =>
     page.evaluate(() => {
-      const doc = document.querySelector(".bot-page .doc");
-      if (!doc) return null;
-      const [first, ...rest] = [...doc.children];
-      return { title: first?.matches("h1") ? first.innerText : null, body: rest.map((el) => el.innerText).filter(Boolean).join("\n\n"), editable: doc.contentEditable, size: getComputedStyle(doc).fontSize };
+      const inner = document.querySelector(".bot-page .messages-inner");
+      if (!inner) return null;
+      return { message: inner.querySelector(".message .message-text")?.innerText ?? null, column: [...inner.children].map((c) => c.classList[0]), reply: inner.querySelector(":scope > .reply")?.innerText ?? null };
     });
+  const SAID = "A new instance of this agent will run automatically when you submit changes for review.";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name; Back, then its tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -178,32 +180,47 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
   const botBars = await bars();
   const column = await page.evaluate(() => {
-    const text = document.querySelector(".bot-page .doc").getBoundingClientRect();
+    const bubble = document.querySelector(".bot-page .message").getBoundingClientRect();
     const inner = document.querySelector(".bot-page .messages-inner").getBoundingClientRect();
-    return { width: Math.round(inner.width), left: Math.round(text.left - inner.left) };
+    return { width: Math.round(inner.width), right: Math.round(inner.right - bubble.right) };
   });
-  check(column.width === 720 && column.left === 0, "its instructions in a chat's column (720, in the middle)", column);
-  const shownDoc = await docOf();
+  check(column.width === 720 && column.right === 0, "its instructions in a chat's column (720, in the middle), as the user's message, at its right", column);
+  const shownChat = await chatOf();
   check(
-    same(shownDoc, { title: "Instructions", body: TESTS, editable: "true", size: "14px" }),
-    "its Instructions a document to write in: titled Instructions (one saved without a title shown with it), what it checks under it as typed, as a message reads (14)",
-    shownDoc,
+    same(shownChat, { message: TESTS, column: ["user-message", "reply"], reply: SAID }),
+    "its Instructions a chat: what it checks as the user's message, as typed, every line; under it, as a reply's words, what becomes of them; no input box",
+    shownChat,
   );
 
-  // ---- written in place: what's typed shows as it reads (`- ` a list), saved a moment on, as markdown, its title kept
-  await page.locator(".bot-page .doc p").last().click();
-  await page.keyboard.press("End");
+  // ---- edited as any message is (Editing a message): its pencil at its left, shown as it's pointed at; its edit box in place,
+  // as wide as the column, Cancel and Save under it; Escape cancels; ↩ saves what's typed, as typed, and the message shows it
+  const pencil = page.locator(".bot-page .message-edit");
+  const unpointed = await pencil.evaluate((el) => getComputedStyle(el).opacity);
+  await page.locator(".bot-page .message").hover();
+  const pointed = await until(() => pencil.evaluate((el) => getComputedStyle(el).opacity === "1"), 2000);
+  await pencil.click();
+  const box = page.locator(".bot-page .message.editing textarea");
+  await page.keyboard.type(" Or else.");
+  await page.keyboard.press("Escape");
+  const cancelled = { editing: await box.count(), message: (await chatOf())?.message, saved: reviewers().find((r) => r.id === "b-tests")?.instructions };
+  await page.locator(".bot-page .message").hover();
+  await pencil.click();
+  const editing = await page.evaluate(() => ({
+    text: document.querySelector(".bot-page .message.editing textarea")?.value ?? null,
+    focused: document.activeElement?.matches(".bot-page .message.editing textarea") ?? false,
+    width: Math.round(document.querySelector(".bot-page .message.editing")?.getBoundingClientRect().width ?? 0),
+    buttons: [...document.querySelectorAll(".bot-page .message-edit-buttons button")].map((b) => b.textContent),
+  }));
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Lint it too");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("- Lint it too");
-  const saved = await until(() => {
-    const now = reviewers().find((r) => r.id === "b-tests")?.instructions ?? "";
-    return /^[-*] Lint it too$/m.test(now) ? now : null;
-  }, 5000);
-  const list = await page.locator(".bot-page .doc ul > li").allInnerTexts();
+  const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
+  await until(async () => (await box.count()) === 0, 3000);
+  const afterEdit = await chatOf();
   check(
-    !!saved && saved.startsWith(`# Instructions\n\n${TESTS}`) && same(list, ["Lint it too"]),
-    "written in place: `- ` makes a list as it's typed; saved a moment on, as markdown, under its title (no Save button)",
-    { saved, list },
+    unpointed === "0" && pointed && same(cancelled, { editing: 0, message: TESTS, saved: TESTS }) && same(editing, { text: TESTS, focused: true, width: 720, buttons: ["Cancel", "Save"] }) && saved && afterEdit?.message === `${TESTS}\nLint it too` && (await page.locator(".bot-page .undo-edit").count()) === 0,
+    "edited as a message is: its pencil shown as it's pointed at; its edit box in place (720), focused, Cancel and Save under it; Escape cancels; ↩ saves what's typed as typed, the message shows it, no Undo edit",
+    { unpointed, pointed, cancelled, editing, saved, afterEdit },
   );
 
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
@@ -273,6 +290,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // ---- a bot with no runs yet: Runs says so, in its middle
   await openBot("Docs");
+  const docs = await until(() => chatOf().then((c) => (c?.message ? c : null)), 3000);
+  check(docs?.message === "Check the docs read well.", "instructions an earlier version saved under a `# Instructions` line: shown without it", docs);
   await tab("Runs").click();
   const empty = await until(() => page.locator(".bot-page .empty-state").textContent().catch(() => null), 3000);
   check(empty === "No runs yet" && (await page.locator(".bot-page .running-card").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
@@ -330,11 +349,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     picked: document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent ?? null,
     back: document.querySelector(".bot-page .main-header .bar-back")?.getAttribute("aria-label") ?? null,
   }));
-  const madeDoc = await docOf();
+  const madeChat = await chatOf();
   check(
-    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "# Instructions\n\nCheck the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", back: "Back to demo" }) && madeDoc?.title === "Instructions" && madeDoc.body === "Check the copy reads well\nNo jargon.",
-    "a PR reviewer made in the box: its page once it's made, on Instructions, titled Instructions (its first line its name; what was typed under its title, every line)",
-    { madeShown, made, madePage, madeDoc },
+    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "Check the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", back: "Back to demo" }) && madeChat?.message === "Check the copy reads well\nNo jargon.",
+    "a PR reviewer made in the box: its page once it's made, on Instructions (its first line its name; what was typed, every line, saved as typed, its message)",
+    { madeShown, made, madePage, madeChat },
   );
 
   // ---- removed in its project's settings while its page shows: its board shows

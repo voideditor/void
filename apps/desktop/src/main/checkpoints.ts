@@ -1,0 +1,102 @@
+import { randomUUID } from "node:crypto";
+import { copyFile, rm, stat } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { userCall } from "../shared/spec";
+import type { Thread } from "../shared/types";
+import { exec } from "./children";
+import { store } from "./data";
+import { oneAtATime } from "./layout";
+
+/**
+ * A worktree's files as they were when a message was sent, as Conductor keeps them (docs/design.md, Editing a message): its
+ * tracked and untracked files (not those it ignores), a commit on its HEAD kept by a private ref
+ * (refs/void/checkpoints/<chat>/<commit>), apart from its branch's history. An edit puts them back (edits.ts): the files as
+ * they were, its branch, commits and staging left as they are.
+ */
+
+/** Who a checkpoint's commit says made it: git asks for someone, set or not. */
+const MAKER = { GIT_AUTHOR_NAME: "Void", GIT_AUTHOR_EMAIL: "void@localhost", GIT_COMMITTER_NAME: "Void", GIT_COMMITTER_EMAIL: "void@localhost" };
+const git = async (cwd: string, args: string[], env: Record<string, string> = {}) => (await exec("git", args, { cwd, env: { ...process.env, ...MAKER, ...env }, maxBuffer: 256 * 1024 * 1024 })).stdout.trim();
+
+/** One git command on a worktree's own index at a time (each takes its lock). */
+const turns = new Map<string, ReturnType<typeof oneAtATime>>();
+function inTurn<T>(worktree: string, task: () => Promise<T>): Promise<T> {
+  const turn = turns.get(worktree) ?? oneAtATime();
+  turns.set(worktree, turn);
+  return turn(task);
+}
+
+/**
+ * The worktree's files as they are, as a tree: written from an index of the app's own (its git folder's void-index), kept
+ * between checkpoints so the files unchanged since the last aren't read again; at first, a copy of the worktree's.
+ */
+const treeOf = (worktree: string) =>
+  inTurn(worktree, async () => {
+    const index = path.resolve(worktree, await git(worktree, ["rev-parse", "--git-path", "void-index"]));
+    const own = await stat(index).then(() => true, () => false);
+    if (!own) await copyFile(path.resolve(worktree, await git(worktree, ["rev-parse", "--git-path", "index"])), index).catch(() => {});
+    await git(worktree, ["add", "-A"], { GIT_INDEX_FILE: index });
+    return git(worktree, ["write-tree"], { GIT_INDEX_FILE: index });
+  });
+
+/** A checkpoint of the worktree's files as they are, kept for `chat`: its commit; null where it's no repository, or git failed. */
+export async function checkpoint(worktree: string, chat: string): Promise<string | null> {
+  try {
+    const tree = await treeOf(worktree);
+    const head = await git(worktree, ["rev-parse", "--verify", "-q", "HEAD"]).catch(() => "");
+    const commit = await git(worktree, ["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", "Void checkpoint"]);
+    await git(worktree, ["update-ref", `refs/void/checkpoints/${chat}/${commit}`, commit]);
+    return commit;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether the worktree's files are other than they were at the checkpoint `commit`. */
+export async function changedSince(worktree: string, commit: string): Promise<boolean> {
+  const [now, then] = await Promise.all([treeOf(worktree), git(worktree, ["rev-parse", `${commit}^{tree}`])]);
+  return now !== then;
+}
+
+/** At most so many files named in one git command. */
+const BATCH = 200;
+
+/**
+ * The worktree's files put back as they were at the checkpoint `commit`: those that differ written as they were (from an index
+ * of their own, gone after), those it didn't have removed.
+ */
+export async function restore(worktree: string, commit: string): Promise<void> {
+  const now = await treeOf(worktree);
+  const fields = (await git(worktree, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", now, commit])).split("\0").filter(Boolean);
+  const back: string[] = [];
+  const gone: string[] = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) (fields[i] === "D" ? gone : back).push(fields[i + 1] ?? "");
+  await Promise.all(gone.map((file) => rm(path.join(worktree, file), { force: true })));
+  if (back.length === 0) return;
+  const env = { GIT_INDEX_FILE: path.join(os.tmpdir(), `void-index-${randomUUID()}`) };
+  try {
+    await git(worktree, ["read-tree", commit], env);
+    for (let i = 0; i < back.length; i += BATCH) await git(worktree, ["checkout-index", "-f", "--", ...back.slice(i, i + BATCH)], env);
+  } finally {
+    await rm(env.GIT_INDEX_FILE, { force: true });
+  }
+}
+
+/**
+ * As a reply to the message the user typed starts, as Conductor takes one: its worktree's files as they are, kept on it,
+ * unless it has them. None for the app's own (an agent's report, a command's output), which aren't edited.
+ */
+export async function checkpointed(thread: Thread): Promise<void> {
+  const last = thread.messages.at(-1);
+  const app = ["report", "terminal"].includes(userCall(last?.text ?? "").name);
+  if (last?.role !== "user" || app || last.checkpoint || !thread.worktreePath) return;
+  const kept = await checkpoint(thread.worktreePath, thread.id);
+  if (!kept) return;
+  await store
+    .update(thread.id, (saved) => {
+      const message = saved.messages.find((m) => m.id === last.id);
+      if (message) message.checkpoint = kept;
+    })
+    .catch(() => {});
+}

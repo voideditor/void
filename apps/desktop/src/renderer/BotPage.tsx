@@ -2,10 +2,11 @@ import { ScrollText, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
-import { titled } from "../shared/instructions";
+import { asTyped } from "../shared/instructions";
 import type { AppState, RepoReviewer, ReviewRun, Thread } from "../shared/types";
 import { api } from "./api";
 import { TabItem } from "./ChatTabs";
+import { Markdown } from "./Markdown";
 import { updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
@@ -14,7 +15,7 @@ import { openFile } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
-import { MarkdownDoc } from "./ui/MarkdownDoc";
+import { EditingContext, UserBubble, type Editing } from "./UserBubble";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
   { value: "instructions", label: "Instructions" },
@@ -23,8 +24,8 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 
 /**
  * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
- * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, as the
- * Background tab lists them, one clicked opening its Transcript beside them.
+ * from) and its tabs: Instructions, what it checks, as a chat; Runs, the tasks it reviewed, as the Background tab lists
+ * them, one clicked opening its Transcript beside them.
  */
 export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
@@ -52,11 +53,36 @@ export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extr
       ) : (
         <div className="messages">
           <div className="messages-inner">
-            <MarkdownDoc key={bot.id} text={titled(bot.instructions)} label="Instructions" onSave={(text) => void updateState(() => api.setRepoReviewerInstructions(bot.id, text))} />
+            <Instructions key={bot.id} bot={bot} />
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * What it checks, as a chat: its words as the user's message, edited in place and saved (Editing a message); under it, what
+ * becomes of them, as a reply's words.
+ */
+function Instructions({ bot }: { bot: RepoReviewer }) {
+  const editing = useMemo<Editing>(() => ({
+    can: () => true,
+    send: async (_, text) => {
+      await updateState(() => api.setRepoReviewerInstructions(bot.id, text));
+      return true;
+    },
+    undoable: null,
+    undo: async () => {},
+    action: "Save",
+  }), [bot.id]);
+  return (
+    <EditingContext.Provider value={editing}>
+      <UserBubble id={bot.id} title={null} text={asTyped(bot.instructions)} />
+      <div className="reply">
+        <Markdown text="A new instance of this agent will run automatically when you submit changes for review." />
+      </div>
+    </EditingContext.Provider>
   );
 }
 

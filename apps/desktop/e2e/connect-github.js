@@ -155,8 +155,8 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
     const file = path.join(DATA, "repo-reviewers.json");
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
   };
-  await until(() => reviewers().some((r) => r.instructions === "# Instructions\n\nCheck the cart's totals"));
-  const madeHere = reviewers().find((r) => r.instructions === "# Instructions\n\nCheck the cart's totals");
+  await until(() => reviewers().some((r) => r.instructions === "Check the cart's totals"));
+  const madeHere = reviewers().find((r) => r.instructions === "Check the cart's totals");
   // Its page opens once it's made (docs/design.md, A bot): Back, to the board.
   await until(async () => (await page.locator(".bot-page").count()) > 0);
   const itsPage = await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null);

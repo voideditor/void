@@ -7,9 +7,9 @@ import { logOf, shownState, specOf, type Followup, type Item } from "../shared/s
 import type { UserRequest, Thread } from "../shared/types";
 import { Asks, requestAsk, specAsks, waitingAsk } from "./Asks";
 import { Markdown } from "./Markdown";
-import { MessageText } from "./MessageText";
 import { describeCall, inputOf, isTodo, PlanSteps, running, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { VoidBraille } from "./ui/VoidBraille";
+import { UserBubble } from "./UserBubble";
 import { Widget } from "./Widget";
 import "./SpecView.css";
 
@@ -92,10 +92,7 @@ function SpecItem({ item, replying, requests, calls, readOnly, onAnswer, onSend 
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does.
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <div className="spec-message">
-        <Mark shown={shownState(item, replying, requests.length > 0)} />
-        <MessageText title={null} text={item.text} />
-      </div>
+      <UserBubble id={item.key} title={null} text={item.text} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0)} />} />
       <Followups followups={readOnly ? [...item.followups, ...item.awaiting] : item.followups} />
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
@@ -122,7 +119,7 @@ function Followups({ followups }: { followups: Followup[] }) {
       continue;
     }
     end(f.key);
-    shown.push(<MessageText key={f.key} title={null} text={f.text} />);
+    shown.push(<UserBubble key={f.key} id={f.key} title={null} text={f.text} />);
   }
   end("last");
   return shown;

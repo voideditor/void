@@ -7,9 +7,10 @@ import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
-import { apiChunks, fileAsText, historyOf, MAX_STEPS, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
+import { apiChunks, fileAsText, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
+import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
@@ -73,13 +74,17 @@ export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/** The user's Stop: the reply ends now, and none starts for what it hadn't taken in. */
-export function interrupt(threadId: string): void {
+/**
+ * The user's Stop: the reply ends now, and none starts for what it hadn't taken in. Resolves once it's ended (its last save
+ * made), as an edit waits for it to before the chat's rewound (edits.ts).
+ */
+export async function interrupt(threadId: string): Promise<void> {
   const reply = replies.get(threadId);
   if (reply?.state === "asked") replies.delete(threadId);
   if (reply?.state !== "going") return;
   reply.stopped = true;
   reply.controller.abort();
+  for (let waited = 0; replies.has(threadId) && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
 }
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
@@ -275,7 +280,8 @@ export async function reply(id: string): Promise<void> {
     const last = thread.messages.at(-1);
     // Or one that ran out of steps (Resume).
     if (last?.role !== "user" && last?.id !== cut && !last?.ranOut) throw new Error("There's no message to reply to.");
-    const turn = await prepare(thread, entry);
+    // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back).
+    const [turn] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
     entry.since = Date.now();
     app().onChange();
     void run(turn).finally(() => {
@@ -452,12 +458,6 @@ async function run({ thread, option, ctx, entry, produce }: Turn): Promise<void>
     send(null);
     trackReply(option, { outcome: outcomeOf(thread.id, entry), steps, began, used: tokens?.() });
   }
-}
-
-/** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */
-function howItEnded(seen: Set<string>, finishReason: string | undefined, steps: number): { finished: boolean; ranOut: boolean } {
-  const whole = !seen.has("abort") && !seen.has("error");
-  return { finished: whole && finishReason === "stop", ranOut: whole && finishReason === "tool-calls" && steps >= MAX_STEPS };
 }
 
 /**

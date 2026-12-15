@@ -658,7 +658,7 @@ function installRecorder() {
     await open("Spec chat");
     await inMode("Legacy");
     await sleep(300);
-    await show(`${label}: Spec, over a chat`, await click(await mode("Spec")), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .messages-inner > .message"));
+    await show(`${label}: Spec, over a chat`, await click(await mode("Spec")), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.message-row, .user-message)"));
     await show(`${label}: Legacy, over it again`, await click(await mode("Legacy")), () => document.querySelectorAll(".messages:not([hidden]) .message").length === 2 && !document.querySelector(".messages:not([hidden]) .spec-view"));
 
     // ⌘W, on a task's page whichever tab shows (it closes nothing now): its project's Kanban, as Back. Deleting the chat shown,
@@ -765,7 +765,7 @@ function installRecorder() {
   ];
   /** A spec shows, `text` its first item, its reply done. */
   const specReplied = (text) => [
-    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item > .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
+    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
     text,
   ];
   // What changes as a reply streams in.

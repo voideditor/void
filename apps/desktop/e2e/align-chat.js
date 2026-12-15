@@ -289,9 +289,9 @@ const HELPERS = () => {
       const column = a.box(q(".messages:not([hidden]) .messages-inner"));
       const out = { right: [], left: [], icons: [], marks: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
-        for (const bubble of item.querySelectorAll(":scope > .message, :scope > .spec-message > .message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        for (const bubble of item.querySelectorAll(".message-row > .message, .spec-message > .message")) out.right.push(a.round(a.box(bubble).right - column.right));
         // Its state at its left, 8 from its bubble, on its first line's lowercase letters' middle.
-        const [mark, own] = [q(":scope > .spec-message > .spec-mark", item), q(":scope > .spec-message > .message", item)];
+        const [mark, own] = [q(".spec-message > .spec-mark", item), q(".spec-message > .message", item)];
         out.marks.push(a.off(mark, q(".message-text", own)), a.round(a.box(own).left - a.box(mark).right - 8));
         for (const el of item.querySelectorAll(":scope > :is(.reply, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
         for (const line of item.querySelectorAll(".spec-asked .tool-call-head")) out.icons.push(a.off(q("svg", line), q(".tool-call-title", line)));

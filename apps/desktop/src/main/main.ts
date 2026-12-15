@@ -32,6 +32,7 @@ import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
+import { editHandlers } from "./edits";
 import { keepUpdated, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
@@ -80,6 +81,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...editHandlers,
     ...gitHubHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,

@@ -130,6 +130,12 @@ export interface Api {
   stopTask: (threadId: string, id: string) => Promise<void>;
   /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
   compactChat: (threadId: string) => Promise<Message>;
+  /** Whether the chat's worktree's files are other than when the user's message was sent: if so, an edit asks whether to put them back. */
+  editChanged: (threadId: string, messageId: string) => Promise<boolean>;
+  /** The chat rewound to before the user's message, and it sent again as `text`, its files put back as they were then if `files`; its reply's asked for. */
+  editMessage: (threadId: string, messageId: string, text: string, files: boolean) => Promise<AppState>;
+  /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
+  undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;

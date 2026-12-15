@@ -149,17 +149,17 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const items = () =>
     page
       .locator(".messages:not([hidden]) .spec-view > .spec-item")
-      .evaluateAll((els) => els.map((el) => `${el.dataset.item || "-"} ${el.querySelector(":scope > .spec-message .message-text").textContent.split("\n")[0].slice(0, 30)} [${el.dataset.state}]`));
+      .evaluateAll((els) => els.map((el) => `${el.dataset.item || "-"} ${el.querySelector(".spec-message .message-text").textContent.split("\n")[0].slice(0, 30)} [${el.dataset.state}]`));
   /** Item `n` (a number), or the item with these words. */
   const item = (n) =>
     typeof n === "number"
       ? page.locator(`.messages:not([hidden]) .spec-view > .spec-item[data-item="${n}"]`)
-      : page.locator(".messages:not([hidden]) .spec-view > .spec-item", { has: page.locator(":scope > .spec-message", { hasText: n }) });
+      : page.locator(".messages:not([hidden]) .spec-view > .spec-item", { has: page.locator(".spec-message", { hasText: n }) });
   const stateOf = (n) => item(n).getAttribute("data-state", { timeout: 2000 }).catch(() => null);
   /** What's under an item's message, in order: each a class (.reply, the agent's; .message, theirs; .asks, what it asks). */
   const under = (n) => item(n).evaluate((el) => [...el.children].slice(1).map((c) => c.classList[0]));
   /** An item's mark, at its message's left: what it says, and whether it turns. */
-  const markOf = (n) => item(n).locator(":scope > .spec-message > .spec-mark").evaluate((el) => ({ label: el.getAttribute("aria-label"), spin: el.classList.contains("spin") }), null, { timeout: 2000 }).catch(() => null);
+  const markOf = (n) => item(n).locator(".spec-message > .spec-mark").evaluate((el) => ({ label: el.getAttribute("aria-label"), spin: el.classList.contains("spin") }), null, { timeout: 2000 }).catch(() => null);
   const add = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
@@ -220,13 +220,13 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { on: await onItem(), chat: saved().mode, settings: settingsFile() },
   );
   await page.locator(".messages:not([hidden]) .spec-view").waitFor({ timeout: 5000 }).catch(() => {});
-  const asSpec = { placeholder: await page.locator(".thread-composer textarea").getAttribute("placeholder"), conversation: await page.locator(".messages:not([hidden]) .messages-inner > :is(.message, .reply)").count() };
+  const asSpec = { placeholder: await page.locator(".thread-composer textarea").getAttribute("placeholder"), conversation: await page.locator(".messages:not([hidden]) .messages-inner > :is(.message, .message-row, .user-message, .reply)").count() };
   check(asSpec.placeholder === "Add to spec" && asSpec.conversation === 0, "the chat shows as a spec over the bar, not as its conversation", asSpec);
   check(same(await items(), ["- Plan the app [done]"]), "what was written before is an item of it, unnumbered, done (it has a reply)", await items());
-  const plain = await item("Plan the app").evaluate((el) => ({ row: [...el.querySelector(".spec-message").children].map((c) => (c.matches(".spec-mark") ? "spec-mark" : c.classList[0])), children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
+  const plain = await item("Plan the app").evaluate((el) => ({ row: [...el.querySelector(".spec-message").children].map((c) => ["message-edit", "spec-mark"].find((name) => c.matches(`.${name}`)) ?? c.classList[0]), children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
   check(
-    same(plain.row, ["spec-mark", "message"]) && same(plain.children, ["spec-message"]) && plain.buttons === 0 && !plain.words.includes("Here is a plan.") && same(await markOf("Plan the app"), { label: "Done", spin: false }),
-    "a message as a chat's bubble, its state at its left (done: a check), no number or button, and nothing of the reply's own words",
+    same(plain.row, ["message-edit", "spec-mark", "message"]) && same(plain.children, ["user-message"]) && plain.buttons === 1 && !plain.words.includes("Here is a plan.") && same(await markOf("Plan the app"), { label: "Done", spin: false }),
+    "a message as a chat's bubble, its state at its left (done: a check), its pencil before that, no number or other button, and nothing of the reply's own words",
     { plain, mark: await markOf("Plan the app") },
   );
 
@@ -243,7 +243,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => !(await replying()), 15000);
   const shownText = await page.locator(".messages:not([hidden])").innerText();
   check(!shownText.includes("Tool result") && !shownText.includes("(mock)"), "nothing else of its reply shows", shownText.slice(0, 400));
-  check(same(await under(1), ["reply"]) && (await item(1).locator(".asks, button").count()) === 0, "what it told them waits on no one: nothing to answer, mark or reply to", await under(1));
+  check(same(await under(1), ["reply"]) && (await item(1).locator(".asks, button:not(.message-edit)").count()) === 0, "what it told them waits on no one: nothing to answer, mark or reply to (its pencil, as any message's)", await under(1));
   const doneMark = await item(1).locator(".spec-mark").evaluate((el) => ({ label: el.getAttribute("aria-label"), check: el.classList.contains("lucide-check") }));
   check(doneMark.label === "Done" && doneMark.check, "done, its mark a check (not an orange dot: nothing waits on the user)", doneMark);
 
@@ -252,9 +252,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await add("[text 1] Use SQLite");
   await until(() => userTexts().includes("[text 1] Use SQLite"), 5000);
   await until(async () => (await stateOf(1)) === "queued", 5000);
-  const reopened = { state: await stateOf(1), under: await under(1), said: await item(1).locator(":scope > .message").last().innerText() };
+  const reopened = { state: await stateOf(1), under: await under(1), said: await item(1).locator(".message-row > .message").last().innerText() };
   await until(async () => !(await replying()), 15000);
-  check(same(reopened.under, ["reply", "message"]) && reopened.said === "Use SQLite" && reopened.state === "queued", "more about a done item: their message under it, after what it told them, and it's back in line", reopened);
+  check(same(reopened.under, ["reply", "user-message"]) && reopened.said === "Use SQLite" && reopened.state === "queued", "more about a done item: their message under it, after what it told them, and it's back in line", reopened);
   await add(`[text 1] ${tools(status(1, "done"))}`);
   await until(async () => (await stateOf(1)) === "done", 15000);
   await until(async () => !(await replying()), 15000);
@@ -319,7 +319,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => (await ask.count()) === 0, 5000);
   await until(async () => !(await replying()), 15000);
   const answered = await item(5).evaluate((el) => [...el.children].slice(1).map((c) => `${c.classList[0]}:${c.innerText.trim()}`));
-  check(same(answered, ["reply:Which database?", "message:SQLite"]), "answered, the answers go as [text 5] …; under it the question, quietly, then the answer alone, theirs", answered);
+  check(same(answered, ["reply:Which database?", "user-message:SQLite"]), "answered, the answers go as [text 5] …; under it the question, quietly, then the answer alone, theirs", answered);
 
   // ---- what the agent waits on the user for, under its item, after what it told them first; their reply ends that
   await add(tools(status(6, "in_progress"), ["tell_user", { id: 6, text: "Here's the plan" }], ["ask_user_text", { id: 6, awaiting: "Review the plan", message: "The plan's in **PLAN.md**: does its order look right?" }]));
@@ -346,7 +346,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => (await stateOf(6)) === "queued", 5000);
   const repliedTo = await item(6).evaluate((el) => [...el.children].slice(1).map((c) => `${c.classList[0]}:${c.innerText.trim().slice(0, 20)}`));
   check(
-    userTexts().at(-1) === "[text 6] Looks good" && same(repliedTo, ["reply:Here's the plan\n\nThe", "message:Looks good"]),
+    userTexts().at(-1) === "[text 6] Looks good" && same(repliedTo, ["reply:Here's the plan\n\nThe", "user-message:Looks good"]),
     "replied to, as [text 6] …, it no longer waits: what it asked is its reply's words, then their message, and the item's back in line",
     { sent: userTexts().at(-1), under: repliedTo },
   );
@@ -403,7 +403,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => !(await replying()), 15000);
   const listed = saved().messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-list_items").slice(-2).map((p) => p.output);
   const shownItems = await page.locator(".messages:not([hidden]) .spec-view > .spec-item[data-item]").evaluateAll((els) =>
-    els.map((el) => ({ id: Number(el.dataset.item), state: el.dataset.state, text: el.querySelector(":scope > .spec-message .message-text").textContent })),
+    els.map((el) => ({ id: Number(el.dataset.item), state: el.dataset.state, text: el.querySelector(".spec-message .message-text").textContent })),
   );
   // Listed as the reply went: one the agent was on is in progress, which reads as stopped once the reply's ended.
   const asListed = shownItems.map((i) => ({ ...i, state: i.state === "stopped" ? "in_progress" : i.state }));
@@ -542,11 +542,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
     const words = "First line\n\nSecond line";
     await add(words);
     const last = page.locator(".messages:not([hidden]) .spec-view > .spec-item").last();
-    await last.locator(":scope > .spec-message", { hasText: "Second line" }).waitFor({ timeout: 5000 });
+    await last.locator(".spec-message", { hasText: "Second line" }).waitFor({ timeout: 5000 });
     await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant", 15000);
-    check((await last.locator(":scope > .spec-message .message-text").textContent()) === words, "an item's words as typed, every line, in its bubble");
+    check((await last.locator(".spec-message .message-text").textContent()) === words, "an item's words as typed, every line, in its bubble");
     await add(`${"A first line long enough to run past the column's edge, ".repeat(6).trim()}\n\n\nThen more.`);
-    await page.locator(".messages:not([hidden]) .spec-view > .spec-item").last().locator(":scope > .spec-message", { hasText: "Then more." }).waitFor({ timeout: 5000 });
+    await page.locator(".messages:not([hidden]) .spec-view > .spec-item").last().locator(".spec-message", { hasText: "Then more." }).waitFor({ timeout: 5000 });
     await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant", 15000);
     const sideways = await page.evaluate(() => {
       const m = document.querySelector(".messages:not([hidden])");

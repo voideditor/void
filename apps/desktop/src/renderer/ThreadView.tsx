@@ -11,12 +11,12 @@ import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
 import { useFileDrop } from "./attachments";
-import { chatFor, retryReply } from "./chat";
+import { chatFor, retryReply, sentAsSaved } from "./chat";
+import { useChatEditing } from "./chatEditing";
 import { Composer, FileChip } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
-import { MessageText } from "./MessageText";
 import { ChatOf, Markdown } from "./Markdown";
 import { ModelPicker } from "./ModelPicker";
 import { PermissionPicker } from "./PermissionPicker";
@@ -28,6 +28,7 @@ import { scrollQuietly } from "./scroll";
 import { SpecView, Working } from "./SpecView";
 import { inputOf, isRecord, isTodo, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { EditingContext, UserBubble } from "./UserBubble";
 import { Widget } from "./Widget";
 
 type Send = (text: string, files: FileUIPart[]) => Promise<void>;
@@ -90,7 +91,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
     if (steer) return;
     // As saved: after what was sent while the reply went (stopped before it took those in).
     if (queued.length > 0) setMessages(savedLog(thread.messages));
-    void sendMessage({ text: sent, files });
+    void sendMessage(sentAsSaved(thread.id, sent, files));
   };
   const submit = async (typed: string) => {
     if (!spec && typed.trim() === "/compact" && draft.files.length === 0) {
@@ -112,42 +113,53 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const log = { thread, messages, onRun: run, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
   const links = useWorkLinks(work, onOpenWork);
+  const editing = useChatEditing(thread, !!restore);
   return (
     <WorkLinks.Provider value={links}>
-      <div className="thread" data-chat={thread.id} {...draft.dropProps}>
-        {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
-        {drawn.has("spec") && (
-          <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
-            <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
-            <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
-          </ChatPane>
-        )}
-        <PinnedPlan part={pinned} hidden={spec} />
-        <Running work={work} onOpen={onOpenRunning} />
-        {queued.length > 0 && (
-          <div className="queued" hidden={spec}>
-            <div className="queued-inner">{queued.map((m) => <MessageItem key={m.id} message={m} pinned={null} />)}</div>
+      <EditingContext.Provider value={editing}>
+        <div className="thread" data-chat={thread.id} {...draft.dropProps}>
+          {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
+          {drawn.has("spec") && (
+            <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
+              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} onAnswer={onAnswer} onSend={reply} />
+              <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
+            </ChatPane>
+          )}
+          <PinnedPlan part={pinned} hidden={spec} />
+          <Running work={work} onOpen={onOpenRunning} />
+          <Queued messages={queued} hidden={spec} />
+          <AsksDock asks={asks} hidden={spec} />
+          <div className="thread-composer">
+            <InputOrArchived restore={restore}>
+              <Composer
+                {...draft.composer}
+                placeholder={spec ? "Add to spec" : "Reply"}
+                onStop={replying ? () => void stop() : undefined}
+                onBack={onBack}
+                autoFocus={autoFocus}
+                suggestion={floating(spec, asks, resume ?? suggestion)}
+                onSubmit={submit}
+                trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
+              >
+                <ModeSwitch spec={spec} onChange={onModeChange} />
+              </Composer>
+            </InputOrArchived>
           </div>
-        )}
-        <AsksDock asks={asks} hidden={spec} />
-        <div className="thread-composer">
-          <InputOrArchived restore={restore}>
-            <Composer
-              {...draft.composer}
-              placeholder={spec ? "Add to spec" : "Reply"}
-              onStop={replying ? () => void stop() : undefined}
-              onBack={onBack}
-              autoFocus={autoFocus}
-              suggestion={floating(spec, asks, resume ?? suggestion)}
-              onSubmit={submit}
-              trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
-            >
-              <ModeSwitch spec={spec} onChange={onModeChange} />
-            </Composer>
-          </InputOrArchived>
         </div>
-      </div>
+      </EditingContext.Provider>
     </WorkLinks.Provider>
+  );
+}
+
+/** What was sent while the reply went, under the chat till it's taken in: nothing to edit yet. */
+function Queued({ messages, hidden }: { messages: UIMessage[]; hidden: boolean }) {
+  if (messages.length === 0) return null;
+  return (
+    <div className="queued" hidden={hidden}>
+      <EditingContext.Provider value={null}>
+        <div className="queued-inner">{messages.map((m) => <MessageItem key={m.id} message={m} pinned={null} />)}</div>
+      </EditingContext.Provider>
+    </div>
   );
 }
 
@@ -427,7 +439,7 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   return (
     <>
       {files.length > 0 && <div className="message-files">{files.map((file, i) => <FileChip key={i} file={file} />)}</div>}
-      {(title || text) && <MessageText title={title} text={text} />}
+      {(title || text) && <UserBubble id={m.id} title={title} text={text} />}
     </>
   );
 }

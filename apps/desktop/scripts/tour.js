@@ -356,7 +356,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .doc").waitFor();
+    await page.locator(".bot-page .message").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot");
     // Its Runs, as the Background tab lists them; one opened in its Transcript beside them: what it found, then its review chat.

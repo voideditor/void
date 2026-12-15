@@ -134,3 +134,9 @@ function replyOptions(option: ModelOption, chat: string): ReplyCall["providerOpt
   if (option.provider === "anthropic" && option.id !== "claude-haiku-5-5") return { anthropic: { fallbacks: "default" } };
   return option.provider === "openai" ? { openai: { promptCacheKey: chat } } : undefined;
 }
+
+/** How a reply ended: as its agent ended it (not stopped, failed or out of steps); or out of steps (MAX_STEPS), to go on from. */
+export function howItEnded(seen: Set<string>, finishReason: string | undefined, steps: number): { finished: boolean; ranOut: boolean } {
+  const whole = !seen.has("abort") && !seen.has("error");
+  return { finished: whole && finishReason === "stop", ranOut: whole && finishReason === "tool-calls" && steps >= MAX_STEPS };
+}

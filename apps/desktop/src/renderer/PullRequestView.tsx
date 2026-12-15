@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ExternalLink, LoaderCircle, X } from "lucide-react";
 import { Tabs } from "radix-ui";
@@ -13,7 +13,7 @@ import { ChangedFile, diffFiles } from "./DiffView";
 import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
-import { usePendingComments, useSubmitReview } from "./queries";
+import { prQuery, readPr, usePendingComments, useSubmitReview, whenPrRead } from "./queries";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
@@ -30,10 +30,14 @@ export function PullRequestView({ url, projectId, onChoose }: { url: string | nu
   return url ? <PullRequestPage url={url} projectId={projectId} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }
 
+/** The project's newest pull requests (none without a project), as the PR tab lists them: read before it's drawn (Panes.tsx). */
+export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
+
+
 /** A pull request by its number or URL, or one of the project's newest. */
 function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; onChoose: (url: string) => void }) {
   const client = useQueryClient();
-  const prs = useQuery({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)), enabled: projectId !== null }).data;
+  const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null }).data;
   const [ref, setRef] = useState("");
   const open = useMutation({
     mutationFn: () => api.getPullRequest(ref, projectId),
@@ -59,7 +63,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
         <ul className="pr-list" aria-label="Pull requests">
           {prs.map((pr) => (
             <li key={pr.url}>
-              <button type="button" className="pr-list-item" onClick={() => onChoose(pr.url)}>
+              <button type="button" className="pr-list-item" onPointerEnter={() => readPr(pr.url, projectId)} onFocus={() => readPr(pr.url, projectId)} onClick={() => whenPrRead(pr.url, projectId, () => onChoose(pr.url))}>
                 <PullRequestIcon pr={pr} />
                 <span className="pr-list-title">{pr.title}</span>
                 <span className="pr-list-number">#{pr.number}</span>
@@ -73,7 +77,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
 }
 
 function PullRequestPage({ url, projectId }: { url: string; projectId: string | null }) {
-  const { data: pr, error, refetch } = useQuery({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000, refetchOnWindowFocus: true });
+  const { data: pr, error, refetch } = useQuery({ ...prQuery(url, projectId), refetchOnWindowFocus: true });
   const diff = pr?.diff ?? "";
   const files = useMemo(() => diffFiles(diff), [diff]);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());

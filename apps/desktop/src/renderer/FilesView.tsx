@@ -1,8 +1,8 @@
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronRight, Folder, FolderOpen, X } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Tree, type NodeApi, type NodeRendererProps } from "react-arborist";
 import { lazyWithPreload } from "react-lazy-with-preload";
@@ -12,7 +12,7 @@ import type { FileContents } from "../shared/types";
 import { api, errorMessage, platform } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
-import { fileQuery, refreshWorktree } from "./queries";
+import { fileQuery, filesQuery, refreshWorktree } from "./queries";
 import { attachmentOf, attachmentText, isAttachment } from "./attachmentFiles";
 import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
@@ -24,8 +24,10 @@ import "./FilesView.css";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
 
-// CodeMirror loads once the Files tab first shows, so the first file opened draws at once; its languages, as files need them.
+// CodeMirror loads once the window's idle after the column's loaded (and as the Files tab first shows), so the first file opened,
+// from anywhere (Changes' Edit file), draws at once; its languages, as files need them.
 const CodeEditor = lazyWithPreload(() => import("./CodeEditor").then((m) => ({ default: m.CodeEditor })));
+requestIdleCallback(() => void CodeEditor.preload());
 
 const Editor = (props: ComponentProps<typeof CodeEditor>) => <div className="file-editor"><Suspense fallback={null}><CodeEditor {...props} /></Suspense></div>;
 
@@ -57,8 +59,6 @@ function fileTree(paths: string[], cwd: string): Entry[] {
   for (const entries of folders.values()) entries.sort((a, b) => Number(!a.children) - Number(!b.children) || a.name.localeCompare(b.name));
   return root;
 }
-
-export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
 
 interface FilesViewProps {
   /** The worktree, whose files the explorer lists; null without one: attachments only. */
@@ -147,6 +147,12 @@ function AttachmentView({ file }: { file: FileUIPart | null }) {
   return text === null ? <EmptyState>Binary file</EmptyState> : <Editor file={file.filename ?? "attachment.txt"} text={text} line={null} at={0} readOnly onChange={() => {}} />;
 }
 
+/**
+ * The file open in front, by its path in the worktree: its row's the one picked in the tree, as the file shows (once it's read),
+ * not as it's clicked (the tree's own pick, a frame or more before the file shows).
+ */
+const OpenInTree = createContext<string | null>(null);
+
 /** The worktree's files as a tree, drawn only as far as it's in view; clicking a file opens it. */
 function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: string | null; onOpen: (path: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -163,26 +169,28 @@ function Explorer({ entries, selected, onOpen }: { entries: Entry[]; selected: s
   }, []);
   return (
     <div className="file-tree" ref={box}>
-      {size.height > 0 && (
-        <Tree<Entry>
-          data={entries}
-          width={size.width}
-          height={size.height}
-          rowHeight={24}
-          // A folder's files and folders with their chevrons under its icon.
-          indent={18}
-          padding={4}
-          openByDefault={false}
-          disableDrag
-          disableDrop
-          disableEdit
-          disableMultiSelection
-          {...(selected !== null && { selection: selected })}
-          onActivate={(node: NodeApi<Entry>) => (node.isInternal ? node.toggle() : onOpen(node.id))}
-        >
-          {FileNode}
-        </Tree>
-      )}
+      <OpenInTree.Provider value={selected}>
+        {size.height > 0 && (
+          <Tree<Entry>
+            data={entries}
+            width={size.width}
+            height={size.height}
+            rowHeight={24}
+            // A folder's files and folders with their chevrons under its icon.
+            indent={18}
+            padding={4}
+            openByDefault={false}
+            disableDrag
+            disableDrop
+            disableEdit
+            disableMultiSelection
+            {...(selected !== null && { selection: selected })}
+            onActivate={(node: NodeApi<Entry>) => (node.isInternal ? node.toggle() : onOpen(node.id))}
+          >
+            {FileNode}
+          </Tree>
+        )}
+      </OpenInTree.Provider>
     </div>
   );
 }
@@ -193,10 +201,11 @@ function FileNode({ node, style }: NodeRendererProps<Entry>) {
   const fileMenu = useFileMenu();
   const unsaved = node.isLeaf ? drafts.has(node.data.path) : [...drafts.keys()].some((file) => file.startsWith(`${node.data.path}/`));
   const FolderIcon = node.isOpen ? FolderOpen : Folder;
+  const open = useContext(OpenInTree);
   return (
     <RightClickMenu entries={node.isLeaf ? fileMenu(node.data.path, node.id) : []} disabled={!node.isLeaf}>
       {/* Only an open file is picked: a folder opened or shut isn't. */}
-      <div style={style} className={clsx("file-node", node.isSelected && node.isLeaf && "selected")} data-path={node.id}>
+      <div style={style} className={clsx("file-node", node.isLeaf && node.id === open && "selected")} data-path={node.id}>
         <ChevronRight size={12} className={clsx("file-node-chevron", node.isOpen && "open", node.isLeaf && "leaf")} />
         {node.isLeaf ? <FileIcon name={node.data.name} size={14} /> : <FolderIcon size={14} />}
         <span className="file-node-name">{node.data.name}</span>

@@ -1,7 +1,22 @@
 import { useLayoutEffect, useRef, useState, type RefObject, type WheelEvent } from "react";
+import { flushSync } from "react-dom";
 
 /** How long its thumb stays once the tabs are scrolled while not pointed at, before it fades (slowly: styles, .tab-thumb). */
 const LINGER_MS = 800;
+
+/**
+ * The thumb of a list of tabs (its parent's .tab-thumb) placed for the list as it is now: its place and length, none while the
+ * tabs fit. Written as the tabs are drawn, scrolled or resized, in that frame, never the one after: a tab opened or closed (and
+ * the list scrolled to the one shown) moves it with them.
+ */
+function placeThumb(list: HTMLElement): void {
+  const bar = list.parentElement?.querySelector<HTMLElement>(":scope > .tab-thumb");
+  if (!bar) return;
+  const { offsetLeft, scrollLeft, scrollWidth, clientWidth } = list;
+  bar.hidden = scrollWidth <= clientWidth;
+  bar.style.left = `${offsetLeft + (scrollLeft / scrollWidth) * clientWidth}px`;
+  bar.style.width = `${(clientWidth / scrollWidth) * clientWidth}px`;
+}
 
 /**
  * A bar's tabs' scrollbar, as VS Code's: the list's own hidden (it scrolls sideways, a wheel turned up or down too), a thin
@@ -9,17 +24,25 @@ const LINGER_MS = 800;
  * and out as soon as the pointer leaves them (scrolled unpointed, a moment after); none while they fit. `list`, the tabs' list; its parent, positioned, holds the thumb.
  */
 export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
-  const [thumb, setThumb] = useState<{ left: number; width: number; shown: boolean } | null>(null);
+  const [shown, setShown] = useState(false);
   const over = useRef(false);
   const fading = useRef(0);
-  const show = () => {
+  // As the tabs are drawn (each time: one opened or closed), and as their list's resized.
+  useLayoutEffect(() => {
+    if (list.current) placeThumb(list.current);
+  });
+  useLayoutEffect(() => {
     const el = list.current;
     if (!el) return;
+    const observer = new ResizeObserver(() => placeThumb(el));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [list]);
+  const show = () => {
     window.clearTimeout(fading.current);
-    const { offsetLeft, scrollLeft, scrollWidth, clientWidth } = el;
-    if (scrollWidth <= clientWidth) return setThumb(null);
-    setThumb({ left: offsetLeft + (scrollLeft / scrollWidth) * clientWidth, width: (clientWidth / scrollWidth) * clientWidth, shown: true });
-    if (!over.current) fading.current = window.setTimeout(() => setThumb((was) => was && { ...was, shown: false }), LINGER_MS);
+    if (list.current) placeThumb(list.current);
+    flushSync(() => setShown(true));
+    if (!over.current) fading.current = window.setTimeout(() => setShown(false), LINGER_MS);
   };
   const events = {
     onScroll: show,
@@ -31,13 +54,13 @@ export function useTabScrollbar(list: RefObject<HTMLElement | null>) {
     onPointerLeave: () => {
       over.current = false;
       window.clearTimeout(fading.current);
-      setThumb((was) => was && { ...was, shown: false });
+      setShown(false);
     },
     onWheel: (e: WheelEvent<HTMLElement>) => {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY;
     },
   };
-  const bar = thumb && <span className="tab-thumb" data-shown={thumb.shown || undefined} style={{ left: thumb.left, width: thumb.width }} aria-hidden />;
+  const bar = <span className="tab-thumb" data-shown={shown || undefined} aria-hidden />;
   return { events, bar };
 }
 
@@ -69,7 +92,10 @@ export function useShownTabInView(list: RefObject<HTMLElement | null>, shown: st
     if (!el) return;
     const reveal = () => {
       const to = revealed(el);
-      if (to !== null && Math.abs(to - el.scrollLeft) > 0.5) el.scrollTo({ left: to, behavior: "instant" });
+      if (to === null || Math.abs(to - el.scrollLeft) <= 0.5) return;
+      el.scrollTo({ left: to, behavior: "instant" });
+      // Its thumb with it, in this frame (its scroll event comes in the next).
+      placeThumb(el);
     };
     reveal();
     const observer = new ResizeObserver(reveal);

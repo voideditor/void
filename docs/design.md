@@ -468,8 +468,9 @@ theirs in 0.15s, and closing shrinks it back the same way. Mark as done closes i
 
 ### Section label — `.section-label`
 
-Over a group of rows, naming it: in the words' own size and weight (`--text-md`, regular), in `--text`, as dark as they
-are, 8 in. Never smaller or heavier than what's around it: no 11px 500 label anywhere in the app.
+Over a group of rows, naming it: in the words' own size and weight (`--text-md`, regular, on its line, `--leading-md`, so
+what's under it stays on whole pixels), in `--text`, as dark as they are, 8 in. Never smaller or heavier than what's around
+it: no 11px 500 label anywhere in the app.
 
 ### Divider — `.divider`
 

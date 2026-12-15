@@ -187,7 +187,7 @@ export async function say(threadId: string, text: string): Promise<void> {
     .catch(() => null);
   if (!sent) return;
   stateChanged();
-  specSent(threadId, sent);
+  await specSent(threadId, sent);
 }
 
 /** A name: one line, not empty. */

@@ -54,7 +54,7 @@ async function post(chat: string, text: string, wake: boolean): Promise<void> {
     .catch(() => null);
   if (!sent) return;
   emit("state:changed");
-  if (wake) specSent(chat, sent);
+  if (wake) await specSent(chat, sent);
   else emit("chat:saved", chat);
 }
 

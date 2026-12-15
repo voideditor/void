@@ -2,10 +2,11 @@ import clsx from "clsx";
 import { ArrowLeft, ChevronRight, Square } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
-import { ReviewRunView } from "./ReviewRunView";
+import { readRun, ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
 import { workIcon } from "./Running";
 import { StateIcon, standing, WorkView } from "./RunView";
@@ -43,6 +44,8 @@ interface Entry {
   /** A review's bot's robot, before its name atop its page. */
   bot?: ReactNode;
   stop?: () => void;
+  /** What its page shows, read as its card's reached (pointed at, or by the keyboard): clicked, its page shows whole. */
+  read?: () => Promise<unknown>;
 }
 
 /** A background agent or command of `chat`'s: what it's for (a command: Running command, and a short preview of it), and Stop while it goes in the background. */
@@ -83,6 +86,7 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
     kindName: "Reviewer",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
+    read: () => readRun(run),
   };
 }
 
@@ -104,9 +108,12 @@ const pressed = (open: () => void) => (e: KeyboardEvent) => {
  * and Stop while it goes; the one open beside the list (a bot's Runs' Transcript) picked out.
  */
 function Card({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen: () => void }) {
-  const { stop } = entry;
+  const { stop, read } = entry;
+  const reach = () => void read?.().catch(() => {});
+  // Once what its page shows is read (as it was reached, mostly); not waiting long for a slow read, which then comes in after.
+  const open = () => (read ? void Promise.race([read().catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(onOpen)) : onOpen());
   return (
-    <div className={clsx("list-item card running-card", picked && "selected")} role="button" tabIndex={0} data-running={entry.key} onClick={onOpen} onKeyDown={pressed(onOpen)}>
+    <div className={clsx("list-item card running-card", picked && "selected")} role="button" tabIndex={0} data-running={entry.key} onPointerEnter={reach} onFocus={reach} onClick={open} onKeyDown={pressed(open)}>
       {entry.state}
       <Tip label={entry.kindName}>
         <span className="running-kind">{entry.kind}</span>

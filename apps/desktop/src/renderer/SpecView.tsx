@@ -277,13 +277,24 @@ export function elapsed(ms: number): string {
 }
 
 /** How long it's been at it, as a stopwatch says it (`elapsed`), in `className`. Shown from when it began, it ticks each second. */
-export function Stopwatch({ since, className = "working-time" }: { since: number; className?: string }) {
+export function Stopwatch({ since, className = "working-time" }: { since: number | undefined; className?: string }) {
   const [now, setNow] = useState(Date.now);
+  // Not known yet (a reply's, till the main process says): from when it showed.
+  const [shown] = useState(Date.now);
+  const start = since ?? shown;
+  // Each second as it turns from its start (the one known now), not from when it showed.
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return <span className={className}>{elapsed(now - since)}</span>;
+    let timer = 0;
+    const tick = () => {
+      timer = window.setTimeout(() => {
+        setNow(Date.now());
+        tick();
+      }, 1000 - ((Date.now() - start) % 1000));
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [start]);
+  return <span className={className}>{elapsed(Math.max(0, now - start))}</span>;
 }
 
 /** What it's doing: waiting on the user; compacting the chat (its summary being written); the tool it's running, as its line says it; or thinking. */
@@ -311,7 +322,8 @@ export function Working({ replying, reply, since, requests }: { replying: boolea
       <p className="working-line">
         <VoidBraille small />
         <span className="working-what">{doing(going, requests, compacting)}</span>
-        {since !== undefined && <Stopwatch since={since} />}
+        {/* Till the main process says when the reply started, from when it showed: its 0s there from its first frame. */}
+        <Stopwatch since={since} />
       </p>
     </div>
   );

@@ -10,7 +10,7 @@ import type { ChatMode, RequestAnswer, Thread, UserRequest, WorkItem } from "../
 import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { useFileDrop } from "./attachments";
-import { chatFor, retryReply } from "./chat";
+import { chatFor, retryReply, useReplying } from "./chat";
 import { Composer, FileChip } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
@@ -72,7 +72,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const draft = useDraft();
   const chatScroll = useChatScroll(true, spec);
   const specScroll = useChatScroll(true, !spec);
-  const replying = status === "submitted" || status === "streaming";
+  const replying = useReplying(thread, status);
   const { waiting, answer, reply } = useWaiting(requests, onAnswer, onSendSpec);
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const last = messages.at(-1);

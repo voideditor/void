@@ -65,6 +65,8 @@ export function CodeEditor({ file, text, line, at, onChange, readOnly = false }:
 
   // To the line, once each time the file's opened at one.
   const view = useRef<EditorView | null>(null);
+  const resized = useRef<ResizeObserver | null>(null);
+  useEffect(() => () => resized.current?.disconnect(), []);
   const went = useRef<number | null>(null);
   const goToLine = () => {
     if (!view.current || line === null || went.current === at) return;
@@ -88,6 +90,11 @@ export function CodeEditor({ file, text, line, at, onChange, readOnly = false }:
       onChange={onChange}
       onCreateEditor={(created) => {
         view.current = created;
+        // Resized (its pane's edge dragged), its lines wrap anew: measured in that frame, their numbers beside them, not after
+        // CodeMirror's own wait for a resize (50ms, then a frame). A scroll's what has it measure at once.
+        resized.current?.disconnect();
+        resized.current = new ResizeObserver(() => created.scrollDOM.dispatchEvent(new Event("scroll")));
+        resized.current.observe(created.scrollDOM);
         goToLine();
       }}
     />

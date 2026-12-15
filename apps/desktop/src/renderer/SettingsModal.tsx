@@ -1,7 +1,11 @@
 import { ArchiveRestore, ArrowLeft, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
-import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { AppState } from "../shared/types";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { lazyWithPreload } from "react-lazy-with-preload";
+import type { AppState, PluginIcons } from "../shared/types";
+import { api } from "./api";
+import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, PrivacySettings, ReviewSettings, UpdateSettings } from "./settings/ConfigurationSettings";
@@ -16,7 +20,39 @@ declare module "react" {
   }
 }
 
-const PluginsPage = lazy(() => import("./plugins/PluginsPage").then((m) => ({ default: m.PluginsPage })));
+// Loaded once the window's first idle, so Settings' Plugins draws with the rest the first time it opens (`lazy` alone draws it
+// a moment after, its section blank meanwhile).
+const PluginsPage = lazyWithPreload(() => import("./plugins/PluginsPage").then((m) => ({ default: m.PluginsPage })));
+requestIdleCallback(() => void PluginsPage.preload());
+
+/** Plugins' logos (theirs, read by the app; not a bundled one's, "logo:"), as Plugins shows them: theirs from its first frame. */
+const readLogos = (all: PluginIcons[]) =>
+  Promise.allSettled(
+    all
+      .flatMap(({ icon, iconDark }) => [icon, iconDark])
+      .filter((url): url is string => !!url && !url.startsWith("logo:"))
+      .map((url) => queryClient.prefetchQuery({ queryKey: ["plugin-logo", url], queryFn: () => api.pluginIcon(url) })),
+  );
+
+/**
+ * What Settings reads that isn't read as the window opens (main.tsx): Plugins' (those added, which it connects to; those in the
+ * user's other apps; the curated ones; their logos), read as Settings is reached (its row pointed at), so it opens whole
+ * (whenSettingsRead).
+ */
+export const readSettings = () =>
+  Promise.allSettled([
+    PluginsPage.preload(),
+    queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
+    queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
+    queryClient
+      .fetchInfiniteQuery({ queryKey: ["plugins-registry", ""], queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry("", pageParam), initialPageParam: null })
+      .then((list) => readLogos(list.pages.flatMap((page) => page.servers))),
+  ]);
+
+/** `open` (Settings shown) once it's read (as it mostly is by then: readSettings); not waiting long for a slow read. */
+export function whenSettingsRead(open: () => void): void {
+  void Promise.race([readSettings(), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+}
 
 /**
  * A section; or a link to a part of one (LINKS): "new-team", Team's Create a new team (Invite people…'s); "connect-provider",

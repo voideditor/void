@@ -195,7 +195,8 @@ const chat = {
   messages: [{ id: "m1", role: "user", text: "Read the port from the environment", createdAt: Date.now() - 60_000 }],
 };
 fs.writeFileSync(path.join(DATA, "threads", `${chat.id}.json`), JSON.stringify(chat));
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+// Its chats as saved (not a temp file, being written, of one: the store writes one, then renames it into place).
+const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 (async () => {
@@ -334,7 +335,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await shot("light-past-prs");
   await pastRows.first().click();
 
-  // ---- clicking one opens it beside the chat
+  // ---- clicking one opens it beside the chat (once it's read, so it shows whole)
+  await until(async () => JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7"]), 3000);
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7"]) && (await shownSideTab()) === "PR #7", "beside it, after the Changes tab, a tab for the pull request, in front", await sideTabs());
   await page.locator(".pr-title").waitFor();
   check((await page.locator(".pr-title").innerText()).startsWith("Read the port from the environment") && (await page.locator(".pr-number").innerText()) === "#7", "it shows the pull request's title and number");

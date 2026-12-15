@@ -5,13 +5,15 @@ import type { Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
 import { Markdown } from "./Markdown";
-import { useAppState } from "./queries";
+import { queryClient, useAppState } from "./queries";
 import { RunView } from "./RunView";
 import { MessageList } from "./ThreadView";
 import { ago } from "./time";
 
 /** A review's chat as saved: read again once it's done (its verdict in, its reply saved), as it stays from then on. */
 const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", run.id, run.review.state], queryFn: () => api.reviewChat(run.id) });
+/** A review's chat read before its page shows (its card reached, then clicked), so it shows whole. */
+export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery(run));
 
 /** A review's run in the Running tab (A run), only to read: its verdict and commit, what it found, then its chat (the commit's changes, what it read). */
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {

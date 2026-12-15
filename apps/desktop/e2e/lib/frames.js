@@ -1,0 +1,535 @@
+// What every frame draws, around something done, and what's wrong with the frames in between: the checks' eyes for
+// flashes and jitters (e2e/jitter-*.js, every control of every screen: lib/jitter.js, lib/crawl.js).
+//
+// In the page, each frame, once laid out (a ResizeObserver made in the frame, after the app's own, runs last), everything
+// that paints is an atom: a box's fill, border or shadow (B), a run of words (T), an icon (I), an image (M), a canvas (C),
+// a frame (F), a field's value (V); each with where it is, to the pixel, and how it looks (colors, font, opacity, a
+// rotation). A frame is the set of its atoms; only the changes are kept.
+//
+// The rule, from docs/design.md ("Nothing on a page comes in after it, a frame late"): every frame from the one before
+// something's done to the one it settles in is the frame before or the frame after, whole. One that isn't is
+//   - a flash: it draws something neither before nor after draws (a blank, a spinner, a placeholder, words a frame early);
+//   - a gap: something before and after both draw isn't there (a panel blanking, a row dropping out and back);
+//   - a jitter: something before and after draw at one place is somewhere else (a jump, a scroll that comes back);
+//   - late: it's part before, part after (a tab chosen a frame before its content shows);
+// and after the frame after, the frame before again is a flicker. A blank frame (neither old nor new) is a blank.
+//
+// What moves as it should isn't held to it: a CSS animation or transition's own (a spinner turning, a switch's thumb
+// sliding, an error popup sliding in: what it's on is looked at for whether it's there and what it says, not where it is or
+// its opacity); while one grows something (a spec's item opening), what's drawn may be between where it was and where it
+// goes, nothing new in it. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
+// the pointer stops) and the macOS scrollbar aren't looked at.
+// Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
+// Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where a menu's gone from
+// under the still pointer, the browser's :hover moving a frame after (a row's buttons shown on hover), not the app's.
+
+/** Installed in the page (page.evaluate(recorder)): window.__frames. */
+function recorder() {
+  if (window.__frames) return;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;opacity:0";
+  probe.setAttribute("data-frames-probe", "");
+  document.documentElement.appendChild(probe);
+
+  // What an animation moves: the page's layout (something grows), where its own thing is (it turns, slides), or how it looks.
+  const LAYOUT = /^(height|width|min-|max-|margin|padding|top|left|right|bottom|inset|flex|grid|gap|font|line-height|letter-spacing|word-spacing|border-(top-|right-|bottom-|left-)?width|white-space|display)/;
+  const MOTION = /^(transform|translate|scale|rotate|offset)/;
+  const NEVER = "[data-frames-probe], .tooltip, [role=tooltip]";
+  let ignore = NEVER;
+  let on = false;
+  let frame = 0;
+  let started = 0;
+  let prev = new Map();
+  let first = null;
+  let firstHover = 0;
+  let log = [];
+  let quiet = 0;
+  const range = document.createRange();
+  const round = (n) => Math.round(n);
+  const hash = (s) => {
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(36);
+  };
+  const css = (p) => p.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  const transparent = (c) => c === "rgba(0, 0, 0, 0)" || c === "transparent";
+
+  /** What each running animation's on, and what it moves: element → "layout" | "motion" | "look" (any of them). */
+  const animating = () => {
+    const on = new Map();
+    let layout = false;
+    for (const a of document.getAnimations()) {
+      if (a.playState !== "running") continue;
+      // A scroll's (the edges' fades): no time passes in it.
+      if (a.timeline && !(a.timeline instanceof DocumentTimeline)) continue;
+      const target = a.effect?.target;
+      if (!target) continue;
+      const props = "transitionProperty" in a ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((k) => Object.keys(k)).map(css);
+      const kinds = on.get(target) ?? new Set();
+      for (const p of props) {
+        if (["offset", "computed-offset", "easing", "composite"].includes(p) || p.startsWith("--")) continue;
+        if (LAYOUT.test(p)) {
+          kinds.add("layout");
+          layout = true;
+        } else if (MOTION.test(p)) kinds.add("motion");
+        else kinds.add("look");
+      }
+      if (kinds.size) on.set(target, kinds);
+    }
+    return { on, layout };
+  };
+
+  /** The page's atoms now: atom → how many. */
+  const snapshot = () => {
+    const atoms = new Map();
+    const add = (atom) => atoms.set(atom, (atoms.get(atom) ?? 0) + 1);
+    const { on: moving, layout } = animating();
+    const view = [0, 0, innerWidth, innerHeight];
+    // Each element under its clip (what an ancestor that clips lets show), its opacity, and an animation over it.
+    const stack = [[document.body, view, 1, ""]];
+    while (stack.length) {
+      const [el, clip, opacity, anim] = stack.pop();
+      if (el.matches(ignore)) continue;
+      const style = getComputedStyle(el);
+      if (style.display === "none") continue;
+      const alpha = opacity * Number(style.opacity);
+      if (alpha < 0.02) continue;
+      const kinds = moving.get(el);
+      // Under a motion (it turns or slides): looked at for being there; under a look's (a fade): not for its opacity or colors.
+      const under = anim + (kinds?.has("motion") ? "m" : "") + (kinds?.has("look") ? "l" : "");
+      const r = el.getBoundingClientRect();
+      const fixed = style.position === "fixed";
+      const box = fixed ? view : clip;
+      const x0 = Math.max(r.left, box[0]);
+      const y0 = Math.max(r.top, box[1]);
+      const x1 = Math.min(r.right, box[2]);
+      const y1 = Math.min(r.bottom, box[3]);
+      const sized = r.width > 0 && r.height > 0;
+      const shows = x1 > x0 && y1 > y0;
+      // Out of sight (scrolled past, under a fold): nothing in it shows either.
+      if (sized && !shows) continue;
+      const visible = style.visibility === "visible";
+      const moved = under.includes("m");
+      const looked = under.includes("l");
+      // An atom: its kind | where it is | what it is | its turn (a transform) | how it looks. Under an animation, where (~, and
+      // then its turn) or how (*) is any.
+      const at = moved ? "~" : `${round(r.left)},${round(r.top)},${round(r.width)},${round(r.height)}`;
+      const op = alpha > 0.98 ? "" : `;o${alpha.toFixed(2)}`;
+      const how = (colors) => (looked ? "*" : `${colors}${op}`);
+      const turn = !moved && style.transform !== "none" ? style.transform : "";
+      if (visible && sized && shows) {
+        const bg = style.backgroundColor;
+        const image = style.backgroundImage;
+        const border = ["Top", "Right", "Bottom", "Left"]
+          .map((s) => (parseFloat(style[`border${s}Width`]) > 0 && !transparent(style[`border${s}Color`]) ? `${style[`border${s}Width`]} ${style[`border${s}Color`]}` : "-"))
+          .join("/");
+        const shadow = style.boxShadow;
+        if (!transparent(bg) || image !== "none" || border !== "-/-/-/-" || shadow !== "none") {
+          add(`B|${at}||${turn}|${how(`${bg};${image === "none" ? "" : hash(image)};${border};${shadow === "none" ? "" : hash(shadow)}`)}`);
+        }
+        const tag = el.localName;
+        if (tag === "svg") {
+          add(`I|${at}|${el.getAttribute("class") ?? ""};${hash(el.innerHTML)}|${turn}|${how(`${style.color};${style.fill};${style.stroke}`)}`);
+          continue;
+        }
+        if (tag === "img") add(`M|${at}|${hash(el.currentSrc || el.src)}|${turn}|${how("")}`);
+        else if (tag === "canvas") add(`C|${at}||${turn}|${how("")}`);
+        else if (tag === "iframe") add(`F|${at}|${hash(el.src)}|${turn}|${how("")}`);
+        else if (tag === "input" || tag === "textarea" || tag === "select") {
+          if (el.type !== "checkbox" && el.type !== "radio") add(`V|${at}|${hash(el.value || el.placeholder || "")}|${turn}|${how(style.color)}`);
+        }
+      }
+      // Its own words, where they are (not its box's edges: words don't move as a box around them grows).
+      if (visible) {
+        let text = "";
+        let left = Infinity;
+        let top = Infinity;
+        let right = -Infinity;
+        let bottom = -Infinity;
+        for (let n = el.firstChild; n; n = n.nextSibling) {
+          if (n.nodeType !== 3 || !n.data.trim()) continue;
+          text += n.data;
+          if (!moved) {
+            range.selectNode(n);
+            const t = range.getBoundingClientRect();
+            left = Math.min(left, t.left);
+            top = Math.min(top, t.top);
+            right = Math.max(right, t.right);
+            bottom = Math.max(bottom, t.bottom);
+          }
+        }
+        if (text) {
+          const shown = moved || (Math.min(right, box[2]) > Math.max(left, box[0]) && Math.min(bottom, box[3]) > Math.max(top, box[1]));
+          const where = moved ? "~" : `${round(left)},${round(top)},${round(right - left)},${round(bottom - top)}`;
+          const words = text.replace(/\s+/g, " ").trim().slice(0, 60).replaceAll("|", "¦");
+          if (shown) add(`T|${where}|${style.fontSize} ${style.fontWeight};${words};${hash(text)}|${turn}|${how(style.color)}`);
+        }
+      }
+      const clips = style.overflowX !== "visible" || style.overflowY !== "visible" || style.contain.includes("paint");
+      const inner = clips && sized ? [Math.max(r.left, box[0]), Math.max(r.top, box[1]), Math.min(r.right, box[2]), Math.min(r.bottom, box[3])] : box;
+      for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push([c, inner, alpha, under]);
+    }
+    return { atoms, layout };
+  };
+
+  // What the pointer's over, deepest first: the browser moves :hover a frame after what was under a still pointer goes.
+  const ids = new WeakMap();
+  let lastId = 0;
+  let hovered = 0;
+  const hover = () => {
+    const all = document.querySelectorAll(":hover");
+    const el = all[all.length - 1];
+    if (!el) return 0;
+    if (!ids.has(el)) ids.set(el, ++lastId);
+    return ids.get(el);
+  };
+  const sample = () => {
+    // A view transition's frames show its snapshots (the screen before, then the one after, as its CSS fades them: the Welcome
+    // screen's steps), not the page: not looked at, the frame after it compared with the one before.
+    if (document.activeViewTransition) {
+      quiet = 0;
+      return;
+    }
+    const { atoms, layout } = snapshot();
+    const over = hover();
+    const moved = over !== hovered;
+    hovered = over;
+    const add = [];
+    const del = [];
+    for (const [atom, n] of atoms) {
+      const was = prev.get(atom) ?? 0;
+      for (let i = was; i < n; i++) add.push(atom);
+    }
+    for (const [atom, n] of prev) {
+      const now = atoms.get(atom) ?? 0;
+      for (let i = now; i < n; i++) del.push(atom);
+    }
+    if (add.length || del.length || layout) {
+      log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
+      quiet = 0;
+    } else {
+      // The pointer's over something else, nothing else changed: kept, for whether a frame before it was the browser's.
+      if (moved) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
+      quiet++;
+    }
+    prev = atoms;
+  };
+
+  // One chain of frames at a time: a start ends the one before.
+  let chain = 0;
+  const tick = (mine) => {
+    if (!on || mine !== chain) return;
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      if (!on || mine !== chain) return;
+      frame++;
+      sample();
+    });
+    observer.observe(probe);
+    requestAnimationFrame(() => tick(mine));
+  };
+
+  window.__frames = {
+    /** Starts looking at each frame; `skip`, a selector of what not to look at besides tooltips. */
+    start(skip = null) {
+      ignore = skip ? `${NEVER}, ${skip}` : NEVER;
+      frame = 0;
+      quiet = 0;
+      log = [];
+      started = performance.now();
+      prev = snapshot().atoms;
+      first = [...prev].flatMap(([atom, n]) => Array(n).fill(atom));
+      hovered = hover();
+      firstHover = hovered;
+      on = true;
+      const mine = ++chain;
+      requestAnimationFrame(() => tick(mine));
+    },
+    /** Frames since the last one that changed. */
+    get quiet() {
+      return quiet;
+    },
+    get frame() {
+      return frame;
+    },
+    /** Stops, and the frames: the first's atoms, then each frame's changes. */
+    stop() {
+      on = false;
+      return { first, firstHover, log, frames: frame };
+    },
+    /** The atoms now (for a check's own use). */
+    now: () => [...snapshot().atoms.keys()],
+  };
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The multiset `a` (atom → count) less `b`. */
+function minus(a, b) {
+  const out = [];
+  for (const [atom, n] of a) for (let i = b.get(atom) ?? 0; i < n; i++) out.push(atom);
+  return out;
+}
+const count = (list) => {
+  const m = new Map();
+  for (const a of list) m.set(a, (m.get(a) ?? 0) + 1);
+  return m;
+};
+const same = (a, b) => a.size === b.size && [...a].every(([atom, n]) => b.get(atom) === n);
+/** An atom's kind, where it is, what it is, its turn and how it looks. */
+const split = (atom) => {
+  const [kind, where, ...rest] = atom.split("|");
+  const how = rest.pop();
+  const turn = rest.pop();
+  return { atom, kind, where, what: rest.join("|"), turn, how };
+};
+/** An atom without where it is: what it draws. */
+const look = (atom) => atom.replace(/^([A-Z])\|[^|]*\|/, "$1||");
+/**
+ * A frame's atoms with each one an animation's on (somewhere, ~, or looking some way, *) as the one before or after it is,
+ * where there's one that it is.
+ */
+function resolve(atoms, pool) {
+  let out = atoms;
+  for (const [atom, n] of atoms) {
+    if (pool.atoms.has(atom)) continue;
+    const a = split(atom);
+    if (a.where !== "~" && a.how !== "*") continue;
+    // One that's free: not drawn as itself in the frame already (a switch's thumb sliding is that switch's, not one beside it
+    // that looks the same).
+    const free = (c) => (pool.atoms.get(c.atom) ?? 0) - (out.get(c.atom) ?? 0) >= n;
+    const match = (pool.byWhat.get(`${a.kind}|${a.what}`) ?? []).find((c) => (a.where === "~" || (c.where === a.where && c.turn === a.turn)) && (a.how === "*" || c.how === a.how) && free(c));
+    if (!match) continue;
+    if (out === atoms) out = new Map(atoms);
+    out.delete(atom);
+    out.set(match.atom, (out.get(match.atom) ?? 0) + n);
+  }
+  return out;
+}
+/** Before's and after's atoms that aren't any (no ~ or *), by kind and what they are. */
+function poolOf(before, after) {
+  const byWhat = new Map();
+  const atoms = new Map(before);
+  for (const [a, n] of after) atoms.set(a, Math.max(n, atoms.get(a) ?? 0));
+  for (const a of atoms.keys()) {
+    const p = split(a);
+    if (p.where === "~" || p.how === "*") continue;
+    const key = `${p.kind}|${p.what}`;
+    byWhat.set(key, [...(byWhat.get(key) ?? []), p]);
+  }
+  return { atoms, byWhat };
+}
+const looks = (m) => {
+  const out = new Map();
+  for (const [atom, n] of m) out.set(look(atom), (out.get(look(atom)) ?? 0) + n);
+  return out;
+};
+
+/**
+ * What's wrong with the frames `stop` gave: each frame neither the one before nor the one after (an odd one), what it drew
+ * that neither did (flash), what both drew that it didn't (gap), what's somewhere else (jitter), or nothing of either
+ * (late: part before, part after); and a flicker, the frame before again after the frame after.
+ */
+function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag = false } = {}) {
+  const before = count(first);
+  const frames = [];
+  let now = new Map(before);
+  for (const { f, t, add, del, layout, hover } of log) {
+    now = new Map(now);
+    for (const a of add) now.set(a, (now.get(a) ?? 0) + 1);
+    for (const a of del) {
+      const n = (now.get(a) ?? 0) - 1;
+      if (n > 0) now.set(a, n);
+      else now.delete(a);
+    }
+    frames.push({ f, t, atoms: now, layout, hover });
+  }
+  const after = frames.length ? frames.at(-1).atoms : before;
+  const pool = poolOf(before, after);
+  for (const f of frames) f.atoms = resolve(f.atoms, pool);
+  // A stop on the way, where one's allowed (a submenu opening a moment after its item's pointed at): a frame that's neither
+  // before nor after, kept at least `minStop` ms, whole.
+  const allowed = [];
+  if (stops) {
+    const kept = frames
+      .map((f, i) => ({ atoms: f.atoms, ms: (frames[i + 1]?.t ?? Infinity) - f.t }))
+      .filter((f) => f.ms >= minStop && Number.isFinite(f.ms) && !same(f.atoms, before) && !same(f.atoms, after))
+      .sort((a, b) => b.ms - a.ms);
+    allowed.push(...kept.slice(0, stops).map((f) => f.atoms));
+  }
+  const problems = [];
+  const states = [];
+  const beforeLooks = looks(before);
+  const afterLooks = looks(after);
+  for (const [i, { f, t, atoms, layout, hover }] of frames.entries()) {
+    if (same(atoms, before)) {
+      states.push("before");
+      continue;
+    }
+    if (same(atoms, after)) {
+      states.push("after");
+      continue;
+    }
+    if (allowed.some((a) => same(atoms, a))) {
+      states.push("stop");
+      continue;
+    }
+    // The browser's own, where a menu's gone from under the still pointer (`hoverLag`: one picked from, or shut): its :hover
+    // moves a frame after (or its styles do), that frame the frame after, what's between a few things shown on hover (a row's
+    // buttons, its background). Not the app's to draw sooner.
+    const next = frames[i + 1];
+    const was = i > 0 ? frames[i - 1].hover : firstHover;
+    const few = minus(atoms, after).length + minus(after, atoms).length <= 6;
+    if (hoverLag && next && (next.hover !== hover || hover !== was) && same(next.atoms, after) && few) {
+      states.push("hover");
+      continue;
+    }
+    // Neither: what's in it that's in neither, what's in both that's not in it.
+    const union = new Map(before);
+    for (const [a, n] of after) union.set(a, Math.max(n, union.get(a) ?? 0));
+    const both = new Map();
+    for (const [a, n] of before) if (after.has(a)) both.set(a, Math.min(n, after.get(a)));
+    let extra = minus(atoms, union);
+    let missing = minus(both, atoms);
+    if (layout) {
+      // Something growing: what's drawn may be anywhere between, but nothing else, and nothing gone.
+      const unionLooks = new Map(beforeLooks);
+      for (const [a, n] of afterLooks) unionLooks.set(a, Math.max(n, unionLooks.get(a) ?? 0));
+      const bothLooks = new Map();
+      for (const [a, n] of beforeLooks) if (afterLooks.has(a)) bothLooks.set(a, Math.min(n, afterLooks.get(a)));
+      const frameLooks = looks(atoms);
+      extra = minus(frameLooks, unionLooks);
+      missing = minus(bothLooks, frameLooks);
+      if (!extra.length && !missing.length) {
+        states.push("moving");
+        continue;
+      }
+    }
+    states.push("odd");
+    // What moved: an atom drawn here whose look is before's or after's, somewhere else.
+    const known = new Set([...before.keys(), ...after.keys()].map(look));
+    const moved = extra.filter((a) => known.has(look(a)));
+    const late = lateOf(before, after, atoms);
+    // Neither new nor old: what changed, blank.
+    const blank = late.has === 0 && late.kept === 0;
+    const kind = extra.length && moved.length === extra.length ? "jitter" : extra.length ? "flash" : missing.length ? "gap" : blank ? "blank" : "late";
+    problems.push({ kind, f, t, extra: extra.slice(0, 12), missing: missing.slice(0, 12), extras: extra.length, missings: missing.length, ...(kind === "late" || kind === "blank" ? late : {}) });
+  }
+  // The frame before again, once the frame after's shown: a flicker.
+  const afterAt = states.indexOf("after");
+  const stopAt = states.indexOf("stop");
+  if ((afterAt >= 0 && states.slice(afterAt).some((s) => s === "before" || s === "stop")) || (stopAt >= 0 && states.slice(stopAt).includes("before"))) problems.push({ kind: "flicker", states: runs(states) });
+  return { ok: problems.length === 0, problems, states: runs(states), frames: frames.length, changed: !same(before, after), before, after };
+}
+
+/** A late frame: which of what comes it has (the after's), which it hasn't yet, and which of what goes is still there. */
+function lateOf(before, after, atoms) {
+  const gone = minus(before, after);
+  const come = minus(after, before);
+  const has = (a) => atoms.has(a);
+  const done = come.filter(has);
+  const kept = gone.filter(has);
+  return { has: done.length, kept: kept.length, done: done.slice(0, 8), notYet: come.filter((a) => !has(a)).slice(0, 8), stillThere: kept.slice(0, 8) };
+}
+
+const runs = (states) => states.filter((s, i) => s !== states[i - 1]).join(" ");
+
+/**
+ * Watches the page's frames while `act` runs and until they settle (`quiet` frames unchanged; at most `timeout` ms), from a
+ * frame that's settled; `skip`, a selector of what isn't looked at. The analysis (analyze), and how long it took to settle.
+ */
+async function watch(page, act, { skip = null, quiet = 20, timeout = 6000, before = 2500, stops = 0, minStop = 50, hoverLag = false } = {}) {
+  await page.evaluate(recorder);
+  // Settled first, so the frame before is what's there as it's done.
+  await page.evaluate((skip) => window.__frames.start(skip), skip);
+  await page.waitForFunction((n) => window.__frames.quiet >= n, Math.min(quiet, 10), { timeout: before, polling: 50 }).catch(() => {});
+  await page.evaluate((skip) => (window.__frames.stop(), window.__frames.start(skip)), skip);
+  await sleep(50);
+  const t0 = Date.now();
+  await act();
+  const settled = await page
+    .waitForFunction((n) => window.__frames.quiet >= n, quiet, { timeout, polling: 50 })
+    .then(() => true)
+    .catch(() => false);
+  const took = Date.now() - t0;
+  const result = analyze(await page.evaluate(() => window.__frames.stop()), { stops, minStop, hoverLag });
+  return { ...result, settled, took };
+}
+
+/** Once the page has settled (`quiet` frames unchanged; at most `ms`), unwatched. */
+async function settle(page, { quiet = 10, ms = 2500, skip = null } = {}) {
+  await page.evaluate(recorder);
+  await page.evaluate((skip) => window.__frames.start(skip), skip);
+  await page.waitForFunction((n) => window.__frames.quiet >= n, quiet, { timeout: ms, polling: 50 }).catch(() => {});
+  await page.evaluate(() => window.__frames.stop());
+}
+
+/** A problem, briefly, for a check's output. */
+function describe(result, limit = 4) {
+  const lines = [];
+  if (!result.settled) lines.push(`never settled (${result.took}ms)`);
+  for (const p of result.problems.slice(0, limit)) {
+    if (p.kind === "flicker") lines.push(`flicker: ${p.states}`);
+    else if (p.kind === "late" || p.kind === "blank") lines.push(`${p.kind} @${p.t}ms: done ${JSON.stringify(p.done)} not yet ${JSON.stringify(p.notYet)} still ${JSON.stringify(p.stillThere)}`);
+    else lines.push(`${p.kind} @${p.t}ms: +${p.extras} ${JSON.stringify(p.extra.slice(0, 5))} −${p.missings} ${JSON.stringify(p.missing.slice(0, 5))}`);
+  }
+  if (result.problems.length > limit) lines.push(`… ${result.problems.length - limit} more`);
+  lines.push(`states: ${result.states}`);
+  return lines;
+}
+
+/**
+ * The watcher's own check: each wrong frame planted in the page (over everything, at its top left) is seen as what it is,
+ * and a change drawn whole in one frame, an animation's frames and a spinner's aren't. [what, the problems' kinds expected].
+ */
+async function selfTest(page) {
+  await page.evaluate(recorder);
+  const plant = (script) =>
+    page.evaluate((script) => {
+      document.querySelector("#frames-test")?.remove();
+      const box = document.createElement("div");
+      box.id = "frames-test";
+      box.style.cssText = "position:fixed;left:8px;top:8px;width:220px;z-index:2147483647;background:#123456;color:#fff;font:12px sans-serif;padding:4px";
+      box.innerHTML = '<div id="ft-a" style="height:16px">first</div><div id="ft-b" style="height:16px">second</div><div id="ft-c" style="height:20px;background:#654321"></div>';
+      document.body.appendChild(box);
+      window.__plant = new Function("box", "a", "b", "c", "next", script);
+    }, script);
+  // Each step a frame after the one before.
+  const run = () =>
+    page.evaluate(() => {
+      const box = document.querySelector("#frames-test");
+      const [a, b, c] = ["#ft-a", "#ft-b", "#ft-c"].map((s) => box.querySelector(s));
+      const steps = [];
+      const next = (fn) => steps.push(fn);
+      window.__plant(box, a, b, c, next);
+      const go = () => {
+        const step = steps.shift();
+        if (!step) return;
+        step();
+        requestAnimationFrame(() => requestAnimationFrame(go));
+      };
+      go();
+    });
+  const cases = [
+    ["a change drawn whole in one frame", "next(() => { a.textContent = 'one'; b.textContent = 'two'; })", []],
+    ["a box shown for a frame, then gone", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.style.cssText = 'height:9px;background:red'; box.append(x); }); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
+    ["words hidden for a frame", "next(() => { a.style.visibility = 'hidden'; }); next(() => { a.style.visibility = ''; });", ["gap"]],
+    ["a box a frame somewhere else", "next(() => { c.style.marginLeft = '10px'; }); next(() => { c.style.marginLeft = ''; });", ["jitter"]],
+    ["one change a frame after the other", "next(() => { a.textContent = 'one'; }); next(() => { b.textContent = 'two'; });", ["late"]],
+    ["words gone a frame before the new ones", "next(() => { a.textContent = ''; }); next(() => { a.textContent = 'new'; });", ["blank"]],
+    ["after, then before again, then after", "next(() => { a.textContent = 'B'; }); next(() => { a.textContent = 'first'; }); next(() => { a.textContent = 'B'; });", ["flicker"]],
+    ["a box growing, animated", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; });", []],
+    ["a spinner turning", "c.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 300, iterations: Infinity });", []],
+  ];
+  const results = [];
+  for (const [what, script, expected] of cases) {
+    await plant(script);
+    const result = await watch(page, run, { quiet: what === "a spinner turning" ? 10 : 20, timeout: 3000 });
+    const kinds = [...new Set(result.problems.map((p) => p.kind))];
+    results.push({ what, expected, kinds, ok: JSON.stringify(kinds) === JSON.stringify(expected) && (result.settled || what === "a spinner turning"), result });
+  }
+  await page.evaluate(() => document.querySelector("#frames-test")?.remove());
+  return results;
+}
+
+module.exports = { recorder, analyze, watch, settle, describe, selfTest };

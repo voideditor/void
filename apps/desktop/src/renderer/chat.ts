@@ -1,5 +1,6 @@
 import { Chat } from "@ai-sdk/react";
-import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
+import { useSyncExternalStore } from "react";
+import type { ChatStatus, ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../shared/specState";
 import type { Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
@@ -60,12 +61,43 @@ function asSaved(thread: Thread): Chat<UIMessage> | null {
   return chat;
 }
 
+/**
+ * The chats whose reply the main process asked for, not started here yet: shown going from then (useReplying), so a spec's
+ * message (an item taken back, say) shows with its reply started, never a frame of it paused, Resume over the input box.
+ */
+const asked = new Set<string>();
+const askedListeners = new Set<() => void>();
+const setAsked = (threadId: string, on: boolean) => {
+  if (asked.has(threadId) === on) return;
+  if (on) asked.add(threadId);
+  else asked.delete(threadId);
+  for (const listener of askedListeners) listener();
+};
+const subscribe = (listener: () => void) => {
+  askedListeners.add(listener);
+  return () => void askedListeners.delete(listener);
+};
+
+/**
+ * Whether a reply's going in the chat (its AI SDK Chat's `status`): streaming, or asked for by the main process, once what it's
+ * to (the user's last message) is here, so it's going from the frame what's sent shows in.
+ */
+export function useReplying(thread: Thread, status: ChatStatus): boolean {
+  const asking = useSyncExternalStore(subscribe, () => asked.has(thread.id));
+  return status === "submitted" || status === "streaming" || (asking && thread.messages.at(-1)?.role === "user");
+}
+
 /** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
 export async function replyToSaved(threadId: string): Promise<void> {
-  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
-  for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
-  if (saved?.messages.at(-1)?.role === "user") void asSaved(saved)?.regenerate();
+  setAsked(threadId, true);
+  try {
+    // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
+    for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    const saved = (await api.getState()).threads.find((t) => t.id === threadId);
+    if (saved?.messages.at(-1)?.role === "user") void asSaved(saved)?.regenerate();
+  } finally {
+    setAsked(threadId, false);
+  }
 }
 
 /**

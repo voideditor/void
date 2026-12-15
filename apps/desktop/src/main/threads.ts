@@ -285,7 +285,8 @@ export const threadHandlers = {
   sendSpec: async (threadId, value, attached) => {
     const { message: sent, items, mode, withFiles } = await send(threadId, value, attached);
     void written(threadId).then(stateChanged, () => {});
-    specSent(threadId, sent);
+    // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
+    await specSent(threadId, sent);
     const spec = (mode ?? (await defaultChatMode())) === "spec";
     track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
     return loadState();

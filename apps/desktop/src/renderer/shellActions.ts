@@ -7,6 +7,8 @@ import { showSaved } from "./chat";
 import { textDataUrl } from "./attachments";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
+import { whenChangesRead } from "./changesFirst";
+import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
@@ -146,7 +148,7 @@ function projectActions(s: Shell) {
     /** A bot's row, clicked: its page (docs/design.md, A bot). */
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
-    openSettings: () => s.setSettingsOpen(true),
+    openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
     // Settings › Providers, its Connect a provider lit (with none connected, its list's search).
     openApiKeys: () => s.settingsAt("connect-provider"),
     openShare: () => s.setInviting(true),
@@ -277,7 +279,8 @@ function taskActions(s: Shell) {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
       if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
-      s.openThread(threadId);
+      // With its changes beside it, whole, from its first frame.
+      whenChangesRead(chat, () => s.openThread(threadId));
     },
     /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
     viewChat: (threadId: string) => s.openThread(threadId),
@@ -306,7 +309,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     /** A file a reply linked: its tab beside the chat, at the line, for the task shown now, wherever the user is once it's read. */
     openFile: (file: string, line: number | null) => {
       const key = s.sideKey;
-      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key));
+      openWhenRead(queryClient, file, () => s.openBeside((p) => openFile(p, file, line), key), s.cwd);
     },
     /** A pull request in a PR tab beside the chat shown, any other page in a browser tab of its own; either way in front. */
     openUrl: (url: string) => {

@@ -2,12 +2,13 @@ import { Play } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { Every, Priority, PullRequestSummary, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
+import { readChangesOf } from "./changesFirst";
 import type { GroupId, Status } from "./boardStatus";
 import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { startTask } from "./queries";
+import { readPr, startTask } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
@@ -72,6 +73,9 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       data-selected={selected || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen(e)}
+      // Its changes read as it's reached: opened, its page shows with them beside it at once.
+      onPointerEnter={() => row.kind === "local" && readChangesOf(row.chat.projectId, row.worktreePath)}
+      onFocus={() => row.kind === "local" && readChangesOf(row.chat.projectId, row.worktreePath)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
@@ -84,7 +88,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <RowPrs prs={row.prs} onOpen={onOpenPr} />
+      <RowPrs prs={row.prs} projectId={row.kind === "local" ? row.chat.projectId : null} onOpen={onOpenPr} />
       <span className="task-lines">{lines}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
@@ -127,17 +131,19 @@ function RowState({ row }: { row: Row }) {
 }
 
 /** Its pull requests: one, See PR, which opens it; more, See PRs, a menu of them, newest first; either with the newest's icon. */
-function RowPrs({ prs, onOpen }: { prs: RowPr[]; onOpen: (url: string) => void }) {
+function RowPrs({ prs, projectId, onOpen }: { prs: RowPr[]; projectId: string | null; onOpen: (url: string) => void }) {
   const [newest] = prs;
   if (!newest) return <span className="task-prs" />;
   const many = prs.length > 1;
+  // Each read as it's reached: opened, its tab shows it whole.
+  const read = (url: string) => () => readPr(url, projectId);
   const button = (
-    <button type="button" className="row-button row-pr" onClick={many ? undefined : () => onOpen(newest.url)}>
+    <button type="button" className="row-button row-pr" onPointerEnter={many ? undefined : read(newest.url)} onFocus={many ? undefined : read(newest.url)} onClick={many ? undefined : () => onOpen(newest.url)}>
       <PullRequestIcon pr={newest} />
       <span className="label">{many ? "See PRs" : "See PR"}</span>
     </button>
   );
-  const entries: MenuEntry[] = prs.map((pr) => ({ label: `#${pr.number} ${pr.title}`, icon: <PullRequestIcon pr={pr} />, run: () => onOpen(pr.url) }));
+  const entries: MenuEntry[] = prs.map((pr) => ({ label: `#${pr.number} ${pr.title}`, icon: <PullRequestIcon pr={pr} />, read: read(pr.url), run: () => onOpen(pr.url) }));
   return <span className="task-prs">{many ? <Dropdown entries={entries} trigger={button} align="end" /> : button}</span>;
 }
 

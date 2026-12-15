@@ -11,7 +11,7 @@ import { api } from "./api";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
-import { useProjectStatus } from "./queries";
+import { queryClient, readFile, readPr, useProjectStatus } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import "./DiffView.css";
@@ -127,6 +127,20 @@ function useDrawn(files: FileData[] | undefined) {
     for (const el of keys.keys()) observer.observe(el);
     return () => observer.disconnect();
   }, [files]);
+  /**
+   * The files near the view now (a view's height either way) drawn in this frame: those a file folded, or one gone to, brings
+   * in sight, there with their lines at once, not blank till the observer says so (a frame after).
+   */
+  const drawNear = () => {
+    const root = scroller.current;
+    if (!root) return;
+    const view = root.getBoundingClientRect();
+    const seen = [...nodes.current].flatMap(([key, el]) => {
+      const at = el.getBoundingClientRect();
+      return at.bottom >= view.top - view.height && at.top <= view.bottom + view.height ? [key] : [];
+    });
+    flushSync(() => setNear((now) => (seen.every((key) => now.has(key)) ? now : new Set([...now, ...seen]))));
+  };
   return {
     scroller,
     drawn: (key: string) => near.has(key) || first.has(key),
@@ -134,9 +148,11 @@ function useDrawn(files: FileData[] | undefined) {
       if (el) nodes.current.set(key, el);
       else nodes.current.delete(key);
     },
+    /** A file gone to: drawn, at the view's top, in one frame, with those round it there. */
     reveal: (key: string) => {
-      setNear((now) => (now.has(key) ? now : new Set([...now, key])));
-      requestAnimationFrame(() => nodes.current.get(key)?.scrollIntoView({ block: "start" }));
+      flushSync(() => setNear((now) => (now.has(key) ? now : new Set([...now, key]))));
+      nodes.current.get(key)?.scrollIntoView({ block: "start" });
+      drawNear();
     },
     /**
      * A file opened or folded (`change`). Folded with its header stuck at the view's top (its lines scrolled past under it), the
@@ -148,6 +164,7 @@ function useDrawn(files: FileData[] | undefined) {
       const stuck = !open && !!el && !!root && el.getBoundingClientRect().top < root.getBoundingClientRect().top;
       flushSync(change);
       if (stuck) root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      drawNear();
     },
   };
 }
@@ -181,9 +198,15 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = (key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open }));
   const { scroller, drawn, node, reveal, toggled } = useDrawn(files);
+  const read = (next: ChangesScope) => queryClient.ensureQueryData(diffQuery(cwd, next));
   const show = (next: ChangesScope) => {
-    setScope(next);
-    setOpened({});
+    const chosen = () => {
+      setScope(next);
+      setOpened({});
+    };
+    // Once its changes are read (as it was reached in the menu, mostly): the bar's scope and its files change in one frame; not
+    // waiting long for a slow read, which then comes in after (what was shown staying meanwhile).
+    void Promise.race([read(next), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
   const goTo = (key: string) => {
     setOpen(key, true);
@@ -191,14 +214,14 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   };
   return (
     <div className="review">
-      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} onShow={show} onGoTo={goTo} onOpenPr={onOpenPr} />
+      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} onShow={show} onRead={(next) => void read(next).catch(() => {})} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes" ref={scroller}>
           {files.map((file) => {
             const key = keyOf(file);
             const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => toggled(key, open, () => setOpen(key, open)) };
-            return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
+            return <FileChanges key={key} file={file} cwd={cwd} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
           })}
         </div>
       )}
@@ -214,21 +237,26 @@ function listedOf(file: FileData): ListedFile {
 }
 
 type FileChangesProps = Pick<ChangedFileProps, "file" | "lines" | "control"> & {
+  cwd: string;
   path: string;
   fileMenu: ReturnType<typeof useFileMenu>;
   onEdit: (file: string, line: number | null) => void;
   node: (el: HTMLElement | null) => void;
 };
 
-/** A file in the changes: its ↗ edits it in the Files tab; its ⋯ (or right-click) menu does too, at the line clicked. */
-function FileChanges({ file, path, fileMenu, onEdit, node, ...shown }: FileChangesProps) {
+/**
+ * A file in the changes: its ↗ edits it in the Files tab; its ⋯ (or right-click) menu does too, at the line clicked. Either,
+ * reached, reads the file first: chosen, the Files tab shows it in that frame.
+ */
+function FileChanges({ file, cwd, path, fileMenu, onEdit, node, ...shown }: FileChangesProps) {
   const [clicked, setClicked] = useState<number | null>(null);
+  const read = () => void readFile(queryClient, path, cwd);
   const menu = (line: number | null): MenuEntry[] =>
-    file.type === "delete" ? fileMenu(path, pathOf(file), true) : [{ label: "Edit file", key: "e", run: () => onEdit(path, line) }, ...fileMenu(path, pathOf(file))];
+    file.type === "delete" ? fileMenu(path, pathOf(file), true) : [{ label: "Edit file", key: "e", read, run: () => onEdit(path, line) }, ...fileMenu(path, pathOf(file))];
   const actions = (
     <>
       <Tip label="Edit file">
-        <button type="button" className="row-button" aria-label="Edit file" disabled={file.type === "delete"} onClick={() => onEdit(path, null)}><ArrowUpRight size={14} /></button>
+        <button type="button" className="row-button" aria-label="Edit file" disabled={file.type === "delete"} onPointerEnter={read} onFocus={read} onClick={() => onEdit(path, null)}><ArrowUpRight size={14} /></button>
       </Tip>
       <MoreMenu entries={menu(null)} />
     </>

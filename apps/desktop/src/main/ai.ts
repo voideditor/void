@@ -94,14 +94,15 @@ export function replyTo(threadId: string): void {
 }
 
 /** A message the user added: steered into the reply going, between its steps; else, if it's for the agent, a reply of its own. */
-export function specSent(threadId: string, message: Message): void {
+export async function specSent(threadId: string, message: Message): Promise<void> {
   const call = userCall(message.text);
   const reply = going(threadId);
   if (reply) {
     if (reply.steering) void steer(reply.steering, message);
   } else if (forAgent(call) || call.name === "message") replyTo(threadId);
-  // A revoke taken back: a reply, if what it brings back has work left.
-  else if (call.name === "unrevoke") void workLeftOn(threadId, call.id).then((left) => left && replyTo(threadId));
+  // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
+  // the page shows it started as it shows the item back).
+  else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
 }
 
 async function steer(steering: Steering, message: Message): Promise<void> {

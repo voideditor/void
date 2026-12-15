@@ -99,11 +99,42 @@ export function refreshWorktree(client: QueryClient, worktree: string): void {
 
 export const fileQuery = (file: string) => queryOptions({ queryKey: ["file", file], queryFn: () => api.fileContents(file) });
 
-// Shown once the file and its language are read, drawn at once (CodeMirror makes its view in an effect, which a sync render
-// runs before the frame): no blank frame, no plain text turning colored.
-export function openWhenRead(client: QueryClient, file: string, open: () => void): void {
-  const language = import("./CodeEditor").then((editor) => editor.loadLanguage(file));
-  void Promise.allSettled([client.prefetchQuery(fileQuery(file)), language]).finally(() => flushSync(open));
+/** A worktree's files, as the Files tab's tree lists them. */
+export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
+
+/** A pull request's page, as its tab shows it. */
+export const prQuery = (url: string, projectId: string | null) => queryOptions({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000 });
+/** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
+export const readPr = (url: string, projectId: string | null) => void queryClient.prefetchQuery(prQuery(url, projectId));
+/**
+ * `open` (its tab shown) once the pull request's read, as it mostly is by then (readPr): its page whole from its first frame,
+ * never its spinner first; not waiting long for a slow read (it comes in after).
+ */
+export function whenPrRead(url: string, projectId: string | null, open: () => void): void {
+  void Promise.race([queryClient.ensureQueryData(prQuery(url, projectId)).catch(() => {}), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+}
+
+/**
+ * The editor's module (CodeMirror, its languages), once it's loaded kept here: what's read already is then there at once, in
+ * the click that opens a file (an import's answer, even of a module loaded, comes a task or two after: a frame late).
+ */
+let editorModule: typeof import("./CodeEditor") | null = null;
+const codeEditor = async () => (editorModule ??= await import("./CodeEditor"));
+
+/**
+ * What a file opened shows: the file, its language, and the files of the worktree whose Files tab it opens in (`cwd`, its tree
+ * beside it). Read as what opens it is reached (pointed at, or by the keyboard), it opens in the frame it's clicked in.
+ */
+export function readFile(client: QueryClient, file: string, cwd: string | null = null): Promise<unknown> {
+  const language = codeEditor().then((editor) => editor.loadLanguage(file));
+  const tree = cwd === null ? [] : [client.prefetchQuery(filesQuery(cwd))];
+  return Promise.allSettled([client.prefetchQuery(fileQuery(file)), language, ...tree]);
+}
+
+// Shown once it's read (readFile), drawn at once (CodeMirror makes its view in an effect, which a sync render runs before the
+// frame): no blank frame, no plain text turning colored, no tree coming in after.
+export function openWhenRead(client: QueryClient, file: string, open: () => void, cwd: string | null = null): void {
+  void readFile(client, file, cwd).finally(() => flushSync(open));
 }
 
 export const accountQuery = queryOptions({ queryKey: ["github-account"], queryFn: () => api.gitHubAccount() });

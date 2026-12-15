@@ -15,7 +15,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
+import { renameProject, renameThread, STATUS_EVERY, statusQuery, whenPrRead } from "./queries";
 import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
@@ -164,8 +164,12 @@ function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */
 function openPr(row: Row, url: string, actions: BoardActions) {
   if (row.kind === "remote") return void api.openExternal(url).catch(report);
-  actions.openChat(row.chat.id);
-  actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "pr", url));
+  const { id, projectId } = row.chat;
+  // Once it's read (as it was reached, mostly): its tab shows it whole, not its spinner first.
+  whenPrRead(url, projectId, () => {
+    actions.openChat(id);
+    actions.openBesideChat(id, (panes) => openSide(panes, "pr", url));
+  });
 }
 
 function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {

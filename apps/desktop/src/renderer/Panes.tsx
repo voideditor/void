@@ -9,10 +9,11 @@ import { api } from "./api";
 import { isAttachment } from "./attachmentFiles";
 import { BrowserView } from "./BrowserView";
 import { CiView, ciQuery } from "./CiView";
-import { commitsQuery, diffQuery, DiffView } from "./DiffView";
-import { FilesView, filesQuery } from "./FilesView";
-import { PullRequestView } from "./PullRequestView";
-import { openWhenRead, queryClient, useBrowserState, useProjectStatus } from "./queries";
+import { readChanges } from "./changesFirst";
+import { DiffView } from "./DiffView";
+import { FilesView } from "./FilesView";
+import { prsQuery, PullRequestView } from "./PullRequestView";
+import { filesQuery, openWhenRead, queryClient, useBrowserState, useProjectStatus, whenPrRead } from "./queries";
 import { RunningTab } from "./RunningTab";
 import type { SideActions } from "./shellActions";
 import { chooseRunning, chooseSide, choosePullRequest, closeFile, openFile, openRunning, openSide, showFile, type Panes, type SideTab } from "./sideTabs";
@@ -24,13 +25,16 @@ import { LineCounts } from "./LineCounts";
 /** The kinds a new tab can become as they are; Running and a side chat are made otherwise. */
 type Kind = Exclude<SideTab["kind"], "new" | "chat" | "running">;
 
-/** Each kind of tab's name and icon, its name in usage data, and what it reads before it's drawn, so it's drawn whole. */
-const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string) => Promise<unknown> }> = {
-  changes: { label: "Changes", icon: FileDiff, pane: "changes", read: (cwd) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]) },
-  files: { label: "Files", icon: Files, pane: "files", read: (cwd) => queryClient.ensureQueryData(filesQuery(cwd)) },
+/**
+ * Each kind of tab's name and icon, its name in usage data, and what it reads before it's drawn (the worktree's, `cwd`, null
+ * without one; or the project's), so it's drawn whole.
+ */
+const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string | null, projectId: string | null) => Promise<unknown> | undefined }> = {
+  changes: { label: "Changes", icon: FileDiff, pane: "changes", read: (cwd) => (cwd === null ? undefined : readChanges(cwd)) },
+  files: { label: "Files", icon: Files, pane: "files", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(filesQuery(cwd))) },
   browser: { label: "Browser", icon: Globe, pane: "browser" },
-  pr: { label: "PR", icon: GitPullRequest, pane: "pull_request" },
-  ci: { label: "CI", icon: Workflow, pane: "ci", read: (cwd) => queryClient.ensureQueryData(ciQuery(cwd)) },
+  pr: { label: "PR", icon: GitPullRequest, pane: "pull_request", read: (_cwd, projectId) => queryClient.ensureQueryData(prsQuery(projectId)) },
+  ci: { label: "CI", icon: Workflow, pane: "ci", read: (cwd) => (cwd === null ? undefined : queryClient.ensureQueryData(ciQuery(cwd))) },
   terminal: { label: "Terminal", icon: SquareTerminal, pane: "terminal" },
 };
 
@@ -69,12 +73,12 @@ export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
 }
 
 function SideBody({ tab, cwd, projectId, browserVisible, actions, owner, runs, canChat, chat }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
-  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => actions.update(change));
+  const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => actions.update(change), cwd);
   switch (tab.kind) {
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => actions.update((p) => openSide(p, "pr", url))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => whenPrRead(url, projectId, () => actions.update((p) => openSide(p, "pr", url)))} />
         )
       );
     case "ci":
@@ -197,7 +201,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: 
   // Changes says how many lines its worktree's branch has changed, as its task's tabs count them.
   const statuses = useProjectStatus(projectId);
   const total = cwd ? statuses?.[cwd]?.total : undefined;
-  const read = (kind: Kind) => (cwd === null ? undefined : KINDS[kind].read?.(cwd));
+  const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey);

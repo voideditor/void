@@ -960,13 +960,14 @@
   transform: rotate(90deg);
 }
 
-/* A group of rows' name, over them: as dark as they are. */
+/* A group of rows' name, over them: as dark as they are; its line its size's, so what's under it stays on whole pixels. */
 .section-label {
   margin: 0;
   padding: 0 var(--inset-row);
   color: var(--text);
   font-size: inherit;
   font-weight: inherit;
+  line-height: var(--leading-md);
 }
 
 /*

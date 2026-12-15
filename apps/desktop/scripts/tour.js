@@ -105,15 +105,15 @@ thread(SPEC, WT2, "fix-totals", "Fix totals", {
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
-// Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
+// Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
 // reviews of the checkout's commit (its Background tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
 const BOTS = {
-  "Code quality": "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
-  "UI quality": "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
-  Flash: "Ensure tests exist (and relevant ones were run) to show that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
+  "Code quality": "Check that tests cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
+  "UI quality": "Check that every screen it changes looks right in light and dark: aligned, consistent with the style guide, nothing cut off or overlapping.",
+  Flash: "Check that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
 };
 const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, randomUUID()]));
 fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
@@ -588,7 +588,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
-  // Its settings (the board's ⋯ › Settings…): its PR reviewers, the three every new project starts with.
+  // Its settings (the board's ⋯ › Settings…): its PR reviewers, none (a project starts with none).
   if (!ONLY.length || ONLY.includes("project-settings")) {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();

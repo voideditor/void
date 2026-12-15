@@ -23,6 +23,7 @@ import { previewHandlers } from "./previews";
 import { prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
+import { dropOldDefaults } from "./repoReviewers";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
@@ -259,6 +260,8 @@ void app.whenReady().then(async () => {
   serveWidgets();
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
+  // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
+  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
   serve(await handlers(analytics), (thread) => store.versionOf(thread));
   setMenu();
   createWindow();

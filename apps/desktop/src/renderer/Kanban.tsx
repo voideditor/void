@@ -235,17 +235,10 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' PR reviewers, after its tasks (one's made in the box: its Makes, PR reviewer).
-  const bots = (
-    <BoardBots
-      key="bots"
-      bots={state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId))}
-      me={state.cloud.me?.name ?? null}
-      placeOf={placeOf}
-      folded={folded.has("bots")}
-      onFold={fold("bots")}
-      onOpen={actions.openBot}
-    />
+  // Its projects' PR reviewers, after its tasks, while there are any, as a group of tasks is (one's made in the box: its Makes, PR reviewer).
+  const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
+  const bots = reviewers.length > 0 && (
+    <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} onOpen={actions.openBot} />
   );
   return (
     <div className={clsx("kanban", incognito && "incognito")}>

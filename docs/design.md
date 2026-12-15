@@ -22,7 +22,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
-  its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
+  its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. Never a spinner in the sidebar, a busy input box, or a screen that waits.
@@ -805,7 +805,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   once and picked, what's typed going with it): at first the
   project a message was last sent in (else the first), what's sent there going in the one picked; picking one keeps the
   board, and the worktree picker lists its worktrees (No project's board has the same picker, No project picked at first:
-  another picked, the board stays No project's, what's sent going in that one); the row's `--hover` behind it pointed at,
+  another picked, that project's board shows in its place, what's typed going with it; New project, or a repository
+  suggested, its page at once, then its board, what's typed going with it, as from the +); the row's `--hover` behind it pointed at,
   `--selected` while that board shows (its words as they were: clicking darkens nothing), as a project's row) with + at its right, shown only while the heading's pointed at or its menu's open, as a row's ⋯ (New
   project's menu: Existing GitHub Repo, New GitHub Repo, Local), and under it a row per project of the team picked's (a
   team's projects are one list its members share, `main/teamProjects.ts`: one on GitHub on the team's list in the cloud,
@@ -867,7 +868,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Every task's menu has Repeats (Never picked, till it repeats): Hourly, Daily or Weekly picked, it repeats from then on,
   at now's minute, time and day till they're changed, in Recurring, asked its words (its first message) again at the
   schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's PR reviewers (every
-  project's, on All projects, each with its project's name), shown with none too: its heading a group's (Bots' robot, State icon; one's
+  project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes a PR reviewer); each bot a row as a task's is, nothing in its state's place (the robot is its heading's), in its columns (Task row), its name where a title is,
   then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their Avatar), where a task's are (it
   runs on this computer, so nothing says where); clicked, its page (A bot). No column names, no
@@ -915,9 +916,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
   schedule in words, "Every day at 9:15 AM", ×; none, "No recurring tasks"). Nothing that's to come is listed (no "Coming soon" rows).
 - **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
-  a name and what it checks, its instructions. Every new project starts with three, however it's made (new, an added
-  folder, No project): Code quality, UI quality and Flash, each's instructions "Ensure tests exist (and relevant ones were
-  run) to …". Every commit in a task (not an archived one) is reviewed by each of them, once, a pull request or not: those
+  a name and what it checks, its instructions, each made in the box (its Makes, PR reviewer): a new project has none,
+  however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
+  Flash, "Ensure tests exist (and relevant ones were run) to …"): those still as they were made are gone (one changed
+  stays, the user's; their runs stay their tasks'). Every commit in a task (not an archived one) is reviewed by each of them, once, a pull request or not: those
   made before the reviewer was, and each one after. A task's commits are its chats' (a side chat's are its chat's: it works
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
   task's own, the branch it merges into), nor the default branch here or on origin, merges aside. One reviewer never reviews a
@@ -1249,7 +1251,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   right-clicking or double-clicking under the projects does): Existing GitHub Repo, New GitHub Repo, Local (no repository on GitHub). Existing
   GitHub Repo lists, in the menu's place, the repositories suggested (the input box's project picker's, `Folder` their icons),
   then Choose folder… (`FolderPlus`, the system's folder picker), which it opens at once when none are suggested. New GitHub Repo and Local then name it, in a row under the projects; named, its row
-  is there at once, as a project's, and its Kanban, quiet until it's made.
+  is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
+  name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
+  (its words, its files) goes to the new project's box.
 - **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the rows' ⋯, in a
   row's height), in `--text` with the page's color for its icon, named by its tooltip.
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its

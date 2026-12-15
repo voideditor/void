@@ -1054,7 +1054,8 @@ function installPointer() {
     within("a new project, named: made (it waits on git)", projectsMade, GIT);
 
     // A project from a folder: New project's Existing GitHub Repo (no repositories to suggest, in the test's home: the folder
-    // picker at once), the folder picked (the dialog stands in); then its Kanban.
+    // picker at once), the folder picked (the dialog stands in): its row and page at once, as a project made's; then its Kanban.
+    const addedAnswered = [];
     const added = [];
     for (const [i, dir] of ADDED.entries()) {
       await app.evaluate(({ dialog }, dir) => {
@@ -1063,15 +1064,19 @@ function installPointer() {
       await toKanban("proj0");
       await click(page.locator('.sidebar-head button[aria-label="New project"]'));
       await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).waitFor();
-      added.push(
-        await timed(
-          await clickOn(page.getByRole("menuitem", { name: "Existing GitHub Repo" })),
+      const [answer, made] = await timed(
+        await clickOn(page.getByRole("menuitem", { name: "Existing GitHub Repo" })),
+        [
+          (name) => [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === name) && document.querySelector(".page-pending .bar-title")?.textContent === `${name}`,
           (name) => document.querySelector(".kanban .board-title")?.textContent === `${name}` && [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === name),
-          `added${i}`,
-        ),
+        ],
+        `added${i}`,
       );
+      addedAnswered.push(answer);
+      added.push(made);
       await idle();
     }
+    within("a project added from its folder: its row and page there at once", addedAnswered, SWITCH);
     within("a project added from its folder", added, MAKE);
 
     // A task's row's ⋯ Rename, on its project's Kanban: a chat of its own, in a project without a folder.

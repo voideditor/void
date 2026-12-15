@@ -10,6 +10,8 @@ import type { WorktreeMode } from "./worktreeMode";
 export interface Api {
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
+  /** A folder the user picks (the system's picker); null, none (canceled). */
+  pickFolder: () => Promise<string | null>;
   /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
   addProject: (path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** Takes the project out of the app; adding it again brings its chats back. */

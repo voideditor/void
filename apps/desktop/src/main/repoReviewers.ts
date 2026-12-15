@@ -10,8 +10,8 @@ import { dataFile } from "./data";
  */
 const file = dataFile<RepoReviewer[]>("repo-reviewers.json", () => []);
 
-/** What every new project starts with: three reviewers of each commit, each sure its tests cover what it's for. */
-const DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
+/** What earlier versions gave every new project (a new one now starts with none): dropped where they're still as made (dropOldDefaults). */
+const OLD_DEFAULTS: Pick<RepoReviewer, "name" | "instructions">[] = [
   {
     name: "Code quality",
     instructions: "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
@@ -45,8 +45,14 @@ export async function setInstructions(id: string, instructions: string): Promise
   await file.change((all) => all.map((r) => (r.id === id ? { ...r, instructions } : r)));
 }
 
-/** A new project's own: Code quality, UI quality and Flash. */
-export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS.map((r) => ({ ...r, projectId })));
+/**
+ * Earlier versions' defaults, gone from every project they're still on as they were made (here, their name and instructions
+ * untouched); one changed is the user's, and stays. Their runs stay their tasks' (their Background tab).
+ */
+export async function dropOldDefaults(): Promise<void> {
+  const old = (r: RepoReviewer) => r.runs.kind === "local" && OLD_DEFAULTS.some((d) => d.name === r.name && d.instructions === r.instructions);
+  if ((await list()).some(old)) await file.change((all) => all.filter((r) => !old(r)));
+}
 
 /** A project's reviewers that run here. */
 export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local");

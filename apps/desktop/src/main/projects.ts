@@ -16,7 +16,6 @@ import { appWindow, type Handlers } from "./ipc";
 import { inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
-import { addDefaults } from "./repoReviewers";
 import { isReviewWorktree } from "./reviewRuns";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, stopChat } from "./state";
 import { branchCommits, defaultBranchOf, isCommit, projectStatus, reviewDiff } from "./status";
@@ -184,8 +183,8 @@ async function mergeTargets(projectId: string): Promise<string[]> {
 
 /**
  * No project: a project as any other, its own local repository in the app's folder (its tasks' worktrees, agents, files and
- * terminal as any project's, and its PR reviewers), made the first time the app runs without it on file; chats saved in none
- * are its (store.ts).
+ * terminal as any project's, and any PR reviewers made for it), made the first time the app runs without it on file; chats
+ * saved in none are its (store.ts).
  */
 export async function ensureNoProject(): Promise<void> {
   if ((await store.projects()).some((p) => p.id === NO_PROJECT)) return;
@@ -201,7 +200,6 @@ export async function ensureNoProject(): Promise<void> {
       },
     ));
   await serialized(async () => store.saveProjects([...(await store.projects()), { id: NO_PROJECT, name: "No project", ...(made && { path: folder }) }]));
-  await addDefaults(NO_PROJECT);
 }
 
 /** Where a task sent with no project picked goes: No project, made if it isn't on file, back if it was removed (as any project added again). */
@@ -243,6 +241,7 @@ async function shownFolders(): Promise<string[]> {
 export const projectHandlers = {
   getState: loadState,
   suggestProjects: async () => suggestProjects(await shownFolders()),
+  pickFolder: () => folderFor(),
   addProject: async (dir) => {
     const folder = await folderFor(dir);
     if (!folder) return { state: await loadState(), projectId: null };
@@ -250,12 +249,10 @@ export const projectHandlers = {
     const projects = await store.projects();
     let project = projects.find((p) => p.path === root);
     if (!project || project.removedAt) {
-      // Added again, it has the reviewers it had; new, it starts with its own.
-      const fresh = !project;
+      // Added again, it has the reviewers it had; new, none.
       if (project) delete project.removedAt;
       else projects.push((project = { id: randomUUID(), name: path.basename(root), path: root }));
       await store.saveProjects(projects);
-      if (fresh) await addDefaults(project.id);
       track("project_added", { how: "existing_folder" });
     }
     await joinShown(project.id);
@@ -268,7 +265,6 @@ export const projectHandlers = {
     const { pushError } = await createProjectRepo(name, folder, how !== "local");
     const project: StoredProject = { id: randomUUID(), name, path: folder };
     await serialized(async () => store.saveProjects([...(await store.projects()), project]));
-    await addDefaults(project.id);
     await joinShown(project.id);
     track("project_added", { how: "new_project" });
     const error = pushError === null ? {} : { error: `It’s made, and on GitHub, but pushing its first commit there didn’t work: ${pushError}` };

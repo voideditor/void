@@ -11,6 +11,7 @@ import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
+import { draftKey, moveDraft } from "./newChatDrafts";
 import type { NewProjectAsk } from "./newProject";
 import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, closedSide, showing, tabNames, type Box, type Shell } from "./shell";
@@ -79,45 +80,67 @@ async function deletion(s: Shell, projectId: string, worktreePath: string, name?
   return (await s.confirm({ title: `Delete ${what}?`, description: detail, action: "Delete", danger: true })) ? label : null;
 }
 
-/** A project made: its row and its board at once, quiet while its folder (and its GitHub repository) is made; then the project's own. */
-function createProject(s: Shell, name: string, how: NewProjectKind) {
+/**
+ * A project made or a folder added (`make`, its ID once it's there; null, not): its row and its page at once, its name over it,
+ * quiet while it's made (its folder and GitHub repository, or the folder read); then its board, what the box it was asked from
+ * had (`from`: its words and files) going with it. Not made, back where it was.
+ */
+function makeProject(s: Shell, name: string, make: () => Promise<string | null>, from?: Box) {
   const key = `project:${Date.now()}:${Math.random()}`;
-  const from = s.view;
+  const before = s.view;
   s.setMakingProjects((all) => [...all, { key, name }]);
   s.setView({ kind: "making-project", key });
-  const done = (go: () => void) => {
+  const done = (projectId: string | null) => {
     s.setMakingProjects((all) => all.filter((p) => p.key !== key));
     const shown = s.viewNow.current;
-    if (shown.kind === "making-project" && shown.key === key) go();
+    if (shown.kind !== "making-project" || shown.key !== key) return;
+    if (projectId === null) return s.setView(before);
+    const to = projectTarget(projectId);
+    if (from) {
+      moveDraft(draftKey(from.target), draftKey(to));
+      s.markBox(from.target, false);
+    }
+    s.startNew(to, null, from?.files);
   };
-  void api.createProject(name, how).then(
-    ({ state: next, projectId, error }) => {
-      queryClient.setQueryData(stateKey, next);
-      done(() => s.startNew(projectTarget(projectId)));
-      if (error) report(new Error(error));
-    },
-    (err: unknown) => {
-      done(() => s.setView(from));
-      report(err);
-    },
-  );
+  void make().then(done, (err: unknown) => {
+    done(null);
+    report(err);
+  });
+}
+
+/** A new project: its folder made, and (`how` says) its private repository on GitHub; one whose first push failed, said. */
+const created = (name: string, how: NewProjectKind) => () =>
+  api.createProject(name, how).then(({ state: next, projectId, error }) => {
+    queryClient.setQueryData(stateKey, next);
+    if (error) report(new Error(error));
+    return projectId;
+  });
+
+/** A folder added as a project (`path`, else one the user picks first): its page at once, as a project made's, its folder's name over it. */
+async function addFolder(s: Shell, path: string | undefined, from?: Box) {
+  const folder = path ?? (await api.pickFolder());
+  if (folder) makeProject(s, folder.split(/[\\/]/).filter(Boolean).at(-1) ?? folder, () => addProject(folder), from);
 }
 
 function projectActions(s: Shell) {
   return {
     openKanban: (projectId: string | null) => s.startNew(projectTarget(projectId)),
-    /** New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list, or a folder added. */
-    askNewProject: (what: NewProjectAsk) => {
-      if ("name" in what) return s.setNaming(what.name);
-      void addProject(what.add).then((projectId) => projectId && s.startNew(projectTarget(projectId)));
+    /**
+     * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
+     * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.
+     */
+    askNewProject: (what: NewProjectAsk, from?: Box) => {
+      if ("name" in what) return s.setNaming({ kind: what.name, from });
+      void addFolder(s, what.add, from).catch(report);
     },
     /** The new project's name, typed in the sidebar's list (null, none); one on GitHub, made once GitHub's connected. */
     nameProject: (name: string | null) => {
-      const how = s.naming;
+      const asked = s.naming;
       s.setNaming(null);
-      if (!name || !how) return;
-      if (how === "local") return createProject(s, name, how);
-      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && createProject(s, name, how));
+      if (!name || !asked) return;
+      const make = () => makeProject(s, name, created(name, asked.kind), asked.from);
+      if (asked.kind === "local") return make();
+      void s.connectGitHub(WHY.newRepo(name)).then((connected) => connected && make());
     },
     /**
      * Nothing on disk goes: a project with a folder comes back, chats and all, when that folder's added again. One on GitHub,

@@ -115,9 +115,9 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, as its header's tabs have them: its agents, then its reviewers, each oldest first; every task's (so any can
- * have more): in its worktree, its chats but its own, and on each of its branches, the first; those linked to its own chat
- * (a task with no worktree's, `task` none).
+ * A task's agents, as its header's tabs have them, oldest first; every task's (so any can have more): in its worktree, its
+ * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
+ * none).
  */
 function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
@@ -127,18 +127,13 @@ function agentsOf(threads: Thread[], task: Task | null, root: Thread): AgentChat
         ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
       ]
     : [];
-  const reviewer = (a: AgentChat) => Number(a.chat.role === "reviewer");
-  return [...inWorktree, ...linked].sort((a, b) => reviewer(a) - reviewer(b) || a.chat.createdAt - b.chat.createdAt);
+  return [...inWorktree, ...linked].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
 }
 
-/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age, then its reviewers', Reviewer 1, 2… */
-export function tabNames(agents: AgentChat[]): Map<string, string> {
-  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
-  const named = (some: AgentChat[], word: string) => some.map((a, i): [string, string] => [a.chat.id, `${word} ${i + 1}`]);
-  return new Map([...named(agents.filter((a) => !reviewing(a)), "Agent"), ...named(agents.filter(reviewing), "Reviewer")]);
-}
+/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
+export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
 
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, Reviewer 2…): none for a task's own chat, or one in no task. */
+/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
 export function tabNameOf(state: AppState, chatId: string): string | null {
   const chat = state.threads.find((t) => t.id === chatId);
   const root = chat && taskRootOf(state, chat);

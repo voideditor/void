@@ -1,10 +1,11 @@
 // Cancel stale PR reviewers (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
-// commit is reviewed, those under it never are; a review going whose branch gets a newer commit (one on top of its own, or
-// its own amended) is stopped and canceled, its worktree removed, what it read kept; the newer one's reviewed instead. Past
-// Reviews shows a canceled run's slashed magnifier, and opened, why. Settings › Toggles' switch (its tooltip saying
-// what it does) turns it off: then every commit's reviewed, the older ones too. The mock reviews a commit whose changes say
-// "review slowly" a minute late, so it's going when the newer one comes. A fake gh says no branch has a pull request;
-// nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
+// commit is reviewed; each reviewer's run of one under it is canceled, never started (no chat); a review going whose branch
+// gets a newer commit (one on top of its own, or its own amended) is stopped and canceled, its worktree removed, what it
+// read kept; the newer one's reviewed instead. Its task's Background tab lists every canceled run (a slashed magnifier)
+// under Past, and opened, why. Settings › Toggles' switch (its tooltip saying what it does) turns it off: then every
+// commit's reviewed, and those canceled stay so. The mock reviews a commit whose changes say "review slowly" a minute late,
+// so it's going when the newer one comes. A fake gh says no branch has a pull request; nothing reaches GitHub. Driven
+// through the built app, hidden, with --mock-ai.
 // Usage: node e2e/stale-reviews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -123,19 +124,20 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     } catch {}
   }, 20);
 
-  // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer
+  // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer;
+  // the two under it, each reviewer's run canceled, never started
   check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR reviewers is on at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   await page.evaluate(({ projectId, TASK }) => window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), { projectId, TASK });
   const newest = await reviewedAll(planned[2], 3);
-  await sleep(6000);
+  const passedOver = [...runsOf(planned[0]), ...runsOf(planned[1])];
   check(
-    !!newest && newest.every((r) => r.review.state === "passed") && runsOf(planned[0]).length === 0 && runsOf(planned[1]).length === 0,
-    "a branch's newest commit alone is reviewed (by all three); those under it, stale, never are",
+    !!newest && newest.every((r) => r.review.state === "passed") && passedOver.length === 6 && passedOver.every((r) => r.review.state === "canceled" && !thread(r.chat)),
+    "a branch's newest commit alone is reviewed (by all three); those under it, stale, each reviewer's run canceled, never started (no chat)",
     runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
   );
 
-  // ---- Settings › Toggles: its switch, on, its tooltip saying what it does; turned off, the older ones are reviewed
+  // ---- Settings › Toggles: its switch, on, its tooltip saying what it does; turned off, every commit's reviewed
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
@@ -145,7 +147,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
   check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Toggles › Cancel stale PR reviewers: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
+  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
   await page.mouse.move(4, 300);
   await row.locator("span", { hasText: "Cancel stale PR reviewers" }).hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
@@ -153,21 +155,26 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its tooltip: "${TOOLTIP}"`);
   await shot("settings");
   await toggle.click();
-  await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === false, 5000);
-  // The page shows it a frame or so after it's saved.
-  await until(async () => (await toggle.getAttribute("aria-checked")) === "false", 5000);
-  const turnedOff = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}), switches: await row.getByRole("switch").count() };
-  check(turnedOff.shown === "false" && turnedOff.saved === false, "clicked, it's off, and saved so", turnedOff);
-  const older = await until(() => {
-    const all = [...runsOf(planned[0]), ...runsOf(planned[1])];
+  // The page shows it a frame or so after it's saved; a loaded Mac, longer.
+  const off = async () => ({ shown: await toggle.getAttribute("aria-checked"), saved: readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale, read: await page.evaluate(() => window.api.getCancelStaleReviews()) });
+  const turnedOff = await until(async () => {
+    const now = await off();
+    return now.shown === "false" && now.saved === false && now.read === false && now;
+  }, 15000);
+  check(!!turnedOff, "clicked, it's off, and saved so", turnedOff || (await off()));
+  const notes = [commit("Four\n", "Note four"), (await sleep(1100), commit("Five\n", "Note five"))];
+  const both = await until(() => {
+    const all = notes.flatMap(runsOf);
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
   }, 40000);
-  check(!!older, "off: the older commits passed over are reviewed after all, by each reviewer", runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  check(!!both, "off: two commits, one on the other: each reviewed by all three, none canceled", notes.flatMap(runsOf).map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  check([...runsOf(planned[0]), ...runsOf(planned[1])].every((r) => r.review.state === "canceled"), "and the runs canceled before stay so: none reviewed after all");
   await toggle.click();
-  await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === true, 5000);
-  await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
-  const turnedOn = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}) };
-  check(turnedOn.shown === "true", "clicked again, it's on again", turnedOn);
+  const turnedOn = await until(async () => {
+    const now = await off();
+    return now.shown === "true" && now.saved === true && now.read === true && now;
+  }, 15000);
+  check(!!turnedOn, "clicked again, it's on again, and saved so", turnedOn || (await off()));
   await page.click(".page-back");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -184,7 +191,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   const madeAt = Date.now();
   const canceled = await until(() => {
     const all = runsOf(draft);
-    return all.length === 2 && all.every((r) => r.review.state === "canceled") && all;
+    return all.length === 3 && all.every((r) => r.review.state === "canceled") && all;
   }, 20000);
   const took = Date.now() - madeAt;
   check(!!canceled && took < 15000, "a newer commit on its branch: the reviews going of the one under it stop, canceled (not left the minute the review takes)", { took, runs: runsOf(draft).map((r) => [r.reviewer, r.review]) });
@@ -198,8 +205,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   );
   const finishedRuns = await reviewedAll(finished, 3);
   check(!!finishedRuns && finishedRuns.every((r) => r.review.state === "passed"), "the newer commit: reviewed by all three", runsOf(finished).map((r) => [r.reviewer, r.review.state]));
-  await sleep(6000);
-  check(runsOf(draft).length === 2, "and the third reviewer never reviews the stale one", runsOf(draft).map((r) => r.reviewer));
+  const third = runsOf(draft).find((r) => !(drafting || []).some((d) => d.id === r.id));
+  check(runsOf(draft).length === 3 && third?.review.state === "canceled" && !thread(third.chat), "the third reviewer's of the stale one, never started: canceled too, with no chat", runsOf(draft).map((r) => [r.reviewer, r.review.state]));
 
   // ---- a commit two reviewers are at, amended: their reviews canceled; the amended one's reviewed instead
   await sleep(1100);
@@ -234,11 +241,13 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     all.map((c) => ({ verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, said: c.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: c.querySelector(".list-detail")?.textContent })),
   );
   const cut = listed.filter((r) => r.verdict === "canceled");
+  const firstOf = (subject) => listed.findIndex((r) => (r.commit ?? "").endsWith(subject));
   check(
-    listed.length === runs().length && cut.length === 4 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
-    "its Background tab, under Past: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
+    listed.length === runs().length && cut.length === 11 && cut.every((r) => r.said === "Canceled" && /Plan (one|two)|Draft the notes|Polish the notes$/.test(r.commit ?? "")),
+    "its Background tab, under Past: every run, the eleven canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
+  check(firstOf("Plan three") < firstOf("Plan two") && firstOf("Plan two") < firstOf("Plan one"), "those passed over listed under the newer commit's, newest first", listed.map((r) => r.commit));
   await shot("running-reviews");
   await page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).first().click();
   // Its page in the tab's place (A run), as pr-reviews.js opens one.
@@ -250,14 +259,26 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   check(
-    opened.found === "Canceled: a newer commit was created" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
-    "a canceled run opened, in the Background tab: “Canceled: a newer commit was created”, then its chat, only to read",
+    opened.found === "Canceled due to a newer commit" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
+    "a canceled run opened, in the Background tab: “Canceled due to a newer commit”, then its chat, only to read",
     { ...opened, given: opened.given.slice(0, 160) },
   );
   await shot("canceled-run");
   await page.evaluate(() => window.api.setTheme("dark"));
   await sleep(300);
   await shot("canceled-run-dark");
+  // One canceled before it started: back to the list, and opened.
+  await page.locator('.side-body .running-item button[aria-label="Back to Background"]').click();
+  await page.locator(pastCards, { hasText: "Plan one" }).first().click();
+  await page.locator(".side-body .run-view .review-found").waitFor({ timeout: 5000 });
+  await sleep(600);
+  const never = await page.evaluate(() => ({
+    found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
+    messages: document.querySelectorAll(".side-body .run-view .message").length,
+    loading: document.querySelectorAll(".side-body .run-view .page-loading").length,
+  }));
+  check(never.found === "Canceled due to a newer commit" && never.messages === 0 && never.loading === 0, "one canceled before it started, opened: why, and no chat (nothing left loading)", never);
+  await shot("passed-over-run");
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

@@ -397,7 +397,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
     check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);
   }
-  for (const label of ["Default model", "Swarm Manager default", "Agent default", "Reviewer default", "Theme", "Search engine"]) {
+  for (const label of ["Default model", "Swarm Manager default", "Agent default", "Theme", "Search engine"]) {
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
     const first = await shown();

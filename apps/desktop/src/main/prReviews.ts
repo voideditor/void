@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { isSideChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
+import { isHiddenChat, isSideChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
 import { reply } from "./ai";
 import { dataFile, store } from "./data";
 import { createWorktree, deleteWorktree, git } from "./git";
@@ -7,7 +7,7 @@ import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
-import { shownWorktrees, stopChat } from "./state";
+import { say, shownWorktrees, stopChat } from "./state";
 import { commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
 
@@ -19,12 +19,16 @@ import type { StoredProject } from "./store";
  * each review ends, those not reviewed yet are looked for: one queue for the app, newest commits first, two at a time. A
  * review: in a worktree of its own checked out at the commit, a review chat there, told the commit and the files it
  * changed (it reads the changes itself: commit_diff), the app's own reply (no window need show it), its verdict its run's
- * (reviewRuns.ts); its worktree goes once it's done. With Cancel stale PR reviewers on (Settings › Toggles; on at
- * first), only a branch's newest commit is reviewed: one going whose branch has a newer commit since is stopped, canceled.
+ * (reviewRuns.ts); its worktree goes once it's done. With Cancel stale PR reviewers on (Settings › Toggles; on at first),
+ * only a branch's newest commit is reviewed: those under it are canceled, never started, and one going whose branch has a
+ * newer commit since is stopped, canceled. Once a commit's reviews are all in, what they failed goes to its task's Swarm
+ * Manager, to fix (tell).
  */
 const EVERY = 5000;
 /** At most this many review at once, across the app; the rest wait their turn, the newest commits' first. */
 const AT_ONCE = 2;
+/** How often a task's Swarm Manager is told what its PR reviewers failed, from the user's last message in the task. */
+const ROUNDS = 3;
 
 type Commit = ReviewRun["commit"] & { at: number };
 /** A chat's worktree, its branch, the task it's in (its own, or its branch's task), and the refs whose commits aren't its (the one it came from first). */
@@ -44,6 +48,8 @@ const placeOf = new Map<string, string>();
 const beginning = new Map<string, Promise<void>>();
 /** The reviews ended, or ending, since the app opened: each is ended once, by whatever claims it first. */
 const claimed = new Set<string>();
+/** Tellings, one at a time: two commits' reviews done at once count their rounds in turn. */
+let telling = Promise.resolve();
 
 function claim(run: ReviewRun): boolean {
   if (claimed.has(run.id)) return false;
@@ -55,7 +61,7 @@ function claim(run: ReviewRun): boolean {
 const settings = dataFile<{ cancelStale?: boolean }>("pr-reviews.json", () => ({}));
 const cancelsStale = async (): Promise<boolean> => (await settings.read()).cancelStale !== false;
 
-/** Turned on, the reviews gone stale are canceled at the next look; off, the commits passed over are reviewed after all. */
+/** Turned on, the reviews gone stale are canceled at the next look; off, every commit's reviewed from then on (those canceled stay so). */
 export const prReviewHandlers = {
   getCancelStaleReviews: cancelsStale,
   setCancelStaleReviews: async (on) => (await settings.change((saved) => ({ ...saved, cancelStale: on }))).cancelStale !== false,
@@ -84,7 +90,8 @@ const keyOf = (due: Due) => reviewRuns.keyOf(due.reviewer.id, due.commit.sha);
 
 /**
  * The commits due a review, newest first, as many as there's room for, started (each once: its run's made first). Stale
- * reviews to be canceled (cancelsStale), each branch's newest commit alone is due, and the reviews gone stale are stopped first.
+ * reviews to be canceled (cancelsStale), each branch's newest commit alone is due: first the reviews gone stale are
+ * stopped, and those of the commits under it canceled (passOver).
  */
 async function lookOnce(): Promise<void> {
   const newestOnly = await cancelsStale();
@@ -92,16 +99,20 @@ async function lookOnce(): Promise<void> {
   const reviewed = await reviewRuns.reviewed(await reviewRuns.list());
   // One project that can't be looked at holds up no other's.
   const lookIn = (project: StoredProject) =>
-    dueIn(project, newestOnly).catch((err: unknown) => {
+    dueIn(project, newestOnly).catch((err: unknown): Found => {
       console.error(`couldn't look for ${project.name}'s commits to review:`, err);
-      return [];
+      return { due: [], under: [] };
     });
+  const found = await Promise.all((await store.projects()).map(lookIn));
   // The sort's stable: a commit's reviewers in their order.
-  const due = (await Promise.all((await store.projects()).map(lookIn))).flat().filter((d) => !reviewed.has(keyOf(d))).sort((a, b) => b.commit.at - a.commit.at);
+  const due = found.flatMap((f) => f.due).filter((d) => !reviewed.has(keyOf(d))).sort((a, b) => b.commit.at - a.commit.at);
   // Those of worktrees gone (or no chat's now) forgotten.
   for (const [worktree, kept] of listed) if (kept.tick !== tick) listed.delete(worktree);
   const going = () => reviewRuns.list().then((runs) => runs.filter((r) => r.review.state === "running"));
-  if (newestOnly) await Promise.all((await going()).filter(isStale).map((run) => stop(run, { state: "canceled" })));
+  if (newestOnly) {
+    await Promise.all((await going()).filter(isStale).map((run) => stop(run, { state: "canceled" })));
+    await passOver(found.flatMap((f) => f.under), due, reviewed);
+  }
   let room = AT_ONCE - (await going()).length;
   for (const d of due) {
     if (room <= 0) break;
@@ -113,20 +124,41 @@ async function lookOnce(): Promise<void> {
   }
 }
 
-/** A project's chats' commits (each branch's newest alone, `newestOnly`), each with each of its reviewers that run here. */
-async function dueIn(project: StoredProject, newestOnly: boolean): Promise<Due[]> {
+/**
+ * Reviews that won't start, of commits under a newer one on their branch: each a run, canceled, with no chat. Made oldest
+ * first, so its task's Running tab lists them under the newer one's; not one due as another branch's newest, nor one reviewed.
+ */
+async function passOver(under: Due[], due: Due[], reviewed: Set<string>): Promise<void> {
+  const newest = new Set(due.map(keyOf));
+  const runs: ReviewRun[] = [];
+  for (const d of [...under].sort((a, b) => a.commit.at - b.commit.at)) {
+    if (reviewed.has(keyOf(d)) || newest.has(keyOf(d))) continue;
+    reviewed.add(keyOf(d));
+    runs.push(runOf(d, { state: "canceled" }));
+  }
+  if (runs.length === 0) return;
+  await reviewRuns.add(...runs);
+  emit("state:changed");
+}
+
+/** A project's chats' commits, each with each of its reviewers that run here: those due a review, and those under them. */
+type Found = { due: Due[]; under: Due[] };
+
+/** Its chats' commits: every one due, or (`newestOnly`) each branch's newest, the others under it. */
+async function dueIn(project: StoredProject, newestOnly: boolean): Promise<Found> {
   const repo = project.removedAt ? null : project.path;
   const reviewers = repo ? await repoReviewers.localOf(project.id) : [];
   const places = repo && reviewers.length > 0 ? await placesOf(project, repo) : [];
-  if (!repo || places.length === 0) return [];
+  if (!repo || places.length === 0) return { due: [], under: [] };
   const refs = await refsOf(repo);
-  const due: Due[] = [];
+  const found: Found = { due: [], under: [] };
   for (const place of places) {
     const commits = await commitsOf(repo, place, refs);
-    const reviewing = newestOnly ? commits.slice(0, 1) : commits;
-    due.push(...reviewing.flatMap((commit) => reviewers.map((reviewer) => ({ projectId: project.id, repo, task: place.task, worktree: place.worktree, reviewer, commit }))));
+    const each = (list: Commit[]) => list.flatMap((commit) => reviewers.map((reviewer) => ({ projectId: project.id, repo, task: place.task, worktree: place.worktree, reviewer, commit })));
+    found.due.push(...each(newestOnly ? commits.slice(0, 1) : commits));
+    if (newestOnly) found.under.push(...each(commits.slice(1)));
   }
-  return due;
+  return found;
 }
 
 /**
@@ -138,7 +170,7 @@ async function placesOf(project: StoredProject, repo: string): Promise<Place[]> 
   const defaultBranch = await defaultBranchOf(repo);
   if (!defaultBranch) return [];
   const [worktrees, threads] = await Promise.all([shownWorktrees(project), store.threads()]);
-  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !t.reviewRun && !t.archivedAt && !isSideChat(t) ? [t.worktreePath] : [])));
+  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !isHiddenChat(t) && !t.archivedAt && !isSideChat(t) ? [t.worktreePath] : [])));
   return worktrees.flatMap((w) => {
     if (!withChats.has(w.path) || !w.branch) return [];
     const task = worktrees.find((t) => t.path === w.task);
@@ -194,9 +226,13 @@ function isStale(run: ReviewRun): boolean {
   return commits.some((c) => c.sha === run.commit.sha) || newest.at >= Math.floor(run.at / 1000) * 1000;
 }
 
+/** A due commit's run, as it starts (going), or as it's passed over (canceled). */
+const runOf = ({ projectId, task, reviewer, commit }: Due, review: Review): ReviewRun => ({ id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, review, at: Date.now(), chat: randomUUID() });
+
 /** Its run made at once (so it's never started twice), then the rest of it as it can be. */
-async function start({ projectId, repo, task, worktree, reviewer, commit }: Due): Promise<void> {
-  const run: ReviewRun = { id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, review: { state: "running" }, at: Date.now(), chat: randomUUID() };
+async function start(due: Due): Promise<void> {
+  const { repo, worktree, commit } = due;
+  const run = runOf(due, { state: "running" });
   await reviewRuns.add(run);
   placeOf.set(run.id, worktree);
   // Not stateChanged: a review opens or merges no pull request, so the ones known stay so.
@@ -243,7 +279,41 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
   const verdict: Review = given && given.state !== "running" ? given : (stopped ?? { state: "none" });
   await reviewRuns.judge(run.id, () => verdict);
   emit("state:changed");
+  if (verdict.state !== "canceled") telling = telling.then(() => tell(run)).catch((err: unknown) => console.error("couldn't tell the Swarm Manager what was found:", err));
   return verdict;
+}
+
+
+/** A task's Swarm Manager: its first chat with no role (not one archived). */
+const managerOf = async (task: string): Promise<Thread | undefined> =>
+  (await store.threads()).filter((t) => t.worktreePath === task && !t.role && !isHiddenChat(t) && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt)[0];
+
+/**
+ * A review done: once every one of its commit's is (each of its project's reviewers', none canceled), what they failed goes
+ * to its task's Swarm Manager as a message, to fix, each fail once; ROUNDS times at most since the user last wrote in the
+ * task (userWrote).
+ */
+async function tell(run: ReviewRun): Promise<void> {
+  const manager = await managerOf(run.task);
+  const round = (manager?.reviewRound ?? 0) + 1;
+  if (!manager || round > ROUNDS) return;
+  const reviewers = await repoReviewers.localOf(run.projectId);
+  const allIn = (runs: ReviewRun[]) => runs.every((r) => r.review.state !== "running" && r.review.state !== "canceled") && reviewers.every((rv) => runs.some((r) => r.reviewerId === rv.id));
+  const found = (await reviewRuns.tell(run.commit.sha, allIn)).flatMap(({ reviewer, review }) => (review.state === "failed" ? [`${reviewer}: ${review.summary}${review.critique ? `\n\n${review.critique}` : ""}`] : []));
+  if (found.length === 0) return;
+  await store.update(manager.id, (t) => void (t.reviewRound = round));
+  await say(manager.id, `PR reviewers found problems in commit ${run.commit.sha.slice(0, 7)} (“${run.commit.subject}”) (round ${round})\n\n${found.join("\n\n")}\n\nFix them.`);
+}
+
+/** The user wrote in a task's chat (not a side chat): its Swarm Manager's told what its PR reviewers fail ROUNDS more times. */
+export async function userWrote(threadId: string): Promise<void> {
+  const thread = await store.thread(threadId);
+  if (!thread?.worktreePath || isSideChat(thread)) return;
+  const manager = await managerOf((await store.layout()).branches[thread.worktreePath] ?? thread.worktreePath);
+  if (!manager?.reviewRound) return;
+  await store.update(manager.id, (t) => {
+    delete t.reviewRound;
+  });
 }
 
 /** A review going, stopped once it's begun, unless it's ended meanwhile: its reply, then the rest of it (finish). */

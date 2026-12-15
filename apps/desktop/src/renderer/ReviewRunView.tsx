@@ -41,7 +41,7 @@ const NO_RUN: ReviewRun = { id: "", reviewerId: "", reviewer: "", projectId: "",
 /** Its verdict's line: what it found, in a line; canceled, why. None given, none. */
 function foundLine(review: Review): string | null {
   if (review.state === "passed" || review.state === "failed") return review.summary;
-  return review.state === "canceled" ? "Canceled: a newer commit was created" : null;
+  return review.state === "canceled" ? "Canceled due to a newer commit" : null;
 }
 
 /** Its verdict's line, and for a fail, all it found (finish_review's): a block. None given, nothing. */

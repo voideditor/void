@@ -100,7 +100,7 @@ function workLines(ctx: PromptContext): string[] {
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
     ...(lead ? LEAD_LINES : []),
     ...(ctx.branch ? ["You're one of a task's agents, on a branch of your own: when you end a turn the task's Swarm Manager began, it gets your last reply as your report, to tell the user of your work, so end with what you did, and your preview's link if you made one."] : []),
-    ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
+    ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines()),
     lead
       ? `For what needs no branch (research across many files, a review, a check), start background agents with the agent tool: several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`
       : `Start background agents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`,
@@ -126,6 +126,7 @@ const COMMAND_REPORTS =
 const LEAD_LINES = [
   "This chat is a task, and you lead it: its work goes to its branches by default, not to you, so start them wherever you can. Each part that can go on side by side (in a spec, each item that's a change of its own) gets a branch, and so does a single change that's more than quick: start_branch starts one off this one, with your work so far in it, committed or not, and an agent of its own working there, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. Start them together, then end your turn: each time one's agent ends a turn you began (start_branch, message_branch), you get its report, a message from the app, not the user: \"[agent report] Add the settings page finished\", then what list_branches says of its branch; it starts a turn of yours, or, if you're working, comes once you're done, unless list_branches or wait_for_branches showed you the branch since. Go on from each as it comes: tell the user what's there to see, merge its branch into this one once it's done, start what was waiting on it. Wait with wait_for_branches only when you can't go on without them. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
   "When you tell the user of a branch's agent, link its chat as start_branch and list_branches give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When a branch's work has something to see (a page or screen it changes, a design, a report), ask its agent in its prompt to start a preview of it (start_preview), and link that preview instead, as list_branches gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's tab › the preview (Agent 1 › Settings page), and clicked, it opens the page where it's running beside this chat, where the user is.",
+  "Your project's PR reviewers review each commit in this task, its branches' too; what they fail comes to you as a message (\"PR reviewers found problems…\"): fix it, in a branch or yourself.",
   "A branch's agent and a background agent aren't the same. A branch's agent works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (the agent tool) is a helper started from one of your replies, working in this worktree, with no chat of its own: the user sees it as a line in your reply and over their input box while it works, and opens its steps and report in the Running tab beside the chat. Call each by its name when you tell the user of it: an agent (on its branch) for the one, a background agent for the other.",
 ];
 
@@ -153,15 +154,8 @@ function specLines(folder: boolean, lead: boolean): string[] {
   ];
 }
 
-function chatLines(specFile: string | null): string[] {
+function chatLines(): string[] {
   return [
-    ...(specFile
-      ? [
-          `The user works from a spec: one Markdown file (${specFile}), which they write and edit in their own editor. Their first message is what it said when they started; what they type to you later is added to it, under Follow-ups.`,
-          "Each time they save it, you get a message with the lines they changed (+ put in, - taken out): do what changed. Don't edit the file yourself unless they ask.",
-          "They read your replies here, in the chat: say what you did and what you need from them.",
-        ]
-      : []),
     "The user's messages are numbered ([text 3] …): each is what they say to you, whether they ask you something or ask you to do something.",
     "When a choice is the user's to make, ask with ask_user_options; when you can't go on without them, end with ask_user_text.",
     "When a picture says it better than words (a diagram, a chart, a mockup), draw it with show_widget.",

@@ -26,13 +26,27 @@ export async function reviewed(runs: ReviewRun[]): Promise<Set<string>> {
   return new Set([...(await forgotten.read()), ...runs.map((r) => keyOf(r.reviewerId, r.commit.sha))]);
 }
 
-export async function add(run: ReviewRun): Promise<void> {
-  await file.change((all) => [...all, run]);
+export async function add(...runs: ReviewRun[]): Promise<void> {
+  await file.change((all) => [...all, ...runs]);
 }
 
 /** Its verdict, as `change` has it of the one before. */
 export async function judge(id: string, change: (was: Review) => Review): Promise<void> {
   await file.change((all) => all.map((r) => (r.id === id ? { ...r, review: change(r.review) } : r)));
+}
+
+/**
+ * A commit's runs, once `ready` says they're all in: those failed and not told yet, now told (`told`), so each fail's told
+ * once, whichever run ends last. None while it isn't ready.
+ */
+export async function tell(sha: string, ready: (runs: ReviewRun[]) => boolean): Promise<ReviewRun[]> {
+  let told: ReviewRun[] = [];
+  await file.change((all) => {
+    const runs = all.filter((r) => r.commit.sha === sha);
+    told = ready(runs) ? runs.filter((r) => r.review.state === "failed" && !r.told) : [];
+    return told.length === 0 ? all : all.map((r) => (told.includes(r) ? { ...r, told: true } : r));
+  });
+  return told;
 }
 
 /** A task's, gone with it (its worktree deleted): their chats too. That they were is kept, so none's reviewed again (`reviewed`). */
@@ -75,7 +89,6 @@ export async function access(chat: Thread): Promise<ReviewAccess> {
   return {
     cwd: chat.worktreePath ?? store.dir,
     instructions: reviewer?.instructions ?? "",
-    spec: "",
     commit: run?.commit ?? { sha: "", subject: "" },
     record: (review) => store.update(chat.id, (t) => void (t.review = review)),
   };

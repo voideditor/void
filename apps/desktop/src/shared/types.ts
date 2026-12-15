@@ -299,15 +299,9 @@ export interface Thread {
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
-  /** A reviewer's last verdict: reviewing, passed or failed (what it found, in a line; for a fail, in full), or none given. */
+  /** A PR review chat's verdict, as finish_review gives it, till its run has it (main/prReviews.ts). */
   review?: Review;
-  /** A reviewer that runs on every pull request (in the cloud), not here: its bot there (cloud.ts). */
-  cloudBot?: string;
-  /** A reviewer saved to its project's repo, as one of every swarm's there: that one (RepoReviewer). */
-  repoReviewer?: string;
-  /** A task's first chat: a review going, the work it was given last (a hash), and its rounds since the user last wrote. */
-  reviewing?: boolean;
-  reviewedWork?: string;
+  /** A task's first chat (its Swarm Manager): how often it was told what its PR reviewers failed since the user last wrote in the task. */
   reviewRound?: number;
   /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
@@ -335,14 +329,14 @@ export interface Recurring {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's, no spec); a reviewer (it only
- * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts); a side chat (a
- * plain chat in the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own).
+ * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in the
+ * column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a reviewer, a task's reviewer agent
+ * from before they were merged into its project's PR reviewers, kept as it was but never shown (isHiddenChat).
  */
 export type Role = "agent" | "reviewer" | "side";
 
-/** Has a spec file in chat mode: only a reviewer, its instructions. A task's chat is plain messages, its first what it was asked. */
-export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role === "reviewer";
+/** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent from before (Role). */
+export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
 
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
@@ -582,8 +576,8 @@ export interface AiSettings {
   startInSpec: Record<ChatRole, boolean>;
 }
 
-/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), one of its agents, one of its reviewers. */
-export type ChatRole = "manager" | "agent" | "reviewer";
+/** Who a new chat is, for the mode it starts in: a task's own (its Swarm Manager), or one of its agents. */
+export type ChatRole = "manager" | "agent";
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
 export interface PluginInput {

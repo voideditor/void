@@ -5,7 +5,7 @@ import { skillText } from "../skills";
 import type { Store } from "../store";
 import type { TeamPrompt } from "./context";
 
-/** A task's own chat's repository on GitHub, as owner/name: null for any other chat (an agent's, a reviewer's, one in no repository). */
+/** A task's own chat's repository on GitHub, as owner/name: null for any other chat (an agent's, one in no repository). */
 export async function taskRepo(thread: Thread, store: Store): Promise<string | null> {
   const project = (await store.projects()).find((p) => p.id === thread.projectId);
   const repo = !thread.role && project?.path && !project.removedAt ? await repoOf(project.path) : null;

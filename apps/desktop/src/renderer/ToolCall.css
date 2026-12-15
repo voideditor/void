@@ -403,13 +403,3 @@
   border-radius: var(--radius-md);
   font-size: var(--text-md);
 }
-
-/* A reviewer agent's quiet line, a magnifier before its words: when reviewers run. */
-.reviewer-hint {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}

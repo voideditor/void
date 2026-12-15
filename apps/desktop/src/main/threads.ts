@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FileUIPart } from "ai";
 import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { hasSpec, isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/branches";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
@@ -16,8 +16,7 @@ import { origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
-import { userWrote } from "./reviewers";
-import { appendSpec, ensureSpec } from "./specFiles";
+import { userWrote } from "./prReviews";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, written } from "./taskLife";
@@ -128,16 +127,15 @@ export async function makeRecurring(r: Recurring): Promise<void> {
   stateChanged();
 }
 
-/** The user's message, saved in the chat, and in a reviewer's spec file too: it, the spec's items before it, and the chat's mode. */
+/** The user's message, saved in the chat: it, the spec's items before it, and the chat's mode. */
 async function send(threadId: string, value: string, attached: FileUIPart[] | undefined) {
   const { text, files } = message(value, attached);
   const sent = await store.update(threadId, (thread) => {
     thread.updatedAt = Date.now();
-    const said = { message: userMessage(text, files, thread.updatedAt, thread.messages), items: itemIds(thread.messages), mode: thread.mode, toSpec: thread.mode === "legacy" && hasSpec(thread) };
+    const said = { message: userMessage(text, files, thread.updatedAt, thread.messages), items: itemIds(thread.messages), mode: thread.mode };
     thread.messages.push(said.message);
     return said;
   });
-  if (sent.toSpec && text) await appendSpec(threadId, text);
   return { ...sent, withFiles: files.length > 0 };
 }
 
@@ -277,7 +275,7 @@ export const threadHandlers = {
     const { withFiles } = await send(threadId, value, attached);
     // Written to, its task's not done any more: after, so nothing it sends waits on it.
     void written(threadId).then(stateChanged, () => {});
-    // The user wrote in a task: its reviews have their rounds again.
+    // The user wrote in a task: its Swarm Manager's told what its PR reviewers fail again, as often as at first.
     await userWrote(threadId).catch(() => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
     return loadState();
@@ -332,8 +330,7 @@ export const threadHandlers = {
   setThreadMode: async (threadId, mode) => {
     const was = await defaultChatMode();
     // Its own first: if it's picked again meanwhile, this mustn't be saved over that.
-    const thread = await store.update(threadId, (t) => Object.assign(t, { mode }));
-    if (mode === "legacy" && hasSpec(thread)) await ensureSpec(thread);
+    await store.update(threadId, (t) => Object.assign(t, { mode }));
     if (mode !== was) for (const t of await store.threads()) if (!t.mode) await store.update(t.id, (saved) => void (saved.mode ??= was));
     return loadState();
   },

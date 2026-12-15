@@ -76,10 +76,11 @@ export function withMaking(state: AppState, { making, deleting }: InFlight): App
 type Origin = Pick<Thread, "creator" | "deviceId">;
 
 /**
- * A task sent from a box, as the main process will save it (main/threads.ts saveChat), its worktree, if it's to have one
- * of its own, yet to be made. Thrown, as there, for what it can't be: nothing typed, or an item that isn't there.
+ * A task sent from a box, as the main process will save it (main/threads.ts saveChat), its message by the ID it's saved by,
+ * its worktree, if it's to have one of its own, yet to be made. Thrown, as there, for what it can't be: nothing typed, or an
+ * item that isn't there.
  */
-export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string }, origin: Origin | undefined): Thread {
+export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string }, origin: Origin | undefined): Thread {
   const files = savedFiles(input.files);
   const text = input.text.trim();
   if (!text && files.length === 0) throw new Error("Message is empty.");
@@ -88,7 +89,7 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
   const project = state.projects.find((p) => p.id === projectId);
   const { currentTeam } = state.cloud;
   const now = Date.now();
-  const message = userMessage({ id: crypto.randomUUID(), typed: text, files, createdAt: now }, []);
+  const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now }, []);
   return {
     id: input.id,
     projectId,

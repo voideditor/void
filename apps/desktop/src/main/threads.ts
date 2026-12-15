@@ -55,16 +55,17 @@ function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   return { given, title: chatTitle(given, name), branch: input.worktreeName?.trim() || given || name };
 }
 
-/** A new chat's ID: the one the page gave it (it shows the chat at once, as it's made), else a new one. */
-function newId(given: string | undefined): string {
+/** A new chat's ID (or its message's): the one the page gave it (it shows the chat at once, as it's made), else a new one. */
+function newId(given: string | undefined, of = "chat"): string {
   if (given === undefined) return randomUUID();
-  if (!isThreadId(given)) throw new Error("That’s not a chat’s ID.");
+  if (!isThreadId(given)) throw new Error(`That’s not a ${of}’s ID.`);
   return given;
 }
 
 /** A new chat saved (in a project with a folder, a task in a new worktree, made first), with what it was made of. */
 async function saveChat(id: string, input: CreateThreadInput) {
   const { text, files } = message(input.text, input.files);
+  const messageId = newId(input.messageId, "message");
   const names = namesOf(input, text, files);
   // None picked: No project's, as any project's (made, or back, if it isn't there).
   const projectId = input.projectId ?? (await noProject());
@@ -83,7 +84,8 @@ async function saveChat(id: string, input: CreateThreadInput) {
     updatedAt: now,
     ...givenOf(input, project !== null, backlog),
     ...(await origin()),
-    messages: [{ ...userMessage(text, files, now, []), ...(names.given !== "" && { title: names.given }) }],
+    // By the ID the page shows it by, so it's the message it edits (UserBubble).
+    messages: [{ ...userMessage(text, files, now, []), id: messageId, ...(names.given !== "" && { title: names.given }) }],
   };
   await store.saveThread(thread);
   return { thread, worktree, given: names.given, text, files, fresh, backlog };

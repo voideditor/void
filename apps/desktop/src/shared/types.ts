@@ -489,6 +489,8 @@ export interface Suggestion { path: string; label: string }
 export interface CreateThreadInput {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
+  /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */
+  messageId?: string;
   /** null: not in a project, and no folder. */
   projectId: string | null;
   /** In a project with a folder, `null` creates a new worktree for the thread; otherwise always `null`. */

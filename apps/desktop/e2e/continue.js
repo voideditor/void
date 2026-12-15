@@ -201,10 +201,12 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     bubbles: [...document.querySelectorAll(".message")].map((m) => m.textContent),
     reply: document.querySelector(".messages-inner > .reply")?.textContent ?? "",
     order: [...document.querySelector(".messages-inner").children].map((el) => el.className),
+    pencils: document.querySelectorAll(".messages-inner .message-edit").length,
   }));
+  // With words, it's one to edit (docs/design.md, Editing a message): its pencil from the first, as it's shown by the ID it's saved by.
   check(
-    JSON.stringify(sent.chips) === JSON.stringify(["Refactor the API.md"]) && JSON.stringify(sent.bubbles) === JSON.stringify(["finish the refactor"]) && sent.order.indexOf("message-files") >= 0 && sent.order.indexOf("message") === sent.order.indexOf("message-files") + 1,
-    "the sent message shows the file over its text",
+    JSON.stringify(sent.chips) === JSON.stringify(["Refactor the API.md"]) && JSON.stringify(sent.bubbles) === JSON.stringify(["finish the refactor"]) && sent.order.indexOf("message-files") >= 0 && sent.order.indexOf("user-message") === sent.order.indexOf("message-files") + 1 && sent.pencils === 1,
+    "the sent message shows the file over its text, which can be edited from the first (its pencil)",
     sent,
   );
   check(
@@ -281,8 +283,8 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     second && { title: second.title, text: second.messages[0].text, parts: second.messages[0].parts.map((p) => p.type) },
   );
   check(
-    (await page.locator(".message-files .file-chip").count()) === 1 && (await page.locator(".message").count()) === 0,
-    "and shown as the file alone, with no empty bubble",
+    (await page.locator(".message-files .file-chip").count()) === 1 && (await page.locator(".message").count()) === 0 && (await page.locator(".message-edit").count()) === 0,
+    "and shown as the file alone, with no empty bubble, nor a pencil (no words to edit)",
   );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

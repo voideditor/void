@@ -152,8 +152,9 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   await send(SPEC, `[text 1] ${tool("show_widget", { id: 1, html: '<svg id="chart" width="200" height="60"><rect width="120" height="60" fill="var(--busy)"/></svg>' })}`);
   const item = page.locator(".messages:not([hidden]) .spec-view > .spec-item").first();
   await item.locator(".reply iframe.widget").waitFor({ state: "attached", timeout: 10000 });
+  // The item's message, then what was said about it: each the user's, to edit (docs/design.md, Editing a message).
   const under = await item.evaluate((el) => [...el.children].map((c) => c.classList[0]));
-  check(same(under, ["spec-message", "message", "reply"]) && (await page.locator(".asks:visible").count()) === 0, "in a spec, under the item it names, after what was said about it, as the agent's reply: nothing waits on the user", under);
+  check(same(under, ["user-message", "user-message", "reply"]) && (await page.locator(".asks:visible").count()) === 0, "in a spec, under the item it names, after what was said about it, as the agent's reply: nothing waits on the user", under);
   await shot("spec");
 
   // But the fetch the visual was refused, above.

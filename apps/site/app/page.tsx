@@ -30,10 +30,9 @@ export default async function Home() {
         </div>
       </section>
       <section className="feature">
-        <h2>See it running</h2>
+        <h2>Organized swarms</h2>
         <p className="feature-line">
-          Agents start previews of what they build: a page, or the app itself on a dev server. The Swarm Manager links each one, and it opens
-          right beside you.
+          Work with a Swarm Manager without micromanaging every subagent. The Swarm Manager shows you the relevant things your subagents are doing.
         </p>
         <div className="showcase-frame">
           <PreviewsDemo />

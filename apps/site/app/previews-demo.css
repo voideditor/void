@@ -1,5 +1,5 @@
 /*
- * See it running (previews-demo.tsx): a task's window as the app draws it. Each tab has its own column beside its chat: the
+ * Organized swarms (previews-demo.tsx): a task's window as the app draws it. Each tab has its own column beside its chat: the
  * Swarm Manager's is closed (it opened none); an agent's is the browser its preview opened in, wider than spec-demo's
  * Changes so a page reads in it, there in the frame its tab is picked, as the app shows a tab's column. On a phone, it's
  * under the chat instead.

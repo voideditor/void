@@ -126,7 +126,7 @@ async function lookOnce(): Promise<void> {
 
 /**
  * Reviews that won't start, of commits under a newer one on their branch: each a run, canceled, with no chat. Made oldest
- * first, so its task's Running tab lists them under the newer one's; not one due as another branch's newest, nor one reviewed.
+ * first, so its task's Background tab lists them under the newer one's; not one due as another branch's newest, nor one reviewed.
  */
 async function passOver(under: Due[], due: Due[], reviewed: Set<string>): Promise<void> {
   const newest = new Set(due.map(keyOf));

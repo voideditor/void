@@ -52,7 +52,7 @@ export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS
 /** A project's reviewers that run here. */
 export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local");
 
-/** Taken off its project, a bot it had in the cloud with it. Its runs stay its tasks' (Past Reviews). */
+/** Taken off its project, a bot it had in the cloud with it. Its runs stay its tasks' (their Background tab). */
 export async function remove(id: string): Promise<void> {
   const saved = (await list()).find((r) => r.id === id);
   if (!saved) return;

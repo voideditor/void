@@ -35,7 +35,7 @@ type Lines = { added: number; removed: number };
 export const agentTabValue = (key: string) => `agent:${key}`;
 
 /**
- * A PR review's verdict (Past Reviews, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed
+ * A PR review's verdict (a task's Background tab, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed
  * it, turning while it reviews, slashed once it's canceled (a newer commit came).
  */
 const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };

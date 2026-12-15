@@ -335,7 +335,7 @@ export interface Recurring {
  */
 export type Role = "agent" | "reviewer" | "side";
 
-/** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent from before (Role). */
+/** Kept out of the state's chats: a PR review's (its task's Background tab shows it), or a reviewer agent from before (Role). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolean => !!thread.reviewRun || thread.role === "reviewer";
 
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */

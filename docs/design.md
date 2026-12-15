@@ -1200,8 +1200,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   starts, the chat's worktree's files are kept, as Conductor keeps them, in a commit of their own on a private ref of the
   repository's (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the
   ignored ones; its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
-  "Restore the files too?", "Files changed since this message was sent. Chat and files puts them back as they were
-  then.", Cancel, Chat only, Chat and files: Cancel goes back to the edit box; Chat only leaves the files as they are;
+  "Rewind the files too?", "Should we rewind just the chat, or also the files? You can always undo this.", Cancel, Chat
+  only, Chat and files: Cancel goes back to the edit box; Chat only leaves the files as they are;
   Chat and files puts them back as they were (its branch, commits and what's staged as they are). Under the message sent as
   edited, at its right, 4 under it, Undo edit (`.link`, `--text-sm`), while it's the last message the user typed: it
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,

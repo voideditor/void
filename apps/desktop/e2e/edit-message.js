@@ -172,7 +172,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   await page.keyboard.press("Enter");
   const asked = await until(alert, 5000);
   check(
-    same(asked, { title: "Restore the files too?", words: "Files changed since this message was sent. Chat and files puts them back as they were then.", buttons: ["Cancel", "Chat only", "Chat and files"] }),
+    same(asked, { title: "Rewind the files too?", words: "Should we rewind just the chat, or also the files? You can always undo this.", buttons: ["Cancel", "Chat only", "Chat and files"] }),
     "sent, with the files changed since it was: asked first, Cancel, Chat only, Chat and files",
     asked,
   );

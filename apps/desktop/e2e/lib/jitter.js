@@ -134,6 +134,18 @@ async function sweep(part, names, only = []) {
       await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
       await page.locator(".bot-page").waitFor();
     }, [() => !!document.querySelector(".bot-page") && !document.querySelector(".page.settings"), null], [".bot-page"]),
+    // A run's Transcript, open at a bot's page's right (its × before Go to: done on the page above, it closes it there): Go to
+    // its task, what it shows of the run. Come back to, the page is as it was left, the Transcript open; closed, opened again.
+    screen("a bot's run", async () => {
+      await board("shop");
+      await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
+      await page.locator(".bot-page").waitFor();
+      if ((await page.locator(".bot-page .bot-transcript").count()) === 0) {
+        await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+        await page.locator(".bot-page .running-card").first().click();
+      }
+      await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
+    }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"]),
   ];
   // ---- the shortcuts, each and its undoing, as a real key press (before-input-event) does them
   const shortcut = (keyCode, ...modifiers) =>

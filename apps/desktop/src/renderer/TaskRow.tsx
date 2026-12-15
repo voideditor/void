@@ -66,6 +66,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       role="button"
       tabIndex={0}
       data-title={row.title}
+      data-key={row.key}
       // Its state, as a check reads it (its group's, or in progress its own) and how often it repeats: neither said on it.
       data-status={row.group === "in_progress" ? row.status : row.group}
       data-every={row.repeats?.every}

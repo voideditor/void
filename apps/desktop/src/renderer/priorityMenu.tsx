@@ -3,10 +3,12 @@ import { api } from "./api";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { removeRecurring, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { ScheduleFields } from "./Schedule";
+import { watchMove } from "./moved";
+import { ScheduleDraft } from "./Schedule";
 import { showError } from "./ui/ErrorPopups";
 
 function setPriority(threadId: string, priority: Priority | null) {
+  watchMove(threadId);
   const set = (t: Thread): Thread => {
     const { priority: _, ...rest } = t;
     return priority ? { ...rest, priority } : rest;
@@ -32,18 +34,17 @@ function repeating(s: AppState, chat: Thread, schedule: Schedule): AppState {
 
 /**
  * Any task's Repeats, as its row's menu has it: its schedule's fields (Schedule: Never, Hourly, Daily, Weekly, then its days
- * and time, and when it's next asked), each change at once: on a task that doesn't repeat, it does from then on, in
- * Recurring, asked at its schedule's next time; Never, a task as any then, out of Recurring into its own group.
+ * and time, and when it's next asked), changed on Save: on a task that doesn't repeat, it does from then on, in Recurring,
+ * asked at its schedule's next time; Never, a task as any then, out of Recurring into its own group. Moved, its row flashes.
  */
 export const repeatMenu = (chat: Thread, repeats: Recurring | null): MenuEntry[] => [
   {
     id: "schedule",
     panel: (
-      <ScheduleFields
-        never
-        next
+      <ScheduleDraft
         schedule={repeats}
-        onChange={(schedule) => {
+        onSave={(schedule) => {
+          watchMove(chat.id);
           if (schedule) void updateState(() => api.repeatTask(chat.id, schedule), (s) => repeating(s, chat, schedule)).catch((err: unknown) => showError("Couldn’t change when it repeats", err));
           else if (repeats) removeRecurring(repeats.id);
         }}

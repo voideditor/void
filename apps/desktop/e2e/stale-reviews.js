@@ -23,7 +23,7 @@ const REPO = path.join(WORK, "demo");
 const SITE = path.join(WORK, "site");
 const SHOTS = path.join(WORK, "shots");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
-const TOOLTIP = "Cancels a run if a newer commit is created";
+const TOOLTIP = "Cancel when a newer commit lands";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -160,7 +160,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
   check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Toggles › Cancel stale PR reviewers: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
+  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
   await page.mouse.move(4, 300);
   await row.locator("span", { hasText: "Cancel stale PR reviewers" }).hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });

@@ -19,7 +19,7 @@ import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./reviewers";
-import { appendSpec, ensureSpec } from "./specFiles";
+import { appendSpec, ensureSpec, readSpec } from "./specFiles";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
@@ -101,6 +101,7 @@ export async function createThread(input: CreateThreadInput): Promise<string> {
   const { thread, worktree, given, text, files, fresh, backlog } = await saving;
   // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
   if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
+  if (fresh && worktree) await repoReviewers.forNewSwarm(thread);
   track("chat_created", { mode: input.spec ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
@@ -258,6 +259,7 @@ async function start(threadId: string) {
       });
     }
   });
+  if (worktree) await repoReviewers.forNewSwarm(await store.need(threadId));
   replyTo(threadId);
   return loadState();
 }
@@ -438,4 +440,19 @@ export const threadHandlers = {
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
+  // A task's reviewer saved to its project, every task's there (named by what it checks), or taken off it again.
+  saveReviewer: async (threadId, on) => {
+    const thread = await store.need(threadId);
+    if (thread.role !== "reviewer") throw new Error("Only a reviewer can be saved to its project.");
+    if (!on) return thread.repoReviewer ? stated(repoReviewers.remove(thread.repoReviewer)) : loadState();
+    if (thread.repoReviewer) return loadState();
+    const instructions = ((await readSpec(thread.id)) ?? "").trim();
+    if (!instructions) throw new Error("Say what it checks first: its instructions are empty.");
+    return stated(repoReviewers.save(thread, oneLine(instructions.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").slice(0, 60), instructions));
+  },
+  setReviewerWhen: async (threadId, when) => {
+    const thread = await store.need(threadId);
+    if (thread.role !== "reviewer") throw new Error("Only a reviewer reviews.");
+    return stated(repoReviewers.setWhen(thread, when));
+  },
 } satisfies Partial<Handlers>;

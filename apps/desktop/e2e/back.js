@@ -1,7 +1,7 @@
 // Back (docs/design.md, Project › title) goes back to where its page was opened from. A page a link on another page opened
 // (a file a bot's run names, from its Runs: its task's page) goes back to that page, on the tab it had, its tooltip naming it
 // ("Back to Tests"), and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
-// ⌘W, and ⌘← with its input box empty, go back as Back does; a board shown starts the way back again; opened from All
+// ⌘← with its input box empty goes back as Back does (⌘W is its tab's ×, asking first); a board shown starts the way back again; opened from All
 // projects, back there in the end; a page gone since is passed over. Bots and runs are seeded (review-runs.json); its tasks
 // have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/back.js
@@ -159,18 +159,25 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { list, manager, afterTabs },
   );
 
-  // ---- ⌘W, and ⌘← in its input box with nothing in it: back as Back goes
+  // ---- ⌘W, its tab's × (asking first: Escape, nothing closed, the page as it was); ⌘← in its input box with nothing in it:
+  // back as Back goes
   await openRun();
   await command("close-tab");
-  const viaClose = await shows(BOT_RUNS);
-  await openRun();
+  const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  const stayed = await shows(RUN);
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
   await shows("task Fix the totals / Swarm Manager");
   const box = page.locator(".conversation .composer textarea").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);
-  check(viaClose.ok && viaKeys.ok, "⌘W, and ⌘← with its input box empty, go back as Back does: the bot's page, on Runs", { viaClose, viaKeys });
+  check(
+    asked === "Close Swarm Manager?" && stayed.ok && viaKeys.ok,
+    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back as Back does: the bot's page, on Runs",
+    { asked, stayed, viaKeys },
+  );
 
   // ---- a board shown starts the way back again: the run's page, its project's name (its board), the task from there: Back
   // names the board and goes there

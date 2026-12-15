@@ -146,7 +146,8 @@ function plainTabName(tab: Exclude<SideTab, { kind: "browser" }>, chats: readonl
   if (tab.kind === "new") return { label: "New tab" };
   if (tab.kind === "running") return { label: "Background", icon: Layers };
   if (tab.kind === "chat") return { label: `Side Chat ${chats.indexOf(tab.id) + 1}`, icon: MessageSquare };
-  if (tab.kind === "pr" && tab.url) return { label: `PR #${/\/pull\/(\d+)/.exec(tab.url)?.[1] ?? ""}`, icon: GitPullRequest };
+  // "PR 12", no "#": a tab's name, as every tab's is, plain words.
+  if (tab.kind === "pr" && tab.url) return { label: `PR ${/\/pull\/(\d+)/.exec(tab.url)?.[1] ?? ""}`, icon: GitPullRequest };
   return KINDS[tab.kind];
 }
 

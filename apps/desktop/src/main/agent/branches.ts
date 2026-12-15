@@ -217,12 +217,15 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished, it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier. Gives its chat's link.",
-      inputSchema: z.object({ instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"') }),
-      execute: async ({ instructions }) => {
+        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished (or, with `when` pr, once the task's pull request is open, and on each new commit to it), it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs and save it to the project (every task's there). Gives its chat's link.",
+      inputSchema: z.object({
+        instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"'),
+        when: z.enum(["done", "pr"]).optional().describe("When it reviews: once the task's other agents finish (done, the default), or once the task's pull request is open and on each new commit to it (pr)"),
+      }),
+      execute: async ({ instructions, when }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
         if (!manager) throw new Error("This task has no Swarm Manager.");
-        const made = await makeReviewer(manager, instructions, await startsInSpec("reviewer"));
+        const made = await makeReviewer(manager, instructions, await startsInSpec("reviewer"), when ? { when } : {});
         emit("state:changed");
         return { link: chatLink("Reviewer", made.id) };
       },

@@ -144,13 +144,21 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const left = (el) => (el ? Math.round(el.getBoundingClientRect().left) : null);
     const task = document.querySelector(".kanban .task-row");
     return {
-      bots: [...document.querySelectorAll(".kanban .bot-row")].map((r) => ({ icon: left(r.querySelector(".task-title > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: r.querySelector(".bot-icon")?.dataset.color ?? null })),
+      bots: [...document.querySelectorAll(".kanban .bot-row")].map((r) => ({ icon: left(r.querySelector(".task-title > .bot-icon")), name: left(r.querySelector(".task-title > .label")), color: getComputedStyle(r.querySelector(".bot-icon")).color })),
+      muted: (() => {
+        const probe = document.createElement("span");
+        probe.style.color = "var(--muted)";
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      })(),
       task: { icon: left(task?.querySelector(".task-title > .status-icon")), name: left(task?.querySelector(".task-title > .label")) },
     };
   });
   check(
-    robots.bots.length === 2 && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name) && same(robots.bots.map((b) => b.color), ["blue", "purple"]),
-    "each bot's row: its robot where a task's status icon is (blue, then purple: one color to a bot in its project), its name where a task's title is",
+    robots.bots.length === 2 && robots.bots.every((b) => b.icon === robots.task.icon && b.name === robots.task.name && b.color === robots.muted),
+    "each bot's row: its robot where a task's status icon is, in --muted as every icon is, its name where a task's title is",
     robots,
   );
   // Where it runs, where a task's priority is: pointed at, its tooltip says what it does, never a command (Run locally).

@@ -33,6 +33,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, OTHER, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 for (const repo of [REPO, OTHER]) {
@@ -158,10 +160,10 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await page.locator(".messages:not([hidden])").waitFor();
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm Manager's has)");
 
-  // ---- a change on its branch: Create PR on its tab, its name after it ("Create PR (Agent 1)", asking it); the Swarm
-  // Manager's, "Create PR" (any of its branches' changes count)
+  // ---- a change on its branch: over its input box, Create PR on its tab, its name after it ("Create PR (Agent 1)", asking
+  // it); the Swarm Manager's, "Create PR" (any of its branches' changes count)
   fs.writeFileSync(path.join(agent.worktreePath, "agent-note.txt"), "A change of Agent 1's.\n");
-  const prWords = page.locator(".main-header .pr-button .split-button-main");
+  const prWords = page.locator(".composer-suggestion .ship-button-main");
   const agentLabel = await until(async () => (await prWords.count()) === 1 && (await prWords.textContent()), 20000);
   await page.locator(".main-header .main-tab-item", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager", 3000);

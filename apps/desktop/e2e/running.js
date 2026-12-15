@@ -272,7 +272,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- a reply that runs out of steps (6 here): Resume in Chat view, which goes on with it to its end
   await ask(Array.from({ length: 9 }, () => view("README.md")).join("\n"), 60000);
   const cut = saved().messages.at(-1);
-  const resume = page.locator('.thread-composer .pr-suggestion[data-kind="resume"]');
+  const resume = page.locator('.thread .composer-suggestion .pr-suggestion[data-kind="resume"]');
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
   check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps: saved as having run out, a line at its end saying so, and Resume over the input box in Chat view", { ranOut: cut.ranOut, finished: cut.finished, line });

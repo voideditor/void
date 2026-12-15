@@ -436,12 +436,16 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const nextLine = await panel.locator(".schedule-next").innerText();
   const dayMinute = recurring().find((r) => r.title === "Check the logs")?.minute;
   await into(panel.locator(".schedule-option", { hasText: "Hourly" }));
+  // Picked, held till Save: nothing's changed yet (its row stays put under the menu).
+  await sleep(500);
+  const held = recurring().find((r) => r.title === "Check the logs")?.every === "day" && (await page.locator(".menu .menu-button", { hasText: "Save" }).getAttribute("data-disabled")) === null;
+  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
   const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
   await page.keyboard.press("Escape");
   check(
-    its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Hourly", "Daily", "Weekly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour,
-    "its menu: Status, then Repeats, its schedule (Never, Hourly, Daily picked, Weekly; when it's next asked); Hourly picked, at once, its minute kept, next within the hour",
-    { its, options, daily, nextLine, hour },
+    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Hourly", "Daily", "Weekly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour,
+    "its menu: Status, then Repeats, its schedule (Never, Hourly, Daily picked, Weekly; when it's next asked); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    { its, options, daily, nextLine, held, hour },
   );
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
@@ -461,10 +465,13 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await row("Check the logs").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Repeats" }).hover();
   await into(panel.locator(".schedule-option", { hasText: "Never" }));
+  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
   const none = await until(() => recurring().length === 0, 5000);
+  // Moved out of Recurring: its row flashes where it went (a film over it, fading).
+  const flashed = await until(() => row("Check the logs").evaluate((r) => r.getAnimations({ subtree: true }).some((a) => a.effect?.pseudoElement === "::before")).catch(() => false), 1200);
   await page.keyboard.press("Escape");
   const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
-  check(!!none && !!gone, "Repeats › Never: no longer asked again; a task as any, out of Recurring among the others", recurring());
+  check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Recurring among the others, its row flashing where it went", { left: recurring(), flashed });
   // A task that doesn't repeat (this one, out of Recurring): its Repeats has Never picked; Weekly picked, it repeats again,
   // back in Recurring, on today at now's time: asked its words a week from now (not now: it's run).
   await row("Check the logs").click({ button: "right" });
@@ -473,6 +480,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await panel.waitFor();
   const neverPicked = (await fieldsOf()).every === "Never";
   await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
+  await into(page.locator(".menu .menu-button", { hasText: "Save" }));
   const repeatsAgain = await until(() => recurring().length === 1 && recurring()[0], 5000);
   await page.keyboard.press("Escape");
   const back = await until(async () => (await row("Check the logs").getAttribute("data-every")) === "week" && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) === "recurring", 5000);

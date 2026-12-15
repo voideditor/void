@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { TaskStatus } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
+import type { ShipState } from "./ship";
 import type { CloudState } from "./teams";
 import type { WorkItem } from "./work";
 
@@ -8,6 +9,7 @@ import type { WorkItem } from "./work";
 export type { Api, Bridge, Events } from "./api";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
+export type { ShipFlow, ShipMode, ShipRun, ShipSettings, ShipStage, ShipState, ShipStep } from "./ship";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
@@ -36,7 +38,7 @@ export interface Worktree {
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
 /** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
-export type SkillId = "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
+export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
 
 /** A skill as the app uses it: as built in, or as the user changed it in Settings. */
 export interface Skill {
@@ -84,8 +86,10 @@ export interface Project {
   path: string | null;
   /** Its folder is a git repository, where each new chat gets a worktree; a plain folder's chats work in it. */
   git: boolean;
-  /** The branch its pull requests go into; null without a folder, or when there's none to tell. */
+  /** The branch its pull requests go into (its Merge into, else its repository's default); null without a folder, or when there's none to tell. */
   defaultBranch: string | null;
+  /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
+  mergeInto?: string;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
    * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
@@ -333,6 +337,11 @@ export interface Thread {
   review?: Review;
   /** A reviewer that runs on every pull request (in the cloud), not here: its bot there (cloud.ts). */
   cloudBot?: string;
+  /** A reviewer's: when it reviews (ReviewWhen); unset, once its task's other agents finish. */
+  reviewWhen?: "pr";
+  /** A task's first chat, while a review's going: the reviewers in it (only their verdicts count), and the commit its pull request's reviewers last had. */
+  reviewingWith?: string[];
+  prReviewedHead?: string;
   /** A reviewer saved to its project's repo, as one of every swarm's there: that one (RepoReviewer). */
   repoReviewer?: string;
   /** A task's first chat: a review going, the work it was given last (a hash), and its rounds since the user last wrote. */
@@ -404,7 +413,20 @@ export interface RepoReviewer {
   name: string;
   instructions: string;
   runs: { kind: "local" } | { kind: "pr"; bot: string };
+  /**
+   * One saved from a task's reviewers (its tab's Save to project): one of every task's reviewers in its project, reviewing
+   * when it says. None: a PR reviewer, reviewing every commit, in a worktree of its own (prReviews.ts).
+   */
+  when?: ReviewWhen;
+  /** The task's reviewer it was saved from: taken off the project, that one stays its task's, whether it ever ran or not. */
+  from?: string;
 }
+
+/**
+ * When a task's reviewer reviews its work (docs/design.md, A task): once its other agents finish (`done`), or once its pull
+ * request's open and again on each new commit (`pr`).
+ */
+export type ReviewWhen = "done" | "pr";
 
 /** A reviewer's verdict (Thread.review, ReviewRun.review); a PR review's, canceled too, once a newer commit made it stale. */
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
@@ -486,6 +508,8 @@ export interface AppState {
   repoReviewers: RepoReviewer[];
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
+  /** What a task's green button does, its settings, and the tasks it's at work on (shared/ship.ts). */
+  ship: ShipState;
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */

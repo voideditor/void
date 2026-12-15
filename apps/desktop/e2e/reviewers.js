@@ -1,20 +1,19 @@
 // A task's reviewers (docs/design.md, A task; main/reviewers.ts): an agent stays an agent (its tab has no menu, its chat no
 // line to make it a reviewer); the Swarm Manager adds a reviewer (start_reviewer): its tab is Reviewer 1 with a magnifier, its
-// chat says when reviewers run, its instructions its first message. Once the task's other chats have all finished and its
+// chat has its bar (when it reviews, where, Save to project), its instructions its first message. Once the task's other chats have all finished and its
 // work's changed, it's given the work ("Round 1", its diff), reads it and gives its verdict (the mock fails work that says
 // "do not ship"); what fails goes to the Swarm Manager. The user writing in the task gives the reviews their rounds again;
-// fixed, it passes. A reviewer's tab has no menu either: nothing saves it to the repo or makes it an agent. Driven through
+// fixed, it passes. A reviewer's tab has no menu either (its bar saves it; reviewer-save.js). Driven through
 // the built app, hidden, with --mock-ai.
 // Usage: node e2e/reviewers.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "reviewers");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -120,15 +119,15 @@ const chat = (id) => saved().find((t) => t.id === id);
   await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
   await tab("Reviewer 1").waitFor({ timeout: 5000 });
   await tab("Reviewer 1").click();
-  await page.locator(".reviewer-hint").waitFor({ timeout: 5000 });
+  await page.locator(".messages:not([hidden]) .reviewer-bar").waitFor({ timeout: 5000 });
   const look = await page.evaluate(() => ({
     icon: document.querySelector('.main-header .main-tab-item.selected .reviewer-icon')?.getAttribute("class") ?? null,
-    hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent ?? null,
+    when: document.querySelector(".messages:not([hidden]) .reviewer-bar .pill-label")?.textContent ?? null,
     notes: document.querySelectorAll(".messages:not([hidden]) .spec-note").length,
   }));
   check(
-    /lucide-search/.test(look.icon ?? "") && look.hint === " Reviewer agents run after other agents finish" && look.notes === 0,
-    "start_reviewer: its tab Reviewer 1 with a magnifier; its chat says when reviewers run; no note (its instructions are messages)",
+    /lucide-search/.test(look.icon ?? "") && look.when === "When agents finish" && look.notes === 0,
+    "start_reviewer: its tab Reviewer 1 with a magnifier; over its chat, when it reviews (When agents finish); no note (its instructions are messages)",
     look,
   );
   check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions", chat(agent.id));
@@ -186,9 +185,9 @@ const chat = (id) => saved().find((t) => t.id === id);
   await sleep(1500);
   check(chat(ROOT).messages.filter((m) => m.text.includes("Reviewers found problems")).length === toldBefore, "passed, nothing goes to the Swarm Manager");
 
-  // ---- a reviewer's tab: no menu either (nothing saves it to the repo, or makes it an agent again)
-  check((await tabMenu("Reviewer 1")).length === 0, "a reviewer's tab, right-clicked: no menu (no Save to repo, no Make agent)");
-  check(chat(agent.id)?.role === "reviewer" && !chat(agent.id)?.repoReviewer, "it stays the task's reviewer, saved to no repo", chat(agent.id) && { role: chat(agent.id).role, repoReviewer: chat(agent.id).repoReviewer });
+  // ---- a reviewer's tab: no menu either (its bar over its chat saves it to the project; nothing makes it an agent again)
+  check((await tabMenu("Reviewer 1")).length === 0, "a reviewer's tab, right-clicked: no menu (no Make agent)");
+  check(chat(agent.id)?.role === "reviewer" && !chat(agent.id)?.repoReviewer, "it stays the task's reviewer, saved to no project till its bar's switch says so", chat(agent.id) && { role: chat(agent.id).role, repoReviewer: chat(agent.id).repoReviewer });
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

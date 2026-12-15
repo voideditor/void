@@ -235,7 +235,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const bots = (
     <BoardBots
       key="bots"
-      bots={state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId))}
+      bots={state.repoReviewers.filter((r) => !r.when && projects.some((p) => p.id === r.projectId))}
       me={state.cloud.me?.name ?? null}
       placeOf={placeOf}
       folded={folded.has("bots")}

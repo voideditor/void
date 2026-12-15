@@ -64,6 +64,8 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+// The green button's mode picked: Create PR (else it's GitHub's history's).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
 const MODELS = path.join(WORK, "models.json");
 const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
@@ -449,17 +451,30 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
 
-  // Create PR, the tab shown having changes: its ways, one line each, keys 1 to 3; then Auto-merge picked, its rainbow (not
-  // clicked: its agent's asked unasked), past its beam; then Create again.
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("pr-"))) {
-    await page.click(".main-header .pr-button .split-button-more");
-    await page.locator(".menu .menu-key").first().waitFor();
-    await shot("pr-ways");
-    await page.locator(".menu .menu-item", { hasText: "Auto-merge" }).click();
-    await sleep(1200);
-    await shot("pr-auto");
-    await page.click(".main-header .pr-button .split-button-more");
-    await page.locator(".menu .menu-item", { hasText: /^Create/ }).first().click();
+  // The green button over the input box, the tab shown having changes: its menu, the five ways beside Create PR's card; then
+  // Auto-merge pointed at, its card; then Push's.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("ship-"))) {
+    await shot("ship-button");
+    await page.click(".composer-suggestion .ship-button-more");
+    await page.locator(".ship-menu .ship-box").first().waitFor();
+    await sleep(400);
+    await shot("ship-menu");
+    await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
+    await sleep(500);
+    await shot("ship-auto-merge");
+    // Fix failures pointed at (on, on Auto-merge; a mode you click has none): its loop, faded, as a click would make it; nothing else.
+    await page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).hover();
+    await sleep(400);
+    await shot("ship-fix-pointed");
+    // Merge anyway pointed at: the last arrow's words, faded, as a click would make them (always).
+    await page.locator(".ship-menu .ship-setting", { hasText: "Merge anyway" }).hover();
+    await sleep(400);
+    await shot("ship-anyway-pointed");
+    await page.locator(".ship-menu .menu-item", { hasText: "Auto-push" }).hover();
+    await sleep(500);
+    await shot("ship-auto-push");
+    await page.keyboard.press("Escape");
+    await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   }
 
   // Its column: a task with changes opens with them beside it (Changes in front, their totals over everything); a new tab, +.
@@ -518,7 +533,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   // A reply's command run (its ▶): in the terminal beside the chat, and once it ends, the chat's line of what it printed, opened.
   if (!ONLY.length || ONLY.includes("chat-ran")) {
-    const block = page.locator(".messages:not([hidden]) .reply").last().locator(".code-block", { hasText: "mock-run-button" });
+    // The chat's last reply with one (its replies since say what they ran in the background).
+    const block = page.locator(".main-pane .messages:not([hidden]) .reply .code-block", { hasText: "mock-run-button" }).last();
     await block.hover();
     await block.locator('button[aria-label="Run in terminal"]').click();
     const ran = page.locator(".messages:not([hidden]) .terminal-ran").last();

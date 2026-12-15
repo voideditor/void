@@ -1,6 +1,8 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
+import type { ShipMode, ShipSettings } from "./ship";
+import type { ReviewWhen } from "./types";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -17,6 +19,10 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
+  /** The branches its pull requests can go into (its settings' Merge into), its repository's default first, and which that is. */
+  intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
+  /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
+  setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
    * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
@@ -90,6 +96,10 @@ export interface Api {
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
+  /** A task's reviewer saved to its project (`on`: every task's there, as it reviews), or taken off it. */
+  saveReviewer: (threadId: string, on: boolean) => Promise<AppState>;
+  /** When a task's reviewer reviews (its saved one's, and every copy's, too). */
+  setReviewerWhen: (threadId: string, when: ReviewWhen) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
@@ -198,6 +208,15 @@ export interface Api {
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
+  /** What a task's green button does: the mode picked (kept; every task's run of the one before it gone), and one of a mode's settings (a switch's on or off, Max loops a number). */
+  /** The green button's menu opened: its arrow's dot gone for good. */
+  shipMenuOpened: () => Promise<AppState>;
+  setShipMode: (mode: ShipMode) => Promise<AppState>;
+  setShipSetting: (mode: ShipMode, key: keyof ShipSettings, value: boolean | number) => Promise<AppState>;
+  /** A task's run of the mode picked, begun now (its button clicked); `opening`, its pull request was just asked for by the click. */
+  startShipping: (projectId: string, worktree: string, opening: boolean) => Promise<AppState>;
+  /** A task's run, gone. */
+  stopShipping: (worktree: string) => Promise<AppState>;
   skills: () => Promise<Skill[]>;
   saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
   resetSkill: (id: SkillId) => Promise<Skill[]>;

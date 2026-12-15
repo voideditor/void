@@ -163,6 +163,9 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
     } catch (err) {
       check(false, `${label}: could be done`, err.message.split("\n")[0]);
     }
+    // A copy's check goes back by itself (1.5s on): gone before another control's watched, where it'd land as that one's
+    // (Copy's own Copied, done next, aside).
+    if (next.name !== "Copy") await page.waitForFunction(() => !document.querySelector('[aria-label="Copied"]'), null, { timeout: 5000 }).catch(() => {});
   }
   await closePopups(page);
   return { done, skipped, kinds: kinds.size };

@@ -3,7 +3,7 @@
 /**
  * - unmerged: the branch has commits no other branch has
  * - pr-open: a pull request for the branch is open
- * - merged: its commits are in another branch, or its pull request was merged
+ * - merged: its commits are in another branch (not a review's, at the commit it reviews), or its pull request was merged
  * - none: the default branch, a detached HEAD, or a branch with no commits of its own
  */
 export type MergeState = "none" | "unmerged" | "pr-open" | "merged";
@@ -18,6 +18,8 @@ export interface WorktreeStatus {
    */
   total: { added: number; removed: number };
   merge: MergeState;
+  /** Its branch is on origin as it is here: nothing of its commits left to push. False for one never pushed, or with no origin. */
+  pushed: boolean;
   pr?: { number: number; url: string };
   /** Pull requests from its branch, and its earlier ones (Worktree.past), since the worktree was made, newest first. */
   prs: PullRequestSummary[];

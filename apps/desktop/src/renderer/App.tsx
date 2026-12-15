@@ -4,11 +4,12 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem, type WorktreeStatus } from "../shared/types";
+import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { KeptBots } from "./BotPage";
-import { agentKey, agentTabValue, MainTabs, type AgentTab } from "./ChatTabs";
+import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
+import { agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
@@ -16,8 +17,8 @@ import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { PrButton, type PrPlace, type PrTab } from "./prAction";
-import { answer, copiedStatus, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { ShipButton, type PrPlace, type PrTab } from "./ShipButton";
+import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
@@ -25,7 +26,7 @@ import { SettingsModal } from "./SettingsModal";
 import { ProjectSettingsModal } from "./settings/ProjectSettings";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
-import { tabNames, useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
+import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChat, SIDE_WIDTH, useKeptTabs, useSideWidth, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
@@ -92,8 +93,8 @@ function Shell({ state }: { state: AppState }) {
   const sideKept = useKeptChats(shownSideChat(shell), state.threads);
   const tabsKept = useKeptTabs(shell);
   useTeamsRead(state.cloud);
-  // Nothing floats over the input box any more: a task's pull request's next step is its header's (PrButton).
-  const page = { shell, actions, suggestion: null };
+  // Over the input box, the task's green button: what's done with its work (ShipButton).
+  const page = { shell, actions, suggestion: shipSuggestion(shell, actions) };
   return (
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
@@ -146,16 +147,16 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** A board's box; a team's project not on this computer has Set up in its place. */
-function BoardBox({ scope, box, shell, actions, suggestion }: PageProps & ChatProps & { scope: Scope; box: Box }) {
+/** The board's box: no task's green button over it (it's a task's chat's), a worktree picked in it or not. */
+function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
   if (scope.kind === "project" && scope.project.remote) {
     const { id } = scope.project;
     return <SetUp onSetUp={(how) => actions.setUpProject(id, how)} />;
   }
-  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={suggestion} />;
+  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={null} />;
 }
 
-/** The task's next step, over the input box, in its branches too: not over a box that will make a worktree. */
-/** The shown task, for its pull request's next step: its place, and whether its chats (its agents' too) are all done, none waiting on you. */
+/** The shown task, for its green button: its place, and whether its chats (its agents' too) are all done, none waiting on you. */
 function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
   if (!atPlace || !task) return null;
   const paths = [task.worktreePath, ...task.branches.map((b) => b.path)];
@@ -166,7 +167,7 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 }
 
 /**
- * The tab shown, for its Create PR (PrButton): the Swarm Manager's (the task's worktree, its changes and every agent's
+ * The tab shown, for its green button (ShipButton): the Swarm Manager's (the task's worktree, its changes and every agent's
  * branch's), or an agent's (its own worktree, its name as its tab says it); none for a reviewer's, or an agent with no
  * worktree.
  */
@@ -179,14 +180,14 @@ function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   const { id } = shownAgent.chat;
   const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
-  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle, copyOf: place.task, making: !!shownAgent.chat.making };
+  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
 }
 
-/** The tab shown's Create PR, over a task in a repository (PrButton). */
-function TaskPrButton({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
+/** The tab shown's green button, over the input box of a task in a repository (ShipButton): in its branches too, never over a box that will make a worktree. */
+function shipSuggestion(shell: ShellModel, actions: ShellActions) {
   const place = prPlaceOf(shell);
   const tab = prTabOf(shell, place);
-  return place && tab && <PrButton key={tab.key} projectId={place.projectId} tab={tab} actions={actions} />;
+  return place && tab ? <ShipButton key={tab.key} projectId={place.projectId} tab={tab} ship={shell.state.ship} actions={actions} /> : null;
 }
 
 /**
@@ -284,8 +285,6 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tab
                 <header className="bar main-header">
                   <Back shell={shell} />
                   <TaskTabs shell={shell} actions={actions} />
-                  {/* The tab shown's Create PR, at the bar's right, by the side panel's toggle. */}
-                  <TaskPrButton shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>
                 <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
@@ -334,35 +333,6 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
 
 /** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
-const NO_LINES = { added: 0, removed: 0 };
-/**
- * An agent's tab's lines: its branch's (one working in its task's worktree, the task's); being made, or made and not read
- * yet, as they'll be (copiedStatus, from its task's worktree, `task`).
- */
-function agentLines(statuses: Record<string, WorktreeStatus> | undefined, task: string | undefined, { branch, chat }: AgentChat) {
-  const own = chat.making ? undefined : statuses?.[branch?.path ?? chat.worktreePath ?? ""];
-  return (own ?? copiedStatus(task === undefined ? undefined : statuses?.[task]))?.total ?? NO_LINES;
-}
-
-function agentTabs(shell: ShellModel, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, task, pickThread } = shell;
-  const toTab = (agent: AgentChat, label: string): AgentTab => ({
-    key: agent.key,
-    label,
-    lines: agentLines(statuses, task?.worktreePath, agent),
-    read: () => readChangesOf(agent.chat.projectId, agent.branch?.path ?? agent.chat.worktreePath),
-    onPick: () => pickThread(agent.chat.id),
-    // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
-    onClose: () => (agent.branch && task ? actions.removeAgent(task.projectId, agent.branch.path, label) : actions.remove(agent.chat.id, label)),
-    reviewer: agent.chat.role === "reviewer" ? { cloud: !!agent.chat.cloudBot, review: agent.chat.review } : undefined,
-  });
-  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
-  const all = agentChats ?? [];
-  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
-  const names = tabNames(all);
-  return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
-}
-
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
@@ -393,7 +363,7 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
       mode={tab}
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
-      lines={shell.agentChats ? ((shell.task && statuses?.[shell.task.worktreePath]?.total) ?? NO_LINES) : undefined}
+      lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && { read: () => readChangesOf(chat.projectId, chat.worktreePath) })}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
       {...(shell.taskRoot && { onClose: actions.closeManager })}

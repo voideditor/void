@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { Folder, KeyRound, Repeat, X } from "lucide-react";
+import { Folder, GitBranch, KeyRound, Repeat, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Project } from "../../shared/types";
 import { api } from "../api";
-import { useAppState, useUpdateState } from "../queries";
+import { updateState, useAppState, useUpdateState } from "../queries";
+import { WHEN } from "../ReviewerBar";
+import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -104,8 +106,28 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
           <button type="button" className="button" onClick={() => setFolder()}>Add folder…</button>
         )}
       </Setting>
+      {project.git && project.path && <MergeInto project={project} />}
       {envVars.length > 0 && <ListSetting label="Env variables" mono items={envVars.map((name) => ({ id: name, name, icon: <KeyRound size={14} />, onRemove: removeEnvVar(name) }))} />}
     </>
+  );
+}
+
+/**
+ * Merge into (docs/design.md, Project settings): the branch its pull requests go into, and so where its tasks' work is
+ * merged; a pill with its name, its menu the repository's branches (read as it opens), its default first ("Default").
+ */
+function MergeInto({ project }: { project: Project }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useQuery({ queryKey: ["into-branches", project.id], queryFn: () => api.intoBranches(project.id), enabled: open });
+  const pick = (branch: string, repoDefault: string | null) => () =>
+    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change where it merges", err));
+  const entries: MenuEntry[] = data
+    ? data.branches.map((b) => ({ label: b, id: b, checked: b === project.defaultBranch, ...(b === data.repoDefault && { detail: "Default" }), run: pick(b, data.repoDefault) }))
+    : [{ heading: "Loading…" }];
+  return (
+    <Setting label="Merge into">
+      <PillMenu label="Merge into" icon={<GitBranch size={14} />} text={project.defaultBranch ?? "None"} entries={entries} onOpenChange={setOpen} />
+    </Setting>
   );
 }
 
@@ -123,6 +145,8 @@ function RepoSettings({ projectId }: { projectId: string }) {
         items={saved.map((r) => ({
           id: r.id,
           name: r.name,
+          // One saved from a task's reviewers: when it reviews, in every task.
+          ...(r.when && { detail: WHEN[r.when].label }),
           icon: <BotIcon color={botColor(r.id, saved)} />,
           onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
         }))}

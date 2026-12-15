@@ -526,8 +526,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0,
-    "16. The project's ⋯ › Settings…: the repo's own, in a modal: its reviewers, recurring tasks; no Coming soon rows",
+    same(repo, ["Name", "Folder", "Merge into", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0,
+    "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows",
     { repo, soon },
   );
   await page.keyboard.press("Escape");
@@ -746,11 +746,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
   const reviewer = await page.evaluate(() => ({
     icon: !!document.querySelector(".main-tab-item.selected .reviewer-icon"),
-    hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent?.trim() ?? null,
+    when: document.querySelector(".messages:not([hidden]) .reviewer-bar .pill-label")?.textContent?.trim() ?? null,
   }));
-  check(reviewer.icon && reviewer.hint === "Reviewer agents run after other agents finish", "33. Reviewer agents: a magnifier at their tab's left; “Reviewer agents run after other agents finish”", reviewer);
+  check(reviewer.icon && reviewer.when === "When agents finish", "33. Reviewer agents: a magnifier at their tab's left; over the chat, when it reviews (When agents finish)", reviewer);
   const reviewerMenu = await tabMenu("Reviewer 1");
-  check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: nothing saves it to the repo (PR reviewers are the project's own) or makes it an agent", reviewerMenu);
+  check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: its bar saves it to the project; nothing makes it an agent", reviewerMenu);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
   // branch's), as one is long before it's closed: its × goes with its branch at once (removeAgent), not after its making.
   const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "Agent 2"), 15000);

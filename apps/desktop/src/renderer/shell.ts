@@ -515,7 +515,7 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
       queryClient.setQueryData(stateKey, next);
       done(true);
       // Its branch's lines read now, not at the next poll (one going since before it was made, without them, cancelled): till
-      // then its tab has them as they'll be (App.tsx agentLines).
+      // then its tab has none (taskTabs.ts).
       if (agent.projectId) void queryClient.refetchQueries({ queryKey: statusQuery(agent.projectId).queryKey, exact: true });
     },
     (err: unknown) => {

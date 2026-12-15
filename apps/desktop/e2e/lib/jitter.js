@@ -5,7 +5,7 @@
 // shortcuts, each and its undoing; the panes' edges, a tab and a board's row dragged; with every frame watched (frames.js):
 // each is the one before or the one after, whole. First, that the watcher sees a flash, a gap, a jitter, a frame late and a
 // flicker planted in the page. Each screen starts from the world as it was made (world.js), the app started on it again. What
-// can't be undone (deleting, archiving, sending, merging: DENY) isn't done: e2e/flicker.js and others do those. A kind of
+// can't be undone (deleting, archiving, sending, pushing, merging: DENY) isn't done: e2e/flicker.js and others do those. A kind of
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
 // board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
 // that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
@@ -15,7 +15,7 @@ const { crawl } = require("./crawl");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work.
-const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local)\\b";
+const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|push|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local)\\b";
 
 /**
  * Goes over `part` (its screens, by the names SCREENS gives them, each matched by its start: "settings" is every section's),
@@ -179,9 +179,12 @@ async function sweep(part, names, only = []) {
     await watched("⌘\\: the column beside the chat closes", () => shortcut("\\", "meta"));
     await watched("⌃Tab: the next chat, the task's agent's", () => shortcut("Tab", "control"));
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
-    // Watched till its branch is made (half a second or so): its tab's lines as they'll be from the first, its column as it was.
-    await watched("⌘T: a new agent, its tab and chat, as they are once its branch is made", () => shortcut("T", "meta"), { quiet: 150, timeout: 8000 });
-    await watched("⌘W: the task's project's board", () => shortcut("W", "meta"));
+    // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
+    // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
+    await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta"), { quiet: 150, timeout: 8000, stops: 2 });
+    // As the tab in front's × does: the new agent's, asking first; Escape keeps it.
+    await watched("⌘W: the tab in front's ×, its asking first", () => shortcut("W", "meta"));
+    await watched("Escape: the tab's kept", () => page.keyboard.press("Escape"));
     await task("Add the checkout flow");
     await watched("⌘N: a new task's box, on the board", () => shortcut("N", "meta"));
   };

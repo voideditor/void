@@ -5,6 +5,7 @@ import { restoreWorktree, unarchive, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
 import type { ShellActions } from "./shellActions";
 import { StateIcon } from "./stateIcons";
+import { watchMove } from "./moved";
 import { showError } from "./ui/ErrorPopups";
 
 /**
@@ -76,6 +77,7 @@ const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In pr
 export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }, { archive, restore }: StatusMoves): MenuEntry[] {
   const now = group === "recurring" ? "in_progress" : group;
   const move = (to: (typeof PLACES)[number][0]) => {
+    watchMove(chat.id);
     if (to === "archived") return archive?.();
     if (!restore) return setStatus(chat, to);
     restore().then(() => setStatus(chat, to), (err: unknown) => showError("Couldn’t change the status", err));

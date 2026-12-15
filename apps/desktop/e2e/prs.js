@@ -1,6 +1,6 @@
 // Pull requests: a branch's in its Changes tab's picker, under Pull requests (not the sidebar or the Kanban), the PR tab (conversation, files, each drawn
 // whole in the frame its tab shows, line comments kept pending and submitted as one review), the
-// header's Merge PR (nothing floating over the input box), Create PR on a branch's task, the side column's tabs and +, and
+// Merge PR over the input box (nothing in the header), Create PR on a branch's task, the side column's tabs and +, and
 // the CI tab.
 // A fake gh answers from fixtures and logs every call; nothing reaches GitHub.
 // Usage: node e2e/prs.js [shots-prefix]
@@ -49,6 +49,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
+// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Its chats show as conversations (Chat), not specs.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -181,7 +183,7 @@ if (args.includes("--input")) {
   { mode: 0o755 },
 );
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-// Signed in to Void (the stand-in account), its GitHub not linked yet: Merge PR asks for it first.
+// Signed in to Void (the stand-in account), its GitHub not linked: Merge PR needs no link (the GitHub CLI alone).
 fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-1", email: "t@example.com" }, profile: {}, devices: [] }));
 const chat = {
   id: "11111111-2222-4333-8444-555555555555",
@@ -337,8 +339,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await pastRows.first().click();
 
   // ---- clicking one opens it beside the chat (once it's read, so it shows whole)
-  await until(async () => JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7"]), 3000);
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7"]) && (await shownSideTab()) === "PR #7", "beside it, after the Changes tab, a tab for the pull request, in front", await sideTabs());
+  await until(async () => JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7"]), 3000);
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7"]) && (await shownSideTab()) === "PR 7", "beside it, after the Changes tab, a tab for the pull request, in front", await sideTabs());
   await page.locator(".pr-title").waitFor();
   check((await page.locator(".pr-title").innerText()).startsWith("Read the port from the environment") && (await page.locator(".pr-number").innerText()) === "#7", "it shows the pull request's title and number");
   check((await page.locator(".pr-state").innerText()) === "Open", "that it's open", await page.locator(".pr-state").innerText());
@@ -377,12 +379,12 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await shot("light-pr-conversation");
   await prTab("Files changed");
 
-  // ---- the header's Merge PR: the branch has an open pull request (nothing floats over the input box for it)
-  const mergePr = page.locator(".main-header .pr-merge");
+  // ---- Merge PR over the input box: the branch has an open pull request (nothing in the header for it)
+  const mergePr = page.locator(".composer-suggestion .ship-button-main", { hasText: "Merge PR" });
   await mergePr.waitFor();
   check(
-    (await mergePr.innerText()).trim() === "Merge PR" && (await mergePr.locator("svg.lucide-git-merge").count()) === 1 && (await page.locator(".pr-suggestion").count()) === 0,
-    "in its header, Merge PR, its merge icon; nothing over the input box",
+    (await mergePr.innerText()).trim() === "Merge PR" && (await mergePr.locator("svg.lucide-git-merge").count()) === 1 && (await page.locator(".main-header .ship-button").count()) === 0,
+    "over its input box, Merge PR, its merge icon; nothing in its header",
     await mergePr.innerText(),
   );
   /**
@@ -512,7 +514,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   );
   check((await page.locator(".pr-comment.pending").count()) === 1 && (await page.locator(".pr-review-bar").innerText()).includes("1 pending comment"), "back on the task, its comment's still pending", await page.locator(".pr-review-bar").innerText());
 
-  // ---- submitting (the files' Submit review) posts them as one review; Merge PR's still in the header
+  // ---- submitting (the files' Submit review) posts them as one review; Merge PR's still over the input box
   const viewed = () => ghCalls().filter((c) => c.args[0] === "pr" && c.args[1] === "view").length;
   const viewedBefore = viewed();
   await page.locator(".pr-review-bar").getByRole("button", { name: "Submit review" }).click();
@@ -525,30 +527,17 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "Submit review posts the pending comments as one review that comments",
     posted,
   );
-  check((await mergePr.count()) === 1, "Merge PR still in the header", await mergePr.count());
+  check((await mergePr.count()) === 1, "Merge PR still over the input box", await mergePr.count());
   check((await page.locator(".pr-comment.pending").count()) === 0 && !fs.readFileSync(path.join(DATA, "pending-reviews.json"), "utf8").includes("HOST"), "and nothing's pending any more");
   await until(() => viewed() > viewedBefore);
   check(viewed() > viewedBefore, "the pull request is fetched again, to show the review", { viewedBefore, viewed: viewed() });
 
-  // ---- Merge PR, GitHub not connected (the account not linked): asked for first, saying why; Cancel sends nothing
-  const messagesBefore = threads().find((t) => t.id === chat.id)?.messages.length;
+  // ---- Merge PR, the GitHub CLI signed in and the Void account's GitHub not linked: a pull request merged here needs the CLI
+  // alone, so nothing's asked (no Void link, no setup); it's sent at once
   const dialog = page.getByRole("alertdialog");
   await mergePr.click();
-  await dialog.waitFor({ timeout: 5000 });
-  const asked = { title: await dialog.locator(".alert-title").textContent(), words: await dialog.locator(".alert-description").textContent(), buttons: (await dialog.locator("button").allTextContents()).map((b) => b.trim()) };
-  check(
-    asked.title === "Connect GitHub" && asked.words === "We need access so the agent can merge this task’s pull request." && JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Connect GitHub"]),
-    "Merge PR, GitHub not connected: asked for first, saying why (so the agent can merge this task's pull request)",
-    asked,
-  );
-  await shot("merge-pr-ask");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await dialog.waitFor({ state: "detached" });
   await sleep(500);
-  check(threads().find((t) => t.id === chat.id)?.messages.length === messagesBefore, "Cancel: nothing sent to the agent");
-  // Connect GitHub: the GitHub CLI signed in already, only Void authorized on GitHub (the stand-in at once); then it's sent.
-  await mergePr.click();
-  await dialog.getByRole("button", { name: "Connect GitHub" }).click();
+  check((await dialog.count()) === 0, "Merge PR, the GitHub CLI signed in: nothing asked first (no Void link needed)", await dialog.count());
 
   // ---- Merge PR asks the worktree's agent in the shown chat, a message of its own (a conversation stays one: chat mode has no spec)
   await page.locator(".messages:not([hidden]) .message", { hasText: "Merge PR #7" }).waitFor({ timeout: 5000 });
@@ -556,13 +545,13 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // A chat's message is saved numbered: "[text 3] " before it.
   const said = (message) => message?.text.replace(/^\[text \d+\] /, "");
   check(sent?.role === "user" && said(sent) === "Merge PR #7" && (threads().find((t) => t.id === chat.id)?.mode ?? "legacy") === "legacy", "Merge PR sends the agent a message in the shown chat, which shows; the chat stays a conversation", sent);
-  check(attached(sent, "merge-pr.md") === "Merge the pull request with gh.\n", "with the Merge PR skill as a file", sent?.parts);
+  check(attached(sent, "merge-pr.md") === "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n", "with the Merge PR skill as a file", sent?.parts);
   const replied = await until(() => threads().find((t) => t.id === chat.id)?.messages.at(-1)?.text?.includes("(mock) got:"), 10000);
   check(!!replied, "and its reply comes");
 
   // ---- the side column's tabs: + offers each kind in the middle; one that opens once goes to its tab
   await page.click('.side-tabs button[aria-label="New tab"]');
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
   await openByHand(page);
   const options = await page.locator(".side-new-option .label").allInnerTexts();
   check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background, then changes and files, the terminal and the browser, a PR review and CI Overview", options);
@@ -576,17 +565,17 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(Math.abs(center.dx) <= 2 && Math.abs(center.dy) <= 2 && center.gaps.length === 3 && center.gaps.every((g) => g === 12), "all its choices in the middle of the column, nothing folded, their groups 12 apart", center);
   check((await page.locator('.side-tabs button[aria-label="New tab"]').count()) === 1, "+ stays while the new tab is shown");
   await page.click('.side-tabs button[aria-label="New tab"]');
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab", "New tab"]) && (await page.locator(".side-new").count()) === 1, "and adds another new tab, at the end", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab", "New tab"]) && (await page.locator(".side-new").count()) === 1, "and adds another new tab, at the end", await sideTabs());
   const second = page.locator(".side-tabs .side-tab").last();
   await second.hover();
   await second.locator(".side-tab-close").click();
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "New tab"]) && (await shownSideTab()) === "New tab", "closing it shows the one before", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab"]) && (await shownSideTab()) === "New tab", "closing it shows the one before", await sideTabs());
   await shot("light-new-tab");
   await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
   // It shows once what it shows is read, drawn whole.
   await until(async () => (await shownSideTab()) === "CI");
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "CI"]) && (await shownSideTab()) === "CI", "choosing CI makes the new tab CI, in its place", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "CI", "choosing CI makes the new tab CI, in its place", await sideTabs());
 
   // ---- CI: the worktree's CI files, in the middle, linked to their runs
   await page.locator(".ci-item").first().waitFor();
@@ -618,11 +607,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.click('.side-tabs button[aria-label="New tab"]');
   await openByHand(page);
   await page.click('.side-new-option:has-text("CI")');
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "CI"]) && (await shownSideTab()) === "CI", "choosing a kind that's open goes to its tab, and the new tab goes", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "CI", "choosing a kind that's open goes to its tab, and the new tab goes", await sideTabs());
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await shownSideTab()) === "Changes");
   check(
-    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
+    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
     "clicking a tab shows it: Changes again, all the worktree's changes shown",
     await sideTabs(),
   );
@@ -652,7 +641,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   );
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR #7", "CI"]) && (await shownSideTab()) === "Changes", "and shows it again with its tabs", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes", "and shows it again with its tabs", await sideTabs());
 
   // ---- PR from +: by number, or from the project's newest
   await page.click('.side-tabs button[aria-label="New tab"]');
@@ -674,7 +663,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.fill(".pr-choose-input", "#5");
   await page.press(".pr-choose-input", "Enter");
   await page.locator(".pr-title", { hasText: "Other work" }).waitFor();
-  check((await shownSideTab()) === "PR #5", "a number opens that pull request, its tab named for it", await shownSideTab());
+  check((await shownSideTab()) === "PR 5", "a number opens that pull request, its tab named for it", await shownSideTab());
   check(ghCalls().some((c) => c.args.join(" ") === "pr view 5 --json url" && fs.realpathSync(c.cwd) === fs.realpathSync(REPO)), "found by number in the project's repository");
   check((await page.locator(".pr-files .empty, .pr-files .changed-file").count()) === 0 && (await page.locator(".pr-tab", { hasText: "Files changed" }).innerText()).includes("0"), "with no files for an empty diff");
   // A tab's × shows while it's hovered.
@@ -683,7 +672,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     await tab.hover();
     await tab.locator(".side-tab-close").click();
   };
-  for (const label of ["PR #5", "PR #7", "CI", "Changes"]) await closeTab(label);
+  for (const label of ["PR 5", "PR 7", "CI", "Changes"]) await closeTab(label);
   await until(async () => JSON.stringify(await sideTabs()) === '["New tab"]');
   check(JSON.stringify(await sideTabs()) === '["New tab"]' && (await page.locator(".side").count()) === 1, "closing every tab leaves the column open, on a new tab", await sideTabs());
   check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");
@@ -699,18 +688,18 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".skill").first().waitFor();
   const skillNames = await until(async () => {
     const names = await page.locator(".skill-name").allInnerTexts();
-    return names.length === 5 && names;
+    return names.length === 6 && names;
   }, 5000);
   check(
-    JSON.stringify(skillNames) === JSON.stringify(["Create PR", "Merge PR", "Merge branches", "Check for overlap", "System prompt"]),
-    "Settings has Skills: Create PR, Merge PR, Merge branches, Check for overlap; then the System prompt, to read",
+    JSON.stringify(skillNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "Check for overlap", "System prompt"]),
+    "Settings has Skills: Push, Create PR, Merge PR, Merge branches, Check for overlap; then the System prompt, to read",
     await page.locator(".skill-name").allInnerTexts(),
   );
   const createSkill = page.locator('.skill[data-skill="create-pr"]');
   // Each its name at first: opened, its box.
   await createSkill.locator(".skill-trigger").click();
   check(
-    (await createSkill.locator(".skill-editor").inputValue()) === "Push this branch and open a pull request for it with gh, with a title and description that sum up its changes.\n" &&
+    (await createSkill.locator(".skill-editor").inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch the message names (--base; none named, the repository's default), with a title and description that sum up its changes.\n" &&
       (await createSkill.locator("button", { hasText: "Reset" }).count()) === 0,
     "each as built in, with no Reset",
   );
@@ -727,20 +716,20 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
   // ---- Create PR: a branch with work of its own, nothing uncommitted and no pull request; its task made from the Kanban's
-  // box (picked there), then its header's Create PR, its icon before its words
+  // box (picked there), then Create PR over its input box, its icon before its words
   await openWorktree("fresh");
   await page.fill(".kanban .composer textarea", "Look over the fresh work");
   await page.press(".kanban .composer textarea", "Enter");
-  const createPr = page.locator(".main-header .pr-button");
+  const createPr = page.locator(".composer-suggestion .ship-button");
   await createPr.waitFor({ timeout: 10000 });
-  check((await createPr.locator(".split-button-main").innerText()).trim() === "Create PR" && (await createPr.locator(".split-button-main svg.lucide-git-pull-request-arrow").count()) === 1, "its task's header: Create PR, the pull request's icon before it", await createPr.innerText());
+  check((await createPr.locator(".ship-button-main").innerText()).trim() === "Create PR" && (await createPr.locator(".ship-button-main svg.lucide-git-pull-request-arrow").count()) === 1, "over its task's input box: Create PR, the pull request's icon before it", await createPr.innerText());
   await shot("light-create-pr");
-  await createPr.locator(".split-button-main").click();
-  const created = await until(() => threads().find((t) => t.worktreePath === FRESH && t.messages.some((m) => m.role === "user" && said(m).includes("create a PR"))));
+  await createPr.locator(".ship-button-main").click();
+  const created = await until(() => threads().find((t) => t.worktreePath === FRESH && t.messages.some((m) => m.role === "user" && said(m) === "Create a PR into main")));
   const askedToMake = created?.messages.filter((m) => m.role === "user").at(-1);
-  check(said(askedToMake).endsWith("then create a PR"), "Create PR asks the branch's agent, in its chat", askedToMake);
+  check(said(askedToMake) === "Create a PR into main", "Create PR asks the branch's agent, in its chat (a task with no agents' branches: nothing to merge in first)", askedToMake);
   check(attached(askedToMake, "create-pr.md") === "Open a draft pull request for this branch with gh.\n", "with the Create PR skill as a file, as changed in Settings", askedToMake?.parts);
-  await page.locator(".message", { hasText: "then create a PR" }).waitFor();
+  await page.locator(".message", { hasText: "Create a PR into main" }).waitFor();
   check((await page.locator(".kanban").count()) === 0 && (await page.locator(".page-title .bar-title").textContent()) === created?.title, "and it shows, the worktree's task's page", await page.locator(".page-title .bar-title").textContent());
   // Its branch has no pull request yet: Changes' picker says so, under Pull requests.
   await pastPrs();
@@ -762,10 +751,10 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
-  // Lines not committed: Create PR stays (they're changes it would take in), still with nothing over the input box.
+  // Lines not committed: Create PR stays (they're changes it would take in), over the input box.
   fs.writeFileSync(path.join(FRESH, "notes.md"), "fresh work, changed\n");
   await sleep(1500);
-  check((await page.locator(".main-header .pr-button").count()) === 1 && (await page.locator(".pr-suggestion").count()) === 0, "with lines not committed, Create PR stays; nothing over the input box");
+  check((await page.locator(".composer-suggestion .ship-button").count()) === 1 && (await page.locator(".main-header .ship-button").count()) === 0, "with lines not committed, Create PR stays over the input box");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

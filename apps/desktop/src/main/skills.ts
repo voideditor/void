@@ -7,16 +7,22 @@ import type { Handlers } from "./ipc";
 /** What the app has an agent do for its buttons, and before it starts on a task. */
 const BUILT_IN = [
   {
+    id: "push",
+    name: "Push",
+    description: "Push asks the worktree's agent to follow this.",
+    content: "Commit anything that isn't committed yet, then push this branch to origin with git (its own sign-in: no gh).\n",
+  },
+  {
     id: "create-pr",
     name: "Create PR",
     description: "Create PR asks the worktree's agent to follow this.",
-    content: "Push this branch and open a pull request for it with gh, with a title and description that sum up its changes.\n",
+    content: "Push this branch with git, then open a pull request for it with gh into the branch the message names (--base; none named, the repository's default), with a title and description that sum up its changes.\n",
   },
   {
     id: "merge-pr",
     name: "Merge PR",
     description: "Merge PR asks the worktree's agent to follow this, for the branch's pull request.",
-    content: "Merge the pull request with gh.\n",
+    content: "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n",
   },
   {
     id: "merge-worktrees",

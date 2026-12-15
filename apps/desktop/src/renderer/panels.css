@@ -224,6 +224,12 @@
   padding-inline: var(--inset);
 }
 
+/* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
+.side-body .thread-suggestion > .composer-suggestion {
+  right: var(--inset);
+  left: var(--inset);
+}
+
 /*
  * A new tab: what it can become, its choices in the middle of the column. Changes says its worktree's lines (+N −M) right
  * after its word, as a row's indicators follow its words.
@@ -361,42 +367,10 @@
   color: var(--removed);
 }
 
-/* A bot's robot, by its name wherever it's named (docs/design.md, Bot icon), in its color; a bot gone, --muted. */
+/* A bot's robot, by its name wherever it's named (docs/design.md, Bot icon): --muted, as every icon beside words is. */
 .bot-icon {
   flex: none;
   color: var(--muted);
-}
-
-.bot-icon[data-color="red"] {
-  color: var(--bot-red);
-}
-
-.bot-icon[data-color="orange"] {
-  color: var(--bot-orange);
-}
-
-.bot-icon[data-color="yellow"] {
-  color: var(--bot-yellow);
-}
-
-.bot-icon[data-color="green"] {
-  color: var(--bot-green);
-}
-
-.bot-icon[data-color="teal"] {
-  color: var(--bot-teal);
-}
-
-.bot-icon[data-color="blue"] {
-  color: var(--bot-blue);
-}
-
-.bot-icon[data-color="purple"] {
-  color: var(--bot-purple);
-}
-
-.bot-icon[data-color="pink"] {
-  color: var(--bot-pink);
 }
 
 .reviewer-cloud {

@@ -159,21 +159,33 @@ function projectActions(s: Shell) {
   };
 }
 
-/** A next step a task's agent's asked to do (Create PR, Merge PR #n): why it needs GitHub, what it's told, its skill. */
+/**
+ * A next step a task's agent's asked to do (Push, Create PR, Merge PR #n): why it needs GitHub (a push needs none: its remote
+ * may be anywhere), what it's told, its skills; `first`, done once GitHub's there, just before it's asked.
+ */
 export interface Ask {
-  why: string;
+  why?: string;
   text: string;
   /** Each attached, as built in or as the user changed it. */
   skills: SkillId[];
+  first?: () => void;
 }
 
-/** The task's agent asked to do `ask`, its skills attached: GitHub connected first, if it isn't. */
+/** The task's agent asked to do `ask`, its skills attached: the GitHub CLI signed in first, if it needs GitHub and it isn't (nothing more: no Void link). */
 const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => void) => (projectId: string, worktreePath: string, ask: Ask) =>
-  void s.connectGitHub(ask.why).then((connected) => {
+  void (ask.why === undefined ? Promise.resolve(true) : s.connectGitHub(ask.why, "cli")).then((connected) => {
     if (!connected) return;
+    ask.first?.();
     const skills = (s.skills ?? []).filter((k) => ask.skills.includes(k.id));
     instructIn(projectId, worktreePath, ask.text, skills.map((k) => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown") })));
   }, report);
+
+/** A task's run of the mode picked begun now (its green button clicked): GitHub connected first for one that makes a pull request. */
+const startShipping = (s: Shell) => (projectId: string, worktree: string, github: boolean) =>
+  void (async () => {
+    if (github && !(await s.connectGitHub(WHY.createPr, "cli"))) return;
+    await updateState(() => api.startShipping(projectId, worktree, false));
+  })().catch(report);
 
 /**
  * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
@@ -218,6 +230,7 @@ function taskActions(s: Shell) {
   return {
     instructIn,
     askWithSkill: askWithSkill(s, instructIn),
+    startShipping: startShipping(s),
     mergeBranches: (projectId: string, task: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
@@ -368,14 +381,19 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
       if (pane === "side" && s.sideShown && s.panes.shown) s.closeSideTab(s.panes.shown);
     },
-    // The tab in front where the user is, beside the chat (in Files, the file in front); elsewhere a page goes back, as its
-    // Back does (a task's chats stay its).
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
+    // shown, as its × does (asking first: an agent and its branch, or the Swarm Manager, go); elsewhere (or on a tab with
+    // no ×, Past Reviews') a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       const front = s.panes.side.find((t) => t.key === s.panes.shown);
-      if (!((inBrowser || lastArea === "side") && s.sideShown && front)) {
-        s.goBack();
-      } else if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
-      else s.closeSideTab(front.key);
+      if ((inBrowser || lastArea === "side") && s.sideShown && front) {
+        if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
+        else s.closeSideTab(front.key);
+        return;
+      }
+      const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
+      if (shownTab) shownTab.click();
+      else s.goBack();
     },
   };
 }

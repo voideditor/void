@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { Archive, LoaderCircle, Search } from "lucide-react";
+import { Archive, LoaderCircle } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { compactionShown } from "../shared/compacting";
@@ -24,6 +24,7 @@ import { useStableCallbacks } from "./queries";
 import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
+import { ReviewerBar } from "./ReviewerBar";
 import { scrollQuietly } from "./scroll";
 import { SpecView, Working } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
@@ -64,6 +65,15 @@ interface ThreadViewProps {
   onModeChange?: ((mode: ChatMode) => void) | undefined;
   /** Archived (restoreOf): only to read, a bar in its input box's place, Archived and this (Restore, Reopen). */
   restore?: { label: string; run: () => void } | null;
+}
+
+/** The task's next step (Resume, its green button): over the bottom of its messages, above all that's over its input box. */
+function Suggestion({ children }: { children: ReactNode }) {
+  return children ? (
+    <div className="thread-suggestion">
+      <div className="composer-suggestion">{children}</div>
+    </div>
+  ) : null;
 }
 
 export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, onBack, suggestion, work, onOpenWork, onOpenRunning, since, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
@@ -123,6 +133,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
               <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
             </ChatPane>
           )}
+          <Suggestion>{floating(spec, asks, resume ?? suggestion)}</Suggestion>
           <PinnedPlan part={pinned} hidden={spec} />
           <Running work={work} onOpen={onOpenRunning} />
           <AsksDock asks={asks} hidden={spec} />
@@ -134,7 +145,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
                 onStop={replying ? () => void stop() : undefined}
                 onBack={onBack}
                 autoFocus={autoFocus}
-                suggestion={floating(spec, asks, resume ?? suggestion)}
                 onSubmit={submit}
                 trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
               >
@@ -148,7 +158,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   );
 }
 
-/** What floats over the input box (Resume, Create PR): nothing while Chat view's asks are over it, as it'd be on them. */
+/** What floats over all that's over the input box (Resume, the green button): nothing while Chat view's asks are over it. */
 const floating = (spec: boolean, asks: Ask[], suggestion: ReactNode): ReactNode => (!spec && asks.length > 0 ? null : suggestion);
 
 /** Its input box; archived (restoreOf), a bar in its place: its icon, Archived, and Restore (or Reopen). */
@@ -244,7 +254,7 @@ function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub, s
   const shown = useMemo(() => withSent(messages, thread.messages), [messages, thread.messages]);
   return (
     <>
-      {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
+      {thread.role === "reviewer" && <ReviewerBar thread={thread} />}
       <MessageList messages={shown} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />

@@ -87,13 +87,13 @@ async function run(page) {
       };
     });
   const prWas = await prPlace();
-  check(same(prWas, { tab: "PR #12", part: "Files changed", top: 900, folded: ["tax.ts"], comment: "Half a thought" }), "the pull request on Files changed: a file folded, a comment half written, scrolled down", prWas);
+  check(same(prWas, { tab: "PR 12", part: "Files changed", top: 900, folded: ["tax.ts"], comment: "Half a thought" }), "the pull request on Files changed: a file folded, a comment half written, scrolled down", prWas);
 
   await page.locator(".pr-tab", { hasText: "Conversation" }).click();
   await page.locator(".pr-conversation").waitFor();
   await back("its Conversation, then Files changed again", page.locator(".pr-tab", { hasText: "Files changed" }), prPlace, prWas);
   await back("another tab (Changes) in front", sideTab("Changes"), changesPlace, changesWas);
-  await back("then the pull request's again", sideTab("PR #12"), prPlace, prWas);
+  await back("then the pull request's again", sideTab("PR 12"), prPlace, prWas);
   await showBoard();
   await back("the board, then the task again", page.locator('.kanban .task-row[data-title="Add the checkout flow"]'), prPlace, prWas);
   await openTask("Fix totals");

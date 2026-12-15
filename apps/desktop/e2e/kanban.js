@@ -410,7 +410,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
   await boardShown("demo");
 
-  // ---- opened from All projects: Back goes back there (as ⌘W does, and ⌘← with its box empty); its project's name, to its board
+  // ---- opened from All projects: Back goes back there (as ⌘← with its box empty does; ⌘W is its tab's ×); its project's name, to its board
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
   // Another board shown since Back: nothing to go forward to.
@@ -422,9 +422,15 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-header .bar-back").click();
   const viaBack = await boardShown("All projects");
   await openTask("Plan the work");
-  // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it).
+  // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
+  // its tab's ×, asking first (Escape: nothing closed, still on the task).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
-  const viaClose = await boardShown("All projects");
+  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Close Swarm Manager?";
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
+  await page.locator(".main-header .bar-back").click();
+  await boardShown("All projects");
   await openTask("Plan the work");
   await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
   const viaKeys = await boardShown("All projects");
@@ -437,9 +443,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-header .bar-back").click();
   const viaProjectBack = await boardShown("demo");
   check(
-    noForward && allBack === "Back to All projects" && !!viaBack && !!viaClose && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
-    "opened from All projects: Back (Back to All projects), ⌘W, and ⌘← with its box empty go back there; its project's name, to its board; opened from that board, Back goes back to it; ⌘→ only right after Back",
-    { noForward, allBack, viaBack, viaClose, viaKeys, viaName, projectBack, viaProjectBack },
+    noForward && allBack === "Back to All projects" && !!viaBack && viaClose && stayed && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
+    "opened from All projects: Back (Back to All projects) and ⌘← with its box empty go back there (⌘W asks to close its tab, as its × does); its project's name, to its board; opened from that board, Back goes back to it; ⌘→ only right after Back",
+    { noForward, allBack, viaBack, viaClose, stayed, viaKeys, viaName, projectBack, viaProjectBack },
   );
 
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first

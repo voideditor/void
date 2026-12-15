@@ -20,6 +20,8 @@ export interface StoredProject {
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
    */
   teams?: string[];
+  /** The branch its pull requests go into, picked in its settings (Merge into); none, its repository's default. */
+  mergeInto?: string;
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */

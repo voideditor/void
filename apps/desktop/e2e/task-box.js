@@ -349,9 +349,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const both = [dayName(today), dayName((today + 1) % 7)];
   check(
     carried.weekly?.every === "Weekly" && same([...carried.weekly.days].sort(), [...both].sort()) && carried.weekly.at === "09:30" &&
-      carried.hourly.every === "Hourly" && carried.hourly.at === ":30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at :30" &&
+      carried.hourly.every === "Hourly" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" &&
       same(carried.back.days, carried.weekly.days) && carried.back.at === "09:30" && carried.back.pill.endsWith(" at 9:30 AM"),
-    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (:30), Weekly again its days and time",
+    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (30 minutes past), Weekly again its days and time",
     carried,
   );
   const listed = recurring().find((r) => r.title === "Update dependencies");
@@ -414,6 +414,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const daily = await fieldsOf();
   const options = await panel.locator(".schedule-option").allInnerTexts();
   const nextLine = await panel.locator(".schedule-next").innerText();
+  // Nothing changed yet: no Save
+  const saveFirst = await page.locator(".menu .menu-button", { hasText: "Save" }).count();
   const dayMinute = recurring().find((r) => r.title === "Check the logs")?.minute;
   await into(panel.locator(".schedule-option", { hasText: "Hourly" }));
   // Picked, held till Save: nothing's changed yet (its row stays put under the menu).
@@ -423,9 +425,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
   await page.keyboard.press("Escape");
   check(
-    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Hourly", "Daily", "Weekly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour,
-    "its menu: Status, then Repeats, its schedule (Never, Hourly, Daily picked, Weekly; when it's next asked); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
-    { its, options, daily, nextLine, held, hour },
+    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Hourly", "Daily", "Weekly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
+    "its menu: Status, then Repeats, its schedule (Never, Hourly, Daily picked, Weekly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    { its, options, daily, nextLine, held, hour, saveFirst },
   );
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
@@ -438,7 +440,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   const kept = await until(async () => !(await row("Update dependencies").getAttribute("data-every")) && (await shown()).includes("Update dependencies"), 5000);
   check(
-    inSettings.length === 2 && /^Check the logs Every hour at :\d\d$/.test(inSettings[0]) && /^Update dependencies .* at 9:30 AM$/.test(inSettings[1]) && !!stopped && !!kept,
+    inSettings.length === 2 && /^Check the logs Every hour (at \d+ minutes? past|on the hour)$/.test(inSettings[0]) && /^Update dependencies .* at 9:30 AM$/.test(inSettings[1]) && !!stopped && !!kept,
     "the project's settings list them, each its schedule in words; × stops one repeating: its task stays, among the others",
     { inSettings, left: recurring() },
   );

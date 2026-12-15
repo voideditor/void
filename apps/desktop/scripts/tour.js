@@ -23,7 +23,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), BIN, MAIN]) fs.mkdirSync(dir, { recursive: true });
-// Fix totals' pull requests on GitHub: an earlier one merged, its newest open (its row's See PRs); made after its worktree,
+// Fix totals' pull requests on GitHub: an earlier one merged, its newest open (its row's See history); made after its worktree,
 // so they're its.
 fs.writeFileSync(path.join(WORK, "prs.json"), JSON.stringify([
   { number: 12, title: "Round totals to cents", url: "https://github.com/acme/shop/pull/12", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "fix-totals", createdAt: new Date(Date.now() + 120_000).toISOString(), isCrossRepository: false },
@@ -300,7 +300,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.mouse.move(0, 400);
     await shot("kanban-picked");
     await page.keyboard.press("Escape");
-    // A task's pull requests, more than one: See PRs' menu, newest first.
+    // A task's history: See history's menu, its pull requests newest first.
     await page.locator('.kanban .task-row[data-title="Fix totals"] .row-pr').click();
     await page.locator(".menu .menu-item").first().waitFor();
     await sleep(200);
@@ -432,6 +432,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
     await sleep(500);
     await shot("ship-auto-merge");
+    // Settings opened (shut at first): Fix failures, Max loops and Merge anyway under the diagram.
+    await page.locator(".ship-menu .ship-more-toggle").click();
+    await sleep(400);
+    await shot("ship-settings");
     // Fix failures pointed at (on, on Auto-merge; a mode you click has none): its loop, faded, as a click would make it; nothing else.
     await page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).hover();
     await sleep(400);
@@ -443,6 +447,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-push" }).hover();
     await sleep(500);
     await shot("ship-auto-push");
+    // Auto-PR (Fix failures off at first: no loop; you click at Merge) and Push (you click at Push).
+    await page.locator(".ship-menu .menu-item", { hasText: "Auto-PR" }).hover();
+    await sleep(500);
+    await shot("ship-auto-pr");
+    await page.locator(".ship-menu .menu-item", { hasText: "Push" }).first().hover();
+    await sleep(500);
+    await shot("ship-push");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
   }

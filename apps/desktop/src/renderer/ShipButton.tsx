@@ -1,4 +1,4 @@
-import { ArrowUpFromLine, GitMerge, GitPullRequestArrow } from "lucide-react";
+import { ArrowUp, GitMerge, GitPullRequestArrow } from "lucide-react";
 import { useEffect } from "react";
 import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipState } from "../shared/ship";
 import type { AppState, Worktree } from "../shared/types";
@@ -6,7 +6,7 @@ import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
 import { updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
-import { SHIP_WORDS, viewOf, workOf, type ShipAction } from "./shipView";
+import { viewOf, workOf, type ShipAction } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
 import { Tip } from "./Tip";
 
@@ -31,7 +31,7 @@ export interface PrTab {
   idle: boolean;
 }
 
-const ICONS = { push: ArrowUpFromLine, pr: GitPullRequestArrow, merge: GitMerge };
+const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge };
 
 /** The tasks whose run began as they were shown idle in a mode that goes by itself: each once a run of the app. */
 const begun = new Set<string>();
@@ -87,8 +87,6 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
         <Icon size={14} />
         <span className="label">{words(view.label)}</span>
       </span>
-      {/* As wide as the widest it can say, each drawn by CSS (no text in the page), so it says only one. */}
-      {SHIP_WORDS.map((w) => <span key={w} className="ship-button-sizer" data-words={words(w)} aria-hidden />)}
     </button>
   );
   return (

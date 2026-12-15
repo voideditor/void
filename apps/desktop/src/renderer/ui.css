@@ -485,6 +485,12 @@
   color: var(--muted);
 }
 
+/* Its chevron, in its middle as its icon is: not sat on its words' baseline (wrapped in a span, its svg's a box of its own). */
+.pill-chevron {
+  display: flex;
+  flex: none;
+}
+
 /*
  * Bars: across the top of the chat and each pane, 32 tall over their 1px line. Tabs or a title at the left, actions at the
  * right, 4 apart. Where nothing's in it, it moves the window.
@@ -591,7 +597,7 @@
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 84px 56px 24px 14px 20px 32px 30px;
+  grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 92px 56px 24px 14px 20px 32px 30px;
   gap: 10px;
   height: auto;
   min-height: 36px;
@@ -629,7 +635,7 @@
   font-size: var(--text-sm);
 }
 
-/* Its pull requests: a row button with its words, its text from the column's left edge; the newest's icon in its color. */
+/* Its history: See history, a row button with its words, its text from the column's left edge; the newest's icon (a pull request's in its color). */
 .task-prs {
   display: flex;
   align-items: center;
@@ -1389,8 +1395,7 @@
 
 /*
  * Every gap what the eye sees as 8 or so: its icon's drawing starts a hair in, its arrow's 3 in from either side. As wide as
- * the widest words it can say (each drawn hidden in the same place, `.ship-button-sizer`), what it says in their middle, so
- * it's the same width in every mode: picking one in its menu moves nothing.
+ * its words: another mode picked, it grows or shrinks to fit them (its menu, open, stays where it opened).
  */
 .ship-button > .ship-button-main {
   display: inline-grid;
@@ -1407,16 +1412,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-/* Its icon's room, then its words, drawn by CSS (none in the page's text): only its width counts. */
-.ship-button-sizer {
-  visibility: hidden;
-  padding-left: 20px;
-}
-
-.ship-button-sizer::before {
-  content: attr(data-words);
 }
 
 /* A mode with nothing to do (Push, everything pushed): its words, faded. */
@@ -1457,11 +1452,12 @@
 }
 
 /*
- * Its menu (ShipMenu), just right of its arrow (no room, just left of the button; none either side, over it), its bottom the
- * button's: two boxes, each a menu's, 6 apart: the modes (each its icon, name and what it does, its key at its right), and
- * the card of the one pointed at, its diagram over its switches.
+ * Its menu (ShipMenu), over the button, its left edge the arrow's: two boxes, each a menu's, 6 apart: the modes (each its
+ * icon, name and what it does, its key at its right), and the card of the one pointed at, its diagram over Settings. As tall
+ * as each other; Settings open, the card reaches down past the list's bottom (over the button), so nothing else moves.
  */
 .ship-menu {
+  --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   z-index: 50;
   display: flex;
   align-items: stretch;
@@ -1469,24 +1465,114 @@
   -webkit-app-region: no-drag;
 }
 
+.ship-menu[data-more] {
+  align-items: flex-start;
+}
+
+.ship-menu[data-more] > .ship-list {
+  box-sizing: border-box;
+  height: var(--ship-list);
+}
+
+/* Its diagram's room: all the card has over Settings, the diagram in its middle; Settings open, as tall as it was. */
+.ship-head {
+  display: grid;
+  flex: 1;
+  place-items: center;
+}
+
+.ship-menu[data-more] .ship-head {
+  flex: none;
+  height: var(--ship-head);
+}
+
 .menu-choice > .menu-choice-icon {
   flex: none;
   margin-top: 3px;
 }
 
-/* As tall as the list beside it: its diagram and switches together in its middle, the same place for every mode. */
+/*
+ * Its list's one background: on the mode its card shows (pointed at, or else the one picked), kept as the pointer goes on to
+ * the card; the one picked has a check in its key's place, no background of its own.
+ */
+.ship-list .menu-item:is([data-highlighted], [data-state="checked"]):not([data-shown]) {
+  background: none;
+}
+
+.ship-list .menu-item[data-shown] {
+  background: var(--hover);
+}
+
+.menu-choice > .ship-check {
+  flex: none;
+  box-sizing: content-box;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+/*
+ * Its diagram, Settings at its bottom, its switches opening under that: the same place for every mode. Settings' words level
+ * with the last mode's description beside them (the same size and shade): its line as tall, as far from the card's bottom.
+ */
 .menu.ship-card {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 14px;
+  gap: 10px;
   max-width: none;
-  padding: 10px 12px 6px;
+  padding: 10px 12px 3px;
 }
 
+/* Settings: past a line the card's width, a row as a menu's item, its chevron turned up while open; a mode with none, off (40%). */
+.ship-more {
+  display: grid;
+  gap: 2px;
+  margin: 0 -12px;
+  padding: 4px 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.ship-more-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--inset-row));
+  height: var(--control-md);
+  margin: 0 calc(-1 * var(--inset-row));
+  padding: 0 var(--inset-row);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  line-height: var(--leading-md);
+  cursor: default;
+}
+
+.ship-more-toggle:not(:disabled):hover {
+  background: var(--hover);
+}
+
+.ship-more-toggle:disabled {
+  opacity: 0.4;
+}
+
+.ship-more-toggle > svg {
+  color: var(--faint);
+}
+
+.ship-more-toggle[data-state="open"] > svg {
+  transform: rotate(180deg);
+}
+
+/* Its switches, there at once, opened or shut, or another mode shown: only the diagram eases. */
 .ship-settings {
   display: grid;
   gap: 2px;
+}
+
+.ship-card .switch-thumb {
+  transition: none;
 }
 
 /* A switch's row, the whole row its label; pointed at, --hover, as a menu's item is. */
@@ -1505,6 +1591,7 @@
   background: var(--hover);
 }
 
+/* A row the mode shown can never use: not shown, its room kept, so nothing moves. */
 .ship-setting:not([data-shown]) {
   visibility: hidden;
 }
@@ -1537,13 +1624,12 @@
 
 /*
  * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
- * --border, so they read as boxes on the menu's own background; arrows and the fix loop (at the column's right, from Review up
- * to the step over it) in --faint, an arrow's words at its right in --muted, "you click" in --added. Another mode or setting: a
+ * --border, so they read as boxes on the menu's own background; arrows and the fix loop (forking from the arrow out of the middle
+ * of Review's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a
  * box slides or fades, an arrow bends, in 0.3s.
  */
 .ship-diagram {
   --ship-line: color-mix(in srgb, var(--text) 22%, var(--input));
-  --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   position: relative;
   flex: none;
   align-self: center;
@@ -1607,6 +1693,16 @@
 .ship-words.yours {
   color: var(--added);
   font-weight: var(--weight-medium);
+}
+
+/* "you click": at the right of the box that waits for your click, level with it. */
+.ship-words[data-at="box"] {
+  left: 156px;
+}
+
+/* The loop's "fail": at its right, halfway up it. */
+.ship-words[data-at="loop"] {
+  left: 178px;
 }
 
 .ship-diagram .off {

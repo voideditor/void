@@ -10,8 +10,9 @@ declare module "react" {
 }
 
 /**
- * A mode's diagram (docs/design.md, Ship button): square boxes with only a step's name in them, flowing down, each arrow's
- * words at its right (you click; if all pass, always), the fix loop at the right too. Another mode or setting, it changes
+ * A mode's diagram (docs/design.md, Ship button): square boxes with only a step's name in them, flowing down, every arrow as
+ * long as the rest, "you click" at the right of a box that waits for your click, the fix loop forking from the middle of
+ * Review's bottom, rounded, "fail" at its right and "pass" (or "always") under the fork. Another mode or setting, it changes
  * where it is: a box two share slides, one only one has fades, an arrow bends to where it now goes. `pointed`, a setting
  * pointed at: its one part (the loop, or the last arrow's words) as a click on it would make it, faded; nothing else changes.
  */
@@ -41,7 +42,7 @@ export function ShipDiagram({ flow, pointed }: { flow: ShipFlow; pointed: Diagra
         </span>
       ))}
       {words.map((w) => (
-        <span key={w.step} className={clsx("ship-words", w.yours && "yours", !w.shown && "off", w.ghost && "ghost")} style={{ "--y": `${w.y}px` }} data-part={w.part ?? undefined} aria-hidden>
+        <span key={w.id} className={clsx("ship-words", w.yours && "yours", !w.shown && "off", w.ghost && "ghost")} style={{ "--y": `${w.y}px` }} data-at={w.at} data-part={w.part ?? undefined} aria-hidden>
           {w.text}
         </span>
       ))}

@@ -180,12 +180,18 @@ const until = async (fn, ms = 30000) => {
     return tip;
   };
 
-  // ---- its menu: Auto-push pointed at, its card (Build, Review, Push; "if all pass"; Fix failures on, Push anyway off); a
+  // ---- its menu: Auto-push pointed at, its card (Build, Review, Push; "pass", "fail" by the loop; Settings opened: Fix failures on, Push anyway off); a
   // switch pointed at shows its one part as a click would make it, faded, and nothing else: Fix failures, the loop; Push
   // anyway, the last arrow's words ("always"); clicked, it's so, nothing faded
   await button.locator(".ship-button-more").click();
   const menu = page.locator(".ship-menu");
   await menu.waitFor();
+  // Settings' words level with the last mode's description beside them (the same size and shade)
+  const level = await menu.evaluate((m) => {
+    const [words, last] = [m.querySelector(".ship-more-toggle .label"), [...m.querySelectorAll(".ship-list .menu-description")].at(-1)];
+    return Math.round(Math.abs(words.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) * 10) / 10;
+  });
+  check(level < 1, "Settings level with the last mode's description beside it", level);
   const card = () =>
     menu.evaluate((m) => ({
       boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
@@ -196,6 +202,17 @@ const until = async (fn, ms = 30000) => {
     }));
   await menu.locator(".menu-item", { hasText: "Auto-push" }).hover();
   await until(async () => (await card()).boxes.length === 3, 3000);
+  await menu.locator(".ship-more-toggle").click();
+  await until(async () => (await card()).switches.length === 3, 3000);
+  // One background in the list, on the mode the card shows, the pointer gone on to the card; a check for the one picked
+  const looks = await menu.evaluate((m) =>
+    [...m.querySelectorAll(".ship-list .menu-item")].map((i) => ({ name: i.querySelector(".label").textContent, filled: getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)", check: !!i.querySelector("svg.lucide-check") })),
+  );
+  check(
+    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["Create PR"]),
+    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (Create PR) a check in its key's place",
+    looks,
+  );
   const autoPush = await card();
   await menu.locator(".ship-setting", { hasText: "Fix failures" }).hover();
   const fixPointed = await until(async () => (await card()).faded.length > 0 && card(), 3000);
@@ -211,18 +228,18 @@ const until = async (fn, ms = 30000) => {
   const unfixed = await card();
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 3, 3000);
-  const base = { boxes: ["Build", "Review", "Push"], words: ["if all pass"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
-  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop, if all pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
-  check(same(fixPointed, { ...base, faded: ["loop"] }), "Fix failures pointed at: the loop alone faded (a click would take it away), nothing else changed", fixPointed);
-  check(same(anywayPointed, { ...base, words: ["always"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
+  const base = { boxes: ["Build", "Review", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
+  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
+  check(same(fixPointed, { ...base, faded: ["loop", "loop fail"] }), "Fix failures pointed at: the loop and its fail alone faded (a click would take it away), nothing else changed", fixPointed);
+  check(same(anywayPointed, { ...base, words: ["always", "fail"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
   check(anyway.words[0] === "always" && same(anyway.faded, []) && anyway.kept?.anyway === true, "Push anyway clicked: always, there as it is (nothing faded); kept", anyway);
-  check(unfixed.arrows === 2 && unfixed.words[0] === "if all pass" && same(unfixed.faded, []), "Fix failures off: no loop", unfixed);
+  check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []), "Fix failures off: no loop", unfixed);
 
   // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
   // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
   await page.keyboard.press("2");
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
-  await page.keyboard.press("Escape");
+  // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
   const picked = readJson(path.join(DATA, "ship.json"), {});
   check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
@@ -239,6 +256,12 @@ const until = async (fn, ms = 30000) => {
   const faded = await until(async () => (await button.count()) === 1 && (await main.getAttribute("data-none")) !== null, 15000);
   const idle = { label: await main.textContent(), tip: await tipOf(main) };
   check(done && faded && same(idle, { label: "Auto-push", tip: "Nothing to push" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push faded, saying so", { run: runOf(), buttons: await button.count(), idle });
+  // Its history has the push (its remote branch's log), for its row's See history
+  const pushes = await until(async () => {
+    const at = (await page.evaluate(async (task) => (await window.api.getStatus("p-demo"))[task]?.pushes ?? [], TASK))[0];
+    return at && at > Date.now() - 600_000 && at;
+  }, 15000);
+  check(!!pushes, "pushed: its task's history has the push, from its remote branch's log", pushes);
 
   // ---- new work (its reply's ended): its run begins, waiting for its review (a slow one), the button Auto-push, not clicked,
   // saying so
@@ -268,6 +291,8 @@ const until = async (fn, ms = 30000) => {
   const before = asks().length;
   await button.locator(".ship-button-more").click();
   await menu.waitFor();
+  // Settings shut each time the menu opens: opened again
+  await menu.locator(".ship-more-toggle").click();
   await settingSwitch("Push anyway").click();
   const pushedAnyway = await until(() => asks().length === before + 1 && asks().at(-1), 15000);
   check(same(pushedAnyway, { text: "Push this branch", files: ["push.md"] }), "Push anyway on: its push asked for, though the review still fails", pushedAnyway);

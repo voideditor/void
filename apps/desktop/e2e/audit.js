@@ -489,11 +489,20 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
   await page.locator(".project-settings-modal").waitFor();
   const repo = await page.locator(".project-settings-modal .setting-label").allInnerTexts();
+  // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
+  const chevrons = await page.locator(".project-settings-modal .pill").evaluateAll((pills) =>
+    pills.flatMap((p) => {
+      const arrow = p.querySelector(".pill-chevron svg, svg.pill-chevron");
+      if (!arrow) return [];
+      const [a, b] = [arrow.getBoundingClientRect(), p.getBoundingClientRect()];
+      return [Math.round(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) * 10) / 10];
+    }),
+  );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0,
-    "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows",
-    { repo, soon },
+    same(repo, ["Name", "Folder", "Merge into", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows; each pill's chevron in its middle",
+    { repo, soon, chevrons },
   );
   await page.keyboard.press("Escape");
 

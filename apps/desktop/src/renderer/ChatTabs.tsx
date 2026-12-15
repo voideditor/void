@@ -140,8 +140,9 @@ export function few(n: number): string {
 const LINES_ROOM = 28;
 
 /**
- * Its lines fitted to the ×'s slot, never widening the tab: as they are, or (the rare few too long for it, +12k −12k) shrunk
- * till they fit. Measured as they change, before they're drawn.
+ * Its lines fitted to the ×'s slot, never widening the tab, and as big as the room lets them be: in the font's own width
+ * while they fit in it, else its condensed width, else (the rare few too long even so, +12k −12k) shrunk till they fit;
+ * whatever's said (one alone too) in the middle of all the room. Measured as they change, before they're drawn.
  */
 function useFitted(counts: { added: number; removed: number } | null) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -150,8 +151,11 @@ function useFitted(counts: { added: number; removed: number } | null) {
     const el = ref.current;
     if (!el) return;
     // As wide as they are unshrunk, to the fraction of a pixel.
+    const width = () => el.getBoundingClientRect().width;
     el.style.setProperty("--fit", "1");
-    el.style.setProperty("--fit", String(Math.min(1, LINES_ROOM / Math.max(1, el.getBoundingClientRect().width))));
+    el.style.setProperty("--wdth", "100");
+    if (width() > LINES_ROOM) el.style.setProperty("--wdth", "60");
+    el.style.setProperty("--fit", String(Math.min(1, LINES_ROOM / Math.max(1, width()))));
   }, [added, removed]);
   return ref;
 }

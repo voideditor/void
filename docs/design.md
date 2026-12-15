@@ -214,16 +214,17 @@ One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming s
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
 When a recurring task's asked again, in a menu (a task's Repeats) or the task box's pill for it (its words, `scheduleText`:
-"Every hour at :15", "Every day at 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM"),
+"Every hour at 15 minutes past" (on the hour: "Every hour on the hour"; never ":15", which reads as a time with its hour cut
+off), "Every day at 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM"),
 252 wide: Never (in Repeats only), Hourly, Daily, Weekly, words across it, each as wide (`--control-md` tall,
 `--radius-sm`, `--text`; pointed at `--hover`, picked `--selected`). Each finer one is kept as it's made coarser, and
-back: hourly, At :MM past the hour (a field 44 wide, its colon in it; two digits typed, or ↑ ↓ a minute on); daily, At a time of day (the system's field,
+back: hourly, At [23] minutes past the hour (the minute alone in a field 44 wide: typed, or ↑ ↓ a minute on); daily, At a time of day (the system's field,
 `--control-md` tall, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM), that minute kept and an hour
 added; weekly, the week's days too between them, round (28 across, each its letter, its name its label, the week starting
 where this computer's does; one at least on), that time kept. So hourly to daily keeps the minute, daily to weekly the
 time, weekly to daily and back the days. Under them, on a task's, "Next: Today at 3:15 PM" (Tomorrow, or the day's short
 name), `--muted`. In Repeats, what's picked is held till Save (`ScheduleDraft`: under them at their right, a small
-primary button, a menu entry, so it closes the menu; nothing changed, it's dim), so its row moves only once the menu's
+primary button, a menu entry, so it closes the menu; there only once something's changed), so its row moves only once the menu's
 gone (Moved rows); Escape leaves it as it was. In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
@@ -237,17 +238,17 @@ doesn't flash; one moved again as its change is saved flashes again where it wen
 
 ### Ship button — `ShipButton`, `ShipMenu`, `ShipDiagram`, `.ship-button`
 
-What's done with a task's work, at its input box's right edge (lined up with the box's right), floating 8 over the top
+What's done with a task's work, centered over its input box, floating 8 over the top
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
-place, centered, while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
+place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it, the same green for every mode (no
 other look for one that goes by itself, for now: Auto-merge's grain, `VoidStatic`, is set aside): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
-as the widest words it can say (Push, Auto-push, Create PR, Merge PR, Auto-PR, Auto-merge, each with the agent's name on
-an agent's tab), what it says in its middle: the same width in every mode, so picking one in its menu moves nothing. Till
+as its words: another mode picked, it grows or shrinks to fit them, and its menu, open, stays where it opened (its arrow
+moving under it). Till
 its menu's first opened (ever: kept in `ship.json`), a dot at the arrow's top right (`--dot`, `--unread`, ringed 2 in
-`--bg`). Its icon: a push (`ArrowUpFromLine`) for Push's, a pull request (`GitPullRequestArrow`) for one's, the merge
+`--bg`). Its icon: a push (`ArrowUp`, a plain up arrow) for Push's, a pull request (`GitPullRequestArrow`) for one's, the merge
 (`GitMerge`) on Merge PR. It's there only with something to ship in some mode: lines not committed, commits of its own, or
 its pull request open; a mode with nothing to do then says its name, faded (60%), its tooltip why ("Nothing to push",
 "Nothing to merge"), clicked nothing: it never goes as modes are picked.
@@ -277,35 +278,45 @@ the branch its project's Merge into says), Merge PR #7
 (Merge PR's), the Swarm Manager's with agents' branches merging them into its own first ("Merge all the changes from the
 agents' branches into this branch, then push it"); GitHub connected first for a pull request's (Connect GitHub).
 
-Its arrow opens its menu just right of it, 6 out, its bottom the button's, so the eye stays where the button is; no room
-there, just left of the whole button the same way; no room either side, over it, 6 up, at its right: two boxes, each a
-menu's, 6 apart. The modes, under "When the work’s done"
-(a menu's label), each its icon, its name and under it what it does, in `--muted`, its key at its right (1 to 5, Keys),
-Push's two, a line, then the pull request's three; the one picked by its background. Clicked, or its key pressed (the card's
-switch focused too), it's picked, and the menu stays open (Escape, or a click off it, shuts it). Beside them, the card of
-the one pointed at (the last one, as the pointer crosses to it; out of the menu, the one picked's): its diagram over its
-switches. The diagram (216 by 172, every mode's the same size): square boxes (96 by 28, `--radius-xs`, outlined in a line
-darker than `--border`) with only a step's name in them, down a column, an arrow from each to the next, first at the top
-and last at the bottom, the middle ones spread between; at an arrow's right its words, in `--text-sm`: "you click", in
-`--added` (500), where it waits for your click; "if all pass", or "always", before a last step taken by itself. With Fix
-failures on, a small loop at the column's right, out of Review and back up into the step over it (Build, or PR), with no
-words on it: every setting's part is on the same side, so the eye stays in one place. No dashed lines. Another mode
+Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
+the eye stays where the button is: two boxes, each a menu's, 6 apart, as tall as each other (Settings open, the card reaches down
+past the list's bottom, over the button, so nothing in the menu moves). The modes, no heading over them, each its icon, its name and under it what it does, in `--muted`, its key at its right (1 to 5, Keys),
+Push's two, a line, then the pull request's three; the one picked with a check (`Check`, `--muted`) in its key's place. One
+background in the list, on the mode the card shows (pointed at, or else the one picked), kept as the pointer goes on to the
+card. Clicked, or its key pressed (the card's
+switch focused too), it's picked and the menu shuts. Beside them, the card of
+the one pointed at (the last one, as the pointer crosses to it; out of the menu, the one picked's): its diagram, and under it
+Settings. The diagram (216 by 190, every mode's the same size): square boxes (96 by 28, `--radius-xs`, outlined in a line
+darker than `--border`) with only a step's name in them, down a column, an arrow from each to the next, every arrow
+as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Review, 6 under it,
+with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. In `--text-sm`: "you click", in `--added` (500), at the
+right of each box that waits for your click, level with it, so it's the same to every box; under where the loop forks, at
+the arrow's right, "pass", or "always", before a last step taken by itself (Auto-PR's "pass" comes and goes with its loop). With Fix
+failures on, a small loop, its corners rounded: out of the middle of Review's bottom, the point the arrow on to the last step
+leaves from (the two fork there), round to the right, up the column's right and back into Build (past PR, where there's one: what fails is built again), "fail" at its right: every setting's part is on the same side, so the eye stays in one place. No dashed lines. Another mode
 pointed at, or a setting changed, it changes in place, in 0.3s: a box two modes share slides, one only one has fades, an
-arrow bends where it now goes. Under it, its switches, each a row as a menu's item (the whole row its label, `--hover`
-pointed at): on the three that go by themselves, Fix failures, the loop, and under it Max loops (how many rounds of fixes
+arrow bends where it now goes. Under it, past a line the card's width, at the card's bottom, its words level with the last
+mode's description beside them (the same size and shade), Settings (`--muted`, a row as a menu's item,
+`--hover` pointed at, `ChevronDown` at its right, turned up while open): shut each time the menu opens; clicked, its
+switches open under it at once, the card reaching down past the list (over the button) so nothing else moves, and it stays
+open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
+eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
+whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first, but on Auto-PR), the loop, and under it Max loops (how many rounds of fixes
 at most, 3 at first, 1 to 9: its number between a small − and +, `Minus`, `Plus`, each a tooltip's "Fewer loops"/"More loops"; Fix
 failures off, its words and number `--faint`, both off); then, on the two that take their last step themselves, Push anyway
 (Merge anyway), the last arrow's words. A mode you click (Push, Create PR) has none: a fix loop is for a run that goes on by
-itself. A row a mode hasn't is kept, unseen, so nothing under it moves. Each switch has one part of the
+itself. Settings is there on every mode, off (40%) on one with none; a row a mode can never use isn't shown (Push's
+and Create PR's, all; Auto-PR's Merge anyway), its room kept, so nothing moves. Each switch has one part of the
 diagram, and changes nothing else. Pointed at (or focused from the keyboard): that part as a click would make it, faded
-(40%): Fix failures, the loop coming (or going); Push anyway, the words the other way ("always", or "if all pass"). Clicked:
+(40%): Fix failures, the loop and its "fail" coming (or going); Push anyway, the words the other way ("always", or "pass"). Clicked:
 kept at once, its part there as it now is, not faded, till it's pointed at again.
 
 ### Pill — `.pill`
 
 
 A picker's button where there's no room for a field (the model, the effort, a worktree, a chat's mode): 28 tall, `--radius-sm`, its
-icon and words in `--muted`, pointed at, open or not (clicking never darkens them); `--hover` when pointed at or open. Its
+icon and words in `--muted`, pointed at, open or not (clicking never darkens them), its chevron in its middle as its icon is
+(never sat on its words' baseline); `--hover` when pointed at or open. Its
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
 (`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
@@ -332,7 +343,7 @@ place, the same size and color (as Linear has a project's name over an issue), a
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Over its input box, at its right edge, the tab shown's Ship button (Ship button), while it
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Over its input box, centered, the tab shown's Ship button (Ship button), while it
 has something to ship: nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
 left has Resume there in its place, as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
 a limit to work within; Claude Code's and Codex's turns have none), which goes on with it from where it stopped; at that
@@ -435,19 +446,25 @@ last looked, `--unread`; none once you've seen it. Never its group's icon: that'
 before and moved back, to In progress again, as it was). Then its
 title, where its heading's name is, taking the room, cut short; nothing after it (no tags: no pull request's number, no
 "Every day"), but on every project's board its project's name, plain (`--text-sm`, `--faint`), at the column's right end
-so every row's line up there. Then, as far right as the rest lets them, its pull requests (84, from its left edge): one,
-See PR; more (its branch's, its earlier branches' once it went on past a merged one, its agents'), See PRs; a row button with its words (`--text-sm`, `--muted`, pointed at or not: nothing darkens), the newest's icon in its color (`PullRequestIcon`: open
-`--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft `--muted`). See PR opens it beside the task's chat (its page
-opened, its PR tab beside, named "PR 12": no #, as no other tab's name has one); See PRs opens a menu of them, newest first (`#N` and its title, each with its icon), lined up
-with its button's right edge, one picked opening as See PR does; a teammate's task's opens on GitHub. Then its lines not
-committed, its worktree's and its agents' branches' added up (56, at its right end: +N −M, `--text-sm`, as every +N −M in the app, `--added`
+so every row's line up there. Then, as far right as the rest lets them, its history (92, from its left edge), once it has
+one: See history, a row button with its words (`--text-sm`, `--muted`, pointed at or not: nothing darkens), its newest's
+icon (a push's `ArrowUp`, the green button's; a pull request's in its color, `PullRequestIcon`: open `--pr-open`, merged
+`--pr-merged`, closed `--pr-closed`, draft `--muted`). It opens a menu, lined up with its right edge, of every push of its
+branches from this computer (their remote branch's log: "Pushed", opening its Changes beside its chat) and every pull request
+of theirs (its branch's, its earlier branches' once it went on past a merged one, its agents': `#N` and its title, each once,
+when it was merged, else opened; picked, it opens beside the task's chat, its page opened, its PR tab beside, named "PR 12":
+no #, as no other tab's name has one), newest first, how long ago at their right; a teammate's task's pull request opens on
+GitHub. Then its lines, each
+worktree's as its tab counts them (its branch's since it left its base, committed or not; merged, what's not committed
+since): the Swarm Manager's, or its agents' branches' added up, whichever's more (what an agent's merged into the task's
+branch is the Swarm Manager's too, so never counted twice) (56, at its right end: +N −M, `--text-sm`, as every +N −M in the app, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Its priority (24) once it has one (a button, its icon, Priority
 icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys by them, 0 and 1 to 4, the one it has picked
 out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who sees it (14:
 the team, `Users`, or just them, `User`), right before who made it (20, their Avatar alone, their name its tooltip), when
 it last changed (32, at its right, `--text-sm` in `--faint`: "now", "5m", "3h", "2d"), and its ⋯ (30), at its right,
 shown on hover only, as far in from its end as from its background's top and bottom (Hover buttons). Its buttons (Run,
-See PR, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
+See history, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
@@ -474,7 +491,7 @@ A task goes on as long as it's written to. Written to once it's Done, it's not D
 Written to once its pull request merged, it goes on on a branch of its own off the default branch's newest (its name and
 the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
-(`Worktree.past`), so their pull requests are still its, in See PRs.
+(`Worktree.past`), so their pull requests are still its, in See history.
 
 ### State icon — `StateIcon`, `.state-icon`
 
@@ -579,7 +596,7 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; taller than the room there is (Radix's available
-height), it scrolls inside its border, never past the window's edge. One from a button lines up with the button's edge
+height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there). One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a row's ⋯ and priority, Projects' +, the board's ⋯ and
 filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes), the button's
 right edge, the menu opening leftward; at its left (the team picker, the box's worktree, project and Priority, a
@@ -837,7 +854,7 @@ last change, as it's left, and as it closes; no Save button.
   (500) and its count (`--faint`); its rows' titles start where its name does; each group's icon its State icon, the
   same on its rows. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
-  icon's dot saying what its agents are doing, its pull requests a button (See PR, See PRs); Todo, those moved there;
+  icon's dot saying what its agents are doing, its history a button (See history: its pushes and pull requests); Todo, those moved there;
   Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
   every task's menu, archived and recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress,
   3 Done, 4 Archived, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
@@ -1031,9 +1048,10 @@ last change, as it's left, and as it closes; no Save button.
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first); merged, only what's not committed since (its work's gone where it goes). Never making the tab wider: its slot's the ×'s (24) whatever's in it, so a tab's as wide with its lines as with its
   × alone. On one line, added then removed, 1.5 apart (`--added` +, then `--removed` −, the signs saying it without the
-  colors too, `--text-2xs` in the font's condensed width, digits tabular), at the slot's right and 2 past it (3 in from
-  the tab's edge), reaching into its words' padding but never nearer them than 4 (28 in all); no zero said (+4 alone, −3 alone; nothing with no lines); each two figures at
-  most after its sign (+7, +42, +.3k for hundreds, +1k, +12k; +.1M, +1M); the rare few longer than the room shrunk to fit,
+  colors too, `--text-2xs`, digits tabular), in the middle of a room from 2 past the slot's right (3 in from
+  the tab's edge) into its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the
+  font's own width while they fit in it, else its condensed width; no zero said (+4 alone, −3 alone; nothing with no lines); each two figures at
+  most after its sign (+7, +42, +.3k for hundreds, +1k, +12k; +.1M, +1M); the rare few longer than the room even condensed shrunk to fit,
   never cut short. Pointed at, its × takes their place. All of the slot
   picks the tab, as its words do (a tab with an × has the × there, pointed at). The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says

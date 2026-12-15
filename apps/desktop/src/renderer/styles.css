@@ -949,11 +949,6 @@ svg {
   margin: 0 auto;
 }
 
-/* The task's green button at the input box's right edge, always; Resume, alone, centered over it. */
-.composer-suggestion > .ship-button {
-  margin-left: auto;
-}
-
 /* A stopped spec's Resume, floating over the input box (the only suggestion there). */
 .pr-suggestion {
   display: flex;

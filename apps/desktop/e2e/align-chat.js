@@ -282,9 +282,9 @@ const HELPERS = () => {
   });
   await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- a spec, as a chat: each message a bubble at the column's right (an answer's no bubble: it's a followup); what's under
-  // it (its followups' line, a card of what it asks) at its left; its followups opened, each line's icon on its words, under
-  // the line's words, along a rule under its icon
+  // ---- a spec, as a chat: each message a bubble as wide as the column, its pencil (else its state) at the column's left, it
+  // at its right (an answer's no bubble: it's a followup); what's under it (its followups' line, a card of what it asks) at
+  // its left; its followups opened, each line's icon on its words, under the line's words, along a rule under its icon
   await open("Spec");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
   for (const head of await page.locator(".messages:not([hidden]) .spec-followups > .tool-call-head").all()) await head.click();
@@ -293,9 +293,11 @@ const HELPERS = () => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
       const column = a.box(q(".messages:not([hidden]) .messages-inner"));
-      const out = { right: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [] };
+      const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
         for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        // As wide as the column: what's first in its row (its pencil, else its state) at the column's left.
+        out.full.push(a.round(a.box(q(".spec-message", item).firstElementChild).left - column.left));
         // Its state at its left, 8 from its bubble, on its first line's lowercase letters' middle.
         const [mark, own] = [q(".spec-message > .spec-mark", item), q(".spec-message > .message", item)];
         out.marks.push(a.off(mark, q(".message-text", own)), a.round(a.box(own).left - a.box(mark).right - 8));
@@ -313,7 +315,8 @@ const HELPERS = () => {
       }
       return out;
     });
-    check(got.right.length === 11 && near(got.right), `${theme}: each message a bubble at the column's right, as a chat's, and nothing else (an answer's a followup)`, got.right);
+    check(got.right.length === 11 && near(got.right), `${theme}: each message a bubble out to the column's right, and nothing else (an answer's a followup)`, got.right);
+    check(got.full.length === 11 && near(got.full), `${theme}: each message as wide as the column, its pencil (else its state) at the column's left`, got.full);
     check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (its followups' line, a card of what it asks) at the column's left`, got.left);
     check(got.heads.length === 4 && near(got.heads), `${theme}: a followups line's icon and chevron on its words' lowercase letters' middle`, got.heads);
     check(got.lines.length === 3 && near(got.lines), `${theme}: each followup's icon on its words' lowercase letters' middle (a note, a question, an answer)`, got.lines);

@@ -1167,7 +1167,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
-  Chat view (`.message`, its number not shown) with its state at its left, 8 from it, its middle on its first line's
+  Chat view (`.message`, its number not shown) but as wide as the column, not at its right, with its state at its left
+  (its pencil before that, at the column's left: Editing a message), 8 from it, its middle on its first line's
   lowercase letters' middle (`.spec-mark`, 14): what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
   `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),

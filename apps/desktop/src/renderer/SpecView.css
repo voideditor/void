@@ -15,12 +15,17 @@
   opacity: var(--dimmed);
 }
 
-/* A message and its state at its left, 8 from it (docs/design.md, A spec's messages). */
+/* A message and its state at its left, 8 from it, as wide as the column, not at its right as a chat's (docs/design.md, A
+   spec's messages). */
 .spec-message {
   display: flex;
-  justify-content: flex-end;
   align-items: flex-start;
   gap: 8px;
+}
+
+.spec-message > .message {
+  flex: 1;
+  max-width: none;
 }
 
 /* Its middle on the message's first line's lowercase letters' middle. */

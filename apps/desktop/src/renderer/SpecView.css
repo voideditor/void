@@ -9,6 +9,42 @@
   gap: 12px;
 }
 
+/* A message and its state at its left, 8 from it (docs/design.md, A spec's messages). */
+.spec-message {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Its middle on the message's first line's lowercase letters' middle. */
+.spec-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 15px;
+  color: var(--faint);
+}
+
+.spec-mark.done {
+  color: var(--added);
+}
+
+.spec-mark.spin {
+  color: var(--busy);
+}
+
+/* Waiting on the user: an orange dot, as a chat waiting on them has in the sidebar, in the middle of an icon's room. */
+.spec-dot::after {
+  content: "";
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: 3px;
+  border-radius: var(--radius-full);
+  background: var(--busy);
+}
+
 /* What the agent asked them, as its call's line: all of it, wrapping. */
 .spec-asked .tool-call-title {
   white-space: normal;

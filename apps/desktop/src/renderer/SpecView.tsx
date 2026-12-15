@@ -1,9 +1,9 @@
 import { isToolUIPart, type UIMessage } from "ai";
-import { Hourglass, KeyRound, MessageCircleQuestion, type LucideIcon } from "lucide-react";
+import { Check, CirclePause, CircleStop, Hourglass, KeyRound, LoaderCircle, MessageCircleQuestion, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
 import { callText } from "../shared/spec";
-import { logOf, specOf, type Followup, type Item } from "../shared/specState";
+import { logOf, shownState, specOf, type Followup, type Item } from "../shared/specState";
 import type { UserRequest, Thread } from "../shared/types";
 import { Asks, requestAsk, specAsks, waitingAsk } from "./Asks";
 import { Markdown } from "./Markdown";
@@ -14,6 +14,17 @@ import { Widget } from "./Widget";
 import "./SpecView.css";
 
 const none: UserRequest[] = [];
+
+type Shown = ReturnType<typeof shownState>;
+
+/** A message's mark for its state: its icon (none: an orange dot, waiting on the user), what it says, and its class. */
+const MARKS: Record<Shown, [LucideIcon | null, string, string]> = {
+  awaiting: [null, "Waiting on you", "spec-mark spec-dot"],
+  done: [Check, "Done", "spec-mark done"],
+  in_progress: [LoaderCircle, "In progress", "spec-mark spin"],
+  paused: [CirclePause, "Paused", "spec-mark"],
+  revoked: [CircleStop, "Revoked", "spec-mark"],
+};
 
 interface SpecViewProps {
   thread: Thread;
@@ -58,14 +69,14 @@ export function SpecView({ thread, messages, replying, requests, onAnswer, onSen
   return (
     <div className="spec-view">
       {items.map((item) => (
-        <SpecItem key={item.key} item={item} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
+        <SpecItem key={item.key} item={item} replying={replying} requests={byItem.get(item.id) ?? none} calls={calls} readOnly={readOnly} onAnswer={onAnswer} onSend={onSend} />
       ))}
       {after.length > 0 && <Asks asks={after} />}
     </div>
   );
 }
 
-interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
+interface SpecItemProps extends Pick<SpecViewProps, "replying" | "onAnswer" | "onSend"> {
   item: Item;
   /** What the agent's reply waits for about it (a secret). */
   requests: UserRequest[];
@@ -73,19 +84,28 @@ interface SpecItemProps extends Pick<SpecViewProps, "onAnswer" | "onSend"> {
   readOnly: boolean;
 }
 
-/** A message, as the user sent it; under it, what the agent put to them about it and what they said back; then what it asks of them about it. */
-function SpecItem({ item, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
+/** A message, as the user sent it, its state at its left; under it, what the agent put to them about it and what they said back; then what it asks of them about it. */
+function SpecItem({ item, replying, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
   // An answer about it: "[text n] …"; with no number (from before every message was numbered), "[response] …".
   const send: Reply = (text) => onSend(callText(item.id !== null ? { name: "text", id: item.id, text } : { name: "reply", text }));
   const asks = readOnly ? [] : [...specAsks(item, send), ...requests.map((request) => requestAsk(request, calls.get(request.id), onAnswer))];
   return (
-    // Its number and state, for checks: neither shows.
+    // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does.
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <MessageText title={null} text={item.text} />
+      <div className="spec-message">
+        <Mark shown={shownState(item, replying, requests.length > 0)} />
+        <MessageText title={null} text={item.text} />
+      </div>
       <Followups followups={readOnly ? [...item.followups, ...item.awaiting] : item.followups} />
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
   );
+}
+
+/** A message's state, at its left: an orange dot while what it asked waits on the user, a check once done, else turning while a reply's going, paused while none is. */
+function Mark({ shown }: { shown: Shown }) {
+  const [Icon, label, className] = MARKS[shown];
+  return Icon ? <Icon size={14} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
 }
 
 /** What the agent put to them about it, in order, in a reply's box (its words, its visuals, what it asked); what they said back, as their message. */

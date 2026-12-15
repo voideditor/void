@@ -287,9 +287,12 @@ const HELPERS = () => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
       const column = a.box(q(".messages:not([hidden]) .messages-inner"));
-      const out = { right: [], left: [], icons: [] };
+      const out = { right: [], left: [], icons: [], marks: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
-        for (const bubble of item.querySelectorAll(":scope > .message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        for (const bubble of item.querySelectorAll(":scope > .message, :scope > .spec-message > .message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        // Its state at its left, 8 from its bubble, on its first line's lowercase letters' middle.
+        const [mark, own] = [q(":scope > .spec-message > .spec-mark", item), q(":scope > .spec-message > .message", item)];
+        out.marks.push(a.off(mark, q(".message-text", own)), a.round(a.box(own).left - a.box(mark).right - 8));
         for (const el of item.querySelectorAll(":scope > :is(.reply, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
         for (const line of item.querySelectorAll(".spec-asked .tool-call-head")) out.icons.push(a.off(q("svg", line), q(".tool-call-title", line)));
       }
@@ -298,6 +301,7 @@ const HELPERS = () => {
     check(got.right.length === 12 && near(got.right), `${theme}: each message a bubble at the column's right, as a chat's, an answer too`, got.right);
     check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (the agent's words, a card of what it asks) at the column's left`, got.left);
     check(got.icons.length === 1 && near(got.icons), `${theme}: an asked line's icon on its words' lowercase letters' middle`, got.icons);
+    check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state at its left, 8 from it, on its first line's lowercase letters' middle`, got.marks);
   });
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row

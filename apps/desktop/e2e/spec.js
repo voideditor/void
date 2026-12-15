@@ -3,8 +3,9 @@
 // (or more about item n), a bubble as in Chat view, its number not shown, and under it what the agent put to the user about
 // it, in order: what it told them (tell_user) and drew as its reply, what it asked once answered as a quiet line, their
 // answer as their message; what it asks and waits on under it, as Asks (questions a step each, a review with a field to
-// reply on, a secret), answered as [text n] …, and nothing else of its replies; no states, numbers or buttons on a message
-// (each item's state, read from the chat, kept on it for these checks); a note waiting on no one; messages reaching a reply
+// reply on, a secret), answered as [text n] …, and nothing else of its replies; each message's state as its mark at its
+// left (done a check, turning while a reply's going, paused with none, an orange dot while what it asked waits on the
+// user), no numbers or buttons on it; a note waiting on no one; messages reaching a reply
 // while it runs, between its steps; Working under it all; Stop, and once a reply's cut short with items left, Resume over
 // the input box (not once one ends as the agent ended it, nor once it waits on the user), which has the agent keep going;
 // what names no item (a command to allow, a question asked in Chat view) after the last; the system prompt; a new chat
@@ -148,15 +149,17 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const items = () =>
     page
       .locator(".messages:not([hidden]) .spec-view > .spec-item")
-      .evaluateAll((els) => els.map((el) => `${el.dataset.item || "-"} ${el.querySelector(":scope > .message .message-text").textContent.split("\n")[0].slice(0, 30)} [${el.dataset.state}]`));
+      .evaluateAll((els) => els.map((el) => `${el.dataset.item || "-"} ${el.querySelector(":scope > .spec-message .message-text").textContent.split("\n")[0].slice(0, 30)} [${el.dataset.state}]`));
   /** Item `n` (a number), or the item with these words. */
   const item = (n) =>
     typeof n === "number"
       ? page.locator(`.messages:not([hidden]) .spec-view > .spec-item[data-item="${n}"]`)
-      : page.locator(".messages:not([hidden]) .spec-view > .spec-item", { has: page.locator(":scope > .message:first-child", { hasText: n }) });
+      : page.locator(".messages:not([hidden]) .spec-view > .spec-item", { has: page.locator(":scope > .spec-message", { hasText: n }) });
   const stateOf = (n) => item(n).getAttribute("data-state", { timeout: 2000 }).catch(() => null);
   /** What's under an item's message, in order: each a class (.reply, the agent's; .message, theirs; .asks, what it asks). */
   const under = (n) => item(n).evaluate((el) => [...el.children].slice(1).map((c) => c.classList[0]));
+  /** An item's mark, at its message's left: what it says, and whether it turns. */
+  const markOf = (n) => item(n).locator(":scope > .spec-message > .spec-mark").evaluate((el) => ({ label: el.getAttribute("aria-label"), spin: el.classList.contains("spin") }), null, { timeout: 2000 }).catch(() => null);
   const add = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
@@ -220,8 +223,12 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const asSpec = { placeholder: await page.locator(".thread-composer textarea").getAttribute("placeholder"), conversation: await page.locator(".messages:not([hidden]) .messages-inner > :is(.message, .reply)").count() };
   check(asSpec.placeholder === "Add to spec" && asSpec.conversation === 0, "the chat shows as a spec over the bar, not as its conversation", asSpec);
   check(same(await items(), ["- Plan the app [done]"]), "what was written before is an item of it, unnumbered, done (it has a reply)", await items());
-  const plain = await item("Plan the app").evaluate((el) => ({ children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
-  check(same(plain.children, ["message"]) && plain.buttons === 0 && !plain.words.includes("Here is a plan."), "a message as a chat's bubble, nothing on it (no number, state or button), and nothing of the reply's own words", plain);
+  const plain = await item("Plan the app").evaluate((el) => ({ row: [...el.querySelector(".spec-message").children].map((c) => (c.matches(".spec-mark") ? "spec-mark" : c.classList[0])), children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
+  check(
+    same(plain.row, ["spec-mark", "message"]) && same(plain.children, ["spec-message"]) && plain.buttons === 0 && !plain.words.includes("Here is a plan.") && same(await markOf("Plan the app"), { label: "Done", spin: false }),
+    "a message as a chat's bubble, its state at its left (done: a check), no number or button, and nothing of the reply's own words",
+    { plain, mark: await markOf("Plan the app") },
+  );
 
   // ---- an item: numbered in the chat; what the agent tells the user about it shows under it as its reply, nothing else
   await add(tools(status(1, "in_progress"), ["tell_user", { id: 1, text: "Should the app use **SQLite** or Postgres?" }], status(1, "done")));
@@ -237,6 +244,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const shownText = await page.locator(".messages:not([hidden])").innerText();
   check(!shownText.includes("Tool result") && !shownText.includes("(mock)"), "nothing else of its reply shows", shownText.slice(0, 400));
   check(same(await under(1), ["reply"]) && (await item(1).locator(".asks, button").count()) === 0, "what it told them waits on no one: nothing to answer, mark or reply to", await under(1));
+  const doneMark = await item(1).locator(".spec-mark").evaluate((el) => ({ label: el.getAttribute("aria-label"), check: el.classList.contains("lucide-check") }));
+  check(doneMark.label === "Done" && doneMark.check, "done, its mark a check (not an orange dot: nothing waits on the user)", doneMark);
 
   // ---- more about it, typed with its number: under it, as their message, after what it told them; it's open again, until the
   // agent says it's done again
@@ -253,9 +262,10 @@ const status = (id, state) => ["item_status", { id, status: state }];
   // ---- a message added while a reply runs reaches it between its steps, and the chat keeps the order it went in
   await add(tools(status(2, "in_progress"), ["bash", { command: "sleep 3" }], status(2, "done")));
   await until(async () => (await stateOf(2)) === "in_progress", 10000);
+  check(same(await markOf(2), { label: "In progress", spin: true }), "the item it's on: its mark turning", await markOf(2));
   await add(tools(status(3, "in_progress"), ["tell_user", { id: 3, text: "Seen between steps" }], status(3, "done")));
   await until(async () => (await stateOf(3)) === "queued", 3000);
-  check((await stateOf(3)) === "queued", "added while it works, an item's sent at once", await items());
+  check((await stateOf(3)) === "queued" && same(await markOf(3), { label: "In progress", spin: true }), "added while it works, an item's sent at once: turning, like the rest, while the reply's going", { items: await items(), mark: await markOf(3) });
   await shot("running");
   await until(async () => (await stateOf(3)) === "done", 15000);
   await until(async () => !(await replying()), 15000);
@@ -296,7 +306,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const ask = item(5).locator(":scope > .asks");
   await ask.locator(".question-option").first().waitFor({ timeout: 15000 });
   await until(async () => !(await replying()), 15000);
-  check((await stateOf(5)) === "stopped" && same(await under(5), ["asks"]) && (await ask.locator(".asks-title").innerText()) === "Which database?", "its questions show under it, the agent stopped meanwhile", { state: await stateOf(5), under: await under(5) });
+  check(
+    (await stateOf(5)) === "stopped" && same(await under(5), ["asks"]) && (await ask.locator(".asks-title").innerText()) === "Which database?" && same(await markOf(5), { label: "Waiting on you", spin: false }),
+    "its questions show under it, the agent stopped meanwhile; its mark an orange dot, waiting on the user",
+    { state: await stateOf(5), under: await under(5), mark: await markOf(5) },
+  );
   check((await page.locator(".asks-dock:not([hidden])").count()) === 0, "in Spec view, under its message only: nothing over the input box");
   await shot("asked");
   await ask.locator(".question-option", { hasText: "SQLite" }).click();
@@ -389,7 +403,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => !(await replying()), 15000);
   const listed = saved().messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-list_items").slice(-2).map((p) => p.output);
   const shownItems = await page.locator(".messages:not([hidden]) .spec-view > .spec-item[data-item]").evaluateAll((els) =>
-    els.map((el) => ({ id: Number(el.dataset.item), state: el.dataset.state, text: el.querySelector(":scope > .message .message-text").textContent })),
+    els.map((el) => ({ id: Number(el.dataset.item), state: el.dataset.state, text: el.querySelector(":scope > .spec-message .message-text").textContent })),
   );
   // Listed as the reply went: one the agent was on is in progress, which reads as stopped once the reply's ended.
   const asListed = shownItems.map((i) => ({ ...i, state: i.state === "stopped" ? "in_progress" : i.state }));
@@ -419,10 +433,12 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => !(await replying()), 8000);
   const stopTook = Date.now() - stoppedAt;
   await sleep(1500);
+  const pausedMarks = [await markOf(next), await markOf(another)];
   check(
-    stopShown === "Stop" && sendShown === "Send" && stopTook < 6000 && !(await replying()) && (await stateOf(next)) === "stopped" && (await stateOf(another)) === "queued",
-    "in spec mode, Stop shows while a reply's going, Send once something's typed: Stop ends the reply then, and none starts for the item left",
-    { stopShown, sendShown, stopTook, replying: await replying(), working: await stateOf(next), another: await stateOf(another) },
+    stopShown === "Stop" && sendShown === "Send" && stopTook < 6000 && !(await replying()) && (await stateOf(next)) === "stopped" && (await stateOf(another)) === "queued" &&
+      pausedMarks.every((m) => same(m, { label: "Paused", spin: false })),
+    "in spec mode, Stop shows while a reply's going, Send once something's typed: Stop ends the reply then, and none starts for the item left; both paused, by their marks",
+    { stopShown, sendShown, stopTook, replying: await replying(), working: await stateOf(next), another: await stateOf(another), pausedMarks },
   );
 
   // ---- stopped with items left: Resume over the input box, where Create PR goes (Send stays Send); it sends [keep going], which
@@ -450,6 +466,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await add(tools(status(secretId, "in_progress"), ["ask_user_env_var", { id: secretId, name: "SPEC_TOKEN", reason: "To deploy it." }], status(secretId, "done")));
   const secret = item(secretId).locator(":scope > .asks");
   await secret.locator(".secret-input").waitFor({ timeout: 15000 });
+  check(same(await markOf(secretId), { label: "Waiting on you", spin: false }), "while its reply waits on them for it, the item's mark is an orange dot", await markOf(secretId));
   const secretShown = await item(secretId).evaluate((el) => {
     const asks = el.querySelector(":scope > .asks");
     return {
@@ -525,11 +542,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
     const words = "First line\n\nSecond line";
     await add(words);
     const last = page.locator(".messages:not([hidden]) .spec-view > .spec-item").last();
-    await last.locator(":scope > .message", { hasText: "Second line" }).waitFor({ timeout: 5000 });
+    await last.locator(":scope > .spec-message", { hasText: "Second line" }).waitFor({ timeout: 5000 });
     await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant", 15000);
-    check((await last.locator(":scope > .message .message-text").textContent()) === words, "an item's words as typed, every line, in its bubble");
+    check((await last.locator(":scope > .spec-message .message-text").textContent()) === words, "an item's words as typed, every line, in its bubble");
     await add(`${"A first line long enough to run past the column's edge, ".repeat(6).trim()}\n\n\nThen more.`);
-    await page.locator(".messages:not([hidden]) .spec-view > .spec-item").last().locator(":scope > .message", { hasText: "Then more." }).waitFor({ timeout: 5000 });
+    await page.locator(".messages:not([hidden]) .spec-view > .spec-item").last().locator(":scope > .spec-message", { hasText: "Then more." }).waitFor({ timeout: 5000 });
     await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant", 15000);
     const sideways = await page.evaluate(() => {
       const m = document.querySelector(".messages:not([hidden])");

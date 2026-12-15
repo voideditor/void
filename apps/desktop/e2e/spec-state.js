@@ -2,10 +2,11 @@
 // user's messages ([text n] …, [keep going]; an earlier version's [revoke n] and [done n]) and the agent's tools (item_status,
 // tell_user, ask_user_options, ask_user_text, ask_user_env_var) can follow each other, in a saved chat
 // and in a reply going that took messages in between its steps; what waits on the user about each item (only what it
-// asks: a note is past as it's shown) and what's past (its followups); what a chat's last reply ended waiting for; and
+// asks: a note is past as it's shown) and what's past (its followups); what a message's mark shows; what a chat's last reply
+// ended waiting for; and
 // whether the last reply was cut short. No app: the module itself. Usage: node e2e/spec-state.js
 const path = require("node:path");
-const { interrupted, logOf, open, specOf, waitingFor } = require(path.join(__dirname, "..", "dist", "shared", "specState.js"));
+const { interrupted, logOf, open, shownState, specOf, waitingFor } = require(path.join(__dirname, "..", "dist", "shared", "specState.js"));
 const { callText, sentText, userCall } = require(path.join(__dirname, "..", "dist", "shared", "spec.js"));
 
 let failures = 0;
@@ -202,6 +203,20 @@ const thread = (...messages) => ({ messages: messages.map((m) => ({ id: m.id, ro
   const saved = thread(one, { id: "live-0", role: "assistant", parts: [status(1, "done")] });
   const log = logOf(saved, { id: "live", role: "assistant", metadata: { from: 1 }, parts: [status(1, "in_progress")] });
   check(same(items(log), ["1:done"]), "a reply saved already is read as saved, not as it streamed", items(log));
+}
+
+// ---- what a message's mark shows: waiting on the user (an orange dot) over done, else tied to whether a reply's going; a note
+// on it waits on no one
+{
+  const log = [user("[text 1] a"), user("[text 2] b"), user("[text 3] c"), user("[text 4] d"), user("[text 5] e"), user("[revoke 5]"), reply(status(2, "done"), status(3, "done"), tell(3, "Did it"), ask(4))];
+  const looks = (replying) => specOf(log, replying).map((i) => shownState(i, replying));
+  check(
+    same(looks(true), ["in_progress", "done", "done", "awaiting", "revoked"]) && same(looks(false), ["paused", "done", "done", "awaiting", "revoked"]),
+    "in line: in progress while a reply's going, paused while none is; done, a note on it or not; waiting on the user; revoked",
+    { going: looks(true), idle: looks(false) },
+  );
+  const [first] = specOf(log, false);
+  check(shownState(first, false, true) === "awaiting", "and one whose reply waits on them for a secret: waiting on them");
 }
 
 // ---- what a chat's last reply ended waiting for (ask_user_text naming no item, as chat mode's), until something's said

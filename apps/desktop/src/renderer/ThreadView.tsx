@@ -138,8 +138,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
               onStop={replying ? () => void stop() : undefined}
               onBack={onBack}
               autoFocus={autoFocus}
-              // Nothing floats over the input box while Chat view's asks are there: they'd be under it.
-              suggestion={!spec && asks.length > 0 ? null : (resume ?? suggestion)}
+              suggestion={floating(spec, asks, resume ?? suggestion)}
               onSubmit={submit}
               trailing={<><ModelPicker value={thread.model ?? ""} onChange={onModelChange} onOpenSettings={onOpenSettings} /><PermissionPicker /></>}
             >
@@ -151,6 +150,9 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
     </WorkLinks.Provider>
   );
 }
+
+/** What floats over the input box (Resume, Create PR): nothing while Chat view's asks are over it, as it'd be on them. */
+const floating = (spec: boolean, asks: Ask[], suggestion: ReactNode): ReactNode => (!spec && asks.length > 0 ? null : suggestion);
 
 /** Its input box; archived (restoreOf), a bar in its place: its icon, Archived, and Restore (or Reopen). */
 function InputOrArchived({ restore, children }: { restore: ThreadViewProps["restore"]; children: ReactNode }) {

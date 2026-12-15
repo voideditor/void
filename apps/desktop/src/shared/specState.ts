@@ -67,6 +67,14 @@ export function waitingFor(log: UIMessage[]): { key: string; what: string } | nu
   return typeof awaiting === "string" && typeof id !== "number" ? { key: call.toolCallId, what: awaiting } : null;
 }
 
+/** A message's state as Spec view marks it: waiting on the user (its secret asked for, `asking`, too) over done; else in progress while a reply's going, paused while none is. */
+export function shownState(item: Item, replying: boolean, asking = false): "revoked" | "awaiting" | "done" | "in_progress" | "paused" {
+  if (item.state === "revoked") return "revoked";
+  if (asking || item.awaiting.length > 0) return "awaiting";
+  if (item.state === "done") return "done";
+  return replying ? "in_progress" : "paused";
+}
+
 /** Work left for the agent: not done or dropped, nor waiting on the user's answer. */
 export const open = (item: Item) => item.state !== "done" && item.state !== "revoked" && item.awaiting.length === 0;
 

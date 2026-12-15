@@ -765,7 +765,7 @@ function installRecorder() {
   ];
   /** A spec shows, `text` its first item, its reply done. */
   const specReplied = (text) => [
-    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item > .message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
+    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item > .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
     text,
   ];
   // What changes as a reply streams in.

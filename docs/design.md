@@ -1078,14 +1078,18 @@ last change, as it's left, and as it closes; no Save button.
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
-  Chat view (`.message`, its number not shown), and under each, in the order the agent put them there, its notes
-  (tell_user) and visuals (show_widget) about it, as a reply's words and visuals are; what it asked them about it, once
-  answered, as a call's quiet line (each question, `MessageCircleQuestion`; a secret, `KeyRound`, Asked for its name; what it
-  waited for, its words as a reply's), then their answer as their message. What it asks and waits on is under it (Asks), and
-  what names no message after the last; under it all, while the agent works, Working. Nothing else of its replies (its
-  words, its tool calls) shows, nor anything that holds a message up: no numbers, states, carets or buttons, and nothing
-  marks one done, drops, edits or replies to it. A note or a visual waits on no one. Someone else's task's is the same, its
-  asks as their quiet lines, nothing to answer.
+  Chat view (`.message`, its number not shown) with its state at its left, 8 from it, its middle on its first line's
+  lowercase letters' middle (`.spec-mark`, 14): what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
+  waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
+  `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
+  `CircleStop` in `--faint`. Under each, in the order the agent put them there, its notes (tell_user) and visuals
+  (show_widget) about it, as a reply's words and visuals are; what it asked them about it, once answered, as a call's quiet
+  line (each question, `MessageCircleQuestion`; a secret, `KeyRound`, Asked for its name; what it waited for, its words as
+  a reply's), then their answer as their message. What it asks and waits on is under it (Asks), and what names no message
+  after the last; under it all, while the agent works, Working. Nothing else of its replies (its words, its tool calls)
+  shows, nor anything to act on a message by: no numbers, carets or buttons, and nothing marks one done, drops, edits or
+  replies to it (the agent marks it done, item_status). A note or a visual waits on no one. Someone else's task's is the
+  same, its asks as their quiet lines, nothing to answer.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

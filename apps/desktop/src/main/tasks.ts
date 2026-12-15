@@ -2,6 +2,7 @@ import type { UIMessage } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkItem, WorkLog } from "../shared/types";
 import { signal as kill, spawnChild } from "./children";
+import { watch } from "./runaway";
 import { commandLine, shellEnv } from "./shellEnv";
 
 /** The start and end of long output, which is where errors and summaries are. */
@@ -66,13 +67,20 @@ async function spawn(command: string, cwd: string, env: Record<string, string>):
   };
   child.stdout?.on("data", append);
   child.stderr?.on("data", append);
+  // One that runs away (hundreds of processes, or most of the memory): stopped at once, all of it, saying why (runaway.ts).
+  const unwatch = watch(child.pid, (why) => {
+    proc.output += `\n${why}\n`;
+    kill(child.pid, true, "SIGKILL");
+  });
   proc.done = new Promise((resolve) => {
     child.on("error", (err) => {
+      unwatch();
       proc.output += `${err.message}\n`;
       proc.exitCode ??= 127;
       resolve();
     });
     child.on("close", (code, signal) => {
+      unwatch();
       proc.exitCode = code ?? (signal ? 128 : 1);
       proc.signal = code === null ? signal : null;
       resolve();

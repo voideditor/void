@@ -121,6 +121,26 @@ const launch = async () => {
   const output = resultOf("task_output");
   check(output?.running === false && output.failed === true && output.report.includes("[Stopped.]"), "task_output says it's stopped", output);
 
+  // ---- a runaway: a command in the background that starts 400 processes is stopped, all of it, within a check or two
+  // (every 5 s, runaway.ts), its report to the chat saying why
+  const pids = () => {
+    try {
+      return execFileSync("pgrep", ["-f", "sleep 27183"]).toString().trim().split("\n").filter(Boolean).length;
+    } catch {
+      return 0;
+    }
+  };
+  await ask(tool("bash", { command: "for i in $(seq 1 400); do sleep 27183 & done; wait", run_in_background: true }));
+  const flooded = await until(() => pids() > 256 && pids(), 15000);
+  const stoppedAll = await until(() => pids() === 0, 20000);
+  const told = await until(() => saved().messages.find((m) => m.role === "user" && (m.text ?? "").startsWith("[agent report] ") && m.text.includes("Stopped by the app")), 15000);
+  check(
+    flooded > 256 && !!stoppedAll && !!told && told.text.includes("past its limit of 256 processes"),
+    "a command that runs away (400 processes) is stopped, all of it, and its chat's told why",
+    { flooded, left: pids(), told: told?.text?.slice(0, 400) },
+  );
+  if (pids()) execFileSync("pkill", ["-f", "sleep 27183"]);
+
   // ---- quit: a command in the background, and a terminal's, end with the app
   let marks = await start(1);
   await app.close();

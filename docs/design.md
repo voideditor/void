@@ -1076,7 +1076,10 @@ last change, as it's left, and as it closes; no Save button.
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   background task, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
   project's secrets hidden); a preview's server too, once it served (A preview). In Chat view, the same line as a task's
-  agent's report. A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
+  agent's report. A command that runs away (an agent's, in the background or not, or a preview's server: past 256
+  processes, or half the computer's memory, counted every 5 s, `main/runaway.ts`) is stopped at once, all of it, the end of
+  what it printed saying why ("[Stopped by the app: it was running 412 processes using 19.6 GB, past its limit …]"), so
+  one can't take the computer down (a dev server once spawned thousands of workers, 156 GB). A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
   the chat, never into a command running there (Couldn’t run the command, "The terminal’s running a command.", instead). The
   terminal's shell marks where each command's output starts and ends (OSC 133's C and D, from its own hooks, the user's
   startup files read as before: zsh's through a ZDOTDIR of the app's whose .zshenv puts theirs back, bash's through an

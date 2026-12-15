@@ -6,14 +6,13 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "agents");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -41,7 +40,7 @@ async function until(fn, timeout = 15000) {
   for (;;) {
     const value = await fn();
     if (value || Date.now() - start > timeout) return value;
-    await sleep(200);
+    await sleep(25);
   }
 }
 
@@ -361,15 +360,15 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   await shot("dark-rows", { x: 0, y: 0, width: 1300, height: 420 });
   await page.evaluate(() => window.api.setTheme("light"));
 
-  // ---- a new chat there suggests going on with the newest of them, each with its logo; one picked is attached
+  // ---- a new chat there suggests going on with the three newest of them, each with its logo; one picked is attached
   const suggested = () => page.locator(".new-chat-agents .new-chat-agent .label").allTextContents();
   await newChatIn("feature");
-  await until(async () => (await suggested()).length === 4);
+  await until(async () => (await suggested()).length > 0);
   check(
-    JSON.stringify(await suggested()) === JSON.stringify(["Add the feature flag", "Feature work in Codex", "untitled but asked", "Cursor in feature"]) &&
+    JSON.stringify(await suggested()) === JSON.stringify(["Add the feature flag", "Feature work in Codex", "untitled but asked"]) &&
       JSON.stringify(await selectedRows()) === JSON.stringify(["demo"]) &&
       ((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("feature"),
-    "a worktree with no chat of the app's (no task on the Kanban): picked in the Kanban's box, a new chat there suggests going on with its other agents' chats, newest first; an untitled OpenCode session is named by its first message",
+    "a worktree with no chat of the app's (no task on the Kanban): picked in the Kanban's box, a new chat there suggests going on with its other agents' chats, the three newest, newest first (Cursor's, the oldest of four, not); an untitled OpenCode session is named by its first message",
     await suggested(),
   );
   const agentOf = { "Add the feature flag": "claude", "Feature work in Codex": "codex", "Cursor in feature": "cursor", "untitled but asked": "opencode" };
@@ -385,32 +384,44 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
       };
     }),
   );
-  check(suggestionLogos.length === 4 && suggestionLogos.every((t) => t.logo === agentOf[t.title] && !t.titled), "each has its agent's logo, with no title of its own (no native tooltip)", suggestionLogos);
-  check((await page.locator(".new-chat-agents-head").innerText()) === "Continue in Void", "under the header: Continue in Void", await page.locator(".new-chat-agents-head").innerText());
+  check(suggestionLogos.length === 3 && suggestionLogos.every((t) => t.logo === agentOf[t.title] && !t.titled), "each has its agent's logo, with no title of its own (no native tooltip)", suggestionLogos);
+  check((await page.locator(".new-chat-agents-head").innerText()) === "Continue in Void", "under the heading Continue in Void", await page.locator(".new-chat-agents-head").innerText());
   check(
     suggestionLogos.every((t) => (agentOf[t.title] === "claude" ? t.fill === "rgb(217, 119, 87)" : t.fill === t.color)),
     "Claude’s in its orange, the others in the color of the text around them",
     suggestionLogos,
   );
   await shot("light-suggestions", undefined);
-  // The Kanban's box, at its bottom, the list under it as tall as five of them, whatever's attached.
+  // The Kanban's box, at its bottom, the list over it, 8 above it, its three rows 2 apart; whatever's attached, it stays so.
   const placed = () =>
     page.evaluate(() => {
       const kanban = document.querySelector(".kanban").getBoundingClientRect();
-      const box = document.querySelector(".kanban .new-chat .composer").getBoundingClientRect();
-      const list = document.querySelector(".kanban .new-chat-agents-list").getBoundingClientRect();
-      return { bottom: Math.round(box.bottom), top: Math.round(box.top), listTop: Math.round(list.top), listHeight: Math.round(list.height), under: Math.round(kanban.bottom - list.bottom) };
+      const box = document.querySelector(".kanban .new-chat .composer-box").getBoundingClientRect();
+      const list = document.querySelector(".kanban .new-chat-agents").getBoundingClientRect();
+      const rows = [...document.querySelectorAll(".kanban .new-chat-agent")].map((r) => r.getBoundingClientRect());
+      return {
+        bottom: Math.round(box.bottom),
+        top: Math.round(box.top),
+        listBottom: Math.round(list.bottom),
+        rows: rows.map((r) => Math.round(r.height)),
+        apart: rows.slice(1).map((r, i) => Math.round(r.top - rows[i].bottom)),
+        under: Math.round(kanban.bottom - box.bottom),
+      };
     });
   const unattached = await placed();
   check(
-    unattached.listHeight === 148 && unattached.listTop > unattached.bottom && unattached.under >= 0 && unattached.under <= 24,
-    "the Kanban's box, at its bottom: the list under it is as tall as five, with four in it",
+    unattached.top - unattached.listBottom === 8 && JSON.stringify(unattached.rows) === "[28,28,28]" && JSON.stringify(unattached.apart) === "[2,2]" && unattached.under >= 0 && unattached.under <= 60,
+    "the Kanban's box, at its bottom: the list over it, 8 above it, three rows 2 apart",
     unattached,
   );
   await page.locator(".new-chat-agent", { hasText: "Add the feature flag" }).click();
   await page.locator(".composer .file-chip").waitFor({ timeout: 10000 });
   const attached = await placed();
-  check(attached.bottom === unattached.bottom && attached.listTop === unattached.listTop && attached.top < unattached.top, "attached, the box grows up: its bottom and the list under it stay where they were", { unattached, attached });
+  check(
+    attached.bottom === unattached.bottom && attached.top < unattached.top && attached.top - attached.listBottom === 8,
+    "attached, the box grows up: its bottom stays where it was, the list over it going up with its top",
+    { unattached, attached },
+  );
   await page.locator(".new-chat-agent", { hasText: "Add the feature flag" }).click();
   await sleep(300);
   check(

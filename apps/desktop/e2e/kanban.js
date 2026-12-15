@@ -9,13 +9,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "kanban");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -60,7 +59,16 @@ const T = {
 };
 fs.writeFileSync(path.join(DATA, "threads", `${T.id}.json`), JSON.stringify(T));
 const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json"));
-const savedThreads = () => threadFiles().map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+/** A chat's file read; none for one deleted since its folder was listed (an agent's ×, as it's polled). */
+const readThread = (f) => {
+  try {
+    return [JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))];
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+};
+const savedThreads = () => threadFiles().flatMap(readThread);
 const savedTitled = (title) => savedThreads().find((t) => t.title === title);
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
 const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8"));
@@ -91,7 +99,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -245,10 +253,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     await page.mouse.down();
     await page.mouse.move(a.x + 10, a.y + a.height / 2 + (b.y > a.y ? 8 : -8), { steps: 3 });
     await page.mouse.move(a.x + 10, b.y + b.height / 2, { steps: 12 });
-    await sleep(150);
-    // Mid-drag: no Start shows, on the row passed over nor on the one held (its card, under the pointer).
+    // Mid-drag (its card over the board, drawn with the board's drag): no Start shows, on the row passed over nor on the one
+    // held (its card, under the pointer).
+    await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
     runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).visibility === "visible").length));
     await page.mouse.up();
+    // Let go: dnd-kit takes every click for 50 ms after a drag (a listener it drops on a timer of its own), and the drop's saved.
     await sleep(300);
   };
   const runs = [];
@@ -291,7 +301,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.mouse.down();
   await page.mouse.move(heldAt.x + 10, heldAt.y + heldAt.height / 2 - 8, { steps: 3 });
   await page.mouse.move(heldAt.x + 10, heldAt.y + heldAt.height / 2 - 40, { steps: 8 });
-  await sleep(200);
+  // The drag drawn: its card over the board, and its room in the list, together.
+  await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
   const stack = await page.evaluate(() => {
     const s = document.querySelector(".drag-stack");
     const card = s?.querySelector(".drag-stack-card");
@@ -337,7 +348,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
-  const footer = await until(() => savedTitled("Add a footer"));
+  // Saved once its worktree's made, which can take a while on a busy machine.
+  const footer = await until(() => savedTitled("Add a footer"), 20000);
   // Its page shows at once, quiet; then the task itself, with its +, once it's made.
   await page.locator('.main-header button[aria-label="New agent"]').waitFor({ timeout: 10000 });
   check(!!footer?.worktreePath && !footer.unassigned && footer.visibility === "shared", "Enter starts it in a worktree of its own, shared", footer && { worktreePath: footer.worktreePath, visibility: footer.visibility });
@@ -477,6 +489,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".alert").waitFor();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
+  // Its mark in the layout goes after its chat (main/projects.ts, forget).
+  await until(() => !(agent.worktreePath in layout().branches), 5000);
   check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Swarm Manager");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Swarm Manager"]) && (await shownTab()) === "Swarm Manager", "and the task's Swarm Manager shows", { tabs: await tabs(), shown: await shownTab() });

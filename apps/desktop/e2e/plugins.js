@@ -14,13 +14,12 @@ const { _electron: electron } = require("playwright-core");
 const { createHash, randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "plugins");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin"); // a stand-in GitHub CLI, and a stand-in npx
@@ -52,7 +51,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 const readJson = (file) => {

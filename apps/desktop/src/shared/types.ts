@@ -87,6 +87,12 @@ export interface Project {
   /** The branch its pull requests go into; null without a folder, or when there's none to tell. */
   defaultBranch: string | null;
   /**
+   * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
+   * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
+   * (or with its folder gone).
+   */
+  branch: string | null;
+  /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
    */

@@ -6,13 +6,14 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "browser");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "browser");
 const DATA = path.join(WORK, "data");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -35,7 +36,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 
@@ -70,7 +71,7 @@ server.connect(new StdioServerTransport());
 `,
 );
 fs.writeFileSync(path.join(BIN, "npx"), `#!/bin/sh\necho "$@" >> ${JSON.stringify(CALLS)}\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(STDIO_SERVER)} "$@"\n`, { mode: 0o755 });
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const threads = () => savedChats(DATA);
 
 // ---- a local site: something for each tool to do
 const LAB = `<!doctype html><html><head><title>Lab</title>
@@ -104,7 +105,9 @@ const LAB = `<!doctype html><html><head><title>Lab</title>
   });
 </script>
 </body></html>`;
-const LONG = `<!doctype html><title>Long</title><body>${"<p>" + "Lorem ipsum dolor sit amet. ".repeat(3000) + "</p>"}${Array.from({ length: 1200 }, (_, i) => `<button>Button ${i + 1}</button>`).join("")}</body>`;
+// Its words joined by no-break spaces: the mock model streams a tool's result a word at a time, and a page of them spaced was
+// 700 words, 10 s.
+const LONG = `<!doctype html><title>Long</title><body>${"<p>" + "Lorem ipsum dolor sit amet. ".replaceAll(" ", "\u00a0").repeat(3000) + "</p>"}${Array.from({ length: 1200 }, (_, i) => `<button>Button ${i + 1}</button>`).join("")}</body>`;
 const server = http.createServer((req, res) => {
   if (req.url === "/api/data") {
     res.setHeader("content-type", "application/json");
@@ -123,7 +126,7 @@ const server = http.createServer((req, res) => {
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
   const gpu = /^(\[[^\]]*ERROR:(gpu\/command_buffer\/service\/shared_image\/shared_image_manager\.cc:\d+\] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox\.|components\/viz\/service\/display_embedder\/skia_output_device_buffer_queue\.cc:\d+\] Invalid mailbox\.)\s*)+$/;
-  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
+  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -166,7 +169,13 @@ const server = http.createServer((req, res) => {
   }
   /** Several calls in one reply, each in turn. */
   const calls = (...lines) => ask(lines.map(([name, input]) => line(name, input ?? {})).join("\n"));
-  const js = async (code) => (await call("browser_eval", { code })).out?.value;
+  /** What `code` gives in the tab's page (its last expression's value), read there directly: the one page of the site open. */
+  const js = (code) =>
+    app.evaluate(({ webContents }, [site, code]) => {
+      const shown = webContents.getAllWebContents().filter((wc) => wc.getURL().startsWith(`${site}/`));
+      if (shown.length !== 1) throw new Error(`${shown.length} pages of the site open`);
+      return shown[0].executeJavaScript(`{ ${code} }`);
+    }, [site, code]);
   const ref = async (query) => /^\[(e\d+)\]/.exec((await call("browser_find", { query })).out?.found?.[0] ?? "")?.[1];
 
   await call("browser_open", { url: `${site}/` });

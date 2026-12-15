@@ -6,13 +6,13 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "drop");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -50,8 +50,7 @@ const DOT = { name: "dot.png", type: "image/png", base64: PNG };
 const BINARY = { name: "data.bin", type: "application/octet-stream", bytes: [0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe] };
 const NOTES = { name: "notes.txt", type: "text/plain", text: "remember the cart" };
 const PLAN = { name: "plan.md", type: "", text: "# Plan\n\n- shelves\n" };
-const savedThreads = () =>
-  fs.readdirSync(path.join(DATA, "threads")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const savedThreads = () => savedChats(DATA);
 const decoded = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString("utf8");
 const partsOf = (message) =>
   (message.parts ?? []).map((p) => (p.type === "file" ? `${p.type} ${p.mediaType} ${p.filename}` : `${p.type} ${p.text}`));

@@ -16,16 +16,19 @@
 // scrollbar showing, as it does for a script's scroll. In light and dark, at a few widths, with the
 // column beside the chat open and closed (each tab's own, and each chat's outside one: opened in each task's own chat's and
 // one agent's, the other agents' kept closed, so tabs shown one after another have theirs open and closed).
-// Usage: node e2e/flicker.js
+// Its parts, in turn: PARTS. Run alone, it goes through all of them in one app; given one (e2e/run.js runs each apart, at
+// once: --parts lists them), just that one, on a world and app of its own, first left as the parts before it leave what it
+// relies on (its size and theme, the column beside the chat, a terminal started at another width).
+// Usage: node e2e/flicker.js [part]; --parts lists them.
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "flicker");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -42,8 +45,30 @@ const ADDED = path.join(WORK, "added");
 // A project whose folder goes before a task's sent in it: its task can't be made.
 const LOST = path.join(WORK, "lost");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PARTS = [
+  "1200, light",
+  "1200, light: the column's tabs",
+  "1200, light: long chats",
+  "a reply streaming, a spec",
+  "900, dark",
+  "900, dark: the column's tabs",
+  "1600, light, no side column",
+  "1600, light, no side column: long chats",
+  "what's made",
+];
+if (process.argv[2] === "--parts") {
+  console.log(JSON.stringify(PARTS));
+  process.exit(0);
+}
+const ONLY = process.argv[2] ?? null;
+if (ONLY && !PARTS.includes(ONLY)) {
+  console.error(`No part named ${ONLY}. Its parts: ${PARTS.join(", ")}.`);
+  process.exit(2);
+}
+/** Whether `name`'s part is gone through: all of them, run alone. */
+const part = (name) => !ONLY || ONLY === name;
 /** The chats as saved. */
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const saved = () => savedChats(DATA);
 let failures = 0;
 function check(ok, what, got) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1500)}`}`);
@@ -678,7 +703,6 @@ function installRecorder() {
     await sure.waitFor();
     await show(`${label}: its tab's × (an agent's), Delete, on the chat shown`, await click(sure), backTo("Delta one", AGENTS[`Doomed ${n}`][1]));
 
-    if ((await page.locator(".side").count()) > 0) await sideTabs(label, n === 1);
   };
 
   /**
@@ -699,35 +723,46 @@ function installRecorder() {
     }
   };
 
-  // ---- 1200 wide, light, the column beside the chat open
-  await columns(true);
-  await pass("1200, light", 1);
-  await heavy("1200, light");
+  // ---- 1200 wide, light, the column beside the chat open: its pass, the column's tabs (a shell starting), the long chats
+  if (part("1200, light")) {
+    await columns(true);
+    await pass("1200, light", 1);
+  }
+  if (part("1200, light: the column's tabs")) {
+    if (ONLY) await columns(true);
+    await sideTabs("1200, light", true);
+  }
+  if (part("1200, light: long chats")) {
+    if (ONLY) await columns(true);
+    await heavy("1200, light");
+  }
 
   // ---- while a reply streams: what's opened stays where it is, and the chat keeps to its bottom otherwise
-  await open("Alpha two");
-  const words = Array.from({ length: 300 }, (_, i) => `w${i}`).join(" ");
-  await page.fill(".composer textarea", [`/tool bash {"command":"echo one"}`, `/tool bash {"command":"echo two"}`, `/tool bash {"command":"echo ${words}"}`].join("\n"));
-  await page.press(".composer textarea", "Enter");
-  await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Tool result"), null, { timeout: 30000 });
-  {
-    const { frames } = await record(() => sleep(500), () => true);
-    check(frames.length > 10 && frames.every((f) => f.gap <= 1), "while a reply streams, every frame shows the chat at its bottom", short(frames.filter((f) => f.gap > 1)));
-    check(noBar([await scrollbar()]), "while a reply streams: no scrollbar shows");
-    // It moves as the reply streams: clicked where it is.
-    await page.evaluate(() => {
-      document.querySelector("[data-clicked]")?.removeAttribute("data-clicked");
-      [...document.querySelectorAll(".messages-inner > .reply")].at(-1).querySelector(".tool-group-head").setAttribute("data-clicked", "");
-    });
-    const opening = await record(
-      () => page.evaluate(() => document.querySelector("[data-clicked]").click()),
-      () => document.querySelector("[data-clicked]").getAttribute("aria-expanded") === "true",
-    );
-    const at = opening.frames.findIndex((f) => f.open !== opening.frames[0].open);
-    const after = opening.frames.slice(at);
-    check(at > 0 && after.every((f) => f.open === after[0].open), "opening a group of tool calls while a reply streams: it opens once", short(opening.frames));
-    check(after.every((f) => f.clicked === opening.frames[at - 1].clicked), "opening a group of tool calls while a reply streams: it stays where it is", short(opening.frames.slice(at - 1)));
-    check(noBar(opening.bars), "opening a group of tool calls while a reply streams: no scrollbar shows", opening.bars);
+  if (part("a reply streaming, a spec")) {
+    if (ONLY) await columns(true);
+    await open("Alpha two");
+    const words = Array.from({ length: 300 }, (_, i) => `w${i}`).join(" ");
+    await page.fill(".composer textarea", [`/tool bash {"command":"echo one"}`, `/tool bash {"command":"echo two"}`, `/tool bash {"command":"echo ${words}"}`].join("\n"));
+    await page.press(".composer textarea", "Enter");
+    await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Tool result"), null, { timeout: 30000 });
+    {
+      const { frames } = await record(() => sleep(500), () => true);
+      check(frames.length > 10 && frames.every((f) => f.gap <= 1), "while a reply streams, every frame shows the chat at its bottom", short(frames.filter((f) => f.gap > 1)));
+      check(noBar([await scrollbar()]), "while a reply streams: no scrollbar shows");
+      // It moves as the reply streams: clicked where it is.
+      await page.evaluate(() => {
+        document.querySelector("[data-clicked]")?.removeAttribute("data-clicked");
+        [...document.querySelectorAll(".messages-inner > .reply")].at(-1).querySelector(".tool-group-head").setAttribute("data-clicked", "");
+      });
+      const opening = await record(
+        () => page.evaluate(() => document.querySelector("[data-clicked]").click()),
+        () => document.querySelector("[data-clicked]").getAttribute("aria-expanded") === "true",
+      );
+      const at = opening.frames.findIndex((f) => f.open !== opening.frames[0].open);
+      const after = opening.frames.slice(at);
+      check(at > 0 && after.every((f) => f.open === after[0].open), "opening a group of tool calls while a reply streams: it opens once", short(opening.frames));
+      check(after.every((f) => f.clicked === opening.frames[at - 1].clicked), "opening a group of tool calls while a reply streams: it stays where it is", short(opening.frames.slice(at - 1)));
+      check(noBar(opening.bars), "opening a group of tool calls while a reply streams: no scrollbar shows", opening.bars);
   }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
 
@@ -743,76 +778,112 @@ function installRecorder() {
   await show("a spec's row", await click(row("Spec chat")), () => document.querySelectorAll(".messages:not([hidden]) .spec-view .spec-item").length === 2);
   await show("Back, from a spec: its project's Kanban", await click(back), kanban());
   await show("another chat's row, after a spec", await click(row("Alpha one")), shown("Alpha one"));
+  }
 
-  // ---- 900 wide, dark, the column beside the chat open; then 1600 wide, light, closed
-  await resize(900);
-  await theme("dark");
-  await sleep(400);
-  await pass("900, dark", 2);
-  await resize(1600);
-  await theme("light");
-  await columns(false);
-  await sleep(400);
-  await pass("1600, light, no side column", 3);
-  await heavy("1600, light, no side column");
+  // ---- 900 wide, dark, the column beside the chat open: its pass, the column's tabs (a shell shown at a width it wasn't at)
+  /** 900 wide, dark, the column beside the chat open, as the parts before leave it. */
+  const at900 = async () => {
+    await resize(900);
+    await theme("dark");
+    await sleep(400);
+  };
+  if (part("900, dark")) {
+    if (ONLY) await columns(true);
+    await at900();
+    await pass("900, dark", 2);
+  }
+  if (part("900, dark: the column's tabs")) {
+    // On its own: the column open, and the terminal it shows again started first, at 1200, as the 1200 part leaves it.
+    if (ONLY) {
+      await columns(true);
+      await open("Alpha two");
+      await openByHand(page);
+      await (await click(page.locator('.side-new-option:has-text("Terminal")')))();
+      await page.waitForFunction(...front("terminal"));
+      await (await click(page.locator('.side-tab[data-side-tab="terminal"] .side-tab-close')))();
+      await page.waitForFunction(() => !document.querySelector('.side-tab[data-side-tab="terminal"]') && !!document.querySelector(".side-body .side-new"));
+      await at900();
+    }
+    await sideTabs("900, dark", false);
+  }
+
+  // ---- 1600 wide, light, the column beside the chat closed: its pass (no column's tabs, with none open), the long chats
+  /** 1600 wide, light, every column closed, as the parts before leave it. */
+  const at1600 = async () => {
+    await resize(1600);
+    await theme("light");
+    await columns(false);
+    await sleep(400);
+  };
+  if (part("1600, light, no side column")) {
+    await at1600();
+    await pass("1600, light, no side column", 3);
+  }
+  if (part("1600, light, no side column: long chats")) {
+    if (ONLY) await at1600();
+    await heavy("1600, light, no side column");
+  }
 
   // ---- the column beside the chat open again: Refresh, what's made, the worktree shown archived and deleted
-  await columns(true);
-  await sleep(400);
-  /** The chat shows, the last message from the user in it `text`, numbered ("[text 3] " before it); sent from the Kanban's box, none's left. */
-  const going = (text) => [
-    (text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.replace(/^\[text \d+\] /, "") === text,
-    text,
-  ];
-  /** A spec shows, `text` its first item, its reply done. */
-  const specReplied = (text) => [
-    (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
-    text,
-  ];
-  // What changes as a reply streams in.
-  const streaming = ["count", "content", "top", "gap", "open"];
+  if (part("what's made")) {
+    // On its own, as wide as the 1600 pass leaves it.
+    if (ONLY) await resize(1600);
+    await columns(true);
+    await sleep(400);
+    /** The chat shows, the last message from the user in it `text`, numbered ("[text 3] " before it); sent from the Kanban's box, none's left. */
+    const going = (text) => [
+      (text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.replace(/^\[text \d+\] /, "") === text,
+      text,
+    ];
+    /** A spec shows, `text` its first item, its reply done. */
+    const specReplied = (text) => [
+      (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
+      text,
+    ];
+    // What changes as a reply streams in.
+    const streaming = ["count", "content", "top", "gap", "open"];
 
-  // A new worktree's page, from its project's row, clicked (its Kanban); its chat, sent: its page at once, whole, as it's made
-  // (its worktree's made meanwhile), a spec with the message its first item; then its reply.
-  const project = projectRow("demo");
-  /** The Kanban shows, its box's pickers settled: on `worktree`, if given; the Kanban of `project`, if given, whose row's there. */
-  const newPage = (worktree, project) => [
-    ([worktree, project]) =>
-      !!document.querySelector(".new-chat") &&
-      !document.querySelector(".select-menu") &&
-      (worktree === null || document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === worktree) &&
-      (project === null || (document.querySelector(".kanban .board-title")?.textContent === `${project}` && [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === project))),
-    [worktree, project],
-  ];
-  await project.hover();
-  await show("a project's row, clicked: its Kanban", await click(project), newPage("New worktree", null));
-  await page.fill(".new-chat .composer textarea", "Make the first page");
-  await sleep(300);
-  {
-    // From its first frame as it'll be once made, but for its reply (the input box's Stop, then its send button, among it).
-    const after = await arrive(
-      "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
-      () => page.press(".new-chat .composer textarea", "Enter"),
-      specReplied("Make the first page"),
-      [...streaming, "said", "buttons"],
-    );
-    const [first] = after;
-    check(
-      !!first && first.title === "Make the first page" && !!first.back && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
-      "a new worktree's chat, sent: its first frame has Back, its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
-      short(after.slice(0, 1)),
-    );
-    // Its reply, asked for with its page, waited for the chat to be saved: it replied, and no error showed.
-    const errors = await page.locator(".error-popup").allInnerTexts();
-    const replied = saved().find((t) => t.title === "Make the first page")?.messages.some((m) => m.role === "assistant");
-    check(!!replied && errors.length === 0, "a new worktree's chat, sent: its reply, asked for at once, given once it's saved, no error", { replied, errors });
+    // A new worktree's page, from its project's row, clicked (its Kanban); its chat, sent: its page at once, whole, as it's made
+    // (its worktree's made meanwhile), a spec with the message its first item; then its reply.
+    const project = projectRow("demo");
+    /** The Kanban shows, its box's pickers settled: on `worktree`, if given; the Kanban of `project`, if given, whose row's there. */
+    const newPage = (worktree, project) => [
+      ([worktree, project]) =>
+        !!document.querySelector(".new-chat") &&
+        !document.querySelector(".select-menu") &&
+        (worktree === null || document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === worktree) &&
+        (project === null || (document.querySelector(".kanban .board-title")?.textContent === `${project}` && [...document.querySelectorAll(".tree .row .label")].some((l) => l.textContent === project))),
+      [worktree, project],
+    ];
+    await project.hover();
+    await show("a project's row, clicked: its Kanban", await click(project), newPage("main", null));
+    await page.fill(".new-chat .composer textarea", "Make the first page");
+    await sleep(300);
+    {
+      // From its first frame as it'll be once made, but for its reply (the input box's Stop, then its send button, among it).
+      const after = await arrive(
+        "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
+        () => page.press(".new-chat .composer textarea", "Enter"),
+        specReplied("Make the first page"),
+        [...streaming, "said", "buttons"],
+      );
+      const [first] = after;
+      check(
+        !!first && first.title === "Make the first page" && !!first.back && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
+        "a new worktree's chat, sent: its first frame has Back, its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
+        short(after.slice(0, 1)),
+      );
+      // Its reply, asked for with its page, waited for the chat to be saved: it replied, and no error showed.
+      const errors = await page.locator(".error-popup").allInnerTexts();
+      const replied = saved().find((t) => t.title === "Make the first page")?.messages.some((m) => m.role === "assistant");
+      check(!!replied && errors.length === 0, "a new worktree's chat, sent: its reply, asked for at once, given once it's saved, no error", { replied, errors });
   }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
 
   // A message sent in a chat as it's made (its worktree still being made): it waits, and goes in once the chat's saved, the
   // spec's second item; no error.
   await (await click(projectRow("demo")))();
-  await page.waitForFunction(...newPage("New worktree", null));
+  await page.waitForFunction(...newPage("main", null));
   await page.fill(".new-chat .composer textarea", "Make the second page");
   await page.press(".new-chat .composer textarea", "Enter");
   await page.locator(".chat-place .thread-composer textarea").waitFor();
@@ -840,7 +911,7 @@ function installRecorder() {
   // A task added to the backlog (⌘Enter in the board's box): its row on the board in the frame the box empties, the board's
   // other tasks staying as they are, it among them as it's saved.
   await (await click(projectRow("demo")))();
-  await page.waitForFunction(...newPage("New worktree", null));
+  await page.waitForFunction(...newPage("main", null));
   await page.fill(".new-chat .composer textarea", "Plan the launch");
   await sleep(300);
   {
@@ -921,16 +992,19 @@ function installRecorder() {
       () => page.press(".new-chat .composer textarea", "Enter"),
       () => !!document.querySelector(".error-popup") && document.querySelector(".new-chat .composer textarea")?.value === "Make it anyway",
     );
-    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page]);
+    // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
+    // there (No folder, its first pill's words), once it's back.
+    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
     const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat board",
-      "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box",
-      short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1])),
+      order.join(" ") === "board chat board" && frames[0].page.startsWith("main · ") && frames.at(-1).page.startsWith("No folder · "),
+      "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box; its folder found gone, its Worktree picker says so",
+      short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(errors.length === 1 && errors[0].includes("isn’t there any more") && !saved().some((t) => t.title === "Make it anyway"), "a task that can't be made: one error, saying why, and no chat left of it", { errors });
+  }
   }
 
   closing = true;

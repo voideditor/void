@@ -4,13 +4,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "tools");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -37,7 +36,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 
@@ -100,7 +99,7 @@ const server = http.createServer((req, res) => {
       timeout: 30000,
     });
     // Playwright's inspector prints when it detaches; that's not the app.
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
+    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -151,8 +150,8 @@ const server = http.createServer((req, res) => {
       const t = threads().find((t) => t.id === threadId);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
     }, `the reply to ${text}`);
+    // Shown whole: Send's back in the frame its last words are drawn in (the chat's status and messages are drawn together).
     await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
-    await page.waitForTimeout(200);
     return { saved, reply: page.locator(".reply").last(), asked };
   }
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -282,13 +281,20 @@ const server = http.createServer((req, res) => {
   // It follows the app between light and dark. (Playwright pins the page to light mode; let the app decide.)
   await page.emulateMedia({ colorScheme: null });
   const termText = () => page.locator(".terminal-view .xterm-rows").evaluate((el) => getComputedStyle(el).color);
-  await page.evaluate(() => window.api.setTheme("light"));
-  await page.waitForFunction(() => !matchMedia("(prefers-color-scheme: dark)").matches);
-  await page.waitForTimeout(100);
+  /** Sets the app's theme, then waits for the page to be told its color scheme changed, if it does: the terminal's query, the older, is told first, and restyles it. */
+  const scheme = (theme, dark) =>
+    page.evaluate(
+      async ([theme, dark]) => {
+        const query = matchMedia("(prefers-color-scheme: dark)");
+        const told = query.matches === dark ? null : new Promise((resolve) => query.addEventListener("change", resolve, { once: true }));
+        await window.api.setTheme(theme);
+        await Promise.race([told, new Promise((resolve) => setTimeout(resolve, 5000))]);
+      },
+      [theme, dark],
+    );
+  await scheme("light", false);
   const lightText = await termText();
-  await page.evaluate(() => window.api.setTheme("dark"));
-  await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
-  await page.waitForTimeout(100);
+  await scheme("dark", true);
   const darkText = await termText();
   await page.evaluate(() => window.api.setTheme("system"));
   await page.emulateMedia({ colorScheme: "light" });

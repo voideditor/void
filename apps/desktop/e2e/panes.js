@@ -4,14 +4,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const http = require("node:http");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "panes");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -135,7 +134,7 @@ const server = http.createServer((req, res) => {
   };
   const near = (a, b) => Math.abs(a - b) <= 1;
   const until = async (fn, ms = 3000) => {
-    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await fn()) return true;
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(25)) if (await fn()) return true;
     return false;
   };
   /** Types a command in the terminal and waits for `expect` in what it shows. */

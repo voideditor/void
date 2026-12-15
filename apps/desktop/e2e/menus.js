@@ -7,13 +7,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "menus");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -288,14 +287,21 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.click('.new-chat button[aria-label="Worktree"]');
   const branches = await page.getByRole("option").evaluateAll((els) => els.map((e) => [e.textContent, e.querySelector("svg:not(.lucide-check)")?.getAttribute("class")]));
   check(
-    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "New worktree"]) &&
+    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "main"]) &&
       branches.slice(0, 3).every((b) => b[1].includes("lucide-git-branch")) &&
       branches[3][1].includes("lucide-plus"),
-    "each branch has the branch icon; New worktree, +",
+    "each branch has the branch icon; a new worktree, +, named by the branch it comes off (main)",
     branches,
   );
   await shot("worktree-picker");
   await page.keyboard.press("Escape");
+  // What names it is the branch the project's own checkout's on (a new worktree comes off its last commit), not the default
+  // branch as such: the checkout on another, the app says that one.
+  git(MAIN, "checkout", "-qb", "develop");
+  const offOf = () => page.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-shop")?.branch));
+  const onDevelop = await offOf();
+  git(MAIN, "checkout", "-q", "main");
+  check(onDevelop === "develop" && (await offOf()) === "main", "the branch a new worktree comes off: the project's own checkout's (develop, while it's on it)", { onDevelop, back: await offOf() });
   // No project picker: the box is its Kanban's, and the project the Kanban's.
   check((await page.locator(".kanban .new-chat").count()) === 1 && (await page.locator('.new-chat button[aria-label="Project"]').count()) === 0, "the box, its Kanban's, has no project picker: the project's the Kanban's");
 

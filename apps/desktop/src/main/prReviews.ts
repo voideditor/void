@@ -11,6 +11,8 @@ import { say, shownWorktrees, stopChat } from "./state";
 import { commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
 
+const checks = process.argv.includes("--mock-ai");
+
 /**
  * PR reviews here (docs/design.md, PR reviewers): every commit in a task (not an archived one) is reviewed by each of its
  * project's reviewers that run here, once (reviewRuns.reviewed), a pull request or not, whenever the reviewer was made. A
@@ -24,7 +26,7 @@ import type { StoredProject } from "./store";
  * newer commit since is stopped, canceled. Once a commit's reviews are all in, what they failed goes to its task's Swarm
  * Manager, to fix (tell).
  */
-const EVERY = 5000;
+const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 /** At most this many review at once, across the app; the rest wait their turn, the newest commits' first. */
 const AT_ONCE = 2;
 /** How often a task's Swarm Manager is told what its PR reviewers failed, from the user's last message in the task. */
@@ -39,6 +41,11 @@ type Due = { projectId: string; repo: string; task: string; worktree: string; re
 /** Looks asked for, and whether one's going. */
 let asked = 0;
 let looking = false;
+// For the checks (--mock-ai): how often it looks (VOID_REVIEW_EVERY_MS), and the looks done so far, so one can wait for a
+// whole look after what it changed (nothing else says a look that found nothing due is done).
+declare global {
+  var reviewLooks: number | undefined;
+}
 /** Each chat's worktree's commits as last listed, what they were listed from (its branch's commit, its bases'), and the look that last asked. */
 const listed = new Map<string, { from: string; commits: Commit[]; tick: number }>();
 let tick = 0;
@@ -82,6 +89,7 @@ async function look(): Promise<void> {
   for (let done = 0; done < asked; ) {
     done = asked;
     await lookOnce().catch((err: unknown) => console.error("couldn't look for commits to review:", err));
+    if (checks) globalThis.reviewLooks = (globalThis.reviewLooks ?? 0) + 1;
   }
   looking = false;
 }

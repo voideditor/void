@@ -7,13 +7,13 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "sidebar");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -145,8 +145,7 @@ thread(null, "", "Draft a post", 980, { projectId: "p-notes", reply: { id: rando
 thread(null, "", "Sketch an idea", 990, { projectId: null });
 thread(null, "", "Call the bank", 995, { projectId: null });
 const threadFile = (title) => path.join(DATA, "threads", `${ids[title]}.json`);
-const savedThreads = () =>
-  fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const savedThreads = () => savedChats(DATA);
 
 (async () => {
   const app = await electron.launch({
@@ -687,8 +686,8 @@ const savedThreads = () =>
   );
   await openKanban("shop");
   check(
-    same(await selected(), ["shop"]) && (await page.textContent('.kanban .new-chat button[aria-label="Worktree"]'))?.includes("New worktree"),
-    "its project's row opens its Kanban, for a task in a new worktree, the row still the selected one",
+    same(await selected(), ["shop"]) && (await page.textContent('.kanban .new-chat button[aria-label="Worktree"]')) === "main",
+    "its project's row opens its Kanban, for a task in a new worktree (named by the branch it comes off, main), the row still the selected one",
     await selected(),
   );
   await pickWorktree("storefront");
@@ -1076,7 +1075,7 @@ const savedThreads = () =>
   await shopRow.locator(".row-main").click();
   await page.waitForSelector(".kanban .new-chat");
   check((await placeholders()) === 0, "a project, clicked, opens its Kanban, with no placeholder row");
-  check(((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("New worktree"), "set to a new worktree");
+  check((await page.textContent('.new-chat button[aria-label="Worktree"]')) === "main", "set to a new worktree, off main", await page.textContent('.new-chat button[aria-label="Worktree"]'));
   // The project it will be in is what's selected.
   check(
     (await shopRow.evaluate((el) => el.classList.contains("selected"))) && (await page.locator(".sidebar-top .row-main[aria-current]").count()) === 0,
@@ -1226,15 +1225,15 @@ const savedThreads = () =>
   await shot("plain-folder.png", { x: 0, y: 0, width: 1200, height: 780 });
   const plainPage = {
     title: await page.locator(".kanban .board-title").textContent().catch(() => null),
-    worktreePicker: await page.locator('.new-chat button[aria-label="Worktree"]').count(),
+    worktreePicker: await page.locator('.new-chat button[aria-label="Worktree"]').allTextContents(),
     alerts: await alert.count(),
     errors: await page.locator('.error-popup[data-state="open"]').count(),
   };
   await projectRow("plain").locator(".row-main").click();
   const plainKanban = await page.locator(".kanban .board-title").innerText({ timeout: 5000 }).catch(() => null);
   check(
-    plainPage.title === "plain" && plainPage.worktreePicker === 1 && plainPage.alerts === 0 && plainPage.errors === 0 && plainKanban === "plain",
-    "a plain folder, not a git repository, is a project too: added, its Kanban shows, its box as every board's (no worktrees to pick: its tasks work in the folder); clicked, its Kanban, as every project",
+    plainPage.title === "plain" && same(plainPage.worktreePicker, ["plain"]) && plainPage.alerts === 0 && plainPage.errors === 0 && plainKanban === "plain",
+    "a plain folder, not a git repository, is a project too: added, its Kanban shows, its box as every board's (no worktrees to pick: its tasks work in the folder, which its Worktree picker names); clicked, its Kanban, as every project",
     { ...plainPage, plainKanban },
   );
   const beforePlain = new Set(savedThreads().map((t) => t.id));

@@ -10,12 +10,11 @@ const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..", "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./scratch");
 
 /** Made in WORK (emptied first): the world's folders, its chats' ids, and the env its git and app run in. */
 function seed(name) {

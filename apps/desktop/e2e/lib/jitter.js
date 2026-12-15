@@ -6,7 +6,9 @@
 // each is the one before or the one after, whole. First, that the watcher sees a flash, a gap, a jitter, a frame late and a
 // flicker planted in the page. Each screen starts from the world as it was made (world.js), the app started on it again. What
 // can't be undone (deleting, archiving, sending, merging: DENY) isn't done: e2e/flicker.js and others do those. A kind of
-// control is done once, wherever it shows first; a menu's items too.
+// control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
+// board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
+// that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
 const { seed, launch, registry } = require("./world");
 const { selfTest, describe, watch } = require("./frames");
 const { crawl } = require("./crawl");
@@ -17,7 +19,9 @@ const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|a
 
 /**
  * Goes over `part` (its screens, by the names SCREENS gives them, each matched by its start: "settings" is every section's),
- * `only` narrowing them (the command line's words); prints each check, and exits failed if any failed.
+ * `only` narrowing them (the command line's words: a group's name, its screens; a screen's whole name, that one; else every
+ * one with it in its name); prints each check, and exits failed if any failed. `--parts`: only lists its groups (a screen in
+ * none its own), the watcher's own check first, each a part e2e/run.js runs apart, all at once.
  */
 async function sweep(part, names, only = []) {
   let failures = 0;
@@ -27,7 +31,7 @@ async function sweep(part, names, only = []) {
     console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     ${(Array.isArray(got) ? got : [JSON.stringify(got)]).join("\n     ").slice(0, 2500)}`}`);
     if (!ok) failures++;
   };
-  const plugins = await registry();
+  let plugins = null;
   // Each screen from the world as it was made (what one screen did, a task marked done, never in the next's way): made again,
   // and the app started on it again.
   let app = null;
@@ -41,10 +45,11 @@ async function sweep(part, names, only = []) {
     ({ app, page } = launched);
     logs.push(launched.errors);
   };
-  await boot();
 
   // ---- the watcher sees what it's for
-  for (const r of await selfTest(page)) check(r.ok, `the watcher: ${r.what} (${r.expected.join(", ") || "nothing wrong"})`, r.ok ? undefined : describe(r.result));
+  const watcher = async () => {
+    for (const r of await selfTest(page)) check(r.ok, `the watcher: ${r.what} (${r.expected.join(", ") || "nothing wrong"})`, r.ok ? undefined : describe(r.result));
+  };
 
   const projectRow = (name) => page.locator(".tree .row-main", { has: page.locator(`.label:text-is("${name}")`) });
   const board = async (name) => {
@@ -95,19 +100,19 @@ async function sweep(part, names, only = []) {
     // The sidebar, over a board.
     screen("sidebar", () => board("shop"), boardHere("shop"), [".sidebar"]),
     // Each board: a project's (its groups of tasks, its bots, its box), All projects', a project without a folder's, No project's.
-    screen("board", () => board("shop"), boardHere("shop"), [".kanban"]),
-    screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"]),
-    screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"]),
-    screen("no project", () => board("No project"), boardHere("No project"), [".kanban"]),
+    screen("board", () => board("shop"), boardHere("shop"), [".kanban"], { group: "the boards" }),
+    screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
+    screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
+    screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards" }),
     // A task's page: its chat as a conversation, a spec, an agent's tab.
     screen("chat", async () => {
       await task("Add the checkout flow");
       await side(false);
-    }, onTask("Add the checkout flow"), ["main"]),
+    }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats" }),
     screen("spec", async () => {
       await task("Fix totals");
       await side(false);
-    }, onTask("Fix totals"), ["main"]),
+    }, onTask("Fix totals"), ["main"], { group: "a task's chats" }),
     screen("agent", async () => {
       await task("Add the checkout flow");
       await side(false);
@@ -115,15 +120,15 @@ async function sweep(part, names, only = []) {
       await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
       // Its own column (its branch's changes open beside it): closed.
       await side(false);
-    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], ["main"]),
+    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
     // The column beside the chat, each kind of tab.
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
-      screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"]),
+      screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
     // Settings, each section.
     // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true } }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings" }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
@@ -133,7 +138,7 @@ async function sweep(part, names, only = []) {
       await board("shop");
       await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
       await page.locator(".bot-page").waitFor();
-    }, [() => !!document.querySelector(".bot-page") && !document.querySelector(".page.settings"), null], [".bot-page"]),
+    }, [() => !!document.querySelector(".bot-page") && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
     // A run's Transcript, open at a bot's page's right (its × before Go to: done on the page above, it closes it there): Go to
     // its task, what it shows of the run. Come back to, the page is as it was left, the Transcript open; closed, opened again.
     screen("a bot's run", async () => {
@@ -145,7 +150,7 @@ async function sweep(part, names, only = []) {
         await page.locator(".bot-page .running-card").first().click();
       }
       await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
-    }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"]),
+    }, [() => !!document.querySelector(".bot-page .bot-transcript .run-view .message") && !document.querySelector(".page.settings"), null], [".bot-page .bot-transcript"], { group: "a bot" }),
   ];
   // ---- the shortcuts, each and its undoing, as a real key press (before-input-event) does them
   const shortcut = (keyCode, ...modifiers) =>
@@ -226,15 +231,36 @@ async function sweep(part, names, only = []) {
     await move("a task's row, dragged below the next", rows.nth(0), rows.nth(1));
   };
 
+  const lower = (s) => s.toLowerCase();
+  const ours = [{ name: "the watcher", run: watcher }, ...SCREENS, { name: "shortcuts", run: shortcuts }, { name: "drags", run: drags }, { name: "board drags", run: boardDrags }].filter(
+    (s) => s.run === watcher || names.some((n) => lower(s.name).startsWith(lower(n))),
+  );
+  // Its parts: each group's screens (a screen in none, on its own), in turn.
+  const partOf = (s) => s.group ?? s.name;
+  if (only[0] === "--parts") {
+    console.log(JSON.stringify([...new Set(ours.map(partOf))]));
+    return 0;
+  }
+  const words = only.map(lower);
+  const named = (s, w) => {
+    if (ours.some((t) => lower(partOf(t)) === w)) return lower(partOf(s)) === w;
+    if (ours.some((t) => lower(t.name) === w)) return lower(s.name) === w;
+    return lower(s.name).includes(w);
+  };
+  const picked = ours.filter((s) => !words.length || words.some((w) => named(s, w)));
+  if (!picked.length) {
+    console.error(`No screen named ${only.join(", ")}. Its screens: ${ours.map((s) => s.name).join(", ")}.`);
+    return 1;
+  }
+  plugins = await registry();
   const started = Date.now();
   const tried = new Set();
   const menus = new Set();
-  const wanted = (s) => names.some((n) => s.name.toLowerCase().startsWith(n.toLowerCase())) && (!only.length || only.some((o) => s.name.toLowerCase().includes(o.toLowerCase())));
-  let fresh = true;
-  for (const s of [...SCREENS, { name: "shortcuts", run: shortcuts }, { name: "drags", run: drags }, { name: "board drags", run: boardDrags }]) {
-    if (!wanted(s)) continue;
+  // The watcher's check leaves the world as it was made: the screen after it goes on in its app.
+  let fresh = false;
+  for (const s of picked) {
     if (!fresh || s.empty) await boot(!!s.empty);
-    fresh = false;
+    fresh = s.run === watcher;
     const t = Date.now();
     try {
       if (s.run) {

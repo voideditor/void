@@ -8,12 +8,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "side-chats");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "side-chats");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -61,7 +62,7 @@ const MANAGER = {
   messages: [{ id: "m-1", role: "user", text: "Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }],
 };
 fs.writeFileSync(path.join(DATA, "threads", `${MANAGER.id}.json`), JSON.stringify(MANAGER));
-const saved = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const saved = () => savedChats(DATA);
 const byId = (id) => saved().find((t) => t.id === id);
 const sideChatsOf = (id) => saved().filter((t) => t.sideOf === id);
 const logs = [];
@@ -127,7 +128,7 @@ function installRecorder() {
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(50);
+      await sleep(25);
     }
     return got;
   };
@@ -317,7 +318,8 @@ function installRecorder() {
   check(!!byId(chat2.id)?.archivedAt && same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1*"]), "its ×: it's closed, as a chat is, its tab gone", { archived: byId(chat2.id)?.archivedAt, side: await side() });
   await showTab("Agent 1");
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), chat2.id);
-  await until(async () => (await sideChat()).id === chat2.id);
+  // Shown, and saved as open again (a moment after, on a busy computer).
+  await until(async () => (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt);
   check((await shownTab()) === "Swarm Manager" && (await sideChat()).id === chat2.id && !byId(chat2.id)?.archivedAt, "a link to it: open again, its chat shown, its column on it", { tab: await shownTab(), side: await sideChat() });
 
   // ---- archived with its chat, and back with it; one closed before stays closed

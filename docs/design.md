@@ -881,7 +881,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository; its project's on All projects), then the model and permissions; nothing says what
-  it makes (Start, till it's opened out). Every board has the same box, every choice in it (where one can't be made, sending says why:
+  it makes (Start, till it's opened out). The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
+  `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
+  default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
+  have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
+  label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
+  attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a PR reviewer or a recurring task is a project's). Enter makes it as picked: Start starts a task and opens it; Backlog adds it
   to the board's Backlog (⌘Enter does, whatever's picked); a PR reviewer opens its page once it's made (A bot); a
   recurring task opens its task, as Start does. A recurring

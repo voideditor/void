@@ -10,12 +10,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "command-reports");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "command-reports");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");
@@ -35,7 +35,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(50);
   }
 }
 
@@ -79,7 +79,7 @@ const firstLine = (m) => m.text.split("\n")[0];
 (async () => {
   const errors = [];
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -87,6 +87,12 @@ const firstLine = (m) => m.text.split("\n")[0];
   await page.locator('.kanban .task-row[data-title="Work"]').click();
   await page.locator(".thread-composer textarea").waitFor();
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
+  /** The chat's background task `task` as the app's state has it (AppState.work): its end (endedAt) once it's ended. */
+  const workItem = (task) => page.evaluate(([id, task]) => window.api.getState().then((s) => s.work[id]?.find((w) => w.id === task)), [CHAT, task]);
+  /** The app's state read twice, each read in turn with its writes (main/layout.ts serialized): what it had begun to save, saved. */
+  const settled = async () => {
+    for (let i = 0; i < 2; i++) await page.evaluate(() => window.api.getState());
+  };
   const send = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
@@ -126,7 +132,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   let count = reports().length;
   await send(`${background("sleep 1; echo checked")}\n${tool("task_output", { id: `task-${started}`, wait_seconds: 10 })}`);
   await turnOver(had, "the turn that waited for it");
-  await sleep(2000);
+  // It ended in that turn, so its report was held for it, and dropped or sent as the turn ended: sent, it's saved by now.
+  await settled();
   const gave = saved().messages.at(-1).parts?.find((p) => p.type === "tool-task_output")?.output;
   check(gave?.running === false && gave.output.includes("checked") && reports().length === count && saved().messages.length === had + 2, "one whose end task_output gave the chat as it worked: no report after", { gave, kinds: kinds(saved().messages.slice(had)) });
 
@@ -134,7 +141,9 @@ const firstLine = (m) => m.text.split("\n")[0];
   had = saved().messages.length;
   await send(`${background("sleep 2; echo never")}\n${tool("task_stop", { id: `task-${started}` })}`);
   await turnOver(had, "the turn that stopped it");
-  await sleep(4000);
+  // Its end, as the app has it (stopped, or, had it not been, finished): its report would have gone then, and been saved by now.
+  await until(async () => (await workItem(`task-${started}`))?.endedAt, "its end");
+  await settled();
   check(reports().length === count && saved().messages.length === had + 2, "one task_stop stopped: no report", kinds(saved().messages.slice(had)));
 
   // ---- a preview's server made again (its old one stopped, a new one started): none for the old one
@@ -146,6 +155,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   await send(preview("Site", "node serve.js"));
   await turnOver(had, "the preview made again");
   const again = saved().messages.at(-1).parts?.find((p) => p.type === "tool-start_preview")?.output;
+  // The old server's end handled meanwhile: the app's own task (no chat's work), which nothing in its state shows the end of.
   await sleep(2000);
   check(!!first?.task && !!again?.task && first.task !== again.task && reports().length === count && saved().messages.length === had + 2, "a preview's server started anew: no report of the old one", { first, again, kinds: kinds(saved().messages.slice(had)) });
 
@@ -153,7 +163,9 @@ const firstLine = (m) => m.text.split("\n")[0];
   had = saved().messages.length;
   await send(preview("Broken", "node -e \"console.error('boom'); process.exit(1)\""));
   await turnOver(had, "the broken preview's start");
-  await sleep(1500);
+  // Its start fails only once its end's been handled (main/previews.ts listened), so a report of it was held for that turn,
+  // and sent as it ended: saved by now.
+  await settled();
   const broken = saved().messages.at(-1).parts?.find((p) => p.type === "tool-start_preview");
   check(broken?.state === "output-error" && reports().length === count && saved().messages.length === had + 2, "a preview's server that never serves: its start fails, and no report", { state: broken?.state, kinds: kinds(saved().messages.slice(had)) });
 

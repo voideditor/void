@@ -5,12 +5,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "manager-close");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "manager-close");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
@@ -29,7 +29,7 @@ async function until(fn, timeout = 8000) {
     const got = await fn();
     if (got) return got;
     if (Date.now() - start > timeout) return null;
-    await sleep(100);
+    await sleep(25);
   }
 }
 

@@ -6,12 +6,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "start-modes");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "start-modes");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -82,7 +82,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(150);
+      await sleep(25);
     }
     return got;
   };

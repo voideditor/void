@@ -10,13 +10,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -118,7 +117,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -156,8 +155,10 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     await page.press(".thread-composer textarea", "Enter");
     const done = await until(async () => saved(t).messages.length >= before + 2 && saved(t).messages.at(-1).role === "assistant" && !(await replying(t.id)), ms);
     if (!done) throw new Error(`No reply to ${text.slice(0, 80)}`);
-    await page.waitForTimeout(200);
-    return saved(t).messages.at(-1);
+    const reply = saved(t).messages.at(-1);
+    // Shown whole: its Send back, in the frame its last words are drawn in (the chat's status and messages are drawn together).
+    await page.locator(`.thread[data-chat="${t.id}"] button[aria-label="Send"]`).waitFor({ timeout: 15000 });
+    return reply;
   };
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const outputOf = (message, name) => message.parts?.find((p) => p.type === `tool-${name}` || (p.type === "dynamic-tool" && p.toolName === name))?.output;
@@ -264,10 +265,10 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   // A new chat from here: the project's row opens its Kanban, whose Worktree picker puts it in the branch.
   await showKanban();
   await page.locator(".kanban .new-chat textarea").waitFor();
-  check((await page.locator('button[aria-label="Worktree"]').innerText()).trim() === "New worktree", "the project's row, from a branch: its Kanban, to start a task in a new worktree");
+  check((await page.locator('button[aria-label="Worktree"]').innerText()).trim() === "main", "the project's row, from a branch: its Kanban, to start a task in a new worktree (off main)");
   await page.locator('button[aria-label="Worktree"]').click();
   const options = await page.getByRole("option").allInnerTexts();
-  check(JSON.stringify(options.map((o) => o.trim())) === JSON.stringify(["other", "task", branch, "New worktree"]), "a new chat can go in a task or a branch, each branch after its task", options);
+  check(JSON.stringify(options.map((o) => o.trim())) === JSON.stringify(["other", "task", branch, "main"]), "a new chat can go in a task or a branch, each branch after its task; or a new worktree, named by the branch it comes off", options);
   await page.getByRole("option", { name: branch, exact: true }).click();
   await page.waitForFunction((branch) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.trim() === branch, branch);
   check(
@@ -392,9 +393,9 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const sideAfter = await page.locator(".side .side-tab").allInnerTexts();
   check(JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && !sideAfter.some((t) => t.trim() === "Changes"), "and no Changes tab beside it", { sideBefore, sideAfter });
   await shot("merge-suggestion");
-  // Its branch's tab: its own, its agent's name after it (its status read again as its button's shown, five seconds on: the
-  // window's hidden here, so it isn't read every five seconds).
-  await sleep(5500);
+  // Its branch's tab: its own, its agent's name after it (its status read again as the app reads a worktree an agent's tools
+  // changed, as the commit here would have: the window's hidden here, so it isn't read every five seconds).
+  await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
   await openAgent();
   const agentPr = await until(async () => (await createPr.innerText({ timeout: 500 }).catch(() => null))?.trim(), 8000);
   check(agentPr === "Create PR (Agent 1)", "in the branch, its own: Create PR (Agent 1)", { agentPr, header: await page.locator(".main-header").innerText().catch(() => null) });
@@ -433,7 +434,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();
-  await sleep(200);
+  await page.locator('.side button[aria-label="Close Changes"]').waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check(await page.locator(".side").isVisible(), "closing its last tab leaves the column open");
   check(JSON.stringify(await page.locator(".side .side-tab").allInnerTexts()) === JSON.stringify(["New tab"]), "on a New tab", await page.locator(".side .side-tab").allInnerTexts());
   check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");

@@ -12,7 +12,8 @@ const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
 const ONLY = process.argv.slice(3);
-const WORK = path.join(fs.realpathSync(require("node:os").tmpdir()), "void-tour");
+// Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
+const WORK = path.join(require("../e2e/lib/scratch").TMP, "tour");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "shop");
@@ -348,6 +349,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
+  // Its list: the worktrees, then a new one's, named by the branch it comes off.
+  await page.getByRole("option", { name: "checkout-flow", exact: true }).waitFor();
+  await sleep(300);
+  await shot("kanban-worktrees");
   await page.getByRole("option", { name: "checkout-flow", exact: true }).click();
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);

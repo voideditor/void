@@ -12,12 +12,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "pr-reviews");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "pr-reviews");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
@@ -55,16 +55,19 @@ git(REPO, "remote", "add", "origin", "git@github.com:acme/demo.git");
 git(REPO, "worktree", "add", "-qb", "feature", TASK);
 git(REPO, "worktree", "add", "-qb", "solo", SOLO);
 git(REPO, "worktree", "add", "-qb", "idle", IDLE);
-/** A commit in `cwd` writing `text` to `file`: its sha. */
-const commit = (cwd, file, text, subject, extra = {}) => {
+// Each commit timed a second after the last (git times them in seconds, the app orders them so), and not before now.
+let last = 0;
+const later = () => new Date((last = Math.max(Math.floor(Date.now() / 1000), last + 1)) * 1000).toISOString();
+/** A commit in `cwd` writing `text` to `file`, made `at`: its sha. */
+const commit = (cwd, file, text, subject, at = later()) => {
   fs.writeFileSync(path.join(cwd, file), text);
   execFileSync("git", ["add", "."], { cwd, env });
-  execFileSync("git", ["commit", "-qm", subject], { cwd, env: { ...env, ...extra } });
+  execFileSync("git", ["commit", "-qm", subject], { cwd, env: { ...env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } });
   return git(cwd, "rev-parse", "HEAD");
 };
 // Made an hour before the project, or any reviewer of its, was.
 const hourAgo = new Date(Date.now() - 3_600_000).toISOString();
-const before = commit(TASK, "notes.md", "Notes to come\n", "Start the notes", { GIT_AUTHOR_DATE: hourAgo, GIT_COMMITTER_DATE: hourAgo });
+const before = commit(TASK, "notes.md", "Notes to come\n", "Start the notes", hourAgo);
 // A fake gh: feature's pull request is open (in demo's repository); no other branch has one, and no other folder any.
 fs.writeFileSync(
   path.join(BIN, "gh"),
@@ -96,7 +99,8 @@ const worktreeList = () => git(REPO, "worktree", "list", "--porcelain");
 const short = (sha) => sha.slice(0, 7);
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  // Looking for commits to review every quarter second (VOID_REVIEW_EVERY_MS), not every 5: each commit's reviews begin at once.
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_REVIEW_EVERY_MS: "250" } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
@@ -115,6 +119,12 @@ const short = (sha) => sha.slice(0, 7);
     return got;
   };
   const state = () => page.evaluate(() => window.api.getState());
+  /** A whole look for commits to review, begun since now, done (the app counts them for the checks: globalThis.reviewLooks). */
+  const lookedAgain = async () => {
+    const looks = () => app.evaluate(() => globalThis.reviewLooks ?? 0);
+    const now = await looks();
+    await until(async () => (await looks()) >= now + 2, 20000);
+  };
   /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the defaults' do. */
   const reviewersOf = async (projectId) => (await state()).repoReviewers.filter((r) => r.projectId === projectId).map((r) => [r.name, r.runs.kind, r.instructions.startsWith(START)]);
   const defaults = DEFAULTS.map((name) => [name, "local", true]);
@@ -166,8 +176,6 @@ const short = (sha) => sha.slice(0, 7);
   );
 
   // ---- a commit on feature: one review per reviewer, each in a worktree of its own off the commit, gone once it's done
-  // (each commit a second after the one before: they're timed in seconds)
-  await sleep(1100);
   const first = commit(TASK, "notes.md", "Ready to read\n", "Add the notes");
   const seen = new Map();
   /** A review's worktree as it's seen while it's there (it goes as the review's done, maybe between two looks). */
@@ -222,7 +230,6 @@ const short = (sha) => sha.slice(0, 7);
   check(!(await state()).threads.some((t) => t.reviewRun), "and no review chat among the app's chats (the state's threads)");
 
   // ---- a commit on solo, which has no pull request: reviewed all the same
-  await sleep(1100);
   const lone = commit(SOLO, "tidy.md", "Tidied\n", "Tidy alone");
   const loneRuns = await reviewedAll(lone, 3);
   check(!!loneRuns && same(names(loneRuns), [...DEFAULTS].sort()) && loneRuns.every((r) => r.task === SOLO && r.review.state === "passed"), "a commit on a branch with no pull request: reviewed by each all the same", loneRuns);
@@ -243,24 +250,24 @@ const short = (sha) => sha.slice(0, 7);
   const { threadId: agentId } = await page.evaluate((task) => window.api.createAgent(task), TASK);
   const AGENT = await until(() => thread(agentId)?.worktreePath, 15000);
   check(!!AGENT && AGENT !== TASK && fs.existsSync(AGENT), "the agent works in a worktree of its own", AGENT);
-  await sleep(1100);
   const side = commit(AGENT, "side.md", "From the side\n", "Add a side note");
   const sideRuns = await reviewedAll(side, 4);
   check(!!sideRuns && same(names(sideRuns), ALL) && sideRuns.every((r) => r.task === TASK && r.review.state === "passed"), "an agent's commit, on its own branch: reviewed by all four, each a run on its task", sideRuns);
   git(TASK, "merge", "-q", "--no-ff", "-m", "Merge the side note", git(AGENT, "rev-parse", "--abbrev-ref", "HEAD"));
   const merge = git(TASK, "rev-parse", "HEAD");
   const counted = runs().length;
-  await sleep(7000);
+  // A look for commits to review begun since, and done.
+  await lookedAgain();
   check(runs().length === counted && !runs().some((r) => r.commit.sha === merge), "merged into its task's branch: not reviewed again, nor the merge", runs().slice(counted).map((r) => [r.reviewer, r.commit.subject]));
 
   // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it
-  await sleep(1100);
   const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
   const heldRuns = await reviewedAll(held, 4);
   check(!!heldRuns && same(names(heldRuns), ALL) && heldRuns.every((r) => r.review.state === "failed" && r.review.summary === "It says do not ship"), "the next commit: reviewed by all four, each failing it (what it found kept)", heldRuns);
 
   // ---- every commit reviewed once by each reviewer, none twice (idle's task has none of its own); two at once, never more
-  await sleep(6000);
+  // (a look begun since the last review ended, and done)
+  await lookedAgain();
   clearInterval(sampling);
   const times = {};
   for (const r of runs()) times[`${r.reviewer} · ${r.commit.subject}`] = (times[`${r.reviewer} · ${r.commit.subject}`] ?? 0) + 1;
@@ -361,13 +368,15 @@ const short = (sha) => sha.slice(0, 7);
   }, 5000)) || (await listedRuns());
   check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Background tab, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
-  await sleep(300);
+  // Its page drawn (its tabs with it, from the same state).
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Plan quietly", null, { polling: 25, timeout: 10000 });
   check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: Swarm Manager's tab alone", await tabs());
 
   // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
   git(IDLE, "merge", "-q", "--ff-only", "solo");
   const deleted = await page.evaluate(({ projectId, SOLO }) => window.api.deleteWorktree(projectId, SOLO).then((r) => r.deleted), { projectId, SOLO });
-  await sleep(7000);
+  // A look begun since, and done.
+  await lookedAgain();
   const remembered = readJson(path.join(DATA, "reviewed-commits.json"), []);
   check(
     deleted && !runs().some((r) => r.commit.sha === lone) && reviewers().filter((r) => r.projectId === projectId).every((r) => remembered.includes(`${r.id} ${lone}`)) && runs().length === 16,

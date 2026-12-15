@@ -7,13 +7,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "files");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -102,7 +101,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(100);
+      await sleep(25);
     }
     return got;
   };
@@ -517,7 +516,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const newAt = () =>
     page.evaluate(() => ({ worktree: document.querySelector('button[aria-label="Worktree"]')?.textContent?.trim(), selected: document.querySelector(".tree .row.selected .label")?.textContent }));
   const kanban = { title: await page.locator(".kanban .board-title").textContent(), ...(await newAt()) };
-  check(same(kanban, { title: "demo", worktree: "New worktree", selected: "demo" }), "the project's row opens its Kanban, to start a task in a new worktree", kanban);
+  check(same(kanban, { title: "demo", worktree: "main", selected: "demo" }), "the project's row opens its Kanban, to start a task in a new worktree (off main)", kanban);
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "feature", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.includes("feature"), null, { timeout: 5000 });

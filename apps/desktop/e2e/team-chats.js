@@ -7,13 +7,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "team-chats");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "team-chats");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -34,7 +34,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(50);
   }
 }
 
@@ -154,7 +154,7 @@ const threads = () =>
       env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, ...(signedIn && { VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" }) },
       timeout: 30000,
     });
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
+    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -197,8 +197,8 @@ const threads = () =>
       const t = threads().find((t) => t.id === OWN);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
     }, `the reply to ${words}`);
+    // Shown whole: Send's back in the frame its last words are drawn in (the chat's status and messages are drawn together).
     await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
-    await page.waitForTimeout(200);
     return { saved, reply: page.locator(".reply").last() };
   }
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
@@ -350,8 +350,8 @@ const threads = () =>
   await page.press(".kanban .new-chat textarea", "Enter");
   const made = await until(() => threads().find((t) => !had.has(t.id) && t.messages.at(-1)?.role === "assistant"), "the new task's reply");
   check(!made.teamId, "signed out, a new task's in no team", made.teamId);
+  // Shown whole, as ask's is.
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
-  await page.waitForTimeout(200);
   system = await page.locator(".reply").last().locator(".markdown").last().textContent();
   check(!system.includes("read them with the user's own") && !system.includes("Scan acme/demo"), "not in a team: nothing of the team in the system prompt", system.slice(-500));
 

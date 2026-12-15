@@ -10,12 +10,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "subagent-reports");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "subagent-reports");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");
@@ -37,7 +38,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(50);
   }
 }
 
@@ -51,7 +52,7 @@ fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const threads = () => savedChats(DATA);
 const saved = (id) => threads().find((t) => t.id === id);
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 /** The background agents started, in turn: each one's task is task-1, task-2… (nothing else here runs in the background). */
@@ -69,7 +70,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   // While a background agent fails on purpose, the AI SDK logs its error: that's expected.
   let failing = false;
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-  app.process().stderr.on("data", (d) => !failing && !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+  app.process().stderr.on("data", (d) => !failing && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -77,6 +78,22 @@ const firstLine = (m) => m.text.split("\n")[0];
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
   /** How many background agents the chat has at work, as the app's state counts them. */
   const atWork = (id) => page.evaluate((id) => window.api.getState().then((s) => s.subagents[id] ?? 0), id);
+  /** The chat's background task `task` as the app's state has it (AppState.work): its end (endedAt) once it's ended. */
+  const workItem = (id, task) => page.evaluate(([id, task]) => window.api.getState().then((s) => s.work[id]?.find((w) => w.id === task)), [id, task]);
+  /** The app's state read twice, each read in turn with its writes (main/layout.ts serialized): what it had begun to save, saved. */
+  const settled = async () => {
+    for (let i = 0; i < 2; i++) await page.evaluate(() => window.api.getState());
+  };
+  // What the app tells the page of a chat (main/agent/reports.ts): chat:saved, a message of its own saved, starting no turn;
+  // chat:reply, a turn asked for.
+  await page.evaluate(() => {
+    window.told = [];
+    for (const word of ["chat:saved", "chat:reply"]) window.bridge.on(word, (id) => window.told.push({ word, id }));
+  });
+  /** How much the page's been told so far. */
+  const toldSoFar = () => page.evaluate(() => window.told.length);
+  /** The first thing the page was told of the chat after `from`, once it has been. */
+  const toldOf = (id, from) => page.evaluate(([id, from]) => window.told.slice(from).find((t) => t.id === id)?.word, [id, from]);
   /** Types `text` in the open chat and sends it. */
   const send = async (text) => {
     await page.fill(".composer textarea", text);
@@ -126,7 +143,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   let count = reports().length;
   await send(`${background("Checked one", "Say hi")}\n${tool("task_output", { id: taskOf("Checked one"), wait_seconds: 30 })}`);
   await turnOver(had, "the turn that waited for it");
-  await sleep(2000);
+  // It ended in that turn, so its report was held for it, and dropped or sent as the turn ended: sent, it's saved by now.
+  await settled();
   const gave = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-task_output")?.output;
   check(gave?.running === false && gave.report.includes("> Say hi") && reports().length === count && saved(M).messages.length === had + 2 && !(await replying(M)), "one whose report task_output gave the chat as it worked: no report after", { gave, kinds: kinds(saved(M).messages.slice(had)) });
 
@@ -143,8 +161,9 @@ const firstLine = (m) => m.text.split("\n")[0];
   count = reports().length;
   await send(`${background("Stopped one", LONG)}\n${tool("task_stop", { id: taskOf("Stopped one") })}`);
   await turnOver(had, "the turn that stopped it");
-  // As long as it'd have taken to finish, and more.
-  await sleep(5000);
+  // Its end, as the app has it (stopped, or, had it not been, finished): its report would have gone then, and been saved by now.
+  await until(async () => (await workItem(M, taskOf("Stopped one")))?.endedAt, "its end");
+  await settled();
   check(reports().length === count && saved(M).messages.length === had + 2 && (await atWork(M)) === 0 && !(await replying(M)), "one task_stop stopped: no report", kinds(saved(M).messages.slice(had)));
 
   // ---- the chat stopped with a report waiting for its turn to end: the report's in its chat, for its next turn, which it
@@ -154,11 +173,13 @@ const firstLine = (m) => m.text.split("\n")[0];
   await until(async () => (await atWork(M)) > 0, "the third quick one at work");
   await until(async () => (await atWork(M)) === 0, "its end");
   const stillWorking = await replying(M);
+  const from = await toldSoFar();
   await page.evaluate((id) => window.api.stopReply(id), M);
   await until(() => reports().length === count + 1, "the report, once the chat stopped");
-  await sleep(2000);
+  // What the app told the page as it saved it: saved, starting no turn; or a turn asked for.
+  const word = await until(() => toldOf(M, from), "the page told of it");
   const last = saved(M).messages.at(-1);
-  check(stillWorking && firstLine(last) === "[agent report] Background agent Quick three finished" && !(await replying(M)), "stopped as one waited, the chat has the report in it, and no turn started for it", { stillWorking, last: firstLine(last), replying: await replying(M) });
+  check(stillWorking && firstLine(last) === "[agent report] Background agent Quick three finished" && word === "chat:saved" && !(await replying(M)), "stopped as one waited, the chat has the report in it, and no turn started for it", { stillWorking, last: firstLine(last), word, replying: await replying(M) });
 
   // ---- a branch's agent that ends its turn with a background agent at work isn't done: the background agent's report wakes
   // it, and once that turn's over, its own report goes to the Swarm Manager
@@ -167,6 +188,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "Branch one"), "the branch's agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "the branch's agent's first turn");
   const helping = await atWork(agent.id);
+  // Its turn's end handled meanwhile (agent/branches.ts reportTurn: nothing in the app's state says when), while its
+  // background agent's at work for seconds more, which the wait below has to wait out anyway.
   await sleep(1000);
   const early = reports().length - count;
   await reported(count + 1, "the branch's report, answered");

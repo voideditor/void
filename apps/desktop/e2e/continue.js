@@ -7,14 +7,14 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "continue");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -36,7 +36,7 @@ async function until(fn, timeout = 15000) {
   for (;;) {
     const value = await fn();
     if (value || Date.now() - start > timeout) return value;
-    await sleep(200);
+    await sleep(25);
   }
 }
 
@@ -108,10 +108,7 @@ fs.utimesSync(rollout, minutesAgo(5) / 1000, minutesAgo(5) / 1000);
   db.close();
 }
 
-const threads = () =>
-  fs.existsSync(path.join(DATA, "threads"))
-    ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))).sort((a, b) => a.createdAt - b.createdAt)
-    : [];
+const threads = () => savedChats(DATA).sort((a, b) => a.createdAt - b.createdAt);
 const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString("utf8");
 
 (async () => {

@@ -11,12 +11,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "running");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "running");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "demo-repo");
@@ -35,7 +35,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -88,9 +88,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(printed.includes("printed-it") && printed.includes("Exit code 3"), "a command's line opens to what it printed, and its exit code", printed);
 
   // ---- a command and a background agent, in the background: one line over the input box, how many of each
-  await ask(tool("bash", { command: "for i in $(seq 1 20); do echo tick-$i; sleep 0.2; done; sleep 60", run_in_background: true }));
+  await ask(tool("bash", { command: "for i in $(seq 1 20); do echo tick-$i; sleep 0.2; done; sleep 60.4471", run_in_background: true }));
   const command = resultOf("bash")?.task;
-  await ask(tool("agent", { description: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60" })].join("\n"), run_in_background: true }));
+  await ask(tool("agent", { description: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n"), run_in_background: true }));
   const agent = resultOf("agent")?.task;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
   const recap = await strip.evaluate((s) => ({ spins: !!s.querySelector(".running-line > .spin"), arrow: !!s.querySelector(".running-line > .lucide-arrow-up-right"), rows: s.querySelectorAll(".list-item").length }));
@@ -282,10 +282,13 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return !(await replying()) && last.role === "assistant" && last.finished === true && last;
   }, 30000);
   const calls = done ? done.parts.filter((p) => p.type === "tool-str_replace_based_edit_tool").length : 0;
+  // Saved, the page shows it once the app's told it (a moment later, on a busy computer).
+  await until(async () => (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, 5000);
   check(!!done && calls === 9 && (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, "Resume: it goes on from where it stopped, to its end (all 9 calls), and Resume and its line go", { calls, ranOut: done?.ranOut });
 
   await app.close();
-  for (const mark of ["sleep 60"]) {
+  // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.
+  for (const mark of ["sleep 60.4471", "sleep 60.4472"]) {
     try {
       execFileSync("pkill", ["-f", mark]);
     } catch {

@@ -1,0 +1,49 @@
+name: speed
+
+# How fast the app answers (apps/desktop/e2e/speed.js: switching, leaving and making things, timed in the page against its
+# limits), on a Mac with nothing else running: its limits are the clock's, so it can't share a computer with the other checks
+# (e2e/run.js leaves it out of a full run). On a push to main or a pull request that changes the app or the check, and by
+# hand; each check's times in the run's summary. A newer push to the same branch stops the run before it.
+on:
+  push:
+    branches: [main]
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, pnpm-lock.yaml, .github/workflows/speed.yml]
+  pull_request:
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, pnpm-lock.yaml, .github/workflows/speed.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  speed:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --filter @void/desktop build
+
+      - name: speed.js
+        working-directory: apps/desktop
+        run: |
+          set +e
+          node e2e/speed.js 2>&1 | tee "$RUNNER_TEMP/speed.log"
+          status=${PIPESTATUS[0]}
+          { echo '```'; cat "$RUNNER_TEMP/speed.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

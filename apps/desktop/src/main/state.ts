@@ -53,8 +53,11 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
   }
-  return { git, worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
+  return { git, branch: ownBranch(project.path, found.worktrees), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
+
+/** The branch its own checkout's on, as a worktree's label has it (Project.branch); none with no folder, or its folder gone. */
+const ownBranch = (dir: string | undefined, worktrees: Worktree[]): string | null => (dir && existsSync(dir) ? (worktrees.find((w) => w.isMain)?.label ?? null) : null);
 
 /** A project's worktrees as the sidebar shows them, not archived. */
 export async function shownWorktrees(project: StoredProject): Promise<Worktree[]> {
@@ -81,7 +84,7 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
  * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
  */
 async function shownProject({ project, name, remote }: Listed, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
-  const [{ git, worktrees, archived }, defaultBranch, repo] = await Promise.all([
+  const [{ git, branch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
     projectWorktrees(project, threads, layout),
     project.path ? defaultBranchOf(project.path) : null,
     project.path ? repoOf(project.path) : null,
@@ -92,7 +95,7 @@ async function shownProject({ project, name, remote }: Listed, threads: Thread[]
   layout.worktrees[project.id] = arranged.order;
   const { teams, ...shown } = project;
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, branch, repo: remote ?? repo, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 

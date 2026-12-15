@@ -171,7 +171,9 @@ async function agentPlace(projectId: string | null, task: { worktreePath: string
 function saveAgent(id: string, task: string): Promise<void> {
   return makingAgents(async () => {
     const threads = (await store.threads()).filter((t) => !t.archivedAt);
-    const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && t.worktreePath === null);
+    // By its worktree; or by its own chat, a task with none (or whose worktree was made as + was pressed: the page asked by its
+    // chat, not knowing it yet).
+    const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && !t.role);
     if (!manager) throw new Error("Task not found.");
     const { projectId, worktreePath, worktreeLabel, model } = manager;
     const { branches } = await store.layout();

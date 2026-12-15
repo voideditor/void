@@ -10,12 +10,13 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "previews");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
+const WORK = path.join(TMP, "previews");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");
@@ -34,7 +35,7 @@ async function until(fn, what, timeout = 20000) {
     const value = await fn();
     if (value) return value;
     if (Date.now() - start > timeout) throw new Error(`timed out waiting for ${what}`);
-    await sleep(100);
+    await sleep(25);
   }
 }
 /** Whether something listens on the port (the scratch servers listen on IPv4's loopback). */
@@ -67,14 +68,14 @@ fs.writeFileSync(path.join(MAIN, "slow.js"), `setTimeout(() => require("http").c
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const threads = () => savedChats(DATA);
 const saved = (id) => threads().find((t) => t.id === id);
 
 (async () => {
   const errors = [];
   const launch = async () => {
     const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -107,8 +108,8 @@ const saved = (id) => threads().find((t) => t.id === id);
       const t = saved(threadId);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
     }, `the reply to ${text.slice(0, 60)}`, 60000);
+    // Shown whole: Send's back in the frame its last words are drawn in (the chat's status and messages are drawn together).
     await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
-    await page.waitForTimeout(200);
     return { reply, asked };
   }
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;

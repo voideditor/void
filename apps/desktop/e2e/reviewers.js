@@ -7,12 +7,11 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "reviewers");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -39,11 +38,15 @@ git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 git(REPO, "worktree", "add", "-qb", "task", TASK);
+// Each commit timed a second after the last (git times them in seconds, the app orders them so), and not before now.
+let last = 0;
+const later = () => new Date((last = Math.max(Math.floor(Date.now() / 1000), last + 1)) * 1000).toISOString();
 /** A commit in the task writing `text` to notes.md: its sha. */
 const commit = (text, subject) => {
   fs.writeFileSync(path.join(TASK, "notes.md"), text);
   execFileSync("git", ["add", "."], { cwd: TASK, env });
-  execFileSync("git", ["commit", "-qm", subject], { cwd: TASK, env });
+  const at = later();
+  execFileSync("git", ["commit", "-qm", subject], { cwd: TASK, env: { ...env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } });
   return git(TASK, "rev-parse", "HEAD");
 };
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
@@ -84,7 +87,8 @@ const chat = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
 const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("PR reviewers found problems")).map((m) => m.text.replace(/^\[text \d+\] /, ""));
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  // Looking for commits to review every quarter second (VOID_REVIEW_EVERY_MS), not every 5: each commit's reviews begin at once.
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_REVIEW_EVERY_MS: "250" } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
@@ -97,7 +101,7 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(150);
+      await sleep(50);
     }
     return got;
   };
@@ -108,48 +112,52 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
       const all = runs().filter((r) => r.commit.sha === sha);
       return all.length === 2 && all.every((r) => r.review.state !== "running") && all;
     }, 40000);
-  const replied = () => until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), ROOT)) && chat(ROOT).messages.at(-1)?.role === "assistant", 20000);
+  // Its reply saved, then not replying (the app's state, read in turn with the app's writes, so asked for only then).
+  const replied = () => until(async () => chat(ROOT).messages.at(-1)?.role === "assistant" && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), ROOT)), 20000);
 
   // ---- the task: its Swarm Manager's tab alone; the reviewer agent from before, kept, shows nowhere
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
-  await sleep(500);
+  // Drawn: its tabs, then its chat (drawn after them).
+  await page.locator(".messages:not([hidden]) .message", { hasText: "Write the notes" }).first().waitFor({ timeout: 15000 });
   const shown = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.id);
   check(same(await tabs(), ["Swarm Manager"]) && !shown.includes(OLD) && !!chat(OLD), "the task's tabs: its Swarm Manager alone; a reviewer agent from before, kept, shows nowhere (not among the chats)", { tabs: await tabs(), shown: shown.includes(OLD) });
   check((await page.locator(".reviewer-hint, .main-tab-item .reviewer-icon").count()) === 0, "no reviewer agent's magnifier or line anywhere");
 
-  // ---- a commit both bots pass: nothing goes to the Swarm Manager
+  // ---- a commit both bots pass: nothing goes to the Swarm Manager, as seen once the next commit's fails are told (runs are
+  // told of one at a time, in the order they end)
   const fine = commit("Fine notes\n", "Add the notes");
   const fineRuns = await reviewed(fine);
-  await sleep(3000);
-  check(!!fineRuns && fineRuns.every((r) => r.review.state === "passed") && told().length === 0, "a commit both PR reviewers pass: nothing goes to the Swarm Manager", { runs: (fineRuns || []).map((r) => [r.reviewer, r.review.state]), told: told() });
 
   // ---- one they both fail: once both are in, one message to the Swarm Manager, round 1, each fail in it; it's replied to
   const held = commit("do not ship yet\n", "Hold the notes");
-  const heldRuns = await reviewed(held);
+  await reviewed(held);
   const first = await until(() => told().length === 1 && told()[0], 15000);
+  // Its runs as they are once it's said (each marked told first), not as they ended a moment before.
+  const heldRuns = runs().filter((r) => r.commit.sha === held);
+  check(!!fineRuns && fineRuns.every((r) => r.review.state === "passed") && told().every((t) => t.includes(held.slice(0, 7))), "a commit both PR reviewers pass: nothing goes to the Swarm Manager", { runs: (fineRuns || []).map((r) => [r.reviewer, r.review.state]), told: told() });
   check(
-    !!heldRuns && heldRuns.every((r) => r.review.state === "failed" && r.told === true) && first === `PR reviewers found problems in commit ${held.slice(0, 7)} (“Hold the notes”) (round 1)\n\nNotes: It says do not ship\n\nTake out what says do not ship.\n\nStyle: It says do not ship\n\nTake out what says do not ship.\n\nFix them.`,
+    heldRuns.length === 2 && heldRuns.every((r) => r.review.state === "failed" && r.told === true) && first === `PR reviewers found problems in commit ${held.slice(0, 7)} (“Hold the notes”) (round 1)\n\nNotes: It says do not ship\n\nTake out what says do not ship.\n\nStyle: It says do not ship\n\nTake out what says do not ship.\n\nFix them.`,
     "a commit both fail: one message to the Swarm Manager (round 1), what each found, then Fix them",
-    { first, runs: (heldRuns || []).map((r) => [r.reviewer, r.review.state, r.told]) },
+    { first, runs: heldRuns.map((r) => [r.reviewer, r.review.state, r.told]) },
   );
   check(!!(await replied()) && chat(ROOT).reviewRound === 1, "the Swarm Manager replies to it; its round counted", { round: chat(ROOT).reviewRound });
   // What the Swarm Manager was told, as its chat shows it.
   await page.locator(".messages:not([hidden]) .message", { hasText: "PR reviewers found problems" }).first().scrollIntoViewIfNeeded().catch(() => {});
   const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
   fs.writeFileSync(path.join(SHOTS, "told.png"), Buffer.from(png, "base64"));
-  await sleep(3000);
-  check(told().length === 1, "each fail told once, though both runs ended", told().length);
 
-  // ---- two more failing commits: rounds 2 and 3; a fourth is told nothing (3 at most since the user last wrote)
+  // ---- two more failing commits: rounds 2 and 3; a fourth is told nothing (3 at most since the user last wrote). Round 2
+  // told, both runs of the commit before it have been told of (one at a time, in the order they end): its fails, once
   for (const [round, text] of [[2, "do not ship, still\n"], [3, "do not ship, again\n"], [4, "do not ship, ever\n"]]) {
-    await sleep(1100);
     const sha = commit(text, `Hold the notes ${round}`);
     await reviewed(sha);
     if (round <= 3) await until(() => told().length === round, 15000);
+    if (round === 2) check(told().filter((t) => t.includes(held.slice(0, 7))).length === 1, "each fail told once, though both runs ended", told().map((t) => t.slice(0, 80)));
     await replied();
   }
+  // The fourth's runs told of (nothing, past round 3) a moment after they end: nothing marks that done, so a wait.
   await sleep(3000);
   const rounds = told().map((t) => /\(round (\d)\)/.exec(t)?.[1]);
   check(same(rounds, ["1", "2", "3"]) && chat(ROOT).reviewRound === 3, "rounds 2 and 3 told; the fourth failing commit not (3 at most since the user last wrote)", { rounds, round: chat(ROOT).reviewRound });
@@ -160,7 +168,6 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
   await until(() => chat(ROOT).messages.some((m) => m.role === "user" && m.text.endsWith("Keep going")) && !chat(ROOT).reviewRound, 10000);
   check(!chat(ROOT).reviewRound, "the user wrote in the task: its rounds start again", { round: chat(ROOT).reviewRound });
   await replied();
-  await sleep(1100);
   const again = commit("do not ship, really\n", "Hold the notes again");
   await reviewed(again);
   const fresh = await until(() => told().length === 4 && told()[3], 15000);

@@ -197,12 +197,20 @@ function statusOf(deps: Deps, projectId: string): Promise<Record<string, Worktre
   return cached.status;
 }
 
+// For the checks (--mock-ai): the rounds gone so far (one skipped, another still going or no team picked, isn't one), so one
+// can wait for whole rounds after what it changed: a round with nothing to send sends nothing to see.
+const checks = process.argv.includes("--mock-ai");
+declare global {
+  var shareRounds: number | undefined;
+}
+
 /** Each task on its own, so one that can't be sent (its team left, say) holds up none of the others; one round at a time. */
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
   if (sending || !s?.current) return;
   sending = true;
   await tried("", "couldn't share:", upload(s, deps));
   sending = false;
+  if (checks) globalThis.shareRounds = (globalThis.shareRounds ?? 0) + 1;
 }
 
 /** `work` done; or what went wrong said, once: not again on every round (each 1.5 s) while it goes wrong the same way. */

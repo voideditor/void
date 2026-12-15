@@ -4,13 +4,12 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -30,6 +29,18 @@ let failures = 0;
 function check(ok, what) {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** `fn`'s first truthy answer, asked every 25 ms for `ms` (else its last). */
+async function until(fn, ms = 5000) {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await sleep(25);
+  }
+  return got;
 }
 const readJson = (...parts) => JSON.parse(fs.readFileSync(path.join(DATA, ...parts), "utf8"));
 const threads = () =>
@@ -90,6 +101,12 @@ async function replyFailed(page, words) {
     .catch(() => {});
   return (await popups(page)).find((p) => p.title === "Couldn’t finish the reply") ?? null;
 }
+
+/** The error popups placed: none easing in or out (an open one's slide in, a closed one's fade before it's gone). */
+const popupsStill = (page) =>
+  page
+    .waitForFunction(() => !document.querySelector('.error-popup[data-state="closed"]') && !document.getAnimations().some((a) => a.playState === "running" && a.effect?.target?.closest?.(".error-popups")), null, { timeout: 5000 })
+    .catch(() => {});
 
 /** What a link into Settings points at (`selector`): lit (data-linked, its animation running), and in the page's view. */
 const litIn = (page, selector) =>
@@ -214,7 +231,8 @@ const litIn = (page, selector) =>
   await page.click(".page-back", { force: true }); // force: it's aria-disabled
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
   check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: trying to close shows the unsaved key, as typed");
-  await page.waitForTimeout(300);
+  // Closing or showing Providers is one choice, as Back's asked (SettingsModal's onOpenChange), and nothing eases it shut:
+  // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
   check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
@@ -265,11 +283,12 @@ const litIn = (page, selector) =>
   await pickTheme("Dark");
   await page.waitForFunction(() => matchMedia("(prefers-color-scheme: dark)").matches);
   check((await background()) === "rgb(25, 24, 23)", "theme: Dark turns the app dark", await background());
-  await page.waitForTimeout(300);
+  const themeSaved = (theme) => fs.existsSync(path.join(DATA, "appearance.json")) && readJson("appearance.json").theme === theme;
+  await until(async () => (await themeSource()) === "dark" && themeSaved("dark"));
   check((await themeSource()) === "dark" && readJson("appearance.json").theme === "dark", "theme: for the whole app (menus, dialogs too), and remembered");
   await shot(app, "3c-settings-dark.png");
   await pickTheme("System");
-  await page.waitForTimeout(300);
+  await until(async () => (await themeSource()) === "system" && themeSaved("system"));
   check((await themeSource()) === "system" && readJson("appearance.json").theme === "system", "theme: System follows the system again");
   await page.emulateMedia({ colorScheme: "light" });
 
@@ -281,7 +300,7 @@ const litIn = (page, selector) =>
   const engines = await page.getByRole("option").allInnerTexts();
   check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]), "browser: or DuckDuckGo, or Bing", engines);
   await page.getByRole("option", { name: "DuckDuckGo", exact: true }).click();
-  await page.waitForTimeout(300);
+  await until(async () => (await engine.innerText()) === "DuckDuckGo" && fs.existsSync(path.join(DATA, "browser.json")) && readJson("browser.json").searchEngine === "duckduckgo");
   check((await engine.innerText()) === "DuckDuckGo" && readJson("browser.json").searchEngine === "duckduckgo", "browser: the one picked is remembered", await engine.innerText());
   await shot(app, "3d-settings-browser.png");
   await page.click(".page-back");
@@ -332,7 +351,8 @@ const litIn = (page, selector) =>
   // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  await page.waitForTimeout(300);
+  // Saved on the chat (its own call, setThreadModel: nothing else is written for it).
+  await until(() => threads()[0].model === "claude-haiku-5-5");
   check(threads()[0].model === "claude-haiku-5-5" && readJson("chat-settings.json").model === "claude-sonnet-5-5", "chat model: saved on the chat, default unchanged");
 
   // Effort: under the models in their menu, a menu of the levels that model takes, its default recommended; said after its name in the picker; picked, it's sent with each reply.
@@ -342,7 +362,7 @@ const litIn = (page, selector) =>
     await send(page, command);
     await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 }).catch(() => {});
     await settled(page);
-    for (let i = 0; i < 50 && threads()[0].messages.length < before + 2; i++) await page.waitForTimeout(100);
+    await until(() => threads()[0].messages.length >= before + 2);
     return threads()[0].messages.at(-1)?.text ?? "";
   };
   const optionsSent = () => commandReply("/options");
@@ -380,7 +400,7 @@ const litIn = (page, selector) =>
   // Picked, the menu stays open: closed by Escape (again, if a submenu took the first).
   await page.keyboard.press("Escape");
   await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  await page.waitForTimeout(300);
+  await until(async () => (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }));
   check(
     (await page.textContent('button[aria-label="Model"]')) === "Claude Haiku 5.5 High" && JSON.stringify(readJson("chat-settings.json").efforts) === JSON.stringify({ "claude-haiku-5-5": "high" }),
     "effort: picked, the picker says so, and it's saved for the model",
@@ -413,7 +433,8 @@ const litIn = (page, selector) =>
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
   await page.press(".composer textarea", "Escape"); // as the Stop button does
   await settled(page);
-  await page.waitForTimeout(500);
+  // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
+  await until(() => threads()[0].messages.at(-1)?.role === "assistant");
   msgs = threads()[0].messages;
   const partial = msgs[msgs.length - 1];
   check(partial.role === "assistant" && partial.text.length > 0 && !partial.text.includes("| Provider"), `stop (Esc): partial reply saved (${partial.text.length} chars)`);
@@ -425,7 +446,7 @@ const litIn = (page, selector) =>
   await send(page, "fail");
   const failed = await replyFailed(page, "The mock request failed.");
   check(failed?.message === "The mock request failed.", "failed request: a popup says the reply failed, and why", failed);
-  await page.waitForTimeout(300);
+  await popupsStill(page);
   await shot(app, "5-error.png");
   // At the window's top right, 16 in and 8 under its two bars (the title bar, --title-bar, and the tab bar, --bar, each with its
   // line): an ⚠, Retry under what failed and why, × at its top right.
@@ -450,7 +471,7 @@ const litIn = (page, selector) =>
   // A long one, with a long word in it (an unreachable API's host): it wraps inside its popup, not past it.
   await send(page, "fail long");
   await replyFailed(page, "Failed after 3 attempts.");
-  await page.waitForTimeout(300);
+  await popupsStill(page);
   const fits = await page.evaluate(() => {
     const popup = document.querySelector('.error-popup[data-state="open"]');
     const words = popup.querySelector(".error-popup-message");
@@ -466,7 +487,7 @@ const litIn = (page, selector) =>
   await page.locator(".messages:not([hidden])").waitFor();
   // Retry asks again: the first try's connection dropped, the second goes.
   const savedOnce = async (holds) => {
-    for (let i = 0; i < 100 && !holds(threads()[0].messages); i++) await page.waitForTimeout(100);
+    await until(() => holds(threads()[0].messages), 10000);
     return threads()[0].messages;
   };
   const retry = page.locator('.error-popup[data-state="open"] .error-popup-retry');
@@ -682,7 +703,7 @@ const litIn = (page, selector) =>
   // Its status, the icon before its name (its group's In progress, as it's started).
   const statusIs = (want, timeout) =>
     page
-      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 100 })
+      .waitForFunction((want) => document.querySelector('.kanban .task-row[data-title^="Hello there"]')?.dataset.status === want, want, { timeout, polling: 25 })
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
@@ -731,8 +752,8 @@ const litIn = (page, selector) =>
   if (stubbed) {
     const before = page.url();
     await page.evaluate(() => (location.href = "https://example.com/"));
-    await page.waitForTimeout(500);
-    const opened = await app.evaluate(() => globalThis.opened);
+    // Handed to the browser as the window's navigation is stopped, in one go (main.ts's will-navigate).
+    const opened = await until(() => app.evaluate(() => globalThis.opened));
     const url = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL());
     check(url === before && opened === "https://example.com/", "links open outside the app");
   } else {

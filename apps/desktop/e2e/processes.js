@@ -2,18 +2,18 @@
 // shell and what it's running, a background agent working in the background and its command. A
 // background agent is a task as a command is (task_output, task_stop), and the chat says it's
 // running, over its input box. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
-// reaper leaves none either. Told to quit from outside (Cmd-Q, a signal), it ends.
+// reaper leaves none either. Told to quit from outside (Cmd-Q, a signal), it ends. Started for the checks (hidden), what
+// started it killed outright, it ends too.
 // Usage: node e2e/processes.js
 const { _electron: electron } = require("playwright-core");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "processes");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -33,7 +33,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -195,6 +195,31 @@ const launch = async () => {
   check(!!ended, "told to quit by a signal with its window open and no terminal, it ends, not just its window");
   if (alive()) process.kill(pid, "SIGKILL");
   await app.close().catch(() => {});
+
+  // ---- started for the checks (hidden), what started it killed outright, as a check's timeout kills it: it ends too, not left
+  // on unseen (Playwright starts it in a process group of its own, so nothing else would end it)
+  {
+    const holder = spawn(
+      process.execPath,
+      ["-e", `require(${JSON.stringify(require.resolve("playwright-core"))})._electron.launch({ executablePath: ${JSON.stringify(ELECTRON)}, args: [${JSON.stringify(APP)}, "--hidden", "--mock-ai"], env: process.env })
+        .then(async (app) => { await (await app.firstWindow()).waitForSelector(".sidebar .row"); console.log(app.process().pid); setInterval(() => {}, 1000); })`],
+      { stdio: ["ignore", "pipe", "inherit"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } },
+    );
+    const started = await new Promise((resolve) => holder.stdout.once("data", (d) => resolve(Number(String(d).trim()))));
+    const on = () => {
+      try {
+        process.kill(started, 0);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const upFirst = on();
+    holder.kill("SIGKILL");
+    const gone = await until(() => !on(), 5000);
+    check(upFirst && !!gone, "started for the checks, what started it killed outright: it ends too", { pid: started, upFirst, still: on() });
+    if (on()) process.kill(started, "SIGKILL");
+  }
 
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);

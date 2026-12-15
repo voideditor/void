@@ -15,13 +15,13 @@ const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "spec");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -47,7 +47,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -165,6 +165,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     await page.press(".thread-composer textarea", "Enter");
   };
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
+  /** The page's reply over too, once the app's is: its input box's button Send again, not Stop. */
+  const pageIdle = (ms = 15000) => page.locator('.thread-composer .send[aria-label="Send"]').waitFor({ timeout: ms }).catch(() => {});
 
   // A worktree's task, from the project's Kanban (its row in the sidebar): its row, named for its first chat, opens that chat.
   const projectRow = page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') });
@@ -251,7 +253,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
   // agent says it's done again
   await add("[text 1] Use SQLite");
   await until(() => userTexts().includes("[text 1] Use SQLite"), 5000);
-  await until(async () => (await stateOf(1)) === "queued", 5000);
+  // Once the page has it as saved: theirs, under the item (sent as a reply had just ended, the page can show the item as sent,
+  // nothing under it, a moment before).
+  await until(async () => (await stateOf(1)) === "queued" && (await under(1)).includes("user-message"), 5000);
   const reopened = { state: await stateOf(1), under: await under(1), said: await item(1).locator(".message-row > .message").last().innerText() };
   await until(async () => !(await replying()), 15000);
   check(same(reopened.under, ["reply", "user-message"]) && reopened.said === "Use SQLite" && reopened.state === "queued", "more about a done item: their message under it, after what it told them, and it's back in line", reopened);
@@ -281,7 +285,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const underSpec = page.locator(".messages:not([hidden]) .working");
   await add(tools(["todo_write", { todos: [{ content: "Look", status: "completed" }, { content: "Change", status: "in_progress" }] }], ["bash", { command: "sleep 4" }]));
   await until(async () => (await underSpec.locator(".working-what").textContent({ timeout: 500 }).catch(() => null)) === "Running sleep", 10000);
-  await sleep(1200);
+  // For how long: once it's a second or more.
+  await until(async () => /^[1-9]\d*s$/.test((await underSpec.locator(".working-time").textContent({ timeout: 500 }).catch(() => null)) ?? ""), 5000);
   const atWork = await underSpec.evaluate((el) => ({
     steps: [...el.querySelectorAll(".todo-step")].map((s) => `${s.classList[1]}:${s.textContent}`),
     loader: [...el.querySelectorAll(".working-line > canvas.void-braille")].map((c) => [c.offsetWidth, c.offsetHeight, c.width > 0 && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v) => v > 0)]),
@@ -306,6 +311,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const ask = item(5).locator(":scope > .asks");
   await ask.locator(".question-option").first().waitFor({ timeout: 15000 });
   await until(async () => !(await replying()), 15000);
+  // Stopped, as the page has it once its reply's over too.
+  await pageIdle();
   check(
     (await stateOf(5)) === "stopped" && same(await under(5), ["asks"]) && (await ask.locator(".asks-title").innerText()) === "Which database?" && same(await markOf(5), { label: "Waiting on you", spin: false }),
     "its questions show under it, the agent stopped meanwhile; its mark an orange dot, waiting on the user",
@@ -317,6 +324,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await ask.getByRole("button", { name: "Submit" }).click();
   await until(() => userTexts().includes("[text 5] Which database? SQLite"), 5000);
   await until(async () => (await ask.count()) === 0, 5000);
+  // Once the page has the answer as saved: the question and the answer under the item (as it's sent, the page can show the
+  // item as sent, nothing under it, a moment before).
+  await until(async () => (await under(5)).length >= 2, 5000);
   await until(async () => !(await replying()), 15000);
   const answered = await item(5).evaluate((el) => [...el.children].slice(1).map((c) => `${c.classList[0]}:${c.innerText.trim()}`));
   check(same(answered, ["reply:Which database?", "user-message:SQLite"]), "answered, the answers go as [text 5] …; under it the question, quietly, then the answer alone, theirs", answered);
@@ -343,7 +353,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   );
   await item(6).locator(".reply-field").fill("Looks good");
   await item(6).locator(".reply-field").press("Enter");
-  await until(async () => (await stateOf(6)) === "queued", 5000);
+  await until(async () => (await stateOf(6)) === "queued" && (await under(6)).includes("user-message"), 5000);
   const repliedTo = await item(6).evaluate((el) => [...el.children].slice(1).map((c) => `${c.classList[0]}:${c.innerText.trim().slice(0, 20)}`));
   check(
     userTexts().at(-1) === "[text 6] Looks good" && same(repliedTo, ["reply:Here's the plan\n\nThe", "user-message:Looks good"]),
@@ -432,7 +442,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await page.locator('.thread-composer button[aria-label="Stop"]').click();
   await until(async () => !(await replying()), 8000);
   const stopTook = Date.now() - stoppedAt;
-  await sleep(1500);
+  // None starts for the item left: what would start it (ai.ts's settle, as a reply ends) is passed over once it's stopped, as
+  // the reply's ended; and the page has it ended.
+  await pageIdle();
   const pausedMarks = [await markOf(next), await markOf(another)];
   check(
     stopShown === "Stop" && sendShown === "Send" && stopTook < 6000 && !(await replying()) && (await stateOf(next)) === "stopped" && (await stateOf(another)) === "queued" &&
@@ -544,10 +556,12 @@ const status = (id, state) => ["item_status", { id, status: state }];
     const last = page.locator(".messages:not([hidden]) .spec-view > .spec-item").last();
     await last.locator(".spec-message", { hasText: "Second line" }).waitFor({ timeout: 5000 });
     await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant", 15000);
+    await pageIdle();
     check((await last.locator(".spec-message .message-text").textContent()) === words, "an item's words as typed, every line, in its bubble");
     await add(`${"A first line long enough to run past the column's edge, ".repeat(6).trim()}\n\n\nThen more.`);
     await page.locator(".messages:not([hidden]) .spec-view > .spec-item").last().locator(".spec-message", { hasText: "Then more." }).waitFor({ timeout: 5000 });
     await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant", 15000);
+    await pageIdle();
     const sideways = await page.evaluate(() => {
       const m = document.querySelector(".messages:not([hidden])");
       return { scrollWidth: m.scrollWidth, clientWidth: m.clientWidth };
@@ -595,9 +609,10 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await card.locator(".question-option", { hasText: "Dark" }).click();
   await card.getByRole("button", { name: "Submit" }).click();
   await until(async () => !(await replying()), 15000);
+  await pageIdle();
   await switchTo("Chat");
+  // Chat view drawn, the reply over in the page too (before): its asks over the input box as they'll stay.
   await page.locator(".messages:not([hidden]) .message").first().waitFor();
-  await sleep(300);
   const theme = saved().messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_options" && p.input?.questions?.[0]?.question === "Which theme?");
   const legacyAsk = { waiting: await dock.count(), answers: theme?.output?.answers, asMessage: userTexts().some((t) => t.includes("Which theme? Dark")) };
   check(
@@ -631,7 +646,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await page.waitForSelector(".kanban .new-chat");
   await page.fill(".new-chat textarea", tools(status(1, "in_progress"), status(1, "done")));
   await page.press(".new-chat textarea", "Enter");
-  const threads = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+  const threads = () => savedChats(DATA);
   const created = await until(() => threads().find((t) => t.messages[0]?.text?.startsWith("[text 1] /tool item_status")) ?? null, 10000);
   await until(async () => (await stateOf(1)) === "done", 15000);
   check(!!created && (await stateOf(1)) === "done" && created.spec === undefined, "a new chat started in spec mode: its first message is [text 1] …, worked on", created?.messages?.[0]?.text);

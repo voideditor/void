@@ -9,13 +9,13 @@
 // Usage: node e2e/model-menu.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
+const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "model-menu");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -45,7 +45,7 @@ async function until(fn, ms = 10000) {
   while (Date.now() < end) {
     got = await fn();
     if (got) return got;
-    await sleep(100);
+    await sleep(25);
   }
   return got;
 }
@@ -111,8 +111,7 @@ const readJson = (name) => {
     return null;
   }
 };
-const threads = () =>
-  fs.existsSync(path.join(DATA, "threads")) ? fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8"))) : [];
+const threads = () => savedChats(DATA);
 
 (async () => {
   const logs = [];

@@ -20,12 +20,11 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "speed");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -1004,7 +1003,7 @@ function installPointer() {
     const madeIn = [];
     for (let i = 0; i < 3; i++) {
       await heading.hover();
-      pages.push(await timed(await clickOn(heading), () => !!document.querySelector(".new-chat .composer textarea") && document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === "New worktree"));
+      pages.push(await timed(await clickOn(heading), () => !!document.querySelector(".new-chat .composer textarea") && document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === "main"));
       await idle();
       const text = `Speed worktree ${i}`;
       await page.fill(".new-chat .composer textarea", text);

@@ -7,13 +7,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
-const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
+const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "projects");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -463,7 +462,7 @@ const threads = () =>
   const sketch = threads().find((t) => t.title === view);
   check(
     sketch?.worktreePath === EMPTY && sketch.worktreeLabel === "main" && worktreesOf(EMPTY) === 1,
-    "New worktree in a folder with no commits: the chat works in the folder itself, with no worktree made",
+    "a new worktree's chat in a folder with no commits works in the folder itself, with no worktree made",
     sketch && { worktreePath: sketch.worktreePath, label: sketch.worktreeLabel, worktrees: worktreesOf(EMPTY) },
   );
   const readReply = await page.locator(".messages-inner > .reply").last().textContent();

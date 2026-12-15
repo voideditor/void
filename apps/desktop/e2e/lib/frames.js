@@ -37,7 +37,11 @@ function recorder() {
   const MOTION = /^(transform|translate|scale|rotate|offset)/;
   const NEVER = "[data-frames-probe], .tooltip, [role=tooltip]";
   let ignore = NEVER;
+  // Looking at each frame; and keeping what they draw, for a watch (start to stop).
   let on = false;
+  let keeping = false;
+  // Since when nothing's kept them (a watch stopped, a settle asked for): looked at a while after, for the next.
+  let idle = 0;
   let frame = 0;
   let started = 0;
   let prev = new Map();
@@ -206,15 +210,35 @@ function recorder() {
       for (let i = now; i < n; i++) del.push(atom);
     }
     if (add.length || del.length || layout) {
-      log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
+      if (keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
       quiet = 0;
     } else {
       // The pointer's over something else, nothing else changed: kept, for whether a frame before it was the browser's.
-      if (moved) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
+      if (moved && keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
       quiet++;
     }
     prev = atoms;
   };
+
+  // What's waited for (the page quiet so many frames, the next frame): looked at after each frame, so it's known the frame it
+  // holds, not a poll later.
+  let waiting = [];
+  const wake = () => {
+    if (!waiting.length) return;
+    const still = waiting.filter((w) => !w.ready());
+    for (const w of waiting) if (!still.includes(w)) w.done(true);
+    waiting = still;
+  };
+  const until = (ready, ms) =>
+    new Promise((resolve) => {
+      if (ready()) return resolve(true);
+      const w = { ready, done: resolve };
+      waiting.push(w);
+      setTimeout(() => {
+        waiting = waiting.filter((x) => x !== w);
+        resolve(false);
+      }, ms);
+    });
 
   // One chain of frames at a time: a start ends the one before.
   let chain = 0;
@@ -225,15 +249,39 @@ function recorder() {
       if (!on || mine !== chain) return;
       frame++;
       sample();
+      wake();
+      // Between watches, looked at only so long: the next one's settled frames, if it comes soon, are these.
+      if (!keeping && !waiting.length && (quiet >= 120 || performance.now() - idle > 3000)) on = false;
     });
     observer.observe(probe);
     requestAnimationFrame(() => tick(mine));
   };
+  /** Looking at each frame (`skip` not looked at), from now if it wasn't already, or was with another `skip`. */
+  const look = (skip) => {
+    const wanted = skip ? `${NEVER}, ${skip}` : NEVER;
+    if (on && wanted === ignore) return;
+    ignore = wanted;
+    quiet = 0;
+    prev = snapshot().atoms;
+    hovered = hover();
+    on = true;
+    const mine = ++chain;
+    requestAnimationFrame(() => tick(mine));
+  };
 
   window.__frames = {
-    /** Starts looking at each frame; `skip`, a selector of what not to look at besides tooltips. */
+    /**
+     * Once the page's frames have been unchanged `n` in a row (false, if not in `ms`), looking at each from now if it wasn't
+     * already: what was looked at just before (the last watch's frames, settled) counts.
+     */
+    settled(n, skip = null, ms = 2500) {
+      look(skip);
+      if (!keeping) idle = performance.now();
+      return until(() => quiet >= n, ms);
+    },
+    /** Starts keeping each frame: what's there now, then each frame's changes. `skip`, a selector of what not to look at besides tooltips. */
     start(skip = null) {
-      ignore = skip ? `${NEVER}, ${skip}` : NEVER;
+      look(skip);
       frame = 0;
       quiet = 0;
       log = [];
@@ -242,9 +290,14 @@ function recorder() {
       first = [...prev].flatMap(([atom, n]) => Array(n).fill(atom));
       hovered = hover();
       firstHover = hovered;
-      on = true;
-      const mine = ++chain;
-      requestAnimationFrame(() => tick(mine));
+      keeping = true;
+    },
+    /** Once the frames since start have been unchanged `n` in a row (false, if not in `ms`). */
+    quietFor: (n, ms) => until(() => quiet >= n, ms),
+    /** Once the next frame's been looked at. */
+    nextFrame(ms = 1000) {
+      const at = frame;
+      return until(() => frame > at, ms);
     },
     /** Frames since the last one that changed. */
     get quiet() {
@@ -253,17 +306,16 @@ function recorder() {
     get frame() {
       return frame;
     },
-    /** Stops, and the frames: the first's atoms, then each frame's changes. */
+    /** Stops keeping them, and the frames: the first's atoms, then each frame's changes. */
     stop() {
-      on = false;
+      keeping = false;
+      idle = performance.now();
       return { first, firstHover, log, frames: frame };
     },
     /** The atoms now (for a check's own use). */
     now: () => [...snapshot().atoms.keys()],
   };
 }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The multiset `a` (atom → count) less `b`. */
 function minus(a, b) {
@@ -446,17 +498,12 @@ const runs = (states) => states.filter((s, i) => s !== states[i - 1]).join(" ");
  */
 async function watch(page, act, { skip = null, quiet = 20, timeout = 6000, before = 2500, stops = 0, minStop = 50, hoverLag = false } = {}) {
   await page.evaluate(recorder);
-  // Settled first, so the frame before is what's there as it's done.
-  await page.evaluate((skip) => window.__frames.start(skip), skip);
-  await page.waitForFunction((n) => window.__frames.quiet >= n, Math.min(quiet, 10), { timeout: before, polling: 50 }).catch(() => {});
-  await page.evaluate((skip) => (window.__frames.stop(), window.__frames.start(skip)), skip);
-  await sleep(50);
+  // Settled first, so the frame before is what's there as it's done; kept from then, a frame of it before it's done.
+  await page.evaluate(([skip, n, ms]) => window.__frames.settled(n, skip, ms), [skip, Math.min(quiet, 10), before]);
+  await page.evaluate((skip) => (window.__frames.start(skip), window.__frames.nextFrame()), skip);
   const t0 = Date.now();
   await act();
-  const settled = await page
-    .waitForFunction((n) => window.__frames.quiet >= n, quiet, { timeout, polling: 50 })
-    .then(() => true)
-    .catch(() => false);
+  const settled = await page.evaluate(([n, ms]) => window.__frames.quietFor(n, ms), [quiet, timeout]);
   const took = Date.now() - t0;
   const result = analyze(await page.evaluate(() => window.__frames.stop()), { stops, minStop, hoverLag });
   return { ...result, settled, took };
@@ -465,9 +512,7 @@ async function watch(page, act, { skip = null, quiet = 20, timeout = 6000, befor
 /** Once the page has settled (`quiet` frames unchanged; at most `ms`), unwatched. */
 async function settle(page, { quiet = 10, ms = 2500, skip = null } = {}) {
   await page.evaluate(recorder);
-  await page.evaluate((skip) => window.__frames.start(skip), skip);
-  await page.waitForFunction((n) => window.__frames.quiet >= n, quiet, { timeout: ms, polling: 50 }).catch(() => {});
-  await page.evaluate(() => window.__frames.stop());
+  await page.evaluate(([skip, n, ms]) => window.__frames.settled(n, skip, ms), [skip, quiet, ms]);
 }
 
 /** A problem, briefly, for a check's output. */

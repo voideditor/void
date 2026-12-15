@@ -18,7 +18,8 @@ import { keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamPro
 // reads and writes what.
 
 const JOIN = "https://void-dispatch.com/join/";
-const EVERY = 1500;
+/** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
+const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
 
 type Shared = TaskRow & { projects: { repo: string } | null };
 

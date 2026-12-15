@@ -10,12 +10,12 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "stale-reviews");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "stale-reviews");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const HOME = path.join(WORK, "home");
@@ -45,11 +45,15 @@ for (const repo of [REPO, SITE]) {
 }
 git(REPO, "remote", "add", "origin", "git@github.com:acme/demo.git");
 git(REPO, "worktree", "add", "-qb", "feature", TASK);
-/** A commit in the task writing `text` to notes.md (amending the last one, `amend`): its sha. */
-const commit = (text, subject, { at, amend = false } = {}) => {
+// Each commit timed a second after the last (git times them in seconds, the app orders them so), and not before now: one
+// amended is newer than the review it makes stale.
+let last = 0;
+const later = () => new Date((last = Math.max(Math.floor(Date.now() / 1000), last + 1)) * 1000).toISOString();
+/** A commit in the task writing `text` to notes.md, made `at` (amending the last one, `amend`: its author's time kept): its sha. */
+const commit = (text, subject, { at = later(), amend = false } = {}) => {
   fs.writeFileSync(path.join(TASK, "notes.md"), text);
   execFileSync("git", ["add", "."], { cwd: TASK, env });
-  const dated = at ? { GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } : {};
+  const dated = { GIT_COMMITTER_DATE: at, ...(!amend && { GIT_AUTHOR_DATE: at }) };
   execFileSync("git", ["commit", "-qm", subject, ...(amend ? ["--amend"] : [])], { cwd: TASK, env: { ...env, ...dated } });
   return git(TASK, "rev-parse", "HEAD");
 };
@@ -87,6 +91,15 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar");
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  // The chats whose reply has read its commit's changes (commit_diff's output), as their replies' chunks reach the page.
+  await page.evaluate(() => {
+    const calls = new Map();
+    window.__read = new Set();
+    window.bridge.on("ai:chunk", (chat, chunk) => {
+      if (chunk?.type === "tool-input-available") calls.set(chunk.toolCallId, chunk.toolName);
+      if (chunk?.type === "tool-output-available" && calls.get(chunk.toolCallId) === "commit_diff") window.__read.add(chat);
+    });
+  });
   const until = async (fn, ms = 20000) => {
     const end = Date.now() + ms;
     let got;
@@ -107,13 +120,13 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
       const all = runsOf(sha);
       return all.length === count && all.every((r) => r.review.state !== "running") && all;
     }, ms);
-  /** A commit's runs going, once there are `count`, each's chat saved (its reply going) a second since. */
+  /** A commit's runs going, once there are `count`, each's chat saved and its reply past reading the commit's changes. */
   const going = async (sha, count) => {
     const all = await until(() => {
       const now = runsOf(sha);
       return now.length === count && now.every((r) => r.review.state === "running" && thread(r.chat)?.worktreePath) && now;
     }, 20000);
-    await sleep(1000);
+    await until(() => page.evaluate((chats) => chats.every((id) => window.__read.has(id)), (all || []).map((r) => r.chat)), 20000);
     return all;
   };
   // How many review at once, at most, as the runs say: looked at throughout.
@@ -162,7 +175,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     return now.shown === "false" && now.saved === false && now.read === false && now;
   }, 15000);
   check(!!turnedOff, "clicked, it's off, and saved so", turnedOff || (await off()));
-  const notes = [commit("Four\n", "Note four"), (await sleep(1100), commit("Five\n", "Note five"))];
+  const notes = [commit("Four\n", "Note four"), commit("Five\n", "Note five")];
   const both = await until(() => {
     const all = notes.flatMap(runsOf);
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
@@ -180,13 +193,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
 
   // ---- a commit two reviewers are at (slowly), then one on top of it: their reviews stopped, canceled, their worktrees gone;
   // the third never starts on it; the newer one's reviewed by all three
-  await sleep(1100);
   const draft = commit("Draft: review slowly\n", "Draft the notes");
   const drafting = await going(draft, 2);
   check(!!drafting && runsOf(draft).length === 2, "a commit being reviewed: two at once, the third waiting its turn", runsOf(draft).map((r) => [r.reviewer, r.review.state]));
   const draftChats = (drafting || []).map((r) => thread(r.chat));
   const whereDrafts = draftChats.map((c) => ({ where: c.worktreePath, branch: c.worktreeLabel }));
-  await sleep(1100);
   const finished = commit("Finished\n", "Finish the notes");
   const madeAt = Date.now();
   const canceled = await until(() => {
@@ -209,11 +220,9 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   check(runsOf(draft).length === 3 && third?.review.state === "canceled" && !thread(third.chat), "the third reviewer's of the stale one, never started: canceled too, with no chat", runsOf(draft).map((r) => [r.reviewer, r.review.state]));
 
   // ---- a commit two reviewers are at, amended: their reviews canceled; the amended one's reviewed instead
-  await sleep(1100);
   const polish = commit("Polish: review slowly\n", "Polish the notes");
   const polishing = await going(polish, 2);
   check(!!polishing, "another commit being reviewed, by two", runsOf(polish).map((r) => [r.reviewer, r.review.state]));
-  await sleep(1100);
   const amended = commit("Polished\n", "Polish the notes well", { amend: true });
   const rewritten = await until(() => {
     const all = runsOf(polish);
@@ -229,6 +238,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
+  // Its page shown first (its column open or not as it was left), then its column opened if it isn't.
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Write the notes" && !!document.querySelector(".thread"), null, { timeout: 10000 });
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('.side-tabs button[aria-label="New tab"]').click();
   await page.locator(".side-new-option", { hasText: "Background" }).click();
@@ -267,11 +278,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.evaluate(() => window.api.setTheme("dark"));
   await sleep(300);
   await shot("canceled-run-dark");
-  // One canceled before it started: back to the list, and opened.
+  // One canceled before it started: back to the list, and opened; looked at once its chat's read (nothing loading).
   await page.locator('.side-body .running-item button[aria-label="Back to Background"]').click();
   await page.locator(pastCards, { hasText: "Plan one" }).first().click();
   await page.locator(".side-body .run-view .review-found").waitFor({ timeout: 5000 });
-  await sleep(600);
+  await page.locator(".side-body .run-view .page-loading").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const never = await page.evaluate(() => ({
     found: document.querySelector(".side-body .run-view .review-found .block-head")?.textContent ?? null,
     messages: document.querySelectorAll(".side-body .run-view .message").length,

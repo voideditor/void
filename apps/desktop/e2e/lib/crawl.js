@@ -13,7 +13,7 @@ async function until(test, ms, what) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     if (await test().catch(() => false)) return;
-    await sleep(100);
+    await sleep(25);
   }
   throw new Error(`${what} didn't show`);
 }
@@ -174,7 +174,8 @@ async function closePopups(page) {
     const open = await page.evaluate(() => window.__crawl?.popups() ?? 0).catch(() => 0);
     if (!open) return;
     await page.keyboard.press("Escape");
-    await sleep(250);
+    // Gone (its closing eased out), or a moment for whatever's left of it.
+    await page.waitForFunction((n) => (window.__crawl?.popups() ?? 0) < n, open, { timeout: 250, polling: "raf" }).catch(() => {});
   }
 }
 

@@ -120,7 +120,6 @@ svg {
 
 .tree,
 .messages,
-.new-chat-agents-list,
 .menu-scroll,
 .command-list,
 .settings-page,
@@ -564,13 +563,14 @@ svg {
 
 /*
  * A new chat's input box, at the Kanban's bottom (docs/design.md, The Kanban), and its pickers: as wide as its column, as
- * far in, its sides rounded down to whole pixels, so they're on them.
+ * far in, its sides rounded down to whole pixels, so they're on them. Its pills' line on the sidebar's bottom row's
+ * (Settings') middle: 8 over the window's bottom, as Settings is 5 over it and 3 more to its middle's (34 tall, the pills 28).
  */
 .new-chat {
   display: flex;
   flex: none;
   flex-direction: column;
-  padding: 0 max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
+  padding: 0 max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 8px;
 }
 
 .new-chat-box {
@@ -862,31 +862,22 @@ svg {
   font-weight: normal;
 }
 
-/* Under it, its pills' line on the sidebar's bottom row's (Settings') middle: 8 over the window's bottom, as Settings is 5
-   over it and 3 more to its middle's (34 tall, the pills 28). */
-.new-chat-under {
-  max-width: var(--kanban-width);
-  padding-bottom: 8px;
-}
-
 /* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
 .new-chat.set-up {
   padding-bottom: calc(var(--control-md) + 8px);
 }
 
-/* Under the input box: the worktree's chats from other agents, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
+/* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons and heading in line with its text, as the pills under it have theirs. */
 .new-chat-agents {
-  margin-top: 16px;
+  max-width: var(--kanban-width);
+  margin-bottom: 8px;
   padding: 0 8px;
 }
 
-/* As tall as five of them, however many there are; more scroll. */
 .new-chat-agents-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  height: 148px;
-  overflow-y: auto;
 }
 
 /* Over them, a section label; each a list item, quiet until it's pointed at. */

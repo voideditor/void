@@ -43,8 +43,30 @@ startReaper();
 // --smoke-test: load hidden, check the UI rendered and things run, save a screenshot, quit. --hidden: for the checks.
 const smokeTest = process.argv.includes("--smoke-test");
 const hidden = smokeTest || process.argv.includes("--hidden");
+if (hidden) quitWithParent();
 registerWidgetScheme();
 openStore();
+
+/**
+ * Hidden (the checks), the app goes once what started it has, however it went: a check killed outright (a timeout's SIGKILL)
+ * can't close it, and Playwright starts it in a process group of its own, so nothing else would, and it'd stay on unseen.
+ * Quit as ever, or at once if that hangs.
+ */
+function quitWithParent(): void {
+  const parent = process.ppid;
+  if (parent <= 1) return;
+  const watching = setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch (err) {
+      // There, but not ours to signal: still on.
+      if (err instanceof Error && "code" in err && err.code === "EPERM") return;
+      clearInterval(watching);
+      app.quit();
+      setTimeout(() => app.exit(0), 3000);
+    }
+  }, 500);
+}
 
 /**
  * The name the app's shown by (electron-builder.yml's productName). Electron's own, app.name, is still Dispatch (see there):

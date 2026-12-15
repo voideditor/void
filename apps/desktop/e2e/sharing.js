@@ -9,13 +9,13 @@
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "sharing");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "sharing");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -35,7 +35,7 @@ async function within(fn, timeout = 20000) {
   for (;;) {
     if (await fn()) return true;
     if (Date.now() - start > timeout) return false;
-    await sleep(100);
+    await sleep(50);
   }
 }
 
@@ -102,10 +102,11 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
     const app = await electron.launch({
       executablePath: ELECTRON,
       args: [APP, "--hidden", "--mock-ai"],
-      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
+      // A round of sharing every quarter second (VOID_SHARE_EVERY_MS), not every 1.5: what's said waits on whole rounds (rounds()).
+      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_SHARE_EVERY_MS: "250" },
       timeout: 30000,
     });
-    app.process().stderr.on("data", (d) => lines.push(...String(d).split("\n").filter((l) => l.trim() && !/Debugger (ending|listening)|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(l))));
+    app.process().stderr.on("data", (d) => lines.push(...String(d).split("\n").filter((l) => l.trim() && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(l))));
     const page = await app.firstWindow();
     page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -113,6 +114,12 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
     return { app, page };
   };
   const shareErrors = () => lines.filter((l) => l.includes("couldn't share"));
+  /** `n` whole rounds of sharing, begun since now, gone (the app counts them for the checks: globalThis.shareRounds). */
+  const rounds = async (app, n) => {
+    const gone = () => app.evaluate(() => globalThis.shareRounds ?? 0);
+    const now = await gone();
+    return within(async () => (await gone()) >= now + n + 1);
+  };
   /** The chat's messages in order, as the cloud has them and as they are here: "seq id", a reply still coming "(going)". */
   const inCloud = (chat) => cloud.db.messages.filter((m) => m.chat_id === chat).sort((a, b) => a.seq - b.seq).map((m) => `${m.seq} ${m.id}${m.done ? "" : " (going)"}`);
   const shown = () => here().map((m, seq) => `${seq} ${m.id}`);
@@ -139,7 +146,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   check(!cloud.db.task_chats.some((c) => c.id === OLD_AGENT) && !cloud.db.messages.some((m) => m.chat_id === OLD_AGENT), "an agent's chat no longer the task's taken down, its messages with it", cloud.db.task_chats);
   const reads = () => cloud.requests.filter((r) => r === "GET task_chats" || r === "GET messages").length;
   const read = reads();
-  await sleep(4500);
+  await rounds(app, 3);
   check(read > 0 && reads() === read, "what the cloud had read once, as the task's first sent, not on every round", { before: read, after: reads() });
   check(shareErrors().length === 0, "no sharing errors", shareErrors());
 
@@ -161,7 +168,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   // ---- a chat the cloud won't take: said once, not on every round; sent once it will
   cloud.refusing.messages = "The cloud is full.";
   check(await ask(page, "[text 5] Add a keyboard shortcut for it"), "a message sent while the cloud won't take the chat's messages gets its reply");
-  await sleep(4500);
+  await rounds(app, 3);
   check(same(shareErrors(), ["couldn't share a task: The cloud is full."]), "the cloud refusing it on every round, it's said once", shareErrors());
   delete cloud.refusing.messages;
   check(await within(sent), "sent once the cloud takes it", { cloud: inCloud(OWN), here: shown() });

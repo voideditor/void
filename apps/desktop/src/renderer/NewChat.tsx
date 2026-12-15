@@ -191,6 +191,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   };
   return (
     <div className="new-chat" {...dropProps}>
+      <AgentChats target={to} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={HINT[making]}
@@ -225,9 +226,6 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
           {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={to} onPick={move} onAsk={actions.askNewProject} />}
         </Composer>
-      </div>
-      <div className="new-chat-under">
-        <AgentChats target={to} onContinue={actions.attachAgentChat} />
       </div>
     </div>
   );
@@ -303,7 +301,9 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
             { value: w.path, label: w.label, icon: <GitBranch size={14} /> },
             ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> })),
           ]),
-        { value: NEW_WORKTREE, label: "New worktree", icon: <Plus size={14} /> },
+        // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
+        // folder to make one in, none.
+        { value: NEW_WORKTREE, label: project?.branch ?? "No folder", icon: <Plus size={14} /> },
       ]}
       onChange={(value) => onPick({ projectId: target.projectId, worktreePath: value === NEW_WORKTREE ? null : value })}
     />
@@ -379,8 +379,9 @@ function JustMe({ onOff }: { onOff: () => void }) {
   );
 }
 
+/** Over the box, with a worktree picked: the three newest chats other agents have there, each to go on with here (attached). */
 function AgentChats({ target, onContinue }: { target: Target; onContinue: (thread: AgentThread) => void }) {
-  const chats = useAgentThreads(target.worktreePath ? target.projectId : null).filter((t) => t.worktreePath === target.worktreePath);
+  const chats = useAgentThreads(target.worktreePath ? target.projectId : null).filter((t) => t.worktreePath === target.worktreePath).slice(0, 3);
   if (chats.length === 0) return null;
   return (
     <div className="new-chat-agents">

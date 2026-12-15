@@ -4,12 +4,12 @@
 // Usage: node e2e/plugin-handshake.js
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const WORK = path.join(fs.realpathSync(os.tmpdir()), "void-e2e", "plugin-handshake");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "plugin-handshake");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");

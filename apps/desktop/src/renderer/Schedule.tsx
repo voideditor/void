@@ -2,7 +2,7 @@ import { ToggleGroup } from "radix-ui";
 import { useState, type KeyboardEvent } from "react";
 import { nextRun, scheduleAt } from "../shared/schedule";
 import type { Every, Schedule } from "../shared/types";
-import { Dropdown } from "./RightClickMenu";
+import { Dropdown, MenuButton } from "./RightClickMenu";
 
 /**
  * When a recurring task's asked again (docs/design.md, Schedule): Hourly, Daily or Weekly (Never too, for a task that may
@@ -134,6 +134,24 @@ export function ScheduleFields({ schedule, onChange, never = false, next = false
       )}
       {schedule && <AtField schedule={schedule} onChange={onChange} />}
       {schedule && next && <span className="schedule-next">Next: {nextText(schedule)}</span>}
+    </div>
+  );
+}
+
+const keyOf = (s: Schedule | null) => (s ? `${s.every} ${s.hour}:${s.minute} ${s.days.join()}` : "never");
+
+/**
+ * Repeats' fields, as a task's menu has them (docs/design.md, Schedule): what's picked held till Save, which closes the menu
+ * and only then changes when it's asked (its row moving, if it does, once the menu's gone); Escape leaves it as it was.
+ */
+export function ScheduleDraft({ schedule, onSave }: { schedule: Schedule | null; onSave: (schedule: Schedule | null) => void }) {
+  const [draft, setDraft] = useState(schedule);
+  return (
+    <div className="schedule-draft">
+      <ScheduleFields never next schedule={draft} onChange={setDraft} />
+      <div className="schedule-save">
+        <MenuButton label="Save" disabled={keyOf(draft) === keyOf(schedule)} onSelect={() => onSave(draft)} />
+      </div>
     </div>
   );
 }

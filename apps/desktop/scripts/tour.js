@@ -429,13 +429,13 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .ship-box").first().waitFor();
     await sleep(400);
     await shot("ship-menu");
-    // Fix failures pointed at (off on Create PR): its loop, faded, as a click would make it; nothing else.
-    await page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).hover();
-    await sleep(400);
-    await shot("ship-fix-pointed");
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
     await sleep(500);
     await shot("ship-auto-merge");
+    // Fix failures pointed at (on, on Auto-merge; a mode you click has none): its loop, faded, as a click would make it; nothing else.
+    await page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).hover();
+    await sleep(400);
+    await shot("ship-fix-pointed");
     // Merge anyway pointed at: the last arrow's words, faded, as a click would make them (always).
     await page.locator(".ship-menu .ship-setting", { hasText: "Merge anyway" }).hover();
     await sleep(400);

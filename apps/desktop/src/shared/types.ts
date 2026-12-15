@@ -86,8 +86,10 @@ export interface Project {
   path: string | null;
   /** Its folder is a git repository, where each new chat gets a worktree; a plain folder's chats work in it. */
   git: boolean;
-  /** The branch its pull requests go into; null without a folder, or when there's none to tell. */
+  /** The branch its pull requests go into (its Merge into, else its repository's default); null without a folder, or when there's none to tell. */
   defaultBranch: string | null;
+  /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
+  mergeInto?: string;
   /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
@@ -308,6 +310,11 @@ export interface Thread {
   review?: Review;
   /** A reviewer that runs on every pull request (in the cloud), not here: its bot there (cloud.ts). */
   cloudBot?: string;
+  /** A reviewer's: when it reviews (ReviewWhen); unset, once its task's other agents finish. */
+  reviewWhen?: "pr";
+  /** A task's first chat, while a review's going: the reviewers in it (only their verdicts count), and the commit its pull request's reviewers last had. */
+  reviewingWith?: string[];
+  prReviewedHead?: string;
   /** A reviewer saved to its project's repo, as one of every swarm's there: that one (RepoReviewer). */
   repoReviewer?: string;
   /** A task's first chat: a review going, the work it was given last (a hash), and its rounds since the user last wrote. */
@@ -374,7 +381,20 @@ export interface RepoReviewer {
   name: string;
   instructions: string;
   runs: { kind: "local" } | { kind: "pr"; bot: string };
+  /**
+   * One saved from a task's reviewers (its tab's Save to project): one of every task's reviewers in its project, reviewing
+   * when it says. None: a PR reviewer, reviewing every commit, in a worktree of its own (prReviews.ts).
+   */
+  when?: ReviewWhen;
+  /** The task's reviewer it was saved from: taken off the project, that one stays its task's, whether it ever ran or not. */
+  from?: string;
 }
+
+/**
+ * When a task's reviewer reviews its work (docs/design.md, A task): once its other agents finish (`done`), or once its pull
+ * request's open and again on each new commit (`pr`).
+ */
+export type ReviewWhen = "done" | "pr";
 
 /** A reviewer's verdict (Thread.review, ReviewRun.review); a PR review's, canceled too, once a newer commit made it stale. */
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };

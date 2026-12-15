@@ -4,9 +4,9 @@ import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipState } from "../shared/sh
 import type { AppState, Worktree } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
-import { updateState, useProjectStatus } from "./queries";
+import { updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
-import { viewOf, workOf, type ShipAction } from "./shipView";
+import { SHIP_WORDS, viewOf, workOf, type ShipAction } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
 import { Tip } from "./Tip";
 
@@ -40,19 +40,19 @@ type Actions = Pick<ShellActions, "askWithSkill" | "startShipping">;
 
 /** A click on the Swarm Manager's tab takes the step itself: one that opens the pull request in a mode that goes on by itself waits for it, then goes on; any other ends its run. */
 function after(ship: ShipState, projectId: string, tab: PrTab, action: ShipAction): (() => Promise<AppState>) | null {
-  if (action.do === "open" && actsAlone(ship.mode, ship.settings[ship.mode])) return () => api.startShipping(projectId, tab.worktree, true);
+  if (action.do === "open" && actsAlone(ship.mode)) return () => api.startShipping(projectId, tab.worktree, true);
   return ship.runs[tab.worktree] ? () => api.stopShipping(tab.worktree) : null;
 }
 
 /** What a click does: its step asked of the tab's agent (its skill attached), or the task's run begun. */
-function act(ship: ShipState, { projectId, tab, actions }: { projectId: string; tab: PrTab; actions: Actions }, action: ShipAction) {
-  if (action.do === "wait") return;
+function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction) {
+  if (action.do === "wait" || action.do === "none") return;
   if (action.do === "start") return actions.startShipping(projectId, tab.worktree, SHIP[ship.mode].kind === "pr");
   const own = tab.agent === null;
   const agents = own && tab.paths.length > 1;
   const asks: Record<typeof action.do, Ask> = {
     push: { text: SHIP_ASKS.push(agents), skills: ["push"] },
-    open: { why: WHY.createPr, text: SHIP_ASKS.open(agents), skills: ["create-pr"] },
+    open: { why: WHY.createPr, text: SHIP_ASKS.open(agents, base), skills: ["create-pr"] },
     merge: { why: WHY.mergePr, text: SHIP_ASKS.merge(action.do === "merge" ? action.number : 0), skills: ["merge-pr"] },
   };
   const then = own ? after(ship, projectId, tab, action) : null;
@@ -67,6 +67,8 @@ function act(ship: ShipState, { projectId, tab, actions }: { projectId: string; 
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
   const statuses = useProjectStatus(projectId);
+  // Where its pull request goes: its project's Merge into.
+  const base = useAppState()?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
   const own = tab.agent === null;
   const view = viewOf(ship.mode, own ? ship.runs[tab.worktree] : undefined, workOf(statuses, tab.worktree, tab.paths), own);
   const begin = own && tab.idle && view?.action.do === "start";
@@ -77,10 +79,16 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
   }, [begin, projectId, tab.worktree]);
   if (!view) return null;
   const Icon = ICONS[view.icon];
+  const words = (label: string) => (tab.agent ? `${label} (${tab.agent})` : label);
+  const off = view.action.do === "wait" || view.action.do === "none";
   const main = (
-    <button type="button" className="ship-button-main" aria-disabled={view.action.do === "wait" || undefined} onClick={() => act(ship, { projectId, tab, actions }, view.action)}>
-      <Icon size={14} />
-      <span className="label">{tab.agent ? `${view.label} (${tab.agent})` : view.label}</span>
+    <button type="button" className="ship-button-main" aria-disabled={off || undefined} data-none={view.action.do === "none" || undefined} onClick={() => act(ship, { projectId, tab, actions, base }, view.action)}>
+      <span className="ship-button-face">
+        <Icon size={14} />
+        <span className="label">{words(view.label)}</span>
+      </span>
+      {/* As wide as the widest it can say, each drawn by CSS (no text in the page), so it says only one. */}
+      {SHIP_WORDS.map((w) => <span key={w} className="ship-button-sizer" data-words={words(w)} aria-hidden />)}
     </button>
   );
   return (

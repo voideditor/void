@@ -202,7 +202,7 @@ for (const project of projects) {
 // Chats to delete, in proj0's task2, after its own.
 const doomed = [0, 1, 2].map((i) => chat(`Doomed ${i}`, "p0", P0.tasks[2], 3));
 const notes = chat("Notes one", "p-notes", null, 30);
-// Another there: ⌘W on it goes back to its project's Kanban, as Back does.
+// Another there: Back on it goes to its project's Kanban.
 const notesTwo = chat("Notes two", "p-notes", null, 3);
 const loose = chat("Loose one", null, null, 30);
 const named = (title) => threads.find((t) => t.title === title);
@@ -528,7 +528,7 @@ function installPointer() {
     within("⌃Tab, to a short chat (a branch's agent's too)", [...times[0], ...times[3], ...times[4]], SWITCH);
   }
 
-  // ---- ⌘W on a task's page, whichever tab shows (it closes nothing now): Back to its project's Kanban; deleting the chat shown (an
+  // ---- Back on a task's page: its project's Kanban; deleting the chat shown (an
   // agent's, its tab's ×): the one shown before it shows
   {
     /** As `chatShown`, the agent's tab `gone` (its key), if given, no longer there. */
@@ -544,14 +544,14 @@ function installPointer() {
         messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1
       );
     };
-    // Notes two, a chat of its own in a project without a folder: ⌘W, its project's Kanban.
+    // Notes two, a chat of its own in a project without a folder: Back, its project's Kanban (⌘W is its tab's ×, asking first).
     const byKey = [];
     for (let i = 0; i < 3; i++) {
       await show(notesTwo);
-      byKey.push(await timed(shortcut("W", "meta"), kanbanShown, "notes"));
+      byKey.push(await timed(await clickOn(page.locator(".bar-back")), kanbanShown, "notes"));
       await idle();
     }
-    within("⌘W, on a chat of its own in a project without a folder: its project's Kanban, as Back", byKey, SWITCH);
+    within("Back, on a chat of its own in a project without a folder: its project's Kanban", byKey, SWITCH);
     const base = named("proj0 t2 c0");
     await show(base);
     const deleted = [];
@@ -565,14 +565,14 @@ function installPointer() {
       await idle();
     }
     within("an agent's tab's ×, deleting the chat shown: the one shown before it", deleted, SWITCH);
-    // Light A, an agent's tab over a repository's task: ⌘W, its project's Kanban.
+    // Light A, an agent's tab over a repository's task: Back, its project's Kanban.
     const returned = [];
     for (let i = 0; i < 3; i++) {
       await show(lightA);
-      returned.push(await timed(shortcut("W", "meta"), kanbanShown, "proj0"));
+      returned.push(await timed(await clickOn(page.locator(".bar-back")), kanbanShown, "proj0"));
       await idle();
     }
-    within("⌘W, on an agent's tab: its project's Kanban, as Back", returned, SWITCH);
+    within("Back, on an agent's tab: its project's Kanban", returned, SWITCH);
   }
 
   // ---- in a chat: Spec and Legacy (the chat drawn whole again, at its bottom), a group of tool calls

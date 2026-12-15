@@ -2,7 +2,7 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import clsx from "clsx";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { memo, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
@@ -139,15 +139,18 @@ function useDrawn(files: FileData[] | undefined) {
       requestAnimationFrame(() => nodes.current.get(key)?.scrollIntoView({ block: "start" }));
     },
     /**
-     * A file opened or folded (`change`). Folded with its header stuck at the view's top (its lines scrolled past under it), the
-     * view's kept on it, its header where it was, not left as far down as it was, in some file after it.
+     * A file opened or folded, the files after it moved: those in view now (and a view's height either way) drawn in this
+     * frame, never their room alone first (a flash of blank), as the observer would only in the next.
      */
-    toggled: (key: string, open: boolean, change: () => void) => {
-      const el = nodes.current.get(key);
+    drawNow: () => {
       const root = scroller.current;
-      const stuck = !open && !!el && !!root && el.getBoundingClientRect().top < root.getBoundingClientRect().top;
-      flushSync(change);
-      if (stuck) root.scrollTop += el.getBoundingClientRect().top - root.getBoundingClientRect().top;
+      if (!root) return;
+      const view = root.getBoundingClientRect();
+      const close = [...nodes.current].flatMap(([key, el]) => {
+        const box = el.getBoundingClientRect();
+        return box.bottom >= view.top - view.height && box.top <= view.bottom + view.height ? [key] : [];
+      });
+      flushSync(() => setNear((now) => (close.every((key) => now.has(key)) ? now : new Set([...now, ...close]))));
     },
   };
 }
@@ -180,7 +183,7 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
   // Files opened or closed by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = (key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open }));
-  const { scroller, drawn, node, reveal, toggled } = useDrawn(files);
+  const { scroller, drawn, node, reveal, drawNow } = useDrawn(files);
   const show = (next: ChangesScope) => {
     setScope(next);
     setOpened({});
@@ -197,8 +200,8 @@ export function DiffView({ cwd, projectId, onEdit, onOpenPr }: { cwd: string; pr
         <div className="changes" ref={scroller}>
           {files.map((file) => {
             const key = keyOf(file);
-            const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => toggled(key, open, () => setOpen(key, open)) };
-            return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} />;
+            const control = { open: opened[key] ?? startsOpen(file), onOpenChange: (open: boolean) => setOpen(key, open) };
+            return <FileChanges key={key} file={file} path={`${cwd}/${pathOf(file)}`} fileMenu={fileMenu} onEdit={onEdit} node={node(key)} lines={drawn(key)} control={control} onToggled={drawNow} />;
           })}
         </div>
       )}
@@ -213,7 +216,7 @@ function listedOf(file: FileData): ListedFile {
   return { key: keyOf(file), name: nameOf(path), folder: path.slice(0, Math.max(path.lastIndexOf("/"), 0)), added, removed };
 }
 
-type FileChangesProps = Pick<ChangedFileProps, "file" | "lines" | "control"> & {
+type FileChangesProps = Pick<ChangedFileProps, "file" | "lines" | "control" | "onToggled"> & {
   path: string;
   fileMenu: ReturnType<typeof useFileMenu>;
   onEdit: (file: string, line: number | null) => void;
@@ -295,15 +298,43 @@ interface ChangedFileProps {
   control?: { open: boolean; onOpenChange: (open: boolean) => void };
   /** Whether its lines are drawn yet; until then, the room they take. */
   lines?: boolean;
+  /** Once it's opened or folded (and the view's kept on it): the files after it have moved. */
+  onToggled?: () => void;
+}
+
+/** The nearest box round `el` that scrolls: what its row sticks to the top of. */
+function scrollerOf(el: HTMLElement): HTMLElement | null {
+  for (let at = el.parentElement; at; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  return null;
+}
+
+/**
+ * A file opened or folded (`change`), in any view of changes (a worktree's, a commit's, a pull request's). Folded with its row
+ * stuck at the view's top (its lines scrolled past under it), the view's put back on it: its row at the top, right under
+ * what the view has over it, never left as far down as it was, in some file after it.
+ */
+function useToggle(box: RefObject<HTMLDivElement | null>, change: (open: boolean) => void, after: (() => void) | undefined) {
+  return (open: boolean) => {
+    const el = box.current;
+    const scroller = el && scrollerOf(el);
+    const header = el?.querySelector<HTMLElement>(".changed-file-header");
+    const top = () => (scroller?.getBoundingClientRect().top ?? 0) + (header ? parseFloat(getComputedStyle(header).top) || 0 : 0);
+    const stuck = !open && !!el && !!scroller && el.getBoundingClientRect().top < top();
+    flushSync(() => change(open));
+    if (stuck) scroller.scrollTop += el.getBoundingClientRect().top - top();
+    after?.();
+  };
 }
 
 /** A changed file: a row with its label and buttons, over its lines, colored by their syntax. */
-export const ChangedFile = memo(function ChangedFile({ file, widgets, onLineClick, footer, actions, control, lines = true }: ChangedFileProps) {
+export const ChangedFile = memo(function ChangedFile({ file, widgets, onLineClick, footer, actions, control, lines = true, onToggled }: ChangedFileProps) {
   // Nothing to show under it: an empty file added or deleted.
   const empty = file.hunks.length === 0 && !file.isBinary && !footer;
-  const openness = control ? { open: control.open && !empty, onOpenChange: control.onOpenChange } : { defaultOpen: !empty && startsOpen(file) };
+  const [own, setOwn] = useState(() => !empty && startsOpen(file));
+  const box = useRef<HTMLDivElement>(null);
+  const toggle = useToggle(box, control?.onOpenChange ?? setOwn, onToggled);
   return (
-    <Collapsible.Root className="changed-file" data-type={file.type} disabled={empty} {...openness}>
+    <Collapsible.Root ref={box} className="changed-file" data-type={file.type} disabled={empty} open={control ? control.open && !empty : own} onOpenChange={toggle}>
       <div className="changed-file-header">
         <Collapsible.Trigger className="changed-file-toggle">
           <ChevronRight size={14} className="changed-file-chevron" />

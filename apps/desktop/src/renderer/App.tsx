@@ -4,11 +4,12 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem, type WorktreeStatus } from "../shared/types";
+import { isSideChat, type AppState, type ChatMode, type ReviewRun, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { BotPage } from "./BotPage";
-import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS, type AgentTab } from "./ChatTabs";
+import { agentKey, agentTabValue, MainTabs, PAST_REVIEWS } from "./ChatTabs";
+import { agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
 import { useConnectingGitHub } from "./ConnectGitHub";
 import { useIncognito } from "./incognito";
@@ -26,7 +27,7 @@ import { SettingsModal } from "./SettingsModal";
 import { ProjectSettingsModal } from "./settings/ProjectSettings";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
-import { tabNames, useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
+import { useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
 import { openRunning } from "./sideTabs";
@@ -336,26 +337,6 @@ function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; togg
 
 /** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
-const NO_LINES = { added: 0, removed: 0 };
-
-function agentTabs(shell: ShellModel, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
-  const { agentChats, task, openThread } = shell;
-  const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
-    key,
-    label,
-    lines: statuses?.[branch?.path ?? chat.worktreePath ?? ""]?.total ?? NO_LINES,
-    onPick: () => openThread(chat.id),
-    // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
-    onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path, label) : actions.remove(chat.id, label)),
-    reviewer: chat.role === "reviewer" ? { cloud: !!chat.cloudBot, review: chat.review } : undefined,
-  });
-  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
-  const all = agentChats ?? [];
-  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
-  const names = tabNames(all);
-  return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
-}
-
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */
 function headerOf({ thread, taskRoot, agentChats, agentThread, aiSettings }: ShellModel) {
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
@@ -392,7 +373,7 @@ function TaskTabs({ shell, actions }: Omit<PageProps, "suggestion">) {
       mode={tab}
       view={shownTabOf(shell, shownAgent, tab)}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
-      lines={shell.agentChats ? ((shell.task && statuses?.[shell.task.worktreePath]?.total) ?? NO_LINES) : undefined}
+      lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       onChange={(picked) => chat && show(chat, picked === "spec" ? "spec" : "legacy")}
       {...(shell.taskRoot && { onClose: actions.closeManager })}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}

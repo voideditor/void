@@ -22,7 +22,7 @@ const REPO = path.join(WORK, "demo");
 const SITE = path.join(WORK, "site");
 const SHOTS = path.join(WORK, "shots");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "feature");
-const TOOLTIP = "Cancel a run if a newer commit is created";
+const TOOLTIP = "Cancel when a newer commit lands";
 
 let failures = 0;
 function check(ok, what, got) {

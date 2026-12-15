@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { isSideChat, type Review, type Thread } from "../shared/types";
+import { isSideChat, type Review, type ReviewWhen, type Thread } from "../shared/types";
 import type { ReviewAccess } from "./agent/context";
 import { exec } from "./children";
+import { git } from "./git";
+import { repoPullRequests } from "./github";
 import { store } from "./data";
 import { userMessage } from "./messages";
 import { origin } from "./origin";
@@ -32,6 +34,11 @@ export const registerReviews = (given: Replies): void => void (replies = given);
 const isReviewer = (t: Thread) => t.role === "reviewer";
 /** One on every pull request runs in the cloud instead. */
 const runsHere = (t: Thread) => isReviewer(t) && !t.cloudBot;
+/** Those that review once the other agents finish, and those that review its pull request (ReviewWhen). */
+const onFinish = (t: Thread) => runsHere(t) && t.reviewWhen !== "pr";
+const onPr = (t: Thread) => runsHere(t) && t.reviewWhen === "pr";
+/** How often tasks' pull requests are looked at, for their reviewers. */
+const PR_EVERY = 15_000;
 /** As its tab has it: Reviewer N, by when it was made among its task's reviewers. */
 const nameOf = (reviewer: Thread, chats: Thread[]) => `Reviewer ${chats.filter(isReviewer).findIndex((t) => t.id === reviewer.id) + 1}`;
 const verdict = (reviewer: Thread, review: Review) => store.update(reviewer.id, (t) => void (t.review = review));
@@ -91,7 +98,7 @@ export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | nul
  * A reviewer agent in a swarm (the Swarm Manager's start_reviewer): a chat in its worktree, beside its manager, its instructions
  * its spec; in Spec mode if new reviewers start in it (`spec`, Settings › Configurations).
  */
-export async function makeReviewer(manager: Thread, instructions: string, spec: boolean): Promise<Thread> {
+export async function makeReviewer(manager: Thread, instructions: string, spec: boolean, link: { when?: ReviewWhen; saved?: string } = {}): Promise<Thread> {
   const words = instructions.trim();
   const now = Date.now();
   const { projectId, worktreePath, worktreeLabel, model } = manager;
@@ -105,6 +112,8 @@ export async function makeReviewer(manager: Thread, instructions: string, spec: 
     updatedAt: now,
     mode: spec ? "spec" : "legacy",
     role: "reviewer",
+    ...(link.when === "pr" && { reviewWhen: "pr" as const }),
+    ...(link.saved !== undefined && { repoReviewer: link.saved }),
     ...(model !== undefined && { model }),
     ...(await origin(manager)),
     // What it checks: its first message, as a task's is (and its spec file, which its reviews read).
@@ -124,8 +133,9 @@ export async function replyEnded(threadId: string): Promise<void> {
   if (!thread || !found || !root || reviewers.length === 0) return;
   const going = new Set(replies.replying());
   if (thread.role === "reviewer" && root.reviewing) {
-    if (!reviewers.some((r) => going.has(r.id))) await reviewed(root, found.chats, reviewers);
-  } else if (!root.reviewing && !found.chats.some((t) => going.has(t.id))) await round(found.task, root, reviewers);
+    const inRound = reviewers.filter((r) => root.reviewingWith?.includes(r.id) ?? true);
+    if (!inRound.some((r) => going.has(r.id))) await reviewed(root, found.chats, inRound);
+  } else if (!root.reviewing && !found.chats.some((t) => going.has(t.id))) await round(found.task, root, reviewers.filter(onFinish));
 }
 
 /** Each reviewer given the work, unless it hasn't changed since the last round or the task's had its rounds. */
@@ -133,14 +143,61 @@ async function round(task: string, root: Thread, reviewers: Thread[]): Promise<v
   const work = await workOf(task);
   const key = createHash("sha1").update(work).digest("hex");
   const count = (root.reviewRound ?? 0) + 1;
-  if (!work.trim() || root.reviewedWork === key || count > ROUNDS) return;
-  await store.update(root.id, (t) => Object.assign(t, { reviewing: true, reviewedWork: key, reviewRound: count }));
+  if (reviewers.length === 0 || !work.trim() || root.reviewedWork === key || count > ROUNDS) return;
+  await store.update(root.id, (t) => Object.assign(t, { reviewing: true, reviewingWith: reviewers.map((r) => r.id), reviewedWork: key, reviewRound: count }));
   await startReviews(reviewers, `Round ${count}\n\n${askFor(work)}`);
+}
+
+/** From now on: each task with reviewers of its pull request looked at every so often (prRound). */
+export function watchPullRequestReviews(): void {
+  setInterval(() => void prRounds().catch((err: unknown) => console.error("couldn't look at tasks' pull requests for their reviewers:", err)), PR_EVERY);
+}
+
+async function prRounds(): Promise<void> {
+  const one = new Map<string, Thread>();
+  for (const t of await store.threads()) if (onPr(t) && !t.archivedAt && t.worktreePath && !one.has(t.worktreePath)) one.set(t.worktreePath, t);
+  for (const reviewer of one.values()) await prRound(reviewer);
+}
+
+/**
+ * Its task's reviewers of its pull request given the work once it's open, its agents all done, and again on each new commit
+ * (each once), as a round is: what fails goes to its Swarm Manager, and they count toward its ROUNDS.
+ */
+async function prRound(reviewer: Thread): Promise<void> {
+  const found = await taskOf(reviewer);
+  const root = found?.root;
+  const reviewers = found?.chats.filter(onPr) ?? [];
+  const going = new Set(replies.replying());
+  if (!found || !root || root.reviewing || reviewers.length === 0 || found.chats.some((t) => going.has(t.id))) return;
+  const pr = await newPrCommit(found.task, root);
+  const count = (root.reviewRound ?? 0) + 1;
+  const work = pr ? await workOf(found.task) : "";
+  if (!pr || !work.trim() || count > ROUNDS) return;
+  await store.update(root.id, (t) => Object.assign(t, { reviewing: true, reviewingWith: reviewers.map((r) => r.id), prReviewedHead: pr.head, reviewRound: count }));
+  await startReviews(reviewers, `Pull request #${pr.number}, round ${count}\n\n${askFor(work)}`);
+}
+
+/** The task's pull request, open, and its worktree's commit, if its reviewers haven't had it yet; else null. */
+async function newPrCommit(task: string, root: Thread): Promise<{ number: number; head: string } | null> {
+  const repo = (await store.projects()).find((p) => p.id === root.projectId && !p.removedAt)?.path;
+  const [branch, head] = await Promise.all(["symbolic-ref --short HEAD", "rev-parse HEAD"].map((args) => git(task, ...args.split(" ")).then((out) => out.trim(), () => "")));
+  if (!repo || !branch || !head || root.prReviewedHead === head) return null;
+  const open = (await repoPullRequests(repo)).find((pr) => pr.headRefName === branch && pr.state === "OPEN");
+  return open ? { number: open.number, head } : null;
+}
+
+/** Where and when it reviews, as the Swarm Manager's told. */
+function runsOf(r: Thread): string {
+  if (r.cloudBot) return "on every pull request";
+  return r.reviewWhen === "pr" ? "here, once the task's pull request is open, and on each new commit" : "here, once the other agents finish";
 }
 
 /** What failed goes to the Swarm Manager (a reviewer that gave no verdict: none). */
 async function reviewed(root: Thread, chats: Thread[], reviewers: Thread[]): Promise<void> {
-  await store.update(root.id, (t) => void (t.reviewing = false));
+  await store.update(root.id, (t) => {
+    t.reviewing = false;
+    delete t.reviewingWith;
+  });
   for (const r of reviewers) if (r.review?.state === "running") await verdict(r, { state: "none" });
   const found = reviewers.flatMap((r) => (r.review?.state === "failed" ? [`${nameOf(r, chats)}: ${r.review.summary}${r.review.critique ? `\n\n${r.review.critique}` : ""}`] : []));
   if (found.length > 0) await replies.say(root.id, `Reviewers found problems (round ${root.reviewRound ?? 1})\n\n${found.join("\n\n")}\n\nFix them.`);
@@ -159,7 +216,7 @@ export async function reviewersOf(task: string) {
   const going = new Set(replies.replying());
   return chats.filter(isReviewer).map((r) => ({
     name: nameOf(r, chats),
-    runs: r.cloudBot ? "on every pull request" : "here, once the other agents finish",
+    runs: runsOf(r),
     reviewing: going.has(r.id),
     verdict: r.review ?? null,
     lastReply: [...r.messages].reverse().find((m) => m.role === "assistant")?.text.slice(0, 4000) ?? "",

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { titled } from "../shared/instructions";
-import type { RepoReviewer } from "../shared/types";
+import type { RepoReviewer, ReviewWhen, Thread } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile, store } from "./data";
+import { makeReviewer } from "./reviewers";
 
 /**
  * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
@@ -49,8 +50,59 @@ export async function setInstructions(id: string, instructions: string): Promise
 /** A new project's own: Code quality, UI quality and Flash. */
 export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS.map((r) => ({ ...r, projectId })));
 
-/** A project's reviewers that run here. */
-export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local");
+/** A project's PR reviewers that run here: each reviews every commit (one saved from a task's reviewers is every task's instead). */
+export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local" && !r.when);
+
+/** A project's tasks going on: each its Swarm Manager, its worktree's first chat with no role (not an agent's branch's, nor archived). */
+async function swarmManagers(projectId: string): Promise<Thread[]> {
+  const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
+  const managers = new Map<string, Thread>();
+  for (const t of [...threads].sort((a, b) => a.createdAt - b.createdAt)) {
+    const where = t.worktreePath;
+    if (t.projectId !== projectId || !where || t.role || t.archivedAt || t.unassigned) continue;
+    if (!Object.hasOwn(layout.branches, where) && !layout.archivedWorktrees.includes(where) && !managers.has(where)) managers.set(where, t);
+  }
+  return [...managers.values()];
+}
+
+/** A copy of `saved` in the task of `manager`, unless it has one. */
+async function copyInto(manager: Thread, saved: RepoReviewer): Promise<void> {
+  const has = (await store.threads()).some((t) => t.repoReviewer === saved.id && t.worktreePath === manager.worktreePath);
+  if (!has) await makeReviewer(manager, saved.instructions, false, { ...(saved.when && { when: saved.when }), saved: saved.id });
+}
+
+/**
+ * A task's reviewer saved to its project (its bar's Save to project; docs/design.md, A task): named as its tab is, what it
+ * checks its instructions, reviewing when it does; it becomes the saved one's copy, and every other task going on in the
+ * project gets one, as each new one will (forNewSwarm).
+ */
+export async function save(from: Thread, name: string, instructions: string): Promise<void> {
+  if (!from.projectId) throw new Error("Only a project's reviewer can be saved to it.");
+  const saved: RepoReviewer = { id: randomUUID(), projectId: from.projectId, name, instructions, runs: { kind: "local" }, when: from.reviewWhen ?? "done", from: from.id };
+  await store.update(from.id, (t) => void (t.repoReviewer = saved.id));
+  await file.change((all) => [...all, saved]);
+  for (const manager of await swarmManagers(saved.projectId)) if (manager.worktreePath !== from.worktreePath) await copyInto(manager, saved);
+}
+
+/** When a task's reviewer reviews: its saved one's too, and so every copy of it. */
+export async function setWhen(reviewer: Thread, when: ReviewWhen): Promise<void> {
+  const id = reviewer.repoReviewer;
+  const set = (t: Thread) => {
+    if (when === "pr") t.reviewWhen = "pr";
+    else delete t.reviewWhen;
+  };
+  if (!id) {
+    await store.update(reviewer.id, set);
+    return;
+  }
+  await file.change((all) => all.map((r) => (r.id === id ? { ...r, when } : r)));
+  for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) await store.update(t.id, set);
+}
+
+/** A new task's copies of its project's saved reviewers (those saved from tasks'). */
+export async function forNewSwarm(manager: Thread): Promise<void> {
+  for (const saved of (await list()).filter((r) => r.projectId === manager.projectId && r.when && r.runs.kind === "local")) await copyInto(manager, saved);
+}
 
 /** Taken off its project: a bot it had in the cloud gone; a task's reviewer agents copied from it (before they weren't) that never ran go, the others stay theirs alone. */
 export async function remove(id: string): Promise<void> {
@@ -59,7 +111,8 @@ export async function remove(id: string): Promise<void> {
   if (saved.runs.kind === "pr") await deleteBot(saved.runs.bot).catch(() => {});
   await file.change((all) => all.filter((r) => r.id !== id));
   for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) {
-    if (t.messages.length === 0) await store.deleteThread(t.id);
+    // A copy that never replied (its instructions its only message) goes; the one it was saved from, and any that ran, stay.
+    if (t.id !== saved.from && !t.messages.some((m) => m.role === "assistant")) await store.deleteThread(t.id);
     else
       await store.update(t.id, (thread) => {
         delete thread.repoReviewer;

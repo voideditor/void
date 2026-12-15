@@ -17,7 +17,7 @@ import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { addDefaults } from "./repoReviewers";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, stopChat } from "./state";
-import { branchCommits, defaultBranchOf, isCommit, projectStatus, reviewDiff } from "./status";
+import { branchCommits, defaultBranchOf, intoBranches, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
 import { joinTeam, leaveTeam, listedIn, renameInTeam, setUpHere } from "./teamProjects";
@@ -268,6 +268,15 @@ export const projectHandlers = {
     if (listed && !(await projectOf(projectId))) return loadState();
     return changeProject(projectId, (project) => void (project.name = name));
   },
+  intoBranches: async (projectId) => {
+    const repo = await projectPath(projectId);
+    return repo ? intoBranches(repo) : { branches: [], repoDefault: null };
+  },
+  setMergeInto: (projectId, branch) =>
+    changeProject(projectId, (project) => {
+      if (branch) project.mergeInto = oneLine(branch);
+      else delete project.mergeInto;
+    }),
   setUpProject: async (projectId, how, dir) => {
     const team = shownTeam();
     if (!team) throw new Error("Project not found.");

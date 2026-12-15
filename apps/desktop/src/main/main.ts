@@ -22,7 +22,7 @@ import { previewHandlers } from "./previews";
 import { prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
-import { registerReviews, replyEnded } from "./reviewers";
+import { registerReviews, replyEnded, watchPullRequestReviews } from "./reviewers";
 import { replyEnded as shipReplyEnded, shipHandlers, watchShipping } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
@@ -66,6 +66,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
+  watchPullRequestReviews();
   watchShipping();
   onTasksChange(stateChanged);
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).

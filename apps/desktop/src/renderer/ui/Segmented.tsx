@@ -5,8 +5,9 @@ import { Tip } from "../Tip";
 
 export interface Segment<T extends string> {
   value: T;
-  /** Its tooltip, and its name. */
+  /** Its name, and its tooltip unless `tip` says more (a warning, say). */
   label: string;
+  tip?: string;
   icon: ReactNode;
   disabled?: boolean;
 }
@@ -29,7 +30,7 @@ export function Segmented<T extends string>({ label, value, segments, onChange, 
       }}
     >
       {segments.map((s) => (
-        <Tip key={s.value} label={s.label}>
+        <Tip key={s.value} label={s.tip ?? s.label}>
           <span className="segmented-hold">
             <ToggleGroup.Item value={s.value} className="segmented-item" aria-label={s.label} disabled={s.disabled}>
               {s.icon}

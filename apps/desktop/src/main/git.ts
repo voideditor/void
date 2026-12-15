@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { copyFile, cp, mkdir, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -213,9 +213,31 @@ export async function createWorktree(
       if (!existsSync(dir)) throw new Error(`Couldn’t make ${dir}: ${errno ? getSystemErrorMessage(errno) : failure(err).message}.`);
     });
   const to = path.join(dir, branch.replaceAll("/", "-"));
+  // Being made, its files half there: no status of it's read till it's whole (isMaking).
+  const names = [to, path.join(realpathOr(dir), path.basename(to))];
+  for (const name of names) making.add(name);
+  try {
+    return await makeWorktree(branch, to, { from, base, mode, changes });
+  } finally {
+    for (const name of names) making.delete(name);
+  }
+}
+
+/** The worktrees being made now, by their paths (as given, and as git lists them). */
+const making = new Set<string>();
+export const isMaking = (worktree: string): boolean => making.has(worktree);
+const realpathOr = (dir: string) => {
+  try {
+    return realpathSync(dir);
+  } catch {
+    return dir;
+  }
+};
+
+async function makeWorktree(branch: string, to: string, { from, base, mode, changes }: { from: string; base: string | undefined; mode: WorktreeMode; changes: boolean }): Promise<Worktree> {
   const [file, ...pre] = (mode === "cow" ? await python3() : null) ?? [];
   // The tool prints the new worktree's path last; in UTF-8, as Windows' pipes aren't, so a path outside ASCII comes back as it is.
-  const made = file
+  const run = file
     ? exec(file, [...pre, COW_WORKTREE, branch, to, "--exclude", ".void/test-state.json", ...(base ? ["--base", base] : []), ...(changes ? ["--with-changes"] : [])], {
         cwd: from,
         maxBuffer: 16 * 1024 * 1024,
@@ -225,7 +247,7 @@ export async function createWorktree(
         if (changes) await carryChanges(from, to);
         return { stdout: to };
       });
-  const where = (await made.catch((err: unknown) => Promise.reject(failure(err)))).stdout.trim().split("\n").pop()?.trim();
+  const where = (await run.catch((err: unknown) => Promise.reject(failure(err)))).stdout.trim().split("\n").pop()?.trim();
   if (!where) throw new Error("cow_worktree didn't print the new worktree's path.");
   return { path: where, label: branch, branch, isMain: false };
 }

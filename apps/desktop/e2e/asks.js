@@ -373,21 +373,26 @@ const saved = (t) => JSON.parse(threadFile(t));
     { reply: saved(C).messages.at(-1).text, notes, other },
   );
 
-  // ⌘W closes no chat: on the agent's tab, it goes back to the project's Kanban, as Back does, the chat still waiting. Real key
-  // presses reach the app's shortcuts (before-input-event); Playwright's don't, so it's pressed the way Electron does.
+  // ⌘W on the agent's tab is its ×: it asks first, closing nothing till that's answered (Escape: nothing closed, the chat still
+  // waiting). Real key presses reach the app's shortcuts (before-input-event); Playwright's don't, so it's pressed the way
+  // Electron does.
   await open("Fix the tests");
   await app.evaluate(({ BrowserWindow }) => {
     const wc = BrowserWindow.getAllWindows()[0].webContents;
     wc.sendInputEvent({ type: "keyDown", keyCode: "W", modifiers: ["meta"] });
     wc.sendInputEvent({ type: "keyUp", keyCode: "W", modifiers: ["meta"] });
   });
+  const closeAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await page.locator(".bar-back").click();
   const kanbanBack = await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "demo", null, { timeout: 5000 }).then(() => true, () => false);
   await sleep(300);
   const back = await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .task-why")?.textContent ?? null).catch(() => null);
   check(
-    kanbanBack && !saved(B).archivedAt && back === null && (await taskRow("Plan the API").evaluate((el) => el.dataset.status)) === "needs_you",
-    "⌘W on an agent's tab goes back to the project's Kanban; it closes no chat: its wait still counts (its task's icon Needs you's)",
-    { kanbanBack, archived: saved(B).archivedAt, back },
+    closeAsked && kanbanBack && !saved(B).archivedAt && back === null && (await taskRow("Plan the API").evaluate((el) => el.dataset.status)) === "needs_you",
+    "⌘W on an agent's tab is its ×: it asks first; let be, it closes no chat: its wait still counts (its task's icon Needs you's)",
+    { closeAsked, kanbanBack, archived: saved(B).archivedAt, back },
   );
   // A closed chat's wait doesn't count: the agent's, closed (with no row on the Kanban, nor its menu, it's closed from here; the
   // window, reloaded, reads it).

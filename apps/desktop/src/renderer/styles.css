@@ -352,7 +352,7 @@ svg {
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
-.ship-button-main > .label,
+.ship-button-face > .label,
 .composer-footer .pill-label,
 .review-bar .pill-label,
 .review-totals,
@@ -757,6 +757,11 @@ svg {
   margin-top: 0;
 }
 
+/* Folded, nothing under it: no room under it either, so folded headings are as far apart as a heading is from its rows (4). */
+.kanban-heading[aria-expanded="false"] {
+  margin-bottom: 0;
+}
+
 /*
  * A board state's icon (StateIcon), the same on a group's heading and in a Status menu, never on a row: 14, lucide's (Bots'
  * our own), in its state's color: Backlog and Archived --faint; Todo, In progress, Recurring and Bots --muted; Done --added,
@@ -933,6 +938,20 @@ svg {
   position: relative;
   flex: none;
   height: 0;
+  padding: 0 32px;
+}
+
+/* As wide as the input box, so what's in it lines up with the box's edges. */
+.thread-suggestion > .composer-suggestion {
+  right: 32px;
+  left: 32px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* The task's green button at the input box's right edge, always; Resume, alone, centered over it. */
+.composer-suggestion > .ship-button {
+  margin-left: auto;
 }
 
 /* A stopped spec's Resume, floating over the input box (the only suggestion there). */

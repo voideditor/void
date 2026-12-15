@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { Archive, LoaderCircle, Search } from "lucide-react";
+import { Archive, LoaderCircle } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { compactionShown } from "../shared/compacting";
@@ -23,6 +23,7 @@ import { useStableCallbacks } from "./queries";
 import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
+import { ReviewerBar } from "./ReviewerBar";
 import { scrollQuietly } from "./scroll";
 import { SpecView, Working } from "./SpecView";
 import { inputOf, isRecord, isTodo, RequestCard, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
@@ -242,7 +243,7 @@ function ChatLog({ thread, messages, requests, onAnswer, onRun, waiting, answer,
   const shown = (r: UserRequest) => messages.some((m) => m.parts.some((p) => isToolUIPart(p) && p.toolCallId === r.id));
   return (
     <>
-      {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
+      {thread.role === "reviewer" && <ReviewerBar thread={thread} />}
       <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       {requests.filter((r) => !shown(r)).map((r) => <RequestCard key={r.id} request={r} onAnswer={onAnswer} />)}

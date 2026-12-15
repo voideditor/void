@@ -1,5 +1,5 @@
 import type { FileUIPart } from "ai";
-import { FIX_ROUNDS, gated, runs as actsAlone, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
+import { gated, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
 import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
 import { replyFailed, replyingThreads, specSent } from "./ai";
 import { store } from "./data";
@@ -10,7 +10,7 @@ import { userMessage } from "./messages";
 import { headReviews } from "./prReviews";
 import { pendingRequests } from "./requests";
 import { taskOf } from "./reviewers";
-import { dropRun, pickMode, saveRun, setSetting, shipState, wakeRuns } from "./shipStore";
+import { dropRun, menuOpened, pickMode, saveRun, setSetting, shipState, wakeRuns } from "./shipStore";
 import { skillText } from "./skills";
 import { loadState, stateChanged } from "./state";
 import { branchRefs, defaultBranchOf, worktreeChanged } from "./status";
@@ -20,7 +20,7 @@ import { runningSubagents } from "./tasks";
  * What ships a task's work by itself (docs/design.md, Ship button), on this computer: a run of the mode picked for each task
  * whose agents have just finished (or whose button was clicked), kept in ship.json. Each look, a run whose task is idle takes
  * its next step by asking the task's own agent in its chat, as the user would: commit what isn't, open the pull request,
- * push, fix what the project's reviewers here and the pull request's checks fail (FIX_ROUNDS times at most), then push or
+ * push, fix what the project's reviewers here and the pull request's checks fail (Max loops times at most), then push or
  * merge once nothing fails (or anyway). One that can't go on stops, saying why, till its work moves on (a new commit), its
  * button's clicked, or its agent's written to again. Nothing's asked twice of the same commit, and nothing on the default
  * branch.
@@ -64,6 +64,8 @@ interface Place {
   pr: PullRequestSummary | undefined;
   /** Its agents at work, or waiting on the user. */
   busy: boolean;
+  /** The branch its pull request goes into (its project's Merge into). */
+  base: string;
 }
 
 type Next = { do: "done" } | { do: "wait"; stage: ShipStage } | { do: "stop"; why: string } | { do: "ask"; ask: Ask; stage: ShipStage; text: string; skills: SkillId[] };
@@ -121,7 +123,7 @@ async function placeOf(run: ShipRun): Promise<Place | null> {
   const bases = [`refs/heads/${base}`, `refs/remotes/origin/${base}`].filter((ref) => refs.has(ref));
   const agents = [...new Set(chats.flatMap((c) => (c.worktreePath && c.worktreePath !== run.worktree ? [c.worktreePath] : [])))];
   const work = await workOf({ repo, worktree: run.worktree, head, bases, agents });
-  return { repo, root: task.root, head, dirty: status.trim() !== "", ...work, pushed: refs.get(`refs/remotes/origin/${branch}`) === head, pr: prs.find((p) => p.state !== "CLOSED"), busy: busyIn(chats) };
+  return { repo, root: task.root, head, dirty: status.trim() !== "", ...work, pushed: refs.get(`refs/remotes/origin/${branch}`) === head, pr: prs.find((p) => p.state !== "CLOSED"), busy: busyIn(chats), base };
 }
 
 /** Its pull request's checks: asked of GitHub again once they're old, or it has a new commit. */
@@ -166,20 +168,20 @@ function opened(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next | n
   if (!at.pr) {
     // Create PR's is asked by its button's click: a run begun by it waits for that one, any other is done.
     if (run.mode === "pr") return again("open") ? stop("The pull request was not opened") : DONE;
-    return again("open") ? stop("The pull request was not opened") : { do: "ask", ask: "open", stage: "opening", text: SHIP_ASKS.open(at.agentsWork), skills: ["create-pr"] };
+    return again("open") ? stop("The pull request was not opened") : { do: "ask", ask: "open", stage: "opening", text: SHIP_ASKS.open(at.agentsWork, at.base), skills: ["create-pr"] };
   }
   if (at.pushed && !at.agentsWork) return null;
   const text = at.agentsWork ? SHIP_ASKS.push(true) : "Push this branch, so its pull request has its commits.";
   return again("push") ? stop("Commits not pushed") : { do: "ask", ask: "push", stage: "pushing", text, skills: ["push"] };
 }
 
-/** What fails, fixed (once a commit, FIX_ROUNDS times at most); else, where its last step waits for everything to pass, it stops. */
+/** What fails, fixed (once a commit, Max loops times at most); else, where its last step waits for everything to pass, it stops. */
 function fixed(run: ShipRun, { reviews, checks }: Failures, settings: ShipSettings, again: (ask: Ask) => boolean): Next | null {
   if (reviews.length + checks.length === 0) return null;
-  if (settings.fix && run.rounds < FIX_ROUNDS && !again("fix")) {
+  if (settings.fix && run.rounds < settings.loops && !again("fix")) {
     const found = [...reviews, ...(checks.length > 0 ? [`These checks failed on the pull request: ${checks.join(", ")}. Read what they said with gh.`] : [])];
     const then = SHIP[run.mode].kind === "pr" ? "commit and push" : "commit";
-    const text = `Reviews found problems (round ${run.rounds + 1} of ${FIX_ROUNDS})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
+    const text = `Reviews found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
     return { do: "ask", ask: "fix", stage: "fixing", text, skills: [] };
   }
   if (gated(run.mode) && !settings.anyway) return stop(stillFails(reviews.length, checks.length));
@@ -324,9 +326,9 @@ export async function replyEnded(threadId: string): Promise<void> {
     fresh.add(task);
     return void look();
   }
-  const { mode, settings, runs } = await shipState();
+  const { mode, runs } = await shipState();
   const run: ShipRun = { worktree: task, projectId: thread.projectId, mode, stage: "reviewing", rounds: 0 };
-  if (!actsAlone(mode, settings[mode]) || !(await placeOf(run))) return runs[task] ? drop(task) : undefined;
+  if (!actsAlone(mode) || !(await placeOf(run))) return runs[task] ? drop(task) : undefined;
   forget(task);
   fresh.add(task);
   await begin(run);
@@ -341,15 +343,21 @@ function inOrder<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export const shipHandlers = {
+  shipMenuOpened: async () => {
+    await menuOpened();
+    return loadState();
+  },
   setShipMode: (mode) =>
     inOrder(async () => {
       for (const worktree of Object.keys((await shipState()).runs)) forget(worktree);
       await pickMode(mode);
       return loadState();
     }),
-  setShipSetting: (mode, key, on) =>
+  setShipSetting: (mode, key, value) =>
     inOrder(async () => {
-      await setSetting(mode, key, on);
+      const kept = settingValue(key, value);
+      if (kept === null) throw new Error(`${key} can't be ${String(value)}.`);
+      await setSetting(mode, key, kept);
       await wakeRuns(mode);
       void look();
       return loadState();

@@ -13,7 +13,7 @@
 .button:not(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .icon-button:hover,
 .option:hover,
-.pill:not(.static):is(:hover, [data-state="open"]),
+.pill:is(:hover, [data-state="open"]),
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .running-fold:hover,
 .facepile:is(:hover, [data-state="open"]),
@@ -1281,6 +1281,15 @@
   color: var(--muted);
 }
 
+/*
+ * A menu taller than the room there is scrolls inside its border, never past the window's edge (docs/design.md, Menu). Not
+ * the model menu: it sizes itself to the room, and its providers float outside it.
+ */
+.menu[data-radix-menu-content]:not(.model-menu) {
+  max-height: var(--radix-dropdown-menu-content-available-height, var(--radix-context-menu-content-available-height, none));
+  overflow-y: auto;
+}
+
 /* A long menu's entries, scrolling inside it (up to 420px, or the room there is), under its border and shadow, which stay put. */
 .menu-scroll {
   max-height: calc(min(420px, var(--radix-dropdown-menu-content-available-height)) - 10px);
@@ -1378,19 +1387,63 @@
   color: inherit;
 }
 
-/* Every gap what the eye sees as 8 or so: its icon's drawing starts a hair in, its arrow's 3 in from either side. */
-.ship-button-main {
-  gap: 6px;
-  padding: 0 9px 0 11px;
+/*
+ * Every gap what the eye sees as 8 or so: its icon's drawing starts a hair in, its arrow's 3 in from either side. As wide as
+ * the widest words it can say (each drawn hidden in the same place, `.ship-button-sizer`), what it says in their middle, so
+ * it's the same width in every mode: picking one in its menu moves nothing.
+ */
+.ship-button > .ship-button-main {
+  display: inline-grid;
+  place-items: center;
+  padding: 0 10px 0 11px;
   border-radius: var(--radius-full) 0 0 var(--radius-full);
 }
 
+.ship-button-main > * {
+  grid-area: 1 / 1;
+}
+
+.ship-button-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Its icon's room, then its words, drawn by CSS (none in the page's text): only its width counts. */
+.ship-button-sizer {
+  visibility: hidden;
+  padding-left: 20px;
+}
+
+.ship-button-sizer::before {
+  content: attr(data-words);
+}
+
+/* A mode with nothing to do (Push, everything pushed): its words, faded. */
+.ship-button-main[data-none] > .ship-button-face {
+  opacity: 0.6;
+}
+
+/* Its arrow, clearly a button of its own: a line of its words' color at half strength, a bolder chevron. */
 .ship-button-more {
+  position: relative;
   justify-content: center;
-  width: 27px;
+  width: 30px;
   padding-right: 2px;
-  border-left: 1px solid color-mix(in srgb, var(--on-banner) 30%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--on-banner) 55%, transparent);
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+
+/* Till its menu's first opened: a dot at its top right, --unread, ringed in the page's color so it stands off the green. */
+.ship-dot {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--unread);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 
 .ship-button > button:hover,
@@ -1404,8 +1457,9 @@
 }
 
 /*
- * Its menu (ShipMenu), opening upward from its arrow: two boxes, each a menu's, 6 apart: the modes (each its icon, name and
- * what it does, its key at its right), and the card of the one pointed at, its diagram over its switches.
+ * Its menu (ShipMenu), just right of its arrow (no room, just left of the button; none either side, over it), its bottom the
+ * button's: two boxes, each a menu's, 6 apart: the modes (each its icon, name and what it does, its key at its right), and
+ * the card of the one pointed at, its diagram over its switches.
  */
 .ship-menu {
   z-index: 50;
@@ -1453,6 +1507,32 @@
 
 .ship-setting:not([data-shown]) {
   visibility: hidden;
+}
+
+/* Max loops: its number between − and +, both small icon buttons; with Fix failures off, its words --faint and both off. */
+.ship-loops:hover {
+  background: none;
+}
+
+.ship-loops[data-off] > .label {
+  color: var(--faint);
+}
+
+.ship-loops-stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: -4px;
+}
+
+.ship-loops-value {
+  min-width: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ship-loops[data-off] .ship-loops-value {
+  color: var(--faint);
 }
 
 /*
@@ -1806,14 +1886,18 @@
  * Tooltips (Radix's): --text-sm on --tooltip, a line of whole pixels: 24 tall with its padding. No shadow: 6 from what it's
  * on, one would fall on it and darken it.
  */
+/* Never a long line across the window: past 280, its words wrap (a path, anywhere it must). */
 .tooltip {
   z-index: 60;
+  max-width: 280px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   background: var(--tooltip);
   color: var(--on-tooltip);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+  overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
 /* A keyboard shortcut after a tooltip's text. */
@@ -2182,4 +2266,30 @@
     transition: none;
     animation: none;
   }
+}
+
+/* Repeats' fields over its Save, at their right (Schedule.tsx, ScheduleDraft). */
+.schedule-draft {
+  display: grid;
+  gap: 8px;
+}
+
+.schedule-save {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 2px 2px;
+}
+
+/* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */
+.menu-button {
+  outline: none;
+  cursor: default;
+}
+
+.menu-button[data-highlighted]:not([data-disabled]) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+.menu-button[data-disabled] {
+  opacity: 0.4;
 }

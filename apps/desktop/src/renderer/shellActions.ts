@@ -379,14 +379,19 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
       if (pane === "side" && s.sideShown && s.panes.shown) s.closeSideTab(s.panes.shown);
     },
-    // The tab in front where the user is, beside the chat (in Files, the file in front); elsewhere a page goes back, as its
-    // Back does (a task's chats stay its).
+    // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
+    // shown, as its × does (asking first: an agent and its branch, or the Swarm Manager, go); elsewhere (or on a tab with
+    // no ×, Past Reviews') a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       const front = s.panes.side.find((t) => t.key === s.panes.shown);
-      if (!((inBrowser || lastArea === "side") && s.sideShown && front)) {
-        s.goBack();
-      } else if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
-      else s.closeSideTab(front.key);
+      if ((inBrowser || lastArea === "side") && s.sideShown && front) {
+        if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
+        else s.closeSideTab(front.key);
+        return;
+      }
+      const shownTab = document.querySelector<HTMLButtonElement>(".main-header .main-tab-item.selected .main-tab-close");
+      if (shownTab) shownTab.click();
+      else s.goBack();
     },
   };
 }

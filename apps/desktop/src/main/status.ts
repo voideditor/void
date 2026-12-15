@@ -1,9 +1,10 @@
-import { stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { ExecError } from "./children";
+import { store } from "./data";
 import { readStart } from "./files";
-import { git, listWorktrees, symbolicRef } from "./git";
+import { git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
 import { isReviewWorktree } from "./reviewRuns";
 import { emit } from "./ipc";
@@ -20,6 +21,8 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
   const reviewing = listed.flatMap((w) => (w.branch && isReviewWorktree(w.path) ? [w.branch] : []));
   const statuses = await Promise.all(
     worktrees.map(async (w): Promise<[string, WorktreeStatus][]> => {
+      // One being made (an agent's, just asked for) has no status till it's whole: its files half there would say wrong lines.
+      if (isMaking(w.path)) return [];
       const folder = await stat(w.path).catch(() => null);
       if (!folder?.isDirectory()) return [];
       const branch = w.branch !== defaultBranch ? w.branch : null;
@@ -116,11 +119,54 @@ async function mergeState(repo: string, branch: string | null, pr: PullRequestSu
   return { merge: created && created === head ? "none" : "merged" };
 }
 
-/** The branch pull requests go into: origin's HEAD, else the branch of the repository's own checkout. */
-export async function defaultBranchOf(repo: string): Promise<string | null> {
+/** The repository's own default branch: origin's HEAD, else the branch of its own checkout. */
+export async function repoDefaultBranch(repo: string): Promise<string | null> {
   const remoteHead = await symbolicRef(repo, "refs/remotes/origin/HEAD");
   if (remoteHead) return remoteHead.replace(/^origin\//, "");
   return (await listWorktrees(repo).catch(() => [])).find((w) => w.isMain)?.branch ?? null;
+}
+
+/** The repository's own checkout that `dir` (it, or one of its worktrees) is of, as its real path. */
+const checkouts = new Map<string, Promise<string>>();
+function checkoutOf(dir: string): Promise<string> {
+  let found = checkouts.get(dir);
+  if (!found) {
+    found = git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir").then((out) => realpath(path.dirname(out.trim())), () => dir);
+    checkouts.set(dir, found);
+  }
+  return found;
+}
+
+/** Whether the repository has `branch`, here or on origin. */
+const hasBranch = (repo: string, branch: string) =>
+  git(repo, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).then(
+    () => true,
+    () => git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`).then(() => true, () => false),
+  );
+
+/**
+ * The branch pull requests go into: the one its project's settings say (Merge into), while the repository has it; else
+ * the repository's own default.
+ */
+export async function defaultBranchOf(repo: string): Promise<string | null> {
+  const [checkout, projects] = await Promise.all([checkoutOf(repo), store.projects().catch(() => [])]);
+  const paths = await Promise.all(projects.map(async (p) => (p.path && p.mergeInto && !p.removedAt ? realpath(p.path).catch(() => p.path) : null)));
+  const chosen = projects.find((_, i) => paths[i] === checkout)?.mergeInto;
+  if (chosen && (await hasBranch(repo, chosen))) return chosen;
+  return repoDefaultBranch(repo);
+}
+
+/** The branches a project's pull requests can go into (Merge into): its default first, then the rest, here or on origin, by name; none of its worktrees'. */
+export async function intoBranches(repo: string): Promise<{ branches: string[]; repoDefault: string | null }> {
+  const [repoDefault, out, worktrees] = await Promise.all([
+    repoDefaultBranch(repo),
+    git(repo, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").catch(() => ""),
+    listWorktrees(repo).catch(() => []),
+  ]);
+  const taken = new Set(worktrees.filter((w) => !w.isMain).map((w) => w.branch));
+  const names = out.split("\n").map((ref) => ref.replace(/^refs\/(heads|remotes\/origin)\//, "")).filter((name) => name && name !== "HEAD" && !taken.has(name));
+  const rest = [...new Set(names)].filter((name) => name !== repoDefault).sort((a, b) => a.localeCompare(b));
+  return { branches: repoDefault ? [repoDefault, ...rest] : rest, repoDefault };
 }
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);

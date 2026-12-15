@@ -823,18 +823,23 @@ const savedThreads = () =>
   await renameInput.press("Enter");
   await outline.waitFor();
 
-  // ---- ⌘W on a chat's page goes Back to its Kanban, closing nothing; a chat closed (as nothing in the window closes one now, through
-  // the app's API) is in its place's history (its project's, here, with no folder); choosing it there brings it back
+  // ---- ⌘W on a chat's page is its tab's ×: it asks first, closing nothing till that's answered (Escape: nothing closed); Back to
+  // its Kanban; a chat closed (through the app's API) is in its place's history (its project's, here, with no folder); choosing
+  // it there brings it back
   await openTask("Outline a talk", "notes");
   await shortcut("W", "meta");
+  const closeAsked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await page.locator(".bar-back").click();
   const wentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "notes", null, { timeout: 5000 })
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
-    "⌘W on a chat's page goes Back to its project's Kanban, as Back does; the chat isn't closed: its row's still there",
-    await kanbanTasks(),
+    closeAsked === "Close Swarm Manager?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
+    "⌘W on a chat's page is its tab's ×: it asks first (Close Swarm Manager?); let be, nothing's closed: Back, its row's still there",
+    { closeAsked, wentBack, tasks: await kanbanTasks() },
   );
   await shortcut("W", "meta");
   await page.waitForTimeout(300);
@@ -852,22 +857,27 @@ const savedThreads = () =>
   await openKanban("notes");
   check((await kanbanTasks()).includes("Outline a talk") && (await kanbanTasks()).length === 3, "and gives it its row on the Kanban again", await kanbanTasks());
 
-  // ---- ⌘W, not the window: on a task's agent's tab (Pick a theme, Agent 1), Back to the project's Kanban too, its chats as they
-  // were; the window stays
+  // ---- ⌘W, not the window: on a task's agent's tab (Pick a theme, Agent 1), its × (asking first: Escape, nothing closed), then
+  // Back to the project's Kanban, its chats as they were; the window stays
   await showTab("Plan the shop", "Agent 2");
   await pickTab("Agent 1");
   await shows("Plan the shop", "Agent 1");
   await shortcut("W", "meta");
+  const agentAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.keyboard.press("Escape");
+  await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await page.locator(".bar-back").click();
   const agentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop", null, { timeout: 5000 })
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    agentBack &&
+    agentAsked &&
+      agentBack &&
       JSON.parse(fs.readFileSync(threadFile("Pick a theme"), "utf8")).archivedAt === undefined &&
       (await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)) === 1,
-    "⌘W on an agent's tab goes Back to its project's Kanban, the agent's chat not closed; the window stays",
-    { agentBack, tasks: await kanbanTasks() },
+    "⌘W on an agent's tab is its ×, asking first; let be, nothing's closed: Back to its project's Kanban, the agent's chat still there; the window stays",
+    { agentAsked, agentBack, tasks: await kanbanTasks() },
   );
   const closeWindow = await app.evaluate(({ Menu }) => {
     const items = Menu.getApplicationMenu().items.flatMap((menu) => menu.submenu?.items ?? []);

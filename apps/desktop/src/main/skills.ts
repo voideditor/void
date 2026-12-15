@@ -16,7 +16,7 @@ const BUILT_IN = [
     id: "create-pr",
     name: "Create PR",
     description: "Create PR asks the worktree's agent to follow this.",
-    content: "Push this branch with git, then open a pull request for it with gh, with a title and description that sum up its changes.\n",
+    content: "Push this branch with git, then open a pull request for it with gh into the branch the message names (--base; none named, the repository's default), with a title and description that sum up its changes.\n",
   },
   {
     id: "merge-pr",

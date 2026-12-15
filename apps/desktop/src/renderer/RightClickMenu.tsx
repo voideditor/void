@@ -23,6 +23,22 @@ export type MenuEntry =
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
 
+/** The menu a panel's in (a right-click one or a ⋯ one): its buttons are that menu's entries (MenuButton). */
+const KitOf = createContext<Kit>(DropdownMenu);
+
+/**
+ * In a menu's panel, a button that does what it says and closes the menu, as its entries do: one of them (pointed at,
+ * --hover's film; Enter picks it too). Repeats' Save, say.
+ */
+export function MenuButton({ label, disabled, onSelect }: { label: string; disabled: boolean; onSelect: () => void }) {
+  const kit = useContext(KitOf);
+  return (
+    <kit.Item className="button primary small menu-button" disabled={disabled} onSelect={onSelect}>
+      {label}
+    </kit.Item>
+  );
+}
+
 /**
  * A menu's entries and its content's props, for a right-click menu and a ⋯ one alike (Radix's parts are the same). Once an
  * entry's chosen, the focus stays where it put it (a rename's input, say), not on what opened the menu; a picker's
@@ -33,7 +49,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const bounds = usePopupBounds();
   const item = (entry: MenuEntry, i: number): ReactNode => {
     if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
-    if ("panel" in entry) return <div key={entry.id}>{entry.panel}</div>;
+    if ("panel" in entry) {
+      return (
+        <KitOf.Provider key={entry.id} value={kit}>
+          <div>{entry.panel}</div>
+        </KitOf.Provider>
+      );
+    }
     if ("heading" in entry) {
       return (
         <kit.Label key={`heading:${entry.heading}`} className="menu-label">

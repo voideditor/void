@@ -192,7 +192,7 @@ const until = async (fn, ms = 30000) => {
       words: [...m.querySelectorAll(".ship-words:not(.off)")].map((w) => w.textContent),
       arrows: [...m.querySelectorAll(".ship-diagram g")].filter((g) => !g.classList.contains("off")).length,
       faded: [...m.querySelectorAll(".ship-diagram .ghost")].map((g) => `${g.dataset.part}${g.textContent ? ` ${g.textContent}` : ""}`),
-      switches: [...m.querySelectorAll(".ship-setting[data-shown]")].map((s) => [s.querySelector(".label").textContent, s.querySelector(".switch").getAttribute("aria-checked")]),
+      switches: [...m.querySelectorAll(".ship-setting[data-shown]")].map((s) => [s.querySelector(".label").textContent, s.querySelector(".switch")?.getAttribute("aria-checked") ?? s.querySelector(".ship-loops-value")?.textContent ?? null]),
     }));
   await menu.locator(".menu-item", { hasText: "Auto-push" }).hover();
   await until(async () => (await card()).boxes.length === 3, 3000);
@@ -211,8 +211,8 @@ const until = async (fn, ms = 30000) => {
   const unfixed = await card();
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 3, 3000);
-  const base = { boxes: ["Build", "Review", "Push"], words: ["if all pass"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Push anyway", "false"]] };
-  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop, if all pass before Push; Fix failures on, Push anyway off", autoPush);
+  const base = { boxes: ["Build", "Review", "Push"], words: ["if all pass"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
+  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop, if all pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
   check(same(fixPointed, { ...base, faded: ["loop"] }), "Fix failures pointed at: the loop alone faded (a click would take it away), nothing else changed", fixPointed);
   check(same(anywayPointed, { ...base, words: ["always"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
   check(anyway.words[0] === "always" && same(anyway.faded, []) && anyway.kept?.anyway === true, "Push anyway clicked: always, there as it is (nothing faded); kept", anyway);
@@ -232,17 +232,19 @@ const until = async (fn, ms = 30000) => {
   await until(async () => (await main.textContent()) === "Push", 5000);
   check(stopped?.why === "Not pushed" && (await main.textContent()) === "Push" && (await tipOf(main)) === "Not pushed", "the agent doesn't push: it stops, the button Push, saying why", stopped);
 
-  // ---- pushed by hand: its run's done, and with nothing to push, the button goes
+  // ---- pushed by hand: its run's done; with nothing to push (but a pull request still to open: Create PR's work), the button
+  // stays, Auto-push faded, saying why, so another mode can still be picked from it
   push();
   const done = await until(() => runOf() === null, 10000);
-  const gone = await until(async () => (await button.count()) === 0, 15000);
-  check(done && gone, "pushed by hand: its run's done, the button gone (nothing to push)", { run: runOf(), buttons: await button.count() });
+  const faded = await until(async () => (await button.count()) === 1 && (await main.getAttribute("data-none")) !== null, 15000);
+  const idle = { label: await main.textContent(), tip: await tipOf(main) };
+  check(done && faded && same(idle, { label: "Auto-push", tip: "Nothing to push" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push faded, saying so", { run: runOf(), buttons: await button.count(), idle });
 
   // ---- new work (its reply's ended): its run begins, waiting for its review (a slow one), the button Auto-push, not clicked,
   // saying so
   commit("slow.md", "review slowly\n", "Take it slow");
   await say(page, "Take it slow");
-  await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true", 20000);
+  await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true" && (await main.getAttribute("data-none")) === null, 20000);
   const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
   check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for reviews" }), "new work: its run begins, Auto-push not clicked, Waiting for reviews", waiting);
 
@@ -286,7 +288,7 @@ const until = async (fn, ms = 30000) => {
 
   // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
   // stops, the button Merge PR, saying why
-  await until(async () => (await button.count()) === 0, 15000);
+  await until(async () => (await main.getAttribute("data-none").catch(() => null)) !== null, 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("FAILURE");
   await page.evaluate(() => window.api.setShipMode("auto-merge"));

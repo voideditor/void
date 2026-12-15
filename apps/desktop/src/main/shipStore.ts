@@ -1,4 +1,4 @@
-import { firstMode, firstShipSettings, SHIP_MODES, type ShipMode, type ShipRun, type ShipSettings, type ShipState } from "../shared/ship";
+import { firstMode, firstShipSettings, settingValue, SHIP_MODES, type ShipMode, type ShipRun, type ShipSettings, type ShipState } from "../shared/ship";
 import { dataFile } from "./data";
 import { hasPullRequests } from "./github";
 import { emit } from "./ipc";
@@ -11,6 +11,8 @@ interface Saved {
   mode?: ShipMode;
   settings?: Partial<Record<ShipMode, Partial<ShipSettings>>>;
   runs?: Record<string, ShipRun>;
+  /** Its menu's been opened, ever (its arrow's dot gone). */
+  opened?: true;
 }
 const file = dataFile<Saved>("ship.json", () => ({}));
 
@@ -39,15 +41,25 @@ function suggested(): ShipMode {
 export async function shipState(): Promise<ShipState> {
   const saved = await file.read();
   const settings = firstShipSettings();
-  for (const mode of SHIP_MODES) Object.assign(settings[mode], saved.settings?.[mode]);
-  return { mode: saved.mode ?? suggested(), picked: saved.mode !== undefined, settings, runs: saved.runs ?? {} };
+  // Each as kept, where it's one a setting can be (one kept by a version before, or by hand, that can't: as at first).
+  for (const mode of SHIP_MODES) {
+    for (const [key, value] of Object.entries(saved.settings?.[mode] ?? {})) {
+      const known = (["fix", "loops", "anyway"] as const).find((k) => k === key);
+      const kept = known && settingValue(known, value);
+      if (known && kept !== null && kept !== undefined) Object.assign(settings[mode], { [known]: kept });
+    }
+  }
+  return { mode: saved.mode ?? suggested(), picked: saved.mode !== undefined, opened: saved.opened === true, settings, runs: saved.runs ?? {} };
 }
+
+/** Its menu opened: kept, for good. */
+export const menuOpened = (): Promise<Saved> => file.change((saved) => ({ ...saved, opened: true }));
 
 /** A mode picked: kept. Every run's of the mode before it, so they go. */
 export const pickMode = (mode: ShipMode): Promise<Saved> => file.change((saved) => ({ ...saved, mode, runs: {} }));
 
-export const setSetting = (mode: ShipMode, key: keyof ShipSettings, on: boolean): Promise<Saved> =>
-  file.change((saved) => ({ ...saved, settings: { ...saved.settings, [mode]: { ...saved.settings?.[mode], [key]: on } } }));
+export const setSetting = (mode: ShipMode, key: keyof ShipSettings, value: boolean | number): Promise<Saved> =>
+  file.change((saved) => ({ ...saved, settings: { ...saved.settings, [mode]: { ...saved.settings?.[mode], [key]: value } } }));
 
 export const saveRun = (run: ShipRun): Promise<Saved> => file.change((saved) => ({ ...saved, runs: { ...saved.runs, [run.worktree]: run } }));
 

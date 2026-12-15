@@ -20,23 +20,31 @@ export const SHIP: Record<ShipMode, { name: string; description: string; kind: "
 };
 
 /**
- * A mode's settings, each its own (its menu's switches):
- * - fix: what a review or a check fails, its agent fixes, and it's reviewed again (FIX_ROUNDS times at most)
+ * A mode's settings, each its own, only the modes that go by themselves have (a mode you click does nothing by itself):
+ * - fix: what a review or a check fails, its agent fixes, and it's reviewed again
+ * - loops: how many times at most it's asked to fix, before it's left as it is
  * - anyway: its last step taken though something still fails (the two that take it themselves: `gated`)
  */
 export interface ShipSettings {
   fix: boolean;
+  loops: number;
   anyway: boolean;
 }
 
-/** How many times its agent's asked to fix what fails before it's left as it is. */
-export const FIX_ROUNDS = 3;
+/** Max loops: at first, and at most. */
+export const LOOPS = { first: 3, most: 9 };
 
 /** The ones that take their last step themselves, once everything passes (or anyway). */
 export const gated = (mode: ShipMode): boolean => mode === "auto-push" || mode === "auto-merge";
 
-/** A mode's settings at first: the ones that start by themselves fix what fails; none goes on past a failure. */
-export const firstSettings = (mode: ShipMode): ShipSettings => ({ fix: SHIP[mode].auto, anyway: false });
+/** A mode's settings at first: the ones that start by themselves fix what fails, 3 times at most; none goes on past a failure. */
+export const firstSettings = (mode: ShipMode): ShipSettings => ({ fix: SHIP[mode].auto, loops: LOOPS.first, anyway: false });
+
+/** A setting's value, as it may be kept: a switch's on or off, Max loops a whole number from 1 to LOOPS.most. */
+export function settingValue(key: keyof ShipSettings, value: unknown): boolean | number | null {
+  if (key === "loops") return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= LOOPS.most ? value : null;
+  return typeof value === "boolean" ? value : null;
+}
 
 export const firstShipSettings = (): Record<ShipMode, ShipSettings> => ({
   push: firstSettings("push"),
@@ -46,8 +54,8 @@ export const firstShipSettings = (): Record<ShipMode, ShipSettings> => ({
   "auto-merge": firstSettings("auto-merge"),
 });
 
-/** Whether anything happens by itself in it: one that starts by itself, or one that fixes what fails. */
-export const runs = (mode: ShipMode, settings: ShipSettings): boolean => SHIP[mode].auto || settings.fix;
+/** Whether anything happens by itself in it: only in the modes that go by themselves (a mode you click: nothing, ever). */
+export const runs = (mode: ShipMode): boolean => SHIP[mode].auto;
 
 export type ShipStep = "build" | "review" | "push" | "pr" | "merge";
 
@@ -70,7 +78,7 @@ const YOURS: Record<ShipMode, ShipStep[]> = { push: ["push"], "auto-push": [], p
 export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
   const steps: ShipStep[] = SHIP[mode].kind === "push" ? ["build", "review", "push"] : ["build", "pr", "review", "merge"];
   const waits = settings.anyway ? "always" : "pass";
-  return { steps, yours: YOURS[mode], loop: settings.fix, gate: gated(mode) ? waits : null };
+  return { steps, yours: YOURS[mode], loop: SHIP[mode].auto && settings.fix, gate: gated(mode) ? waits : null };
 }
 
 /** Where a task's run is: what it waits on, or that it's stopped till you step in. */
@@ -98,6 +106,8 @@ export interface ShipState {
   mode: ShipMode;
   /** Picked by the user; else it's the one their GitHub history suggests, till they pick. */
   picked: boolean;
+  /** Its menu's been opened (its arrow clicked), ever: till then, a dot on the arrow. */
+  opened: boolean;
   settings: Record<ShipMode, ShipSettings>;
   runs: Record<string, ShipRun>;
 }
@@ -107,7 +117,8 @@ const FROM_AGENTS = "Merge all the changes from the agents' branches into this b
 /** What an agent's asked for each step, in its chat: a task with agents' branches has them merged in first. */
 export const SHIP_ASKS = {
   push: (agents: boolean): string => (agents ? `${FROM_AGENTS} push it` : "Push this branch"),
-  open: (agents: boolean): string => (agents ? `${FROM_AGENTS} create a PR` : "Create a PR"),
+  /** Into `base`, the branch its project's pull requests go into (Merge into), when it's known. */
+  open: (agents: boolean, base: string | null): string => `${agents ? `${FROM_AGENTS} create a PR` : "Create a PR"}${base ? ` into ${base}` : ""}`,
   merge: (number: number): string => `Merge PR #${number}`,
   commit: "Commit your changes.",
 };

@@ -661,16 +661,16 @@ function installRecorder() {
     await show(`${label}: Spec, over a chat`, await click(await mode("Spec")), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .message"));
     await show(`${label}: Legacy, over it again`, await click(await mode("Legacy")), () => document.querySelectorAll(".messages:not([hidden]) .message").length === 2 && !document.querySelector(".messages:not([hidden]) .spec-view"));
 
-    // ⌘W, on a task's page whichever tab shows (it closes nothing now): its project's Kanban, as Back. Deleting the chat shown,
+    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Deleting the chat shown,
     // an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
     /** The chat `shown` shows (its task's own), and the agent's tab `gone` (its key), if given, is no longer there. */
     const backTo = (shown, gone = null) => [([shown, gone]) => window.flicker.shows(shown) && !(gone && document.querySelector(`.main-header .main-tab[data-view="${gone}"]`)), [shown, gone]];
     await open("Notes chat");
     await show(`${label}: Back, from a chat in a project without a folder: its Kanban`, await click(back), kanban("notes"));
     await show(`${label}: a chat's row on its project's Kanban, after another's`, await click(row("Notes two")), shown("Notes two"));
-    await show(`${label}: ⌘W, on a chat of its own (with no folder): its project's Kanban`, () => shortcut("W", "meta"), kanban("notes"));
+    await show(`${label}: Back, on a chat of its own (with no folder): its project's Kanban`, await click(back), kanban("notes"));
     await open("Delta two");
-    await show(`${label}: ⌘W, on an agent's tab: its project's Kanban`, () => shortcut("W", "meta"), kanban());
+    await show(`${label}: Back, on an agent's tab: its project's Kanban`, await click(back), kanban());
     await open(`Doomed ${n}`);
     await page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab[data-view="${AGENTS[`Doomed ${n}`][1]}"]`) }).locator(".main-tab-close").click();
     const sure = page.locator('.alert button:has-text("Delete")');

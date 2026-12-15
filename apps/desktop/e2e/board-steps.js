@@ -250,7 +250,7 @@ const reviewers = () => {
 
   // ---- See PR: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
-  const beside = await until(() => page.locator(".side-tab", { hasText: "PR #3" }).count(), 5000);
+  const beside = await until(() => page.locator(".side-tab", { hasText: "PR 3" }).count(), 5000);
   const loginPage = await page.locator(".page-title .bar-title").textContent();
   check(!!beside && loginPage === "Ship the login", "See PR: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
   const shownPr = await page.locator(".pr-title").textContent({ timeout: 5000 }).catch(() => null);
@@ -350,8 +350,8 @@ const reviewers = () => {
     "its arrow: the five ways under When the work’s done, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
     { menuOf, ways },
   );
-  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: ["Fix failures"] }), "beside them, Create PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; its switch, Fix failures", before);
-  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: ["Fix failures"], open: 1, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked (the menu still open), the button says Push with its icon, the card Push's: Build, Review, Push; kept", { after, keptMode });
+  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Create PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
+  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: [], open: 1, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked (the menu still open), the button says Push with its icon, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();
   const said = await until(() => {

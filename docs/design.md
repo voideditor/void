@@ -299,18 +299,12 @@ opened from All projects, "Back to All projects"; one a link on another page ope
 with its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
-the project's name is. At the title bar's right, a task's facts (`TaskFacts`): first, in a repository, where it merges
-into (`MergeIntoPill`: a pill, `GitMerge` and the branch, the default one while it has none of its own; its tooltip "Merges
-into main"; its menu, lined up with its right edge, "Merge into" over the project's branches and origin's, each `GitBranch`,
-the default one first, "default" at its right, then the rest the newest first, but its own branch and its agents', the one
-it merges into by its background; one picked, its pull requests go there (its agents told so, for one asked for in words),
-its lines are counted from it, the default one picked, it has none of its own again: `Thread.mergeInto`); then, as its row on the board has them, its priority (a pill,
-its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and
-who made it (a pill only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. In its tabs'
+the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
+priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. In its tabs'
 bar under it, right after its tabs (8 after their +, nothing between: the bar's own room after it), while the tab shown has changes (lines not committed, or commits in no pull request) and no pull request of its own, a
 green Split button: Create PR with its icon (`GitPullRequestArrow`), its agent's name after it on an agent's tab ("Create PR
-(Agent 1)"), nothing else saying whose (no tooltip), which asks that tab's agent to make it, into the branch its task
-merges into (its message saying so where that isn't the default one, "Create a PR into andrew"), the Swarm Manager's first
+(Agent 1)"), nothing else saying whose (no tooltip), which asks that tab's agent to make it, the Swarm Manager's first
 merging every agent's branch into its own (its changes and theirs counting), the way picked from its arrow (Create, "Opens a PR, then stops"; Create & fix, "Opens a PR, then fixes what reviews and
 checks flag", the button then saying "Create & fix", no PR, or it'd be long; Auto-merge, "Opens, fixes and merges it once
 checks pass", no click needed: keys 1, 2, 3; the one picked kept, this Mac's; the Create PR skill attached, Merge PR's too for
@@ -462,8 +456,8 @@ chat's with no worktree: Priority, Status, Rename, Delete…. Start makes a back
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
-Written to once its pull request merged, it goes on on a branch of its own off the newest of the branch it merges into (its
-name and the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
+Written to once its pull request merged, it goes on on a branch of its own off the default branch's newest (its name and
+the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See PRs.
 
@@ -625,7 +619,7 @@ shows every project's tasks), `align` end: its right edge at the row's.
 Radix's. Centered on whole pixels, on `--bg`, outlined, `--radius-lg`, `--shadow-lg`, over a dimmed page. An alert is
 400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`), then its buttons at the right, 32 tall,
 Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
-("Delete Agent 1?", a task's "Delete “its title”?"), what goes with it under it, starting with
+("Delete Agent 1?", "Delete Reviewer 1?", a task's "Delete “its title”?"), what goes with it under it, starting with
 what it does, its branch by name ("Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone.").
 What can't be undone and takes others' work with it (a team's Delete) asks for its name typed first, as GitHub does:
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
@@ -641,23 +635,21 @@ edit's Chat only, before Chat and files (Editing a message).
 
 ### Connect GitHub — `ConnectGitHub`
 
-GitHub, asked for only where it's used, and only what's used there; never in getting started nor when a task's sent. Its
-two steps are each asked for lazily. The GitHub CLI on this Mac, which agents push and open pull requests with, is all
-Create PR and Merge PR (before the agent's asked), New GitHub Repo (named), a chat whose agent's push failed for want of it
-(Notice), the PR pane (its Empty: "Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place,
-never an error popup) and Settings › Account's Connect ask for. The GitHub account linked to the Void account, which cloud
-PR reviewers find whose pull requests are whose by, only what runs in the cloud asks for: nothing now, cloud PR reviewers
-being out of the app. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an alert,
-"Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private shop-api
-repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect GitHub
-(primary, GitHub's mark before it); then each step asked for and not done, in its place, its words numbered where both
-are ("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to
-approve it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on
-GitHub so we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it
-(Waiting, "Waiting for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's:
-"Your pull requests open as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work
-(primary: GitHub's page again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes
-and what asked goes on; Cancel or Escape, nothing does.
+GitHub, one thing to connect, asked for only where it's used, never in getting started nor when a task's sent: Create PR
+and Merge PR (before the agent's asked), New GitHub Repo (named), a PR reviewer turned on for every pull request (with
+Void's servers there to save it), a chat whose agent's push failed for want of it (Notice), the PR pane (its Empty:
+"Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
+Settings › Account's Connect. Commits never ask. Connected already, nothing shows: what asked goes on at once. Else an
+alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
+shop-api repository on your GitHub."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
+GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
+("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
+it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
+we can listen to PRs.", GitHub's account picker opened in the browser, the CLI's account suggested on it (Waiting, "Waiting
+for GitHub"), Cancel and Open GitHub, which opens it again. The account picked isn't the CLI's: "Your pull requests open
+as @work, but Void has @personal, so reviewers won’t see them.", Keep @personal and Use @work (primary: GitHub's page
+again). Not installed, the GitHub CLI: "brew install gh" (Code) and Try again. Done, it closes and what asked goes on;
+Cancel or Escape, nothing does.
 
 ### Device code — `.device-code`
 
@@ -894,9 +886,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
   either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository; its project's on All projects), then the model and permissions; nothing says what
   it makes (Start, till it's opened out). The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
-  `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (the one its project's new tasks merge
-  into, where that's set: its newest, here or on origin; else its project's own checkout's, the default branch as a rule; a
-  plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
+  `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
+  default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section
   label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
   attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
@@ -906,10 +897,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page goes back, as its Back does, closing nothing.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
-  over its rows, each a label (104) and what it is: Name, Folder, New tasks merge into (in a repository: its words, then at
-  the row's right a pill, `GitMerge` and the branch, as a setting's picker is, its menu the title bar's, all its branches:
-  the branch each task made from then on merges into and comes off, the default one at first; tasks made before keep their
-  own; `Project.mergeInto`), Env variables (while its agents have asked for some),
+  over its rows, each a label (104) and what it is: Name, Folder, Env variables (while its agents have asked for some),
   Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
   schedule in words, "Every day at 9:15 AM", ×; none, "No recurring tasks"). Nothing that's to come is listed (no "Coming soon" rows).
 - **PR reviewers** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers (its settings' Reviewers), each
@@ -918,7 +906,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   run) to …". Every commit in a task (not an archived one) is reviewed by each of them, once, a pull request or not: those
   made before the reviewer was, and each one after. A task's commits are its chats' (a side chat's are its chat's: it works
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
-  task's own, the branch it merges into), nor the default branch here or on origin, merges aside. One reviewer never reviews a
+  task's own, the default branch), nor the default branch here or on origin, merges aside. One reviewer never reviews a
   commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
   in a worktree of its own checked out at that commit (the copy-on-write tool's, in the app's folder, never shown as one of
   the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
@@ -927,13 +915,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   finish_review; its verdict and feedback are a run of that reviewer on that task (its Background tab's, its bot's Runs'; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
   with many old ones holds up no new one), two at once. With Cancel stale PR reviewers on (Settings › Toggles; on
-  at first), a branch's newest commit alone is reviewed: each reviewer's run of a commit under it is canceled, never
-  started (a run with no chat), and a review going whose branch gets a newer commit (one on top of its own, or its own
-  amended or rebased) is stopped within a look (5s), canceled (what its chat read kept, its worktree gone); the newer
-  one is reviewed instead. Off, every commit is reviewed from then on; a canceled run stays so. Once a commit's reviews
-  are all in, none canceled, what they failed goes to its task's Swarm Manager as one message ("PR reviewers found problems
-  in commit …", what each found, "Fix them."), to fix: each fail once, 3 times at most from the user's last message in the
-  task. They're a task's only reviewers: there are no reviewer agents.
+  at first), a branch's newest commit alone is reviewed, those under it never; a review going whose branch gets a newer
+  commit (one on top of its own, or its own amended or rebased) is stopped within a look (5s), canceled (its run's
+  verdict; what its chat read kept, its worktree gone), and the newer one is reviewed instead. Off, every commit is,
+  those it passed over too.
   Reviewing in the cloud (on every pull request, the team's bot) is out of the app for now: nothing makes, shows or runs
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
@@ -945,7 +930,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat it keeps its room: the model's pill beside it is cut short first, never over it.
   Under it, its tab bar: its tabs: its chat's, one, Swarm Manager
   whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
-  oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking;
+  oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
   its own, as the Swarm Manager's start_branch makes one (a worktree of the task's as it is then, its uncommitted changes
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
@@ -954,7 +939,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
   tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
-  its chat ready to type in. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
+  its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
+  note, and its prompt no spec file. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
   chat too, its worktree its own. Each turn of its the Swarm Manager began (start_branch, message_branch) ends with its
   report in the Swarm Manager's chat (`main/agent/branches.ts`, `main/agent/reports.ts`), the app's, not the user's: "[agent report] Add the page
   finished", then its branch as list_branches has it (its chat's and previews' links, its commits and uncommitted files,
@@ -963,10 +949,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work goes on till
   their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, a background
   command's `SquareTerminal`; the agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
-  else. A task has no reviewer agents: its reviews are its project's PR reviewers' (PR reviewers), and what they fail
-  comes to its Swarm Manager as a message, to fix; a reviewer agent from before is kept as it was, shown nowhere. Its PR reviewers' runs are in its side column's Background tab (Running). No Past chats: a closed chat is reopened from Settings ›
-  Closed chats. The system prompt and instruction files aren't shown in chats, specs or tests: the app's own part is in
-  Settings › Skills. There's no Tests tab. Each of its tabs (Swarm Manager, each agent) has its own column beside it, its folder that tab's worktree (The side column); a
+  else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
+  after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
+  a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
+  cloud was off, to review every PR there. Atop its chat, "Reviewer agents run after other agents finish" (`.reviewer-hint`, a
+  magnifier, `--muted`), then its instructions, its first message (what's typed to it later, more of them). Once the
+  task's other chats have all finished and its work's changed since, each reviewer is given it ("Round N", the diff since
+  its base branch), reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails goes
+  to the Swarm Manager as a message, up to 3 rounds from the user's last message in the task; the Swarm Manager also runs
+  them whenever it likes (run_reviewers, their verdicts back to it), lists them (list_reviewers) and talks to them
+  (message_reviewer). Its PR reviewers' runs are in its side column's Background tab (Running). No Past chats: a closed chat is reopened from Settings ›
+  Closed chats. In Chat mode, the chat works from a spec file (`specs/<chat>/spec.md` in the app's folder): its first
+  message starts it, what's typed later is added under Follow-ups, and each save tells the agent the lines that changed.
+  Atop the chat, the only thing there (the system prompt and instruction files aren't shown in chats, specs or tests: the
+  app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. Each of its tabs (Swarm
+  Manager, each agent, each reviewer) has its own column beside it, its folder that tab's worktree (The side column); a
   side chat in one is no tab of the task's (A side chat).
 - **A bot** (`BotPage`): one of a project's PR reviewers (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
@@ -1003,8 +1000,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its part in front too); a tab made (+)
   starts with its own, hidden, with no tabs (what its agent's made with, its task's changes copied, doesn't open it); a tab
   whose column's never been opened opens it, Changes in front, once its branch has changes (its lines since it left its
-  base, as its tab counts them: an agent's branch's, its task's; a task's, the branch it merges into, here or on origin,
-  whichever it left later): as it's shown, or as they come, with them read first, never "0 files" first; from then
+  base, as its tab counts them): as it's shown, or as they come, with them read first, never "0 files" first; from then
   on, as it's left.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
@@ -1053,8 +1049,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   when. Under it, what it did: a background agent's reply as a chat's, as a chat with no input box,
   kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
-  what it found (a Block: its verdict's icon and its line; for a fail, all of it under them; canceled, "Canceled due to a
-  newer commit") and its chat (none, for one canceled before it started: the commit and its files it was given, what it read: the commit's changes, files; its
+  what it found (a Block: its verdict's icon and its line; for a fail, all of it under them; canceled, "Canceled: a newer
+  commit was created") and its chat (the commit and its files it was given, what it read: the commit's changes, files; its
   finish_review a line with its verdict's magnifier, "Failed: " or "Passed: " and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
   font and colors), 4 under its line, in a box of its own (on `--bubble`, `--radius-md`, its words 8 by 12 in), as tall as
   what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read: the command after a prompt (`$`, dimmed), then what it printed, as a
@@ -1101,10 +1097,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   own background over 1.6s): Invite people…'s New team, Team's New team; Add provider and Connect a
   provider, Providers' Add provider (with none connected, its list's search). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
-  skills. Account: Email (Sign out at its right), then GitHub, the GitHub CLI on this Mac (all that asks for GitHub here
-  needs): its `@login`, with Disconnect if Void signed it in (asked first, in red: "Void signs out the GitHub CLI it signed
-  in, and unlinks your GitHub account."; one signed in before Void, Void leaves be, with no Disconnect), or Not connected
-  with Connect (Connect GitHub, straight to its code). No GitHub
+  skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
+  GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
+  red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
+  signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
   GitHub of its own: Project folder and Worktree folder (each its folder, Reset once another's chosen, and Choose
   folder…), then Worktree mode, a Segmented at the row's right as a switch is, each an icon named by its tooltip, of
@@ -1120,7 +1116,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Connect), alone, at the right). Toggles has, after Ask before running commands or changing files, the view each kind of new
   chat starts in, picked as a chat's is (`ModeChoice`: its pill, Chat view or Spec view, at the row's right as a switch is,
   its list lined up with its right): Swarm Manager default (Spec view at first; where the one mode new chats all started in
-  was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
+  was saved, as that was), Agent default and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it
   after. Then Cancel stale PR reviewers, a switch (on at first), its words' tooltip "Cancels a run if a newer commit is created"
   (PR reviewers). Toggles ends with Version: the app's, and Check for updates, which looks now (Checking…,
   then Up to date, or the one found: Downloading 0.2.20… or 0.2.20 is ready), Update in its place once one's found, as
@@ -1128,15 +1124,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team), not a personal account; anyone can make another (Settings
   › Team, New team), as its owner. An invite link joins the team it's for, as a member; a team joined in the browser
-  is the one shown once the window's back. Every task is in the team it was made in (the one shown then; an agent's,
-  its task's), and the app shows the team shown's tasks alone, yours and the others' alike: every board, the
+  is the one shown once the window's back. Every task is in the team it was made in (the one shown then; an agent's or a
+  reviewer's, its task's), and the app shows the team shown's tasks alone, yours and the others' alike: every board, the
   sidebar, a task's page. Switching team shows that team's. A task with none (made before tasks took a team, or signed
   out) takes the team shown when it's next known.
 - **A chat's messages** (chat mode, the default for new chats): what a task was asked is its first message, a message as any
   other (`.message`: a bubble, every line, as typed; past ten lines, folded there as Claude's are, fading out into the
   bubble over its last two lines, See more under them, a ghost button, opening it all, See less folding it again, measured
   before it's drawn so it never shows unfolded first), the name typed with it in the task box atop it, bold, no bigger
-  (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere. Every agent a chat's agent starts with the
+  (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's
+  instructions are its first message too (and what's typed to it later, more of them). Every agent a chat's agent starts with the
   agent tool is a background agent (in words the user sees: none's called a subagent), its reply waiting on one started
   without run_in_background. One in the background (the agent tool's run_in_background) reports as it ends, in either mode, as a task's agent does to its
   Swarm Manager (A task): a message of the app's, not the user's (`main/agent/reports.ts`), "[agent report] Background agent

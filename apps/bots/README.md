@@ -97,7 +97,7 @@ You need AWS credentials for the account (the AWS CLI's), and the Supabase migra
      --secret-string '{"url":"https://mehuvnuwnhrvuirpuipr.supabase.co","serviceRoleKey":"…"}'
    ```
 5. **Install void-swarm** on the repositories of the projects with bots. A pull request then gets the bots of its project if its
-   author's Void account has their GitHub account on it (linked by the app's Connect GitHub, when a cloud reviewer asks) and is in the
+   author's Void account has their GitHub account on it (linked when they connect GitHub in the app) and is in the
    project's org, and the project's creator and each bot's last editor can read the repository on GitHub.
 
 Deploying again (`npx cdk deploy`) updates the functions. A message that fails the worker every time ends in the dead-letter

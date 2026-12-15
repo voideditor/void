@@ -1,24 +1,26 @@
-// A task's reviews are its project's PR reviewers' (docs/design.md, PR reviewers; main/prReviews.ts): no reviewer agents.
-// Once a commit's reviews are all in, what they failed goes to the task's Swarm Manager as one message, to fix: each fail
-// once, and 3 times at most since the user last wrote in the task; the user writing there gives it its 3 again. A commit
-// they pass sends nothing. A task's reviewer agent from before (kept on disk) shows nowhere: no tab, not among the chats.
-// The mock fails a commit whose changes say "do not ship". Driven through the built app, hidden, with --mock-ai.
+// A task's reviewers (docs/design.md, A task; main/reviewers.ts): an agent stays an agent (its tab has no menu, its chat no
+// line to make it a reviewer); the Swarm Manager adds a reviewer (start_reviewer): its tab is Reviewer 1 with a magnifier, its
+// chat says when reviewers run, its instructions its first message. Once the task's other chats have all finished and its
+// work's changed, it's given the work ("Round 1", its diff), reads it and gives its verdict (the mock fails work that says
+// "do not ship"); what fails goes to the Swarm Manager. The user writing in the task gives the reviews their rounds again;
+// fixed, it passes. A reviewer's tab has no menu either: nothing saves it to the repo or makes it an agent. Driven through
+// the built app, hidden, with --mock-ai.
 // Usage: node e2e/reviewers.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { TMP } = require("./lib/scratch");
+const TMP = path.join(fs.realpathSync(os.tmpdir()), "void-e2e");
 const WORK = path.join(TMP, "reviewers");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
 const HOME = path.join(WORK, "home");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "demo-task");
-const SHOTS = path.join(WORK, "shots");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -26,10 +28,9 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME, SHOTS]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
@@ -38,57 +39,37 @@ git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 git(REPO, "worktree", "add", "-qb", "task", TASK);
-// Each commit timed a second after the last (git times them in seconds, the app orders them so), and not before now.
-let last = 0;
-const later = () => new Date((last = Math.max(Math.floor(Date.now() / 1000), last + 1)) * 1000).toISOString();
-/** A commit in the task writing `text` to notes.md: its sha. */
-const commit = (text, subject) => {
-  fs.writeFileSync(path.join(TASK, "notes.md"), text);
-  execFileSync("git", ["add", "."], { cwd: TASK, env });
-  const at = later();
-  execFileSync("git", ["commit", "-qm", subject], { cwd: TASK, env: { ...env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } });
-  return git(TASK, "rev-parse", "HEAD");
-};
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-// The project's two PR reviewers, each run here.
-fs.writeFileSync(
-  path.join(DATA, "repo-reviewers.json"),
-  JSON.stringify([
-    { id: "rv-notes", projectId: "p-demo", name: "Notes", instructions: "# Instructions\n\nCheck the notes read well.", runs: { kind: "local" } },
-    { id: "rv-style", projectId: "p-demo", name: "Style", instructions: "# Instructions\n\nCheck the notes' style.", runs: { kind: "local" } },
-  ]),
-);
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
-// A reviewer agent of the task's from before they were merged into the PR reviewers.
-const OLD = "aaaaaaaa-0000-4000-8000-000000000002";
-const chatFile = (thread) => fs.writeFileSync(path.join(DATA, "threads", `${thread.id}.json`), JSON.stringify(thread));
-chatFile({
-  id: ROOT,
-  projectId: "p-demo",
-  worktreePath: TASK,
-  worktreeLabel: "task",
-  title: "Write the notes",
-  createdAt: at,
-  updatedAt: at,
-  readAt: at,
-  model: "claude-sonnet-5-5",
-  mode: "legacy",
-  messages: [
-    { id: "m-1", role: "user", text: "[text 1] Write the notes", createdAt: at },
-    { id: "r-1", role: "assistant", text: "Done.", createdAt: at },
-  ],
-});
-chatFile({ id: OLD, projectId: "p-demo", worktreePath: TASK, worktreeLabel: "task", title: "Reviewer", createdAt: at + 1, updatedAt: at + 1, readAt: at + 1, mode: "legacy", role: "reviewer", review: { state: "passed", summary: "Fine" }, messages: [{ id: "m-2", role: "user", text: "[text 1] Check the notes.", createdAt: at + 1 }] });
-const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
-const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
-const chat = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
-/** What the Swarm Manager was told the PR reviewers found, in order. */
-const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("PR reviewers found problems")).map((m) => m.text.replace(/^\[text \d+\] /, ""));
+fs.writeFileSync(
+  path.join(DATA, "threads", `${ROOT}.json`),
+  JSON.stringify({
+    id: ROOT,
+    projectId: "p-demo",
+    worktreePath: TASK,
+    worktreeLabel: "task",
+    title: "Write the notes",
+    createdAt: at,
+    updatedAt: at,
+    readAt: at,
+    model: "claude-sonnet-5-5",
+    mode: "legacy",
+    messages: [
+      { id: "m-1", role: "user", text: "[text 1] Write the notes", createdAt: at },
+      { id: "r-1", role: "assistant", text: "Done.", createdAt: at },
+    ],
+  }),
+);
+const saved = () =>
+  fs
+    .readdirSync(path.join(DATA, "threads"))
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const chat = (id) => saved().find((t) => t.id === id);
 
 (async () => {
-  // Looking for commits to review every quarter second (VOID_REVIEW_EVERY_MS), not every 5: each commit's reviews begin at once.
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_REVIEW_EVERY_MS: "250" } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
@@ -101,77 +82,113 @@ const told = () => (chat(ROOT)?.messages ?? []).filter((m) => m.role === "user" 
     while (Date.now() < end) {
       got = await fn();
       if (got) return got;
-      await sleep(50);
+      await sleep(150);
     }
     return got;
   };
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  /** A commit's runs, once both are done. */
-  const reviewed = (sha) =>
-    until(() => {
-      const all = runs().filter((r) => r.commit.sha === sha);
-      return all.length === 2 && all.every((r) => r.review.state !== "running") && all;
-    }, 40000);
-  // Its reply saved, then not replying (the app's state, read in turn with the app's writes, so asked for only then).
-  const replied = () => until(async () => chat(ROOT).messages.at(-1)?.role === "assistant" && !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), ROOT)), 20000);
+  const tab = (label) => page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab .label:text-is("${label}")`) });
+  /** Its tab, right-clicked: the menu's entries, none if no menu opens. */
+  const tabMenu = async (label) => {
+    await tab(label).click({ button: "right" });
+    const opened = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
+    const entries = opened ? await page.locator(".menu .menu-item .label").allInnerTexts() : [];
+    if (opened) await page.keyboard.press("Escape");
+    return entries;
+  };
+  const send = async (text) => {
+    await page.fill(".thread-composer textarea", text);
+    await page.press(".thread-composer textarea", "Enter");
+  };
+  const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
 
-  // ---- the task: its Swarm Manager's tab alone; the reviewer agent from before, kept, shows nowhere
+  // ---- the task, and an agent in it (+): it stays an agent, nothing on its tab or in its chat makes it a reviewer
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
-  // Drawn: its tabs, then its chat (drawn after them).
-  await page.locator(".messages:not([hidden]) .message", { hasText: "Write the notes" }).first().waitFor({ timeout: 15000 });
-  const shown = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.id);
-  check(same(await tabs(), ["Swarm Manager"]) && !shown.includes(OLD) && !!chat(OLD), "the task's tabs: its Swarm Manager alone; a reviewer agent from before, kept, shows nowhere (not among the chats)", { tabs: await tabs(), shown: shown.includes(OLD) });
-  check((await page.locator(".reviewer-hint, .main-tab-item .reviewer-icon").count()) === 0, "no reviewer agent's magnifier or line anywhere");
+  await page.locator('.main-header button[aria-label="New agent"]').click();
+  await tab("Agent 1").waitFor({ timeout: 5000 });
+  const helper = await until(() => saved().find((t) => t.title === "Agent 1"));
+  await page.locator(".messages:not([hidden])").waitFor();
+  check((await tabMenu("Agent 1")).length === 0 && (await page.locator(".make-reviewer").count()) === 0, "an agent's tab, right-clicked: no menu (no Make reviewer); its chat, no line to make it one");
+  check(helper?.role === "agent", "and it's saved an agent", helper && { role: helper.role });
 
-  // ---- a commit both bots pass: nothing goes to the Swarm Manager, as seen once the next commit's fails are told (runs are
-  // told of one at a time, in the order they end)
-  const fine = commit("Fine notes\n", "Add the notes");
-  const fineRuns = await reviewed(fine);
-
-  // ---- one they both fail: once both are in, one message to the Swarm Manager, round 1, each fail in it; it's replied to
-  const held = commit("do not ship yet\n", "Hold the notes");
-  await reviewed(held);
-  const first = await until(() => told().length === 1 && told()[0], 15000);
-  // Its runs as they are once it's said (each marked told first), not as they ended a moment before.
-  const heldRuns = runs().filter((r) => r.commit.sha === held);
-  check(!!fineRuns && fineRuns.every((r) => r.review.state === "passed") && told().every((t) => t.includes(held.slice(0, 7))), "a commit both PR reviewers pass: nothing goes to the Swarm Manager", { runs: (fineRuns || []).map((r) => [r.reviewer, r.review.state]), told: told() });
+  // ---- the Swarm Manager adds a reviewer (start_reviewer): Reviewer 1, a magnifier; its chat says when reviewers run; its
+  // instructions its first message, kept as what it checks (its spec file, which its reviews read)
+  await tab("Swarm Manager").click();
+  await send('/tool start_reviewer {"instructions":"Check that nothing says do not ship."}');
+  const agent = await until(() => saved().find((t) => t.role === "reviewer"), 15000);
+  await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
+  await tab("Reviewer 1").waitFor({ timeout: 5000 });
+  await tab("Reviewer 1").click();
+  await page.locator(".reviewer-hint").waitFor({ timeout: 5000 });
+  const look = await page.evaluate(() => ({
+    icon: document.querySelector('.main-header .main-tab-item.selected .reviewer-icon')?.getAttribute("class") ?? null,
+    hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent ?? null,
+    notes: document.querySelectorAll(".messages:not([hidden]) .spec-note").length,
+  }));
   check(
-    heldRuns.length === 2 && heldRuns.every((r) => r.review.state === "failed" && r.told === true) && first === `PR reviewers found problems in commit ${held.slice(0, 7)} (“Hold the notes”) (round 1)\n\nNotes: It says do not ship\n\nTake out what says do not ship.\n\nStyle: It says do not ship\n\nTake out what says do not ship.\n\nFix them.`,
-    "a commit both fail: one message to the Swarm Manager (round 1), what each found, then Fix them",
-    { first, runs: heldRuns.map((r) => [r.reviewer, r.review.state, r.told]) },
+    /lucide-search/.test(look.icon ?? "") && look.hint === " Reviewer agents run after other agents finish" && look.notes === 0,
+    "start_reviewer: its tab Reviewer 1 with a magnifier; its chat says when reviewers run; no note (its instructions are messages)",
+    look,
   );
-  check(!!(await replied()) && chat(ROOT).reviewRound === 1, "the Swarm Manager replies to it; its round counted", { round: chat(ROOT).reviewRound });
-  // What the Swarm Manager was told, as its chat shows it.
-  await page.locator(".messages:not([hidden]) .message", { hasText: "PR reviewers found problems" }).first().scrollIntoViewIfNeeded().catch(() => {});
-  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
-  fs.writeFileSync(path.join(SHOTS, "told.png"), Buffer.from(png, "base64"));
+  check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions", chat(agent.id));
+  const kept = fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8").includes("Check that nothing says do not ship.");
+  check(kept && (await page.locator(".messages:not([hidden]) .message", { hasText: "Check that nothing says do not ship." }).count()) === 1, "its instructions, its first message: shown as one, kept as what it checks", fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8"));
 
-  // ---- two more failing commits: rounds 2 and 3; a fourth is told nothing (3 at most since the user last wrote). Round 2
-  // told, both runs of the commit before it have been told of (one at a time, in the order they end): its fails, once
-  for (const [round, text] of [[2, "do not ship, still\n"], [3, "do not ship, again\n"], [4, "do not ship, ever\n"]]) {
-    const sha = commit(text, `Hold the notes ${round}`);
-    await reviewed(sha);
-    if (round <= 3) await until(() => told().length === round, 15000);
-    if (round === 2) check(told().filter((t) => t.includes(held.slice(0, 7))).length === 1, "each fail told once, though both runs ended", told().map((t) => t.slice(0, 80)));
-    await replied();
-  }
-  // The fourth's runs told of (nothing, past round 3) a moment after they end: nothing marks that done, so a wait.
-  await sleep(3000);
-  const rounds = told().map((t) => /\(round (\d)\)/.exec(t)?.[1]);
-  check(same(rounds, ["1", "2", "3"]) && chat(ROOT).reviewRound === 3, "rounds 2 and 3 told; the fourth failing commit not (3 at most since the user last wrote)", { rounds, round: chat(ROOT).reviewRound });
+  // ---- a side chat beside the Swarm Manager, the work changed meanwhile: its reply ending gives the reviewer no round (a side
+  // chat's no part of its task's reviews). The task's own chats quiet first, so no reply of theirs ends meanwhile.
+  await until(async () => !(await replying(ROOT)) && !(await replying(agent.id)), 15000);
+  await sleep(500);
+  fs.writeFileSync(path.join(TASK, "notes.md"), "do not ship this yet\n");
+  await tab("Swarm Manager").click();
+  await page.locator('button[aria-label="Side panel"]').click();
+  await page.locator('.side-tabs button[aria-label="New tab"]').click();
+  await page.locator(".side-new-option", { hasText: "Side Chat" }).click();
+  const sideBox = page.locator('[data-pane="side"] .thread-composer textarea');
+  await sideBox.fill("Look over the notes");
+  await sideBox.press("Enter");
+  const sideChat = await until(() => saved().find((t) => t.role === "side" && t.messages.some((m) => m.role === "assistant")), 15000);
+  await until(async () => !!sideChat && !(await replying(sideChat.id)), 15000);
+  await sleep(1500);
+  check(
+    !!sideChat && !chat(agent.id)?.messages.some((m) => m.text.includes("Round 1")),
+    "a side chat's reply ending, the work changed: no round for the reviewer",
+    { side: !!sideChat, reviewer: chat(agent.id)?.messages.map((m) => m.text.slice(0, 40)) },
+  );
+  // Its tab closed (archived with it), the column shut: the Swarm Manager's chat alone, as before.
+  await page.locator('button[aria-label="Close Side Chat 1"]').click();
+  await page.locator('button[aria-label="Side panel"]').click();
+  await until(async () => (await page.locator('[data-pane="side"] .thread-composer').count()) === 0, 5000);
 
-  // ---- the user writes in the task: its rounds again; the next failing commit is told, round 1
-  await page.fill(".thread-composer textarea", "Keep going");
-  await page.press(".thread-composer textarea", "Enter");
-  await until(() => chat(ROOT).messages.some((m) => m.role === "user" && m.text.endsWith("Keep going")) && !chat(ROOT).reviewRound, 10000);
-  check(!chat(ROOT).reviewRound, "the user wrote in the task: its rounds start again", { round: chat(ROOT).reviewRound });
-  await replied();
-  const again = commit("do not ship, really\n", "Hold the notes again");
-  await reviewed(again);
-  const fresh = await until(() => told().length === 4 && told()[3], 15000);
-  check(!!fresh && fresh.startsWith(`PR reviewers found problems in commit ${again.slice(0, 7)} (“Hold the notes again”) (round 1)`), "and the next failing commit is told, round 1", fresh && fresh.slice(0, 120));
+  // ---- its task's other chats done, and its work changed: Round 1, its diff; it fails what says "do not ship"; that goes
+  // to the Swarm Manager
+  await tab("Swarm Manager").click();
+  await send("Write the notes down");
+  const round = await until(() => chat(agent.id)?.messages.find((m) => m.role === "user" && m.text.includes("Round 1")));
+  check(!!round && round.text.includes("notes.md") && round.text.includes("End with finish_review."), "once the Swarm Manager's done, the reviewer's given the work: Round 1, its diff", round?.text.slice(0, 300));
+  const failed = await until(() => chat(agent.id)?.review?.state === "failed" && chat(agent.id).review);
+  check(failed && failed.summary === "It says do not ship", "it reads it and fails it (finish_review)", chat(agent.id)?.review);
+  const told = await until(() => chat(ROOT)?.messages.find((m) => m.role === "user" && m.text.includes("Reviewers found problems (round 1)")));
+  check(!!told && told.text.includes("Reviewer 1: It says do not ship") && told.text.includes("Take out what says do not ship."), "what failed goes to the Swarm Manager, as a message of its own", told?.text);
+  await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant");
+  check((await tab("Reviewer 1").locator('.reviewer-icon[data-verdict="failed"]').count()) === 1, "its tab's magnifier says it failed it");
+  await sleep(1500);
+  check(chat(agent.id).messages.filter((m) => m.text.includes("Round ")).length === 1, "nothing changed since: no second round");
+
+  // ---- fixed, and the user writing: the rounds again; it passes, and nothing more goes to the Swarm Manager
+  fs.writeFileSync(path.join(TASK, "notes.md"), "ready\n");
+  const toldBefore = chat(ROOT).messages.filter((m) => m.text.includes("Reviewers found problems")).length;
+  await send("Fixed the notes");
+  const passed = await until(() => chat(agent.id)?.review?.state === "passed");
+  check(passed && chat(agent.id).messages.filter((m) => m.text.includes("Round 1")).length === 2, "changed again (and the user wrote), Round 1 again: it passes", chat(agent.id)?.review);
+  await until(async () => (await tab("Reviewer 1").locator('.reviewer-icon[data-verdict="passed"]').count()) === 1, 5000);
+  check((await tab("Reviewer 1").locator('.reviewer-icon[data-verdict="passed"]').count()) === 1, "its tab's magnifier says it passed");
+  await sleep(1500);
+  check(chat(ROOT).messages.filter((m) => m.text.includes("Reviewers found problems")).length === toldBefore, "passed, nothing goes to the Swarm Manager");
+
+  // ---- a reviewer's tab: no menu either (nothing saves it to the repo, or makes it an agent again)
+  check((await tabMenu("Reviewer 1")).length === 0, "a reviewer's tab, right-clicked: no menu (no Save to repo, no Make agent)");
+  check(chat(agent.id)?.role === "reviewer" && !chat(agent.id)?.repoReviewer, "it stays the task's reviewer, saved to no repo", chat(agent.id) && { role: chat(agent.id).role, repoReviewer: chat(agent.id).repoReviewer });
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

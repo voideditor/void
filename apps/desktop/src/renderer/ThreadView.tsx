@@ -1,6 +1,6 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
-import { Archive, LoaderCircle } from "lucide-react";
+import { Archive, LoaderCircle, Search } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { compactionShown } from "../shared/compacting";
@@ -244,6 +244,7 @@ function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub, s
   const shown = useMemo(() => withSent(messages, thread.messages), [messages, thread.messages]);
   return (
     <>
+      {thread.role === "reviewer" && <p className="reviewer-hint"><Search size={14} /> Reviewer agents run after other agents finish</p>}
       <MessageList messages={shown} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />

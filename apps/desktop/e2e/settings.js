@@ -46,8 +46,7 @@ fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "spec", autoApprove: true }));
-// The GitHub CLI, signed in before Void as void-tester.
-fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\nif [ \"$1 $2\" = \"config get\" ]; then echo void-tester; else echo '[]'; fi\n", { mode: 0o755 });
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const repo = (name, files) => {
@@ -212,12 +211,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   );
   check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
   check(got.scrolled === 0 && same(got.chosen, ["Account"]), "chosen there, Account, the first, is at the page's top", got);
-  // Account's GitHub, one row, the GitHub CLI here (all that asks for GitHub here needs): signed in before Void, its @login,
-  // with no Disconnect (Void leaves one it didn't sign in be).
+  // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with Disconnect,
+  // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
+  // stand-in at once), its @login again.
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
   const gitHubShown = async () => ({ value: await gitHubRow.locator(".setting-value").innerText(), buttons: await gitHubRow.locator("button").allTextContents() });
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: [] }), "Account: GitHub, the GitHub CLI's @void-tester, signed in before Void: no Disconnect", await gitHubShown());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }), "Account: GitHub, the account linked (@void-tester), with Disconnect", await gitHubShown());
+  await gitHubRow.getByRole("button", { name: "Disconnect" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+  await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor({ timeout: 5000 });
+  check(same(await gitHubShown(), { value: "Not connected", buttons: ["Connect"] }), "Disconnect, asked first: Not connected, with Connect", await gitHubShown());
+  await gitHubRow.getByRole("button", { name: "Connect" }).click();
+  await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect"] }) && (await page.getByRole("alertdialog").count()) === 0, "Connect links it again: its login, with Disconnect", await gitHubShown());
   // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
   const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-label').allInnerTexts();
   check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
@@ -396,7 +403,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
     check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);
   }
-  for (const label of ["Default model", "Swarm Manager default", "Agent default", "Theme", "Search engine"]) {
+  for (const label of ["Default model", "Swarm Manager default", "Agent default", "Reviewer default", "Theme", "Search engine"]) {
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
     const first = await shown();

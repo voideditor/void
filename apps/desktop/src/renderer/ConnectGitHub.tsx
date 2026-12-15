@@ -9,16 +9,20 @@ import { showError } from "./ui/ErrorPopups";
 import { GitHubMark } from "./ui/GitHubMark";
 
 /**
- * GitHub, asked for only where it's used, and only what's used there (docs/design.md, Connect GitHub): the GitHub CLI on this Mac
- * (agents push and open pull requests with it; new projects' repositories are made with it), all a moment here needs; and the
- * GitHub account linked to the Void account (cloud PR reviewers find whose pull requests are whose by it), the same account,
- * asked for only by what runs in the cloud.
+ * GitHub, one thing to connect (docs/design.md, Connect GitHub), asked for only where it's used: the GitHub CLI on this Mac
+ * (agents push and open pull requests with it; new projects' repositories are made with it), and the GitHub account linked to
+ * the Void account (PR reviewers find whose pull requests are whose by it), the same account.
  */
 
-/** The GitHub CLI as it is (undefined till it's read): connected once it's signed in. */
+/**
+ * GitHub as it is: the CLI (undefined till it's read), the account linked (undefined till it's read, or when Void's servers
+ * can't say); `known` once both are read (or can't be).
+ */
 export function useGitHub() {
   const cli = useQuery(accountQuery).data;
-  return { cli, connected: !!cli?.signedIn, known: !!cli };
+  const linked = useQuery(linkedQuery);
+  const account = linked.isError ? undefined : linked.data;
+  return { cli, linked: account, connected: !!cli?.signedIn && account !== null, known: !!cli && !linked.isPending };
 }
 
 type Code = { code: string; url: string };
@@ -30,10 +34,8 @@ type Step =
   | { kind: "authorize"; both: boolean }
   | { kind: "accounts"; cli: string; linked: string };
 
-/** What's asked for: the GitHub CLI signed in (all a moment here needs); `link`, the Void account's GitHub linked too (cloud PR reviewers). */
-type Need = "cli" | "link";
-/** Resolves true once what's needed is connected, at once if it is; with `why`, the dialog asks first, saying it. */
-type Connect = (why?: string, need?: Need) => Promise<boolean>;
+/** Resolves true once GitHub's connected, at once if it is; with `why`, the dialog asks first, saying it. */
+type Connect = (why?: string) => Promise<boolean>;
 const ConnectContext = createContext<Connect>(async () => false);
 const OpenContext = createContext(false);
 export const useConnectGitHub = () => useContext(ConnectContext);
@@ -54,12 +56,6 @@ async function signedIn(cli: GitHubAccount, both: boolean, show: (step: Step) =>
   return next;
 }
 
-/** The account's GitHub as `need` asks: null, to link (`relink`, again); undefined, not asked for (or Void's servers can't say). */
-async function linkedFor(need: Need, relink: boolean): Promise<string | null | undefined> {
-  if (need === "cli") return undefined;
-  return relink ? null : linkedNow();
-}
-
 /** The account linked (`known` unless null), in the browser meanwhile: its login; null, cancelled. */
 async function linked(known: string | null | undefined, both: boolean, show: (step: Step) => void): Promise<string | null | undefined> {
   if (known !== null) return known;
@@ -72,7 +68,6 @@ async function linked(known: string | null | undefined, both: boolean, show: (st
 function useConnecting() {
   const [step, setStep] = useState<Step | null>(null);
   const settle = useRef<((done: boolean) => void) | null>(null);
-  const need = useRef<Need>("cli");
   // Each going through the steps: one cancelled, or another begun, has what it waited on dropped.
   const run = useRef(0);
   useEffect(() => on("github:code", (code, url) => setStep((now) => (now?.kind === "code" ? { ...now, code: { code, url } } : now))), []);
@@ -93,7 +88,7 @@ function useConnecting() {
       try {
         const cli = await cliNow();
         if (!cli.gh) return show({ kind: "install" });
-        const known = await linkedFor(need.current, relink);
+        const known = relink ? null : await linkedNow();
         const both = !cli.signedIn && known === null;
         const account = await signedIn(cli, both, show);
         const login = live() ? await linked(known, both, show) : undefined;
@@ -110,18 +105,17 @@ function useConnecting() {
     [finish],
   );
   const connect = useCallback<Connect>(
-    async (why, want = "cli") => {
+    async (why) => {
       // Connected as last read: at once (what asked goes on with nothing waiting), the CLI read again for next time.
-      if (queryClient.getQueryData(accountQuery.queryKey)?.signedIn && (want === "cli" || typeof queryClient.getQueryData(linkedQuery.queryKey) === "string")) {
+      if (queryClient.getQueryData(accountQuery.queryKey)?.signedIn && typeof queryClient.getQueryData(linkedQuery.queryKey) === "string") {
         void queryClient.refetchQueries({ queryKey: accountQuery.queryKey });
         return true;
       }
-      const [cli, known] = await Promise.all([cliNow().catch(() => null), linkedFor(want, false)]);
+      const [cli, known] = await Promise.all([cliNow().catch(() => null), linkedNow()]);
       if (cli?.signedIn && known !== null) return true;
       return new Promise<boolean>((resolve) => {
         settle.current?.(false);
         settle.current = resolve;
-        need.current = want;
         if (why) setStep({ kind: "ask", why });
         else void steps();
       });

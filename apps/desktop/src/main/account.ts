@@ -388,12 +388,11 @@ const gitHubLink = {
   reopenSignIn: async () => {
     if (browserPage) await shell.openExternal(browserPage);
   },
-  // The GitHub CLI signed out if Void signed it in (first: it's what the app goes by), then the account's GitHub unlinked (its
-  // profile cleared: cloud PR reviewers stop going by it).
+  // The account's GitHub unlinked (its profile cleared: PR reviewers stop going by it), and the GitHub CLI signed out if Void signed it in.
   disconnectGitHub: async () => {
-    await signOutOurCli();
     await backend.unlinkGitHub(false);
     await backend.linkGitHub();
+    await signOutOurCli();
   },
 } satisfies Partial<Handlers>;
 

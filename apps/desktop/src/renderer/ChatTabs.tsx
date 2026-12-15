@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
+import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
@@ -25,6 +25,8 @@ export interface AgentTab {
   onPick: () => void;
   /** None on someone else's task, which is only read. */
   onClose?: (() => void) | undefined;
+  /** A reviewer's: its last verdict, and whether it reviews every pull request in the cloud too. */
+  reviewer?: { review?: Review | undefined; cloud: boolean } | undefined;
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
   lines?: Lines | undefined;
@@ -37,8 +39,8 @@ type Lines = { added: number; removed: number };
 export const agentTabValue = (key: string) => `agent:${key}`;
 
 /**
- * A PR review's verdict (a task's Background tab, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed
- * it, turning while it reviews, slashed once it's canceled (a newer commit came).
+ * A reviewer's icon (docs/design.md, A task; a PR review's too): a magnifier, checked once it passed the work, crossed once it
+ * failed it, turning while it reviews; a PR review's slashed once it's canceled (a newer commit came).
  */
 const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
@@ -77,8 +79,22 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, or its agents" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts, read: reach }) => {
-          const tab = <TabItem key={key} value={value} label={label} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
+        {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries, lines: counts, read: reach }) => {
+          const tab = (
+            <TabItem
+              key={key}
+              value={value}
+              label={label}
+              icon={reviewer && reviewerIcon(reviewer.review)}
+              after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Reviews every PR" />}
+              selected={value === view}
+              onPick={onPick}
+              onClose={onClose}
+              lines={counts}
+              onPointerEnter={reach}
+              onFocus={reach}
+            />
+          );
           return entries ? <RightClickMenu key={key} entries={entries}>{tab}</RightClickMenu> : tab;
         })}
         {onAddAgent && (
@@ -96,8 +112,9 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   ref?: Ref<HTMLDivElement>;
   value: string;
   label: string;
-  /** Before its words (a bot's page's Runs, History). */
+  /** Before its words (a reviewer's magnifier), and after them (its cloud). */
   icon?: ReactNode;
+  after?: ReactNode;
   selected: boolean;
   onPick: () => void;
   onClose?: (() => void) | undefined;
@@ -109,7 +126,7 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
  * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
  * goes on its box. A bot's page's tabs are these too (BotPage).
  */
-export function TabItem({ value, label, icon, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
+export function TabItem({ value, label, icon, after, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
@@ -120,6 +137,7 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
         {icon}
         <span className="label">{label}</span>
+        {after}
       </Tabs.Trigger>
       {(onClose || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>

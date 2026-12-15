@@ -2,7 +2,6 @@ import { dialog } from "electron";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { isBranchName } from "../shared/newChat";
 import { NO_PROJECT, type AppState, type FolderSetting, type Thread, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { findAgentThreads, readAgentThread } from "./chats";
@@ -10,14 +9,13 @@ import { ciConfigs } from "./ci";
 import { cloudSession, cloudState, projectsChanged } from "./cloud";
 import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
-import { archivedFrom, archiveFolder, branchNames, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
+import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { addDefaults } from "./repoReviewers";
-import { isReviewWorktree } from "./reviewRuns";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, stopChat } from "./state";
 import { branchCommits, defaultBranchOf, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
@@ -157,10 +155,7 @@ async function archive(projectId: string, worktreePath: string, archived: boolea
   await store.saveLayout(layout);
 }
 
-/**
- * The branch a worktree's work started from: its task's, for a task's branch; else the one it merges into (the default one,
- * unless its task says).
- */
+/** The branch a worktree's work started from: its task's, for a task's branch; else its repository's default one. */
 async function baseBranchOf(worktreePath: string): Promise<string | null> {
   for (const project of await store.projects()) {
     if (!project.path || project.removedAt) continue;
@@ -168,18 +163,9 @@ async function baseBranchOf(worktreePath: string): Promise<string | null> {
     const worktree = worktrees.find((w) => w.path === worktreePath);
     if (!worktree) continue;
     const task = worktrees.find((w) => w.path === worktree.task);
-    return task ? task.branch : (worktree.mergeInto ?? defaultBranchOf(project.path));
+    return task ? task.branch : defaultBranchOf(project.path);
   }
   return null;
-}
-
-/** Its branches, to merge into: its own and origin's, the newest 200, but a PR review's (there only while it's at it). */
-async function mergeTargets(projectId: string): Promise<string[]> {
-  const repo = await projectPath(projectId);
-  if (!repo) return [];
-  const [names, worktrees] = await Promise.all([branchNames(repo).catch((): string[] => []), listWorktrees(repo).catch(() => [])]);
-  const reviews = new Set(worktrees.flatMap((w) => (w.branch && isReviewWorktree(w.path) ? [w.branch] : [])));
-  return names.filter((name) => !reviews.has(name)).slice(0, 200);
 }
 
 /**
@@ -282,12 +268,6 @@ export const projectHandlers = {
     if (listed && !(await projectOf(projectId))) return loadState();
     return changeProject(projectId, (project) => void (project.name = name));
   },
-  // New tasks take it as they're made: those made already keep theirs.
-  setProjectMergeInto: (projectId, branch) => {
-    if (branch !== null && !isBranchName(branch)) throw new Error("That’s not a branch.");
-    return changeProject(projectId, (project) => (branch ? void (project.mergeInto = branch) : delete project.mergeInto));
-  },
-  branches: mergeTargets,
   setUpProject: async (projectId, how, dir) => {
     const team = shownTeam();
     if (!team) throw new Error("Project not found.");

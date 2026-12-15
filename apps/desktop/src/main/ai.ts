@@ -4,7 +4,7 @@ import path from "node:path";
 import { savedPart } from "../shared/compacting";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
-import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced, type Steered } from "./agent/loop";
@@ -20,16 +20,16 @@ import { isRepository } from "./git";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
-import { mergeIntoOf } from "./mergeInto";
 import { notifyWaiting } from "./notify";
 import { pluginTools } from "./plugins";
 import { Providers, type ProviderModel } from "./providers";
 import { mockModel } from "./providers/mock";
 import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
-import * as reviewRuns from "./reviewRuns";
+import { reviewAccess } from "./reviewers";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { takeSteers } from "./steering";
+import { specPath } from "./specFiles";
 import { readJson, writeJson, type Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -157,12 +157,12 @@ const save = (change: (current: SavedSettings) => SavedSettings) =>
 const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy");
 /** What a chat with no mode of its own (from before chats had theirs) goes by. */
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
-const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
+const ROLES: readonly string[] = ["manager", "agent", "reviewer"] satisfies ChatRole[];
 /**
  * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Swarm Managers do (or as
- * the one mode new chats all started in was saved, before each had its own), agents don't.
+ * the one mode new chats all started in was saved, before each had its own), agents and reviewers don't.
  */
-const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: startInSpec?.manager ?? (mode ? mode === "spec" : true), agent: startInSpec?.agent ?? false });
+const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: mode ? mode === "spec" : true, agent: false, reviewer: false, ...startInSpec });
 /** Whether a new chat of `role` starts in Spec mode. */
 export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
 
@@ -274,7 +274,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -374,14 +374,14 @@ async function providerModel(option: ModelOption, effort: Effort | null, fast: b
   return model;
 }
 
-/** What the system prompt says that's the chat's, read for each reply. A PR review's chat reads its worktree off the commit. */
+/** What the system prompt says that's the chat's, read for each reply. A task's reviewer reads the task's worktree, not its own. */
 async function promptContext(thread: Thread, mode: ChatMode, model: string): Promise<PromptContext> {
-  const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
-  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, lead: null, branch: false, review, team: null };
+  const review = await reviewAccess(thread);
+  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, specFile: null, lead: null, branch: false, review, team: null };
   const cwd = thread.worktreePath;
+  const specFile = mode === "legacy" && hasSpec(thread) ? specPath(app().store.dir, thread.id) : null;
   const team = await teamPrompt(await taskRepo(thread, app().store));
-  const branch = thread.role === "agent";
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", lead: await leadOf(thread, model), branch, review: null, team, ...(await mergeIntoOf(app().store, thread)) };
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(thread, model), branch: thread.role === "agent", review: null, team };
 }
 
 /** The task a swarm manager leads: its chat has no role, in a project's repository's worktree that isn't a task's branch. */

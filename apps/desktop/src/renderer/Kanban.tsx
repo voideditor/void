@@ -11,7 +11,6 @@ import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
 import { LineCounts, linesOf } from "./LineCounts";
-import { MergeIntoPill } from "./mergeInto";
 import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
@@ -106,16 +105,13 @@ const remotePrs = (task: RemoteTask): RowPr[] =>
   task.prNumber && task.prUrl ? [{ number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false }] : [];
 
 /**
- * A task's facts at its title bar's right: where it merges into (in a repository: MergeIntoPill); then, as its row on the
- * board has them, its priority (No priority till it has one, its icon before it, as every priority's; its menu changes it,
- * as the row's does) and who made it.
+ * A task's facts at its title bar's right, as its row on the board has them: its priority (No priority till it has one, its
+ * icon before it, as every priority's; its menu changes it, as the row's does) and who made it.
  */
 export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   const person = state.cloud.me?.name ?? task.creator?.name ?? null;
-  const project = state.projects.find((p) => p.id === task.projectId);
   return (
     <span className="task-facts">
-      {project && <MergeIntoPill project={project} task={task} />}
       <MoreMenu entries={priorityMenu(task)} label="Priority" className="pill">
         <PriorityIcon priority={task.priority} />
         <span className="pill-label">{task.priority ? PRIORITY_LABEL[task.priority] : "No priority"}</span>

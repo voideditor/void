@@ -52,10 +52,9 @@ const ours = dataFile<{ cli?: string }>("github.json", () => ({}));
 
 /** Nothing's asked of GitHub: quick, and right offline. */
 async function gitHubAccount(): Promise<GitHubAccount> {
-  if ((await ghBinary()) === "gh") return { gh: false, signedIn: false, login: null, ours: false };
+  if ((await ghBinary()) === "gh") return { gh: false, signedIn: false, login: null };
   const signedIn = await gh(["auth", "token", "--hostname", "github.com"]).then(() => true, () => false);
-  const login = signedIn ? await ghUser() : null;
-  return { gh: true, signedIn, login, ours: !!login && (await ours.read()).cli?.toLowerCase() === login.toLowerCase() };
+  return { gh: true, signedIn, login: signedIn ? await ghUser() : null };
 }
 
 /** GitHub's device sign-in, its code and the page to enter it on sent to the page ("github:code"). Then git signs in with it too (to push new projects). */
@@ -106,10 +105,8 @@ export const gitHubHandlers = {
     }
     const account = await gitHubAccount();
     const { login } = account;
-    if (!login) return account;
-    await ours.change(() => ({ cli: login }));
-    // Ours from now: read before it was noted, it isn't yet.
-    return { ...account, ours: true };
+    if (login) await ours.change(() => ({ cli: login }));
+    return account;
   },
   cancelGitHubSignIn: () => signingIn?.abort(),
 } satisfies Partial<Handlers>;

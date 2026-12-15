@@ -247,7 +247,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     executablePath: ELECTRON,
     args: [APP, "--hidden", "--mock-ai"],
     // GitHub's page, while Void's authorized there, waits till the tour says it's approved (account.ts's stand-in).
-    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS },
+    env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MCP_REGISTRY: pluginBase, VOID_PLUGIN_HOME: PLUGIN_HOME, VOID_MODELS_PATH: MODELS, VOID_FAKE_GITHUB: "wait" },
     timeout: 30000,
   });
   const page = await app.firstWindow();
@@ -438,15 +438,6 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
     await page.locator(".select-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
-  // Where the task merges into, its title bar's pill's list: the project's branches, the default one first, but its own.
-  if (!ONLY.length || ONLY.includes("merge-into")) {
-    await page.click('.page-title button[aria-label="Merges into"]');
-    await page.locator(".pill-menu .menu-label", { hasText: "Merge into" }).waitFor();
-    await sleep(300);
-    await shot("merge-into");
-    await page.keyboard.press("Escape");
-    await page.locator(".pill-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
-  }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
   // fast mode (a bolt).
   if (!ONLY.length || ONLY.includes("model-menu")) {
@@ -581,13 +572,6 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
     await page.locator(".project-settings-modal").waitFor();
     await shot("project-settings");
-    // Where its new tasks merge into: its branches.
-    await page.click('.project-settings-modal button[aria-label="New tasks merge into"]');
-    await page.locator(".pill-menu .menu-item").first().waitFor();
-    await sleep(300);
-    await shot("project-merge-into");
-    await page.keyboard.press("Escape");
-    await page.locator(".pill-menu").waitFor({ state: "detached" });
     await page.keyboard.press("Escape");
     await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   }
@@ -677,9 +661,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await shot("settings-update");
   await page.keyboard.press("Escape");
 
-  // Signed out of GitHub: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying why); then its step, the
-  // GitHub CLI's code (all a moment here needs), cancelled. Settings › Account's GitHub row, Not connected; Connect, the code
-  // approved: the row @octo, with Disconnect.
+  // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
+  // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,
+  // Not connected; Connect, another account picked on GitHub's page than the CLI's: said so; Use @octo, the row @octo.
   const GH = path.join(WORK, "gh");
   fs.mkdirSync(GH, { recursive: true });
   fs.writeFileSync(
@@ -687,6 +671,12 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     `#!/bin/sh\nS="${GH}"\ncase "$1 $2" in\n  "auth token") [ -f "$S/signed-in" ] || exit 1; echo gho ;;\n  "config get") [ -f "$S/signed-in" ] || exit 1; echo octo ;;\n  "auth login") echo "! First copy your one-time code: WDJB-MJHT" >&2; echo "Open this URL to continue in your web browser: https://github.com/login/device" >&2; while [ ! -f "$S/approved" ]; do sleep 0.1; done; touch "$S/signed-in" ;;\n  "auth setup-git") ;;\n  *) echo '[]' ;;\nesac\n`,
     { mode: 0o755 },
   );
+  const fakeAccount = path.join(DATA, "fake-account.json");
+  const account = () => JSON.parse(fs.readFileSync(fakeAccount, "utf8"));
+  /** The stand-in account changed as GitHub's page would: `approve` (done there), `pick` (another account). */
+  const onGitHub = (change) => fs.writeFileSync(fakeAccount, JSON.stringify({ ...account(), ...change }));
+  const { github: _linked, ...unlinked } = account();
+  fs.writeFileSync(fakeAccount, JSON.stringify(unlinked));
   await page.reload();
   await page.waitForSelector(".sidebar");
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
@@ -700,6 +690,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await connecting.getByRole("button", { name: "Connect GitHub" }).click();
   await connecting.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor();
   await shot("connect-github-code");
+  fs.writeFileSync(path.join(GH, "approved"), "");
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  await shot("connect-github-authorize");
   await connecting.getByRole("button", { name: "Cancel" }).click();
   await connecting.waitFor({ state: "detached" });
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
@@ -707,9 +700,15 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
   await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor();
   await shot("settings-github");
+  onGitHub({ pick: "octo-personal" });
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
-  await connecting.locator(".device-code", { hasText: "WDJB-MJHT" }).waitFor();
-  fs.writeFileSync(path.join(GH, "approved"), "");
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  onGitHub({ approve: true });
+  await connecting.locator(".alert-description", { hasText: "Your pull requests" }).waitFor();
+  await shot("connect-github-accounts");
+  await connecting.getByRole("button", { name: "Use @octo" }).click();
+  await connecting.locator(".alert-description", { hasText: "Authorize Void" }).waitFor();
+  onGitHub({ approve: true });
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
   await page.keyboard.press("Escape");

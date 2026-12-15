@@ -1,6 +1,6 @@
 // Every request made of the app, each checked once in the built app (hidden, --mock-ai, scratch data): numbered as asked,
 // a line each. The team's own (an account in the cloud) are checked against a local database apart; the swarm's in
-// swarm.js, the task box's in task-box.js, PR reviewers' fails sent to the Swarm Manager in reviewers.js.
+// swarm.js, the task box's in task-box.js, reviewers' rounds in reviewers.js.
 // Usage: node e2e/audit.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -59,7 +59,6 @@ const chat = (n, title, extra) => ({
 });
 const MANAGER = chat(1, "Build the checkout page", { worktreePath: TASK, worktreeLabel: "checkout", messages: [{ id: "m-1", role: "user", text: "[text 1] Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }] });
 const WORKED = chat(2, "Agent 1", { worktreePath: TASK, worktreeLabel: "checkout", role: "agent", messages: [{ id: "m-2", role: "user", text: "[text 1] Style it", createdAt: at }, { id: "r-2", role: "assistant", text: "Styled.", createdAt: at }] });
-// A task's reviewer agent from before they were merged into the PR reviewers, its spec file too: kept as it was, shown nowhere.
 const REVIEWER = chat(3, "Reviewer", { worktreePath: TASK, worktreeLabel: "checkout", role: "reviewer", messages: [] });
 const BACKLOG = chat(4, "Show a receipt on the checkout page", { unassigned: true });
 for (const t of [MANAGER, WORKED, REVIEWER, BACKLOG]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
@@ -678,7 +677,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
   const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
   check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
-  check(same(await tabs(), ["Swarm Manager", "Agent 1"]), "22. Spec Manager is the Swarm Manager; its agents as tabs (no reviewer agent's: they're the PR reviewers now)", await tabs());
+  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Reviewer 1"]), "22. Spec Manager is the Swarm Manager; its agents and reviewers as tabs", await tabs());
   check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
   const chatTop = await page.evaluate(() => ({
     prompt: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,
@@ -686,8 +685,11 @@ const byId = (id) => saved().find((t) => t.id === id);
     first: document.querySelector(".messages:not([hidden]) .messages-inner")?.firstElementChild?.className ?? null,
   }));
   check(chatTop.prompt === 0 && chatTop.note === 0 && chatTop.first === "user-message", "24. No system prompt in a chat (it's in Settings); chat mode has no spec: what it was asked is its first message, a message (the user's, to edit)", chatTop);
-  const shownChats = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.id);
-  check(saved().some((t) => t.id === REVIEWER.id) && !shownChats.includes(REVIEWER.id), "25. A reviewer agent from before: kept as it was, shown nowhere (not among the app's chats)", { kept: saved().some((t) => t.id === REVIEWER.id), shown: shownChats.includes(REVIEWER.id) });
+  // A reviewer's chat: no note either (its instructions are a message, as a task's are).
+  await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
+  await sleep(300);
+  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "25. No quote-like note anywhere: a reviewer's instructions are a message too");
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).click();
   // Tabs: pointed at, --hover behind it, as rows; shown, --selected; nothing bolder or darker; their × only pointed at.
   const tab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   const tabLook = () => tab.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el.querySelector(".main-tab")).color, weight: getComputedStyle(el.querySelector(".main-tab")).fontWeight, x: el.querySelector(".main-tab-close") ? getComputedStyle(el.querySelector(".main-tab-close")).opacity : null, line: getComputedStyle(el, "::after").content }));
@@ -720,15 +722,15 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.keyboard.press("Escape");
   check(openIn.includes("Finder") && !openIn.includes("System default"), "28. Open in › Finder, not System default", openIn);
 
-  // ---- Agents
+  // ---- Agents and reviewers
   await openTask();
   await page.locator('.main-header button[aria-label="New agent"]').click();
   const made = Date.now();
   await until(async () => (await shownTab()) === "Agent 2", 3000);
   const took = Date.now() - made;
   check((await shownTab()) === "Agent 2" && took < 400 && (await page.locator(".page-loading").count()) === 0, "29. A new agent's tab there at once, nothing swapped in", { took });
-  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec note");
-  check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it anything else");
+  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec (the Swarm Manager and reviewers have)");
+  check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it a reviewer");
   /** A tab, right-clicked: its menu's entries, none if none opens. */
   const tabMenu = async (label) => {
     await page.locator(".main-tab-item", { hasText: label }).click({ button: "right" });
@@ -741,7 +743,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   };
   const agentMenus = [await tabMenu("Agent 1"), await tabMenu("Agent 2")];
   check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
-  check((await page.locator(".main-tab-item .reviewer-icon, .reviewer-hint").count()) === 0, "33. No reviewer agents: no tab with a magnifier, no line saying when reviewers run");
+  await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
+  const reviewer = await page.evaluate(() => ({
+    icon: !!document.querySelector(".main-tab-item.selected .reviewer-icon"),
+    hint: document.querySelector(".messages:not([hidden]) .reviewer-hint")?.textContent?.trim() ?? null,
+  }));
+  check(reviewer.icon && reviewer.hint === "Reviewer agents run after other agents finish", "33. Reviewer agents: a magnifier at their tab's left; “Reviewer agents run after other agents finish”", reviewer);
+  const reviewerMenu = await tabMenu("Reviewer 1");
+  check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: nothing saves it to the repo (PR reviewers are the project's own) or makes it an agent", reviewerMenu);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
   // branch's), as one is long before it's closed: its × goes with its branch at once (removeAgent), not after its making.
   const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "Agent 2"), 15000);

@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import { isHiddenChat, type AppState, type Project, type Thread, type Worktree } from "../shared/types";
+import type { AppState, Project, Thread, Worktree } from "../shared/types";
 import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
@@ -10,7 +10,6 @@ import { archivedFrom, worktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
-import { markMerges } from "./mergeInto";
 import { userMessage } from "./messages";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
@@ -40,7 +39,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     else w.path = from;
     away.add(w.path);
   }
-  const chats = threads.filter((t) => t.projectId === project.id && !isHiddenChat(t));
+  const chats = threads.filter((t) => t.projectId === project.id && !t.reviewRun);
   for (const t of chats) {
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
@@ -54,7 +53,6 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
   }
-  markMerges(listed, chats);
   return { git, branch: ownBranch(project.path, found.worktrees), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
 
@@ -121,8 +119,8 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only on its run's page (Running, a bot's Runs); a reviewer agent from before, nowhere.
-    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt);
+    // A PR review's chat shows only on its run's page (Running, a bot's Runs).
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list()]);

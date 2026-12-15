@@ -17,10 +17,6 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
-  /** The branch the project's new tasks merge into (Project.mergeInto); null, the default branch. */
-  setProjectMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** The project's branches and origin's, to merge into: the newest first; none outside a repository. */
-  branches: (projectId: string) => Promise<string[]>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
    * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
@@ -39,8 +35,6 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /** The branch a task's work merges into (its own chat's, Thread.mergeInto); null, the default branch. */
-  setMergeInto: (threadId: string, branch: string | null) => Promise<AppState>;
   /**
    * A task moved by its Status, any to any (shared/kanban.ts moveTo): Backlog or Todo (one started, shelved: its work kept),
    * In progress (one not started, started as Run starts it), or Done.
@@ -150,7 +144,7 @@ export interface Api {
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /** Whether new chats of `role` (Swarm Managers or agents) start in Spec mode. */
+  /** Whether new chats of `role` (Swarm Managers, agents or reviewers) start in Spec mode. */
   setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
   /**
    * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
@@ -189,7 +183,7 @@ export interface Api {
   /** In the browser: resolves once signed in; null once cancelled (cancelGoogle). */
   signInWithGoogle: () => Promise<SetupState | null>;
   cancelGoogle: () => Promise<void>;
-  /** The GitHub login linked to the Void account, which cloud PR reviewers go by. */
+  /** The GitHub login linked to the Void account, which PR reviewers go by. */
   gitHubLinked: () => Promise<string | null>;
   /**
    * In the browser, GitHub's account picker first (the GitHub CLI's suggested): its login once it's back, the one linked before
@@ -199,7 +193,7 @@ export interface Api {
   cancelGitHub: () => Promise<void>;
   /** While a sign-in waits in the browser (GitHub's, Google's), its page opened again. */
   reopenSignIn: () => Promise<void>;
-  /** The GitHub CLI signed out if Void signed it in (one signed in before Void stays), and the Void account's GitHub unlinked. */
+  /** The Void account's GitHub unlinked, and the GitHub CLI signed out if Void signed it in (one signed in before Void stays). */
   disconnectGitHub: () => Promise<void>;
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;

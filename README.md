@@ -105,7 +105,7 @@ read and change only their own rows, and only the columns the migration grants.
 |---|---|
 | `id` | The account (`auth.users.id`) |
 | `email` | The account's email, as Supabase Auth has it (kept by a trigger, not written by the app) |
-| `github_login`, `github_id` | The GitHub account linked by Connect GitHub (its second step, asked for only by what runs in the cloud: its Supabase Auth identity), copied there by `link_github()`; cloud PR reviewers go by it |
+| `github_login`, `github_id` | The GitHub account linked by Connect GitHub (asked for where the app uses GitHub, or Settings › Account › GitHub: its Supabase Auth identity), copied there by `link_github()`; PR reviewers go by it |
 | `analytics_enabled` | Whether the person shares analytics: Settings › Toggles › Share analytics? |
 | `created_at`, `updated_at` | |
 

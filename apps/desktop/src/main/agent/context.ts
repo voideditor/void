@@ -14,14 +14,14 @@ export interface PromptContext {
   instructions: string | null;
   /** Spec mode: the user reads only what the tools show under each item. */
   spec: boolean;
+  /** Chat mode's spec: a Markdown file the user writes in their own editor. */
+  specFile: string | null;
   lead: TaskLead | null;
   /** One of a task's agents, on a branch of its own: its Swarm Manager reads its last reply. */
   branch: boolean;
   review: ReviewAccess | null;
   /** Signed in to a team: its shared tasks are the agent's to read. */
   team: TeamPrompt | null;
-  /** The branch its task's work merges into (Thread.mergeInto), where that isn't the default one: its pull requests go there. */
-  mergeInto?: string;
 }
 
 /** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */
@@ -56,11 +56,15 @@ export interface TaskLead {
   teamId?: string;
 }
 
-/** A PR reviewer's review of a `commit` (prReviews.ts): it reads a worktree of its own, checked out at it (`cwd`), and records its verdict. */
+/**
+ * A task's reviewer's reply: it reads the task's worktree (`cwd`), and records its verdict. A PR reviewer's review of a
+ * `commit` (prReviews.ts) reads a worktree of its own, off that commit, and has no spec.
+ */
 export interface ReviewAccess {
   cwd: string;
   instructions: string;
-  commit: { sha: string; subject: string };
+  spec: string;
+  commit?: { sha: string; subject: string };
   record: (verdict: Review) => Promise<void>;
 }
 

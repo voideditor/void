@@ -10,19 +10,19 @@ import "./Settings.css";
 
 const DISCONNECT = {
   title: "Disconnect GitHub?",
-  description: "Void signs out the GitHub CLI it signed in, and unlinks your GitHub account.",
+  description: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in.",
   action: "Disconnect",
   danger: true,
 };
 
 /**
- * Settings › Account: the Void account; GitHub (the GitHub CLI here, all that asks for GitHub here needs). `me`: the account's name,
+ * Settings › Account: the Void account; GitHub (the GitHub CLI here and the account linked, as one). `me`: the account's name,
  * as the team sees it (null, Void's servers not reached: its email's first part, as the cloud's own stand-in is).
  */
 export function AccountSettings({ me }: { me: string | null }) {
   const confirm = useConfirm();
   const connect = useConnectGitHub();
-  const { cli, connected, known } = useGitHub();
+  const { cli, linked, connected, known } = useGitHub();
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setup }).data;
   const name = me ?? setup?.email?.split("@")[0];
   const signOut = () =>
@@ -36,10 +36,11 @@ export function AccountSettings({ me }: { me: string | null }) {
         () => queryClient.setQueryData(linkedQuery.queryKey, null),
         (err: unknown) => showError("Couldn’t disconnect GitHub", err),
       );
-      // The GitHub CLI, signed out.
+      // The GitHub CLI too, if Void signed it in.
       await queryClient.refetchQueries({ queryKey: accountQuery.queryKey });
     });
-  const shown = cli?.login ? `@${cli.login}` : "Connected";
+  const login = linked ?? cli?.login;
+  const shown = login ? `@${login}` : "Connected";
   return (
     <>
       <Setting label="Email">
@@ -48,11 +49,9 @@ export function AccountSettings({ me }: { me: string | null }) {
         <button type="button" className="button" disabled={!setup} onClick={signOut}>Sign out</button>
       </Setting>
       <Setting label="GitHub">
-        {/* Its row from the first frame, what it is once the GitHub CLI's read: it never says one thing, then another. */}
+        {/* Its row from the first frame, what it is once both are read: it never says one thing, then another. */}
         <span className="setting-value">{known && (connected ? shown : "Not connected")}</span>
-        {known && !connected && <button type="button" className="button" onClick={() => void connect()}>Connect</button>}
-        {/* Disconnect, for the GitHub CLI Void signed in; one signed in before Void, Void leaves be. */}
-        {connected && cli?.ours && <button type="button" className="button" onClick={disconnect}>Disconnect</button>}
+        {known && (connected ? <button type="button" className="button" onClick={disconnect}>Disconnect</button> : <button type="button" className="button" onClick={() => void connect()}>Connect</button>)}
       </Setting>
     </>
   );

@@ -102,25 +102,6 @@ export async function filesTree(worktree: string): Promise<string> {
 
 export const hasCommit = (repo: string): Promise<boolean> => git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").then(() => true, () => false);
 
-/** The repository's branches and origin's, by their names (origin's without "origin/"), each once, the newest commit first. */
-export async function branchNames(repo: string): Promise<string[]> {
-  const out = await git(repo, "for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/heads/", "refs/remotes/origin/");
-  const names = out.split("\n").flatMap((ref) => {
-    const name = ["refs/heads/", "refs/remotes/origin/"].flatMap((prefix) => (ref.startsWith(prefix) ? [ref.slice(prefix.length)] : []))[0];
-    return name && name !== "HEAD" ? [name] : [];
-  });
-  return [...new Set(names)];
-}
-
-/** A branch's newest commit here: its own, or origin's where that's ahead of it; null, it's neither here nor there. */
-export async function branchTip(repo: string, branch: string): Promise<string | null> {
-  const commitOf = (ref: string) => git(repo, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then((out) => out.trim() || null, () => null);
-  const [own, origin] = await Promise.all([commitOf(`refs/heads/${branch}`), commitOf(`refs/remotes/origin/${branch}`)]);
-  if (!own || !origin) return own ?? origin;
-  const behind = await git(repo, "merge-base", "--is-ancestor", own, origin).then(() => true, () => false);
-  return behind ? origin : own;
-}
-
 export const isRepository = (dir: string): Promise<boolean> => git(dir, "rev-parse", "--git-dir").then(() => true, () => false);
 
 /** The worktrees of the repository at `dir`, and whether it is one: a plain folder is its own one worktree. */

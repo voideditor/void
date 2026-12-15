@@ -7,7 +7,7 @@ import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
-import { say, shownWorktrees, stopChat } from "./state";
+import { shownWorktrees, stopChat } from "./state";
 import { commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
 
@@ -23,14 +23,11 @@ const checks = process.argv.includes("--mock-ai");
  * changed (it reads the changes itself: commit_diff), the app's own reply (no window need show it), its verdict its run's
  * (reviewRuns.ts); its worktree goes once it's done. With Cancel stale PR reviewers on (Settings › Toggles; on at first),
  * only a branch's newest commit is reviewed: those under it are canceled, never started, and one going whose branch has a
- * newer commit since is stopped, canceled. Once a commit's reviews are all in, what they failed goes to its task's Swarm
- * Manager, to fix (tell).
+ * newer commit since is stopped, canceled.
  */
 const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 /** At most this many review at once, across the app; the rest wait their turn, the newest commits' first. */
 const AT_ONCE = 2;
-/** How often a task's Swarm Manager is told what its PR reviewers failed, from the user's last message in the task. */
-const ROUNDS = 3;
 
 type Commit = ReviewRun["commit"] & { at: number };
 /** A chat's worktree, its branch, the task it's in (its own, or its branch's task), and the refs whose commits aren't its (the one it came from first). */
@@ -55,8 +52,6 @@ const placeOf = new Map<string, string>();
 const beginning = new Map<string, Promise<void>>();
 /** The reviews ended, or ending, since the app opened: each is ended once, by whatever claims it first. */
 const claimed = new Set<string>();
-/** Tellings, one at a time: two commits' reviews done at once count their rounds in turn. */
-let telling = Promise.resolve();
 
 function claim(run: ReviewRun): boolean {
   if (claimed.has(run.id)) return false;
@@ -171,8 +166,8 @@ async function dueIn(project: StoredProject, newestOnly: boolean): Promise<Found
 
 /**
  * A project's chats' worktrees on a branch (a side chat's is its chat's, a review chat's none), each with its task and the refs
- * whose commits aren't its: the branch it came from (an agent's branch, its task's; else the one it merges into, the default
- * one unless its task says), then the default one, each here and on origin.
+ * whose commits aren't its: the branch it came from (an agent's branch, its task's; else the default one), then the default
+ * one, each here and on origin.
  */
 async function placesOf(project: StoredProject, repo: string): Promise<Place[]> {
   const defaultBranch = await defaultBranchOf(repo);
@@ -182,7 +177,7 @@ async function placesOf(project: StoredProject, repo: string): Promise<Place[]> 
   return worktrees.flatMap((w) => {
     if (!withChats.has(w.path) || !w.branch) return [];
     const task = worktrees.find((t) => t.path === w.task);
-    const bases = [...new Set([task?.branch ?? w.mergeInto ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
+    const bases = [...new Set([task?.branch ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
     return [{ worktree: w.path, branch: w.branch, task: task?.path ?? w.path, bases }];
   });
 }
@@ -287,42 +282,9 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
   const verdict: Review = given && given.state !== "running" ? given : (stopped ?? { state: "none" });
   await reviewRuns.judge(run.id, () => verdict);
   emit("state:changed");
-  if (verdict.state !== "canceled") telling = telling.then(() => tell(run)).catch((err: unknown) => console.error("couldn't tell the Swarm Manager what was found:", err));
   return verdict;
 }
 
-
-/** A task's Swarm Manager: its first chat with no role (not one archived). */
-const managerOf = async (task: string): Promise<Thread | undefined> =>
-  (await store.threads()).filter((t) => t.worktreePath === task && !t.role && !isHiddenChat(t) && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt)[0];
-
-/**
- * A review done: once every one of its commit's is (each of its project's reviewers', none canceled), what they failed goes
- * to its task's Swarm Manager as a message, to fix, each fail once; ROUNDS times at most since the user last wrote in the
- * task (userWrote).
- */
-async function tell(run: ReviewRun): Promise<void> {
-  const manager = await managerOf(run.task);
-  const round = (manager?.reviewRound ?? 0) + 1;
-  if (!manager || round > ROUNDS) return;
-  const reviewers = await repoReviewers.localOf(run.projectId);
-  const allIn = (runs: ReviewRun[]) => runs.every((r) => r.review.state !== "running" && r.review.state !== "canceled") && reviewers.every((rv) => runs.some((r) => r.reviewerId === rv.id));
-  const found = (await reviewRuns.tell(run.commit.sha, allIn)).flatMap(({ reviewer, review }) => (review.state === "failed" ? [`${reviewer}: ${review.summary}${review.critique ? `\n\n${review.critique}` : ""}`] : []));
-  if (found.length === 0) return;
-  await store.update(manager.id, (t) => void (t.reviewRound = round));
-  await say(manager.id, `PR reviewers found problems in commit ${run.commit.sha.slice(0, 7)} (“${run.commit.subject}”) (round ${round})\n\n${found.join("\n\n")}\n\nFix them.`);
-}
-
-/** The user wrote in a task's chat (not a side chat): its Swarm Manager's told what its PR reviewers fail ROUNDS more times. */
-export async function userWrote(threadId: string): Promise<void> {
-  const thread = await store.thread(threadId);
-  if (!thread?.worktreePath || isSideChat(thread)) return;
-  const manager = await managerOf((await store.layout()).branches[thread.worktreePath] ?? thread.worktreePath);
-  if (!manager?.reviewRound) return;
-  await store.update(manager.id, (t) => {
-    delete t.reviewRound;
-  });
-}
 
 /** A review going, stopped once it's begun, unless it's ended meanwhile: its reply, then the rest of it (finish). */
 async function stop(run: ReviewRun, verdict?: Review): Promise<void> {

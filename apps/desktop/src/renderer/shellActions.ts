@@ -16,7 +16,7 @@ import { addProject, chatOriginQuery, editThread, openWhenRead, queryClient, ref
 import { botPage, boxAt, closedSide, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
-import { chatsIn, projectTarget, type Target } from "./target";
+import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
 declare global {
@@ -198,7 +198,7 @@ function closeManager(s: Shell) {
     const root = s.taskRoot;
     if (!root) return;
     const names = tabNames(s.agentChats ?? []);
-    const agents = s.agentChats ?? [];
+    const agents = (s.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
     let picked: string | null;
     if (agents.length > 0) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
@@ -224,9 +224,7 @@ function taskActions(s: Shell) {
         const worktree = project?.worktrees.find((w) => w.path === task);
         const skill = (await queryClient.ensureQueryData({ queryKey: ["skills"], queryFn: api.skills })).find((k) => k.id === "merge-worktrees");
         if (!project || !worktree || !skill) return;
-        // Its pull request goes where its task merges into (its own chat's, as its page has it).
-        const base = chatsIn(s.state.threads, task).find((t) => !t.role)?.mergeInto ?? project.defaultBranch ?? "the default branch";
-        const message = skill.content.replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", base);
+        const message = skill.content.replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
         instructIn(projectId, task, message.trim(), []);
       })().catch(report),
     archiveWorktree: (projectId: string, worktreePath: string) =>

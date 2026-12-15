@@ -167,20 +167,19 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 
 /**
  * The tab shown, for its Create PR (PrButton): the Swarm Manager's (the task's worktree, its changes and every agent's
- * branch's), or an agent's (its own worktree, its name as its tab says it); none for an agent with no worktree.
+ * branch's), or an agent's (its own worktree, its name as its tab says it); none for a reviewer's, or an agent with no
+ * worktree.
  */
 function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   if (!place) return null;
   const { shownAgent } = headerOf(shell);
-  // Every tab's pull request goes where its task merges into.
-  const into = shell.taskRoot?.mergeInto ?? null;
-  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done, into };
+  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done };
   const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
-  if (!worktree) return null;
+  if (shownAgent.chat.role === "reviewer" || !worktree) return null;
   const { id } = shownAgent.chat;
-  const agents = shell.agentChats ?? [];
+  const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
-  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle, copyOf: place.task, making: !!shownAgent.chat.making, into };
+  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle, copyOf: place.task, making: !!shownAgent.chat.making };
 }
 
 /** The tab shown's Create PR, over a task in a repository (PrButton). */
@@ -333,6 +332,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   );
 }
 
+/** In a repository, a task's agents: a tab each (Agent 1, 2…), then its reviewers' (docs/design.md, A task). */
 /** A task's tab's lines before its branch's are read: none, its slot kept from the first frame (TabItem). */
 const NO_LINES = { added: 0, removed: 0 };
 /**
@@ -344,7 +344,6 @@ function agentLines(statuses: Record<string, WorktreeStatus> | undefined, task: 
   return (own ?? copiedStatus(task === undefined ? undefined : statuses?.[task]))?.total ?? NO_LINES;
 }
 
-/** In a repository, a task's agents: a tab each, Agent 1, 2… (docs/design.md, A task). */
 function agentTabs(shell: ShellModel, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
   const { agentChats, task, pickThread } = shell;
   const toTab = (agent: AgentChat, label: string): AgentTab => ({
@@ -355,11 +354,13 @@ function agentTabs(shell: ShellModel, actions: ShellActions, statuses: Record<st
     onPick: () => pickThread(agent.chat.id),
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (agent.branch && task ? actions.removeAgent(task.projectId, agent.branch.path, label) : actions.remove(agent.chat.id, label)),
+    reviewer: agent.chat.role === "reviewer" ? { cloud: !!agent.chat.cloudBot, review: agent.chat.review } : undefined,
   });
+  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];
-  // Named as links to them are too (tabNameOf): Agent 1, 2…
+  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
   const names = tabNames(all);
-  return all.map((a) => toTab(a, names.get(a.chat.id) ?? ""));
+  return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }
 
 /** The header's chat (over a task with one of its agents shown, the task's own: its Swarm Manager), and the mode it shows. */

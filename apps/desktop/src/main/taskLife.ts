@@ -9,10 +9,10 @@ import { defaultBranchOf, worktreeChanged } from "./status";
 
 /**
  * A task's life once it's started: when its agents last finished (its row's blue dot, till it's seen); written to again,
- * not done any more; and written to again once its pull request merged, going on on a new branch off the newest of the
- * branch it merges into (the default one, unless the task says), so its next pull request has only what's new (its earlier
- * branches kept, Worktree.past, for its earlier pull requests). GitHub takes no more commits on a merged pull request, and a
- * squash-merged branch would bring its old changes into the next one.
+ * not done any more; and written to again once its pull request merged, going on on a new branch off the default branch's
+ * newest, so its next pull request has only what's new (its earlier branches kept, Worktree.past, for its earlier pull
+ * requests). GitHub takes no more commits on a merged pull request, and a squash-merged branch would bring its old
+ * changes into the next one.
  */
 
 /** An agent's reply ended. */
@@ -60,19 +60,18 @@ async function mergedTask(thread: Thread) {
   const worktrees = await shownWorktrees(project);
   const here = worktrees.find((w) => w.path === thread.worktreePath);
   const task = worktrees.find((w) => w.path === (here?.task ?? here?.path));
-  const [defaultBranch, prs] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo)]);
+  const [base, prs] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo)]);
   const branch = task?.branch;
-  const base = task?.mergeInto ?? defaultBranch;
   if (!task || !branch || !base || branch === base) return null;
   return prs.find((pr) => pr.headRefName === branch)?.state === "MERGED" ? { repo, worktrees, task: { ...task, branch }, base } : null;
 }
 
-/** Its task's pull request merged: its worktree on a new branch off the newest of the branch it merges into, its agents' off that. */
+/** Its task's pull request merged: its worktree on a new branch off the default branch's newest, its agents' off that. */
 async function pastMerged(thread: Thread): Promise<void> {
   const merged = await mergedTask(thread);
   if (!merged) return;
   const { repo, worktrees, task, base } = merged;
-  // The branch it merges into as GitHub has it now (its merge in it): never asking for a password, never long.
+  // The default branch as GitHub has it now (its merge in it): never asking for a password, never long.
   await exec("git", ["fetch", "--quiet", "origin", base], { cwd: repo, timeout: 20_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }).catch(() => null);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
   const layout = await store.layout();

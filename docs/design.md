@@ -225,9 +225,10 @@ pointed at, and clicking anywhere on it toggles it.
 
 Something on or off is never a switch: it's a dropdown of the two (`Picker`, a pill), each in words saying what it does
 (Caffeinate or Don’t caffeinate, Share or Don’t share, Ask or Full access), the one it is in the pill; and so is a choice
-of a few, never icons alone (Worktree mode: Fast copy, `Rocket`, or Git, `GitBranch`, each its icon before its name). In
-a setting's row it's at the row's right, its list lined up with its right, and the row's label says what it's about
-(While agents are running, Analytics), as long as it is (`.setting-choice`).
+of a few (Worktree mode: Fast copy or Git), its list saying Default by the one a setting has at first (Menu). Settings'
+are words alone, no icon in the pill or its list (the views, Chat view or Spec view, without the icons a chat's own has). In a setting's row it's at the row's right, its list lined up
+with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
+(`.setting-choice`).
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -551,7 +552,9 @@ says so (Error popup, "Couldn’t open the preview").
 
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items with
-`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
+`--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. A setting's
+dropdown (Settings) says Default there instead, by the option the setting has at first (`.menu-default`, as a key's words
+are), as Chrome's and macOS's lists mark theirs; its pill never does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a row's ⋯ and priority, Projects' +, the board's ⋯ and
@@ -1106,9 +1109,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   with Connect (Connect GitHub, straight to its code). No GitHub
   Access (void-swarm's repositories): that was for PR reviewers in the cloud, out of the app for now. New projects has no
   GitHub of its own: Project folder and Worktree folder (each its folder, Reset once another's chosen, and Choose
-  folder…), then Worktree mode, a dropdown at the row's right (On or off), each its icon and name, of
-  how every new worktree (a task's, a branch's, a review's) is made: Fast copy (`Rocket`), by the copy-on-write
-  tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git (`GitBranch`), by
+  folder…), then Worktree mode, a dropdown at the row's right (On or off), of
+  how every new worktree (a task's, a branch's, a review's) is made: Fast copy, by the copy-on-write
+  tool, the repository's ignored files (node_modules…) cloned in, picked at first; or Git, by
   git alone, without them (slower). On Windows the other way round (`defaultWorktreeMode`), its clones file by file and
   so far slower than git: Git, picked at first, and Slower copy.
   Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
@@ -1118,7 +1121,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; + (`Plus`,
   Connect), alone, at the right). Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
-  (`ModeChoice`: its pill, Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
+  (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was) and Agent default (Chat view at first); a chat's own (`ModeSwitch`) changes it
   after. Then Stale PR reviewers, Cancel (at first) or Don’t cancel, its label's tooltip "Cancels a run if a newer commit
   is created" (PR reviewers). Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the

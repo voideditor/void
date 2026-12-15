@@ -21,24 +21,25 @@ export function useSetting<T>(key: string, get: () => Promise<T>, set: (value: T
   return { value, change };
 }
 
-function PickerSetting<T extends string>({ label, options, get, set }: { label: string; options: { value: T; label: string }[]; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
+function PickerSetting<T extends string>({ label, options, byDefault, get, set }: { label: string; options: { value: T; label: string }[]; byDefault: T; get: () => Promise<T>; set: (value: T) => Promise<T> }) {
   const { value, change } = useSetting(label, get, set);
   if (!value) return null;
   const pick = (next: string) => {
     const picked = options.find((option) => option.value === next);
     if (picked) change(picked.value);
   };
-  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} align="end" /></Setting>;
+  return <Setting label={label}><Picker label={label} value={value} options={options} onChange={pick} align="end" byDefault={byDefault} /></Setting>;
 }
 
 const THEMES: { value: Theme; label: string }[] = [{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }];
 const ENGINES: { value: SearchEngine; label: string }[] = [{ value: "google", label: "Google" }, { value: "duckduckgo", label: "DuckDuckGo" }, { value: "bing", label: "Bing" }];
 
-export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} get={api.getTheme} set={api.setTheme} />;
-export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} get={api.getSearchEngine} set={api.setSearchEngine} />;
+// Dark till one's picked (main/appearance.ts); Google (main/browser.ts).
+export const AppearanceSettings = () => <PickerSetting label="Theme" options={THEMES} byDefault="dark" get={api.getTheme} set={api.setTheme} />;
+export const BrowserSettings = () => <PickerSetting label="Search engine" options={ENGINES} byDefault="google" get={api.getSearchEngine} set={api.setSearchEngine} />;
 
-/** One of an on-or-off setting's two: its words, saying what it does, and the value it sets. */
-type Choice = { label: string; value: boolean };
+/** One of an on-or-off setting's two: its words, saying what it does, the value it sets, and whether it's the one it has at first. */
+type Choice = { label: string; value: boolean; byDefault?: true };
 
 /**
  * Something on or off, as a dropdown of the two, each by what it does (docs/design.md, On or off): its row's label what
@@ -48,17 +49,18 @@ function ChoiceSetting({ label, tip, query, choices, get, set }: { label: string
   const { value, change } = useSetting(query, get, set);
   const words = <span>{label}</span>;
   const options = choices.map((choice) => ({ label: choice.label, value: String(choice.value) }));
+  const first = choices.find((choice) => choice.byDefault);
   return (
     <div className="setting setting-choice">
       {tip ? <Tip label={tip}>{words}</Tip> : words}
-      <Picker label={label} value={value === undefined ? "" : String(value)} options={options} onChange={(next) => change(next === "true")} align="end" />
+      <Picker label={label} value={value === undefined ? "" : String(value)} options={options} onChange={(next) => change(next === "true")} align="end" byDefault={first && String(first.value)} />
     </div>
   );
 }
 
 /** Whether the app sends usage data (main/analytics.ts; Don’t share, its privacy mode): Share at first. */
 export const PrivacySettings = () => (
-  <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
+  <ChoiceSetting label="Analytics" query="privacy-mode" choices={[{ label: "Share", value: false, byDefault: true }, { label: "Don’t share", value: true }]} get={api.getPrivacyMode} set={api.setPrivacyMode} />
 );
 
 /** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): Cancel at first. */
@@ -67,7 +69,7 @@ export const ReviewSettings = () => (
     label="Stale PR reviewers"
     tip="Cancels a run if a newer commit is created"
     query="cancel-stale-reviews"
-    choices={[{ label: "Cancel", value: true }, { label: "Don’t cancel", value: false }]}
+    choices={[{ label: "Cancel", value: true, byDefault: true }, { label: "Don’t cancel", value: false }]}
     get={api.getCancelStaleReviews}
     set={api.setCancelStaleReviews}
   />
@@ -75,7 +77,7 @@ export const ReviewSettings = () => (
 
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
 export const CaffeinateSettings = () => (
-  <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
+  <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true, byDefault: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />
 );
 
 export function UpdateSettings() {

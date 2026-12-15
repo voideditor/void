@@ -1,6 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitBranch, Rocket } from "lucide-react";
-import type { ReactNode } from "react";
 import type { FolderSetting } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
@@ -12,14 +10,14 @@ import "./Settings.css";
 
 // Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
 const windows = defaultWorktreeMode(platform) === "git";
-const MODES: { value: WorktreeMode; label: string; icon: ReactNode }[] = [
-  { value: "cow", label: windows ? "Slower copy" : "Fast copy", icon: <Rocket size={14} /> },
-  { value: "git", label: "Git", icon: <GitBranch size={14} /> },
+const MODES: { value: WorktreeMode; label: string }[] = [
+  { value: "cow", label: windows ? "Slower copy" : "Fast copy" },
+  { value: "git", label: "Git" },
 ];
 
 /**
- * How new worktrees are made, a dropdown of the two by their icons and names, as Toggles' views are: by Void's copy-on-write
- * tool, the repository's ignored files (node_modules…) cloned in; or by git alone.
+ * How new worktrees are made, a dropdown of the two by name, as Toggles' are: by Void's copy-on-write tool, the repository's
+ * ignored files (node_modules…) cloned in; or by git alone.
  */
 function WorktreeModeRow() {
   const { value, change } = useSetting("Worktree mode", api.getWorktreeMode, api.setWorktreeMode);
@@ -31,7 +29,7 @@ function WorktreeModeRow() {
   };
   return (
     <Setting label="Worktree mode">
-      <Picker label="Worktree mode" icon={picked.icon} value={picked.value} options={MODES} onChange={pick} align="end" />
+      <Picker label="Worktree mode" value={picked.value} options={MODES} onChange={pick} align="end" byDefault={defaultWorktreeMode(platform)} />
     </Setting>
   );
 }

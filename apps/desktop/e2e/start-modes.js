@@ -143,7 +143,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   // Each a pill at its row's right, as a chat's mode is; its list, Chat view and Spec view, lined up with its right.
   await pillOf(LABELS[0]).click();
   await page.locator(".select-menu").waitFor();
-  const modes = await page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.dataset.state === "checked"]));
+  // Each option's name, whether it's picked, and whether its list says Default by it.
+  const modes = await page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => [el.querySelector(".label").innerText.trim(), el.dataset.state === "checked", !!el.querySelector(".menu-default")]));
   const lined = await page.evaluate((label) => {
     const pill = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).getBoundingClientRect();
     const row = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting").getBoundingClientRect();
@@ -153,8 +154,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
-    same(first, [true, false]) && same(modes, [["Chat view", false], ["Spec view", true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0 && (await page.locator('.page.settings .pill[aria-label="Reviewer default"]').count()) === 0,
-    "Settings › Toggles: Swarm Manager default Spec view, Agent default Chat view (no Reviewer default), each a pill at its row's right, its list Chat view and Spec view, lined up with its right",
+    same(first, [true, false]) && same(modes, [["Chat view", false, false], ["Spec view", true, true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0 && (await page.locator('.page.settings .pill[aria-label="Reviewer default"]').count()) === 0,
+    "Settings › Toggles: Swarm Manager default Spec view, Agent default Chat view (no Reviewer default), each a pill at its row's right, its list Chat view and Spec view (Default), lined up with its right",
     { first, modes, lined },
   );
   await closeSettings();

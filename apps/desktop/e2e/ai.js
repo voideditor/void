@@ -297,8 +297,9 @@ const litIn = (page, selector) =>
   const engine = page.locator('button[aria-label="Search engine"]');
   check((await engine.innerText()) === "Google", "browser: it searches with Google at first", await engine.innerText());
   await engine.click();
-  const engines = await page.getByRole("option").allInnerTexts();
-  check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]), "browser: or DuckDuckGo, or Bing", engines);
+  const engines = await page.locator('[role="option"] .label').allInnerTexts();
+  const byDefault = await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
+  check(JSON.stringify(engines) === JSON.stringify(["Google", "DuckDuckGo", "Bing"]) && JSON.stringify(byDefault) === JSON.stringify(["Google"]), "browser: or DuckDuckGo, or Bing; its list says Default by Google", { engines, byDefault });
   await page.getByRole("option", { name: "DuckDuckGo", exact: true }).click();
   await until(async () => (await engine.innerText()) === "DuckDuckGo" && fs.existsSync(path.join(DATA, "browser.json")) && readJson("browser.json").searchEngine === "duckduckgo");
   check((await engine.innerText()) === "DuckDuckGo" && readJson("browser.json").searchEngine === "duckduckgo", "browser: the one picked is remembered", await engine.innerText());

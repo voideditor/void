@@ -1573,8 +1573,10 @@
 }
 
 
-/* An entry's key: pressed while the menu is open, it chooses it. */
-.menu-key {
+/* An entry's key: pressed while the menu is open, it chooses it. Or, where a setting's picked (Settings), Default by the
+   option it has at first, as a key is. */
+.menu-key,
+.menu-default {
   margin-left: auto;
   padding-left: 20px;
   color: var(--faint);

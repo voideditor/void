@@ -130,13 +130,14 @@ async function launch() {
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
   const listed = await (async () => {
     await page.locator(`.page.settings button.pill[aria-label="${LABEL}"]`).click();
-    const options = await page.getByRole("option").allInnerTexts();
+    const options = await page.locator('[role="option"] .label').allInnerTexts();
+    const marked = await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
     await page.keyboard.press("Escape");
-    return options;
+    return { options, marked };
   })();
   check(
-    (await caffeinate.shown()) === ON && JSON.stringify(listed) === JSON.stringify([ON, OFF]) && labels.indexOf(LABEL) === labels.indexOf("Stale PR reviewers") + 1,
-    `Settings › Toggles › ${LABEL}: a dropdown at ${ON}, its list ${ON} and ${OFF}, its row right after Stale PR reviewers`,
+    (await caffeinate.shown()) === ON && JSON.stringify(listed) === JSON.stringify({ options: [ON, OFF], marked: [ON] }) && labels.indexOf(LABEL) === labels.indexOf("Stale PR reviewers") + 1,
+    `Settings › Toggles › ${LABEL}: a dropdown at ${ON}, its list ${ON} (Default) and ${OFF}, its row right after Stale PR reviewers`,
     { labels, listed },
   );
   await closeSettings();

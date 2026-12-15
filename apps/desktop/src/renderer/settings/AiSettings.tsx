@@ -3,7 +3,7 @@ import { Command } from "cmdk";
 import { ChevronLeft, Plus, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useState } from "react";
-import type { ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
+import type { ChatMode, ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Tip } from "../Tip";
@@ -256,13 +256,13 @@ export function ChatSettings() {
       {/* Picked as the input box's Permissions is, from the same two. */}
       <div className="setting setting-choice">
         <span>Permissions</span>
-        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
+        <Picker label="Permissions" value={settings.autoApprove ? "full" : "ask"} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" byDefault="ask" />
       </div>
-      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice). */}
-      {DEFAULTS.map(({ role, label }) => (
+      {/* Each kind of new chat's view, picked as a chat's is (ModeChoice), by its name alone. */}
+      {DEFAULTS.map(({ role, label, byDefault }) => (
         <div key={role} className="setting setting-choice">
           <span>{label}</span>
-          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" />
+          <ModeChoice label={label} spec={settings.startInSpec[role]} onChange={(mode) => setStartInSpec(role, mode === "spec")} align="end" words byDefault={byDefault} />
         </div>
       ))}
     </>
@@ -270,7 +270,7 @@ export function ChatSettings() {
 }
 
 /** The view each new chat starts in, by who it is: at first, Swarm Managers' Spec view, agents' Chat view. */
-const DEFAULTS: { role: ChatRole; label: string }[] = [
-  { role: "manager", label: "Swarm Manager default" },
-  { role: "agent", label: "Agent default" },
+const DEFAULTS: { role: ChatRole; label: string; byDefault: ChatMode }[] = [
+  { role: "manager", label: "Swarm Manager default", byDefault: "spec" },
+  { role: "agent", label: "Agent default", byDefault: "legacy" },
 ];

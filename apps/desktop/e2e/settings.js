@@ -398,21 +398,50 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     return { was, now, back: await shown() };
   };
   const PICKERS = ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Stale PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
+  const icons = {};
+  /** What each is at first, and the options its list says Default by. */
+  const atFirst = {};
+  const marked = {};
   for (const label of PICKERS) {
     const picker = page.locator(`.page.settings button.pill[aria-label="${label}"]`);
     const shown = () => picker.locator(".pill-label").innerText();
     const first = await shown();
+    atFirst[label] = first;
     let other;
     // Its list opened, `name` picked; at first, the first one listed that isn't picked.
     const pick = async (name) => {
       await picker.click();
       await page.getByRole("option").first().waitFor();
-      other ??= (await page.getByRole("option").allInnerTexts()).find((option) => option !== first);
+      icons[label] ??= (await picker.locator("svg").count()) - 1 + (await page.locator('[role="option"] svg').count());
+      marked[label] ??= await page.locator('[role="option"]:has(.menu-default) .label').allInnerTexts();
+      other ??= (await page.locator('[role="option"] .label').allInnerTexts()).find((option) => option !== first);
       await page.getByRole("option", { name: name ?? other, exact: true }).click();
     };
     const seen = await clicked(shown, () => pick(), () => pick(first));
     check(!!other && seen.now === other && seen.back === first, `${label}, ${other} picked: shown as it's picked, and ${first} again`, seen);
   }
+  check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
+  // Each list says Default by the one the app has at first (none for the model): nothing's saved here for any but Permissions
+  // (Full access), so each other is at it, and the Default said is the app's own.
+  const DEFAULTS = { Permissions: "Ask", "Swarm Manager default": "Spec view", "Agent default": "Chat view", "Stale PR reviewers": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": "Fast copy" };
+  check(same(marked, Object.fromEntries(PICKERS.map((label) => [label, DEFAULTS[label] ? [DEFAULTS[label]] : []]))), "each Settings dropdown's list says Default by the one it has at first (the model's, none)", marked);
+  check(Object.entries(DEFAULTS).every(([label, value]) => label === "Permissions" || atFirst[label] === value), "and each, nothing saved for it here, is at that one: the app's own default", atFirst);
+  // Default at its option's right, in --faint, as a menu's key is; never in the pill.
+  await page.locator('.page.settings button.pill[aria-label="While agents are running"]').click();
+  const look = await page.locator('[role="option"] .menu-default').evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--faint)";
+    document.body.append(probe);
+    const faint = getComputedStyle(probe).color;
+    probe.remove();
+    const option = el.closest('[role="option"]');
+    const right = option.getBoundingClientRect().right - parseFloat(getComputedStyle(option).paddingRight);
+    return { words: el.textContent, faint: getComputedStyle(el).color === faint, atRight: Math.abs(right - el.getBoundingClientRect().right) < 1 };
+  });
+  await page.keyboard.press("Escape");
+  const pillSays = await page.locator('.page.settings button.pill[aria-label="While agents are running"]').innerText();
+  check(look.words === "Default" && look.faint && look.atRight && pillSays === "Caffeinate", "Default at its option's right, in --faint, as a key is; the pill just Caffeinate", { look, pillSays });
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
@@ -425,6 +454,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   await sleep(500);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a chat: none either");
+  // A chat's own view picker keeps its icon: only Settings' dropdowns are words alone.
+  const modeIcons = await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').first().locator("svg").count();
+  check(modeIcons === 2, "a chat's own Mode pill still has its view's icon, beside its name and its arrow", modeIcons);
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));

@@ -1347,6 +1347,53 @@ svg {
   font-size: var(--text-sm);
 }
 
+/* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. */
+.messages-inner > .user-message:has(.message.editing) ~ :not(.steers) {
+  opacity: var(--dimmed);
+}
+
+/* What the user sent while the reply went, not taken in yet (docs/design.md, Steering a reply): at the chat's end, as the
+   messages they'll be, 12 apart as messages are, dimmed and dashed; each its × at its left, where a sent one's pencil is
+   (always shown); dragged by itself. */
+.steers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.steer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  cursor: grab;
+}
+
+/* Lifted while it's dragged, over the others it passes. */
+.steer.moving {
+  position: relative;
+  z-index: 1;
+  cursor: grabbing;
+}
+
+.steer.moving .message {
+  box-shadow: var(--shadow-sm);
+}
+
+.steer .message,
+.steer .message-files {
+  opacity: var(--dimmed);
+}
+
+.steer .message {
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
+
+.steer-remove {
+  flex: none;
+  margin-top: 10px;
+}
+
 /* Files sent with a message: over it once sent, and over the text in the composer. */
 .message-files {
   display: flex;
@@ -1454,19 +1501,3 @@ svg {
   justify-content: center;
 }
 
-/* What the user sent while the reply went that it hasn't taken in yet: over the input box, apart from the chat, in its column, dimmed. */
-.queued {
-  flex: none;
-  padding: 0 32px 8px;
-}
-
-.queued-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-width: 720px;
-  max-height: 30vh;
-  margin: 0 auto;
-  overflow-y: auto;
-  opacity: 0.6;
-}

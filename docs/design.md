@@ -121,6 +121,11 @@ it, `--inset`, as any pane's content. Between buttons with words, 8; icon button
 `--shadow-sm` for something dragged, `--shadow-md` for menus (but the model menu and its effort submenu, outlined only) and
 error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` too. A tooltip has none: it sits 6 from what it's on, and a shadow would fall on it and darken it.
 
+### Dimmed
+
+`--dimmed` (50%): what's not, or no longer, in a chat's conversation but still there to read: a message waiting to be
+steered in (Steering a reply), what an edit will take away (Editing a message). Disabled is 40% (Button).
+
 ## Components
 
 ### Button — `.button`
@@ -737,7 +742,7 @@ once it's answered), Skip and Save, Deny, Always allow (a plugin's tool) and All
 presses the main one. Answered, a step goes at once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
 next message ends it. In Chat view, every ask a chat waits on (its replies', its background agents', and a spec's seen in
-Chat view) is in one, over its input box (in its column, 6 over it, under the plan, Running and what's queued), never in
+Chat view) is in one, over its input box (in its column, 6 over it, under the plan and Running), never in
 the chat, whose call is a line as any; while it's there, nothing floats over the input box (Create PR, Resume: back once
 it's answered). In Spec view, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
@@ -1155,12 +1160,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   lowercase letters' middle, as its state's is: shown while the message is pointed at, its space kept while hidden (Hover buttons), no tooltip. Clicked, the
   message is its edit box in place: the bubble as it was, as wide as the column (its state still at its left), its words in
   a field that grows with them, focused at their end; under it, at its right, 8 under it, Cancel and Send (primary), 8
-  apart. ↩ sends, ⇧↩ is a new line, Escape cancels. Nothing else changes while it's edited: nothing fades, is crossed out
-  or hides. Sent, the chat goes back to before it (what came after it gone, a reply going stopped first) and it's sent again
-  as edited, with its files and its name, and its reply is asked for. As a reply to a message starts, the chat's worktree's
-  files are kept, as Conductor keeps them, in a commit of their own on a private ref of the repository's
-  (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the ignored ones;
-  its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
+  apart. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
+  (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
+  in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
+  to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the
+  next) and it's sent again as edited, with its files and its name, and its reply is asked for. As a reply to a message
+  starts, the chat's worktree's files are kept, as Conductor keeps them, in a commit of their own on a private ref of the
+  repository's (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the
+  ignored ones; its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
   "Restore the files too?", "Files changed since this message was sent. Chat and files puts them back as they were
   then.", Cancel, Chat only, Chat and files: Cancel goes back to the edit box; Chat only leaves the files as they are;
   Chat and files puts them back as they were (its branch, commits and what's staged as they are). Under the message sent as
@@ -1168,6 +1175,20 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
   if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
   arrows between versions, no versions kept but that one.
+- **Steering a reply** (`Steers`, `main/steering.ts`): in Chat view, what the user sends while its reply goes (typed, a
+  recurring task's words, a review's round) is a steer, not yet a message: at the chat's very end (in it, never over the
+  input box), each as the message it'll be, 12 apart as messages are, dimmed (`--dimmed`) with a dashed `--muted` outline
+  (1, inside the bubble), and its × at its left where a sent message's pencil is (always shown; `X` 14, a small icon
+  button, Remove). × takes it back: it goes atop what's in the input box (a line between; nothing there lost), its files
+  first among the box's. Each is dragged by itself to another place among them, lifted (`--shadow-sm`) as it goes. The
+  reply takes them all in, in their order, as its next tool call ends: Claude Code with that call's result (as Claude Code
+  takes what's typed as it works, `priority: "next"`), an API key's model as its step ends; from then each is the user's
+  message where the reply took it, as any. One that answers with no tool call goes on to them (Claude Code's turn ends
+  first: they're sent as it ends). Agents that can't take a message mid-turn (Codex, ACP agents) leave them till the turn's
+  end. Whenever a reply ends with some still waiting (it finished, the user stopped it, or it failed), they're sent then,
+  all at once, in order, each its own message, and replied to (an edit's stop leaves them for the reply it asks for; an
+  archived chat's are sent, not replied to). There's no queue to send only once the reply's done, and Spec view's messages
+  are its items, as ever.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

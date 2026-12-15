@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { WorktreeMode } from "./worktreeMode";
 
@@ -146,8 +146,15 @@ export interface Api {
   setChatMode: (mode: ChatMode) => Promise<AiSettings>;
   /** Whether new chats of `role` (Swarm Managers or agents) start in Spec mode. */
   setStartInSpec: (role: ChatRole, on: boolean) => Promise<AiSettings>;
-  /** Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it can. */
+  /**
+   * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
+   * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
+   */
   sendSpec: (threadId: string, text: string, files: FileUIPart[]) => Promise<AppState>;
+  /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
+  unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
+  /** The chat's steers put in the order of `ids`. */
+  moveSteers: (threadId: string, ids: string[]) => Promise<AppState>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */
   answerRequest: (id: string, answer: RequestAnswer) => Promise<void>;
   /** The names (never the values) of the environment variables given to a project's agents. */

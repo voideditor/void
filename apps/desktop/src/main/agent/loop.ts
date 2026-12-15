@@ -1,6 +1,6 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../../shared/specState";
-import type { ModelOption, Thread } from "../../shared/types";
+import type { Message, ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
 import { worktreeChanged } from "../status";
@@ -68,10 +68,29 @@ export async function nativeTools(option: ModelOption, mock: boolean): Promise<N
   return NO_NATIVE;
 }
 
-/** A reply being made: its chat as it began, its model and its window, its tools' context, and where its steering goes. */
-type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: { steering: Steering | null } };
+/**
+ * A reply's steering: the AI SDK's, where a spec's messages go as they're sent; what takes in the chat's steers (steering.ts) as
+ * a step ends; and whether any it took the reply ended before sending on (they're replied to then).
+ */
+export type Steered = { steering: Steering | null; take: () => Promise<Message[]>; undelivered: boolean };
 
-/** The AI SDK's loop: the chat from its latest compaction, steered between steps, compacted as it nears the window. */
+/** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
+type ApiTurn = { thread: Thread; option: ModelOption; window: number | null; ctx: ToolContext; store: Store; reply: Steered };
+
+/** The user's `messages` steered into the reply going, in order, before its next step; `missed` told of any it ends before taking in. */
+export async function steerIn(steering: Steering, messages: Message[], missed: () => void = () => {}): Promise<void> {
+  const { convertToModelMessages } = await import("ai");
+  const users = await Promise.all(messages.map(async (m) => (await convertToModelMessages([{ role: "user", parts: (m.parts ?? [{ type: "text", text: m.text }]).map(fileAsText) }])).at(0)));
+  users.forEach((user, i) => {
+    const id = messages[i]?.id;
+    if (user?.role !== "user" || !id) return;
+    void steering.steer(user, { id }).then((outcome) => {
+      if (outcome.type !== "delivered") missed();
+    });
+  });
+}
+
+/** The AI SDK's loop: the chat from its latest compaction, steered as its steps end, compacted as it nears the window. */
 export async function apiChunks({ thread, option, window, ctx, store, reply }: ApiTurn): Promise<Produced> {
   const { experimental_createSteering, stepCountIs } = await import("ai");
   const tools = createTools(ctx, store);
@@ -99,12 +118,16 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     steering,
     // A reply ends once it says it waits on the user; a spec's goes on with the other items.
     stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL)],
-    onStepFinish: ({ toolCalls, usage: used }) => {
+    onStepFinish: async ({ toolCalls, usage: used }) => {
       if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       usage = (used.inputTokens ?? 0) + (used.outputTokens ?? 0) || undefined;
       tokens.input += used.inputTokens ?? 0;
       tokens.cacheRead += used.inputTokenDetails.cacheReadTokens ?? 0;
       tokens.cacheWrite += used.inputTokenDetails.cacheWriteTokens ?? 0;
+      // What the user sent as it went, taken in as the step ends: the next goes on to it (one that answered goes on for it).
+      await steerIn(steering, await reply.take(), () => {
+        reply.undelivered = true;
+      });
     },
     signal: ctx.signal,
     ...(providerOptions && { providerOptions }),

@@ -1,7 +1,8 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
+import type { FileUIPart } from "ai";
 import { isHiddenChat, type AppState, type Project, type Thread, type Worktree } from "../shared/types";
-import { interrupt, replyingThreads, replyStarts, specSent } from "./ai";
+import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
 import { store } from "./data";
@@ -15,6 +16,7 @@ import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import * as reviewRuns from "./reviewRuns";
 import { defaultBranchOf } from "./status";
+import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
 import { runningSubagents, stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
@@ -174,8 +176,20 @@ export function stopChat(threadId: string): void {
   stopTasksOf(threadId);
 }
 
+/**
+ * What's sent a chat in Chat mode while its reply goes: one of its steers (steering.ts), true; sent as a message, and replied
+ * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going).
+ */
+export async function steered(threadId: string, value: string, files?: FileUIPart[]): Promise<boolean> {
+  if (!isGoing(threadId) || ((await store.need(threadId)).mode ?? (await defaultChatMode())) === "spec") return false;
+  if (!(await addSteer(threadId, steerOf(value, files), () => isGoing(threadId)))) replyTo(threadId);
+  stateChanged();
+  return true;
+}
+
 /** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
 export async function say(threadId: string, text: string): Promise<void> {
+  if (await steered(threadId, text).catch(() => false)) return;
   const sent = await store
     .update(threadId, (thread) => {
       const now = Date.now();

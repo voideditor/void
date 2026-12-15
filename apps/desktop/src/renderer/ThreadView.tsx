@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { useStickToBottom } from "use-stick-to-bottom";
 import { compactionShown } from "../shared/compacting";
 import { callText, sentText, userCall } from "../shared/spec";
-import { logOf, savedLog, specOf, toldText } from "../shared/specState";
+import { logOf, specOf, toldText } from "../shared/specState";
 import type { ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
@@ -26,6 +26,7 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { scrollQuietly } from "./scroll";
 import { SpecView, Working } from "./SpecView";
+import { useSteers, withSent } from "./Steers";
 import { inputOf, isRecord, isTodo, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { EditingContext, UserBubble } from "./UserBubble";
@@ -39,7 +40,7 @@ interface ThreadViewProps {
   requests: UserRequest[];
   /** Saves the user's message and its files; the reply is asked for after. */
   onSend: Send;
-  /** A spec's message, or a chat's while its reply goes: the agent takes it in between its steps. */
+  /** A spec's message, or a chat's while its reply goes: a steer, which the agent takes in as its next tool call ends. */
   onSendSpec: Send;
   onAnswer: OnAnswer;
   /** A reply's command run in the terminal: what it printed goes to `chat` as it ends. */
@@ -79,19 +80,16 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const pinned = useMemo(() => pinnedTodo(messages), [messages]);
   const last = messages.at(-1);
   const answering = last?.role === "assistant" ? last : undefined;
-  const queued = useQueued(answering, thread.messages);
+  const steers = useSteers(thread, messages, draft);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(thread));
-  /** What the user typed, sent: to the reply going (or a spec's agent), between its steps; else as a message, and a reply asked for. */
+  /** What the user typed, sent: a spec's to its agent; a chat's while its reply goes, a steer; else as a message, and a reply asked for. */
   const send = async (typed: string, files: FileUIPart[]) => {
     const steer = spec || replying;
     // Numbered here as the main process numbers it, to show as it's saved until the reply's in.
     const sent = steer ? typed : sentText(typed, thread.messages);
     await (steer ? onSendSpec : onSend)(sent, files);
     void (spec ? specScroll : chatScroll).scrollToBottom();
-    if (steer) return;
-    // As saved: after what was sent while the reply went (stopped before it took those in).
-    if (queued.length > 0) setMessages(savedLog(thread.messages));
-    void sendMessage(sentAsSaved(thread.id, sent, files));
+    if (!steer) void sendMessage(sentAsSaved(thread.id, sent, files));
   };
   const submit = async (typed: string) => {
     if (!spec && typed.trim() === "/compact" && draft.files.length === 0) {
@@ -111,7 +109,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   const onGitHub = () => void submit(TRY_AGAIN).catch(() => {});
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
-  const log = { thread, messages, onRun: run, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub };
+  const log = { thread, messages, onRun: run, pinned, thinking: replying && isThinking(answering), going: replying, onGitHub, steers };
   const links = useWorkLinks(work, onOpenWork);
   const editing = useChatEditing(thread, !!restore);
   return (
@@ -127,7 +125,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
           )}
           <PinnedPlan part={pinned} hidden={spec} />
           <Running work={work} onOpen={onOpenRunning} />
-          <Queued messages={queued} hidden={spec} />
           <AsksDock asks={asks} hidden={spec} />
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
@@ -148,18 +145,6 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
         </div>
       </EditingContext.Provider>
     </WorkLinks.Provider>
-  );
-}
-
-/** What was sent while the reply went, under the chat till it's taken in: nothing to edit yet. */
-function Queued({ messages, hidden }: { messages: UIMessage[]; hidden: boolean }) {
-  if (messages.length === 0) return null;
-  return (
-    <div className="queued" hidden={hidden}>
-      <EditingContext.Provider value={null}>
-        <div className="queued-inner">{messages.map((m) => <MessageItem key={m.id} message={m} pinned={null} />)}</div>
-      </EditingContext.Provider>
-    </div>
   );
 }
 
@@ -201,7 +186,7 @@ function useDraft() {
   };
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
   const composer = { text, onTextChange: setText, busy, error, onClearError: () => setError(null), files, onRemoveFile: remove, dropping: dragging };
-  return { composer, busy, files, setFiles, dropProps, sending };
+  return { composer, busy, files, setText, setFiles, dropProps, sending };
 }
 
 interface ChatAsksOptions {
@@ -235,16 +220,6 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
   );
 }
 
-/** Sent while the reply went and not taken in yet (it does between its steps): over the input box, until it is, or the reply ends. */
-function useQueued(reply: UIMessage | undefined, saved: Thread["messages"]): UIMessage[] {
-  return useMemo(() => {
-    const meta = reply?.metadata;
-    if (!isRecord(meta) || typeof meta.from !== "number") return [];
-    const taken = new Set(reply?.parts.flatMap((part) => (part.type === "steering-message" ? [part.id] : [])));
-    return savedLog(saved).slice(meta.from).filter((m) => m.role === "user" && !taken.has(m.id));
-  }, [reply, saved]);
-}
-
 /** Replying, it's thinking: not while text streams in, or a tool or its compaction (Compacting) shows its own. */
 function isThinking(reply: UIMessage | undefined): boolean {
   const last = reply?.parts.at(-1);
@@ -260,16 +235,20 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun"> {
   going: boolean;
   /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
   onGitHub: () => void;
+  /** What the user sent as the reply went, waiting for it to take it in (Steers): last. */
+  steers: ReactNode;
 }
 
 /** The chat: its messages, and what's still going. What it waits on the user for is over its input box (Asks). */
-function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub }: ChatLogProps) {
+function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub, steers }: ChatLogProps) {
+  const shown = useMemo(() => withSent(messages, thread.messages), [messages, thread.messages]);
   return (
     <>
-      <MessageList messages={messages} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
+      <MessageList messages={shown} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />
       {thinking && <LoaderCircle size={16} className="spin reply-pending" />}
+      {steers}
     </>
   );
 }
@@ -420,7 +399,8 @@ function steered(m: UIMessage): UIMessage[] {
     const last = out.at(-1);
     if (part.type === "steering-message") out.push({ id: part.id, role: "user", parts: part.parts });
     else if (last?.role === "assistant") last.parts.push(part);
-    else out.push({ ...m, id: `${m.id}-${out.length}`, parts: [part] });
+    // Each piece by the ID it's saved by (ai.ts saveReply): the first the reply's own, so it's drawn as it was before.
+    else out.push({ ...m, id: out.length === 0 ? m.id : `${m.id}-${out.length}`, parts: [part] });
   }
   return out;
 }

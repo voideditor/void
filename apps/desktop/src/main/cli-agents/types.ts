@@ -77,6 +77,12 @@ export interface AgentTurn {
   emit: (event: AgentEvent) => void;
   signal: AbortSignal;
   env: Record<string, string>;
+  /**
+   * Given `take` by its run where the agent takes the user's words mid-turn (Claude Code): they go into its turn as its next
+   * model call begins, `take` resolving once they're on their way (false: the turn ended first). Where it isn't, what the user
+   * sends waits for the turn's end.
+   */
+  steerable?: (take: (text: string) => Promise<boolean>) => void;
 }
 
 /**

@@ -9,6 +9,12 @@
   gap: 12px;
 }
 
+/* While a message is edited, what sending it takes away: what's under it in its item; an item's own, the items after it too. */
+.spec-item > .user-message:has(.message.editing) ~ *,
+.spec-item:has(> .user-message:first-child .message.editing) ~ .spec-item {
+  opacity: var(--dimmed);
+}
+
 /* A message and its state at its left, 8 from it (docs/design.md, A spec's messages). */
 .spec-message {
   display: flex;

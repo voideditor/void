@@ -502,35 +502,103 @@ const litIn = (page, selector) =>
     { repliesBefore, replies: await page.locator(".messages-inner > .reply").count() },
   );
 
-  // Sent while the reply goes: over the input box, apart from the chat, until the reply takes it in between its steps; then in
-  // the chat where it did, and the reply goes on to it. (Its command runs without asking, for this.)
+  // Sent while the reply goes: a steer (docs/design.md, Steering a reply), dimmed and dashed at the chat's end (nothing over
+  // the input box), its × at its left; × puts it back atop what's in the input box; dragged, it moves. The reply takes them all
+  // in, in their order, as its tool call ends: then each the user's message there, and the reply goes on to them. (Its
+  // command runs without asking, for this.)
   await page.evaluate(() => window.api.setAutoApprove(true));
-  await send(page, '/tool bash {"command":"sleep 2"}');
+  await send(page, '/tool bash {"command":"sleep 8"}');
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
-  await page.fill(".composer textarea", "Also add a footer");
-  await page.press(".composer textarea", "Enter");
-  const queuedShown = await page.locator(".queued .message").first().textContent({ timeout: 5000 }).catch(() => null);
-  const queuedInChat = await page.locator(".messages .message", { hasText: "Also add a footer" }).count();
+  const steerRow = (text) => page.locator(".messages .steer", { hasText: text });
+  await send(page, "Also add a footer");
+  await steerRow("Also add a footer").waitFor({ timeout: 5000 });
+  const firstSteer = await steerRow("Also add a footer").evaluate((el) => {
+    const bubble = el.querySelector(".message");
+    const look = getComputedStyle(bubble);
+    const chat = el.closest(".messages-inner");
+    return { last: !!chat && chat.lastElementChild.contains(el), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
+  });
   const boxAfter = await page.locator(".composer textarea").inputValue();
-  const queuedBox = await page.locator(".queued").boundingBox();
-  const composerBox = await page.locator(".thread-composer").boundingBox();
+  const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
-    queuedShown === "Also add a footer" && queuedInChat === 0 && boxAfter === "" && !!queuedBox && Math.round(composerBox.y - (queuedBox.y + queuedBox.height)) <= 1,
-    "sent while the reply goes: just over the input box, apart from the chat; the box emptied",
-    { queuedShown, queuedInChat, boxAfter, queuedBox, composerBox },
+    firstSteer.last && firstSteer.opacity === "0.5" && firstSteer.outline === "dashed" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
+    `sent while the reply goes: a steer at the chat's end, dimmed and dashed, its × there; not a message yet, nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
-  await page.locator(".queued").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+  await send(page, "Then a header");
+  await send(page, "Drop this one");
+  await steerRow("Drop this one").waitFor({ timeout: 5000 });
+  if (PREFIX) {
+    await shot(app, "5-steers.png");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(100);
+    await shot(app, "5-steers-dark.png");
+    await page.emulateMedia({ colorScheme: "light" });
+  }
+  await page.fill(".composer textarea", "draft words");
+  await steerRow("Drop this one").locator('button[aria-label="Remove"]').click();
+  await steerRow("Drop this one").waitFor({ state: "detached", timeout: 5000 });
+  const backInBox = await page.locator(".composer textarea").inputValue();
+  check(backInBox === "Drop this one\ndraft words" && (await page.locator(".messages .steer").count()) === 2, `×: back in the input box atop what was there, and no longer waiting (${JSON.stringify(backInBox)})`);
+  await page.fill(".composer textarea", "");
+  // Dragged by its bubble above the first: they're in that order, here and as saved.
+  const grab = await steerRow("Then a header").locator(".message").boundingBox();
+  const onto = await steerRow("Also add a footer").locator(".message").boundingBox();
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2 - 10, { steps: 4 });
+  await page.mouse.move(onto.x + onto.width / 2, onto.y + 2, { steps: 12 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const order = await page.locator(".messages .steer .message").allTextContents();
+  const savedOrder = (threads()[0].steers ?? []).map((s) => s.text);
+  check(JSON.stringify(order) === JSON.stringify(["Then a header", "Also add a footer"]) && JSON.stringify(savedOrder) === JSON.stringify(order), `dragged above the other: in that order, as saved too (${JSON.stringify({ order, savedOrder })})`);
+  await page.locator(".messages .steer").first().waitFor({ state: "detached", timeout: 20000 }).catch(() => {});
   await settled(page);
   msgs = await savedOnce((m) => m.some((x) => /^\[text \d+\] Also add a footer$/.test(x.text)) && m.at(-1).role === "assistant");
-  const taken = msgs.findIndex((m) => /^\[text \d+\] Also add a footer$/.test(m.text));
+  const header = msgs.findIndex((m) => /^\[text \d+\] Then a header$/.test(m.text));
   check(
-    (await page.locator(".queued").count()) === 0 &&
-      (await page.locator(".messages .message", { hasText: "Also add a footer" }).count()) === 1 &&
-      msgs[taken - 1]?.role === "assistant" && JSON.stringify(msgs[taken - 1].parts).includes('"tool-bash"') && msgs.at(-1).text.includes("Also add a footer"),
-    "taken in between its steps: in the chat there, no longer over the input box, and the reply goes on to it",
-    msgs.slice(-4).map((m) => `${m.role}: ${m.text.slice(0, 40)}`),
+    (await page.locator(".messages .steer").count()) === 0 &&
+      (await sentAs("Also add a footer")) === 1 &&
+      msgs[header - 1]?.role === "assistant" && JSON.stringify(msgs[header - 1].parts).includes('"tool-bash"') &&
+      /^\[text \d+\] Also add a footer$/.test(msgs[header + 1]?.text ?? "") && msgs[header + 1]?.steered && msgs.every((m) => !m.text.includes("Drop this one")) &&
+      msgs.at(-1).role === "assistant" && msgs.at(-1).text.includes("Also add a footer"),
+    "taken in as the tool call ended, in their order: each the user's message there, no longer waiting, and the reply goes on to them",
   );
+
+  // Stopped with steers waiting: they're sent at once, all of them, and replied to.
+  await send(page, '/tool bash {"command":"sleep 8"}');
+  await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
+  await send(page, "Dumped one");
+  await send(page, "Dumped two");
+  await steerRow("Dumped two").waitFor({ timeout: 5000 });
+  await page.click('button[aria-label="Stop"]');
+  msgs = await savedOnce((m) => m.at(-1).role === "assistant" && m.at(-1).text.includes("Dumped two"));
+  // After the stopped reply (which, stopped in its first tool call, saved nothing): the message it was to.
+  const dumped = msgs.findIndex((m) => /^\[text \d+\] Dumped one$/.test(m.text));
+  check(
+    dumped > 0 && msgs.slice(0, dumped).some((m) => m.text.includes('"sleep 8"')) && msgs[dumped].steered && /^\[text \d+\] Dumped two$/.test(msgs[dumped + 1]?.text ?? "") && msgs[dumped + 1]?.steered &&
+      msgs[dumped + 2]?.role === "assistant" && msgs.length === dumped + 3 && msgs.at(-1).text.includes("Dumped two") && (await page.locator(".messages .steer").count()) === 0,
+    `Stop with steers waiting: they're sent at once, in order, after the stopped reply, and a reply answers them (${JSON.stringify(msgs.slice(-5).map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`))})`,
+  );
+  await settled(page);
   await page.evaluate(() => window.api.setAutoApprove(false));
+
+  // While a message is edited, what sending it would take away is dimmed: everything after it; Cancel, none.
+  const footerRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
+  await footerRow.hover();
+  await footerRow.locator('button[aria-label="Edit"]').click();
+  await shot(app, "5-editing.png");
+  const dimmed = await page.evaluate(() => {
+    const kids = [...document.querySelector(".messages:not([hidden]) .messages-inner").children];
+    const at = kids.findIndex((el) => el.querySelector(".message.editing"));
+    return { at, self: getComputedStyle(kids[at]).opacity, before: kids.slice(0, at).map((el) => getComputedStyle(el).opacity), after: kids.slice(at + 1).map((el) => getComputedStyle(el).opacity) };
+  });
+  await page.keyboard.press("Escape");
+  const undimmed = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .messages-inner").children].map((el) => getComputedStyle(el).opacity));
+  check(
+    dimmed.at > 0 && dimmed.self === "1" && dimmed.before.every((o) => o === "1") && dimmed.after.length > 0 && dimmed.after.every((o) => o === "0.5") && undimmed.every((o) => o === "1"),
+    `editing a message dims everything after it (what sending takes away), nothing before; Cancel undims (${JSON.stringify({ at: dimmed.at, after: dimmed.after.length })})`,
+  );
 
   // The thread now overflows; a growing reply keeps the view at the end (the list's 24px
   // bottom padding stays below it, as before).
@@ -646,10 +714,10 @@ const litIn = (page, selector) =>
   // It opens on the project's Kanban: the chats are its task's.
   await page.click('.kanban .task-row[data-title^="Hello there"]');
   await page.waitForSelector(".markdown table");
-  // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, and
-  // the one that took in a message as it went, in two pieces around it.
+  // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, the
+  // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped.
   const savedReplies = threads()[0].messages.filter((message) => message.role === "assistant").length;
-  check(savedReplies === 10 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 10 replies shown", savedReplies);
+  check(savedReplies === 11 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 11 replies shown", savedReplies);
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "restart: reply content");
   await shot(app, "6-after-restart.png");
 

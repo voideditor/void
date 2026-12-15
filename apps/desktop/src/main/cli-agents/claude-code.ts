@@ -229,6 +229,49 @@ export class ClaudeTurn {
   }
 }
 
+/** After a steer's written: Claude Code's to read before the tool's result it's given with comes (over its MCP server, not its input). */
+const STEER_READ_MS = 50;
+
+/**
+ * A turn's input: its prompt, then the user's steers as they come (`take`), each written as Claude Code takes one mid-turn,
+ * into its next model call (`priority: "next"`), with the tool results it's about to send. It stays open until the turn's
+ * result (`finished`): Claude Code asks for permissions over it too.
+ */
+export function steerChannel(finished: Promise<void>) {
+  const waiting: { text: string; written: (sent: boolean) => void }[] = [];
+  let wake = () => {};
+  let over = false;
+  void finished.then(() => {
+    over = true;
+    wake();
+  });
+  async function* input(prompt: string): AsyncGenerator<SDKUserMessage> {
+    yield { type: "user", message: { role: "user", content: prompt }, parent_tool_use_id: null };
+    while (!over) {
+      const steer = waiting.shift();
+      if (!steer) {
+        await new Promise<void>((resolve) => (wake = resolve));
+        continue;
+      }
+      yield { type: "user", message: { role: "user", content: steer.text }, parent_tool_use_id: null, priority: "next" };
+      steer.written(true);
+    }
+    for (const steer of waiting.splice(0)) steer.written(false);
+  }
+  /** Whether it's written: not once the turn's over (nor if it ends before it's taken from its input). */
+  const take = async (text: string): Promise<boolean> => {
+    if (over) return false;
+    const writing = new Promise<boolean>((written) => {
+      waiting.push({ text, written });
+      wake();
+    });
+    const sent = await Promise.race([writing, finished.then(() => false)]);
+    if (sent) await new Promise((resolve) => setTimeout(resolve, STEER_READ_MS));
+    return sent;
+  };
+  return { input, take };
+}
+
 async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   turn.signal.throwIfAborted();
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
@@ -237,12 +280,9 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   turn.signal.addEventListener("abort", onAbort, { once: true });
   const claude = new ClaudeTurn(turn);
   const stderr: string[] = [];
-  // Its input stays open until the turn's result: Claude Code asks for permissions over it.
-  async function* input(): AsyncGenerator<SDKUserMessage> {
-    yield { type: "user", message: { role: "user", content: turn.prompt }, parent_tool_use_id: null };
-    await claude.finished;
-  }
-  const q = query({ prompt: input(), options: options(found, { ...turn, stderr, abort }) });
+  const steers = steerChannel(claude.finished);
+  turn.steerable?.(steers.take);
+  const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }) });
   try {
     for await (const message of q) claude.handle(message);
   } catch (error) {

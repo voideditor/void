@@ -19,7 +19,8 @@ import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./prReviews";
-import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
+import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
+import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, written } from "./taskLife";
 
@@ -295,15 +296,25 @@ export const threadHandlers = {
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
     return loadState();
   },
-  // Spec mode: an item, or an action on one or a reply to it, as typed; or a chat's message while its reply goes. The agent
-  // gets it between the reply's steps, or in a reply of its own.
+  // Spec mode: an item, or an action on one or a reply to it, as typed: the agent gets it between the reply's steps, or in a
+  // reply of its own. A chat's message while its reply goes: one of its steers, till the reply takes it in.
   sendSpec: async (threadId, value, attached) => {
+    if (await steered(threadId, value, attached)) {
+      void written(threadId).then(stateChanged, () => {});
+      track("message_sent", { mode: "chat", kind: "message", with_files: attached.length > 0 });
+      return loadState();
+    }
     const { message: sent, items, mode, withFiles } = await send(threadId, value, attached);
     void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
     const spec = (mode ?? (await defaultChatMode())) === "spec";
     track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
+    return loadState();
+  },
+  unsteer: async (threadId, id) => ({ steer: await takeBack(threadId, id), state: await loadState() }),
+  moveSteers: async (threadId, ids) => {
+    await reorder(threadId, ids);
     return loadState();
   },
   // This computer's chats keep theirs; the shared ones' (and the team's others') go to the cloud too.

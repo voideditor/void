@@ -34,6 +34,7 @@ import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./te
 import { finished } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
+import { sendLeftOver } from "./steering";
 import { keepUpdated, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
@@ -62,6 +63,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
+  void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(stateChanged);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
   store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forget(thread.id, [thread.worktreePath, project?.path])));

@@ -130,6 +130,20 @@ export interface Message {
    * the edit put its files back, the checkpoint of the files as they were before it.
    */
   edit?: { previous: Message[]; files?: string };
+  /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
+  steered?: true;
+  createdAt: number;
+}
+
+/**
+ * What the user sent a chat while its reply went, not taken in yet (docs/design.md, Steering a reply): as typed, with its
+ * files. The reply takes them all in, in their order, as its next tool call ends; what's left as it ends is sent then, all at
+ * once. Till then each can be taken back (to the input box) or moved.
+ */
+export interface Steer {
+  id: string;
+  text: string;
+  files?: FileUIPart[];
   createdAt: number;
 }
 
@@ -318,6 +332,8 @@ export interface Thread {
   /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Background tab's, a bot's Runs'). */
   reviewRun?: string;
   messages: Message[];
+  /** What the user sent while its reply went, in order, not taken in yet (Steer). */
+  steers?: Steer[];
 }
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */

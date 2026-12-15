@@ -1,4 +1,4 @@
-import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
+import type { UIMessage, UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
@@ -7,7 +7,7 @@ import { logOf, open, savedLog, specOf } from "../shared/specState";
 import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
-import { apiChunks, fileAsText, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
+import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced, type Steered } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { checkpointed } from "./checkpoints";
@@ -28,6 +28,7 @@ import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from 
 import * as reviewRuns from "./reviewRuns";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
+import { takeSteers } from "./steering";
 import { readJson, writeJson, type Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -35,14 +36,15 @@ const mockAi = process.argv.includes("--mock-ai");
 
 /** A chat's reply: asked of the page (its AI SDK Chat calls `reply`), or being made: set up, then streaming (`since`). */
 type Reply = { state: "asked" } | Going;
-interface Going {
+interface Going extends Steered {
   state: "going";
   controller: AbortController;
   since: number | null;
-  steering: Steering | null;
   message: UIMessage | null;
-  /** The user stopped it: what they sent meanwhile waits for them, rather than getting a reply of its own. */
+  /** The user stopped it: a spec's messages sent meanwhile wait for them, rather than getting a reply of its own. */
   stopped: boolean;
+  /** An edit stopped it: its steers wait for the reply the edit asks for. */
+  keepSteers: boolean;
 }
 const replies = new Map<string, Reply>();
 const going = (threadId: string) => {
@@ -73,15 +75,20 @@ export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
+/** Whether a reply's going in the chat: being set up, or streaming. */
+export const isGoing = (threadId: string): boolean => !!going(threadId);
+
 /**
- * The user's Stop: the reply ends now, and none starts for what it hadn't taken in. Resolves once it's ended (its last save
- * made), as an edit waits for it to before the chat's rewound (edits.ts).
+ * The user's Stop: the reply ends now, and what it hadn't taken in of what was sent as it went is sent at once (settle),
+ * unless `keepSteers` (an edit's): the reply the edit asks for takes it in. Resolves once it's ended (its last save made), as
+ * an edit waits for it to before the chat's rewound (edits.ts).
  */
-export async function interrupt(threadId: string): Promise<void> {
+export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
   if (reply?.state === "asked") replies.delete(threadId);
   if (reply?.state !== "going") return;
   reply.stopped = true;
+  reply.keepSteers = keepSteers;
   reply.controller.abort();
   for (let waited = 0; replies.has(threadId) && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
 }
@@ -99,22 +106,19 @@ export function replyTo(threadId: string): void {
   askPage(4);
 }
 
-/** A message the user added: steered into the reply going, between its steps; else, if it's for the agent, a reply of its own. */
+/**
+ * A message the user added (a spec's, or a chat's with no reply going: one going takes a chat's in as a steer, steering.ts):
+ * steered into the reply going, between its steps; else, if it's for the agent, a reply of its own.
+ */
 export async function specSent(threadId: string, message: Message): Promise<void> {
   const call = userCall(message.text);
   const reply = going(threadId);
   if (reply) {
-    if (reply.steering) void steer(reply.steering, message);
+    if (reply.steering) void steerIn(reply.steering, [message]);
   } else if (forAgent(call) || call.name === "message") replyTo(threadId);
   // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
   // the page shows it started as it shows the item back).
   else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
-}
-
-async function steer(steering: Steering, message: Message): Promise<void> {
-  const { convertToModelMessages } = await import("ai");
-  const user = (await convertToModelMessages([{ role: "user", parts: (message.parts ?? [{ type: "text", text: message.text }]).map(fileAsText) }])).at(0);
-  if (user?.role === "user") await steering.steer(user, { id: message.id });
 }
 
 async function workLeftOn(threadId: string, id: number): Promise<boolean> {
@@ -122,12 +126,23 @@ async function workLeftOn(threadId: string, id: number): Promise<boolean> {
   return specOf(savedLog(messages), false).some((item) => item.id === id && open(item));
 }
 
-/** A reply ended: what was sent as it ended, and is for the agent, gets a reply of its own (unless the reply was stopped or failed). */
+/**
+ * A reply ended: its steers left waiting, and what of them it took but never sent on, are sent then, all at once, and replied
+ * to, however it ended (an edit's stop leaves them for the reply the edit asks for); else what a spec was sent as it ended, and
+ * is for the agent, gets a reply of its own (unless the reply was stopped or failed). None in an archived chat.
+ */
 async function settle(threadId: string, reply: Going): Promise<void> {
-  if (reply.stopped || failed.has(threadId)) return;
-  const messages = (await app().store.thread(threadId))?.messages ?? [];
-  const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-  if (after.some((m) => m.role === "user" && forAgent(userCall(m.text)))) replyTo(threadId);
+  const steered = !reply.keepSteers && ((await reply.take()).length > 0 || reply.undelivered);
+  if (!steered && (reply.stopped || failed.has(threadId))) return;
+  const thread = await app().store.thread(threadId);
+  if (!thread || thread.archivedAt) return;
+  const after = thread.messages.slice(thread.messages.map((m) => m.role).lastIndexOf("assistant") + 1);
+  if (steered || after.some((m) => m.role === "user" && forAgent(userCall(m.text)))) replyTo(threadId);
+}
+
+/** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to. */
+export async function sendSteers(threadId: string): Promise<void> {
+  if (!replies.has(threadId) && (await takeSteers(threadId)).length > 0) replyTo(threadId);
 }
 
 /** `fast`: the models whose fast mode is on. */
@@ -269,7 +284,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
 export async function reply(id: string): Promise<void> {
   if (going(id)) throw new Error("Already replying.");
   notIdle(id);
-  const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, message: null, stopped: false };
+  const entry: Going = { state: "going", controller: new AbortController(), since: null, steering: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false };
   replies.set(id, entry);
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
@@ -293,6 +308,8 @@ export async function reply(id: string): Promise<void> {
   } catch (err) {
     replies.delete(id);
     failed.set(id, null);
+    // What was sent as it was set up: sent, as messages, all at once.
+    void takeSteers(id);
     throw err;
   }
 }
@@ -344,7 +361,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
   const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };
   const produce = chat
-    ? () => agentChunks({ thread, ctx, store, via: chat, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
+    ? () => agentChunks({ thread, ctx, store, via: chat, steers: entry, learned: (levels: Levels) => void providers.learned(chat, levels).catch(() => {}), keep: (session) => update(id, (t) => void (t.agentSession = { agent: chat.agent.id, id: session })) })
     : async () => apiChunks({ thread, option, window: await providers.windowOf(option), ctx, store, reply: entry });
   return { thread, option, ctx, entry, produce };
 }

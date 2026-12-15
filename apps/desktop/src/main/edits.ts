@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { callText, userCall } from "../shared/spec";
 import type { Message, Thread } from "../shared/types";
-import { interrupt, replyTo } from "./ai";
+import { interrupt, replyTo, sendSteers } from "./ai";
 import { changedSince, checkpoint, restore } from "./checkpoints";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
@@ -42,8 +42,8 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     return !!sent && !!thread.worktreePath && (await changedSince(thread.worktreePath, sent).catch(() => false));
   },
   editMessage: async (threadId, messageId, typed, files) => {
-    // A reply going stopped first, as Stop would.
-    await interrupt(threadId);
+    // A reply going stopped first, as Stop would, its steers kept for the reply the edit asks for.
+    await interrupt(threadId, true);
     const thread = await store.need(threadId);
     const old = messageAt(thread, messageId);
     const worktree = thread.worktreePath;
@@ -63,7 +63,7 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     return loadState();
   },
   undoEdit: async (threadId, messageId) => {
-    await interrupt(threadId);
+    await interrupt(threadId, true);
     const thread = await store.need(threadId);
     const made = messageAt(thread, messageId).edit;
     if (!made) throw new Error("There's no edit to undo.");
@@ -72,6 +72,8 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
       saved.messages = [...saved.messages.slice(0, placeOf(saved, messageId)), ...made.previous];
     });
     emit("chat:saved", threadId);
+    // What was sent as the stopped reply went, after the chat brought back: sent now, as Stop would have.
+    await sendSteers(threadId);
     return loadState();
   },
 };

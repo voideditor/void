@@ -3,8 +3,10 @@
  * Orbits (a star, its planets, a moon and a comet, all under each other's gravity, each with its trail), Fluid Simulation
  * (dye in a fluid, stirred by three jets going round) and Slingshot (a probe swinging round a planet as it passes, and leaving
  * faster). Each runs only while its page is open and in view, a frame's worth of time a frame; with reduced motion, one frame
- * of it, still.
+ * of it, still. Their star and planets are globes (globes.ts), lit and turning.
  */
+
+import { jovian, moon, star, whenGlobesMade, worlds } from "./globes";
 
 export type SimKind = "orbits" | "ink" | "slingshot";
 
@@ -60,11 +62,18 @@ export function runSim(canvas: HTMLCanvasElement, kind: SimKind, still: boolean,
   fit();
   if (still) {
     pose();
+    // drawn again once its globes' maps are made (till then, rough ones)
+    const made = whenGlobesMade(() => {
+      sim.draw(ctx);
+    });
     const size = new ResizeObserver(() => {
       if (fit()) pose();
     });
     size.observe(canvas);
-    return () => size.disconnect();
+    return () => {
+      made();
+      size.disconnect();
+    };
   }
   let raf = 0;
   let last = 0;
@@ -141,24 +150,32 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
 
 /**
  * A trail through `points` (x, y, x, y, … in the canvas's pixels, oldest first), its oldest end faded out, its newest
- * `alpha`: in eight lengths, each brighter than the one before.
+ * `alpha`, brighter length by length (32 of them, so no step shows), over a soft glow of itself three times as wide. Its
+ * lengths' ends square, so where two meet they don't overlap into a brighter bead.
  */
 function trail(ctx: CanvasRenderingContext2D, points: number[], color: string, width: number, alpha: number) {
   const n = points.length / 2;
   if (n < 2) return;
   ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  for (let c = 0; c < 8; c++) {
-    const from = Math.floor((c * (n - 1)) / 8);
-    const to = Math.floor(((c + 1) * (n - 1)) / 8);
-    if (to <= from) continue;
-    ctx.globalAlpha = alpha * ((c + 1) / 8) ** 2;
-    ctx.beginPath();
-    ctx.moveTo(points[2 * from], points[2 * from + 1]);
-    for (let k = from + 1; k <= to; k++) ctx.lineTo(points[2 * k], points[2 * k + 1]);
-    ctx.stroke();
+  ctx.lineCap = "butt";
+  for (const [wide, strength] of [
+    [3.4, 0.14],
+    [1, 1],
+  ]) {
+    ctx.lineWidth = width * wide;
+    for (let c = 0; c < 32; c++) {
+      const from = Math.floor((c * (n - 1)) / 32);
+      const to = Math.floor(((c + 1) * (n - 1)) / 32);
+      if (to <= from) continue;
+      ctx.globalAlpha = alpha * strength * ((c + 1) / 32) ** 2;
+      ctx.beginPath();
+      ctx.moveTo(points[2 * from], points[2 * from + 1]);
+      for (let k = from + 1; k <= to; k++) ctx.lineTo(points[2 * k], points[2 * k + 1]);
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha = 1;
+  ctx.lineCap = "round";
 }
 
 // ---- Orbits: a star, five planets, a moon round the biggest and a comet, all pulling on each other (G = 1, the star's mass 1),
@@ -172,20 +189,25 @@ interface Body {
   ax: number;
   ay: number;
   m: number;
-  /** "r, g, b", and its dot's radius, in points */
+  /** Its trail's "r, g, b", and its globe's radius, in its lengths (drawn far bigger than it'd be: a world, not a dot) */
   color: string;
   size: number;
   trail: number[];
 }
 
-/** Each planet: how far out, where round at first, its mass, color and size. Counterclockwise, as all of them go. */
+/**
+ * Each planet: how far out, where round at first, its mass, color and size; each a world (globes.ts): ice-gray rock, seas
+ * under cloud, an orange giant, rose dunes, a violet ice giant. Counterclockwise, as all of them go.
+ */
 const PLANETS: [r: number, at: number, m: number, color: string, size: number][] = [
-  [0.3, 0.6, 0.0004, "154, 216, 255", 1.7],
-  [0.5, 2.6, 0.0015, "126, 224, 192", 2.2],
-  [0.8, 4.3, 0.01, "255, 184, 119", 3.1],
-  [1.12, 1.3, 0.002, "245, 147, 192", 2.4],
-  [1.42, 5.5, 0.0009, "185, 162, 255", 2],
+  [0.3, 0.6, 0.0004, "154, 216, 255", 0.04],
+  [0.5, 2.6, 0.0015, "126, 224, 192", 0.05],
+  [0.8, 4.3, 0.01, "255, 184, 119", 0.058],
+  [1.12, 1.3, 0.002, "245, 147, 192", 0.048],
+  [1.42, 5.5, 0.0009, "185, 162, 255", 0.05],
 ];
+/** The moon's drawn this much further from its planet than it is, to clear the planet drawn as big as it is */
+const MOON_OUT = 2.3;
 const YEARS_A_SECOND = 0.9;
 /** The trail's length, in years, and how often a point is laid down on it */
 const TRAIL = 2;
@@ -224,7 +246,7 @@ function orbits(): Sim {
   };
   const begin = () => {
     t = laid = 0;
-    bodies = [body(0, 0, 0, 0, 1, "255, 236, 205", 4.2)];
+    bodies = [body(0, 0, 0, 0, 1, "255, 236, 205", 0.085)];
     for (const [r, at, m, color, size] of PLANETS) {
       const v = circular(1, r);
       bodies.push(body(r * Math.cos(at), r * Math.sin(at), -v * Math.sin(at), v * Math.cos(at), m, color, size));
@@ -232,11 +254,11 @@ function orbits(): Sim {
     // the moon, round the biggest planet well inside its pull; the comet, at its farthest (0.18 to 1.5 from the star)
     const big = bodies[3];
     const mv = circular(big.m, 0.045);
-    bodies.push(body(big.x + 0.045, big.y, big.vx, big.vy + mv, 1e-7, "220, 220, 225", 1.1));
+    bodies.push(body(big.x + 0.045, big.y, big.vx, big.vy + mv, 1e-7, "220, 220, 225", 0.016));
     const far = 1.5;
     const near = 0.18;
     const cv = Math.sqrt(2 / far - 2 / (far + near));
-    bodies.push(body(far * Math.cos(3.7), far * Math.sin(3.7), -cv * Math.sin(3.7), cv * Math.cos(3.7), 1e-7, "225, 240, 255", 1.3));
+    bodies.push(body(far * Math.cos(3.7), far * Math.sin(3.7), -cv * Math.sin(3.7), cv * Math.cos(3.7), 1e-7, "225, 240, 255", 0.005));
     // the star moving against the rest, so the whole stays where it is
     let px = 0;
     let py = 0;
@@ -249,6 +271,14 @@ function orbits(): Sim {
     pull();
   };
   begin();
+  /** Where body `i` is drawn: where it is, but the moon further out from its planet (MOON_OUT). */
+  const shown = (i: number): [number, number] => {
+    const b = bodies[i];
+    if (i !== 6) return [b.x, b.y];
+    const p = bodies[3];
+    return [p.x + (b.x - p.x) * MOON_OUT, p.y + (b.y - p.y) * MOON_OUT];
+  };
+  const globes = { star: star(), worlds: worlds(), moon: moon() };
   return {
     resize(width, height, ratio) {
       w = width;
@@ -276,10 +306,10 @@ function orbits(): Sim {
         t += s;
         if (t - laid < TRAIL_EVERY) continue;
         laid = t;
-        for (const b of bodies) {
-          b.trail.push(b.x, b.y);
+        bodies.forEach((b, i) => {
+          b.trail.push(...shown(i));
           if (b.trail.length > (TRAIL / TRAIL_EVERY) * 2) b.trail.splice(0, 2);
-        }
+        });
       }
       // one flung far out starts it all again
       if (bodies.some((b) => b.x * b.x + b.y * b.y > 9)) begin();
@@ -291,23 +321,69 @@ function orbits(): Sim {
       if (ground) ctx.drawImage(ground, 0, 0);
       const cx = w / 2;
       const cy = h / 2;
-      const star = bodies[0];
-      glow(ctx, cx + star.x * scale, cy - star.y * scale, 70 * dpr, "255, 196, 130", 0.5);
+      const sx = cx + bodies[0].x * scale;
+      const sy = cy - bodies[0].y * scale;
+      const sr = bodies[0].size * scale;
+      // the star's corona, wide and faint, then close and bright
+      glow(ctx, sx, sy, sr * 6, "255, 170, 100", 0.32);
+      glow(ctx, sx, sy, sr * 2, "255, 222, 170", 0.75);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      for (const b of bodies.slice(1)) {
+      // each trail; the moon's, looping round its planet's, fainter
+      bodies.slice(1).forEach((b, k) => {
         const points = b.trail.map((p, i) => (i % 2 ? cy - p * scale : cx + p * scale));
-        trail(ctx, points, `rgb(${b.color})`, 1.1 * dpr, 0.75);
-      }
-      for (const b of bodies) {
-        const x = cx + b.x * scale;
-        const y = cy - b.y * scale;
-        glow(ctx, x, y, b.size * 4 * dpr, b.color, 0.35);
-        ctx.fillStyle = `rgb(${b.color})`;
+        trail(ctx, points, `rgb(${b.color})`, 1.1 * dpr, k === 5 ? 0.38 : 0.75);
+      });
+      globes.star.draw(ctx, sx, sy, sr, t * 0.35);
+      // the comet: its tails away from the star, longer the nearer it is, then its head
+      const comet = bodies[7];
+      const [qx, qy] = [cx + comet.x * scale, cy - comet.y * scale];
+      const away = Math.hypot(qx - sx, qy - sy) || 1;
+      const tail = Math.min(0.42, 0.055 / (away / scale)) * scale;
+      const speed = Math.hypot(comet.vx, comet.vy) || 1;
+      ctx.globalCompositeOperation = "lighter";
+      for (const [lean, color, width, alpha] of [
+        [0, "160, 205, 255", 1.6, 0.55],
+        [0.4, "255, 240, 220", 3.2, 0.32],
+      ] as const) {
+        // the ion tail straight from the star; the dust tail bent back along the comet's way
+        let ux = (qx - sx) / away - (lean * comet.vx) / speed;
+        let uy = (qy - sy) / away + (lean * comet.vy) / speed;
+        const ul = Math.hypot(ux, uy) || 1;
+        ux /= ul;
+        uy /= ul;
+        const ex = qx + ux * tail * (1 + lean);
+        const ey = qy + uy * tail * (1 + lean);
+        const fade = ctx.createLinearGradient(qx, qy, ex, ey);
+        fade.addColorStop(0, `rgba(${color}, ${alpha})`);
+        fade.addColorStop(1, `rgba(${color}, 0)`);
+        ctx.fillStyle = fade;
         ctx.beginPath();
-        ctx.arc(x, y, b.size * dpr, 0, Math.PI * 2);
+        ctx.moveTo(qx - uy * width * dpr, qy + ux * width * dpr);
+        ctx.lineTo(ex - uy * width * dpr * 2.2, ey + ux * width * dpr * 2.2);
+        ctx.lineTo(ex + uy * width * dpr * 2.2, ey - ux * width * dpr * 2.2);
+        ctx.lineTo(qx + uy * width * dpr, qy - ux * width * dpr);
         ctx.fill();
       }
+      ctx.globalCompositeOperation = "source-over";
+      glow(ctx, qx, qy, 7 * dpr, "220, 238, 255", 0.7);
+      ctx.fillStyle = "#f4fbff";
+      ctx.beginPath();
+      ctx.arc(qx, qy, Math.max(0.9 * dpr, comet.size * scale), 0, Math.PI * 2);
+      ctx.fill();
+      // the planets and the moon, each lit from where the star is
+      bodies.slice(1, 7).forEach((b, k) => {
+        const [bx, by] = shown(k + 1);
+        const x = cx + bx * scale;
+        const y = cy - by * scale;
+        const lx = sx - x;
+        const ly = y - sy;
+        const l = Math.hypot(lx, ly) || 1;
+        const lz = 0.3;
+        const f = Math.sqrt(1 - lz * lz) / l;
+        const globe = k < 5 ? globes.worlds[k] : globes.moon;
+        globe.draw(ctx, x, y, Math.max(1.2 * dpr, b.size * scale), t * (0.9 + 0.35 * k), [lx * f, ly * f, lz]);
+      });
     },
     stat: () => `${bodies.length} bodies · ${t.toFixed(1)} yr`,
   };
@@ -534,6 +610,9 @@ function slingshot(): Sim {
   /** When this pass's probe is nearest the planet */
   let nearest = 0;
   let planet = 0;
+  /** Seconds since it began: the planet's turn */
+  let clock = 0;
+  const giant = jovian();
   let probe: State = { x: 0, y: 0, vx: 0, vy: 0 };
   let path: number[] = [];
   /** The last two passes' paths, fainter */
@@ -597,6 +676,7 @@ function slingshot(): Sim {
         planet += PLANET_SPEED * s;
         t += s;
       }
+      clock += dt;
       path.push(probe.x, probe.y);
       if ((t > nearest + 0.5 && out(probe.x, probe.y, 0.08)) || t > nearest + 4) {
         pass++;
@@ -633,23 +713,11 @@ function slingshot(): Sim {
       const points = (p: number[]) => p.map((q, i) => (i % 2 ? h / 2 - q * unit : w / 2 + q * unit));
       for (const p of old) trail(ctx, points(p), "rgb(150, 220, 255)", 1.1 * dpr, 0.2);
       trail(ctx, points(path), "rgb(170, 228, 255)", 1.4 * dpr, 0.95);
-      // the planet: a banded gas giant, lit from the upper left, its haze round it
+      // the planet: a gas giant (globes.ts), turning, lit from the upper left, a faint warmth round it
       const [x, y] = screen(planet, 0);
       const r = PLANET_SIZE * unit;
-      glow(ctx, x, y, r * 2.4, "255, 190, 130", 0.22);
-      const body = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-      body.addColorStop(0, "#f6d2a6");
-      body.addColorStop(0.6, "#c98a55");
-      body.addColorStop(1, "#5c3a22");
-      ctx.fillStyle = body;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = "rgba(90, 50, 25, 0.28)";
-      for (const [at, depth] of [[-0.45, 0.12], [0.05, 0.16], [0.42, 0.1]]) ctx.fillRect(x - r, y + at * r, 2 * r, depth * r);
-      ctx.restore();
+      glow(ctx, x, y, r * 2.2, "255, 190, 130", 0.12);
+      giant.draw(ctx, x, y, r, clock * 0.09, [-0.6, 0.5, 0.62]);
       // the probe
       const [qx, qy] = screen(probe.x, probe.y);
       glow(ctx, qx, qy, 9 * dpr, "190, 235, 255", 0.6);

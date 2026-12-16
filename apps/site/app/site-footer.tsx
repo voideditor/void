@@ -6,8 +6,8 @@ import { clicked, useDownload } from "./downloads";
 import Stardust from "./mark";
 
 /**
- * The site's footer, on every page (layout.tsx): the cube as stardust (mark.tsx), which dissolves into a galaxy and back when
- * clicked; the site's links, in two; and the copyright, very small, at the bottom right.
+ * The site's footer, on every page (layout.tsx): the Void cube (mark.tsx), which turns to stardust, dissolves into a galaxy
+ * and back when pressed; the site's links, in two; and the copyright, very small, at the bottom right.
  */
 export default function SiteFooter() {
   const download = useDownload();

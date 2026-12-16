@@ -260,14 +260,32 @@
   color: var(--a-muted);
 }
 
-.aw .aw-tab-close {
+/* A tab's × (TabClose), as the app's: its × (12) in a square of 18, rounded, --muted, 6 past the tab's words and 5 in from its
+   end; shown only while its tab's pointed at, its room kept so nothing moves; pointed at itself, --selected behind it. */
+.aw-tab-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: -5px;
+  border-radius: 4px;
+  color: var(--a-muted);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.aw .aw-tab-close svg {
   width: 12px;
   height: 12px;
-  visibility: hidden;
 }
 
 .aw-tab:hover .aw-tab-close {
   visibility: visible;
+}
+
+.aw-tab-close:hover {
+  background: var(--a-selected);
 }
 
 .aw .aw-tab-add {

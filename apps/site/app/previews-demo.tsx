@@ -17,7 +17,7 @@ import {
   LuRotateCcw,
   LuRotateCw,
 } from "react-icons/lu";
-import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer } from "./app-window";
 import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
@@ -297,7 +297,8 @@ function Crumb({ design, over, onClick }: { design: number; over: boolean; onCli
  * The Swarm Manager's column: a browser, each preview opened in a tab of its own (`tabs`), the one `shown` at its address, its
  * page; `loading` (its server starting), its tab named by its host as it has no title yet, its reload a spinner, its page
  * blank. A tab clicked shows its page (`onPick`); the others' pages are kept as they are, their simulations stopped, till
- * theirs is shown again. The simulations run while the walkthrough does (`play`).
+ * theirs is shown again. Each tab's × shows as the app's does, and closes nothing. The simulations run while the walkthrough
+ * does (`play`).
  */
 function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown: number; loading: boolean; play: boolean; onPick: (design: number) => void }) {
   const page = DESIGNS[shown] ?? DESIGNS[0];
@@ -310,6 +311,7 @@ function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown
             <span key={design} className={`aw-tab aw-tab-new${design === shown ? " selected" : ""}`} onClick={() => onPick(design)}>
               <LuGlobe />
               <span className="pv-tab-label">{design === shown && loading ? `localhost:${tab.port}` : tab.title}</span>
+              <TabClose />
             </span>
           );
         })}

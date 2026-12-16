@@ -25,6 +25,7 @@ import {
   LuSquarePen,
   LuTimer,
   LuUsers,
+  LuX,
 } from "react-icons/lu";
 
 /*
@@ -104,6 +105,18 @@ export function Avatar({ name }: { name: string }) {
   return (
     <span className={`aw-avatar${name === ME ? " me" : ""}`} aria-hidden="true">
       {name.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+/**
+ * A tab's ×, as the app's (docs/design.md, Tabs): shown only while its tab's pointed at, its room kept. It closes nothing here,
+ * and its click goes no further, so it doesn't pick the tab it's on either.
+ */
+export function TabClose() {
+  return (
+    <span className="aw-tab-close" onClick={(e) => e.stopPropagation()}>
+      <LuX />
     </span>
   );
 }

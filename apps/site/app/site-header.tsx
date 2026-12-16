@@ -13,8 +13,8 @@ const PAGES = [
 
 /**
  * The site's header, on every page (layout.tsx), held at the top as the page scrolls, across the whole window: the cube and Void, home, as
- * voideditor.com has them; Enterprise and Blog; GitHub; and Download, the site's primary button in a link the header's full height, for
- * the visitor's platform (downloads.tsx), but not on a phone, which has no app.
+ * voideditor.com has them; Enterprise and Blog; GitHub; and Download, the site's primary button, for the visitor's platform
+ * (downloads.tsx), but not on a phone, which has no app.
  */
 export default function SiteHeader() {
   const path = usePathname();
@@ -34,8 +34,8 @@ export default function SiteHeader() {
         <a className="site-header-link site-header-github" href={REPO} onClick={() => clicked("github_clicked")}>
           GitHub
         </a>
-        <a className="site-header-download" href={download.href} onClick={download.onClick}>
-          <span className="button primary">Download</span>
+        <a className="button primary" href={download.href} onClick={download.onClick}>
+          Download
         </a>
       </nav>
     </header>

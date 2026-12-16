@@ -15,8 +15,6 @@ export type DiagramPart = "loop" | "gate";
 type Point = [number, number];
 interface Drawn {
   shown: boolean;
-  /** Shown as a click on its setting would make it, faded: its setting pointed at. */
-  ghost: boolean;
 }
 export interface DiagramBox {
   step: ShipStep;
@@ -69,12 +67,8 @@ const FROM: Record<Exclude<ShipStep, "build">, { three: ShipStep; four: ShipStep
 const STEPS: ShipStep[] = ["build", "pr", "review", "push", "merge"];
 
 /** What its last arrow's words say: waiting for everything to pass, or not; `flipped`, as a click on its setting would make them. */
-function gateWords(gate: ShipFlow["gate"], flipped: boolean): string {
-  const always = gate === "always";
-  return always !== flipped ? "always" : "pass";
-}
 
-export function layout(flow: ShipFlow, pointed: DiagramPart | null): { boxes: DiagramBox[]; arrows: DiagramArrow[]; words: DiagramWords[] } {
+export function layout(flow: ShipFlow): { boxes: DiagramBox[]; arrows: DiagramArrow[]; words: DiagramWords[] } {
   const count = flow.steps.length === 3 ? "three" : "four";
   const last = flow.steps.at(-1);
   const boxes = STEPS.map((step): DiagramBox => ({ step, name: STEP_NAMES[step], y: ROWS[step][count], shown: flow.steps.includes(step) }));
@@ -83,27 +77,25 @@ export function layout(flow: ShipFlow, pointed: DiagramPart | null): { boxes: Di
     const to = ROWS[step][count];
     return { step, from, to, shown: flow.steps.includes(step), gated: !!flow.gate && step === last };
   });
-  const arrows = into.map((a): DiagramArrow => ({ id: a.step, part: null, shown: a.shown, ghost: false, points: [[x, a.from + 3], [x, a.to - 4]] }));
+  const arrows = into.map((a): DiagramArrow => ({ id: a.step, part: null, shown: a.shown, points: [[x, a.from + 3], [x, a.to - 4]] }));
   // The loop: out of the middle of Review's bottom, the point the arrow on to the last step leaves from (the two fork there),
   // round to the right, up the column's right past whatever's between, and back into Build's (what fails is built again).
   const right = x + box / 2;
   const below = ROWS.review[count] + row + 3;
   const turn = below + drop;
   const build = ROWS.build[count] + row / 2;
-  const loop = { shown: flow.loop || pointed === "loop", ghost: pointed === "loop" };
+  const loop = { shown: flow.loop };
   arrows.push({ id: "loop", part: "loop", ...loop, points: [[x, below], [x, turn], [right + out, turn], [right + out, build], [right + 4, build]] });
   // Only the arrow out of Review (into Push or Merge) has words, under where the loop forks from it: "pass" or "always" before
   // a last step taken by itself (Push anyway's, Merge anyway's); else "pass", there with the loop, its other way.
   const words = into.flatMap((a): DiagramWords[] => {
     if (FROM[a.step][count] !== "review") return [];
     const y = (turn + a.to) / 2;
-    if (!a.gated) return [{ id: a.step, at: "arrow", part: "loop", y, yours: false, text: "pass", shown: a.shown && loop.shown, ghost: a.shown && loop.ghost }];
-    // Pointed at, its setting's words as a click would make them.
-    const ghost = pointed === "gate";
-    return [{ id: a.step, at: "arrow", part: "gate", y, yours: false, shown: a.shown, ghost, text: gateWords(flow.gate, ghost) }];
+    if (!a.gated) return [{ id: a.step, at: "arrow", part: "loop", y, yours: false, text: "pass", shown: a.shown && loop.shown }];
+    return [{ id: a.step, at: "arrow", part: "gate", y, yours: false, shown: a.shown, text: flow.gate === "always" ? "always" : "pass" }];
   });
   // "you click" at the right of each box that waits for your click, level with it.
-  for (const step of CLICKED) words.push({ id: `you-${step}`, at: "box", part: null, y: ROWS[step][count] + row / 2, yours: true, text: "you click", shown: flow.yours.includes(step), ghost: false });
+  for (const step of CLICKED) words.push({ id: `you-${step}`, at: "box", part: null, y: ROWS[step][count] + row / 2, yours: true, text: "you click", shown: flow.yours.includes(step) });
   // "fail" at the loop's right, halfway up it.
   words.push({ id: "loop", at: "loop", part: "loop", y: (turn + build) / 2, yours: false, text: "fail", ...loop });
   return { boxes, arrows, words };

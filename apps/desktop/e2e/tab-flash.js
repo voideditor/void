@@ -97,8 +97,14 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   await taskRow("Plan the store").click();
   // Its row is its first chat's, named for it; its others are its agents, a tab each over its chat (Claude Code's isn't one).
   await page.locator(".main-header .main-tab", { hasText: "Agent 2" }).waitFor({ timeout: 15000 });
-  // The column beside the chat starts closed, as each task's does: these checks are about the chat at full width.
-  check((await page.locator(".side").count()) === 0, "the chat's column starts closed");
+  // The column beside the chat starts shown, as each task's tab's does: its project's board above, a new tab below. Each tab's
+  // is left as it starts, so the chat's as wide on each: these checks are about the chat.
+  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor({ timeout: 5000 }).catch(() => {});
+  const column = await page.evaluate(() => {
+    const tabs = (place) => [...document.querySelectorAll(`.side .side-tabs[data-place="${place}"] .side-tab`)].map((t) => `${t.dataset.sideTab}${t.classList.contains("selected") ? "*" : ""}`).join(" ");
+    return { top: tabs("top"), low: tabs("low"), board: !!document.querySelector('.side-body[data-place="top"] .side-board'), choices: document.querySelectorAll('.side-body[data-place="low"] .side-new-option').length };
+  });
+  check(column.top === "board*" && column.low === "new*" && column.board && column.choices > 0, "the chat's column starts shown: its project's board above, a new tab below", column);
   await sleep(1500);
 
   // Each frame, what's shown, kept when it changes.

@@ -8,6 +8,7 @@ import { firstLine, type NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, closedSide, taskRootOf, type Box, type Shell } from "./shell";
+import { tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -33,10 +34,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput) {
   const from = s.view;
   const chat = newTask(s, input);
   const done = startMaking(chat);
-  // Its task keeps the column its board had (shown if it was), and the boards' is closed and empty again.
+  // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
+  // with none, the task's is its own first one (shown, its board above a new tab: firstSideOf).
   const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
   s.setSides((all) => {
-    const boards = all[NEW_TAB] ?? closedSide;
+    const boards = all[NEW_TAB];
+    if (!boards || tabsOf(boards.panes).length === 0) return all;
     return { ...all, [owner]: { open: boards.open || (all[owner] ?? closedSide).open, panes: boards.panes }, [NEW_TAB]: closedSide };
   });
   if (from.kind === "new") s.markBox(from.target, false);

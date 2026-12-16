@@ -1,8 +1,8 @@
-// The column beside the chat: closed to start, opened on a new tab (+ adding more at the end), the terminal as a
-// tab, and the Files tab: the worktree's files (not ignored ones), each opened as a tab over an editor
-// with syntax colors, edited and saved with ⌘S (its task's line counts on the Kanban following at once); a
-// file's menu in the tree and on its tab (Open in an editor); and Changes: each file's row (icon, name,
-// folder, counts, ↗ and ⋯), its lines in syntax colors, and right-click Edit file, at its line.
+// The column beside the chat: shown to start (its project's board above the chat's changes), its tabs closed, opened
+// again on a new tab (+ adding more at the end), the terminal as a tab, and the Files tab: the worktree's files (not
+// ignored ones), each opened as a tab over an editor with syntax colors, edited and saved with ⌘S (its task's line
+// counts on the Kanban following at once); a file's menu in the tree and on its tab (Open in an editor); and Changes:
+// each file's row (icon, name, folder, counts, ↗ and ⋯), its lines in syntax colors, and right-click Edit file, at its line.
 // Usage: node e2e/files.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -130,15 +130,21 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await openTask();
   await page.locator(".thread-composer textarea").waitFor();
 
-  // ---- a chat with changes starts with them beside it: its column shown, Changes in front, its button pressed; their tab
-  // closed, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
+  // ---- a chat with changes starts with them beside it: its column shown, split, its project's board above and Changes under
+  // it (in a new tab's place), each in front in its half, its button pressed; their tab closed, their half goes; the board's
+  // closed too, a new tab in its place; its button closes the column, and opens it again on that new tab; + adds another, at the end
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
-  await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
-  const first = { tabs: await sideTabs(), shown: await shownSideTab().catch(() => null), pressed: await sideButton.getAttribute("aria-pressed") };
-  check(same(first, { tabs: ["Changes"], shown: "Changes", pressed: "true" }), "a chat with changes starts with them beside it: its column shown, Changes in front", first);
+  /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
+  const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
+  await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 5000 }).catch(() => {});
+  const first = { halves: await halves(), pressed: await sideButton.getAttribute("aria-pressed") };
+  check(same(first, { halves: [["Board *"], ["Changes *"]], pressed: "true" }), "a chat with changes starts with them beside it: its column shown, its project's board above, Changes under it", first);
   await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();
-  check(same(await sideTabs(), ["New tab"]), "their tab closed: a new tab in its place", await sideTabs());
+  check(same(await halves(), [["Board *"]]), "their tab closed, their half goes: the column's one again, the board alone in it", await halves());
+  await page.locator('.side .side-tab[data-side-tab="board"]').hover();
+  await page.locator('.side button[aria-label="Close Board"]').click();
+  check(same(await sideTabs(), ["New tab"]), "the board's closed too: a new tab in its place", await sideTabs());
   await sideButton.click();
   await page.locator(".side").waitFor({ state: "detached" });
   const closed = { side: await page.locator(".side, .side-tab").count(), pressed: await sideButton.getAttribute("aria-pressed") };
@@ -148,8 +154,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option .label").allInnerTexts();
   check(
-    same(options, ["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
-    "offering, all at once, a side chat and Background, then changes and files, the terminal and the browser, a PR review and CI Overview",
+    same(options, ["Side Chat", "Background", "Board", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
+    "offering, all at once, a side chat and Background, then its project's board, then changes and files, the terminal and the browser, a PR review and CI Overview",
     options,
   );
   await choose("Changes");

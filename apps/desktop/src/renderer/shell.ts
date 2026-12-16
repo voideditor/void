@@ -12,7 +12,7 @@ import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, useAgentThreads, useAiSettings } from "./queries";
 import type { SettingsSection } from "./SettingsModal";
-import { closeSide, isLoneNewTab, noPanes, openChat, openRunning, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
+import { closeSide, isLoneNewTab, noPanes, openChat, openRunning, tabsOf, taskPanes, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -52,8 +52,22 @@ interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
+  /** Changed only while its chat wasn't shown (an agent's terminal or page opened in it): as it's first shown, it's fresh still (changesFirst). */
+  offScreen?: boolean;
 }
 export const closedSide: Side = { open: false, panes: noPanes };
+/** A task's column till it's opened or closed: shown, its project's board above a new tab (docs/design.md, The side column). */
+const taskSide: Side = { open: true, panes: taskPanes };
+
+/**
+ * A column as it is till it's first changed, by its key: a task's chat's in a project (its own, an agent's, one a box just
+ * started), shown, its board above a new tab, whether it's changed on screen or not (an agent's page opened in it, say); any
+ * other's, hidden with none.
+ */
+export function firstSideOf(projects: readonly { id: string }[], threads: readonly Thread[], key: string): Side {
+  const chat = threads.find((t) => t.id === key);
+  return chat && !chat.sideOf && projects.some((p) => p.id === chat.projectId) ? taskSide : closedSide;
+}
 
 /** A task (docs/design.md, A task): its worktree, and the branches its agents work on. */
 interface Task {
@@ -350,13 +364,17 @@ function useShellState(state: AppState) {
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
-  const side = sides[sideKey] ?? closedSide;
+  // A task's chat in a project starts with its column shown (its board above a new tab); any other, with none.
+  const inProject = state.projects.some((p) => p.id === located.at?.projectId);
+  const firstSide = firstSideOf(state.projects, state.threads, sideKey);
+  const side = sides[sideKey] ?? firstSide;
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {
     const tabs = withChats(side.panes, sideChats);
-    return located.cwd === null ? withoutFolder(tabs) : tabs;
-  }, [side.panes, sideChats, located.cwd]);
+    const placed = inProject ? tabs : withoutBoard(tabs);
+    return located.cwd === null ? withoutFolder(placed) : placed;
+  }, [side.panes, sideChats, located.cwd, inProject]);
   // The chats as last drawn, for a column changed later: its side chats then.
   const threadsNow = useRef(state.threads);
   useLayoutEffect(() => {
@@ -369,7 +387,7 @@ function useShellState(state: AppState) {
   }, [shownTab]);
   const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
-  return { state, ...dialogs, ...shown, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
+  return { state, ...dialogs, ...shown, sides, setSides, sideKey, firstSide, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
 
 type ShellState = ReturnType<typeof useShellState>;
@@ -381,7 +399,11 @@ function sideColumn(s: ShellState) {
    */
   const updatePanes = (change: (panes: Panes) => Panes, key = s.sideKey, open?: boolean) =>
     s.setSides((all) => {
-      const was = all[key] ?? closedSide;
+      const shown = key === s.sideKey;
+      const first = all[key] ?? { ...(shown ? s.firstSide : firstSideOf(s.state.projects, s.threadsNow.current, key)), offScreen: !shown };
+      // Changed where it's shown, it's no longer changed off screen alone.
+      const { offScreen: _, ...onScreen } = first;
+      const was = shown ? onScreen : first;
       const next = { ...was, open: open ?? was.open, panes: change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))) };
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
@@ -390,7 +412,7 @@ function sideColumn(s: ShellState) {
   const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
   const closeSideTab = (key: string) => {
     if (isLoneNewTab(s.panes, key)) return hideSide();
-    const tab = s.panes.side.find((t) => t.key === key);
+    const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
     // A side chat's closed as a chat is: Settings › Closed chats has it.
     if (tab?.kind === "chat") editThread(tab.id, () => api.archiveThread(tab.id, true), (t) => ({ ...t, archivedAt: Date.now() }));
@@ -399,7 +421,7 @@ function sideColumn(s: ShellState) {
   /** The shown column's width, dragged: its tab's own from then on (a percent of the chat's row). */
   const sizeSide = (size: number) =>
     s.setSides((all) => {
-      const was = all[s.sideKey] ?? closedSide;
+      const was = all[s.sideKey] ?? s.firstSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
   return { updatePanes, openBeside, hideSide, toggleSide, closeSideTab, sizeSide };

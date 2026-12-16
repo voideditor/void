@@ -29,15 +29,15 @@ import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
 import { useShell, type AgentChat, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
-import { KeptSideChats, shownSideChat, SIDE_WIDTH, useSideWidth } from "./SideChats";
-import { openRunning } from "./sideTabs";
+import { KeptSideChats, shownSideChats, SIDE_WIDTH, useSideWidth } from "./SideChats";
+import { openRunning, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
 import { Keys } from "./ui/Keys";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
-import { pastMerge, useSeen } from "./seen";
+import { pastMerge, seenBeside, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
 import { useChangesFirst } from "./changesFirst";
 
@@ -78,11 +78,11 @@ interface ChatProps {
  * Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (a view drawn over the page, which
  * would hide them); else they go where there's room, a menu's submenu beside it as it's read, to its right.
  */
-const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElement | null) => (sideShown && panes.side.find((t) => t.key === panes.shown)?.kind === "browser" ? chatPane : null);
+const popupBoundaryOf = ({ sideShown, panes }: ShellModel, chatPane: HTMLDivElement | null) => (sideShown && shownTabs(panes).some((t) => t.kind === "browser") ? chatPane : null);
 
 /** The review run in front in the column beside the chat, if one is: its row in Past Reviews is picked out. */
 function frontRun({ sideShown, panes }: ShellModel): string | null {
-  const front = sideShown ? panes.side.find((t) => t.key === panes.shown) : undefined;
+  const front = sideShown ? shownTabs(panes).find((t) => t.kind === "running") : undefined;
   return front?.kind === "running" && front.pick?.kind === "run" ? front.pick.id : null;
 }
 
@@ -95,7 +95,7 @@ function Shell({ state }: { state: AppState }) {
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   const kept = useKeptChats(shell.thread?.id, state.threads);
-  const sideKept = useKeptChats(shownSideChat(shell), state.threads);
+  const sideKept = useKeptChats(shownSideChats(shell), state.threads);
   useTeamsRead(state.cloud);
   // Over the input box, the task's green button: what's done with its work (ShipButton).
   const page = { shell, actions, suggestion: shipSuggestion(shell, actions) };
@@ -298,14 +298,28 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
             </Group>
           </PopupBoundary.Provider>
         </Panel>
-        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} />}
+        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} boardActions={actions} />}
       </Group>
     </OpenAttachment.Provider>
   );
 }
 
-function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats> }) {
+/**
+ * The column's Board (docs/design.md, The side column): the task's project's board as its page has it (its name, filter and
+ * ⋯, its groups and rows), condensed, and no box under it: the task's own input box is beside it.
+ */
+function SideBoard({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
+  const project = shell.state.projects.find((p) => p.id === shell.at?.projectId);
+  // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
+  const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
+  const scope = useMemo((): Scope | null => (project ? { kind: "project", project } : null), [project]);
+  return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed />;
+}
+
+function SideColumn({ shell, toggles, actions, kept, boardActions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; boardActions: ShellActions }) {
   const asking = useConfirming();
+  // Its project's board, in a project.
+  const board = shell.state.projects.some((p) => p.id === shell.at?.projectId) ? <SideBoard shell={shell} actions={boardActions} /> : null;
   const connecting = useConnectingGitHub();
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
@@ -328,6 +342,7 @@ function SideColumn({ shell, toggles, actions, kept }: { shell: ShellModel; togg
             chats={shell.sideChats}
             canChat={canChat}
             chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
+            board={board}
           />
         </Suspense>
       </Panel>

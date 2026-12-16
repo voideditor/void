@@ -228,9 +228,10 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
- * newest first), those shared from elsewhere too (to read); then the box that makes another.
+ * newest first), those shared from elsewhere too (to read); then the box that makes another. `condensed`, in a task's side
+ * column: the same, closer in, its columns going as it narrows (ui.css), no box.
  */
-export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
+export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -263,8 +264,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
     />
   );
   return (
-    <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
+    <div className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
+      <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} condensed={condensed} />
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
           {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
@@ -319,12 +320,13 @@ const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.
  * A board's name (a project's renamed in place, double-clicked); and, kept at the top right of its column as its tasks scroll,
  * its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's).
  */
-function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actions }: { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions }) {
+function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actions, condensed }: { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions; condensed: boolean }) {
   const project = scope.kind === "project" ? scope.project : null;
   const [renaming, setRenaming] = useState(false);
   return (
     <>
-      <header className="bar page-title board-bar">
+      {/* The page's title bar; in a task's side column, a pane's bar (not the page's: the task's is). */}
+      <header className={clsx("bar board-bar", { "page-title": !condensed })}>
         {renaming && project ? (
           <NameInput
             className="board-rename"

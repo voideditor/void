@@ -131,6 +131,11 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await openTask("Talk");
   const box = ".thread-composer .composer textarea";
   await page.locator(box).waitFor();
+  // A task's side panel starts shown (its board above, a new tab below): hidden, so the box is first
+  // measured at the chat's full width, as before.
+  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor();
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side").waitFor({ state: "detached" });
   const empty = await measured(box);
   await page.fill(box, LONG);
   await sleep(100);
@@ -139,7 +144,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   const sizes = await through("the chat's input box, the window made narrower and wider", box, windows);
   const [narrow, wide] = [sizes.find((m) => m.label === "900 wide"), sizes.find((m) => m.label === "1700 wide")];
   check(narrow.width < wide.width && narrow.has > wide.has, "narrower, it's taller; wider, shorter", { narrow, wide });
-  // The side panel starts closed: shown, hidden, and shown again, its edge to drag.
+  // The side panel, hidden: shown, hidden, and shown again, its edge to drag.
   await through("the chat's input box, the side panel shown and hidden, its edge and the sidebar's dragged", box, [
     ["side panel shown", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],
     ["side panel hidden", () => page.click('.panel-toggles button[aria-label="Side panel"]').then(() => sleep(250))],

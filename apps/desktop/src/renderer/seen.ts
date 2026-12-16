@@ -4,7 +4,7 @@ import { api } from "./api";
 import { queryClient, statusQuery, updateState } from "./queries";
 
 /** Its task's chats: in its worktree or its branches' (a repository's), else linked to its own chat. */
-function taskChats(state: AppState, thread: Thread): Thread[] {
+export function taskChats(state: AppState, thread: Thread): Thread[] {
   if (thread.worktreePath === null) {
     const root = thread.taskId ?? thread.id;
     return state.threads.filter((t) => t.id === root || t.taskId === root);
@@ -22,6 +22,17 @@ export function useSeen(state: AppState, thread: Thread | null): void {
   useEffect(() => {
     if (id) void updateState(() => api.setSeen(id)).catch(() => {});
   }, [id, finished]);
+}
+
+/**
+ * The state with the chat shown's task seen as far as it's finished (its row on the board beside it never blue: useSeen marks
+ * it seen a frame after its agents finish, through the main process).
+ */
+export function seenBeside(state: AppState, thread: Thread | null | undefined): AppState {
+  if (!thread) return state;
+  const ids = new Set(taskChats(state, thread).map((t) => t.id));
+  const finished = Math.max(0, ...state.threads.flatMap((t) => (ids.has(t.id) ? [t.finishedAt ?? 0] : [])));
+  return { ...state, threads: state.threads.map((t) => (ids.has(t.id) && (t.seenAt ?? 0) < finished ? { ...t, seenAt: finished } : t)) };
 }
 
 /** Its task's pull request merged, as the page last read its status: written to, it goes on on a new branch first. */

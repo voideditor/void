@@ -308,6 +308,32 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
+  // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
+    await page.locator('.kanban .task-row[data-title="Fix totals"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    const panel = page.locator(".menu .schedule").last();
+    await panel.waitFor();
+    // Into the panel as a hand goes (a jump straight there shuts a submenu, as Radix reads it), then clicked.
+    const into = async (target) => {
+      const box = await target.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+      await target.click();
+    };
+    await into(panel.locator(".schedule-option", { hasText: "Never" }));
+    await sleep(300);
+    await shot("repeats");
+    await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
+    await sleep(200);
+    await shot("repeats-weekly");
+    await into(panel.locator(".schedule-option", { hasText: "Monthly" }));
+    await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
+    await sleep(200);
+    await shot("repeats-monthly");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(0, 400);
+  }
   // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
@@ -482,16 +508,18 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await pickMode("3");
   }
 
-  // Its column: a task with changes opens with them beside it (Changes in front, their totals over everything); a new tab, +.
+  // Its column, shown as a task opens: its project's board above, condensed; its changes under it (with none, a new tab).
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  const changesFirst = (await page.locator('.side .side-tab[data-side-tab="changes"]').count()) > 0;
-  if (changesFirst) {
-    await sleep(1200);
-    await shot("side-changes");
-    await page.click('.side-tabs button[aria-label="New tab"]');
-  }
+  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor();
+  await sleep(1200);
+  await shot("side-board");
+  // Its bottom half shut (its tabs' ×): the column one again, its board in it; a new tab, +.
+  const lowClose = page.locator('.side-tabs[data-place="low"] .side-tab-close');
+  while ((await lowClose.count()) > 0) await lowClose.first().click();
+  await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
+  const changesFirst = false;
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
     await openByHand();
@@ -506,6 +534,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
     await sleep(1200);
     await shot("side-changes");
+    // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
+    const tab = await page.locator('.side-tab[data-side-tab="changes"]').boundingBox();
+    const body = await page.locator(".side-body").first().boundingBox();
+    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.8, { steps: 16 });
+    await sleep(200);
+    await shot("side-drop");
+    await page.mouse.up();
+    await sleep(600);
+    await shot("side-split");
     await open("Files");
   }
   await shot("side-files");

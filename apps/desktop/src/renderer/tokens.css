@@ -47,8 +47,8 @@
   --on-auto: #ffffff;
   --auto-star-a: #60a5fa;
   --auto-star-b: #c084fc;
+  --auto-gleam: rgb(255 255 255 / 0.6);
   /* The core of the sheen crossing it once it's picked: white on the black button. */
-  --auto-gleam: rgb(255 255 255 / 0.7);
   --rainbow-1: #ff5f6d;
   --rainbow-2: #ffc371;
   --rainbow-3: #4ade80;
@@ -142,8 +142,8 @@
     --on-auto: #0c0c10;
     --auto-star-a: #2563eb;
     --auto-star-b: #9333ea;
+    --auto-gleam: rgb(16 16 24 / 0.16);
     /* On the whitish button, its sheen's core in its stars' violet. */
-    --auto-gleam: rgb(147 51 234 / 0.45);
     --rainbow-1: #e11d48;
     --rainbow-2: #d97706;
     --rainbow-3: #16a34a;

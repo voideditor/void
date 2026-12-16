@@ -139,8 +139,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
     return text;
   };
-  const sideTabs = () => page.locator(".side-tabs .side-tab").evaluateAll((els) => els.map((el) => el.innerText.trim()));
-  const shownSideTab = () => page.locator('.side-tabs .side-tab-main[data-state="active"]').innerText();
+  // The column's own tabs, in its top half (its bottom half, split, has its own: lowTabs).
+  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab').evaluateAll((els) => els.map((el) => el.innerText.trim()));
+  const shownSideTab = () => page.locator('.side-tabs[data-place="top"] .side-tab-main[data-state="active"]').innerText();
+  const lowTabs = () => page.locator('.side-tabs[data-place="low"] .side-tab').evaluateAll((els) => els.map((el) => el.innerText.trim()));
   const menuOn = async (locator) => {
     await locator.click({ button: "right" });
     await page.locator(".menu").waitFor();
@@ -184,16 +186,19 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 
-  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, closed till then, with just that tab
+  // ---- clicking one opens it in the Files tab beside the chat, at its line: the column, shown from the start (its project's
+  // board above a new tab), with that tab at the end of its top half
   const fileTabs = () => page.locator(".file-tab").evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.classList.contains("selected") ? " *" : ""}`));
-  check((await page.locator(".side").count()) === 0, "the column beside the chat starts closed");
+  await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
+  const startsWith = { top: await sideTabs(), low: await lowTabs() };
+  check(JSON.stringify(startsWith) === JSON.stringify({ top: ["Board"], low: ["New tab"] }), "the column beside the chat starts shown: its project's board above a new tab", startsWith);
   await links.first().click();
   const target = page.locator(".code-editor .cm-marked-line");
   await target.waitFor({ timeout: 10000 });
   check(
-    JSON.stringify(await sideTabs()) === '["Files"]' && (await shownSideTab()) === "Files" && JSON.stringify(await fileTabs()) === '["app.ts *"]',
-    "clicking opens the file in the Files tab beside the chat, the column's only tab",
-    { side: await sideTabs(), files: await fileTabs() },
+    JSON.stringify(await sideTabs()) === '["Board","Files"]' && (await shownSideTab()) === "Files" && JSON.stringify(await lowTabs()) === '["New tab"]' && JSON.stringify(await fileTabs()) === '["app.ts *"]',
+    "clicking opens the file in the Files tab beside the chat, in front at the end of the column's top half, the new tab under it as it was",
+    { side: await sideTabs(), low: await lowTabs(), files: await fileTabs() },
   );
   // Its path in a tooltip of the app's (no native title).
   await page.locator(".file-tab.selected .label").hover();
@@ -225,7 +230,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await links.first().click();
   await until(async () => JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]');
   await target.waitFor({ timeout: 5000 });
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files"]) && JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]', "opening a file again uses its tab", { side: await sideTabs(), files: await fileTabs() });
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Board", "Files"]) && JSON.stringify(await fileTabs()) === '["app.ts *","README.md"]', "opening a file again uses its tab", { side: await sideTabs(), files: await fileTabs() });
   check(await until(inView, 3000), "and goes back to its line");
   await links.nth(3).click();
   await until(async () => (await fileTabs()).includes("logo.png *"));
@@ -244,7 +249,7 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   const webLink = reply.locator('a[href="https://example.com"]');
   await webLink.click();
   await until(async () => (await browsers()) === 1, 5000);
-  const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened) };
+  const inBrowser = { browsers: await browsers(), shown: await page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab"), outside: await app.evaluate(() => globalThis.__opened) };
   await webLink.click({ modifiers: ["Meta"] });
   await until(async () => (await app.evaluate(() => globalThis.__opened)).length === 1, 5000);
   const outside = { browsers: await browsers(), opened: await app.evaluate(() => globalThis.__opened) };
@@ -254,8 +259,8 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     { inBrowser, outside },
   );
   // Clicked again (another tab in front meanwhile), and double-clicked: it opens once, as in a browser; its tab comes to the front.
-  const shownTab = () => page.locator(".side-tabs .side-tab.selected").getAttribute("data-side-tab");
-  await page.locator('.side-tabs .side-tab:not([data-side-tab="browser"]) .side-tab-main').first().click();
+  const shownTab = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected').getAttribute("data-side-tab");
+  await page.locator('.side-tabs[data-place="top"] .side-tab:not([data-side-tab="browser"]) .side-tab-main').first().click();
   await until(async () => (await shownTab()) !== "browser", 3000);
   const before = await shownTab();
   await webLink.click();
@@ -326,15 +331,15 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     check(/^-a \/.+\.app /.test(editorArgs ?? "") && editorArgs.endsWith(` ${FEATURE}/src/app.ts`), `${editors[0].name} opens it in that app`, opened());
   }
 
-  // ---- + adds a new tab at the end
-  await page.click('.side-tabs button[aria-label="New tab"]');
-  await page.locator(".side-new").waitFor();
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "New tab"]) && (await shownSideTab()) === "New tab", "+ adds a new tab at the end", await sideTabs());
+  // ---- + adds a new tab at the end (the top half's +, in that half)
+  await page.click('.side-tabs[data-place="top"] button[aria-label="New tab"]');
+  await page.locator('.side-body[data-place="top"] .side-new').waitFor();
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Board", "Files", "New tab"]) && (await shownSideTab()) === "New tab", "+ adds a new tab at the end", await sideTabs());
   await shot("new-tab");
   await openByHand(page);
-  await page.click('.side-new-option:has-text("CI")');
+  await page.click('.side-body[data-place="top"] .side-new-option:has-text("CI")');
   await until(async () => (await shownSideTab()) === "CI");
-  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Files", "CI"]), "which becomes what's chosen where it is", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === JSON.stringify(["Board", "Files", "CI"]), "which becomes what's chosen where it is", await sideTabs());
 
   // ---- the agent is told to write files so
   await page.fill(".thread-composer textarea", "/system");

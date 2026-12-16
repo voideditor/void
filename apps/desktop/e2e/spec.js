@@ -188,6 +188,14 @@ const status = (id, state) => ["item_status", { id, status: state }];
   };
   await openTask("Plan the app");
   await page.locator(".messages .message", { hasText: "Plan the app" }).waitFor();
+  // Its column starts shown (its project's board above a new tab): its tabs closed till it hides, as these checks are about the chat at full width.
+  const sideTab = page.locator(".side .side-tab");
+  await sideTab.first().waitFor({ timeout: 5000 });
+  for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {
+    await sideTab.first().hover();
+    await sideTab.first().locator(".side-tab-close").click();
+    await until(async () => (await sideTab.count()) < left, 3000);
+  }
 
   // ---- the chat's header, at its left: Back, then its tabs side by side, its mode's (Chat, or Swarm Manager) and Tests, then +
   // (a new agent); Chat at first
@@ -798,13 +806,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
   check(same(unmarked(listed[1]), asListed.filter((i) => i.state === "done")), "with states, only the items in them", listed[1]);
 
   // ---- with the browser beside the chat (a view of its own, over the page): an item's last button's tooltip shows inside the
-  // chat's pane, not under the page. The column opens on a new tab (its button; or, shown already with the chat's changes,
-  // their tab closed, a new tab in its place).
-  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  else {
-    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
-    await page.locator('.side button[aria-label="Close Changes"]').click();
-  }
+  // chat's pane, not under the page. The column opens on a new tab (its button: its tabs were closed as the task opened, so
+  // its changes since haven't opened it).
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.click('.side-new-option:has-text("Browser")');
   await page.locator(".browser-address").waitFor({ timeout: 5000 });
   await item(1).locator(".spec-line").hover();
@@ -860,14 +864,16 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await resume.click();
   await until(() => userTexts().at(-1) === "[keep going]", 5000);
   const resumed = await until(replying, 5000);
+  // Going in the chat itself, its input's button Stop: the app counts a reply from when it's asked for, a moment before that.
+  const going = await until(async () => (await sendButton()) === "Stop", 5000);
   const during = await resume.count();
   await until(async () => !(await replying()), 15000);
   await sleep(500);
   const afterKeepGoing = await resume.count();
   check(
-    resumeShown.label === "Resume" && resumeShown.send === "Send" && userTexts().at(-1) === "[keep going]" && !!resumed && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
+    resumeShown.label === "Resume" && resumeShown.send === "Send" && userTexts().at(-1) === "[keep going]" && !!resumed && !!going && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
     "stopped with items left, Resume shows over the input box (Send stays Send); it sends [keep going], not an item, and a reply goes on, Resume gone while it does and once it ends as the agent ended it, items left or not",
-    { resumeShown, sent: userTexts().slice(-2), resumed, during, afterKeepGoing, items: (await items()).length, itemsBefore },
+    { resumeShown, sent: userTexts().slice(-2), resumed, going, during, afterKeepGoing, items: (await items()).length, itemsBefore },
   );
 
   // ---- a secret the agent asks for names an item by its number: under that item, on a gray rounded card

@@ -365,13 +365,17 @@ const RECORDER = `(() => {
   }
   await replied();
 
-  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Opened
-  // by its button, on a new tab; or, the chat with changes opening with them beside it, their tab closed, a new tab in its place.
-  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  else {
-    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
-    await page.locator('.side button[aria-label="Close Changes"]').click();
+  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Shown as
+  // the chat opens, its project's board above and its changes below (the chat with changes opening with them beside it; else a
+  // new tab): their tabs closed, a new tab in their place, the column's only tab.
+  for (const kind of ["board", "changes"]) {
+    const tab = page.locator(`.side .side-tab[data-side-tab="${kind}"]`);
+    if ((await tab.count()) === 0) continue;
+    await tab.hover();
+    await tab.locator(".side-tab-close").click();
+    await sleep(300);
   }
+  await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   const sideView = () => {
     const code = [...document.querySelectorAll(".changes .diff-code")].find((c) => c.textContent.includes("export"));
     return {

@@ -203,7 +203,7 @@ export type Theme = "system" | "light" | "dark";
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
 /** A pane opened, as usage data names it: a side tab chosen from the New tab, or the Tests tab. */
-export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running";
+export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running" | "board";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
 export interface FolderSetting {
@@ -330,19 +330,25 @@ export interface Thread {
 export type Priority = "urgent" | "high" | "medium" | "low";
 export const PRIORITIES: readonly Priority[] = ["urgent", "high", "medium", "low"];
 
-/** How often a recurring task is asked again: each hour, day or week (its Schedule says when in it). */
-export type Every = "hour" | "day" | "week";
+/** How often a recurring task is asked again: every so many minutes, hours, days, weeks or months (its Schedule says when in them). */
+export type Every = "minute" | "hour" | "day" | "week" | "month";
 
 /**
- * When a recurring task's asked again: every `every`, at `minute` past the hour; a day's and a week's at `hour` too (0 to
- * 23, this computer's clock); a week's on `days` too (0 Sunday to 6 Saturday, one at least). All three are kept whatever
- * `every` is, so going from hourly to daily keeps its minute, daily to weekly its time, and back again keeps them too.
+ * When a recurring task's asked again, as a calendar's repeat is (RFC 5545's RRULE: FREQ, INTERVAL, BYMINUTE, BYHOUR, BYDAY,
+ * BYMONTHDAY): every `interval` (missing, 1) `every`s, counted from `from` (when it was set; missing, now); an hour's at
+ * `minute` past it; a day's, a week's and a month's at `hour`:`minute` too (0 to 23, this computer's clock); a week's on
+ * `days` (0 Sunday to 6 Saturday, one at least); a month's on its `date` (1 to 31; a shorter month, its last day; missing,
+ * the day it was set). Every field is kept whatever `every` is, so going from hourly to daily keeps its minute, daily to
+ * weekly its time, and back again keeps them too.
  */
 export interface Schedule {
   every: Every;
+  interval?: number;
   minute: number;
   hour: number;
   days: number[];
+  date?: number;
+  from?: number;
 }
 
 /** A task made again and again in its project, on its schedule: each time, its task asked its words again (made, if it's gone). */

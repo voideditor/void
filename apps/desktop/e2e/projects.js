@@ -491,8 +491,14 @@ const threads = () =>
     await openByHand(page);
     await page.click('.side-new-option:has-text("Changes")');
   } else await changesTab.locator(".side-tab-main").click();
-  const listed = await page.locator(".side-body", { hasText: "notes.txt" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
-  check(listed, "its Changes: the files not committed yet", await page.evaluate(() => ({ tabs: [...document.querySelectorAll(".side-tabs .side-tab .label")].map((e) => e.textContent), body: document.querySelector(".side-body")?.innerText.slice(0, 600) })));
+  // The body of the half its Changes tab is in (the column's split, its board in the other).
+  const changesPlace = await changesTab.evaluate((el) => el.closest(".side-tabs").dataset.place);
+  const listed = await page.locator(`.side-body[data-place="${changesPlace}"]`, { hasText: "notes.txt" }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  check(
+    listed,
+    "its Changes: the files not committed yet",
+    await page.evaluate((place) => ({ tabs: [...document.querySelectorAll(".side-tabs .side-tab .label")].map((e) => e.textContent), body: document.querySelector(`.side-body[data-place="${place}"]`)?.innerText.slice(0, 600) }), changesPlace),
+  );
   await shot("no-commits");
 
   // Once it has a commit, a new chat gets a worktree of its own again, and the folder's row stays with its chat.

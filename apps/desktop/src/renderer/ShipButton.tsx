@@ -1,12 +1,12 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow } from "lucide-react";
-import { useEffect, useState } from "react";
-import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipMode, type ShipState } from "../shared/ship";
+import { useEffect, useState, type AnimationEvent } from "react";
+import { runs as actsAlone, SHIP_ASKS, type ShipMode, type ShipState } from "../shared/ship";
 import type { AppState, Worktree } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
 import { updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
-import { viewOf, workOf, type ShipAction } from "./shipView";
+import { beginsFor, clickable, viewOf, workKey, workOf, type ShipAction } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
 import { Tip } from "./Tip";
 
@@ -33,10 +33,7 @@ export interface PrTab {
 
 const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge };
 
-/** The tasks whose run began as they were shown idle in a mode that goes by itself: each once a run of the app. */
-const begun = new Set<string>();
-
-type Actions = Pick<ShellActions, "askWithSkill" | "startShipping">;
+type Actions = Pick<ShellActions, "askWithSkill">;
 
 /** A click on the Swarm Manager's tab takes the step itself: one that opens the pull request in a mode that goes on by itself waits for it, then goes on; any other ends its run. */
 function after(ship: ShipState, projectId: string, tab: PrTab, action: ShipAction): (() => Promise<AppState>) | null {
@@ -44,10 +41,9 @@ function after(ship: ShipState, projectId: string, tab: PrTab, action: ShipActio
   return ship.runs[tab.worktree] ? () => api.stopShipping(tab.worktree) : null;
 }
 
-/** What a click does: its step asked of the tab's agent (its skill attached), or the task's run begun. */
+/** What a click does: its step asked of the tab's agent (its skill attached); a mode that goes by itself, nothing. */
 function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction) {
-  if (action.do === "wait" || action.do === "none") return;
-  if (action.do === "start") return actions.startShipping(projectId, tab.worktree, SHIP[ship.mode].kind === "pr");
+  if (action.do !== "push" && action.do !== "open" && action.do !== "merge") return;
   const own = tab.agent === null;
   const agents = own && tab.paths.length > 1;
   const asks: Record<typeof action.do, Ask> = {
@@ -62,30 +58,37 @@ function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: st
 /** Auto-push and Auto-merge, the modes that go by themselves to their end: design 289's look (docs/design.md, Ship button). */
 const SKY = new Set<ShipMode>(["auto-push", "auto-merge"]);
 
+/** Whether this computer asks for less motion: then no flourish at all. */
+const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 /**
- * Auto-push or Auto-merge picked (from another mode, not as it's first shown): its flourish, once, till it ends (`end`). The
- * mode last seen kept while rendering, React's way to follow a prop's change: no effect, nothing left running.
+ * Auto-push or Auto-merge picked (from another mode, not as it's first shown): its flourish, once, till its own swell ends
+ * (`end`, on the button: its stars' ends, from inside it, aren't its; another mode picked meanwhile sets it again). The mode last seen kept while
+ * rendering, React's way to follow a prop's change: no effect, no timer, nothing left running.
  */
 function useFlourish(mode: ShipMode) {
   const [seen, setSeen] = useState(mode);
   const [on, setOn] = useState(false);
   if (seen !== mode) {
     setSeen(mode);
-    setOn(SKY.has(mode));
+    setOn(SKY.has(mode) && !still.matches);
   }
-  return { on, end: () => setOn(false) };
+  const end = (e: AnimationEvent) => {
+    if (e.target === e.currentTarget) setOn(false);
+  };
+  return { on, end };
 }
 
 /** Its look: Auto-push's and Auto-merge's sky (else the green), flourishing once it's picked. */
 const lookOf = (mode: ShipMode, flourishing: boolean) => (SKY.has(mode) ? { "data-look": "sky", "data-flourish": flourishing || undefined } : {});
 
-/** The sky behind its words (design 289): its stars, and 291's hairline; picked, a sheen crossing it once. */
-function ShipSky({ gleam, onEnd }: { gleam: boolean; onEnd: () => void }) {
+/** The sky behind its words (design 289): its stars, and 291's hairline; picked, a stripe crossing it once (`gleam`). */
+function ShipSky({ gleam }: { gleam: boolean }) {
   return (
     <span className="ship-sky" aria-hidden>
       {/* 291's hairline: to lose it, this line and its rule (.ship-hairline). */}
       <span className="ship-hairline" />
-      {gleam && <span className="ship-gleam" onAnimationEnd={onEnd} />}
+      {gleam && <span className="ship-gleam" />}
     </span>
   );
 }
@@ -93,8 +96,8 @@ function ShipSky({ gleam, onEnd }: { gleam: boolean; onEnd: () => void }) {
 /**
  * Over the task's input box, centered (docs/design.md, Ship button): the round green button for the mode picked, its agent's
  * name after its words on an agent's tab ("Push (Agent 1)"), then its arrow, the modes' menu. None with nothing to ship. On the
- * Swarm Manager's tab, a mode that goes by itself begins its run once it's shown idle with none (picked since its work was
- * done, say), once.
+ * Swarm Manager's tab, a mode that goes by itself is never clicked: it begins its run once it's shown idle with none (picked
+ * since its work was done, or work made by hand), once for that work.
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
   const statuses = useProjectStatus(projectId);
@@ -104,15 +107,15 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
   const own = tab.agent === null;
   const view = viewOf(ship.mode, own ? ship.runs[tab.worktree] : undefined, workOf(statuses, tab.worktree, tab.paths), own);
   const begin = own && tab.idle && view?.action.do === "start";
+  const work = workKey(statuses, tab.paths);
   useEffect(() => {
-    if (!begin || begun.has(tab.worktree)) return;
-    begun.add(tab.worktree);
+    if (!begin || !beginsFor(tab.worktree, work)) return;
     void updateState(() => api.startShipping(projectId, tab.worktree, false));
-  }, [begin, projectId, tab.worktree]);
+  }, [begin, projectId, tab.worktree, work]);
   if (!view) return null;
   const Icon = ICONS[view.icon];
   const words = (label: string) => (tab.agent ? `${label} (${tab.agent})` : label);
-  const off = view.action.do === "wait" || view.action.do === "none";
+  const off = !clickable(view.action);
   const main = (
     <button type="button" className="ship-button-main" aria-disabled={off || undefined} data-none={view.action.do === "none" || undefined} onClick={() => act(ship, { projectId, tab, actions, base }, view.action)}>
       <span className="ship-button-face">
@@ -122,8 +125,8 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
     </button>
   );
   return (
-    <span className="ship-button" data-mode={ship.mode} {...lookOf(ship.mode, flourish.on)}>
-      {SKY.has(ship.mode) && <ShipSky gleam={flourish.on} onEnd={flourish.end} />}
+    <span className="ship-button" data-mode={ship.mode} {...lookOf(ship.mode, flourish.on)} onAnimationEnd={flourish.end}>
+      {SKY.has(ship.mode) && <ShipSky gleam={flourish.on} />}
       {view.tip ? <Tip label={view.tip}>{main}</Tip> : main}
       <ShipMenu ship={ship} />
     </span>

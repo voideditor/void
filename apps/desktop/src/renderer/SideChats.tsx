@@ -8,7 +8,7 @@ import { sideChatBeingMade, startMaking } from "./making";
 import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
-import { chooseChat, openRunning, unchooseChat } from "./sideTabs";
+import { chooseChat, openRunning, shownTabs, unchooseChat } from "./sideTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -17,10 +17,9 @@ import { report } from "./ui/ErrorPopups";
 /** The column's width till it's dragged, a percent of the chat's row. */
 export const SIDE_WIDTH = 45;
 
-/** The side chat in front in the column shown, if one is. */
-export function shownSideChat({ sideShown, panes }: Shell): string | undefined {
-  const front = sideShown ? panes.side.find((t) => t.key === panes.shown) : undefined;
-  return front?.kind === "chat" ? front.id : undefined;
+/** The side chats in front in the column shown: its top half's, then its bottom half's (split), each if one is. */
+export function shownSideChats({ sideShown, panes }: Shell): string[] {
+  return sideShown ? shownTabs(panes).flatMap((t) => (t.kind === "chat" ? [t.id] : [])) : [];
 }
 
 /** The side chat in front: its input box ready to type in, once it's drawn. */

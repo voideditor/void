@@ -213,17 +213,25 @@ One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming s
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
-When a recurring task's asked again, in a menu (a task's Repeats) or the task box's pill for it (its words, `scheduleText`:
-"Every hour at 15 minutes past" (on the hour: "Every hour on the hour"; never ":15", which reads as a time with its hour cut
-off), "Every day at 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM"),
-252 wide: Never (in Repeats only), Hourly, Daily, Weekly, words across it, each as wide (`--control-md` tall,
-`--radius-sm`, `--text`; pointed at `--hover`, picked `--selected`). Each finer one is kept as it's made coarser, and
-back: hourly, At [23] minutes past the hour (the minute alone in a field 44 wide: typed, or ↑ ↓ a minute on); daily, At a time of day (the system's field,
-`--control-md` tall, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM), that minute kept and an hour
-added; weekly, the week's days too between them, round (28 across, each its letter, its name its label, the week starting
-where this computer's does; one at least on), that time kept. So hourly to daily keeps the minute, daily to weekly the
-time, weekly to daily and back the days. Under them, on a task's, "Next: Today at 3:15 PM" (Tomorrow, or the day's short
-name), `--muted`. In Repeats, what's picked is held till Save (`ScheduleDraft`: under them at their right, a small
+When a recurring task's asked again, as a calendar's repeat is (RFC 5545's RRULE, which Google's, Apple's and Outlook's
+calendars all use: how often, every how many, then when in it), in a menu (a task's Repeats) or the task box's pill for it
+(its words, `scheduleText`: "Every 15 minutes", "Every hour at 15 minutes past" (on the hour: "on the hour"; never ":15",
+which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past", "Every day at 9:15 AM", "Every 3 days at
+9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
+"Every month on the 1st at 9:15 AM"), 384 wide, its kinds as tabs down its left as Settings has them: Never (in Repeats
+only), Minutes, Hourly, Daily, Weekly, Monthly, each a row 96 wide (`--control-md` tall, its words at its left, `--text`;
+pointed at `--hover`, picked `--selected`). Past a line at their right, the picked one's fields, a line each, its word in
+a column of its own so the fields line up: Every [2] hours (a number's field 40 wide: typed, or ↑ ↓ one on, held at its
+ends; minutes 1 to 59, 15 at first; hours to 23; days to 31; weeks to 52; months to 12; 1 at first, a kind picked again
+starting there, as every 2 hours isn't every 2 days); hourly, At [23] minutes past (↑ ↓ round the hour); weekly, On and the
+week's days, round (28 across, each its letter, its name its label, the week starting where this computer's does; one at
+least on); monthly, On day [15] (a shorter month: its last day); daily, weekly and monthly, At a time of day (the system's
+field, its clock button gone: typed, or ↑ ↓ on its hour, minute and AM/PM). Each field's kept as another kind's picked and
+back: hourly to daily keeps the minute, daily to weekly the time, weekly to daily and back the days. Under them, on a
+task's, "Next: Today at 3:15 PM" (Tomorrow, the day's short name within a week, else its date, "Jan 15"), `--muted`. As
+tall as its tabs whatever's picked, so nothing moves. Every so many minutes counts from the minute it was set; the rest
+from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
+Friday two weeks on). In Repeats, what's picked is held till Save (`ScheduleDraft`: at the fields' bottom right, a small
 primary button, a menu entry, so it closes the menu; there only once something's changed), so its row moves only once the menu's
 gone (Moved rows); Escape leaves it as it was. In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
@@ -246,9 +254,12 @@ that go by themselves to their end, in their own look (design 289): the void's i
 whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
 still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks), and
 along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away);
-picked, once, it swells a hair and glows in its stars' colors, its stars come up and a sheen crosses it (0.8s; none
-with reduced motion), else nothing
-moves, all CSS (no canvas, nothing running): its icon and words, then
+picked, once, it comes in like a sticker (1s; none with reduced motion): a hair bigger (1.035) and back, its stars coming
+up, a stripe crossing it, neutral (white on the black ink, a soft grey on the whitish one: no color moves, no glow). Only
+sizes, opacities and the stripe's place move, which the compositor runs off the page's thread (nothing repainted, so the
+page's own work never stalls it); the stripe's there only while it runs, and once it's ended nothing's left running; its
+star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all CSS (no canvas, no
+timer): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
 as its words: another mode picked, it grows or shrinks to fit them, and its menu, open, stays where it opened (its arrow
@@ -274,7 +285,10 @@ can't be told.
 Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push; Create PR, then Merge PR once
 its pull request is open); the mode's name on one that goes by itself (Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for tests",
 "Fixing what failed", "Pushing", "Merging", "Opening the pull request", "Committing"), when it isn't clicked (nothing
-pointed at lightens it); clicked before its run's begun, it begins it. A run that stopped makes it the step by hand again,
+pointed at lightens it): it's never clicked (no pointing hand, a click does nothing), and before its run's begun its
+tooltip says what it does ("Pushes by itself", "Opens a PR by itself", "Opens a PR and merges it by itself"), as it begins by
+itself once it's shown idle with work (once for that work: new work, a commit by hand say, begins it again, as does a mode
+picked). A run that stopped makes it the step by hand again,
 its tooltip why ("A test still fails", "A check still fails", "Not pushed", "Not merged", "The pull request was not
 opened", "Commits not pushed", "Changes not committed", "The reply failed"); clicked, it takes it. Auto-PR leaves the merge
 to you: Merge PR, once its pull request's open. On an agent's tab, the step by hand for its branch, the agent's name after
@@ -292,10 +306,14 @@ background in the list, on the mode the card shows (pointed at, or else the one 
 card. Clicked, or its key pressed (the card's
 switch focused too), it's picked and the menu shuts. Beside them, the card of
 the one pointed at (the last one, as the pointer crosses to it; out of the menu, the one picked's): its diagram, and under it
-Settings. The diagram (216 by 190, every mode's the same size): square boxes (96 by 28, `--radius-xs`, outlined in a line
-darker than `--border`) with only a step's name in them, down a column, an arrow from each to the next, every arrow
+Settings. The diagram (216 by 190, every mode's the same size), on a canvas as a flow editor's is (React Flow's, n8n's): the
+sidebar's color, a well 4 in from the card's edges, top and bottom alike (to the line over Settings), rounded to match, dotted every 12 (dots of
+`--text` at 15%), 10 more of it at each side than the diagram, its boxes in its middle: square
+boxes (96 by 28, `--radius-sm`, in the card's color outlined in a line darker than `--border`, a hair of shadow under them,
+their names 500) with only a step's name in them, down a column, an arrow from each to the next (`--text` at 34%), every arrow
 as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Test, 6 under it,
-with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. In `--text-sm`: "you click", in `--added` (500), at the
+with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. Its
+words on the canvas's color, so no dot runs through them. In `--text-sm`: "you click", in `--added` (500), its words alone as "pass" and "fail" are, at the
 right of each box that waits for your click, level with it, so it's the same to every box; under where the loop forks, at
 the arrow's right, "pass", or "always", before a last step taken by itself (Auto-PR's "pass" comes and goes with its loop). With Fix
 failures on, a small loop, its corners rounded: out of the middle of Test's bottom, the point the arrow on to the last step
@@ -308,14 +326,18 @@ switches open under it at once, the card reaching down past the list (over the b
 open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
 eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
 whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first, but on Auto-PR), the loop, and under it Max loops (how many rounds of fixes
-at most, 3 at first, 1 to 9: its number between a small − and +, `Minus`, `Plus`, each a tooltip's "Fewer loops"/"More loops"; Fix
-failures off, its words and number `--faint`, both off); then, on the two that take their last step themselves, Push anyway
+at most, 3 at first, 1 to 9: its number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit
+pointed at as a switch's is; never off: it changes with Fix failures off too, kept for when it's on, and at either end a
+click leaves it there); then, on the two that take their last step themselves, Push anyway
 (Merge anyway), the last arrow's words. A mode you click (Push, Create PR) has none: a fix loop is for a run that goes on by
-itself. Settings is there on every mode, off (40%) on one with none; a row a mode can never use isn't shown (Push's
+itself. Settings is there on every mode and opens and shuts on every one (nothing in it is ever off, dimmed or shown a
+not-allowed cursor); a row a mode can never use isn't shown (Push's
 and Create PR's, all; Auto-PR's Merge anyway), its room kept, so nothing moves. Each switch has one part of the
-diagram, and changes nothing else. Pointed at (or focused from the keyboard): that part as a click would make it, faded
-(40%): Fix failures, the loop and its "fail" coming (or going); Push anyway, the words the other way ("always", or "pass"). Clicked:
-kept at once, its part there as it now is, not faded, till it's pointed at again.
+diagram, and changes nothing else: pointed at, nothing in the diagram changes; clicked, it's kept at once and its part
+changes there (Fix failures, the loop and its "fail" coming or going; Push anyway, the words the other way, "always" or
+"pass"). A row whose setting isn't as it first was has its own reset, there only then: a small icon button as every one is
+(`RotateCcw` 12, `--hover` and the pointing hand pointed at, its tooltip "Reset to default") just before the row's control,
+so the control never moves as it comes and goes; clicked, that setting's as it first was, and it goes.
 
 ### Pill — `.pill`
 
@@ -1033,17 +1055,33 @@ last change, as it's left, and as it closes; no Save button.
   as the commit is; clicked, its task's page, on its Past Tests, showing that run, its Back back to the bot's page, on
   Runs ("Back to Tests"). With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
-- **The side column** (`SidePanel`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar (side chats,
-  Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
+- **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
+  (Board, side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it
   (⌥⌘B). Every tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
   (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
   terminal and browser tabs; its width (dragged, kept for that tab; at first 45%; 220 at the least); and its folder, that tab's worktree (an
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
-  Another tab shown shows its column as it was left there, in the frame it's clicked, never another's; a tab made (+)
-  starts with its own, hidden, with no tabs; a tab whose column's never been opened opens it, Changes in front, once its
-  branch has changes (its lines since it left its base, as its tab counts them): as it's shown, or as they come; from then
-  on, as it's left.
+  Another tab shown shows its column as it was left there, in the frame it's clicked, never another's. A task's chat in a
+  project (its own, each agent's, a tab made with +, one a box just started) starts with its column shown, split: its project's
+  board above (Board: the board as its page has it, its name, filter and ⋯, its groups and rows, condensed: 12 in from its
+  sides, its header not moving the window, and as it narrows its columns go, least needed first, keeping what Linear's list
+  keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480; no box under it,
+  the task's own input box being beside it; a row clicked opens its task), a new tab under it; once its branch has changes
+  (its lines since it left its base, as its tab counts them), Changes in that new tab's place, as it's shown or as they
+  come; from then on, as it's left. That's so however it's first changed, on screen or not (an agent's page opened in it):
+  a task started from the board's box keeps the board's column only if it had tabs. A chat in no project starts with none. A new tab's choices have Board too (with a project).
+  Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
+  header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
+  least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click
+  stays a click) follows the pointer as its look (below); along a bar it
+  slides the others aside, dropped among them it goes there; over the column's bottom half (not split), that half is lit
+  (`--accent` at 10%, outlined in it at 40%), and let go there, the column splits, the tab alone below; split, a half it's
+  over is lit, and let go, it goes to that half's end (onto a bar's tabs, among them). What's dragged looks as the tab sits
+  in its bar (picked out only if it's the one shown, never as pointed at), a hair of `--border` outline and shadow round it;
+  where it was, and where it'd go among a bar's tabs, only empty room (no faint copy). One half's last tab dragged to the
+  other, the column's one again, as it is when a half's last tab is closed. While a tab's dragged, a browser tab's page hides
+  (it'd take the pointer from the drag). Keys act on the half with the focus (⌘W closes its tab), else the top's.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   Uncommitted, then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
@@ -1109,9 +1147,10 @@ last change, as it's left, and as it closes; no Save button.
   gone (what its report said, or task_output gave, stays in the chat).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its branch's lines at
-  its right, +N −M, as its task's tabs count them) and Files, Terminal and Browser, PR and CI (without a folder, Browser and
-  PR alone).
+  (`Layers`, beside a chat; one open already shows, and the new tab goes); then Board (`LayoutList`, with a project: its
+  board, condensed); then in pairs Changes (with its branch's lines at its right, +N −M, as its task's tabs count them) and
+  Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
+  from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its
   tab in the New tab's place, named Side Chat 1, Side Chat 2… (numbered among its column's side chats, oldest first), `MessageSquare`
   before its name; there at once, whole, its input box ready to type in, while it's saved (`making.ts`). A chat as any:

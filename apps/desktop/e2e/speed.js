@@ -605,18 +605,19 @@ function installPointer() {
     within("a group of tool calls, closed", d, SWITCH);
   }
 
-  // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts closed: its
-  // button opens it, on a new tab.
+  // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts shown, its
+  // project's board above and its changes below (a chat with changes opens with them beside it; else a new tab).
   await show(heavyC);
-  // Or, shown already with the chat's changes (a chat with changes opens with them beside it): their tab closed, a new tab in
-  // its place.
+  // Its board's tab closed, then its changes': a new tab in their place, the column's only tab, as the checks below start from.
   await sleep(300);
-  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await click(page.locator('.panel-toggles button[aria-label="Side panel"]'));
-  else {
-    await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
-    await page.locator('.side button[aria-label="Close Changes"]').click();
+  for (const kind of ["board", "changes"]) {
+    const tab = page.locator(`.side .side-tab[data-side-tab="${kind}"]`);
+    if ((await tab.count()) === 0) continue;
+    await tab.hover();
+    await tab.locator(".side-tab-close").click();
+    await sleep(300);
   }
-  await page.waitForFunction(() => !!document.querySelector(".side-body .side-new"));
+  await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   await idle();
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);
   /** The tab of `kind` is in front, its view there (the changes' as soon as it is: its diff may wait on git). */

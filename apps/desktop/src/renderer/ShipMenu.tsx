@@ -1,12 +1,13 @@
-import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, type LucideIcon } from "lucide-react";
 import { Collapsible, DropdownMenu, Switch } from "radix-ui";
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { flowOf, gated, isShipMode, LOOPS, SHIP, SHIP_MODES, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
+import { firstSettings, flowOf, gated, isShipMode, LOOPS, SHIP, SHIP_MODES, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
 import { api } from "./api";
 import { usePopupBounds } from "./popups";
 import { updateState } from "./queries";
 import { ShipDiagram } from "./ShipDiagram";
-import type { DiagramPart } from "./shipLayout";
+import { modePicked } from "./shipView";
+import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
 /** Each mode's icon: Push's and Auto-push's a push, the others' a pull request. */
@@ -22,22 +23,54 @@ const change = (mode: ShipMode, key: keyof ShipSettings, value: boolean | number
     (state) => ({ ...state, ship: { ...state.ship, settings: { ...state.ship.settings, [mode]: { ...state.ship.settings[mode], [key]: value } } } }),
   );
 
-/** Max loops, under Fix failures: how many times at most what fails is fixed, one less or one more at a time (1 to LOOPS.most). */
+/**
+ * A row's reset (docs/design.md, Ship button): there only while its setting isn't as it first was, an icon button as every
+ * small one is (RotateCcw, its tooltip saying what it does), before the row's own control, so nothing moves as it comes and
+ * goes; clicked, the setting's as it first was. Its click is its own (not the row's label's).
+ */
+function Reset({ mode, settings, setting }: { mode: ShipMode; settings: ShipSettings; setting: keyof ShipSettings }) {
+  const first = firstSettings(mode)[setting];
+  if (settings[setting] === first) return null;
+  return (
+    <Tip label="Reset to default">
+      <button
+        type="button"
+        className="icon-button small ship-reset"
+        aria-label="Reset to default"
+        onClick={(e) => {
+          e.preventDefault();
+          change(mode, setting, first);
+        }}
+      >
+        <RotateCcw size={12} />
+      </button>
+    </Tip>
+  );
+}
+
+/**
+ * Max loops, under Fix failures: how many times at most what fails is fixed, one less or one more at a time (1 to LOOPS.most),
+ * changed whether Fix failures is on or not (it's kept for when it is); never off: at either end, a click leaves it there.
+ */
 function Loops({ mode, settings, shown }: { mode: ShipMode; settings: ShipSettings; shown: boolean }) {
-  const { loops, fix } = settings;
+  const { loops } = settings;
+  const to = (by: number) => Math.min(LOOPS.most, Math.max(1, loops + by));
   // − and + say what they do: no tooltips.
-  const step = (by: number, label: string, Icon: typeof Minus, can: boolean) => (
-    <button type="button" className="icon-button small" aria-label={label} disabled={!shown || !fix || !can} onClick={() => change(mode, "loops", loops + by)}>
+  const step = (by: number, label: string, Icon: typeof Minus) => (
+    <button type="button" className="icon-button small" aria-label={label} disabled={!shown} onClick={() => to(by) !== loops && change(mode, "loops", to(by))}>
       <Icon size={12} />
     </button>
   );
   return (
-    <div className="ship-setting ship-loops" data-shown={shown || undefined} data-off={!fix || undefined}>
+    <div className="ship-setting ship-loops" data-shown={shown || undefined}>
       <span className="label">Max loops</span>
-      <span className="ship-loops-stepper">
-        {step(-1, "Fewer loops", Minus, loops > 1)}
-        <span className="ship-loops-value">{loops}</span>
-        {step(1, "More loops", Plus, loops < LOOPS.most)}
+      <span className="ship-setting-end">
+        {shown && <Reset mode={mode} settings={settings} setting="loops" />}
+        <span className="ship-loops-stepper">
+          {step(-1, "Fewer loops", Minus)}
+          <span className="ship-loops-value">{loops}</span>
+          {step(1, "More loops", Plus)}
+        </span>
       </span>
     </div>
   );
@@ -48,50 +81,49 @@ function Loops({ mode, settings, shown }: { mode: ShipMode; settings: ShipSettin
  * Settings under it, which opens (and shuts) their switches under it at once, nothing over them moving: Fix
  * failures (the loop), Max loops under it, and Push anyway (Merge anyway: the last arrow's words) on the two that take their
  * last step themselves; a mode you click does nothing by itself, so it has none (Settings there all the same, off). A row a
- * mode can never use isn't shown, its room kept, so nothing moves. Open or shut, it stays so for every mode. A
- * switch pointed at (or focused): its one part of the diagram as a click would make it, faded, nothing else changing;
- * clicked, it's so, as it is (till it's pointed at again).
+ * mode can never use isn't shown, its room kept, so nothing moves. Open or shut, it stays so for every mode. Pointing at a
+ * switch changes nothing in the diagram: clicked, its part changes there. A row whose setting isn't as it first was has a
+ * reset of its own (Reset). Nothing's ever off or dimmed: Settings opens and shuts on every mode (a mode you click has none
+ * to show, its rows' room kept), and Max loops changes whether Fix failures is on or not.
  */
 function ShipCard({ mode, settings, more, onMore }: { mode: ShipMode; settings: ShipSettings; more: boolean; onMore: (open: boolean) => void }) {
-  const [pointed, setPointed] = useState<DiagramPart | null>(null);
   const { auto, kind } = SHIP[mode];
-  const row = (key: "fix" | "anyway", label: string, part: DiagramPart, shown: boolean) => (
-    <label className="ship-setting" data-shown={shown || undefined} onPointerEnter={() => shown && setPointed(part)} onPointerLeave={() => setPointed(null)}>
+  const row = (key: "fix" | "anyway", label: string, shown: boolean) => (
+    <label className="ship-setting" data-shown={shown || undefined}>
       <span className="label">{label}</span>
-      <Switch.Root
-        className="switch"
-        checked={settings[key]}
-        disabled={!shown}
-        onCheckedChange={(on) => (change(mode, key, on), setPointed(null))}
-        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPointed(part)}
-        onBlur={() => setPointed(null)}
-      >
-        <Switch.Thumb className="switch-thumb" />
-      </Switch.Root>
+      <span className="ship-setting-end">
+        {shown && <Reset mode={mode} settings={settings} setting={key} />}
+        <Switch.Root className="switch" checked={settings[key]} disabled={!shown} onCheckedChange={(on) => change(mode, key, on)}>
+          <Switch.Thumb className="switch-thumb" />
+        </Switch.Root>
+      </span>
     </label>
   );
   return (
     <div className="menu ship-card" onKeyDown={ownKeys}>
       <div className="ship-head">
-        <ShipDiagram flow={flowOf(mode, settings)} pointed={pointed} />
+        <ShipDiagram flow={flowOf(mode, settings)} />
       </div>
-      <Collapsible.Root className="ship-more" open={more} onOpenChange={onMore} disabled={!auto}>
+      <Collapsible.Root className="ship-more" open={more} onOpenChange={onMore}>
         <Collapsible.Trigger className="ship-more-toggle">
           <span className="label">Settings</span>
           <ChevronDown size={14} aria-hidden />
         </Collapsible.Trigger>
         <Collapsible.Content className="ship-settings">
-          {row("fix", "Fix failures", "loop", auto)}
+          {row("fix", "Fix failures", auto)}
           <Loops mode={mode} settings={settings} shown={auto} />
-          {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, "gate", gated(mode))}
+          {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, gated(mode))}
         </Collapsible.Content>
       </Collapsible.Root>
     </div>
   );
 }
 
-/** The mode picked: kept at once, the page first (every task's run of the one before gone with it). */
-const pick = (mode: ShipMode) => void updateState(() => api.setShipMode(mode), (state) => ({ ...state, ship: { ...state.ship, mode, picked: true, runs: {} } }));
+/** The mode picked: kept at once, the page first (every task's run of the one before gone with it, each to begin again by itself). */
+const pick = (mode: ShipMode) => {
+  modePicked();
+  void updateState(() => api.setShipMode(mode), (state) => ({ ...state, ship: { ...state.ship, mode, picked: true, runs: {} } }));
+};
 
 /** Between the menu and the button: the menu over it, its left edge the arrow's (moved left only as far as it must, to fit). */
 const GAP = 6;

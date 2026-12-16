@@ -76,7 +76,7 @@
 .changes .commentable .diff-gutter:hover,
 .file-node.selected,
 .file-tab.selected,
-.schedule-option[data-state="on"],
+.schedule-option[data-state="active"],
 .schedule-day[data-state="on"] {
   background: var(--selected);
 }
@@ -1219,33 +1219,72 @@
   -webkit-app-region: no-drag;
 }
 
+/* A menu holding a schedule: as wide as it is (wider than a menu's most). */
+.menu:has(> div > .schedule) {
+  max-width: none;
+}
+
 /*
- * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's): Never, Hourly, Daily, Weekly, words across it;
- * a week's days under them, round, each its letter (its name its label); then At and its time (a minute past the hour,
- * hourly); then, on a task's, when it's next asked, --muted. Pointed at --hover, picked --selected, as every option.
+ * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
+ * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
+ * in --text (pointed at --hover, picked --selected); past a line at their right, the picked one's fields, a line each: its
+ * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
+ * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
+ * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
  */
 .schedule {
-  display: grid;
-  gap: 6px;
-  width: 252px;
+  display: flex;
+  gap: 12px;
+  width: 384px;
 }
 
 .schedule-every {
   display: flex;
+  flex: none;
+  flex-direction: column;
   gap: 2px;
+  width: 96px;
 }
 
 .schedule-option {
-  flex: 1;
   height: var(--control-md);
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
+  text-align: left;
+}
+
+.schedule-fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  outline: none;
+}
+
+.schedule-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+}
+
+.schedule-word {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.schedule-line > .schedule-word:first-child {
+  flex: none;
+  width: 44px;
 }
 
 .schedule-days {
   display: flex;
-  justify-content: space-between;
-  padding: 0 2px;
+  gap: 2px;
 }
 
 .schedule-day {
@@ -1253,17 +1292,6 @@
   height: var(--control-md);
   border-radius: 50%;
   color: var(--text);
-}
-
-.schedule-at {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 8px;
-}
-
-.schedule-at-word {
-  color: var(--muted);
 }
 
 .input.schedule-time {
@@ -1276,15 +1304,24 @@
   display: none;
 }
 
-.input.schedule-minute {
-  width: 44px;
+.input.schedule-number {
+  width: 40px;
   padding: 0;
   text-align: center;
 }
 
 .schedule-next {
-  padding: 0 8px 2px;
+  display: flex;
+  align-items: center;
+  height: var(--control-md);
   color: var(--muted);
+}
+
+/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
+.schedule-save {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
 }
 
 /*
@@ -1456,7 +1493,8 @@
  * and whitish on a dark one, its words the other way; a blue cloud at its top left, a violet one at its bottom right; over
  * them, still, small white stars and larger blue to violet ones (two tiles, as masks); along its bottom, 14 in from either
  * end, half a pixel of the rainbow at 70% (291). Its line and arrow as the green's, a touch stronger than the design's.
- * Picked, once: it swells a hair and glows, its stars come up and a sheen crosses it (0.8s); else nothing moves.
+ * Picked, once: it comes in like a sticker, a hair bigger and back, its stars coming up, a neutral stripe crossing it (1s);
+ * else nothing moves.
  */
 .ship-button[data-look="sky"] {
   position: relative;
@@ -1516,14 +1554,19 @@
   opacity: 0.7;
 }
 
-/* Picked, once (0.8s): it swells a hair and glows in its stars' colors, its stars come up, a sheen crosses it; then still. */
+/*
+ * Picked, once (1s; none where motion's reduced): it comes in like a sticker, a hair bigger (1.035) and back, as its stars
+ * come up and a stripe crosses it, neutral (white on the ink, a soft grey on the light one: no color moves). Only sizes,
+ * opacities and the stripe's place change, which the compositor runs off the page's thread (nothing repainted, so the
+ * page's own work never stalls it); the stripe's there only while it runs, and once it's ended nothing's left running.
+ */
 .ship-button[data-flourish] {
-  animation: ship-glow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: ship-pop 1s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .ship-button[data-flourish] .ship-sky::before,
 .ship-button[data-flourish] .ship-sky::after {
-  animation: ship-stars-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: ship-stars-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .ship-gleam {
@@ -1532,15 +1575,12 @@
   bottom: 0;
   left: -55%;
   width: 55%;
-  background: linear-gradient(100deg, transparent 8%, color-mix(in srgb, var(--auto-star-a) 60%, transparent) 36%, var(--auto-gleam) 50%, color-mix(in srgb, var(--auto-star-b) 60%, transparent) 64%, transparent 92%);
-  animation: ship-gleam 0.8s cubic-bezier(0.45, 0, 0.2, 1) both;
+  background: linear-gradient(100deg, transparent 12%, var(--auto-gleam) 50%, transparent 88%);
+  animation: ship-gleam 1s cubic-bezier(0.45, 0, 0.2, 1) both;
 }
 
-@keyframes ship-glow {
+@keyframes ship-pop {
   35% {
-    box-shadow:
-      0 2px 8px rgb(0 0 0 / 0.16),
-      0 0 18px 3px color-mix(in srgb, var(--auto-star-b) 55%, transparent);
     transform: scale(1.035);
   }
 }
@@ -1577,6 +1617,10 @@
  */
 .ship-menu {
   --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The diagram's canvas (.ship-head), its dots, and its arrows over them. */
+  --ship-canvas: var(--sidebar);
+  --ship-dot: color-mix(in srgb, var(--text) 15%, transparent);
+  --ship-arrow: color-mix(in srgb, var(--text) 34%, var(--ship-canvas));
   z-index: 50;
   display: flex;
   align-items: stretch;
@@ -1593,11 +1637,22 @@
   height: var(--ship-list);
 }
 
-/* Its diagram's room: all the card has over Settings, the diagram in its middle; Settings open, as tall as it was. */
+/*
+ * Its diagram's room: all the card has over Settings, the diagram in its middle; Settings open, as tall as it was. A canvas,
+ * as a flow editor's is (React Flow's, n8n's, Figma's): the sidebar's color (a well under the card's), 4 in from the card's
+ * edges, top and bottom alike (to the line over Settings), rounded to match, dotted every 12 (dots of --text at 15%), so the
+ * boxes sit on it, as much of it over them as under them; 10 more of it at each side than the diagram, clear of its words.
+ */
 .ship-head {
   display: grid;
   flex: 1;
   place-items: center;
+  margin: -6px -8px -6px;
+  padding: 0 10px;
+  border-radius: calc(var(--radius-md) - 4px);
+  background:
+    radial-gradient(circle, var(--ship-dot) 0.9px, transparent 1.2px) center / 12px 12px,
+    var(--ship-canvas);
 }
 
 .ship-menu[data-more] .ship-head {
@@ -1641,7 +1696,7 @@
   padding: 10px 12px 3px;
 }
 
-/* Settings: past a line the card's width, a row as a menu's item, its chevron turned up while open; a mode with none, off (40%). */
+/* Settings: past a line the card's width, a row as a menu's item, its chevron turned up while open; on every mode, never off. */
 .ship-more {
   display: grid;
   gap: 2px;
@@ -1668,16 +1723,26 @@
   cursor: default;
 }
 
-.ship-more-toggle:not(:disabled):hover {
+.ship-more-toggle:hover {
   background: var(--hover);
-}
-
-.ship-more-toggle:disabled {
-  opacity: 0.4;
 }
 
 .ship-more-toggle > svg {
   color: var(--faint);
+}
+
+/*
+ * A row's own end: its control at the row's right, and before it, while its setting isn't as it first was, its reset (a small
+ * icon button, RotateCcw 12, the pointing hand over it: a button on a row), so the control never moves as it comes and goes.
+ */
+.ship-setting-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ship-setting .ship-reset {
+  cursor: pointer;
 }
 
 .ship-more-toggle[data-state="open"] > svg {
@@ -1715,13 +1780,12 @@
   visibility: hidden;
 }
 
-/* Max loops: its number between − and +, both small icon buttons; with Fix failures off, its words --faint and both off. */
-.ship-loops:hover {
-  background: none;
-}
-
-.ship-loops[data-off] > .label {
-  color: var(--faint);
+/*
+ * Max loops: a row as the switches' are (pointed at, --hover), its number between − and +, both small icon buttons, the
+ * pointing hand over them (buttons on a row that's pointed at), never off.
+ */
+.ship-loops .icon-button {
+  cursor: pointer;
 }
 
 .ship-loops-stepper {
@@ -1737,14 +1801,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ship-loops[data-off] .ship-loops-value {
-  color: var(--faint);
-}
-
 /*
- * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
- * --border, so they read as boxes on the menu's own background; arrows and the fix loop (forking from the arrow out of the middle
- * of Review's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a
+ * A mode's diagram (ShipDiagram), on its dotted canvas: square boxes with only a step's name in them (500), down a column, in
+ * the card's color outlined in a line darker than --border, rounded (--radius-sm), a hair of shadow under them, so they sit on
+ * the canvas; arrows and the fix loop (forking from the arrow out of the middle
+ * of Test's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --text at 34% on the
+ * canvas, the words under the fork at the arrow's right in --muted, "you click" at a box's right a chip in --added. Another mode or setting: a
  * box slides or fades, an arrow bends, in 0.3s.
  */
 .ship-diagram {
@@ -1762,7 +1824,7 @@
 
 .ship-diagram path {
   fill: none;
-  stroke: var(--faint);
+  stroke: var(--ship-arrow);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1785,19 +1847,25 @@
   width: 96px;
   height: 28px;
   border: 1px solid var(--ship-line);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   background: var(--input);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
   color: var(--text);
+  font-weight: var(--weight-medium);
   transition:
     top 0.3s var(--ship-ease),
     opacity 0.18s,
     border-color 0.2s;
 }
 
+/* Its words, each on the canvas's color, so no dot runs through them (3 either side, where they'd start without). */
 .ship-words {
   position: absolute;
   top: var(--y);
-  left: 109px;
+  left: 106px;
+  padding: 0 3px;
+  border-radius: var(--radius-xs);
+  background: var(--ship-canvas);
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -1809,28 +1877,23 @@
     color 0.2s;
 }
 
+/* "you click": its words as "pass" and "fail" are (no chip of its own), in --added (500), at the right of the box that waits for your click, level with it. */
 .ship-words.yours {
   color: var(--added);
   font-weight: var(--weight-medium);
 }
 
-/* "you click": at the right of the box that waits for your click, level with it. */
 .ship-words[data-at="box"] {
-  left: 156px;
+  left: 152px;
 }
 
 /* The loop's "fail": at its right, halfway up it. */
 .ship-words[data-at="loop"] {
-  left: 178px;
+  left: 175px;
 }
 
 .ship-diagram .off {
   opacity: 0;
-}
-
-/* A setting pointed at: its one part (the loop, or the last arrow's words) as a click would make it, faded; nothing else. */
-.ship-diagram .ghost {
-  opacity: 0.4;
 }
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
@@ -2481,18 +2544,6 @@
     transition: none;
     animation: none;
   }
-}
-
-/* Repeats' fields over its Save, at their right (Schedule.tsx, ScheduleDraft). */
-.schedule-draft {
-  display: grid;
-  gap: 8px;
-}
-
-.schedule-save {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 2px 2px;
 }
 
 /* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */

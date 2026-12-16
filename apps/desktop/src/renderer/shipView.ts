@@ -27,8 +27,11 @@ export function workOf(statuses: Record<string, WorktreeStatus> | undefined, wor
   };
 }
 
-/** What a click on it does: a step asked of its agent, its run begun, or nothing (its run's at it; or, `none`, its mode has nothing to do). */
+/** What it does: a step a click asks of its agent; or no click at all (`start`, its run's to begin by itself; `wait`, its run's at it; `none`, its mode has nothing to do). */
 export type ShipAction = { do: "push" } | { do: "open" } | { do: "merge"; number: number } | { do: "start" } | { do: "wait" } | { do: "none" };
+
+/** Whether a click on it does something: a step by hand. A mode that goes by itself is never clicked. */
+export const clickable = (action: ShipAction): boolean => action.do === "push" || action.do === "open" || action.do === "merge";
 
 export interface ShipView {
   label: string;
@@ -66,8 +69,8 @@ function byHand(mode: ShipMode, work: ShipWork): ShipView {
 /**
  * The green button over a task's input box (docs/design.md, Ship button), for the mode picked: none with nothing to ship in
  * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (Push, Create PR) says
- * its step; one that goes by itself says its name, its tooltip what it's doing (clicked, nothing), or, before it's begun,
- * begins it; stopped, the step by hand, its tooltip why. Auto-PR leaves the merge to you: Merge PR once it's open. A mode
+ * its step; one that goes by itself says its name and is never clicked, its tooltip what it's doing, or before it's begun what
+ * it does ("Pushes by itself"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-PR leaves the merge to you: Merge PR once it's open. A mode
  * with nothing to do (Push with everything pushed, say) says its name, off, its tooltip why: the button stays as it was.
  */
 export function viewOf(mode: ShipMode, run: ShipRun | undefined, work: ShipWork, own: boolean): ShipView | null {
@@ -78,6 +81,29 @@ export function viewOf(mode: ShipMode, run: ShipRun | undefined, work: ShipWork,
   if (run?.stage === "stopped") return { ...step, tip: run.why ?? null };
   const doing = run ? doingOf(run.stage, mode) : null;
   if (!SHIP[mode].auto || (mode === "auto-pr" && step.action.do === "merge")) return { ...step, tip: doing };
-  const icon = SHIP[mode].kind === "push" ? "push" : "pr";
-  return { label: SHIP[mode].name, icon, action: doing ? { do: "wait" } : { do: "start" }, tip: doing };
+  return byItself(mode, doing);
 }
+
+/** A mode that goes by itself, never clicked: its name, its tooltip what it's doing, or before it's begun, what it does ("Pushes by itself"). */
+function byItself(mode: ShipMode, doing: string | null): ShipView {
+  const icon = SHIP[mode].kind === "push" ? "push" : "pr";
+  return { label: SHIP[mode].name, icon, action: doing ? { do: "wait" } : { do: "start" }, tip: doing ?? SHIP[mode].description };
+}
+
+/** The tab's work as it is, for when its run's begun by itself: each worktree's last commit and its lines not committed. */
+export function workKey(statuses: Record<string, WorktreeStatus> | undefined, paths: string[]): string {
+  return paths.map((path) => ((s) => (s ? `${s.activeAt} ${s.added} ${s.removed} ${s.pushed}` : ""))(statuses?.[path])).join("|");
+}
+
+/** Each worktree's work its run last began by itself for (one entry each, so it never grows past the tasks): none till a mode's picked. */
+const begun = new Map<string, string>();
+
+/** Whether its run begins by itself now: once for its work as it is, so new work (a commit by hand) begins it again, and a run that ends with the same work doesn't. */
+export function beginsFor(worktree: string, work: string): boolean {
+  if (begun.get(worktree) === work) return false;
+  begun.set(worktree, work);
+  return true;
+}
+
+/** A mode picked: each task shown idle with work begins its run once more. */
+export const modePicked = (): void => begun.clear();

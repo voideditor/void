@@ -359,17 +359,25 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(taskPlace.box === 1 && taskPlace.places === 0, "its box has no place: it's set as a task's made, not switched", taskPlace);
   await shot("task");
 
-  // ---- the column beside it: the task's own, closed with no tabs to start; opened, a new tab's there to choose in
+  // ---- the column beside it: the task's own, shown to start, split: its project's board above, a new tab below; its
+  // button hides it
   const side = () =>
     page.evaluate(() => ({
       shown: !!document.querySelector('[data-pane="side"]'),
       tabs: document.querySelectorAll('[data-pane="side"] .side-tab').length,
       pressed: document.querySelector('button[aria-label="Side panel"]')?.getAttribute("aria-pressed"),
     }));
-  check(JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }), "its column starts closed, with no tabs", await side());
+  /** The column's halves, top then bottom: each one's tabs, by kind. */
+  const halves = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.dataset.sideTab)));
+  await until(async () => (await side()).shown, 3000);
+  check(
+    JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["board"], ["new"]]),
+    "its column starts shown, split: its project's board above, a new tab below",
+    { side: await side(), halves: await halves() },
+  );
   await page.locator('button[aria-label="Side panel"]').click();
-  await until(async () => (await side()).shown);
-  check(JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }), "opened, it shows a new tab to choose in", await side());
+  await until(async () => !(await side()).shown);
+  check(JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }), "its button hides it", await side());
 
   // ---- Back: the Kanban again
   await page.locator(".page-title .crumb").click();
@@ -439,7 +447,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first
   await row("Plan the work").click();
   await page.locator(".page-title .crumb").waitFor();
-  check(!(await side()).shown, "another task's column is its own: closed, though the last one's is open", await side());
+  await until(async () => (await side()).shown, 3000);
+  check((await side()).shown, "another task's column is its own: shown, though the last one's is hidden", await side());
   await page.locator('button[aria-label="New agent"]').hover();
   const plusTip = await page.getByRole("tooltip").filter({ hasText: "New agent" }).textContent({ timeout: 5000 }).catch(() => null);
   check(plusTip === "New agent⌘T", "+'s tooltip: New agent, and its keys, ⌘T", plusTip);
@@ -461,20 +470,20 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
   await until(async () => (await shownTab()) === "Swarm Manager");
   check((await shownTab()) === "Swarm Manager", "Swarm Manager shows the task's chat again");
-  // Opened over the Swarm Manager, the column's the Swarm Manager's own: the agent's is its own, hidden, and the Swarm
-  // Manager's is open again as it was left (docs/design.md, The side column).
+  // Hidden over the Swarm Manager, the column's the Swarm Manager's own: the agent's is its own, shown as a task's starts (its
+  // board above a new tab), and the Swarm Manager's is hidden again as it was left (docs/design.md, The side column).
   await page.locator('button[aria-label="Side panel"]').click();
-  await until(async () => (await side()).shown);
+  await until(async () => !(await side()).shown);
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
   await until(async () => (await shownTab()) === "Agent 1");
   await page.waitForTimeout(200);
   const agentColumn = await side();
   await page.locator(".main-tab", { hasText: "Swarm Manager" }).click();
-  await until(async () => (await shownTab()) === "Swarm Manager" && (await side()).shown);
+  await until(async () => (await shownTab()) === "Swarm Manager" && !(await side()).shown);
   const managerColumn = await side();
   check(
-    JSON.stringify(agentColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }),
-    "opened over the Swarm Manager, the column's its own: the agent's is its own, hidden; the Swarm Manager's open again as it was left",
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }),
+    "hidden over the Swarm Manager, the column's its own: the agent's is its own, shown (its board and a new tab); the Swarm Manager's hidden again as it was left",
     { agentColumn, managerColumn },
   );
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();
@@ -511,11 +520,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await row(T.title).locator(".task-share-icon").getAttribute("aria-label")) === "Just me", "the task from before tasks were shared: just you (it isn't shared)");
 
-  // ---- back on the first task: its column as it was left there, open
+  // ---- back on the first task: its column as it was left there, hidden
   await row("Add a footer").click();
   await page.locator(".page-title .crumb").waitFor();
-  await until(async () => (await side()).shown);
-  check((await side()).shown, "back on the first task, its column's open, as it was left", await side());
+  await page.waitForTimeout(200);
+  check(JSON.stringify(await side()) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }), "back on the first task, its column's hidden, as it was left", await side());
 
   // ---- the project's row in the sidebar, from a task: its Kanban
   await page.locator(".sidebar .tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();

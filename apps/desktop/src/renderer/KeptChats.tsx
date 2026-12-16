@@ -7,12 +7,13 @@ import { scrollQuietly } from "./scroll";
 const KEPT_CHATS = 4;
 
 /**
- * The chats shown last (`kept`), the shown one first, each kept while it's there; and their boxes, by chat: one made as a
- * chat's first kept, gone once it isn't.
+ * The chats shown last (`kept`), the shown ones first (the side column's two halves can each show one), each kept while it's
+ * there; and their boxes, by chat: one made as a chat's first kept, gone once it isn't.
  */
-export function useKeptChats(shown: string | undefined, threads: Thread[]) {
+export function useKeptChats(shown: string | readonly string[] | undefined, threads: Thread[]) {
   const [ids, setIds] = useState<string[]>([]);
-  if (shown && ids[0] !== shown) setIds([shown, ...ids.filter((id) => id !== shown)].slice(0, KEPT_CHATS));
+  const front = typeof shown === "string" ? [shown] : (shown ?? []);
+  if (front.some((id, i) => ids[i] !== id)) setIds([...front, ...ids.filter((id) => !front.includes(id))].slice(0, KEPT_CHATS));
   const kept = ids.filter((id) => threads.some((t) => t.id === id));
   const [boxes] = useState(() => new Map<string, HTMLDivElement>());
   for (const id of kept) if (!boxes.has(id)) boxes.set(id, Object.assign(document.createElement("div"), { className: "kept-chat" }));

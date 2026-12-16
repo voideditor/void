@@ -323,6 +323,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
+  // Its column starts split, its board above its changes (its branch has some): the board closed, its changes are the column, as these checks have it.
+  await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
+  await page.locator('.side .side-tab[data-side-tab="board"]').hover();
+  await page.locator('.side .side-tab[data-side-tab="board"] .side-tab-close').click();
+  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor({ state: "detached", timeout: 5000 });
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
   const prRows = await pastRows.evaluateAll((els) =>
@@ -504,7 +509,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
   await openByHand(page);
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background, then changes and files, the terminal and the browser, a PR review and CI Overview", options);
+  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background", "Board", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background, then its project's board, then changes and files, the terminal and the browser, a PR review and CI Overview", options);
   const center = await page.evaluate(() => {
     const body = document.querySelector(".side-body").getBoundingClientRect();
     const groups = [...document.querySelectorAll(".side-new > .side-new-group")].map((g) => g.getBoundingClientRect());
@@ -512,7 +517,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     const [top, bottom] = [groups[0].top, groups.at(-1).bottom];
     return { dx: Math.round((first.left + first.right) / 2 - (body.left + body.right) / 2), dy: Math.round((top + bottom) / 2 - (body.top + body.bottom) / 2), gaps: groups.slice(1).map((g, i) => Math.round(g.top - groups[i].bottom)) };
   });
-  check(Math.abs(center.dx) <= 2 && Math.abs(center.dy) <= 2 && center.gaps.length === 3 && center.gaps.every((g) => g === 12), "all its choices in the middle of the column, nothing folded, their groups 12 apart", center);
+  check(Math.abs(center.dx) <= 2 && Math.abs(center.dy) <= 2 && center.gaps.length === 4 && center.gaps.every((g) => g === 12), "all its choices in the middle of the column, nothing folded, their groups 12 apart", center);
   check((await page.locator('.side-tabs button[aria-label="New tab"]').count()) === 1, "+ stays while the new tab is shown");
   await page.click('.side-tabs button[aria-label="New tab"]');
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab", "New tab"]) && (await page.locator(".side-new").count()) === 1, "and adds another new tab, at the end", await sideTabs());

@@ -220,9 +220,12 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   );
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
-  // pointed at. Opened by its button on a new tab; or, a task with changes opening with them beside it, shown already.
-  if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  const plus = page.locator(".side-tabs .tab-add");
+  // pointed at. The task's column is shown from the start, split, its project's board above a new tab: its own tabs, and the +
+  // here, its top half's.
+  const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.textContent)));
+  await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
+  check(same(await halves(), [["Board"], ["New tab"]]), "the task's column starts shown: its project's board above a new tab", await halves());
+  const plus = page.locator('.side-tabs[data-place="top"] .tab-add');
   await plus.waitFor();
   const looks = () =>
     page.evaluate(() => {
@@ -231,7 +234,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
         const [b, svg] = [el.getBoundingClientRect(), el.querySelector("svg").getBoundingClientRect()];
         return { size: [b.width, b.height], icon: [svg.width, svg.height], bg: getComputedStyle(el).backgroundColor, radius: getComputedStyle(el).borderRadius, color: getComputedStyle(el).color };
       };
-      return { side: look(document.querySelector(".side-tabs .tab-add")), main: look(document.querySelector(".main-header .main-tab-add")) };
+      return { side: look(document.querySelector('.side-tabs[data-place="top"] .tab-add')), main: look(document.querySelector(".main-header .main-tab-add")) };
     });
   await page.mouse.move(0, 0);
   const rest = await looks();
@@ -250,7 +253,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     "the column's + is the task tabs' own: as big, its icon as big, the same gray behind it pointed at",
     { rest, sideHover, mainHover },
   );
-  const sideTabs = () => page.evaluate(() => [...document.querySelectorAll(".side-tab")].map((t) => t.textContent + (t.classList.contains("selected") ? "*" : "")));
+  const sideTabs = () => page.evaluate(() => [...document.querySelectorAll('.side-tabs[data-place="top"] .side-tab')].map((t) => t.textContent + (t.classList.contains("selected") ? "*" : "")));
   const before = (await sideTabs()).length;
   const box = await plus.boundingBox();
   await page.mouse.click(box.x + 2, box.y + 2);
@@ -259,10 +262,10 @@ const appMode = () => readJson("chat-settings.json")?.mode;
 
   // ---- the column's tabs, dragged into another order
   await openByHand(page);
-  await page.locator(".side-new-option", { hasText: "Terminal" }).click();
+  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Terminal" }).click();
   await until(async () => (await sideTabs()).includes("Terminal*"));
   const was = await sideTabs();
-  const side = page.locator(".side-tab");
+  const side = page.locator('.side-tabs[data-place="top"] .side-tab');
   await drag(side.last(), side.first());
   const now = await sideTabs();
   check(same(now, [was.at(-1), ...was.slice(0, -1)]) && now[0] === "Terminal*", "the column's last tab, dragged first, goes first, still shown", { was, now });

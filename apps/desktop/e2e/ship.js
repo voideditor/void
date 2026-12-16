@@ -1,6 +1,7 @@
 // The green button over a task's input box (docs/design.md, Ship button; main/ship.ts): its mode before one's picked (Create
 // PR for someone whose GitHub has a pull request of theirs, else Push), its menu (the five ways; beside them the card of the
-// one pointed at, its diagram and its switches, each switch changing its part of the diagram), and the modes that go by
+// one pointed at, its diagram and its switches, each switch changing its part of the diagram once it's clicked, Reset to
+// default once one isn't its first, nothing dimmed), and the modes that go by
 // themselves: once the task's agents are done, its reviews here waited for, what fails sent to its agent to fix (once a
 // commit), then its push or merge asked for once everything passes (or anyway), stopping with why when it can't go on, and
 // going on once its work moves on. The mock agent does nothing it's asked, so this check does it by hand: a commit, a push,
@@ -192,6 +193,8 @@ const until = async (fn, ms = 30000) => {
     return Math.round(Math.abs(words.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) * 10) / 10;
   });
   check(level < 1, "Settings level with the last mode's description beside it", level);
+  // Create PR's (a mode you click, with no settings): Settings there all the same, never off or dimmed
+  const settingsOff = await menu.locator(".ship-more-toggle").evaluate((t) => ({ disabled: t.disabled, opacity: getComputedStyle(t).opacity, color: getComputedStyle(t).color, cursor: getComputedStyle(t).cursor }));
   const card = () =>
     menu.evaluate((m) => ({
       boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
@@ -214,26 +217,48 @@ const until = async (fn, ms = 30000) => {
     looks,
   );
   const autoPush = await card();
+  const settingsOn = await menu.locator(".ship-more-toggle").evaluate((t) => ({ disabled: t.disabled, color: getComputedStyle(t).color }));
+  // Pointed at, a switch changes nothing in the diagram (a click does); Max loops' row lit as a switch's is, the pointing hand
+  // over its − and +; no Reset to default while every setting's its first
   await menu.locator(".ship-setting", { hasText: "Fix failures" }).hover();
-  const fixPointed = await until(async () => (await card()).faded.length > 0 && card(), 3000);
+  await sleep(300);
+  const fixPointed = await card();
   await menu.locator(".ship-setting", { hasText: "Push anyway" }).hover();
-  const anywayPointed = await until(async () => (await card()).faded[0]?.startsWith("gate") && card(), 3000);
+  await sleep(300);
+  const anywayPointed = await card();
+  await menu.locator(".ship-loops").hover();
+  const loopsRow = await menu.locator(".ship-loops").evaluate((r) => ({ lit: getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)", hand: getComputedStyle(r.querySelector(".icon-button")).cursor }));
+  const resetFirst = await menu.locator(".ship-reset").count();
   const settingSwitch = (name) => menu.locator(".ship-setting", { hasText: name }).locator(".switch");
   await settingSwitch("Push anyway").click();
-  await until(async () => (await card()).faded.length === 0, 3000);
-  const anyway = { ...(await card()), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000) };
-  await settingSwitch("Push anyway").click();
+  const anyway = { ...(await until(async () => ((c) => c.words[0] === "always" && c)(await card()), 3000)), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000), reset: await menu.locator(".ship-reset").count() };
+  // Reset to default: Push anyway off again, the button gone
+  await menu.locator(".ship-reset").click();
+  const reset = await until(async () => (await menu.locator(".ship-reset").count()) === 0 && readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.anyway === false && card(), 3000);
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 2, 3000);
   const unfixed = await card();
+  // Fix failures off: Max loops changes all the same (kept for when it's on), its row's reset there; reset, 3 again
+  const loopsKept = () => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.loops;
+  await menu.locator('.ship-loops button[aria-label="More loops"]').click();
+  const loopsOff = { more: await until(() => loopsKept() === 4, 3000), reset: await menu.locator(".ship-loops .ship-reset").count() };
+  await menu.locator(".ship-loops .ship-reset").click();
+  loopsOff.back = await until(() => loopsKept() === 3, 3000);
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 3, 3000);
   const base = { boxes: ["Build", "Test", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
   check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
-  check(same(fixPointed, { ...base, faded: ["loop", "loop fail"] }), "Fix failures pointed at: the loop and its fail alone faded (a click would take it away), nothing else changed", fixPointed);
-  check(same(anywayPointed, { ...base, words: ["always", "fail"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
-  check(anyway.words[0] === "always" && same(anyway.faded, []) && anyway.kept?.anyway === true, "Push anyway clicked: always, there as it is (nothing faded); kept", anyway);
+  check(
+    !settingsOff.disabled && settingsOff.opacity === "1" && settingsOff.cursor !== "not-allowed" && !settingsOn.disabled && settingsOn.color === settingsOff.color,
+    "Settings under a mode you click: as Auto-push's, never off or dimmed, no not-allowed cursor",
+    { settingsOff, settingsOn },
+  );
+  check(same(fixPointed, base) && same(anywayPointed, base), "a switch pointed at: nothing in the diagram changes (only a click changes it)", { fixPointed, anywayPointed });
+  check(loopsRow.lit && loopsRow.hand === "pointer" && resetFirst === 0, "Max loops pointed at: lit as a switch's row, the pointing hand over its − and +; no Reset to default while every setting's its first", { loopsRow, resetFirst });
+  check(anyway.words[0] === "always" && anyway.kept?.anyway === true && anyway.reset === 1, "Push anyway clicked: always; kept; Reset to default there", anyway);
+  check(!!reset && reset.words[0] === "pass", "Reset to default clicked: Push anyway off again (pass), the button gone", reset);
   check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []), "Fix failures off: no loop", unfixed);
+  check(!!loopsOff.more && loopsOff.reset === 1 && !!loopsOff.back, "Fix failures off, Max loops still changes (+, 4, kept), its row's reset there; reset, 3 again", loopsOff);
 
   // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
   // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
@@ -243,9 +268,17 @@ const until = async (fn, ms = 30000) => {
   // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
   // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, its flourish once, then still
-  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, flourish: b.hasAttribute("data-flourish"), layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, ink: getComputedStyle(b).backgroundColor }));
-  const stillAfter = await until(async () => !(await button.evaluate((b) => b.hasAttribute("data-flourish") || !!b.querySelector(".ship-gleam"))), 3000);
-  check(lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.flourish && !!stillAfter, "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline), its flourish once, then still; Create PR's the green", { lookBefore, sky, stillAfter });
+  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, flourish: b.hasAttribute("data-flourish"), layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, stripe: !!b.querySelector(".ship-gleam"), ink: getComputedStyle(b).backgroundColor }));
+  // While it comes in, only sizes, opacities and its stripe's place move (the compositor's: nothing repainted, the page's
+  // own work never stalls it)
+  const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
+  const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-flourish") && b.getAnimations({ subtree: true }).length === 0), 4000);
+  const stripeAfter = await button.evaluate((b) => !!b.querySelector(".ship-gleam"));
+  check(
+    lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.flourish && sky.stripe && !!stillAfter && !stripeAfter && moving.length > 0 && moving.every((key) => key === "transform" || key === "opacity"),
+    "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); in once like a sticker, a stripe crossing it, only sizes, opacities and places moving; then still, nothing left running, the stripe gone",
+    { lookBefore, sky, moving: [...new Set(moving)], stillAfter, stripeAfter },
+  );
   const picked = readJson(path.join(DATA, "ship.json"), {});
   check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
   const pushAsked = await until(() => asks().length === 1 && asks()[0], 40000);
@@ -283,6 +316,13 @@ const until = async (fn, ms = 30000) => {
   await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true" && (await main.getAttribute("data-none")) === null, 20000);
   const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
   check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for tests" }), "new work: its run begins, Auto-push not clicked, Waiting for tests", waiting);
+  // A mode that goes by itself is never clicked: a click asks nothing, no pointing hand over it
+  const asksNow = asks().length;
+  // (Playwright won't click what's marked disabled: forced, as a person's click would land.)
+  await main.click({ force: true });
+  await sleep(800);
+  const clicked = { asked: asks().length - asksNow, cursor: await main.evaluate((b) => getComputedStyle(b).cursor) };
+  check(same(clicked, { asked: 0, cursor: "default" }), "Auto-push clicked: nothing asked, no pointing hand (it goes by itself)", clicked);
 
   // ---- newer work, that a review fails (the slow review stale, canceled): its agent asked to fix it, once (round 1 of 3, what
   // it found); it doesn't, so it stops, saying why

@@ -230,7 +230,83 @@
 }
 
 .side-body {
+  position: relative;
   overflow: hidden;
+}
+
+/*
+ * The column split (SideTabBar: a tab dragged to its bottom): two halves one over the other, each its tabs and its tab shown,
+ * the line between them dragged to size them (as the chat's is). The bottom half's tabs don't move the window: they're
+ * mid-window.
+ */
+.side-split {
+  flex: 1;
+  min-height: 0;
+}
+
+.side-half {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.side-tabs[data-place="low"] {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * Where a dragged tab goes, lit while it's over it: a half (split), or the column's bottom half (not split: `below`), --accent
+ * at 10% over it, outlined in it at 40%, as VS Code shows where a dragged tab splits its editors. Nothing while no tab's dragged.
+ */
+.side-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.side-drop.below {
+  top: 50%;
+}
+
+.side-drop[data-over] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/*
+ * A tab dragged: its look follows the pointer, as it sits in its bar (picked out only if it's the one shown, nothing pointed
+ * at), a hair of outline and shadow round it; where it was, and where it'd go among its bar's tabs, only empty room.
+ */
+.side-tab-look {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow:
+    0 0 0 1px var(--border),
+    0 2px 8px rgb(0 0 0 / 0.08);
+  cursor: grabbing;
+}
+
+/* Under the pointer the whole drag, but never looking pointed at. */
+.side-tab.side-tab-look:hover {
+  background: var(--bg);
+}
+
+.side-tab.side-tab-look.selected {
+  background: linear-gradient(var(--selected), var(--selected)), var(--bg);
+}
+
+.side-tab.dragging {
+  opacity: 0;
+}
+
+/* Its project's board, as the tab's body. */
+.side-body > .side-board {
+  flex: 1;
+  min-height: 0;
 }
 
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
@@ -256,9 +332,11 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   gap: 12px;
+  min-height: 0;
   padding: var(--inset);
+  overflow-y: auto;
 }
 
 .side-new-group {

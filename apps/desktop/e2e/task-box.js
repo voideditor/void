@@ -311,9 +311,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   /** The schedule's fields, as shown: which period's picked, the week's days on, and its time. */
   const fieldsOf = () =>
     panel.evaluate((p) => ({
-      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "on")?.textContent ?? null,
+      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "active")?.textContent ?? null,
       days: [...p.querySelectorAll(".schedule-day")].filter((d) => d.dataset.state === "on").map((d) => d.getAttribute("aria-label")),
-      at: p.querySelector(".schedule-time")?.value ?? p.querySelector(".schedule-minute")?.value ?? null,
+      at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
     }));
   const recur = async (title, period, set = async () => {}) => {
     await page.locator(".kanban .composer-more").click();
@@ -343,15 +343,18 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     carried.weekly = await fieldsOf();
     await panel.locator(".schedule-option", { hasText: "Hourly" }).click();
     carried.hourly = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
+    // Every 2 hours: its count typed
+    await panel.locator('.schedule-number[aria-label="How many hours"]').fill("2");
+    carried.twoHours = (await schedulePill.innerText()).replace(/\s+/g, " ").trim();
     await panel.locator(".schedule-option", { hasText: "Weekly" }).click();
     carried.back = { ...(await fieldsOf()), pill: (await schedulePill.innerText()).replace(/\s+/g, " ").trim() };
   });
   const both = [dayName(today), dayName((today + 1) % 7)];
   check(
     carried.weekly?.every === "Weekly" && same([...carried.weekly.days].sort(), [...both].sort()) && carried.weekly.at === "09:30" &&
-      carried.hourly.every === "Hourly" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" &&
+      carried.hourly.every === "Hourly" && carried.hourly.at === "30" && carried.hourly.days.length === 0 && carried.hourly.pill === "Every hour at 30 minutes past" && carried.twoHours === "Every 2 hours at 30 minutes past" &&
       same(carried.back.days, carried.weekly.days) && carried.back.at === "09:30" && carried.back.pill.endsWith(" at 9:30 AM"),
-    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (30 minutes past), Weekly again its days and time",
+    "its schedule, in the pill's menu: Weekly, two days, 9:30; Hourly keeps its minute (30 minutes past), every 2 hours typed; Weekly again its days and time",
     carried,
   );
   const listed = recurring().find((r) => r.title === "Update dependencies");
@@ -425,8 +428,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
   await page.keyboard.press("Escape");
   check(
-    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Hourly", "Daily", "Weekly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
-    "its menu: Status, then Repeats, its schedule (Never, Hourly, Daily picked, Weekly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    held && its[0] === "Priority" && its[1] === "Status" && its[2] === "Repeats" && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
+    "its menu: Status, then Repeats, its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
     { its, options, daily, nextLine, held, hour, saveFirst },
   );
   await page.locator(".board-more").click();

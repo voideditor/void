@@ -42,6 +42,10 @@ interface Going {
   message: UIMessage | null;
   /** The user stopped it: what they sent meanwhile waits for them, rather than getting a reply of its own. */
   stopped: boolean;
+  /** Its turn's over, settling (settle): whether another reply follows is being found out. */
+  over?: boolean;
+  /** Asked for again as it settled (a message sent meanwhile): another follows. */
+  more?: boolean;
 }
 const replies = new Map<string, Reply>();
 const going = (threadId: string) => {
@@ -66,7 +70,8 @@ export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome)
 }
 export const liveReply = (threadId: string): UIMessage | null => going(threadId)?.message ?? null;
 const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
-export const replyingThreads = (): string[] => streaming().map(([id]) => id);
+/** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
+export const replyingThreads = (): string[] => [...replies.keys()];
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
 export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
@@ -83,7 +88,10 @@ export function interrupt(threadId: string): void {
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
 export function replyTo(threadId: string): void {
-  if (replies.has(threadId)) return;
+  const was = replies.get(threadId);
+  // One that's over, settling: it asks for its next itself.
+  if (was?.state === "going" && was.over) was.more = true;
+  if (was) return;
   replies.set(threadId, { state: "asked" });
   const askPage = (tries: number) => {
     emit("chat:reply", threadId);
@@ -118,10 +126,14 @@ async function workLeftOn(threadId: string, id: number): Promise<boolean> {
 
 /** A reply ended: what was sent as it ended, and is for the agent, gets a reply of its own (unless the reply was stopped or failed). */
 async function settle(threadId: string, reply: Going): Promise<void> {
-  if (reply.stopped || failed.has(threadId)) return;
-  const messages = (await app().store.thread(threadId))?.messages ?? [];
+  const ends = reply.stopped || failed.has(threadId);
+  const messages = ends ? [] : ((await app().store.thread(threadId).catch(() => null))?.messages ?? []);
   const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-  if (after.some((m) => m.role === "user" && forAgent(userCall(m.text)))) replyTo(threadId);
+  const again = !reply.stopped && (reply.more === true || after.some((m) => m.role === "user" && forAgent(userCall(m.text))));
+  // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
+  // board's row of its task would flash Ready and back).
+  if (replies.get(threadId) === reply) replies.delete(threadId);
+  if (again) replyTo(threadId);
 }
 
 /** `fast`: the models whose fast mode is on. */
@@ -277,15 +289,19 @@ export async function reply(id: string): Promise<void> {
     const turn = await prepare(thread, entry);
     entry.since = Date.now();
     app().onChange();
+    // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
     void run(turn).finally(() => {
-      replies.delete(id);
-      app().onChange();
-      void settle(id, entry);
-      ended(id, outcomeOf(id, entry));
+      entry.over = true;
+      void settle(id, entry).finally(() => {
+        app().onChange();
+        ended(id, outcomeOf(id, entry));
+      });
     });
   } catch (err) {
     replies.delete(id);
     failed.set(id, null);
+    // Shown replying while it was asked or set up: not any more.
+    app().onChange();
     throw err;
   }
 }

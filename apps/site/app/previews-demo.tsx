@@ -21,6 +21,7 @@ import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePo
 import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
+import "./worlds.css";
 
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
 const ITEM = "Generate a few physics simulations to showcase the physics engine";
@@ -357,20 +358,27 @@ function Page({ design, play }: { design: number; play: boolean }) {
 }
 
 /**
- * The simulation, drawn into its canvas: running once the walkthrough plays; with reduced motion, one frame of it, still; else
- * (as the page is first drawn, at its end) not at all.
+ * The simulation, drawn into its canvas, its star and planets in CSS over it (worlds.css): running once the walkthrough plays;
+ * with reduced motion, one frame of it, still; else (as the page is first drawn, at its end) not at all.
  */
 function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObject<HTMLSpanElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const bodies = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const canvas = ref.current;
+    const layer = bodies.current;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!canvas || !(play || still)) return;
-    return runSim(canvas, sim, still, (text) => {
+    if (!canvas || !layer || !(play || still)) return;
+    return runSim(canvas, layer, sim, still, (text) => {
       if (stat.current) stat.current.textContent = text;
     });
   }, [sim, play, stat]);
-  return <canvas ref={ref} className="pv-sim-canvas" />;
+  return (
+    <>
+      <canvas ref={ref} className="pv-sim-canvas" />
+      <div ref={bodies} className="pv-sim-bodies" aria-hidden="true" />
+    </>
+  );
 }
 
 /** Each page's controls, as its agent made them: Orbits' Pause and Reset, Fluid Simulation's two sliders, Slingshot's Launch. */

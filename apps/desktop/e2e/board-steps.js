@@ -346,7 +346,7 @@ const reviewers = () => {
       same(ways, [
         ["Push", "1", "Pushes when you click"],
         ["Auto-push", "2", "Pushes if tests pass"],
-        ["Create PR", "", "Opens a PR when you click"],
+        ["Create PR", "", "Opens a PR and merges when you click"],
         ["Auto-PR", "4", "Opens a PR by itself"],
         ["Auto-merge", "5", "Opens a PR and merges it if tests pass"],
       ]),

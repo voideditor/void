@@ -295,7 +295,7 @@ can't be told.
 | --- | --- | --- | --- |
 | Push | Pushes when you click | Build, Test, Push | Push |
 | Auto-push | Pushes if tests pass | Build, Test, Push | none |
-| Create PR | Opens a PR when you click | Build, PR, Test, Merge | PR, then Merge |
+| Create PR | Opens a PR and merges when you click | Build, PR, Test, Merge | PR, then Merge |
 | Auto-PR | Opens a PR by itself | Build, PR, Test, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if tests pass | Build, PR, Test, Merge | none |
 

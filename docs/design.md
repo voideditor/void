@@ -921,9 +921,10 @@ provider, no team) is a setting's row. The jitter sweeps check every one they co
 What went wrong, wherever it did: a small popup at the window's top right, 16 in from its right and 8 under its two bars
 (clear of their buttons and of the input box's Send), over everything (a dialog too); never a box in the page, nor a dialog. A menu's card (`--input`, a `--border` line, `--radius-md`,
 `--shadow-md`), 320 wide: ⚠ (`CircleAlert`, 14, `--danger`), then what failed (`--text-md` 500, "Couldn’t …"), and why
-under it (`--text-sm` in `--muted`; past 8 lines it scrolls; it can be selected); Retry (a small button, 8 under them)
-where trying again can help; × (a small icon button) at its top right. It slides in from the right (0.15s); swiped right,
-it goes. It stays till it's closed, retried, or what failed is gone (its view closed, the error cleared); closed, it's back
+under it (`--text-sm` in `--muted`; past 8 lines it scrolls); both can be selected and copied, as a dialog's words can;
+Retry (a small button, 8 under them) where trying again can help; × (a small icon button) at its top right. It slides in
+from the right (0.15s); dragged, it stays put: it's never swiped away, and a drag over its words selects them. It stays
+till it's closed, retried, or what failed is gone (its view closed, the error cleared); closed, it's back
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
 just done that failed; `useErrorPopup(error, title, retry)` for one that stands (a load, a send).
 

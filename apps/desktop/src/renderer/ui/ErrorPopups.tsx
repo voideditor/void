@@ -12,7 +12,7 @@ interface Popup {
   title: string;
   message: string;
   retry: (() => void) | null;
-  /** Closed by the user: its × or swiped away. */
+  /** Closed by the user: its ×. */
   onClose: (() => void) | null;
   open: boolean;
 }
@@ -93,7 +93,7 @@ export function useErrorPopup(error: unknown, title: string, retry?: () => void,
 export function ErrorPopups() {
   const shown = useSyncExternalStore(subscribe, () => popups);
   return (
-    <Toast.Provider swipeDirection="right" label="Error">
+    <Toast.Provider label="Error">
       {shown.map(({ id, title, message, retry, onClose, open }) => (
         <Toast.Root
           key={id}
@@ -102,6 +102,9 @@ export function ErrorPopups() {
           duration={Infinity}
           // Clickable over a dialog opened after it, which would turn it off with the rest of the window.
           style={{ pointerEvents: "auto" }}
+          // Never swiped away, so a drag over its words selects them: Radix's swipe, which nothing turns off, goes by the
+          // pointer's moves, and skips one called off; the browser selects on regardless.
+          onPointerMove={(event) => event.preventDefault()}
           onOpenChange={(next) => {
             if (next) return;
             onClose?.();

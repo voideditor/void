@@ -431,38 +431,6 @@
   min-width: 0;
 }
 
-/* On or off, changed where it is: Radix's Switch (a setting's). */
-.switch {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  width: 32px;
-  height: 18px;
-  border-radius: var(--radius-full);
-  background: var(--selected);
-}
-
-.switch[data-state="checked"] {
-  background: var(--accent);
-}
-
-.switch-thumb {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
-  transform: translateX(2px);
-  transition: transform 0.15s;
-}
-
-.switch-thumb[data-state="checked"] {
-  background: var(--on-accent);
-  transform: translateX(16px);
-}
-
 /* Pills: a picker's button where there's no room for a field (the model, the effort, a worktree). Pointed at or its menu
    open, a background behind it, its words as they were (nothing darkens on hover). */
 .pill {
@@ -977,7 +945,7 @@
 
 .caret.open,
 .skill[data-state="open"] .skill-chevron,
-:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
+:is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran, .spec-followups)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
 .file-node-chevron.open {
   transform: rotate(90deg);
@@ -1852,8 +1820,10 @@
 }
 
 
-/* An entry's key: pressed while the menu is open, it chooses it. */
-.menu-key {
+/* An entry's key: pressed while the menu is open, it chooses it. Or, where a setting's picked (Settings), Default by the
+   option it has at first, as a key is. */
+.menu-key,
+.menu-default {
   margin-left: auto;
   padding-left: 20px;
   color: var(--faint);
@@ -2020,6 +1990,38 @@
 .tip-keys {
   margin-left: 8px;
   opacity: 0.6;
+}
+
+/* On or off, changed where it is: Radix's Switch (a setting's). */
+.switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+}
+
+.switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+.switch-thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transform: translateX(2px);
+  transition: transform 0.15s;
+}
+
+.switch-thumb[data-state="checked"] {
+  background: var(--on-accent);
+  transform: translateX(16px);
 }
 
 /* Segmented: a few icons, one picked where it is (a PR reviewer's Local or Cloud), as tall as a pill: each 24 square, the

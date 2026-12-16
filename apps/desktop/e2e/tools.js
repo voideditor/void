@@ -204,15 +204,20 @@ const server = http.createServer((req, res) => {
     await replyText(reply),
   );
 
-  // ---- Settings › Toggles › "Ask before…", changed while a reply is running
-  /** Turns asking on or off in Settings and closes it; resolves to whether it was on. */
+  // ---- Settings › Toggles › Permissions, changed while a reply is running
+  /** Sets Permissions to Ask (asking on) or Full access in Settings and closes it; resolves to whether it was at Ask. */
   async function setAsking(on) {
     await page.click('.sidebar-bottom button:has-text("Settings")');
     await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-    const toggle = page.getByRole("switch", { name: /^Ask before running commands/ });
-    const was = (await toggle.getAttribute("aria-checked")) === "true";
-    if (was !== on) await toggle.click();
-    await until(async () => (await toggle.getAttribute("aria-checked")) === String(on), "the switch");
+    const picker = page.locator('.page.settings button.pill[aria-label="Permissions"]');
+    const shown = () => picker.locator(".pill-label").innerText();
+    const want = on ? "Ask" : "Full access";
+    const was = (await shown()) === "Ask";
+    if (was !== on) {
+      await picker.click();
+      await page.getByRole("option", { name: want, exact: true }).click();
+    }
+    await until(async () => (await shown()) === want, "the dropdown");
     await page.click(".page-back");
     return was;
   }

@@ -200,10 +200,13 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   check(worktrees().includes(secondAt), "the one in the folder chosen stays there", worktrees());
 
   // ---- Worktree mode: Void CoW at first; Git default makes the next one by git alone, without the ignored files
-  const modeRow = settings.locator(".setting", { has: page.locator('.setting-label:text-is("Worktree mode")') });
-  // Each an icon, named by its tooltip (and its aria-label).
-  const segment = (name) => modeRow.locator(`.segmented-item[aria-label="${name}"]`);
-  const picked = () => modeRow.locator('.segmented-item[data-state="on"]').getAttribute("aria-label").catch(() => null);
+  // A dropdown, each its icon and name.
+  const modePicker = settings.locator('button.pill[aria-label="Worktree mode"]');
+  const pickMode = async (name) => {
+    await modePicker.click();
+    await page.getByRole("option", { name, exact: true }).click();
+  };
+  const picked = () => modePicker.locator(".pill-label").innerText().catch(() => null);
   const savedMode = () => (fs.existsSync(path.join(DATA, "worktree-mode.json")) ? readJson("worktree-mode.json").mode : undefined);
   // Once it's saved as `mode` and shows `name` picked, or as it is after 5 s.
   const settled = async (mode, name) => {
@@ -211,9 +214,9 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   };
   await openSettings();
   check((await picked()) === "Fast copy" && savedMode() === undefined, "Worktree mode: Void CoW picked at first", await picked());
-  await segment("Git").click();
+  await pickMode("Git");
   await settled("git", "Git");
-  check((await picked()) === "Git" && savedMode() === "git", "Git default, clicked, is picked and saved", { picked: await picked(), saved: savedMode() });
+  check((await picked()) === "Git" && savedMode() === "git", "Git, picked, is so and saved", { picked: await picked(), saved: savedMode() });
   await shot("git-default");
   await page.reload();
   await page.waitForSelector(".sidebar .row");
@@ -240,9 +243,9 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   );
   check(!!gitBranch && !fs.existsSync(path.join(gitBranch.worktreePath, "deps")), "and has none of them", gitBranch && where(gitBranch));
   await openSettings();
-  await segment("Fast copy").click();
+  await pickMode("Fast copy");
   await settled(undefined, "Fast copy");
-  check((await picked()) === "Fast copy" && savedMode() === undefined, "Void CoW, clicked again, is picked and saved as at first", { picked: await picked(), saved: savedMode() });
+  check((await picked()) === "Fast copy" && savedMode() === undefined, "Fast copy, picked again, is so and saved as at first", { picked: await picked(), saved: savedMode() });
   await closeSettings();
   const cow = await newChat("cow chat");
   check(fs.existsSync(path.join(DEFAULT, "demo-repo", cow?.worktreeLabel || "?", "deps", "lib.js")), "and the next one has the ignored files again", where(cow));

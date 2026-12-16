@@ -149,14 +149,14 @@ const reviewers = () => {
   const theme = await page.evaluate(async () => ({ saved: await window.api.getTheme(), dark: matchMedia("(prefers-color-scheme: dark)").matches }));
   check(theme.saved === "dark" && theme.dark, "no theme picked yet: the app's dark", theme);
 
-  // ---- the groups, top to bottom as a task goes up them: In progress (every started task), Backlog, then Bots
+  // ---- the groups, top to bottom as a task goes up them: In progress (every started task), Backlog; no Bots (none yet)
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor({ timeout: 15000 });
   const statusOf = (title) =>
     row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title svg, .task-state .state-icon").length }));
   const prsOf = (title) => row(title).evaluate((r) => ({ label: r.querySelector(".row-pr .label")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog, then Bots", await headings());
+  check(same(await headings(), ["In progress", "Backlog"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog; no Bots, with none yet", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
@@ -546,18 +546,19 @@ const reviewers = () => {
     { archivedIcon, reading, back, restoredTo },
   );
 
-  // ---- Bots: its heading a group's (Bot), nothing else on it; none yet
+  // ---- Bots: none yet, no group, as a group with no tasks has none (a new project has no bots of its own)
   await page.mouse.move(0, 0);
-  const bots = await page.evaluate(() => {
-    const group = document.querySelector('.kanban-group[data-group="bots"]');
-    return {
-      icon: group?.querySelector(".kanban-heading .state-icon svg")?.getAttribute("class") ?? null,
-      count: group?.querySelector(".kanban-count")?.textContent ?? null,
-      buttons: group?.querySelectorAll("button:not(.kanban-heading)").length ?? null,
-      last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
-    };
-  });
-  check(/lucide-bot/.test(bots.icon ?? "") && bots.count === "0" && bots.buttons === 0 && bots.last, "Bots: our robot's head and its count, no +, last of all", bots);
+  const botsGroup = () =>
+    page.evaluate(() => {
+      const group = document.querySelector('.kanban-group[data-group="bots"]');
+      return group && {
+        icon: group.querySelector(".kanban-heading .state-icon svg")?.getAttribute("class") ?? null,
+        count: group.querySelector(".kanban-count")?.textContent ?? null,
+        buttons: group.querySelectorAll("button:not(.kanban-heading)").length,
+        last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
+      };
+    });
+  check((await botsGroup()) === null, "Bots: with none, no group (as a group with no tasks)", await botsGroup());
 
   // ---- one made in the box, its Makes a PR reviewer: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
@@ -602,6 +603,8 @@ const reviewers = () => {
     "sent: a local PR reviewer of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (shared, and who made it), GitHub not asked for",
     { made, itsPage, bot },
   );
+  const withOne = await botsGroup();
+  check(/lucide-bot/.test(withOne?.icon ?? "") && withOne?.count === "1" && withOne.buttons === 0 && withOne.last, "Bots, once there's one: our robot's head and its count, no +, last of all", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
   const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Check every change has a test", 5000);

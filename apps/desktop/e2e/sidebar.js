@@ -333,7 +333,7 @@ const savedThreads = () => savedChats(DATA);
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- the board's groups, where the app opens (the first project's): In progress, Backlog, Bots (no Done: a merged task
+  // ---- the board's groups, where the app opens (the first project's): In progress, Backlog (no Bots, none made; no Done: a merged task
   // stays In progress, its icon saying so); each heading its caret, icon, name and count; the sidebar's rows show no line
   // counts or next steps
   await loginRow.waitFor({ timeout: 15000 });

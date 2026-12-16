@@ -88,7 +88,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     return got;
   };
   const LABELS = ["Swarm Manager default", "Agent default", "Reviewer default"];
-  const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-switch .pill[aria-label="${label}"]`);
+  const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-choice .pill[aria-label="${label}"]`);
   /** Settings › Toggles: each kind's default, Spec view (true) or Chat view, as its pill says. */
   const defaults = async () => Promise.all(LABELS.map(async (label) => (await pillOf(label).locator(".pill-label").innerText().catch(() => null)) === "Spec view"));
   const openToggles = async () => {
@@ -144,7 +144,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   // Each a pill at its row's right, as a chat's mode is; its list, Chat view and Spec view, lined up with its right.
   await pillOf(LABELS[0]).click();
   await page.locator(".select-menu").waitFor();
-  const modes = await page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.dataset.state === "checked"]));
+  // Each option's name, whether it's picked, and whether its list says Default by it.
+  const modes = await page.locator(".select-menu .menu-item").evaluateAll((els) => els.map((el) => [el.querySelector(".label").innerText.trim(), el.dataset.state === "checked", !!el.querySelector(".menu-default")]));
   const lined = await page.evaluate((label) => {
     const pill = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).getBoundingClientRect();
     const row = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting").getBoundingClientRect();
@@ -154,8 +155,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
-    same(first, [true, false, false]) && same(modes, [["Chat view", false], ["Spec view", true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
-    "Settings › Toggles: Swarm Manager default Spec view, Agent default and Reviewer default Chat view, each a pill at its row's right, its list Chat view and Spec view, lined up with its right",
+    same(first, [true, false, false]) && same(modes, [["Chat view", false, false], ["Spec view", true, true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
+    "Settings › Toggles: Swarm Manager default Spec view, Agent default and Reviewer default Chat view, each a pill at its row's right, its list Chat view and Spec view (Default), lined up with its right",
     { first, modes, lined },
   );
   await closeSettings();

@@ -1,31 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitBranch, Rocket } from "lucide-react";
 import type { FolderSetting } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
+import { Picker } from "../Picker";
 import { useErrorPopup } from "../ui/ErrorPopups";
-import { Segmented, type Segment } from "../ui/Segmented";
 import { useSetting } from "./ConfigurationSettings";
 import { FolderLabel, Setting } from "./ProjectSettings";
 import "./Settings.css";
 
 // Git's is picked at first on Windows, where Void's clones are slower than git's (the copy says so there).
 const windows = defaultWorktreeMode(platform) === "git";
-const MODES: Segment<WorktreeMode>[] = [
-  { value: "cow", label: windows ? "Slower copy" : "Fast copy", icon: <Rocket size={14} /> },
-  { value: "git", label: "Git", icon: <GitBranch size={14} /> },
+const MODES: { value: WorktreeMode; label: string }[] = [
+  { value: "cow", label: windows ? "Slower copy" : "Fast copy" },
+  { value: "git", label: "Git" },
 ];
 
 /**
- * How new worktrees are made, each an icon named by its tooltip, at the row's right as a switch is (as Toggles' views
- * are): by Void's copy-on-write tool, the repository's ignored files (node_modules…) cloned in; or by git alone.
+ * How new worktrees are made, a dropdown of the two by name, as Toggles' are: by Void's copy-on-write tool, the repository's
+ * ignored files (node_modules…) cloned in; or by git alone.
  */
 function WorktreeModeRow() {
   const { value, change } = useSetting("Worktree mode", api.getWorktreeMode, api.setWorktreeMode);
-  if (!value) return null;
+  const picked = MODES.find((mode) => mode.value === value);
+  if (!picked) return null;
+  const pick = (next: string) => {
+    const mode = MODES.find((m) => m.value === next);
+    if (mode) change(mode.value);
+  };
   return (
-    <Setting label="Worktree mode" className="setting-switch">
-      <Segmented label="Worktree mode" value={value} segments={MODES} onChange={change} />
+    <Setting label="Worktree mode">
+      <Picker label="Worktree mode" value={picked.value} options={MODES} onChange={pick} align="end" byDefault={defaultWorktreeMode(platform)} />
     </Setting>
   );
 }

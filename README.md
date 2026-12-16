@@ -47,7 +47,7 @@ Sent by the packaged desktop app's main process (`apps/desktop/src/main/analytic
 account's ID (`auth.users.id`) to its PostHog person, which has the account's email; the first time an account signs in on
 an install, what the install sent before is merged into that person. Signed out, events go by a random ID made for the
 install the first time it runs (kept in `analytics.json` in the app's data folder), with no person of their own. Sent
-unless Settings › Toggles › Share analytics? is turned off, and never by builds run from source, the smoke test or
+unless Settings › Toggles › Analytics is set to Don’t share, and never by builds run from source, the smoke test or
 the e2e tests (`VOID_ANALYTICS=1` makes a run send, to `VOID_ANALYTICS_HOST` if it's given; `e2e/analytics.js` uses a
 stand-in server). Every event also has `$app_version`, `$os`, `$os_version` and `arch`; none says what was typed, a name
 given or a path.
@@ -83,7 +83,7 @@ The desktop app asks everyone to sign in before it opens (getting started, `apps
    MCP servers brought over from the person's other apps. They stay on the computer; that the step's done, and then that
    getting started is, are kept in `getting-started.json`.
 
-Whether the app shares analytics (Settings › Toggles › Share analytics?, on unless it's turned off) is kept on the
+Whether the app shares analytics (Settings › Toggles › Analytics, Share unless it's set to Don’t share) is kept on the
 profile as `analytics_enabled`.
 
 The main process signs in (`apps/desktop/src/main/account.ts`, `@supabase/supabase-js` with the project's publishable key)
@@ -106,7 +106,7 @@ read and change only their own rows, and only the columns the migration grants.
 | `id` | The account (`auth.users.id`) |
 | `email` | The account's email, as Supabase Auth has it (kept by a trigger, not written by the app) |
 | `github_login`, `github_id` | The GitHub account linked by Connect GitHub (asked for where the app uses GitHub, or Settings › Account › GitHub: its Supabase Auth identity), copied there by `link_github()`; PR reviewers go by it |
-| `analytics_enabled` | Whether the person shares analytics: Settings › Toggles › Share analytics? |
+| `analytics_enabled` | Whether the person shares analytics: Settings › Toggles › Analytics |
 | `created_at`, `updated_at` | |
 
 `devices`, one per computer each person signs in on (added, or seen again, by `device_seen()` as the app opens):

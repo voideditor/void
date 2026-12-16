@@ -334,8 +334,9 @@ function useShellState(state: AppState) {
   const [inviting, setInviting] = useState(false);
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
-  // A new project's kind, while its name's asked for in the sidebar's list.
-  const [naming, setNaming] = useState<NewProjectKind | null>(null);
+  // A new project's kind, while its name's asked for in the sidebar's list; and the box it was asked from (its project picker's), whose
+  // words go with it.
+  const [naming, setNaming] = useState<{ kind: NewProjectKind; from?: Box | undefined } | null>(null);
   /** Each tab's column beside its chat, by sideKey; NEW_TAB's, the boards' (it goes with the chat a box starts). */
   const [sides, setSides] = useState<Readonly<Record<string, Side>>>({});
   /** The places a box was on (by draftKey), till its chat's sent or it's moved: a board shown again shows its box as it was. */

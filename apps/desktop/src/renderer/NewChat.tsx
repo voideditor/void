@@ -18,9 +18,9 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { addProject, setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
-import type { Box, Shell, View } from "./shell";
+import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
-import type { Target } from "./target";
+import { projectTarget, type Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 import { Keys } from "./ui/Keys";
@@ -149,9 +149,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
-  const sendTo = useSendTo(view, target);
-  const to = sendTo.to;
-  const project = state.projects.find((p) => p.id === to.projectId);
+  const project = state.projects.find((p) => p.id === target.projectId);
+  const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
   const justMe = useJustMe(justMeFor);
   // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
   const [picked, setSchedule] = useState<Schedule | null>(null);
@@ -159,14 +158,16 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   const box = useEditor(target, send?.text ?? null, () => setError(null));
   const making: Kind = box.shown ? box.fields.kind : "run";
   /**
-   * Another place picked for it (a worktree, or a project on every project's board): what's typed goes with it. On No
-   * project's board, another project's place is only where it's sent, the board and what's typed staying put.
+   * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
+   * project's board instead): what's typed goes with it.
    */
   const move = (moved: Target) => {
-    if (sendTo.pick(moved)) return;
     box.move(moved);
     actions.moveBox(moved);
   };
+  // A project made or added from its picker: its page at once, then its board, with what's in the box.
+  const here: Box = { target, send: null, files };
+  const add = (path: string) => (onNoProject ? actions.askNewProject({ add: path }, here) : void addProject(path).then((id) => id && move(projectTarget(id))));
   /** Makes it as `how` says, then the box is as it was. Just me is for the one task: sent, it's off again. */
   const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
@@ -178,7 +179,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
     try {
-      await actions.makeTask({ target: to, send, files }, to, typed, made(how, task));
+      await actions.makeTask({ target, send, files }, target, typed, made(how, task));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -191,7 +192,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   };
   return (
     <div className="new-chat" {...dropProps}>
-      <AgentChats target={to} onContinue={actions.attachAgentChat} />
+      <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
           placeholder={HINT[making]}
@@ -222,9 +223,9 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onSubmitAlt={submit("backlog")}
         >
           <Expander open={box.open} held={box.held} onToggle={box.toggle} />
-          <WorktreePicker target={to} project={project} onPick={move} />
+          <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
-          {(view.kind === "all" || sendTo.onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={to} onPick={move} onAsk={actions.askNewProject} />}
+          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
     </div>
@@ -311,40 +312,19 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
 }
 
 /**
- * Where what the box sends goes (`to`): its own place; on No project's board, a project picked in it instead, as every
- * project's board has it, the board staying No project's. Shown again later, it's No project's again (the pick was its box's
- * then, `on`). `pick`, a place picked: true where it's only where it's sent (No project's board, another project's place).
+ * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one),
+ * or New project, whose menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under
+ * Suggested, the repositories other agents were used in (Existing GitHub Repo's), one picked a project at once (`onAdd`). What's
+ * typed goes with what's picked. At first, the project a message was last sent in.
  */
-function useSendTo(view: View, target: Target) {
-  const [elsewhere, setElsewhere] = useState<{ on: Target; to: Target } | null>(null);
-  const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
-  const to = (onNoProject && elsewhere?.on === target && elsewhere.to) || target;
-  const pick = (moved: Target) => {
-    if (!onNoProject) return false;
-    setElsewhere(moved.projectId === NO_PROJECT ? null : { on: target, to: moved });
-    return moved.projectId !== NO_PROJECT;
-  };
-  return { to, onNoProject, pick };
-}
-
-/**
- * On every project's board (and No project's), right of the worktree's, where what's sent goes: a project (No project's one), or New project, whose
- * menu (the sidebar's +'s) opens beside it, what's chosen there done as from the sidebar; then, under Suggested, the
- * repositories other agents were used in (Existing GitHub Repo's), one picked a project at once and picked, what's typed
- * going with it. At first, the project a message was last sent in.
- */
-function ProjectPicker({ projects, target, onPick, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAsk: (what: NewProjectAsk) => void }) {
+function ProjectPicker({ projects, target, onPick, onAdd, onAsk }: { projects: Project[]; target: Target; onPick: (target: Target) => void; onAdd: (path: string) => void; onAsk: (what: NewProjectAsk) => void }) {
   // After this menu has closed and let the focus go, so a name's field the sidebar shows keeps it.
   const newProject = useNewProjectMenu((what) => void window.setTimeout(() => onAsk(what)));
   const suggestions = useSuggestions();
   const picked = projects.find((p) => p.id === target.projectId) ?? null;
   const pick = (projectId: string | null) => () => onPick({ projectId, worktreePath: null });
-  const add = (path: string) => () =>
-    void addProject(path).then((projectId) => {
-      if (projectId) onPick({ projectId, worktreePath: null });
-    });
   const suggested: MenuEntry[] =
-    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: add(s.path) }))];
+    suggestions.length === 0 ? [] : ["separator", { heading: "Suggested" }, ...suggestions.map((s): MenuEntry => ({ label: s.label, icon: <Folder size={14} />, run: () => onAdd(s.path) }))];
   return (
     <PillMenu
       label="Project"

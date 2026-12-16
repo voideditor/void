@@ -358,9 +358,18 @@ const saved = (t) => JSON.parse(threadFile(t));
     "said no to (a secret skipped, a command denied), a call's line as any, not red; one that failed, red",
     lines,
   );
-  await page.locator(".messages .tool-call", { has: page.locator('.tool-call-title:text-is("Run rm")') }).locator(".tool-call-head").click();
-  const told = await page.locator(".messages .tool-call", { has: page.locator('.tool-call-title:text-is("Run rm")') }).locator(".tool-call-body > p").evaluate((p) => ({ className: p.className, text: p.textContent }));
-  check(told.className === "tool-call-note" && told.text === "The user declined this.", "opened, what the agent was told, as a note, not an error", told);
+  /** A call's line, by its words, opened: what it says, and as what. */
+  const opened = async (words) => {
+    const call = page.locator(".messages .tool-call", { has: page.locator(`.tool-call-title:text-is("${words}")`) });
+    await call.locator(".tool-call-head").click();
+    return call.locator(".tool-call-body > p").evaluate((p) => ({ className: p.className, text: p.textContent }));
+  };
+  const told = { denied: await opened("Run rm"), skipped: await opened("Asked for OTHER_TOKEN") };
+  check(
+    JSON.stringify(told) === JSON.stringify({ denied: { className: "tool-call-note", text: "Denied" }, skipped: { className: "tool-call-note", text: "Skipped" } }),
+    "opened, Denied or Skipped, as a note, not an error (the agent's told it in full)",
+    told,
+  );
 
   await projectRow.hover();
   await projectRow.getByRole("button", { name: "More" }).click();

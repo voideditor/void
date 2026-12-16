@@ -1,5 +1,5 @@
 /*
- * See it running (previews-demo.tsx): a task's window as the app draws it. Each tab has its own column beside its chat: the
+ * Organized swarms (previews-demo.tsx): a task's window as the app draws it. Each tab has its own column beside its chat: the
  * Swarm Manager's is closed (it opened none); an agent's is the browser its preview opened in, wider than spec-demo's
  * Changes so a page reads in it, there in the frame its tab is picked, as the app shows a tab's column. On a phone, it's
  * under the chat instead.
@@ -81,12 +81,12 @@
   text-overflow: ellipsis;
 }
 
-/* The page, white as a site is, under the bar. */
+/* The page under the bar: black till it's drawn, as space is. */
 .pv-viewport {
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: #fff;
+  background: #000;
 }
 
 /* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),
@@ -122,344 +122,116 @@
   padding-bottom: 3px;
 }
 
-/* ---- The designs' pages: a site's own look, light, its type small as a page's is in a narrow window. */
-.pv-page {
-  --p-text: #0f172a;
-  --p-body: #334155;
-  --p-muted: #64748b;
-  --p-line: #e2e8f0;
-  --p-accent: #4f46e5;
-  --p-tint: #eef2ff;
-  height: 100%;
-  padding: 0 12px 16px;
-  color: var(--p-text);
-  font-size: 10px;
-  line-height: 14px;
-}
-
-.pv-nav {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 36px;
-  margin: 0 -12px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--p-line);
-  color: var(--p-muted);
-  font-size: 9.5px;
-}
-
-.pv-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  margin-right: auto;
-  color: var(--p-text);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.pv-logo i {
-  width: 10px;
-  height: 9px;
-  background: var(--p-text);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-
-.pv-nav-cta {
-  padding: 2px 8px;
-  border: 1px solid var(--p-line);
-  border-radius: 6px;
-  color: var(--p-text);
-  font-weight: 600;
-}
-
-.pv-heading {
-  padding: 20px 0 16px;
-  text-align: center;
-}
-
-.pv-heading h4 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 20px;
-  letter-spacing: -0.015em;
-}
-
-.pv-heading p {
-  margin: 3px 0 0;
-  color: var(--p-muted);
-}
-
-.pv-plan {
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.pv-price {
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 22px;
-  letter-spacing: -0.02em;
-}
-
-.pv-price small {
-  margin-left: 1px;
-  color: var(--p-muted);
-  font-size: 9px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.pv-button {
-  display: block;
-  margin-top: auto;
-  padding: 4px 0;
-  border: 1px solid var(--p-line);
-  border-radius: 6px;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 12px;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.picked .pv-button {
-  border-color: var(--p-accent);
-  background: var(--p-accent);
-  color: #fff;
-}
-
-/* Agent 1's: three tiers side by side, Pro picked out (its line in the accent's color, Popular over it). */
-.pv-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  padding-top: 4px;
-}
-
-.pv-card {
+/* ---- An agent's page: its simulation across the whole of it (previews-sims.ts), and over it, small, as a page's words are in
+   a narrow window: its name and what it is at its top left; its controls along its foot, its readout at the right of them. */
+.pv-sim {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 12px 7px 8px;
-  border: 1px solid var(--p-line);
-  border-radius: 8px;
-  background: #fff;
+  height: 100%;
+  color: var(--text);
+  line-height: 1;
 }
 
-.pv-card.picked {
-  border-color: var(--p-accent);
-  box-shadow: 0 6px 16px rgb(79 70 229 / 0.14);
-}
-
-.pv-badge {
+.pv-sim-canvas {
   position: absolute;
-  top: -7px;
-  left: 50%;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--p-accent);
-  color: #fff;
-  font-size: 7.5px;
-  font-weight: 600;
-  line-height: 13px;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.pv-card ul {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin: 4px 0 8px;
-  padding: 0;
-  color: var(--p-body);
-  font-size: 8.5px;
-  line-height: 11px;
-  list-style: none;
-}
-
-.pv-card li {
-  display: flex;
-  align-items: flex-start;
-  gap: 3px;
-}
-
-.aw .pv-card li svg {
-  width: 9px;
-  height: 9px;
-  margin-top: 1px;
-  color: var(--p-accent);
-}
-
-/* Agent 2's: the plans as columns, what each has row by row, Pro's column tinted. */
-.pv-table {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--p-line);
-  border-radius: 8px;
-  font-size: 9px;
-  line-height: 12px;
-}
-
-.pv-th {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 8px 2px 6px;
-  border-bottom: 1px solid var(--p-line);
-}
-
-.pv-th .pv-price {
-  font-size: 13px;
-  line-height: 17px;
-}
-
-.pv-td {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 24px;
-  border-bottom: 1px solid #f1f5f9;
-  color: var(--p-body);
-  white-space: nowrap;
-}
-
-.pv-label {
-  justify-content: flex-start;
-  padding-left: 8px;
-  color: var(--p-muted);
-}
-
-.pv-table .picked {
-  background: var(--p-tint);
-}
-
-.aw .pv-yes {
-  width: 11px;
-  height: 11px;
-  color: var(--p-accent);
-}
-
-.aw .pv-no {
-  width: 9px;
-  height: 9px;
-  color: #cbd5e1;
-}
-
-.pv-foot {
-  height: auto;
-  padding: 7px 4px;
-  border-bottom: 0;
-}
-
-.pv-foot .pv-button {
+  inset: 0;
+  display: block;
   width: 100%;
-  font-size: 8px;
+  height: 100%;
 }
 
-/* Agent 3's: Monthly or Yearly (Yearly on, its saving in green), then the one plan. */
-.pv-toggle {
+.pv-sim-head {
+  position: absolute;
+  top: 14px;
+  left: 14px;
   display: flex;
-  width: max-content;
-  margin: 0 auto 14px;
-  padding: 2px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  color: var(--p-muted);
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 12px;
-}
-
-.pv-toggle span {
-  padding: 3px 10px;
-  border-radius: 999px;
-}
-
-.pv-toggle .on {
-  background: #fff;
-  color: var(--p-text);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
-}
-
-.pv-toggle b {
-  margin-left: 2px;
-  color: #16a34a;
-}
-
-.pv-solo {
-  width: 200px;
-  margin: 0 auto;
-  padding: 14px 14px 12px;
-  gap: 1px;
-}
-
-.pv-solo .pv-price {
-  font-size: 26px;
-  line-height: 32px;
-}
-
-.pv-price s {
-  margin-left: 6px;
-  color: #94a3b8;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.pv-billed {
-  color: var(--p-muted);
-  font-size: 9px;
-}
-
-.pv-solo ul {
+  flex-direction: column;
   gap: 5px;
-  margin: 10px 0 14px;
-  font-size: 10px;
-  line-height: 13px;
 }
 
-.aw .pv-solo li svg {
-  width: 11px;
-  height: 11px;
+.pv-sim-head b {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-.pv-solo .pv-button {
-  padding: 6px 0;
-  font-size: 10px;
+.pv-sim-head span {
+  color: var(--muted);
+  font-size: 9px;
 }
 
-/* Under each design, the same questions, as the rest of the site's page. */
-.pv-faq {
-  margin-top: 24px;
-  color: var(--p-body);
-  font-size: 9.5px;
+.pv-sim-foot {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 8.5px;
 }
 
-.pv-faq h5 {
-  margin: 0 0 6px;
-  color: var(--p-text);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.pv-faq div {
+/* A control: on a glass of the page's black, a faint line round it. */
+.pv-sim-button {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-top: 1px solid var(--p-line);
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 5px;
+  background: rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(4px);
 }
 
-.aw .pv-faq svg {
-  width: 10px;
-  height: 10px;
-  color: var(--p-muted);
+.aw .pv-sim-button svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* A slider: its name over its track, the track filled to its knob. */
+.pv-sim-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 72px;
+  padding-bottom: 3px;
+  color: var(--muted);
+}
+
+.pv-sim-track {
+  position: relative;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.pv-sim-track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 1px;
+  background: var(--text);
+}
+
+.pv-sim-track span::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+/* Its readout, as the simulation keeps it: at the right, its figures all one width, so they don't jump as they change. */
+.pv-sim-stat {
+  margin-left: auto;
+  padding-bottom: 1px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Narrower: the sidebar gone (app-window.css), the browser a little narrower; narrower still, narrower again. */

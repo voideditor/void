@@ -1,5 +1,6 @@
 import { isToolUIPart, type UIMessage } from "ai";
-import { Check, CirclePause, CircleStop, Hourglass, KeyRound, LoaderCircle, MessageCircleQuestion, type LucideIcon } from "lucide-react";
+import clsx from "clsx";
+import { Check, ChevronRight, CirclePause, CircleStop, CornerDownRight, Hourglass, Info, KeyRound, LoaderCircle, MessageCircleQuestion, MessagesSquare, Shapes, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
 import { callText } from "../shared/spec";
@@ -40,8 +41,9 @@ interface SpecViewProps {
 }
 
 /**
- * Spec mode (docs/design.md, A spec's messages): the chat as what the user asked for, each message with what the agent put to
- * them about it under it, and what it asks about it (Asks); then what it asks that names no message.
+ * Spec mode (docs/design.md, A spec's messages): the chat as what the user asked for, each message with its followups folded
+ * under it (what the agent put to them about it, and what they said back), and what it asks about it (Asks); then what it asks
+ * that names no message.
  */
 export function SpecView({ thread, messages, replying, requests, onAnswer, onSend, readOnly = false }: SpecViewProps) {
   // The reply going, or one just ended until the chat as saved has it: else what it did would drop out of the items for a moment.
@@ -84,16 +86,18 @@ interface SpecItemProps extends Pick<SpecViewProps, "replying" | "onAnswer" | "o
   readOnly: boolean;
 }
 
-/** A message, as the user sent it, its state at its left; under it, what the agent put to them about it and what they said back; then what it asks of them about it. */
+/** A message, as the user sent it, its state at its left; under it, its followups (what the agent put to them about it and what they said back), folded; then what it asks of them about it. */
 function SpecItem({ item, replying, requests, calls, readOnly, onAnswer, onSend }: SpecItemProps) {
   // An answer about it: "[text n] …"; with no number (from before every message was numbered), "[response] …".
   const send: Reply = (text) => onSend(callText(item.id !== null ? { name: "text", id: item.id, text } : { name: "reply", text }));
   const asks = readOnly ? [] : [...specAsks(item, send), ...requests.map((request) => requestAsk(request, calls.get(request.id), onAnswer))];
+  // Someone else's: what it asks, among them as their lines (nothing to answer).
+  const followups = readOnly ? [...item.followups, ...item.awaiting] : item.followups;
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does.
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
       <UserBubble id={item.key} title={null} text={item.text} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0)} />} />
-      <Followups followups={readOnly ? [...item.followups, ...item.awaiting] : item.followups} />
+      {followups.length > 0 && <Followups followups={followups} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
   );
@@ -105,48 +109,76 @@ function Mark({ shown }: { shown: Shown }) {
   return Icon ? <Icon size={14} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
 }
 
-/** What the agent put to them about it, in order, in a reply's box (its words, its visuals, what it asked); what they said back, as their message. */
+/**
+ * A message's followups (docs/design.md, A spec's messages): a line saying how many, as a run of tool calls' is, that opens to
+ * them along a thin rule, a line each. Closed at first, and there all the same, laid out though they take no room: a visual's
+ * measured before it's shown, so they open whole, at once.
+ */
 function Followups({ followups }: { followups: Followup[] }) {
-  const shown: ReactNode[] = [];
-  let reply: ReactNode[] = [];
-  const end = (key: string) => {
-    if (reply.length > 0) shown.push(<div key={`reply-${key}`} className="reply">{reply}</div>);
-    reply = [];
-  };
-  for (const f of followups) {
-    if (f.kind !== "reply") {
-      reply.push(<Said key={f.key} followup={f} />);
+  const [open, setOpen] = useState(false);
+  const lines = linesOf(followups);
+  return (
+    <div className="spec-followups" data-state={open ? "open" : "closed"}>
+      <button type="button" className="tool-call-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <MessagesSquare size={13} />
+        <span className="tool-call-title">{lines.length === 1 ? "1 followup" : `${lines.length} followups`}</span>
+        <ChevronRight size={12} className="tool-call-chevron" />
+      </button>
+      <div className="spec-followups-body" inert={!open}>
+        <div className="spec-followups-list">
+          {lines.map(({ key, icon: Icon, body, theirs }) => (
+            <div key={key} className={clsx("spec-followup", theirs && "theirs")}>
+              <Icon size={13} />
+              <div className="spec-followup-body">{body}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A followup's line: its icon, what it says, and whether it's the user's. */
+type Line = { key: string; icon: LucideIcon; body: ReactNode; theirs?: boolean };
+
+/** Its followups as lines, in the order they went: each question its own, and the user's answers to questions asked together each under its own. */
+function linesOf(followups: Followup[]): Line[] {
+  const lines: Line[] = [];
+  let answered: Followup | undefined;
+  for (const [i, f] of followups.entries()) {
+    if (f === answered) continue;
+    if (f.kind !== "options") {
+      lines.push(lineOf(f));
       continue;
     }
-    end(f.key);
-    shown.push(<UserBubble key={f.key} id={f.key} title={null} text={f.text} />);
+    // Answered together, as the questions' card sends them: a line each, in their order.
+    const next = followups[i + 1];
+    const answers = next?.kind === "reply" ? next.text.split("\n") : [];
+    const each = f.questions.length > 1 && answers.length === f.questions.length;
+    if (each) answered = next;
+    for (const [n, q] of f.questions.entries()) {
+      lines.push({ key: `${f.key}:${n}`, icon: MessageCircleQuestion, body: q.question });
+      if (each && next) lines.push({ key: `${next.key}:${n}`, icon: CornerDownRight, body: answers[n], theirs: true });
+    }
   }
-  end("last");
-  return shown;
+  return lines;
 }
 
-/** What the agent told them, drew, or asked (answered, or someone else's to answer): its words and visuals as a reply's, what it asked as a call's quiet line. */
-function Said({ followup: f }: { followup: Exclude<Followup, { kind: "reply" }> }) {
+/** What the agent told them, drew, asked them or asked for (answered, or someone else's to answer), or what they said back, under what it answers. */
+function lineOf(f: Exclude<Followup, { kind: "options" }>): Line {
   switch (f.kind) {
     case "note":
-      return <Markdown text={f.text} />;
+      return { key: f.key, icon: Info, body: <Markdown text={f.text} /> };
     case "visual":
-      return <Widget html={f.html} />;
-    case "options":
-      return f.questions.map((q) => <Asked key={q.question} icon={MessageCircleQuestion} text={q.question} />);
+      return { key: f.key, icon: Shapes, body: <Widget html={f.html} /> };
     case "ask":
-      return f.message ? <Markdown text={f.message} /> : <Asked icon={Hourglass} text={`Waiting for you: ${f.what}`} />;
+      return { key: f.key, icon: Hourglass, body: <>{f.what}{f.message && <Markdown text={f.message} />}</> };
     case "secret":
-      return <Asked icon={KeyRound} text={`Asked for ${f.name}`} />;
+      return { key: f.key, icon: KeyRound, body: `Asked for ${f.name}` };
+    case "reply":
+      return { key: f.key, icon: CornerDownRight, body: f.text, theirs: true };
   }
 }
-
-/** What the agent asked them, as its call's line: quiet, its icon and words. */
-const Asked = ({ icon: Icon, text }: { icon: LucideIcon; text: string }) => (
-  <div className="tool-call spec-asked">
-    <div className="tool-call-head"><Icon size={13} /><span className="tool-call-title">{text}</span></div>
-  </div>
-);
 
 /** A time taken, as a stopwatch says it: 14s, 11m 14s, 1h 2m. */
 export function elapsed(ms: number): string {

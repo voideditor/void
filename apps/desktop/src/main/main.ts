@@ -10,6 +10,7 @@ import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } 
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { browserHandlers } from "./browser";
+import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
@@ -23,6 +24,7 @@ import { previewHandlers } from "./previews";
 import { prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
+import { dropOldDefaults } from "./repoReviewers";
 import { registerReviews, replyEnded, watchPullRequestReviews } from "./reviewers";
 import { replyEnded as shipReplyEnded, shipHandlers, watchShipping } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
@@ -79,7 +81,13 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   recurring.start(makeRecurring);
-  const ai = await registerAiIpc(store, stateChanged);
+  // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
+  // and the computer kept awake for it or let sleep (caffeinate.ts).
+  const changed = () => {
+    stateChanged();
+    keepAwake();
+  };
+  const ai = await registerAiIpc(store, changed);
   registerReviews({ say, replying: replyingThreads, failed: replyFailed });
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
@@ -94,7 +102,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   watchPullRequestReviews();
   watchShipping();
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
-  onTasksChange(stateChanged);
+  onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
   store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forget(thread.id, [thread.worktreePath, project?.path])));
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
@@ -120,6 +128,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...prReviewHandlers,
+    ...(await caffeinateHandlers()),
     ...skillHandlers,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
     taskLog: workLog,
@@ -268,6 +277,8 @@ void app.whenReady().then(async () => {
   serveWidgets();
   // No project, a project as any other, there before the window asks for any.
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
+  // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
+  await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
   serve(await handlers(analytics), (thread) => store.versionOf(thread));
   setMenu();
   createWindow();

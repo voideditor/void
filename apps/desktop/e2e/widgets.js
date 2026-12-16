@@ -1,7 +1,7 @@
 // Visuals an agent draws (its show_widget tool), in the built app, hidden, driven through the mock model (--mock-ai): in a
 // chat, inline in the reply, as tall as what's in it, in the app's colors, its scripts run; kept apart from the app (no
 // window.api, no reaching the page around it, no fetches); a link in one opens as the app's do (beside the chat; ⌘-clicked,
-// outside). In a spec, under the item it names, as the agent's reply about it: nothing waits on the user.
+// outside). In a spec, in the followups of the item it names, measured though they're closed: nothing waits on the user.
 // Usage: node e2e/widgets.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -148,12 +148,28 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
   await openTask();
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").first().waitFor({ timeout: 10000 });
-  await send(SPEC, `[text 1] ${tool("show_widget", { id: 1, html: '<svg id="chart" width="200" height="60"><rect width="120" height="60" fill="var(--busy)"/></svg>' })}`);
+  await send(SPEC, `[text 1] ${tool("show_widget", { id: 1, html: '<svg id="chart" style="display:block" width="200" height="60"><rect width="120" height="60" fill="var(--busy)"/></svg>' })}`);
   const item = page.locator(".messages:not([hidden]) .spec-view > .spec-item").first();
-  await item.locator(".reply iframe.widget").waitFor({ state: "attached", timeout: 10000 });
-  // The item's message, then what was said about it: each the user's, to edit (docs/design.md, Editing a message).
+  const visual = item.locator(".spec-followups iframe.widget");
+  await visual.waitFor({ state: "attached", timeout: 10000 });
+  // The item's message, then its followups: what was said about it (theirs), then the visual.
   const under = await item.evaluate((el) => [...el.children].map((c) => c.classList[0]));
-  check(same(under, ["user-message", "user-message", "reply"]) && (await page.locator(".asks:visible").count()) === 0, "in a spec, under the item it names, after what was said about it, as the agent's reply: nothing waits on the user", under);
+  const lines = await item.locator(".spec-followup").evaluateAll((els) => els.map((el) => (el.matches(".theirs") ? "theirs" : el.querySelector(".widget") ? "visual" : "?")));
+  check(
+    same(under, ["user-message", "spec-followups"]) && same(lines, ["theirs", "visual"]) && (await page.locator(".asks:visible").count()) === 0,
+    "in a spec, in the followups of the item it names, after what was said about it: nothing waits on the user",
+    { under, lines },
+  );
+  // Closed, it's measured all the same (as tall as what's in it), so its followups open to it whole, at once.
+  await until(async () => (await visual.evaluate((el) => el.getBoundingClientRect().height)) > 0, 5000);
+  const closed = await visual.evaluate((el) => ({ height: Math.round(el.getBoundingClientRect().height), shown: Math.round(el.closest(".spec-followups-body").getBoundingClientRect().height) }));
+  await item.locator(".spec-followups > .tool-call-head").click();
+  const opened = await visual.evaluate((el) => ({ height: Math.round(el.getBoundingClientRect().height), shown: Math.round(el.closest(".spec-followups-body").getBoundingClientRect().height) }));
+  check(
+    closed.height === 60 && closed.shown === 0 && opened.height === 60 && opened.shown > 60,
+    "closed, its followups take no room, the visual in them measured (60 tall); opened, it shows at once, as tall",
+    { closed, opened },
+  );
   await shot("spec");
 
   // But the fetch the visual was refused, above.

@@ -8,7 +8,7 @@ import { api } from "./api";
 import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
-import { AppearanceSettings, BrowserSettings, PrivacySettings, ReviewSettings, UpdateSettings } from "./settings/ConfigurationSettings";
+import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, UpdateSettings } from "./settings/ConfigurationSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
@@ -159,7 +159,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "share", label: "Team", content: <TeamsSettings cloud={state.cloud} /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", content: <><ChatSettings /><ReviewSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
+    { id: "configurations", label: "Toggles", content: <><ChatSettings /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /><UpdateSettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },

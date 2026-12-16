@@ -22,18 +22,16 @@ export default async function Home() {
       <section className="feature">
         <h2>Swarm-driven development</h2>
         <p className="feature-line">
-          Send many messages at a time to each task&rsquo;s Swarm Manager. Managers create subagents and background tasks on your behalf, and they
-          only elevate the items that matter.
+          Swarm Managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
         </p>
         <div className="showcase-frame">
           <SpecDemo />
         </div>
       </section>
       <section className="feature">
-        <h2>See it running</h2>
+        <h2>Organized swarms</h2>
         <p className="feature-line">
-          Agents start previews of what they build: a page, or the app itself on a dev server. The Swarm Manager links each one, and it opens
-          right beside you.
+          Work with a Swarm Manager instead of micromanaging every subagent. The Swarm Manager elevates UI, proposals, and questions from its agents.
         </p>
         <div className="showcase-frame">
           <PreviewsDemo />
@@ -42,8 +40,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Task-based, not chat-based</h2>
         <p className="feature-line">
-          Fire off dozens of tasks in an instant. The task board is self-organizing and syncs across your team, so there&rsquo;s little overhead to
-          quickly knocking out dozens of PRs.
+          Fire off dozens of tasks in an instant. The task board is self-organizing and syncs across your team.
         </p>
         <div className="showcase-frame">
           <TasksDemo />

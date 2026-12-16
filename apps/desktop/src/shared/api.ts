@@ -12,6 +12,8 @@ import type { WorktreeMode } from "./worktreeMode";
 export interface Api {
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
+  /** A folder the user picks (the system's picker); null, none (canceled). */
+  pickFolder: () => Promise<string | null>;
   /** Adds the repo at `path`, or asks for a folder with none; `error` says why the folder can't be a project. */
   addProject: (path?: string) => Promise<{ state: AppState; projectId: string | null; error?: string }>;
   /** Takes the project out of the app; adding it again brings its chats back. */
@@ -105,6 +107,9 @@ export interface Api {
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
   getCancelStaleReviews: () => Promise<boolean>;
   setCancelStaleReviews: (on: boolean) => Promise<boolean>;
+  /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
+  getCaffeinate: () => Promise<boolean>;
+  setCaffeinate: (on: boolean) => Promise<boolean>;
   setThreadModel: (threadId: string, model: string) => Promise<AppState>;
   /** The chat's own mode from now on; new chats start in the one picked last (setChatMode). */
   setThreadMode: (threadId: string, mode: ChatMode) => Promise<AppState>;

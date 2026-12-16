@@ -1,5 +1,6 @@
-// PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): every new project starts with three (Code quality,
-// UI quality, Flash), however it's made. With Cancel stale PR reviewers off (as it's saved here; stale-reviews.js has it on),
+// PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): a new project has none, however it's made, and
+// earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for demo (Code
+// quality, UI quality, Flash): with Stale PR reviewers at Don’t cancel (as it's saved here; stale-reviews.js has it at Cancel),
 // every commit in a task gets one review per reviewer, a pull request or not, made before the reviewer was or after: its
 // chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
 // removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
@@ -29,8 +30,8 @@ const IDLE = path.join(HOME, ".void", "worktrees", "demo", "idle");
 const REVIEWS = path.join(DATA, "review-worktrees");
 const GH_LOG = path.join(WORK, "gh.log");
 const START = "Ensure tests exist (and relevant ones were run) to ";
-const DEFAULTS = ["Code quality", "UI quality", "Flash"];
-const ALL = [...DEFAULTS, "Docs"].sort();
+const REVIEWERS = ["Code quality", "UI quality", "Flash"];
+const ALL = [...REVIEWERS, "Docs"].sort();
 
 let failures = 0;
 function check(ok, what, got) {
@@ -91,6 +92,16 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Every commit reviewed, stale or not.
 fs.writeFileSync(path.join(DATA, "pr-reviews.json"), JSON.stringify({ cancelStale: false }));
+// Site's reviewers from an earlier version: two of its three defaults as it made them, and Flash's instructions changed (the
+// user's now).
+const OLD = { "Code quality": "cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.", "UI quality": "check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping." };
+fs.writeFileSync(
+  path.join(DATA, "repo-reviewers.json"),
+  JSON.stringify([
+    ...Object.entries(OLD).map(([name, rest], i) => ({ id: `r-old-${i}`, projectId: "p-site", name, instructions: `Ensure tests exist (and relevant ones were run) to ${rest}`, runs: { kind: "local" } })),
+    { id: "r-flash", projectId: "p-site", name: "Flash", instructions: "Nothing on the site flashes as it loads.", runs: { kind: "local" } },
+  ]),
+);
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
 const reviewers = () => readJson(path.join(DATA, "repo-reviewers.json"), []);
@@ -125,9 +136,8 @@ const short = (sha) => sha.slice(0, 7);
     const now = await looks();
     await until(async () => (await looks()) >= now + 2, 20000);
   };
-  /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the defaults' do. */
+  /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the old defaults' did. */
   const reviewersOf = async (projectId) => (await state()).repoReviewers.filter((r) => r.projectId === projectId).map((r) => [r.name, r.runs.kind, r.instructions.startsWith(START)]);
-  const defaults = DEFAULTS.map((name) => [name, "local", true]);
   /** A commit's runs, once there are `count` and each is done. */
   const reviewedAll = (sha, count) =>
     until(() => {
@@ -143,19 +153,19 @@ const short = (sha) => sha.slice(0, 7);
     } catch {}
   }, 20);
 
-  // ---- every new project starts with three PR reviewers, however it's made: No project (made as the app first opens), a
-  // folder added, a new one; one made elsewhere (site) has none
+  // ---- a new project has no PR reviewers, however it's made: No project (made as the app first opens), a folder added, a new
+  // one; and an earlier version's defaults, still as it made them, are gone (site's), one changed since staying
   const added = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   const projectId = added.projectId;
   const fresh = await page.evaluate(() => window.api.createProject("Fresh", "local"));
   const made = { noProject: await reviewersOf("no-project"), added: await reviewersOf(projectId), fresh: await reviewersOf(fresh.projectId), site: await reviewersOf("p-site") };
-  check(same(made.noProject, defaults) && same(made.added, defaults) && same(made.fresh, defaults) && made.site.length === 0, "a new project has three PR reviewers, Code quality, UI quality and Flash (No project, a folder added, a new one), each run here, “Ensure tests exist…”", made);
-  const words = Object.fromEntries(reviewers().filter((r) => r.projectId === projectId).map((r) => [r.name, r.instructions]));
   check(
-    /cover each change.*no duplicated logic, dead code or needless complexity/.test(words["Code quality"]) && /light and dark.*style guide.*cut off or overlapping/.test(words["UI quality"]) && /flashes, flickers or jumps.*whole, at once/.test(words.Flash),
-    "each says what its tests are to show: the code's covered and simple; every screen right, light and dark; nothing flashes",
-    words,
+    same(made, { noProject: [], added: [], fresh: [], site: [["Flash", "local", false]] }) && same(reviewers().map((r) => r.id), ["r-flash"]),
+    "a new project has no PR reviewers (No project, a folder added, a new one); an earlier version's defaults, as it made them, gone, one changed since kept",
+    made,
   );
+  // Demo's three, made as the box makes them: local, named.
+  for (const name of REVIEWERS) await page.evaluate(({ projectId, name }) => window.api.addRepoReviewer({ projectId, name, instructions: `Check the ${name.toLowerCase()}.`, runs: "local" }), { projectId, name });
 
   // ---- three tasks of demo's: feature (its pull request open), solo and idle (none). Feature's commit, made an hour before
   // the project and its reviewers were: reviewed by each once there's a chat on its branch
@@ -170,7 +180,7 @@ const short = (sha) => sha.slice(0, 7);
   );
   const beforeRuns = await reviewedAll(before, 3);
   check(
-    !!beforeRuns && same(names(beforeRuns), [...DEFAULTS].sort()) && beforeRuns.every((r) => r.task === TASK && r.commit.subject === "Start the notes" && r.review.state === "passed"),
+    !!beforeRuns && same(names(beforeRuns), [...REVIEWERS].sort()) && beforeRuns.every((r) => r.task === TASK && r.commit.subject === "Start the notes" && r.review.state === "passed"),
     "a commit made before its reviewers were: reviewed by each of them, once they are (its run: reviewer, commit, verdict)",
     beforeRuns,
   );
@@ -196,7 +206,7 @@ const short = (sha) => sha.slice(0, 7);
     return all.length === 3 && all.every((r) => r.review.state !== "running") && all;
   }, 40000);
   check(
-    !!firstRuns && same(names(firstRuns), [...DEFAULTS].sort()) && firstRuns.every((r) => r.task === TASK && r.commit.subject === "Add the notes" && r.review.state === "passed"),
+    !!firstRuns && same(names(firstRuns), [...REVIEWERS].sort()) && firstRuns.every((r) => r.task === TASK && r.commit.subject === "Add the notes" && r.review.state === "passed"),
     "a later commit: one review per reviewer, each passing it",
     firstRuns,
   );
@@ -232,7 +242,7 @@ const short = (sha) => sha.slice(0, 7);
   // ---- a commit on solo, which has no pull request: reviewed all the same
   const lone = commit(SOLO, "tidy.md", "Tidied\n", "Tidy alone");
   const loneRuns = await reviewedAll(lone, 3);
-  check(!!loneRuns && same(names(loneRuns), [...DEFAULTS].sort()) && loneRuns.every((r) => r.task === SOLO && r.review.state === "passed"), "a commit on a branch with no pull request: reviewed by each all the same", loneRuns);
+  check(!!loneRuns && same(names(loneRuns), [...REVIEWERS].sort()) && loneRuns.every((r) => r.task === SOLO && r.review.state === "passed"), "a commit on a branch with no pull request: reviewed by each all the same", loneRuns);
 
   // ---- a reviewer added now (asked to run in the cloud, which is off: it runs here) reviews every commit made before it
   // was, newest first: solo's, then feature's two

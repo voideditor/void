@@ -36,7 +36,7 @@ const LOCAL = new Set(["ollama", "lmstudio", "vllm"]);
 const SYSTEMS: Partial<Record<NodeJS.Platform, string>> = { darwin: "Mac OS X", win32: "Windows", linux: "Linux" };
 
 /**
- * analytics.json: `privacy`, Share analytics turned off; `asked`, getting started's old last step answered here; `merged`,
+ * analytics.json: `privacy`, Analytics at Don’t share; `asked`, getting started's old last step answered here; `merged`,
  * the account the install's own ID went into (PostHog merges an ID into one person only).
  */
 interface Saved {

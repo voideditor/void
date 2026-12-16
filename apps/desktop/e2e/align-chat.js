@@ -1,7 +1,7 @@
 // Alignment in the chat and the column beside it, to the pixel, light and dark: each icon (chevron,
 // dot, chip, radio) beside words with its middle on their lowercase letters' middle; a spec's messages
 // at the column's right as a chat's, what's under them at its left; a run of tool
-// calls' lines under its title; a background around what it holds, with as much room each side;
+// calls' lines under its title, a spec's message's followups under theirs; a background around what it holds, with as much room each side;
 // buttons in a bar the same size, on one line. Where words sit is read from layout (a zero-size box
 // on their baseline) and the font's x-height, on the device's pixels as they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
@@ -282,29 +282,45 @@ const HELPERS = () => {
   });
   await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- a spec, as a chat: each message a bubble at the column's right; what's under it (the agent's words, a card of what
-  // it asks) at its left; an asked line's icon on its words
+  // ---- a spec, as a chat: each message a bubble as wide as the column, its pencil (else its state) at the column's left, it
+  // at its right (an answer's no bubble: it's a followup); what's under it (its followups' line, a card of what it asks) at
+  // its left; its followups opened, each line's icon on its words, under the line's words, along a rule under its icon
   await open("Spec");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
+  for (const head of await page.locator(".messages:not([hidden]) .spec-followups > .tool-call-head").all()) await head.click();
   await themes("spec", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
       const column = a.box(q(".messages:not([hidden]) .messages-inner"));
-      const out = { right: [], left: [], icons: [], marks: [] };
+      const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
-        for (const bubble of item.querySelectorAll(".message-row > .message, .spec-message > .message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
+        // As wide as the column: what's first in its row (its pencil, else its state) at the column's left.
+        out.full.push(a.round(a.box(q(".spec-message", item).firstElementChild).left - column.left));
         // Its state at its left, 8 from its bubble, on its first line's lowercase letters' middle.
         const [mark, own] = [q(".spec-message > .spec-mark", item), q(".spec-message > .message", item)];
         out.marks.push(a.off(mark, q(".message-text", own)), a.round(a.box(own).left - a.box(mark).right - 8));
-        for (const el of item.querySelectorAll(":scope > :is(.reply, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
-        for (const line of item.querySelectorAll(".spec-asked .tool-call-head")) out.icons.push(a.off(q("svg", line), q(".tool-call-title", line)));
+        for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
+        const followups = q(":scope > .spec-followups", item);
+        if (!followups) continue;
+        const head = q(":scope > .tool-call-head", followups);
+        const title = q(".tool-call-title", head);
+        out.heads.push(a.off(q(":scope > svg", head), title), a.off(q(".tool-call-chevron", head), title));
+        for (const line of followups.querySelectorAll(".spec-followup")) {
+          out.lines.push(a.off(q(":scope > svg", line), q(".spec-followup-body", line)));
+          out.under.push(a.round(a.box(q(":scope > svg", line)).left - a.words(title).left));
+        }
+        out.rules.push(a.round(q(".spec-followups-list", followups).getBoundingClientRect().left + 0.5 - a.box(q(":scope > svg", head)).center));
       }
       return out;
     });
-    check(got.right.length === 12 && near(got.right), `${theme}: each message a bubble at the column's right, as a chat's, an answer too`, got.right);
-    check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (the agent's words, a card of what it asks) at the column's left`, got.left);
-    check(got.icons.length === 1 && near(got.icons), `${theme}: an asked line's icon on its words' lowercase letters' middle`, got.icons);
+    check(got.right.length === 11 && near(got.right), `${theme}: each message a bubble out to the column's right, and nothing else (an answer's a followup)`, got.right);
+    check(got.full.length === 11 && near(got.full), `${theme}: each message as wide as the column, its pencil (else its state) at the column's left`, got.full);
+    check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (its followups' line, a card of what it asks) at the column's left`, got.left);
+    check(got.heads.length === 4 && near(got.heads), `${theme}: a followups line's icon and chevron on its words' lowercase letters' middle`, got.heads);
+    check(got.lines.length === 3 && near(got.lines), `${theme}: each followup's icon on its words' lowercase letters' middle (a note, a question, an answer)`, got.lines);
+    check(near(got.under) && near(got.rules), `${theme}: the followups under their line's words, along a rule under its icon`, { under: got.under, rules: got.rules });
     check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state at its left, 8 from it, on its first line's lowercase letters' middle`, got.marks);
   });
 

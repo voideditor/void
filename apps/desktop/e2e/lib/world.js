@@ -128,8 +128,11 @@ function seed(name) {
       { id: randomUUID(), role: "user", text: "[text 1] Round totals to cents", createdAt: at },
       { id: randomUUID(), role: "user", text: "[text 2] Show the tax on its own line\n\nand the total under it", createdAt: at + 1 },
       { id: randomUUID(), role: "user", text: "[text 3] Keep the old totals for refunds", createdAt: at + 2 },
-      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 3, parts: [status(1, "in_progress"), ...reply(1), status(1, "done"), status(2, "in_progress"), ...reply(2), call("tell_user", { id: 2, text: "The tax shows on its own line now." }, "Shown to the user."), status(2, "done")] },
-      { id: randomUUID(), role: "user", text: "[revoke 3]", createdAt: at + 4 },
+      // Item 2's followups: a question, its answer, and a note.
+      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 3, parts: [status(1, "in_progress"), ...reply(1), status(1, "done"), status(2, "in_progress"), call("ask_user_options", { id: 2, questions: [{ question: "Where should the tax line go?", header: "Tax", options: [{ label: "Above the total" }, { label: "Below it" }] }] }, { asked: true })] },
+      { id: randomUUID(), role: "user", text: "[text 2] Where should the tax line go? Above the total", createdAt: at + 4 },
+      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 5, parts: [...reply(2), call("tell_user", { id: 2, text: "The tax shows on its own line now." }, "Shown to the user."), status(2, "done")] },
+      { id: randomUUID(), role: "user", text: "[revoke 3]", createdAt: at + 6 },
     ],
   });
   thread("specAgent", { worktreePath: TOTALS, worktreeLabel: "fix-totals", title: "Round to cents", role: "agent", createdAt: at + 5, messages: conversation("Cents", 1) });

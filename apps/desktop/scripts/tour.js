@@ -80,8 +80,10 @@ const CHAT = randomUUID();
 const SPEC = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
-// A spec as a chat: what its agent told the user about its first message, and a question it asks about its second.
-const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${id}`, state: "output-available", input: { id, ...input }, output });
+// A spec as a chat: its first message's followups (a question its agent asked, the user's answer, what it told them), and a
+// question it asks about its second.
+let calls = 0;
+const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${++calls}`, state: "output-available", input: { id, ...input }, output });
 thread(SPEC, WT2, "fix-totals", "Fix totals", {
   mode: "spec",
   messages: [
@@ -90,25 +92,30 @@ thread(SPEC, WT2, "fix-totals", "Fix totals", {
     {
       id: randomUUID(), role: "assistant", text: "", createdAt: at + 2, finished: true,
       parts: [
-        said("item_status", 1, { status: "done" }),
-        said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }),
+        said("item_status", 1, { status: "in_progress" }),
+        said("ask_user_options", 1, { questions: [{ question: "Should totals already saved round too?", header: "Saved", options: [{ label: "Only new ones" }, { label: "Round them all" }] }] }, { asked: true }),
         said("ask_user_options", 2, { questions: [{ question: "How should refunds round?", header: "Refunds", options: [{ label: "Half up", description: "As totals do" }, { label: "Banker's", description: "Half to even" }] }] }, { asked: true }),
       ],
+    },
+    { id: randomUUID(), role: "user", text: "[text 1] Should totals already saved round too? Only new ones", createdAt: at + 3 },
+    {
+      id: randomUUID(), role: "assistant", text: "", createdAt: at + 4, finished: true,
+      parts: [said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }), said("item_status", 1, { status: "done" })],
     },
   ],
 });
 thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 });
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
-// Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
+// Shop's PR reviewers (its board's Bots, each opening a bot's page), three made for it; and their
 // reviews of the checkout's commit (its Background tab; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
 const BOTS = {
-  "Code quality": "Ensure tests exist (and relevant ones were run) to cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
-  "UI quality": "Ensure tests exist (and relevant ones were run) to check that every screen it changes looks right in light and dark: aligned, consistent with the app's style guide, nothing cut off or overlapping.",
-  Flash: "Ensure tests exist (and relevant ones were run) to show that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
+  "Code quality": "Check that tests cover each change, and that the code is simple: no duplicated logic, dead code or needless complexity.",
+  "UI quality": "Check that every screen it changes looks right in light and dark: aligned, consistent with the style guide, nothing cut off or overlapping.",
+  Flash: "Check that nothing flashes, flickers or jumps as it loads: each screen it changes appears whole, at once, with nothing arriving late.",
 };
 const BOT_IDS = Object.fromEntries(Object.keys(BOTS).map((name) => [name, randomUUID()]));
 fs.writeFileSync(path.join(DATA, "repo-reviewers.json"), JSON.stringify(Object.entries(BOTS).map(([name, instructions]) => ({ id: BOT_IDS[name], projectId: "p-shop", name, instructions, runs: { kind: "local" } }))));
@@ -579,6 +586,12 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
   await shot("spec");
+  // Its first message's followups opened: the question asked, the answer under it, what the agent told them.
+  const followups = page.locator(".messages:not([hidden]) .spec-followups").first();
+  await followups.locator(":scope > .tool-call-head").click();
+  await page.mouse.move(0, 0);
+  await shot("spec-followups");
+  await followups.locator(":scope > .tool-call-head").click();
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();
@@ -593,7 +606,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
-  // Its settings (the board's ⋯ › Settings…): its PR reviewers, the three every new project starts with.
+  // Its settings (the board's ⋯ › Settings…): its PR reviewers, none (a project starts with none).
   if (!ONLY.length || ONLY.includes("project-settings")) {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Settings…" }).click();
@@ -669,7 +682,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");
-  // New projects, the last section: its folders, and Worktree mode's switch.
+  // New projects, the last section: its folders, and Worktree mode's dropdown.
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   await sleep(500);
   await shot("settings-projects");

@@ -1246,10 +1246,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
-  field, then its parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
+  field (what's typed is searched a moment after the last key, what's under it `aria-busy` till it's answered: the checks
+  wait on it), then its parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
-  then the registry's (none twice; more as it's scrolled to its end). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
+  then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
+  till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its
   address or command), and at its right its one action as a small button (Add, whatever it takes to add: on the web or a
   package, or from another app; Sign in, Enter key, Retry), a spinner while it's at it, and an added one's ⋯ (Remove…). An added one, connected, opens (its caret after its

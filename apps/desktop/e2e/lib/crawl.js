@@ -2,12 +2,14 @@
 // dialog cancelled), right-clicked or double-clicked as it takes it, typed in; every frame of each watched (frames.js).
 // What's a control: whatever the app handles a click, press, double-click or right-click on (React's own props on the
 // element say so), and every button, tab, link, field and menu item; each kind once or a few times (a row among rows).
-const { watch: watchFrames, settle, describe } = require("./frames");
+const { watch: watchFrames, settle, describe, BUSY } = require("./frames");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What comes as it's printed, not as it's drawn: a shell's lines (e2e/flicker.js's arrive() looks at a terminal's start).
 const ARRIVING = ".xterm-rows, .xterm-helper-textarea";
-const watch = (page, act, options = {}) => watchFrames(page, act, { skip: ARRIVING, ...options });
+// Each watched till what it leads to is in, however long that takes, where the page says it's busy till then (a search's
+// results: what's typed shown at once, they a while after): never the next control's.
+const watch = (page, act, options = {}) => watchFrames(page, act, { skip: ARRIVING, busy: BUSY, ...options });
 /** Once `test` (async) holds, or it's said it didn't. */
 async function until(test, ms, what) {
   const end = Date.now() + ms;
@@ -390,7 +392,10 @@ async function popup(page, screen, c, label, how, result, path = []) {
   }
 }
 
-/** A field: clicked into, two letters typed, a line (where it takes one), and deleted; each keystroke watched. */
+/**
+ * A field: clicked into, two letters typed, a line (where it takes one), and deleted; each keystroke watched, with what it
+ * leads to (Plugins' search: its results, once its wait's up and the registry's replied, the page busy till then).
+ */
 async function type(page, c, label, result, where) {
   const at = await where();
   if (!at) return;

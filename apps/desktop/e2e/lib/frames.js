@@ -22,7 +22,10 @@
 // the pointer stops) and the macOS scrollbar aren't looked at.
 // Where a check says so: a stop on the way, whole and kept (a submenu opening a moment after its item's pointed at, as
 // Radix has it; the theme, whose colors the system brings a frame or two after its name); and, where a menu's gone from
-// under the still pointer, the browser's :hover moving a frame after (a row's buttons shown on hover), not the app's.
+// under the still pointer, the browser's :hover moving a frame after (a row's buttons shown on hover), not the app's. And
+// where a check waits on what the page says is busy (`busy`, aria-busy: what's typed not answered yet, as Plugins' search
+// till its wait's up and the registry's replied), the watch lasts till nothing is, the answer part of it however long it
+// takes; a frame shown meanwhile, kept a while, whole, is a stop (what's typed, the last answer still under it).
 
 /** Installed in the page (page.evaluate(recorder)): window.__frames. */
 function recorder() {
@@ -49,6 +52,10 @@ function recorder() {
   let firstHover = 0;
   let log = [];
   let quiet = 0;
+  // What says what's done isn't answered yet, where it's waited on (a selector), and whether it was there, the last frame.
+  let busy = null;
+  let busied = false;
+  const isBusy = () => !!busy && !!document.querySelector(busy);
   const range = document.createRange();
   const round = (n) => Math.round(n);
   const hash = (s) => {
@@ -199,6 +206,9 @@ function recorder() {
     const over = hover();
     const moved = over !== hovered;
     hovered = over;
+    const waits = isBusy();
+    const turned = waits !== busied;
+    busied = waits;
     const add = [];
     const del = [];
     for (const [atom, n] of atoms) {
@@ -210,11 +220,12 @@ function recorder() {
       for (let i = now; i < n; i++) del.push(atom);
     }
     if (add.length || del.length || layout) {
-      if (keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
+      if (keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over, busy: waits });
       quiet = 0;
     } else {
-      // The pointer's over something else, nothing else changed: kept, for whether a frame before it was the browser's.
-      if (moved && keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over });
+      // The pointer's over something else, or the page busy or done, nothing else changed: kept, for whether a frame before
+      // it was the browser's, or shown while the page was busy.
+      if ((moved || turned) && keeping) log.push({ f: frame, t: Math.round(performance.now() - started), add, del, layout, hover: over, busy: waits });
       quiet++;
     }
     prev = atoms;
@@ -271,17 +282,23 @@ function recorder() {
 
   window.__frames = {
     /**
-     * Once the page's frames have been unchanged `n` in a row (false, if not in `ms`), looking at each from now if it wasn't
-     * already: what was looked at just before (the last watch's frames, settled) counts.
+     * Once the page's frames have been unchanged `n` in a row and nothing's `wait` (a selector: what's busy), false if not in
+     * `ms`; looking at each from now if it wasn't already: what was looked at just before (the last watch's frames, settled)
+     * counts.
      */
-    settled(n, skip = null, ms = 2500) {
+    settled(n, skip = null, ms = 2500, wait = null) {
       look(skip);
+      busy = wait;
       if (!keeping) idle = performance.now();
-      return until(() => quiet >= n, ms);
+      return until(() => quiet >= n && !isBusy(), ms);
     },
-    /** Starts keeping each frame: what's there now, then each frame's changes. `skip`, a selector of what not to look at besides tooltips. */
-    start(skip = null) {
+    /**
+     * Starts keeping each frame: what's there now, then each frame's changes, and whether `wait` (a selector: what's busy) is
+     * there. `skip`, a selector of what not to look at besides tooltips.
+     */
+    start(skip = null, wait = null) {
       look(skip);
+      busy = wait;
       frame = 0;
       quiet = 0;
       log = [];
@@ -290,10 +307,17 @@ function recorder() {
       first = [...prev].flatMap(([atom, n]) => Array(n).fill(atom));
       hovered = hover();
       firstHover = hovered;
+      busied = isBusy();
       keeping = true;
     },
-    /** Once the frames since start have been unchanged `n` in a row (false, if not in `ms`). */
-    quietFor: (n, ms) => until(() => quiet >= n, ms),
+    /**
+     * Once the frames since start have been unchanged `n` in a row, the next one looked at first (what was just done is in
+     * it), and nothing's busy (false, if not in `ms`).
+     */
+    quietFor(n, ms) {
+      const at = frame;
+      return until(() => frame > at && quiet >= n && !isBusy(), ms);
+    },
     /** Once the next frame's been looked at. */
     nextFrame(ms = 1000) {
       const at = frame;
@@ -387,7 +411,7 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
   const before = count(first);
   const frames = [];
   let now = new Map(before);
-  for (const { f, t, add, del, layout, hover } of log) {
+  for (const { f, t, add, del, layout, hover, busy = false } of log) {
     now = new Map(now);
     for (const a of add) now.set(a, (now.get(a) ?? 0) + 1);
     for (const a of del) {
@@ -395,21 +419,20 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
       if (n > 0) now.set(a, n);
       else now.delete(a);
     }
-    frames.push({ f, t, atoms: now, layout, hover });
+    frames.push({ f, t, atoms: now, layout, hover, busy });
   }
   const after = frames.length ? frames.at(-1).atoms : before;
   const pool = poolOf(before, after);
   for (const f of frames) f.atoms = resolve(f.atoms, pool);
   // A stop on the way, where one's allowed (a submenu opening a moment after its item's pointed at): a frame that's neither
-  // before nor after, kept at least `minStop` ms, whole.
-  const allowed = [];
-  if (stops) {
-    const kept = frames
-      .map((f, i) => ({ atoms: f.atoms, ms: (frames[i + 1]?.t ?? Infinity) - f.t }))
-      .filter((f) => f.ms >= minStop && Number.isFinite(f.ms) && !same(f.atoms, before) && !same(f.atoms, after))
-      .sort((a, b) => b.ms - a.ms);
-    allowed.push(...kept.slice(0, stops).map((f) => f.atoms));
-  }
+  // before nor after, kept at least `minStop` ms, whole. And one shown while the page said it was busy (what's typed, its
+  // answer not in yet), where that was waited on, besides.
+  const kept = frames
+    .map((f, i) => ({ atoms: f.atoms, busy: f.busy, ms: (frames[i + 1]?.t ?? Infinity) - f.t }))
+    .filter((f) => f.ms >= minStop && Number.isFinite(f.ms) && !same(f.atoms, before) && !same(f.atoms, after))
+    .sort((a, b) => b.ms - a.ms);
+  const waited = kept.filter((f) => f.busy).slice(0, 1);
+  const allowed = [...waited, ...kept.filter((f) => !waited.includes(f)).slice(0, stops)].map((f) => f.atoms);
   const problems = [];
   const states = [];
   const beforeLooks = looks(before);
@@ -492,15 +515,19 @@ function lateOf(before, after, atoms) {
 
 const runs = (states) => states.filter((s, i) => s !== states[i - 1]).join(" ");
 
+/** What says the page isn't done: what's typed not answered yet (Plugins' search, till its wait's up and the registry's replied). */
+const BUSY = "[aria-busy=true]";
+
 /**
  * Watches the page's frames while `act` runs and until they settle (`quiet` frames unchanged; at most `timeout` ms), from a
- * frame that's settled; `skip`, a selector of what isn't looked at. The analysis (analyze), and how long it took to settle.
+ * frame that's settled; `skip`, a selector of what isn't looked at; `busy` (BUSY), of what's waited on: nothing of it there
+ * before, none after, and a frame shown while it was, a stop. The analysis (analyze), and how long it took to settle.
  */
-async function watch(page, act, { skip = null, quiet = 20, timeout = 6000, before = 2500, stops = 0, minStop = 50, hoverLag = false } = {}) {
+async function watch(page, act, { skip = null, quiet = 20, timeout = 6000, before = 2500, stops = 0, minStop = 50, hoverLag = false, busy = null } = {}) {
   await page.evaluate(recorder);
   // Settled first, so the frame before is what's there as it's done; kept from then, a frame of it before it's done.
-  await page.evaluate(([skip, n, ms]) => window.__frames.settled(n, skip, ms), [skip, Math.min(quiet, 10), before]);
-  await page.evaluate((skip) => (window.__frames.start(skip), window.__frames.nextFrame()), skip);
+  await page.evaluate(([skip, n, ms, busy]) => window.__frames.settled(n, skip, ms, busy), [skip, Math.min(quiet, 10), before, busy]);
+  await page.evaluate(([skip, busy]) => (window.__frames.start(skip, busy), window.__frames.nextFrame()), [skip, busy]);
   const t0 = Date.now();
   await act();
   const settled = await page.evaluate(([n, ms]) => window.__frames.quietFor(n, ms), [quiet, timeout]);
@@ -561,6 +588,8 @@ async function selfTest(page) {
       };
       go();
     });
+  // Something asked for (its words shown at once), the page busy, kept so ten steps: long enough for a stop.
+  const ASKED = "next(() => { a.textContent = 'asked'; box.setAttribute('aria-busy', 'true'); }); for (let i = 0; i < 10; i++) next(() => {});";
   const cases = [
     ["a change drawn whole in one frame", "next(() => { a.textContent = 'one'; b.textContent = 'two'; })", []],
     ["a box shown for a frame, then gone", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.style.cssText = 'height:9px;background:red'; box.append(x); }); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
@@ -573,11 +602,14 @@ async function selfTest(page) {
     ["a row growing and fading in at once", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'grown'; x.style.cssText = 'height:16px;overflow:hidden'; box.insertBefore(x, c); x.animate([{ height: '0px', opacity: 0 }, { height: '16px', opacity: 1 }], { duration: 200 }); });", []],
     ["new words fading in while a box grows", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'never'; box.append(x); x.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 400 }); }); next(() => {}); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
     ["a spinner turning", "c.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 300, iterations: Infinity });", []],
+    // What's typed shown at once, its answer a while after, whole, the page busy till then (waited on): a stop on the way.
+    ["an answer a while after, the page busy till then", `${ASKED} next(() => { b.textContent = 'answer'; box.removeAttribute('aria-busy'); });`, [], { busy: BUSY }],
+    ["words in the answer's place while the page is busy", `${ASKED} next(() => { b.textContent = 'loading'; }); next(() => { b.textContent = 'answer'; box.removeAttribute('aria-busy'); });`, ["flash"], { busy: BUSY }],
   ];
   const results = [];
-  for (const [what, script, expected] of cases) {
+  for (const [what, script, expected, options = {}] of cases) {
     await plant(script);
-    const result = await watch(page, run, { quiet: what === "a spinner turning" ? 10 : 20, timeout: 3000 });
+    const result = await watch(page, run, { quiet: what === "a spinner turning" ? 10 : 20, timeout: 3000, ...options });
     const kinds = [...new Set(result.problems.map((p) => p.kind))];
     results.push({ what, expected, kinds, ok: JSON.stringify(kinds) === JSON.stringify(expected) && (result.settled || what === "a spinner turning"), result });
   }
@@ -585,4 +617,4 @@ async function selfTest(page) {
   return results;
 }
 
-module.exports = { recorder, analyze, watch, settle, describe, selfTest };
+module.exports = { recorder, analyze, watch, settle, describe, selfTest, BUSY };

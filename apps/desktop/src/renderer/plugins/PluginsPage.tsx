@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Blocks, LoaderCircle } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -30,6 +30,9 @@ export const useRegistry = (search: string) =>
     queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry(search, pageParam),
     initialPageParam: null,
     getNextPageParam: (last) => last.next,
+    // A search not answered yet (one typed past before its wait was up, then come back to) keeps the list there till its
+    // own comes: never the list gone for a spinner, then back.
+    placeholderData: keepPreviousData,
   });
 
 export const addedAs = (plugins: PluginInfo[] | undefined, name: string, where?: string) => !!plugins?.some((p) => p.name === name || p.where === where);
@@ -239,21 +242,21 @@ function List({ title, rows }: { title: string; rows: ReactNode[] }) {
   );
 }
 
-function AllPlugins({ search, plugins, adding }: { search: string; plugins: PluginInfo[] | undefined; adding: Adding }) {
-  const registry = useRegistry(search);
+function AllPlugins({ registry, plugins, adding }: { registry: ReturnType<typeof useRegistry>; plugins: PluginInfo[] | undefined; adding: Adding }) {
   useErrorPopup(registry.error, "Couldn’t load the plugins", () => void registry.refetch());
   const servers = registry.data?.pages.flatMap((page) => page.servers) ?? [];
   const end = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = registry;
+  // The last search's list, while this one's on its way, isn't this one's to fetch more of.
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isPlaceholderData } = registry;
   useEffect(() => {
     const el = end.current;
     if (!el) return;
     const seen = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+      if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage && !isPlaceholderData) void fetchNextPage();
     });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, isPlaceholderData]);
   return (
     <section className="plugins-part">
       <h2 className="section-label">All plugins</h2>
@@ -275,6 +278,7 @@ export function PluginsPage() {
   const found = useImportable();
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
+  const registry = useRegistry(search);
   const searchField = useRef<HTMLInputElement>(null);
   /** Clear: nothing typed, the search still there to type in. */
   const clear = () => {
@@ -295,14 +299,17 @@ export function PluginsPage() {
         <SearchField close={typed ? { label: "Clear", onClick: clear } : null}>
           <input ref={searchField} className="command-input" placeholder="Search plugins" aria-label="Search plugins" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} />
         </SearchField>
-        <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
-        <List
-          title="In your other apps"
-          rows={offered.map((server) => (
-            <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
-          ))}
-        />
-        <AllPlugins search={search} plugins={plugins} adding={adding} />
+        {/* Busy till what's typed is answered (its wait, then the registry's reply): the sweeps wait on it (e2e/lib/frames.js). */}
+        <div aria-busy={typed.trim() !== search || registry.isPending || registry.isPlaceholderData}>
+          <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
+          <List
+            title="In your other apps"
+            rows={offered.map((server) => (
+              <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
+            ))}
+          />
+          <AllPlugins registry={registry} plugins={plugins} adding={adding} />
+        </div>
       </div>
       {adding.dialog}
     </div>

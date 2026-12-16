@@ -205,7 +205,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- edited as any message is (Editing a message): its pencil under it, shown as it's pointed at; its edit box in place,
-  // as wide as the column, Save and Cancel in its row under it; Escape cancels; ↩ saves what's typed, as typed, and the message shows it
+  // as wide as the bubble was, Save and Cancel in its row under it; Escape cancels; ↩ saves what's typed, as typed, and the message shows it
   const pencil = page.locator(".bot-page .message-edit");
   const unpointed = await pencil.evaluate((el) => getComputedStyle(el).opacity);
   await page.locator(".bot-page .message").hover();
@@ -216,6 +216,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Escape");
   const cancelled = { editing: await box.count(), message: (await chatOf())?.message, saved: reviewers().find((r) => r.id === "b-tests")?.instructions };
   await page.locator(".bot-page .message").hover();
+  const wide = await page.locator(".bot-page .message").evaluate((el) => Math.round(el.getBoundingClientRect().width));
   await pencil.click();
   const editing = await page.evaluate(() => ({
     text: document.querySelector(".bot-page .message.editing textarea")?.value ?? null,
@@ -230,9 +231,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await until(async () => (await box.count()) === 0, 3000);
   const afterEdit = await chatOf();
   check(
-    unpointed === "0" && pointed && same(cancelled, { editing: 0, message: TESTS, saved: TESTS }) && same(editing, { text: TESTS, focused: true, width: 720, buttons: ["Save", "Cancel"] }) && saved && afterEdit?.message === `${TESTS}\nLint it too` && (await page.locator(".bot-page .undo-edit").count()) === 0,
-    "edited as a message is: its pencil shown as it's pointed at; its edit box in place (720), focused, Save and Cancel under it; Escape cancels; ↩ saves what's typed as typed, the message shows it, no Undo edit",
-    { unpointed, pointed, cancelled, editing, saved, afterEdit },
+    unpointed === "0" && pointed && same(cancelled, { editing: 0, message: TESTS, saved: TESTS }) && same(editing, { text: TESTS, focused: true, width: wide, buttons: ["Save", "Cancel"] }) && saved && afterEdit?.message === `${TESTS}\nLint it too` && (await page.locator(".bot-page .undo-edit").count()) === 0,
+    "edited as a message is: its pencil shown as it's pointed at; its edit box in place, as wide as the bubble was, focused, Save and Cancel under it; Escape cancels; ↩ saves what's typed as typed, the message shows it, no Undo edit",
+    { unpointed, pointed, cancelled, editing, wide, saved, afterEdit },
   );
 
   // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,

@@ -1401,17 +1401,14 @@ svg {
   color: var(--added);
 }
 
-/* Its edit box: the bubble as it was, as wide as the column, its words in a field that grows with them. */
-.message.editing {
-  flex: 1;
-  max-width: none;
-}
-
-/* Its row as wide as the column while it is: no longer at its right (an auto margin would keep it from stretching). */
-.message-row:has(> .message.editing) {
-  width: auto;
-  max-width: none;
-  margin-left: 0;
+/*
+ * Its edit box: the bubble as it was, its words in a field that grows with them, taller, never wider. In a chat, as wide as
+ * the bubble was (UserBubble's --bubble-width), its row where it was, at the column's right; never wider than the row may be.
+ * In Spec view, as wide as the column, as its bubble is (SpecView.css).
+ */
+.message-row > .message.editing {
+  width: var(--bubble-width);
+  max-width: 100%;
 }
 
 .message-field {

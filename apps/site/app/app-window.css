@@ -963,7 +963,10 @@
   white-space: nowrap;
 }
 
-/* A person: their initials on a circle, gray (a teammate) or black (you, a faint line round it on the dark page). */
+/* A person: their initial on a circle, gray (a teammate) or black (you), no line round it. The letter in a box of its own,
+   trimmed to its capital, from its top to its baseline, so the circle centers the letter itself (not a line's room for
+   descenders under it); and a hair lower, 0.044em, as the browser draws the letter that much above its box (it rounds the
+   font's ascent to a whole pixel): measured, the letter's middle on the circle's, to a tenth of a pixel. */
 .aw-avatar {
   display: grid;
   flex: none;
@@ -978,9 +981,14 @@
   line-height: 1;
 }
 
+.aw-avatar > span {
+  display: block;
+  text-box: trim-both cap alphabetic;
+  translate: 0 0.044em;
+}
+
 .aw-avatar.me {
   background: #000;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
   color: var(--a-text, #efede9);
 }
 

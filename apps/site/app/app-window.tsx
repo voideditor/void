@@ -104,7 +104,7 @@ export function TitleBar({ project, title }: { project: string; title?: string }
 export function Avatar({ name }: { name: string }) {
   return (
     <span className={`aw-avatar${name === ME ? " me" : ""}`} aria-hidden="true">
-      {name.charAt(0).toUpperCase()}
+      <span>{name.charAt(0).toUpperCase()}</span>
     </span>
   );
 }

@@ -1,12 +1,12 @@
 // Editing a message moves nothing (docs/design.md, Editing a message): its pencil clicked, the message is its edit box in
-// place, its files, its name and its words just where they were in it, the box as tall as the message was and where it was
-// (in Chat view, as wide as the column; in Spec view, as it was), the row under it as tall, Send and Cancel there alone at its
-// left (its pencil and Copy gone; in Spec view its state hidden), and what's under it where it was; a line typed, the box a
-// line taller, nothing atop it moved; Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first
-// message (its name over two lines), a one-line message, one with two files, one of three lines with a file, and a long one
-// over two lines (in Chat view its box widened to the column, its words wrapped anew, on one: only its height and what's under
-// it change, by as much, the room round its words as it was). Measured against the chat's column, so a scroll isn't taken
-// for a move. Usage: node e2e/edit-steady.js
+// place, its files, its name and its words just where they were in it, the box as big as the bubble was and where it was (in
+// Chat view at the column's right, as wide as the bubble; in Spec view, as the column), the row under it as tall, Send and
+// Cancel there alone at its left (its pencil and Copy gone; in Spec view its state hidden), and what's under it where it was;
+// a line typed, the box a line taller, nothing atop it moved, and words typed past its edge wrapped in it, the box no wider;
+// Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first message (its name over two lines), a
+// one-line message, one with two files, one of three lines with a file, and a long one over two lines (its words wrapped just
+// as they were). Measured against the chat's column, so a scroll (or its scrollbar coming, the column moved over by half
+// of it) isn't taken for a move. Usage: node e2e/edit-steady.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
@@ -63,7 +63,7 @@ const MESSAGES = [
   reply("Noted."),
   user("[text 4] Line one\nLine two\nLine three", [notes]),
   reply("Noted."),
-  // 649 wide: over two lines at 85% of the column (584 for its words), on one as wide as it (692).
+  // 649 wide: over two lines at 85% of the column (584 for its words).
   user("[text 5] Put the long shelf along the north wall, under the window, with the books on its two top rows."),
   reply("Noted."),
 ];
@@ -78,7 +78,7 @@ const CASES = [
   { name: "a one-line message", words: "One line" },
   { name: "a message with two files", words: "With files", files: 2 },
   { name: "a message of three lines with a file", words: "Line one", files: 1 },
-  { name: "a long message, wrapped", words: "Put the long shelf", reflows: true },
+  { name: "a long message, wrapped", words: "Put the long shelf" },
 ];
 
 (async () => {
@@ -100,16 +100,17 @@ const CASES = [
   await page.mouse.move(5, 500);
 
   /**
-   * One message as it's drawn, `spec` in Spec view: against the chat's column (so a scroll isn't a move), where its box is
-   * and how big, where its files, its name and its words are in it (and the room under its words), its cards, its row under
-   * it, and the top of what's under it; and whether it's being edited, its row's buttons, its pencil and Copy, its state shown.
+   * One message as it's drawn, `spec` in Spec view: against the chat's column (so a scroll, or its scrollbar, isn't a move),
+   * where its box is and how big, where its files, its name and its words are in it (and the room under its words), its
+   * cards, its row under it, and the top of what's under it; and whether it's being edited, its row's buttons, its pencil and
+   * Copy, its state shown.
    */
   const measure = (words, spec) =>
     page.evaluate(
       ({ words, spec }) => {
         const r = (v) => Math.round(v * 2) / 2;
         const inner = document.querySelector(".thread .messages:not([hidden]) .messages-inner");
-        const base = inner.getBoundingClientRect().top;
+        const { top: base, left: side } = inner.getBoundingClientRect();
         const holders = [...inner.querySelectorAll(spec ? ".spec-view > .spec-item" : ":scope > .user-message")];
         const holder = holders.find((el) => el.textContent.includes(words) || [...el.querySelectorAll("textarea")].some((t) => t.value.includes(words)));
         if (!holder) return null;
@@ -123,7 +124,7 @@ const CASES = [
         const mark = holder.querySelector(".spec-mark");
         return {
           editing,
-          box: { top: r(b.top - base), height: r(b.height), left: r(b.left), width: r(b.width) },
+          box: { top: r(b.top - base), height: r(b.height), left: r(b.left - side), width: r(b.width) },
           title: inBox(box.querySelector(".message-title")),
           // Where its words start: under its name, if it has one (inside its words' block when shown, over the field when edited).
           words: ((title, text) => ({ top: r((title ? title.getBoundingClientRect().bottom : text.getBoundingClientRect().top) - b.top), left: r(text.getBoundingClientRect().left - b.left), under: r(b.bottom - text.getBoundingClientRect().bottom) }))(box.querySelector(".message-title"), box.querySelector(editing ? "textarea" : ".message-text")),
@@ -140,14 +141,10 @@ const CASES = [
       },
       { words, spec },
     );
-  /**
-   * As it was, but for what editing changes by design: in Chat view, the box as wide as the column, and so a long message's
-   * words wrapped anew, its height and what's under it changed by just as much (the room round its words as it was).
-   */
-  const steady = (a, b, spec, reflows) => {
-    const wraps = reflows && !spec;
-    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, buttonsAt: undefined, others: undefined, state: undefined, box: spec ? m.box : { top: m.box.top, height: wraps ? undefined : m.box.height }, next: wraps ? undefined : m.next });
-    return same(keep(a), keep(b)) && (!wraps || b.next - a.next === b.box.height - a.box.height);
+  /** As it was, but for what's in its row (its buttons, its state): its box just where it was, as big, what's in it and under it too. */
+  const steady = (a, b) => {
+    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, buttonsAt: undefined, others: undefined, state: undefined });
+    return same(keep(a), keep(b));
   };
   const lineHeight = (words, spec) =>
     page.evaluate(
@@ -187,12 +184,9 @@ const CASES = [
       await item(c.words, spec).locator(".message-edit").click();
       await page.locator(".thread .messages:not([hidden]) .message.editing textarea").waitFor({ timeout: 5000 });
       const editing = await measure(c.words, spec);
-      const wraps = c.reflows && !spec;
       check(
-        !!editing && editing.editing && steady(before, editing, spec, c.reflows) && (!wraps || editing.box.height < before.box.height),
-        wraps
-          ? `${what}: edited, its box as wide as the column, its words wrapped anew (a line fewer), where they were in it, as much room round them, the row under it as tall, what's under it moved by just as much as its height changed`
-          : `${what}: edited, nothing moves: its files, ${c.title && !spec ? "its name, " : ""}its words just where they were in it, the box as tall and where it was${spec ? "" : " (as wide as the column)"}, the row under it as tall, what's under it where it was`,
+        !!editing && editing.editing && steady(before, editing),
+        `${what}: edited, nothing moves: its files, ${c.title && !spec ? "its name, " : ""}its words just where they were in it, the box as big as the bubble was and where it was (${spec ? "as wide as the column" : "at the column's right"}), the row under it as tall, what's under it where it was`,
         { before, editing },
       );
       check(
@@ -207,10 +201,19 @@ const CASES = [
         await page.keyboard.type("one more");
         await sleep(100);
         const grown = await measure(c.words, spec);
+        const atop = (a, b) => same(a.words, b.words) && same(a.files, b.files) && same(a.title, b.title) && a.below === b.below;
         check(
-          !!grown && grown.box.top === editing.box.top && Math.abs(grown.box.height - editing.box.height - line) <= 0.5 && same(grown.words, editing.words) && same(grown.files, editing.files) && same(grown.title, editing.title) && grown.below === editing.below,
-          `${what}: a line typed, the box a line (${line}) taller, nothing atop its words moved`,
+          !!grown && grown.box.top === editing.box.top && grown.box.left === editing.box.left && grown.box.width === editing.box.width && Math.abs(grown.box.height - editing.box.height - line) <= 0.5 && atop(grown, editing),
+          `${what}: a line typed, the box a line (${line}) taller, as wide, nothing atop its words moved`,
           { editing: editing.box, grown: grown?.box, line },
+        );
+        // Words typed on past its edge (even the column's): wrapped in it, the box taller still, never wider.
+        await page.keyboard.type(", and then a good many more words besides, typed on and on past the edge of the box, till at last they wrap onto a line of their own");
+        const wrapped = await measure(c.words, spec);
+        check(
+          !!wrapped && wrapped.box.top === grown.box.top && wrapped.box.left === grown.box.left && wrapped.box.width === grown.box.width && wrapped.box.height > grown.box.height && atop(wrapped, grown),
+          `${what}: words typed past its edge, wrapped in it: the box taller, no wider, nothing atop its words moved`,
+          { grown: grown?.box, wrapped: wrapped?.box },
         );
       }
       // Left by Escape or by Cancel, in turn.

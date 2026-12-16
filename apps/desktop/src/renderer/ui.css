@@ -589,8 +589,8 @@
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading; every row the same
  * columns (a bot's too, empty where it has nothing). Its state (32): a box as wide as a row button under its heading's
  * icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot or Send in it. Its title where
- * its heading's name is (--title-in), taking the room. Then, as far right as the rest lets them: its pull requests (84,
- * See PR or See PRs from its left edge), its lines not committed (56, +N −M at its right end), its priority (24), who
+ * its heading's name is (--title-in), taking the room. Then, as far right as the rest lets them: its history (92, See
+ * history from its left edge, its newest's icon), its lines (56, +N −M at its right end), its priority (24), who
  * sees it (14: the team, or just them), who made it (20, their face), when it last changed (32), and its ⋯ (30), on hover,
  * as far in from its end as from its background's top and bottom (5).
  */

@@ -104,7 +104,8 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
     editing.undo(id).catch((err: unknown) => showError("Couldn’t undo the edit", err)).finally(() => setBusy(false));
   };
   return (
-    <div className="user-message">
+    // `editing` while it's its edit box: what's after it is dimmed (styles.css).
+    <div className={clsx("user-message", draft !== null && "editing")}>
       <div ref={held} className={row} style={draft === null ? undefined : { "--bubble-width": `${width}px` }}>
         {draft === null && (
           <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={edit}>

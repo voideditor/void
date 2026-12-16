@@ -4,8 +4,9 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import type { AgentThread, Message } from "../shared/types";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { chatFile } from "./chatFile";
+import { useChatScroll } from "./chatScroll";
 import { agentThreadQuery } from "./queries";
-import { ChatPane, MessageList, PinnedPlan, pinnedTodo, useChatScroll } from "./ThreadView";
+import { ChatPane, MessageList, PinnedPlan, pinnedTodo } from "./ThreadView";
 
 // Messages a read didn't change stay the same objects (TanStack Query keeps equal data), and so do their UI messages: only
 // new ones are drawn.

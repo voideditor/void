@@ -4,10 +4,11 @@ import { isToolUIPart, type UIMessage } from "ai";
 import type { ReactNode } from "react";
 import type { WorkItem } from "../shared/types";
 import { api } from "./api";
+import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
 import { elapsed, Stopwatch } from "./SpecView";
-import { ChatPane, MessageList, useChatScroll } from "./ThreadView";
+import { ChatPane, MessageList } from "./ThreadView";
 
 type OpenFile = (file: string, line: number | null) => void;
 

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Thread } from "../shared/types";
 import { useKept } from "./kept";
-import { scrollQuietly } from "./scroll";
+import { keepHeights, scrollQuietly } from "./scroll";
 
 /** How many chats stay drawn once shown: shown again, one is put back as it was, not drawn again. */
 const KEPT_CHATS = 4;
@@ -48,10 +48,12 @@ export function ChatPlace({ box, focus = true }: { box: HTMLDivElement | null; f
     const scroll = scrollerOf(box);
     if (was && scroll) scrollQuietly(scroll, was.bottom ? scroll.scrollHeight - scroll.clientHeight : was.top);
     if (focus) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
-    // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled.
+    // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
+    // how tall its messages are, to be laid out as they were when it's back.
     return () => {
       const scroll = scrollerOf(box);
       if (scroll) scrolled.set(box, { top: scroll.scrollTop, bottom: scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 1 });
+      keepHeights(box);
     };
   }, [box, focus]);
   return <div className="chat-place" ref={place} />;

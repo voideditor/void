@@ -1257,8 +1257,9 @@ svg {
   padding: 8px 32px 24px;
 }
 
-/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). */
-.thread:has(.pr-suggestion, .ship-button) .messages {
+/* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). Looked for
+   where it goes (ThreadView's, AgentThreadView's), not through the whole chat, each time its style's worked out. */
+.thread:has(> .thread-suggestion > .composer-suggestion > :is(.pr-suggestion, .ship-button), > .thread-composer > .agent-continue-box > .composer-suggestion > .ship-button) .messages {
   padding-bottom: 60px;
 }
 
@@ -1291,6 +1292,34 @@ svg {
   gap: 12px;
   max-width: 720px;
   margin: 0 auto;
+}
+
+/*
+ * A chat's messages and replies (a spec's items: SpecView.css) styled, laid out and drawn only near where it's scrolled, as a
+ * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
+ * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
+ * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
+ * last 50 (all of a shorter chat), where what's new comes in: those are always laid out as they are. Nothing of one is drawn
+ * past its box, so a reply's box goes 1 out above and below its words and 6 out at their sides, as far as a line's --hover
+ * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
+ * box, as tall as one not laid out, till it is.
+ */
+.messages-inner > :is(.reply, .message-row, .user-message) {
+  contain-intrinsic-block-size: auto 60px;
+}
+
+.messages-inner > .reply {
+  contain-intrinsic-block-size: auto 20px;
+  margin: -1px -6px;
+  padding: 1px 6px;
+}
+
+.messages-inner > :is(.reply, .message-row, .user-message):nth-last-child(n + 51) {
+  content-visibility: auto;
+}
+
+.messages-inner > .reply:empty {
+  content-visibility: hidden;
 }
 
 /* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
@@ -1439,8 +1468,9 @@ svg {
   font-size: var(--text-sm);
 }
 
-/* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. */
-.messages-inner > .user-message:has(.message.editing) ~ :not(.steers) {
+/* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. By a class
+   (UserBubble's), not :has(): one looked for from every element of a long chat back along its siblings made it slow to show. */
+.messages-inner > .user-message.editing ~ :not(.steers) {
   opacity: var(--dimmed);
 }
 

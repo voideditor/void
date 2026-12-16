@@ -1,3 +1,34 @@
+/** What of a long chat is laid out only near where it's scrolled (styles.css, SpecView.css: content-visibility). */
+const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message), .spec-view > .spec-item";
+
+/**
+ * As a kept view's box leaves the page: each of its chats' messages kept as tall as it is now (inside its padding, as the
+ * browser keeps it), which the browser forgets of one out of the page (back to its first guess). Back in the page, the chat's
+ * laid out as it was, so where it was scrolled shows what it did. One not laid out at all (nothing of it shown) keeps what it
+ * had.
+ */
+export function keepHeights(box: HTMLElement) {
+  // Each kind's padding read once: they're all styled alike.
+  const padding = new Map<string, number>();
+  for (const el of box.querySelectorAll<HTMLElement>(LAID_OUT_NEAR)) {
+    const { height } = el.getBoundingClientRect();
+    if (height === 0) continue;
+    let around = padding.get(el.className);
+    if (around === undefined) {
+      const style = getComputedStyle(el);
+      around = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth].reduce((sum, size) => sum + parseFloat(size), 0);
+      padding.set(el.className, around);
+    }
+    el.style.containIntrinsicBlockSize = `auto ${height - around}px`;
+  }
+}
+
+/** Where the app last scrolled each box itself (scrollQuietly), down from its top. */
+const quietTop = new WeakMap<HTMLElement, number>();
+
+/** Whether a box is where the app last scrolled it itself: a scroll that left it there was the app's, not the user's. */
+export const scrolledQuietly = (scroll: HTMLElement) => quietTop.get(scroll) === scroll.scrollTop;
+
 /**
  * Scrolls without macOS's overlay scrollbar showing, as it does for a script's scroll: it doesn't while the box can't scroll.
  * A scrollbar that takes room shows anyway: taking it away would lay the chat out again. Sideways too (`left`), the same way.
@@ -16,4 +47,5 @@ export function scrollQuietly(scroll: HTMLElement, top: number, left = scroll.sc
   if (across) scroll.scrollLeft = left;
   if (overlayY) scroll.style.overflowY = "";
   if (overlayX) scroll.style.overflowX = "";
+  quietTop.set(scroll, scroll.scrollTop);
 }

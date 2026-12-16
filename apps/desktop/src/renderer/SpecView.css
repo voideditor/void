@@ -9,9 +9,22 @@
   gap: 12px;
 }
 
-/* While a message is edited, what sending it takes away: what's under it in its item; an item's own, the items after it too. */
-.spec-item > .user-message:has(.message.editing) ~ *,
-.spec-item:has(> .user-message:first-child .message.editing) ~ .spec-item {
+/* Each item but the last 50 drawn only near where it's scrolled, its box out as far as its followups' line's --hover goes,
+   as a chat's replies are (styles.css, .messages-inner > .reply). */
+.spec-view > .spec-item {
+  contain-intrinsic-block-size: auto 60px;
+  margin: -1px -6px;
+  padding: 1px 6px;
+}
+
+.spec-view > .spec-item:nth-last-child(n + 51) {
+  content-visibility: auto;
+}
+
+/* While a message is edited, what sending it takes away: what's under it in its item; an item's own, the items after it too.
+   By its class (styles.css, .user-message.editing), not a :has() looking in each item. */
+.spec-item > .user-message.editing ~ *,
+.spec-item:has(> .user-message.editing:first-child) ~ .spec-item {
   opacity: var(--dimmed);
 }
 

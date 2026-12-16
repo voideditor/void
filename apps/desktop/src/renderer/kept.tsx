@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { scrollQuietly } from "./scroll";
+import { keepHeights, scrollQuietly } from "./scroll";
 
 // Views kept as they were left (docs/design.md, As it was left): each drawn into a box of its own, out of the page while
 // another shows, laid out no more but kept up to date; shown again, it's put back as it was, not drawn again: what's picked,
@@ -50,9 +50,11 @@ export function useKept(shown: Front, exists: (id: string) => boolean, most: num
 
 /**
  * Where its parts were scrolled, as its box goes out of the page. One not in it now is kept in mind: it may be in a box of its
- * own that's out of it (a part of a tab, behind another), which remembers it meanwhile.
+ * own that's out of it (a part of a tab, behind another), which remembers it meanwhile. Its chats' messages kept as tall as they
+ * are (keepHeights), so it's laid out as it was when it's back.
  */
 function remember(box: HTMLElement) {
+  keepHeights(box);
   const at = new Map<Element, { top: number; left: number; bottom: boolean }>();
   for (const part of scrolled.get(box) ?? []) {
     if (box.contains(part) && (part.scrollTop || part.scrollLeft)) at.set(part, { top: part.scrollTop, left: part.scrollLeft, bottom: part.scrollHeight - part.clientHeight - part.scrollTop <= 1 });

@@ -276,11 +276,17 @@ const until = async (fn, ms = 30000) => {
   // compositor's, but for those small repaints: the page's own work never stalls it)
   const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
   const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-morph") && !b.querySelector(".ship-starfall") && b.getAnimations({ subtree: true }).length === 0), 8000);
-  const rest = await button.evaluate((b) => ({ left: b.querySelectorAll(".ship-meteor").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius, color: getComputedStyle(b).backgroundColor, box: getComputedStyle(document.querySelector(".composer-box")).backgroundColor }));
+  // Its outline the box's own line: inside its top and sides (5 inset shadows of the box's border color) and round each flare.
+  const rest = await button.evaluate((b) => {
+    const line = getComputedStyle(document.querySelector(".composer-box")).borderTopColor;
+    const insets = getComputedStyle(b).boxShadow.split(/,(?![^(]*\))/).filter((shadow) => shadow.includes("inset") && shadow.trim().startsWith(line)).length;
+    const flares = ["::before", "::after"].every((flare) => getComputedStyle(b, flare).backgroundImage.includes(line));
+    return { left: b.querySelectorAll(".ship-meteor").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius, color: getComputedStyle(b).backgroundColor, box: getComputedStyle(document.querySelector(".composer-box")).backgroundColor, insets, flares };
+  });
   const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "borderTopLeftRadius", "borderTopRightRadius", "boxShadow", "height", "width", "fontSize", "paddingLeft", "paddingRight", "backgroundColor", "color"]);
   check(
-    lookBefore === null && sky.attached && sky.morph === "attach" && sky.meteors === 3 && sky.stars === 0 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && rest.color === rest.box && moving.length > 0 && moving.every((key) => allowed.has(key)),
-    "Auto-push picked: it drops onto the input box as its tag, in the box's own color, three shooting stars crossing it, only places, sizes, opacities, corners, colors and shadow moving; then still, sat on the box (9 down, square bottom corners), nothing left running",
+    lookBefore === null && sky.attached && sky.morph === "attach" && sky.meteors === 3 && sky.stars === 0 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && rest.color === rest.box && rest.insets === 5 && rest.flares && moving.length > 0 && moving.every((key) => allowed.has(key)),
+    "Auto-push picked: it drops onto the input box as its tag, in the box's own color, three shooting stars crossing it, only places, sizes, opacities, corners, colors and shadow moving; then still, sat on the box (9 down, square bottom corners), the box's own outline round its top and flares, nothing left running",
     { lookBefore, sky, moving: [...new Set(moving)], stillAfter, rest },
   );
   const picked = readJson(path.join(DATA, "ship.json"), {});

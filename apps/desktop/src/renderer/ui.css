@@ -1507,11 +1507,13 @@
  * The modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat: not floating over its input box but sat on
  * it as its tab, quiet, a tag rather than a button: 20 high (--control-xs), its words --text-sm, its icon and arrow 12, its
  * arrow 24 wide; dropped the 8 onto the box's top edge (and 1 over its line), its bottom corners square, flaring out into the
- * edge on both sides (::before and ::after: a concave quarter circle each, 7 across, its own color), its shadow a hair,
- * upward; in the box's own color (--input), its words --muted. A step by hand floats again, the green button. Between
+ * edge on both sides (::before and ::after: a concave quarter circle each, 7 across, its own color); in the box's own
+ * color (--input), its words --muted, and the box's own outline (1 of --border) round its top and sides, carried round each
+ * flare into the box's top line, so the box and its tag are one shape, nothing between them, and no shadow of its own (its
+ * floating one fades out where it was). A step by hand floats again, the green button. Between
  * the two, once (never as it's first shown; none where motion's reduced), it moves like jelly: it falls onto the box and
  * squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches up, the flares
- * drawn back in, and springs off to float (0.58s), its size, words, corners and shadow easing between the two (0.3s). Only
+ * drawn back in, and springs off to float (0.58s), its size, words, corners, outline and shadow easing between the two (0.3s). Only
  * those repaint as it moves (a small button, for under a second); the rest is the compositor's.
  */
 .thread-suggestion .ship-button[data-attached] {
@@ -1520,7 +1522,14 @@
   background-color: var(--input);
   color: var(--muted);
   border-radius: var(--ship-r) var(--ship-r) 0 0;
-  box-shadow: 0 -1px 4px rgb(0 0 0 / 0.08);
+  /* Its floating shadow, gone; its outline, inside its edge: its sides, its top, and its top corners (the two slanted ones keep it 1 thick round them). */
+  box-shadow:
+    0 2px 8px rgb(0 0 0 / 0),
+    inset 1px 0 var(--border),
+    inset -1px 0 var(--border),
+    inset 0 1px var(--border),
+    inset 0.7px 0.7px var(--border),
+    inset -0.7px 0.7px var(--border);
   font-size: var(--text-sm);
   transform: translateY(9px);
 }
@@ -1558,30 +1567,37 @@
   height: 12px;
 }
 
+/*
+ * Each flare 1 over the button's side, so the line round its curve (a ring of --border 1 thick, 7.5 out from its corner)
+ * meets the button's outline at its top and the box's top line at its foot; inside the ring, nothing; outside, the button's
+ * own color, over the box's line where the two join.
+ */
 .thread-suggestion .ship-button::before,
 .thread-suggestion .ship-button::after {
   content: "";
   position: absolute;
   bottom: 0;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   background-color: inherit;
   pointer-events: none;
   scale: 0;
 }
 
 .thread-suggestion .ship-button::before {
-  right: 100%;
-  -webkit-mask: radial-gradient(circle at 0 0, transparent 6.5px, #000 7px);
-  mask: radial-gradient(circle at 0 0, transparent 6.5px, #000 7px);
-  transform-origin: 100% 100%;
+  right: calc(100% - 1px);
+  background-image: radial-gradient(circle at 0 0, var(--border) 7.7px, transparent 8.3px);
+  -webkit-mask: radial-gradient(circle at 0 0, transparent 6.7px, #000 7.3px);
+  mask: radial-gradient(circle at 0 0, transparent 6.7px, #000 7.3px);
+  transform-origin: calc(100% - 1px) 100%;
 }
 
 .thread-suggestion .ship-button::after {
-  left: 100%;
-  -webkit-mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
-  mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
-  transform-origin: 0 100%;
+  left: calc(100% - 1px);
+  background-image: radial-gradient(circle at 100% 0, var(--border) 7.7px, transparent 8.3px);
+  -webkit-mask: radial-gradient(circle at 100% 0, transparent 6.7px, #000 7.3px);
+  mask: radial-gradient(circle at 100% 0, transparent 6.7px, #000 7.3px);
+  transform-origin: 1px 100%;
 }
 
 .thread-suggestion .ship-button[data-attached]::before,
@@ -1720,7 +1736,8 @@
  */
 .ship-starfall {
   position: absolute;
-  inset: 0;
+  /* Inside its outline, so no star crosses it. */
+  inset: 1px 1px 0;
   z-index: -1;
   overflow: hidden;
   border-radius: inherit;

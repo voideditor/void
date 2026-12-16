@@ -37,11 +37,8 @@ export const LOOPS = { first: 3, most: 9 };
 /** The ones that take their last step themselves, once everything passes (or anyway). */
 export const gated = (mode: ShipMode): boolean => mode === "auto-push" || mode === "auto-merge";
 
-/**
- * A mode's settings at first: Auto-push and Auto-merge fix what fails, 3 times at most (Auto-PR, which leaves the merge to
- * you, not till it's switched on); none goes on past a failure.
- */
-export const firstSettings = (mode: ShipMode): ShipSettings => ({ fix: SHIP[mode].auto && mode !== "auto-pr", loops: LOOPS.first, anyway: false });
+/** A mode's settings at first: the modes that go by themselves fix what fails, 3 times at most; none goes on past a failure. */
+export const firstSettings = (mode: ShipMode): ShipSettings => ({ fix: SHIP[mode].auto, loops: LOOPS.first, anyway: false });
 
 /** A setting's value, as it may be kept: a switch's on or off, Max loops a whole number from 1 to LOOPS.most. */
 export function settingValue(key: keyof ShipSettings, value: unknown): boolean | number | null {

@@ -1013,7 +1013,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
   finish_review; its verdict and feedback are a run of that reviewer on that task (its Background tab's, its bot's Runs'; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
-  with many old ones holds up no new one), two at once. With Stale PR tests at Cancel (Settings › Toggles; so
+  with many old ones holds up no new one), two at once. With Interrupt PR bots at Cancel (Settings › Toggles; so
   at first), a branch's newest commit alone is reviewed: each reviewer's run of a commit under it is canceled, never
   started (a run with no chat), and a review going whose branch gets a newer commit (one on top of its own, or its own
   amended or rebased) is stopped within a look (5s), canceled (what its chat read kept, its worktree gone); the newer
@@ -1253,7 +1253,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was), Agent default and Tests default (Chat view at first); a chat's own (`ModeSwitch`) changes it
-  after. Then Stale PR tests, Cancel (at first) or Don’t cancel, its label's tooltip "Cancel when a newer commit
+  after. Then Interrupt PR bots, Cancel (at first) or Don’t cancel, its label's tooltip "Cancel when a newer commit
   lands" (PR reviewers). Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search

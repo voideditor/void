@@ -62,8 +62,7 @@
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
-.file-chip:has(.file-chip-open:hover),
-.file-chip-remove:hover,
+.file-card:not(.image) > .file-card-open:hover,
 .pill-remove:hover,
 .side-tab-close:hover,
 .main-tab-close:hover,
@@ -86,7 +85,7 @@
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
-.file-chip-name,
+.file-card-name,
 .file-node-name,
 .ci-name,
 .ci-detail,
@@ -116,8 +115,7 @@
 .row-main > svg,
 .settings-nav-item > svg,
 .side-tab-main > svg,
-.file-chip > svg,
-.file-chip-open > svg,
+.file-card-open > svg,
 .setting-list li > svg,
 .project-folder-setting > svg,
 .folder-setting > svg {
@@ -749,7 +747,7 @@
  * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
  * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
-:is(.just-me .pill-remove, .file-chip-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
+:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
 .side-tab-close,
 .main-tab-close,
 .file-tab-close {
@@ -757,7 +755,7 @@
 }
 
 .just-me:is(:hover, :has(:focus-visible)) .pill-remove,
-.file-chip:is(:hover, :has(:focus-visible)) .file-chip-remove,
+.file-card:is(:hover, :has(:focus-visible)) .file-card-remove,
 .pr-comment:is(:hover, :has(:focus-visible)) .pr-comment-delete,
 .error-popup:is(:hover, :has(:focus-visible)) .error-popup-close,
 .command-search:is(:hover, :has(:focus-visible)) > .icon-button,
@@ -867,6 +865,12 @@
   height: 36px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+}
+
+/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
+   outline: it's no card (docs/design.md, Empty). */
+.list-item.card.empty {
+  border-color: transparent;
 }
 
 /*
@@ -1046,8 +1050,9 @@
 
 /*
  * Nothing in a list inside a page: the line alone in its first row's place, as that row is (as tall, its words where that
- * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at. A whole line tall at least,
- * so what's under it stays on whole pixels.
+ * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at, nothing of the row's look (a
+ * card's outline, a disabled entry's fading): it's none of what it says there's none of. A menu's too (`.menu-item.empty`). A
+ * whole line tall at least, so what's under it stays on whole pixels.
  */
 .empty {
   margin: 0;

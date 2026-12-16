@@ -277,9 +277,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "storefront", exact: true }).click();
   await page.locator(".new-chat-agent", { hasText: "Style the cart" }).click({ timeout: 10000 });
-  await page.locator(".composer .file-chip").waitFor({ timeout: 10000 });
+  await page.locator(".composer .file-card").waitFor({ timeout: 10000 });
   check(
-    (await page.locator(".composer .file-chip-name").textContent()) === "Style the cart.md" && ((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("storefront"),
+    (await page.locator(".composer .file-card-name").textContent()) === "Style the cart.md" && ((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("storefront"),
     "picking it there starts the new chat in its worktree with it attached",
   );
 

@@ -10,10 +10,10 @@ import type { ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
-import { useFileDrop } from "./attachments";
 import { chatFor, retryReply, sentAsSaved, useReplying } from "./chat";
 import { useChatEditing } from "./chatEditing";
-import { Composer, FileChip } from "./Composer";
+import { FileCards } from "./FileCards";
+import { Composer } from "./Composer";
 import { ModeSwitch } from "./ModeSwitch";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
@@ -125,7 +125,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   return (
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
-        <div className="thread" data-chat={thread.id} {...draft.dropProps}>
+        <div className="thread" data-chat={thread.id}>
           {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
           {drawn.has("spec") && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
@@ -173,13 +173,12 @@ function InputOrArchived({ restore, children }: { restore: ThreadViewProps["rest
   );
 }
 
-/** The input box's text and files (dropped anywhere on the chat), and sending them: busy meanwhile, then why it failed, if it did. */
+/** The input box's text and files (dropped on the window while it's the box they're for: Attachments), and sending them: busy meanwhile, then why it failed, if it did. */
 function useDraft() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [files, setFiles] = useState<FileUIPart[]>([]);
-  const { dropProps, dragging } = useFileDrop((added) => setFiles((current) => [...current, ...added]), setError);
   const sending = async (send: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -193,8 +192,9 @@ function useDraft() {
     }
   };
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
-  const composer = { text, onTextChange: setText, busy, error, onClearError: () => setError(null), files, onRemoveFile: remove, dropping: dragging };
-  return { composer, busy, files, setText, setFiles, dropProps, sending };
+  const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
+  const composer = { text, onTextChange: setText, busy, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
+  return { composer, busy, files, setText, setFiles, sending };
 }
 
 interface ChatAsksOptions {
@@ -426,8 +426,7 @@ function UserMessage({ message: m }: { message: UIMessage }) {
   const title = isRecord(m.metadata) && typeof m.metadata.title === "string" ? m.metadata.title : null;
   return (
     <>
-      {files.length > 0 && <div className="message-files">{files.map((file, i) => <FileChip key={i} file={file} />)}</div>}
-      {(title || text) && <UserBubble id={m.id} title={title} text={text} />}
+      {title || text ? <UserBubble id={m.id} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />}
     </>
   );
 }

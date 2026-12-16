@@ -1,8 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { LuArrowLeft, LuCheck, LuChevronDown, LuFileDiff, LuGitPullRequestArrow, LuInfo, LuLayers, LuPanelRight, LuPlus, LuSearchCheck, LuX } from "react-icons/lu";
-import { BotRobot, Composer, Counts, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer, type BotColor } from "./app-window";
+import { LuArrowLeft, LuCheck, LuChevronDown, LuFileDiff, LuGitPullRequestArrow, LuInfo, LuLayers, LuPanelRight, LuPlus, LuSearchCheck } from "react-icons/lu";
+import { BotRobot, Composer, Counts, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer, type BotColor } from "./app-window";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
 /** The spec, item by item, in the order they're added. */
@@ -205,7 +205,7 @@ export default function SpecDemo() {
   return (
     <>
       <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its PR reviewers passing its last commit">
-        <Sidebar projects={["desktop", "site", "api"]} board={null} />
+        <Sidebar projects={["desktop"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 
         <main className={`aw-main${frame.pr ? " pr" : ""}`}>
@@ -263,11 +263,11 @@ export default function SpecDemo() {
         <aside className="aw-side">
           <div className="aw-tabs">
             <span className={`aw-tab${reviewing ? "" : " selected"}`}>
-              <LuFileDiff /> Changes <LuX className="aw-tab-close" />
+              <LuFileDiff /> Changes <TabClose />
             </span>
             {reviewing && (
               <span className="aw-tab selected aw-tab-new">
-                <LuLayers /> Background <LuX className="aw-tab-close" />
+                <LuLayers /> Background <TabClose />
               </span>
             )}
             <LuPlus className="aw-tab-add" />

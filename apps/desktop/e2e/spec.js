@@ -238,10 +238,10 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const asSpec = { placeholder: await page.locator(".thread-composer textarea").getAttribute("placeholder"), conversation: await page.locator(".messages:not([hidden]) .messages-inner > :is(.message, .message-row, .user-message, .reply)").count() };
   check(asSpec.placeholder === "Add to spec" && asSpec.conversation === 0, "the chat shows as a spec over the bar, not as its conversation", asSpec);
   check(same(await items(), ["- Plan the app [done]"]), "what was written before is an item of it, unnumbered, done (it has a reply)", await items());
-  const plain = await item("Plan the app").evaluate((el) => ({ row: [...el.querySelector(".spec-message").children].map((c) => ["message-edit", "spec-mark"].find((name) => c.matches(`.${name}`)) ?? c.classList[0]), children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
+  const plain = await item("Plan the app").evaluate((el) => ({ row: [...el.querySelector(".spec-message").children].map((c) => ["message-edit", "spec-mark", "message-copy"].find((name) => c.matches(`.${name}`)) ?? c.classList[0]), children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
   check(
-    same(plain.row, ["message-edit", "spec-mark", "message"]) && same(plain.children, ["user-message"]) && plain.buttons === 1 && !plain.words.includes("Here is a plan.") && same(await markOf("Plan the app"), { label: "Done", spin: false }),
-    "a message as a chat's bubble, its state at its left (done: a check), its pencil before that, no number or other button, and nothing of the reply's own words",
+    same(plain.row, ["message-edit", "spec-mark", "message", "message-copy"]) && same(plain.children, ["user-message"]) && plain.buttons === 2 && !plain.words.includes("Here is a plan.") && same(await markOf("Plan the app"), { label: "Done", spin: false }),
+    "a message as a chat's bubble, its state, pencil and Copy under it (done: a check), no number or other button, and nothing of the reply's own words",
     { plain, mark: await markOf("Plan the app") },
   );
 
@@ -259,7 +259,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const shownText = await page.locator(".messages:not([hidden])").innerText();
   check(!shownText.includes("Tool result") && !shownText.includes("(mock)"), "nothing else of its reply shows", shownText.slice(0, 400));
   check(
-    same(await under(1), ["spec-followups"]) && (await item(1).locator(".asks, button:not(.message-edit, .spec-followups > .tool-call-head)").count()) === 0,
+    same(await under(1), ["spec-followups"]) && (await item(1).locator(".asks, button:not(.message-edit, .message-copy, .spec-followups > .tool-call-head)").count()) === 0,
     "what it told them waits on no one: nothing to answer, mark or reply to (its pencil, as any message's, and its followups' line)",
     await under(1),
   );

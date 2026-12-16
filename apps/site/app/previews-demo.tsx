@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   LuAppWindow,
   LuArrowLeft,
@@ -17,13 +17,13 @@ import {
   LuRotateCcw,
   LuRotateCw,
 } from "react-icons/lu";
-import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer } from "./app-window";
 import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
 
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
-const ITEM = "Try three simulations for the home page";
+const ITEM = "Generate a few physics simulations to showcase the physics engine";
 
 /**
  * Each agent's simulation (Agent 1, 2, 3): its page's title, what it is (the page's line under it), the simulation it runs
@@ -31,7 +31,7 @@ const ITEM = "Try three simulations for the home page";
  */
 const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
   { title: "Orbits", line: "A star, five planets, a moon and a comet", sim: "orbits", port: 53187 },
-  { title: "Ink", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
+  { title: "Fluid Simulation", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
   { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
 ];
 
@@ -52,8 +52,10 @@ interface Frame {
   agents: number;
   /** How many have finished (FINISHED's order): the Swarm Manager's note under the item for each, a link to its preview. */
   notes: number;
-  /** The preview open beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
+  /** The preview shown beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
   preview: number | null;
+  /** The previews opened there, each in a tab of its own, by their designs. */
+  tabs: number[];
   /** The note whose link the pointer's on (its line in the text's color, as a link's is pointed at). */
   over: number | null;
   /** The preview's page, loading while its server starts: its tab blank, its reload a spinner. */
@@ -62,9 +64,9 @@ interface Frame {
   pointer: { to: Target; press: boolean } | "out" | null;
 }
 
-const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, over: null, loading: false, pointer: null };
+const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, loading: false, pointer: null };
 
-const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
+const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
  * The walkthrough, in milliseconds from its start (about 27s). The item's in the input box at once, whole, and is sent; the
@@ -98,6 +100,7 @@ function script() {
     at(ms + 1350, (f) => {
       f.over = null;
       f.preview = FINISHED[note] ?? 0;
+      if (!f.tabs.includes(f.preview)) f.tabs = [...f.tabs, f.preview];
       f.loading = true;
     });
     at(ms + 1350 + 1200, (f) => void (f.loading = false));
@@ -122,8 +125,9 @@ function find(win: HTMLElement, to: Target): Element | null {
 /**
  * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
  * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
- * named by its agent's tab (Agent 2 › Ink); clicked, its page opens beside the spec, in the Swarm Manager's own column,
- * running at its own address, the user staying where they are.
+ * named by its agent's tab (Agent 2 › Fluid Simulation); clicked, its page opens beside the spec, in the Swarm Manager's own
+ * column, running at its own address, the user staying where they are. The visitor can click the links too, to switch
+ * between the pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -185,17 +189,29 @@ export default function PreviewsDemo() {
     // Each move once, as what it points at (`pointing`, which names it) changes.
   }, [pointing]);
 
-  const shown = frame.preview;
+  // The visitor's pick (a note's link, or a tab), while the walkthrough's preview is the one it was picked over, or has come
+  // to it (not loaded again); its pointer's next click on another wins. What the visitor opens gets a tab too; the tabs in
+  // the notes' order, whoever opened them.
+  const [pick, setPick] = useState<{ design: number; over: number | null } | null>(null);
+  const [visited, setVisited] = useState<number[]>([]);
+  const picked = pick && (pick.over === frame.preview || pick.design === frame.preview) ? pick.design : null;
+  const shown = picked ?? frame.preview;
+  const loading = picked === null && frame.loading;
+  const tabs = FINISHED.filter((design) => frame.tabs.includes(design) || visited.includes(design));
+  const choose = (design: number) => {
+    setPick({ design, over: frame.preview });
+    setVisited((was) => (was.includes(design) ? was : [...was, design]));
+  };
   return (
     <>
       <div
         ref={windowRef}
         className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
         role="img"
-        aria-label="Void: a task's Swarm Manager hands three simulations for a home page to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
+        aria-label="Void: a task's Swarm Manager hands a few physics simulations, to show off a physics engine, to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
       >
-        <Sidebar projects={["desktop", "sim", "api"]} board={null} />
-        <TitleBar project="sim" title="Home page" />
+        <Sidebar projects={["sim"]} board={null} />
+        <TitleBar project="sim" title="Showcase" />
 
         <main className="aw-main">
           <div className="aw-tabs">
@@ -210,21 +226,28 @@ export default function PreviewsDemo() {
             <span className="aw-grow" />
             <LuPanelRight className="aw-dim aw-bar-icon" />
           </div>
-          <Spec frame={frame} sent={sent} />
+          <Spec frame={frame} sent={sent} onPick={choose} />
           <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
         </main>
 
-        <aside className="aw-side">{shown !== null && <Browser design={shown} loading={frame.loading} play={live} />}</aside>
+        <aside className="aw-side">{shown !== null && <Browser tabs={tabs} shown={shown} loading={loading} play={live} onPick={choose} />}</aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
-      <Replay shown={ended} onClick={replay} />
+      <Replay
+        shown={ended}
+        onClick={() => {
+          setPick(null);
+          setVisited([]);
+          replay();
+        }}
+      />
     </>
   );
 }
 
-/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished. */
-function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
+/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished, its link clickable. */
+function Spec({ frame, sent, onPick }: { frame: Frame; sent: boolean; onPick: (design: number) => void }) {
   return (
     <div className="aw-spec">
       {sent && (
@@ -243,7 +266,7 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
                 <div className="aw-told pv-note">
                   <LuInfo />
                   <span>
-                    <Crumb design={design} over={frame.over === i} />
+                    <Crumb design={design} over={frame.over === i} onClick={() => onPick(design)} />
                   </span>
                 </div>
               </div>
@@ -257,11 +280,11 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
 
 /**
  * The Swarm Manager's link to an agent's preview, as the app draws one: the agent, named as its tab is, then its preview, a ›
- * between, one link (one line under all of it, in the text's color while it's pointed at: `over`).
+ * between, one link (one line under all of it, in the text's color while it's pointed at: `over`). Clicked, its preview shows.
  */
-function Crumb({ design, over }: { design: number; over: boolean }) {
+function Crumb({ design, over, onClick }: { design: number; over: boolean; onClick: () => void }) {
   return (
-    <span className={`pv-crumb${over ? " over" : ""}`}>
+    <span className={`pv-crumb${over ? " over" : ""}`} onClick={onClick}>
       Agent {design + 1}
       <LuChevronRight className="pv-crumb-sep" />
       <LuAppWindow />
@@ -271,18 +294,27 @@ function Crumb({ design, over }: { design: number; over: boolean }) {
 }
 
 /**
- * The Swarm Manager's column: the browser tab a preview opened in, at its address, its page; `loading` (its server starting), the tab
- * named by its host as it has no title yet, its reload a spinner, its page blank. Its simulation runs while the walkthrough does
- * (`play`).
+ * The Swarm Manager's column: a browser, each preview opened in a tab of its own (`tabs`), the one `shown` at its address, its
+ * page; `loading` (its server starting), its tab named by its host as it has no title yet, its reload a spinner, its page
+ * blank. A tab clicked shows its page (`onPick`); the others' pages are kept as they are, their simulations stopped, till
+ * theirs is shown again. Each tab's × shows as the app's does, and closes nothing. The simulations run while the walkthrough
+ * does (`play`).
  */
-function Browser({ design, loading, play }: { design: number; loading: boolean; play: boolean }) {
-  const page = DESIGNS[design] ?? DESIGNS[0];
+function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown: number; loading: boolean; play: boolean; onPick: (design: number) => void }) {
+  const page = DESIGNS[shown] ?? DESIGNS[0];
   return (
     <div className="pv-panel">
       <div className="aw-tabs pv-tabs">
-        <span className="aw-tab selected">
-          <LuGlobe /> {loading ? `localhost:${page.port}` : page.title}
-        </span>
+        {tabs.map((design) => {
+          const tab = DESIGNS[design] ?? DESIGNS[0];
+          return (
+            <span key={design} className={`aw-tab aw-tab-new${design === shown ? " selected" : ""}`} onClick={() => onPick(design)}>
+              <LuGlobe />
+              <span className="pv-tab-label">{design === shown && loading ? `localhost:${tab.port}` : tab.title}</span>
+              <TabClose />
+            </span>
+          );
+        })}
         <LuPlus className="aw-tab-add" />
       </div>
       <div className="pv-bar">
@@ -291,7 +323,13 @@ function Browser({ design, loading, play }: { design: number; loading: boolean; 
         {loading ? <Spinner /> : <LuRotateCw />}
         <span className="pv-address">http://localhost:{page.port}/</span>
       </div>
-      <div className="pv-viewport">{!loading && <Page key={design} design={design} play={play} />}</div>
+      <div className="pv-viewport">
+        {tabs.map((design) => (
+          <div key={design} className="pv-tab-page" hidden={design !== shown}>
+            {!(design === shown && loading) && <Page design={design} play={play} />}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -335,7 +373,7 @@ function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObj
   return <canvas ref={ref} className="pv-sim-canvas" />;
 }
 
-/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Ink's two sliders, Slingshot's Launch. */
+/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Fluid Simulation's two sliders, Slingshot's Launch. */
 function Controls({ sim }: { sim: SimKind }) {
   if (sim === "ink")
     return (

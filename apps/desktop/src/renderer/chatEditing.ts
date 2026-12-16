@@ -1,3 +1,4 @@
+import type { FileUIPart } from "ai";
 import { useMemo } from "react";
 import { userCall } from "../shared/spec";
 import type { Message, Thread } from "../shared/types";
@@ -14,19 +15,19 @@ function typed(m: Message): boolean {
 }
 
 /**
- * A chat's messages edited (docs/design.md, Editing a message), in Chat view and Spec view alike: sent as edited, asking first
- * whether to put the files back where they've changed since; Undo edit under the last one typed, if an edit made it. None for
- * one only to read (archived).
+ * A chat's messages edited (docs/design.md, Editing a message), in Chat view and Spec view alike: sent as edited, with the files
+ * its edit box left it (Attachments), asking first whether to put the worktree's files back where they've changed since; Undo
+ * edit under the last one typed, if an edit made it. None for one only to read (archived).
  */
 export function useChatEditing(thread: Thread, readOnly: boolean): Editing | null {
   const choose = useChoose();
-  const send = async (id: string, text: string) => {
+  const send = async (id: string, text: string, attached?: FileUIPart[]) => {
     const changed = await api.editChanged(thread.id, id);
-    const files = changed
+    const rewind = changed
       ? await choose({ title: "Rewind the files too?", description: "Should we rewind just the chat, or also the files? You can always undo this.", action: "Chat and files", also: "Chat only" })
       : "also";
-    if (files === null) return false;
-    await updateState(() => api.editMessage(thread.id, id, text, files === "action"));
+    if (rewind === null) return false;
+    await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }, rewind === "action"));
     return true;
   };
   const undo = (id: string) => updateState(() => api.undoEdit(thread.id, id));
@@ -36,6 +37,6 @@ export function useChatEditing(thread: Thread, readOnly: boolean): Editing | nul
     const mine = thread.messages.filter(typed);
     const ids = new Set(mine.map((m) => m.id));
     const last = mine.at(-1);
-    return { can: (id) => ids.has(id), send: stable.send, undoable: last?.edit ? last.id : null, undo: stable.undo, action: "Send" };
+    return { can: (id) => ids.has(id), send: stable.send, undoable: last?.edit ? last.id : null, undo: stable.undo, action: "Send", files: true };
   }, [thread.messages, readOnly, stable]);
 }

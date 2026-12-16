@@ -7,6 +7,7 @@ import { taskStatus } from "../shared/kanban";
 import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { ImageViewer, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentTabs, linesOf } from "./taskTabs";
@@ -93,6 +94,8 @@ function Shell({ state }: { state: AppState }) {
   const sideKept = useKeptChats(shownSideChat(shell), state.threads);
   const tabsKept = useKeptTabs(shell);
   useTeamsRead(state.cloud);
+  // Files dropped anywhere on the window go to the box they're for (Attachments).
+  useWindowDrops();
   // Over the input box, the task's green button: what's done with its work (ShipButton).
   const page = { shell, actions, suggestion: shipSuggestion(shell, actions) };
   return (
@@ -118,6 +121,7 @@ function Shell({ state }: { state: AppState }) {
         </Panel>
       </Group>
       <Dialogs {...page} />
+      <ImageViewer />
     </>
   );
 }

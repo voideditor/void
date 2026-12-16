@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "react";
 import { GroupHeading, ME, MORGAN, Pointer, Replay, Sidebar, TaskBox, TaskRow, TitleBar, movePointer, pressPointer, type Ready, type Status } from "./app-window";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 
-/** The board's tasks: yours, queued from its box as it plays; your teammate's, coming in as they start them. */
+/** The board's tasks: yours, sent from its box as it plays; your teammate's, coming in as they start them. */
 const TASKS: Record<string, { title: string; person: string }> = {
   pay: { title: "Add Apple Pay to checkout", person: ME },
   webhooks: { title: "Stripe webhooks retry on 5xx", person: ME },
@@ -27,6 +27,8 @@ interface Frame {
   status: Record<string, Status>;
   counts: Record<string, [number, number]>;
   ready: Record<string, Ready>;
+  /** The status each task came onto the board with: its icon pops only as it changes from it. */
+  from: Record<string, Status>;
   /** Your teammate's task that just came in, lit a moment. */
   fresh: string | null;
   /**
@@ -37,7 +39,7 @@ interface Frame {
 }
 
 /** Empty: no tasks yet. */
-const START: Frame = { typed: "", groups: { in_progress: [], backlog: [] }, status: {}, counts: {}, ready: {}, fresh: null, pointer: null };
+const START: Frame = { typed: "", groups: { in_progress: [], backlog: [] }, status: {}, counts: {}, ready: {}, from: {}, fresh: null, pointer: null };
 
 const copy = (frame: Frame): Frame => ({
   ...frame,
@@ -45,6 +47,7 @@ const copy = (frame: Frame): Frame => ({
   status: { ...frame.status },
   counts: { ...frame.counts },
   ready: { ...frame.ready },
+  from: { ...frame.from },
   pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }),
 });
 
@@ -58,9 +61,10 @@ const toTop = (frame: Frame, key: string) => {
 };
 
 /**
- * The walkthrough, in milliseconds from its start (about 27s). The board starts empty. You queue three tasks from its box
- * (⌘↩), one after another (the first at once, as it comes into view), each whole in the box, then up into the top of
- * Backlog. Your teammate's first comes in, at work, in In progress. You start yours, the first queued first: the pointer
+ * The walkthrough, in milliseconds from its start (about 27s). The board starts empty. You send a task from its box (↩) at
+ * once, as it comes into view: whole in the box, then up into In progress, started, so In progress is there first. You
+ * queue two more (⌘↩), one after another, each whole in the box, then up into the top of Backlog. Your teammate's first
+ * comes in, at work, at the top of In progress, among yours. You start your queued ones, the first queued first: the pointer
  * to its Send, pressed; each, started, moves up to the top of In progress, and the next slides under the pointer. Then they
  * go by themselves, all at once, the lines each has changed and not committed (+N −M) growing: your teammate's second comes
  * in; Stripe's agent asks you something (its icon orange); your teammate's first is done (its check); you queue another as
@@ -70,19 +74,21 @@ const toTop = (frame: Frame, key: string) => {
  */
 function script() {
   const s = new Script<Frame>();
-  // Queued from the box: what's typed there whole, `pause` after it's empty, then sent (⌘↩) to the top of Backlog.
-  const queue = (key: string, pause: number) => {
+  // Sent from the box: what's typed there whole, `pause` after it's empty, then sent: started (↩), to the top of In progress,
+  // at work; or queued (⌘↩), to the top of Backlog.
+  const send = (key: string, pause: number, started: boolean) => {
     s.after(pause, (f) => void (f.typed = TASKS[key]?.title ?? ""));
     s.after(900, (f) => {
       f.typed = "";
-      f.groups.backlog.unshift(key);
-      f.status[key] = "backlog";
+      if (started) toTop(f, key);
+      else f.groups.backlog.unshift(key);
+      f.status[key] = f.from[key] = started ? "working" : "backlog";
     });
   };
   // Your teammate's, started on their computer: at the top of In progress, at work, lit a moment.
   const arrive = (key: string) => (f: Frame) => {
     toTop(f, key);
-    f.status[key] = "working";
+    f.status[key] = f.from[key] = "working";
     f.fresh = key;
   };
   // A backlog task started by its Send (the pointer over it, `over` after it got there, pressing it): it's at work, at the
@@ -96,14 +102,13 @@ function script() {
       f.pointer = next ? { key: next, phase: "still" } : "out";
     });
   };
-  queue("pay", 0);
-  queue("webhooks", 500);
-  queue("dark", 500);
+  send("pay", 0, true);
+  send("webhooks", 500, false);
+  send("dark", 500, false);
   s.after(1000, arrive("node"));
   // Once it's in and the rest have made room: the pointer in from the foot to the first queued's Send.
-  s.after(800, (f) => void (f.pointer = { key: "pay", phase: "in" }));
-  start("pay", "webhooks", 1100);
-  start("webhooks", "dark", 500);
+  s.after(800, (f) => void (f.pointer = { key: "webhooks", phase: "in" }));
+  start("webhooks", "dark", 1100);
   start("dark", null, 500);
   s.after(900, (f) => void (f.pointer = null));
 
@@ -126,7 +131,7 @@ function script() {
   s.at(16000, (f) => void (f.status.node = "ready"));
   // You queue another as they work: Backlog's back.
   s.time = 17600;
-  queue("search", 500);
+  send("search", 500, false);
   // Done, its work committed: its check, in its place, and what it's ready for in place of its lines.
   const done = (key: string, at: number, ready: Ready) =>
     s.at(at, (f) => {
@@ -145,9 +150,9 @@ const END = ending(START, script(), copy);
 const GROUP_LABEL: Record<Shown, string> = { in_progress: "In progress", backlog: "Backlog" };
 
 /**
- * Task-based: a project's board, as the app has it, from empty. Tasks queued from its box move up into its Backlog, and
- * started from there, into In progress, the only move a task makes; shared with your team, whose tasks come in as they
- * start them. Each task's status is an icon by its title, changing in place as its agent goes (Working, Needs you, its
+ * Task-based: a project's board, as the app has it, from empty. Tasks sent from its box move up into In progress, started
+ * at once, or into its Backlog, queued, and started from there, into In progress, the only move a task makes; shared with
+ * your team, whose tasks come in as they start them. Each task's status is an icon by its title, changing in place as its agent goes (Working, Needs you, its
  * check once it's done); its uncommitted lines while it works; once it's done and its work's committed, what it's ready for
  * (Ready to PR, Ready to Merge). Each keeps its place as it changes, newest first by when it was started. Then Bots, its PR
  * reviewers, folded.
@@ -176,7 +181,8 @@ export default function TasksDemo() {
       const win = windowRef.current;
       if (!win || layout(next) === layout(shown)) return;
       const first = next.groups.in_progress[0];
-      const sent = next.groups.backlog.find((key) => !shown.status[key]);
+      // Yours just sent from the box (started, or queued) rises from it; your teammate's comes in lit (`fresh`).
+      const sent = [...next.groups.in_progress, ...next.groups.backlog].find((key) => !shown.status[key] && TASKS[key]?.person === ME);
       const said = typedRef.current?.querySelector(".aw-said");
       was.current = {
         tops: new Map(rows(win).map((row) => [keyOf(row), within(win, row.getBoundingClientRect()).y])),
@@ -249,9 +255,9 @@ export default function TasksDemo() {
         ref={windowRef}
         className={`aw board${live ? " live" : ""}`}
         role="img"
-        aria-label="Void: tasks queued from the box into an empty board's Backlog and started there, a teammate's coming in, each task's status an icon that changes in place, its uncommitted lines while its agent works, and Ready to PR or Ready to Merge once it's done"
+        aria-label="Void: tasks sent from the box into an empty board, one started at once into In progress, two queued into its Backlog and started there, a teammate's coming in among them, each task's status an icon that changes in place, its uncommitted lines while its agent works, and Ready to PR or Ready to Merge once it's done"
       >
-        <Sidebar projects={["web", "api", "mobile"]} board="web" />
+        <Sidebar projects={["web"]} board="web" />
         <TitleBar project="web" />
         <main className="aw-main">
           <div className="aw-groups">
@@ -267,8 +273,8 @@ export default function TasksDemo() {
                     const place = frame.groups[group].indexOf(key);
                     if (!task || !status || place === -1) return null;
                     const classes = [frame.fresh === key && "fresh", pointedAt === key && "hover"].filter(Boolean).join(" ");
-                    // Its icon pops as it changes: yours from Backlog's, your teammate's from Working's.
-                    const pop = status !== (task.person === ME ? "backlog" : "working");
+                    // Its icon pops as it changes from the one it came in with (Backlog's, queued; Working's, started).
+                    const pop = status !== frame.from[key];
                     return <TaskRow key={key} data-key={key} style={{ order: place }} title={task.title} person={task.person} time="now" status={status} pop={pop} counts={frame.counts[key]} ready={frame.ready[key]} className={classes} />;
                   })}
                 </div>

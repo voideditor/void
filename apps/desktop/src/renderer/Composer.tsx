@@ -1,9 +1,9 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { CircleArrowUp, FileText, LoaderCircle, Square, X } from "lucide-react";
-import { useContext, useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { platform } from "./api";
-import { OpenAttachment } from "./attachmentFiles";
+import { FileCards, useFileTarget } from "./FileCards";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -49,7 +49,9 @@ interface ComposerProps {
   /** With one, the text can be empty. */
   files?: FileUIPart[] | undefined;
   onRemoveFile: (file: FileUIPart) => void;
-  dropping: boolean;
+  /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
+  onAttach: (files: FileUIPart[]) => void;
+  onError: (message: string | null) => void;
   /** Floats over the box: a next step, such as the task's Create PR. */
   suggestion?: ReactNode;
   /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
@@ -63,9 +65,11 @@ interface ComposerProps {
 
 export function Composer(composer: ComposerProps) {
   const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, onBack, onForward, error, onClearError, files = [] } = composer;
-  const { onRemoveFile, dropping, suggestion, head, props, beside, children, trailing } = composer;
+  const { onRemoveFile, onAttach, onError, suggestion, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const dropping = useFileTarget(box, false, onAttach, onError);
   const ready = !busy && (text.trim().length > 0 || files.length > 0);
   const submit = async (send = onSubmit) => {
     // Rejected, the text stays, so nothing is lost.
@@ -89,6 +93,7 @@ export function Composer(composer: ComposerProps) {
     >
       {suggestion && <div className="composer-suggestion">{suggestion}</div>}
       <div
+        ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
         // Clicking around the text still puts the cursor in it.
         onMouseDown={(e) => {
@@ -98,7 +103,7 @@ export function Composer(composer: ComposerProps) {
         }}
       >
         {head && <div className="composer-head">{head}</div>}
-        {files.length > 0 && <div className="composer-files">{files.map((file, i) => <FileChip key={i} file={file} onRemove={() => onRemoveFile(file)} />)}</div>}
+        <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         <textarea
           ref={input}
           className={hinted(placeholder)}
@@ -160,26 +165,3 @@ function SendButton({ ready, busy, onStop }: { ready: boolean; busy: boolean; on
   );
 }
 
-/** A file sent with a message, by name (an image with a small preview over it); clicked, it opens in the Files tab beside the chat. */
-export function FileChip({ file, onRemove }: { file: FileUIPart; onRemove?: () => void }) {
-  const open = useContext(OpenAttachment);
-  const name = (
-    <>
-      <FileText size={14} />
-      <span className="file-chip-name">{file.filename ?? "File"}</span>
-    </>
-  );
-  const chip = (
-    <span className="file-chip">
-      {open ? <button type="button" className="file-chip-open" onClick={() => open(file)}>{name}</button> : name}
-      {onRemove && <button type="button" className="file-chip-remove" aria-label="Remove" onClick={onRemove}><X size={12} /></button>}
-    </span>
-  );
-  if (!file.mediaType.startsWith("image/")) return chip;
-  return (
-    <span className="file-attachment">
-      <img className="file-preview" src={file.url} alt="" draggable={false} onClick={open ? () => open(file) : undefined} />
-      {chip}
-    </span>
-  );
-}

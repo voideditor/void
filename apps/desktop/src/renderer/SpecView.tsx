@@ -96,17 +96,17 @@ function SpecItem({ item, replying, requests, calls, readOnly, onAnswer, onSend 
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does.
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <UserBubble id={item.key} title={null} text={item.text} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0)} />} />
+      <UserBubble id={item.key} title={null} text={item.text} files={item.files} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0)} />} />
       {followups.length > 0 && <Followups followups={followups} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>
   );
 }
 
-/** A message's state, at its left: an orange dot while what it asked waits on the user, a check once done, else turning while a reply's going, paused while none is. */
+/** A message's state, under it at its left: an orange dot while what it asked waits on the user, a check once done, else turning while a reply's going, paused while none is. */
 function Mark({ shown }: { shown: Shown }) {
   const [Icon, label, className] = MARKS[shown];
-  return Icon ? <Icon size={14} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
+  return Icon ? <Icon size={12} className={className} role="img" aria-label={label} /> : <span className={className} role="img" aria-label={label} />;
 }
 
 /**

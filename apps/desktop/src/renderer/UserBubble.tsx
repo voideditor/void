@@ -1,5 +1,9 @@
+import type { FileUIPart } from "ai";
+import clsx from "clsx";
 import { Pencil } from "lucide-react";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { FileCards, useFileTarget } from "./FileCards";
+import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
 import { showError } from "./ui/ErrorPopups";
 
@@ -7,13 +11,18 @@ import { showError } from "./ui/ErrorPopups";
 export interface Editing {
   /** Whether the message `id` is one to edit: one the user typed, as saved. */
   can: (id: string) => boolean;
-  /** Its edit sent: true once it's taken; false if it wasn't (Cancel, in what it asked first). */
-  send: (id: string, text: string) => Promise<boolean>;
+  /**
+   * Its edit sent, with its files as its edit box left them where they can be changed (`files`): true once it's taken; false if
+   * it wasn't (Cancel, in what it asked first).
+   */
+  send: (id: string, text: string, files?: FileUIPart[]) => Promise<boolean>;
   /** The message with Undo edit under it: the last the user typed, made by an edit; else null. */
   undoable: string | null;
   undo: (id: string) => Promise<void>;
   /** Its edit box's action: Send; a bot's, Save. */
   action: string;
+  /** Whether its files can be changed as it's edited (a chat's, not a bot's instructions): in its edit box, ×s on them, files dropped taken. */
+  files: boolean;
 }
 
 export const EditingContext = createContext<Editing | null>(null);
@@ -23,42 +32,57 @@ interface UserBubbleProps {
   id: string;
   title: string | null;
   text: string;
-  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what's at its left there (its state). */
+  /** Sent with it: atop it, inside its bubble, as cards (Attachments); while it's edited, atop its edit box. */
+  files?: FileUIPart[] | undefined;
+  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it before its pencil). */
   row?: string;
   before?: ReactNode;
 }
 
-/** The user's message (MessageText); where it can be edited (Editing), as EditableBubble. */
-export function UserBubble({ id, title, text, row = "message-row", before }: UserBubbleProps) {
+/** The user's message (MessageText), its files atop it in its bubble, Copy under it; where it can be edited (Editing), as EditableBubble. */
+export function UserBubble({ id, title, text, files = [], row = "message-row", before }: UserBubbleProps) {
   const editing = useContext(EditingContext);
-  if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} row={row} before={before} />;
+  if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
     <div className={row}>
       {before}
-      <MessageText title={title} text={text} />
+      <MessageText title={title} text={text} files={files} />
+      <MessageCopy title={title} text={text} />
     </div>
   );
 }
 
+/** A message's Copy (docs/design.md, Editing a message): its words as typed, its name their first line if it has one. */
+function MessageCopy({ title, text }: { title: string | null; text: string }) {
+  return <CopyButton className="message-copy" text={[title, text].filter(Boolean).join("\n")} what="the message" tip={false} />;
+}
+
 /**
- * Its pencil at its left, shown as it's pointed at, which makes it its edit box in place, Cancel and its action under it;
- * after an edit, Undo edit under it.
+ * Its pencil under it at its left, Copy after it, shown as it's pointed at; the pencil makes it its edit box in place, its
+ * files in it, Cancel and its action under it; after an edit, Undo edit under it.
  */
-function EditableBubble({ editing, id, title, text, row, before }: UserBubbleProps & { editing: Editing; row: string }) {
+function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [draftFiles, setDraftFiles] = useState<FileUIPart[]>([]);
   const [busy, setBusy] = useState(false);
   // What it was sent as, shown till it's saved so (a bot's) or the chat's rewound past it (a chat's).
-  const [sent, setSent] = useState<{ from: string; to: string } | null>(null);
+  const [sent, setSent] = useState<{ from: string; to: string; files: FileUIPart[] } | null>(null);
   const shown = sent?.from === text ? sent.to : text;
+  const shownFiles = sent?.from === text ? sent.files : files;
+  const ready = sendable(draft, editing.files ? draftFiles : [], busy);
+  const edit = () => {
+    setDraft(shown);
+    setDraftFiles(shownFiles);
+  };
   const send = () => {
-    if (busy || !draft?.trim()) return;
-    const edited = draft;
+    if (!ready) return;
+    const [edited, editedFiles] = [draft, editing.files ? draftFiles : shownFiles];
     setBusy(true);
     editing
-      .send(id, edited)
+      .send(id, edited, editing.files ? editedFiles : undefined)
       .then((taken) => {
         if (!taken) return;
-        setSent({ from: text, to: edited });
+        setSent({ from: text, to: edited, files: editedFiles });
         setDraft(null);
       })
       .catch((err: unknown) => showError("Couldn’t send the edit", err))
@@ -73,23 +97,18 @@ function EditableBubble({ editing, id, title, text, row, before }: UserBubblePro
     <div className="user-message">
       <div className={row}>
         {draft === null && (
-          <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={() => setDraft(shown)}>
+          <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={edit}>
             <Pencil size={14} />
           </button>
         )}
         {before}
-        {draft === null ? <MessageText title={title} text={shown} /> : <EditBox value={draft} title={title} busy={busy} onChange={setDraft} onCancel={() => setDraft(null)} onSend={send} />}
+        {draft === null ? (
+          <MessageText title={title} text={shown} files={shownFiles} />
+        ) : (
+          <EditBox value={draft} title={title} busy={busy} files={editing.files ? draftFiles : null} onFiles={setDraftFiles} onChange={setDraft} onCancel={() => setDraft(null)} onSend={send} />
+        )}
+        {draft === null ? <MessageCopy title={title} text={shown} /> : <EditButtons action={editing.action} ready={ready} onCancel={() => setDraft(null)} onSend={send} />}
       </div>
-      {draft !== null && (
-        <div className="message-edit-buttons">
-          <button type="button" className="button" onClick={() => setDraft(null)}>
-            Cancel
-          </button>
-          <button type="button" className="button primary" disabled={busy || !draft.trim()} onClick={send}>
-            {editing.action}
-          </button>
-        </div>
-      )}
       {draft === null && editing.undoable === id && (
         <button type="button" className="link undo-edit" onClick={undo}>
           Undo edit
@@ -99,18 +118,43 @@ function EditableBubble({ editing, id, title, text, row, before }: UserBubblePro
   );
 }
 
+/** Whether an edit can be sent: not while one's going; with words, or files (where they can be). */
+function sendable(draft: string | null, files: FileUIPart[], busy: boolean): draft is string {
+  return draft !== null && !busy && (draft.trim() !== "" || files.length > 0);
+}
+
+/** In its row under the edit box, at its right, small (as its pencil and Copy are, so nothing under it moves): Cancel, and its action (primary), off till it can be sent. */
+function EditButtons({ action, ready, onCancel, onSend }: { action: string; ready: boolean; onCancel: () => void; onSend: () => void }) {
+  return (
+    <div className="message-edit-buttons">
+      <button type="button" className="button small" onClick={onCancel}>
+        Cancel
+      </button>
+      <button type="button" className="button primary small" disabled={!ready} onClick={onSend}>
+        {action}
+      </button>
+    </div>
+  );
+}
+
 interface EditBoxProps {
   value: string;
   title: string | null;
   busy: boolean;
+  /** Its files, where they can be changed: atop it, each with its ×; files dropped on the window while it's the box they're for, added. */
+  files: FileUIPart[] | null;
+  onFiles: Dispatch<SetStateAction<FileUIPart[]>>;
   onChange: (value: string) => void;
   onCancel: () => void;
   onSend: () => void;
 }
 
-/** The message as its edit box: the bubble as it was, as wide as the column, its words in a field that grows with them, focused at their end. */
-function EditBox({ value, title, busy, onChange, onCancel, onSend }: EditBoxProps) {
+/** The message as its edit box: the bubble as it was, as wide as the column, its files atop it, its words in a field that grows with them, focused at their end. */
+function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSend }: EditBoxProps) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const take = files && ((added: FileUIPart[]) => onFiles((current) => [...current, ...added]));
+  const dropping = useFileTarget(box, true, take, (message) => message && showError("Couldn’t attach", message));
   useLayoutEffect(() => {
     const el = field.current;
     el?.focus();
@@ -121,7 +165,8 @@ function EditBox({ value, title, busy, onChange, onCancel, onSend }: EditBoxProp
     if (!busy) field.current?.focus();
   }, [busy]);
   return (
-    <div className="message editing">
+    <div ref={box} className={clsx("message editing", dropping && "dropping")}>
+      {files && <FileCards className="message-edit-files" files={files} onRemove={(file) => onFiles((current) => current.filter((f) => f !== file))} />}
       {title && <strong className="message-title">{title}</strong>}
       <textarea
         ref={field}

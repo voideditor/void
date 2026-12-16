@@ -1,12 +1,15 @@
+import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { FileCards } from "./FileCards";
 
 /**
- * Its words in their bubble; past ten lines, folded there as Claude's are, fading out into the bubble, See more under them
- * opening it all, See less folding it again. Measured before it's drawn, so it never shows unfolded first.
+ * Its words in their bubble, the files sent with them atop it, inside it (FileCards); past ten lines, folded there as Claude's
+ * are, fading out into the bubble, See more under them opening it all, See less folding it again. Measured before it's drawn,
+ * so it never shows unfolded first.
  */
-export function MessageText({ title, text }: { title: string | null; text: string }) {
+export function MessageText({ title, text, files = [] }: { title: string | null; text: string; files?: FileUIPart[] | undefined }) {
   const words = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -22,6 +25,7 @@ export function MessageText({ title, text }: { title: string | null; text: strin
   }, [text, title, open]);
   return (
     <div className={clsx("message", long && "long", open && "open")}>
+      <FileCards className="message-attachments" files={files} />
       <div ref={words} className="message-text">
         {title && <strong className="message-title">{title}</strong>}
         {text}

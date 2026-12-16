@@ -971,9 +971,14 @@ svg {
   cursor: text;
 }
 
-/* Files dragged over the chat go here. */
+/* Files dragged over the window go here (FileCards, the box they're for): an input box, or a message's edit box (no border of its own: a line inside it). */
 .composer-box.dropping {
   border-color: var(--accent);
+}
+
+.message.editing.dropping {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* One line's lowercase letters' middle level with ↵'s. */
@@ -1293,12 +1298,27 @@ svg {
   user-select: none;
 }
 
-/* The user's message at the column's right, its pencil at its left (docs/design.md, Editing a message). */
+/*
+ * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
+ * down, at its right, its pencil, then Copy, 4 apart (a steer's ×, where the pencil is); while it's edited, there, Cancel
+ * and its action instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes no
+ * room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
+ * message). Spec view's has its state at its left and is as wide as the column (SpecView.css).
+ */
 .message-row {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
-  gap: 4px;
+  display: grid;
+  grid-template: "message message message message" auto ". edit copy actions" var(--control-sm) / 1fr auto auto auto;
+  align-items: center;
+  row-gap: 4px;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+}
+
+.message-row > .message {
+  grid-area: message;
+  min-width: 160px;
+  max-width: none;
 }
 
 /* One that can be edited: its row, then its edit box's buttons or Undo edit under it. */
@@ -1307,28 +1327,52 @@ svg {
   flex-direction: column;
 }
 
-/* Its middle on the message's first line's lowercase letters' middle, as a spec's state's is (22 down): shown as the message is pointed at, its space kept. */
-.message-edit {
-  flex: none;
-  margin-top: 10px;
+/* Its pencil and Copy, their Pencil and Copy 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
+.message-edit,
+.message-copy {
   opacity: 0;
 }
 
-.message-row:hover > .message-edit,
-.spec-message:hover > .message-edit,
-.message-edit:focus-visible {
+.message-edit {
+  grid-area: edit;
+}
+
+.message-copy {
+  grid-area: copy;
+}
+
+.message-edit ~ .message-copy {
+  margin-left: 4px;
+}
+
+.message-edit svg,
+.message-copy svg,
+.steer-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.message-row:hover > :is(.message-edit, .message-copy),
+.spec-message:hover > :is(.message-edit, .message-copy),
+:is(.message-edit, .message-copy):focus-visible {
   opacity: 1;
 }
 
-/* 4 from the message's state, in Spec view (whose row's gap is 8). */
-.spec-message > .message-edit {
-  margin-right: -4px;
+.message-copy.done {
+  color: var(--added);
 }
 
 /* Its edit box: the bubble as it was, as wide as the column, its words in a field that grows with them. */
 .message.editing {
   flex: 1;
   max-width: none;
+}
+
+/* Its row as wide as the column while it is: no longer at its right (an auto margin would keep it from stretching). */
+.message-row:has(> .message.editing) {
+  width: auto;
+  max-width: none;
+  margin-left: 0;
 }
 
 .message-field {
@@ -1346,11 +1390,11 @@ svg {
   field-sizing: content;
 }
 
+/* While it's edited, in its row at its right, where nothing else is then: Cancel and its action, small, 4 apart (UserBubble). */
 .message-edit-buttons {
+  grid-area: actions;
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 4px;
 }
 
 .undo-edit {
@@ -1402,19 +1446,28 @@ svg {
 }
 
 .steer-remove {
-  flex: none;
-  margin-top: 10px;
+  grid-area: edit;
 }
 
-/* Files sent with a message: over it once sent, and over the text in the composer. */
+/*
+ * Files sent alone, with no words (FileCards.css, their cards; with words, they're atop the message, in its bubble): at the
+ * column's right as a message is, 8 apart; in Spec view, at the column's left. Over the text in the composer, room above them
+ * for their ×s.
+ */
 .message-files {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: flex-end;
   align-self: flex-end;
-  gap: 6px;
+  gap: 8px;
   max-width: 85%;
+}
+
+.spec-item .message-files {
+  justify-content: flex-start;
+  align-self: stretch;
+  max-width: none;
 }
 
 .composer-files {
@@ -1422,64 +1475,11 @@ svg {
   flex-basis: 100%;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px;
-  padding-top: 5px;
+  gap: 8px;
+  padding-top: 6px;
 }
 
-.file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  height: var(--control-md);
-  padding: 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--bubble);
-  font-size: var(--text-sm);
-  cursor: default;
-}
-
-/* Clicked, it opens in the Files tab. */
-.file-chip-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.file-attachment:has(.file-chip-open) > .file-preview {
-  cursor: pointer;
-}
-
-/* An image: a small preview over its chip. */
-.file-attachment {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.file-preview {
-  display: block;
-  max-width: 120px;
-  height: 56px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  object-fit: cover;
-}
-
-/* A pixel up: its lowercase letters' middle on its icon's and its ×'s, in the chip's middle. */
-.file-chip-name {
-  position: relative;
-  top: -1px;
-  min-width: 0;
-}
-
-/* A file chip's ×; Just me's, in the task box while it's on (Share it with your team: it turns it off). */
-.file-chip-remove,
+/* Just me's ×, in the task box while it's on (Share it with your team: it turns it off). */
 .pill-remove {
   display: grid;
   flex: none;

@@ -39,7 +39,7 @@ const counts = (added: number, removed: number) => (
 function scopeMenu({ scope, commits, prs, onShow, onRead, onOpenPr, onReadPr }: Pick<BarProps, "scope" | "commits" | "prs" | "onShow" | "onRead" | "onOpenPr" | "onReadPr">): MenuEntry[] {
   const pulls: MenuEntry[] = prs.length
     ? prs.map((pr) => ({ id: pr.url, label: pr.title, icon: <PullRequestIcon pr={pr} size={14} />, detail: `#${pr.number} · ${ago(pr.createdAt, true)}`, read: () => onReadPr(pr.url), run: () => onOpenPr(pr.url) }))
-    : [{ label: "No pull requests", disabled: true, run: () => {} }];
+    : [{ empty: "No pull requests" }];
   const scoped = (to: ChangesScope) => ({ checked: scope === to, read: () => onRead(to), run: () => onShow(to) });
   return [
     { label: "All changes", ...scoped("all") },
@@ -70,7 +70,7 @@ export function ChangesBar(props: BarProps) {
   const listed = files ?? [];
   const fileMenu: MenuEntry[] = listed.length
     ? listed.map((f) => ({ id: f.key, label: f.name, icon: <FileIcon name={f.name} size={14} />, detail: <>{f.folder && <span className="review-bar-folder">{f.folder}</span>}{counts(f.added, f.removed)}</>, run: () => onGoTo(f.key) }))
-    : [{ label: "No changed files", disabled: true, run: () => {} }];
+    : [{ empty: "No changed files" }];
   const added = listed.reduce((n, f) => n + f.added, 0);
   const removed = listed.reduce((n, f) => n + f.removed, 0);
   return (

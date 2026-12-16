@@ -220,8 +220,9 @@ const HELPERS = () => {
         runLines: [...group.querySelectorAll(".tool-group-body .tool-call-head > svg:first-child")].map((svg) => a.round(a.box(svg).left - a.words(q(".tool-group-title", group)).left)),
         rule: a.round(q(".tool-group-body", group).getBoundingClientRect().left + 0.5 - a.box(q(".tool-group-head > svg", group)).center),
         steps: [...document.querySelectorAll(".pinned-plan .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
-        sentFile: a.off(q(".messages .file-chip svg"), q(".messages .file-chip-name")),
-        sentFileInChip: a.centered(q(".messages .file-chip"), q(".messages .file-chip svg")),
+        // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
+        sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
+        sentFileInChip: a.centered(q(".messages .file-card-open"), q(".messages .file-card-words")),
         runButton: a.off(q(".messages .run-button svg"), q(".messages .code-block code")),
       };
     });
@@ -246,7 +247,7 @@ const HELPERS = () => {
     check(near(got.icons) && near(got.chevrons), `${theme}: tool calls' and runs' icons and chevrons on their words' lowercase letters' middle`, { icons: got.icons, chevrons: got.chevrons });
     check(near(got.runLines) && near([got.rule]), `${theme}: a run's lines' icons under its title's words, along a rule under its icon`, { runLines: got.runLines, rule: got.rule });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
-    check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent: its icon on its name's lowercase letters' middle, in the chip's middle`, { icon: got.sentFile, inChip: got.sentFileInChip });
+    check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
     check(near([got.runButton]), `${theme}: a shell block's run button on its command's lowercase letters' middle`, got.runButton);
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
@@ -282,9 +283,9 @@ const HELPERS = () => {
   });
   await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- a spec, as a chat: each message a bubble as wide as the column, its pencil (else its state) at the column's left, it
-  // at its right (an answer's no bubble: it's a followup); what's under it (its followups' line, a card of what it asks) at
-  // its left; its followups opened, each line's icon on its words, under the line's words, along a rule under its icon
+  // ---- a spec, as a chat: each message a bubble as wide as the column (an answer's no bubble: it's a followup), its state,
+  // pencil and Copy under it; what's under it (its followups' line, a card of what it asks) at its left; its followups
+  // opened, each line's icon on its words, under the line's words, along a rule under its icon
   await open("Spec");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
   for (const head of await page.locator(".messages:not([hidden]) .spec-followups > .tool-call-head").all()) await head.click();
@@ -293,14 +294,16 @@ const HELPERS = () => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
       const column = a.box(q(".messages:not([hidden]) .messages-inner"));
-      const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [] };
+      const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [], pencils: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
         for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
-        // As wide as the column: what's first in its row (its pencil, else its state) at the column's left.
-        out.full.push(a.round(a.box(q(".spec-message", item).firstElementChild).left - column.left));
-        // Its state at its left, 8 from its bubble, on its first line's lowercase letters' middle.
-        const [mark, own] = [q(".spec-message > .spec-mark", item), q(".spec-message > .message", item)];
-        out.marks.push(a.off(mark, q(".message-text", own)), a.round(a.box(own).left - a.box(mark).right - 8));
+        // As wide as the column: its bubble from the column's left. Under it, 4 down, at the column's left, its state; then
+        // its pencil, 4 from it, their middles on one line.
+        const [mark, own, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => q(`.spec-message > ${s}`, item));
+        out.full.push(a.round(a.box(own).left - column.left));
+        out.marks.push(a.round(a.box(mark).left - column.left), a.round(Math.min(a.box(mark).top, a.box(copy).top) - a.box(own).bottom - 4));
+        if (pencil) out.pencils.push(a.round(a.box(copy).left - a.box(pencil).right - 4), a.round(a.box(pencil).mid - a.box(mark).mid));
+        out.pencils.push(a.round(a.box(copy).right - a.box(own).right), a.round(a.box(copy).mid - a.box(mark).mid));
         for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
         const followups = q(":scope > .spec-followups", item);
         if (!followups) continue;
@@ -316,12 +319,13 @@ const HELPERS = () => {
       return out;
     });
     check(got.right.length === 11 && near(got.right), `${theme}: each message a bubble out to the column's right, and nothing else (an answer's a followup)`, got.right);
-    check(got.full.length === 11 && near(got.full), `${theme}: each message as wide as the column, its pencil (else its state) at the column's left`, got.full);
+    check(got.full.length === 11 && near(got.full), `${theme}: each message as wide as the column, from its left to its right`, got.full);
     check(got.left.length === 4 && near(got.left), `${theme}: what's under a message (its followups' line, a card of what it asks) at the column's left`, got.left);
     check(got.heads.length === 4 && near(got.heads), `${theme}: a followups line's icon and chevron on its words' lowercase letters' middle`, got.heads);
     check(got.lines.length === 3 && near(got.lines), `${theme}: each followup's icon on its words' lowercase letters' middle (a note, a question, an answer)`, got.lines);
     check(near(got.under) && near(got.rules), `${theme}: the followups under their line's words, along a rule under its icon`, { under: got.under, rules: got.rules });
-    check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state at its left, 8 from it, on its first line's lowercase letters' middle`, got.marks);
+    check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state under it, 4 down, at the column's left`, got.marks);
+    check(got.pencils.length >= 22 && near(got.pencils), `${theme}: each message's pencil and Copy at its right, 4 apart, their middles on its state's line`, got.pencils);
   });
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row

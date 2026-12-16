@@ -18,6 +18,13 @@
   overflow: hidden;
 }
 
+/* The item's words, all of them, on as many lines as they take, as the app has an item's (and on a phone too). */
+.aw.pv .aw-text {
+  display: block;
+  white-space: normal;
+  -webkit-line-clamp: none;
+}
+
 /* Its line at its left only while it's open. */
 .aw.pv .aw-side {
   overflow: hidden;
@@ -33,8 +40,31 @@
   min-height: 0;
 }
 
+/* The browser's tabs, a preview's each: clicked, it shows; pointed at, --hover behind it, as the app's. Narrower than they all
+   fit (the column on a small screen), the others give up some of their words to an ellipsis, as a browser's do, all in
+   sight; the one shown, whole. */
 .pv-tabs {
   padding-left: 4px;
+}
+
+.pv-tabs .aw-tab {
+  flex: 0 1 auto;
+  min-width: 52px;
+  cursor: pointer;
+}
+
+.pv-tabs .aw-tab.selected {
+  flex-shrink: 0;
+}
+
+.pv-tabs .aw-tab:not(.selected):hover {
+  background: var(--a-hover);
+}
+
+.pv-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The browser's bar, as the app's: Back and Forward (off: nothing to go back or forward to), Reload, then the address. */
@@ -89,15 +119,21 @@
   background: #000;
 }
 
+/* A tab's page, all of the page; only the shown tab's in sight (the others hidden). */
+.pv-tab-page {
+  height: 100%;
+}
+
 /* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),
    then its preview, each its icon (12, 4 before its words); in the agent's own chat, its preview alone. One link: its words
    and icons in their colors, one faint line under all of it where a link's underline is (3 under the words), in the text's
-   color while it's pointed at. */
+   color while it's pointed at. The visitor can click it, to show its preview. */
 .pv-crumb {
   padding-bottom: 0.5px;
   border-bottom: 1px solid var(--a-faint);
   color: var(--a-text);
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .pv-crumb:hover,

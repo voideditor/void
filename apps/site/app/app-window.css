@@ -216,10 +216,16 @@
   color: var(--a-faint);
 }
 
+/*
+ * A bar of tabs, as the app's (docs/design.md, Tabs): every tab's words in the text's color, shown or not (an icon by them
+ * muted), the one shown on --selected, rounded, 28 tall in the bar, no line under any; tabs 2 apart, Back as far from the
+ * first, the + after the last. A tab's × shows only while it's pointed at, its room kept so nothing moves.
+ */
 .aw-tabs {
   display: flex;
   flex: none;
-  align-items: stretch;
+  align-items: center;
+  gap: 2px;
   height: 33px;
   padding: 0 8px;
   border-bottom: 1px solid var(--a-border);
@@ -229,7 +235,7 @@
   align-self: center;
   width: 16px;
   height: 16px;
-  margin: 0 8px 0 4px;
+  margin: 0 6px 0 4px;
   color: var(--a-muted);
 }
 
@@ -239,35 +245,34 @@
   flex: none;
   align-items: center;
   gap: 6px;
+  height: 28px;
   padding: 0 10px;
-  color: var(--a-muted);
+  border-radius: 6px;
+  color: var(--a-text);
   white-space: nowrap;
 }
 
 .aw-tab.selected {
-  color: var(--a-text);
+  background: var(--a-selected);
 }
 
-.aw-tab.selected::after {
-  content: "";
-  position: absolute;
-  right: 8px;
-  bottom: 0;
-  left: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
+.aw .aw-tab > svg {
+  color: var(--a-muted);
 }
 
 .aw .aw-tab-close {
   width: 12px;
   height: 12px;
-  color: var(--a-faint);
+  visibility: hidden;
+}
+
+.aw-tab:hover .aw-tab-close {
+  visibility: visible;
 }
 
 .aw .aw-tab-add {
   align-self: center;
-  margin-left: 6px;
+  margin-left: 5px;
   color: var(--a-muted);
 }
 
@@ -624,13 +629,19 @@
   border-top: 1px solid var(--a-border);
 }
 
+/* A pane's tabs: as a bar's, 24 tall. */
 .aw-history-tabs {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 2px;
   height: 33px;
   margin: 0 -6px 6px;
   padding: 0 6px;
   border-bottom: 1px solid var(--a-border);
+}
+
+.aw-history-tabs .aw-tab {
+  height: 24px;
 }
 
 .aw-pill-count {

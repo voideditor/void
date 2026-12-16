@@ -40,6 +40,8 @@ export function runSim(canvas: HTMLCanvasElement, kind: SimKind, still: boolean,
    */
   let sized = false;
   const fit = () => {
+    // hidden (its page's tab not shown): left as it is, to go on from there once it's shown again
+    if (!canvas.clientWidth || !canvas.clientHeight) return false;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = Math.max(1, Math.round(canvas.clientHeight * dpr));

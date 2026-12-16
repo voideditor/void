@@ -129,7 +129,7 @@ export function Spinner({ className }: { className?: string }) {
 export type Status = "working" | "needs_you" | "ready" | "backlog";
 
 /** A board's groups, in its order: In progress, every started task; Backlog, those not started yet; then Bots, its PR reviewers. */
-export type Group = "in_progress" | "backlog" | "bots";
+export type Group = "in_progress" | "backlog";
 
 /** A bot's color, as the app gives a project's PR reviewers theirs by their place among them: its first three's. */
 export type BotColor = "blue" | "purple" | "teal";
@@ -151,20 +151,20 @@ export const BotRobot: IconType = GenIcon({
 
 /**
  * Each status's icon, and each group's, in its color (app-window.css): what's working a timer, gray and still; what needs you
- * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot; Bots a robot.
+ * an alert; Ready a check; Backlog a dashed ring; In progress a ring with a dot.
  */
-const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle, bots: BotRobot };
+const ICON: Record<Status | Group, IconType> = { working: LuTimer, needs_you: LuCircleAlert, ready: LuCircleCheck, backlog: LuCircleDashed, in_progress: LuCircle };
 
 export function StatusIcon({ status, className }: { status: Status | Group; className?: string }) {
   const Icon = ICON[status];
   return <Icon className={`aw-status ${status}${className ? ` ${className}` : ""}`} />;
 }
 
-/** A group's heading: its caret (folded or open), its icon, its name and how many are in it. */
-export function GroupHeading({ group, label, count, folded }: { group: Group; label: string; count: number; folded?: boolean }) {
+/** A group's heading: its caret (open), its icon, its name and how many are in it. */
+export function GroupHeading({ group, label, count }: { group: Group; label: string; count: number }) {
   return (
     <div className="aw-heading">
-      <LuChevronDown className={`aw-caret${folded ? " folded" : ""}`} />
+      <LuChevronDown className="aw-caret" />
       <StatusIcon status={group} />
       <span>{label}</span>
       <span className="aw-count">{count}</span>

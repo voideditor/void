@@ -5,7 +5,8 @@
 // sends them as the model's package takes them (Anthropic's effort and speed, OpenAI's service tier, an OpenAI-compatible
 // API's body, the AI SDK's `reasoning` for Google's). A model with levels but no default known says Default, and sends none
 // till one's picked. It opens on the provider clicked last in its column (till one is, the picked model's), in every
-// chat's box, and after a restart.
+// chat's box, and after a restart. All providers first in that column with two or more; with one, none (it'd list the
+// same), the rest of the menu as it is.
 // Usage: node e2e/model-menu.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const fs = require("node:fs");
@@ -115,12 +116,12 @@ const threads = () => savedChats(DATA);
 
 (async () => {
   const logs = [];
-  /** The app on this test's data, its catalog and its keys: again, on the same, after a restart. */
-  const launch = async () => {
+  /** The app on this test's data, its catalog and its keys (or some of them): again, on the same, after a restart. */
+  const launch = async (keys = KEYS) => {
     const app = await electron.launch({
       executablePath: ELECTRON,
       args: [APP, "--hidden", "--mock-ai"],
-      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(KEYS) },
+      env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: CATALOG_FILE, VOID_PROVIDER_ENV: JSON.stringify(keys) },
       timeout: 30000,
     });
     const page = await app.firstWindow();
@@ -131,17 +132,18 @@ const threads = () => savedChats(DATA);
     return { app, page };
   };
   const { app, page } = await launch();
-  const shot = async (name) => {
+  /** Both themes' pictures of the app (this first one, or `at`), named for what's in them. */
+  const shot = async (name, at = { app, page }) => {
     if (!PREFIX) return;
     for (const mode of ["light", "dark"]) {
-      await page.emulateMedia({ colorScheme: mode });
-      await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+      await at.page.emulateMedia({ colorScheme: mode });
+      await at.app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
       await sleep(300);
-      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      const png = await at.app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
       fs.writeFileSync(path.join(OUT, `${PREFIX}-${name}-${mode}.png`), Buffer.from(png, "base64"));
     }
-    await page.emulateMedia({ colorScheme: "light" });
-    await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = "light"));
+    await at.page.emulateMedia({ colorScheme: "light" });
+    await at.app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = "light"));
   };
 
   const pill = page.locator('.composer button[aria-label="Model"]');
@@ -548,9 +550,73 @@ const threads = () => savedChats(DATA);
     "after a restart, it opens on the one clicked last, DeepSeek's, not the picked model's provider's",
     restarted,
   );
+  await againMenu.locator('.model-menu-rail button[aria-label="All providers"]').click();
+  await again.app.close();
+
+  // ---- one provider (Anthropic's key alone): no All providers, as it'd list the same; that one's on instead, though All
+  // providers was clicked last, and nothing else in the menu changed, as with two on that one's. With a second, All providers
+  // back, on, as it was clicked last (kept).
+  /**
+   * The menu, read once it's still (Radix sizes it a moment after it's there) and as `want` has it: its column (each
+   * button's name, and whether it's on), its models' groups and names, its size, and where its rows, its column and the
+   * column's first button are, from its top left.
+   */
+  const still = (at, want = () => true) => {
+    let last = null;
+    return until(async () => {
+      const now = await at.evaluate((el) => {
+        const m = el.getBoundingClientRect();
+        const place = (x) => {
+          const r = x.getBoundingClientRect();
+          return [r.left - m.left, r.top - m.top, r.width, r.height].map(Math.round);
+        };
+        const rail = el.querySelector(".model-menu-rail");
+        return {
+          column: [...rail.querySelectorAll("button")].map((b) => [b.getAttribute("aria-label"), b.getAttribute("aria-pressed")]),
+          groups: [...el.querySelectorAll(".model-menu-models [role=group][aria-label]")].map((g) => g.getAttribute("aria-label")),
+          models: [...el.querySelectorAll("[role=menuitemradio]")].map((r) => r.textContent),
+          size: [el.offsetWidth, el.offsetHeight],
+          rows: [...el.querySelectorAll(".menu-item")].map(place),
+          rail: place(rail).slice(0, 2),
+          first: place(rail.querySelector("button")),
+        };
+      });
+      const settled = same(now, last) && want(now);
+      last = now;
+      return settled && now;
+    }, 3000);
+  };
+  const one = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY });
+  await one.page.locator('.composer button[aria-label="Model"]').click();
+  const alone = await still(one.page.locator(".model-menu"));
+  check(
+    same(alone.column, [["Anthropic", "true"], ["Add provider", null]]) && same(alone.groups, ["Anthropic"]) && same(alone.models, ["Claude Opus 5.5", "Claude Fable 5.1", "Claude Sonnet 5.5", "Claude Haiku 5.5"]),
+    "one provider: no All providers (it'd list the same); its icon on, though All providers was clicked last, its models",
+    alone,
+  );
+  await shot("one-provider", one);
+  await one.app.close();
+  const two = await launch({ ANTHROPIC_API_KEY: KEYS.ANTHROPIC_API_KEY, OPENAI_API_KEY: KEYS.OPENAI_API_KEY });
+  const twoMenu = two.page.locator(".model-menu");
+  await two.page.locator('.composer button[aria-label="Model"]').click();
+  const both = await still(twoMenu);
+  check(
+    same(both.column, [["All providers", "true"], ["Anthropic", "false"], ["OpenAI", "false"], ["Add provider", null]]) && same(both.groups, ["Anthropic", "OpenAI"]),
+    "a second provider: All providers back first, on, as it was clicked last (kept): every one's",
+    both,
+  );
+  await twoMenu.locator('.model-menu-rail button[aria-label="Anthropic"]').click();
+  const anthropic = await still(twoMenu, (now) => same(now.groups, ["Anthropic"]));
+  const { column: _withOne, ...withOne } = alone;
+  const { column: _withTwo, ...withTwo } = anthropic || {};
+  check(
+    same(withOne, withTwo),
+    "nothing else in the menu changes with one provider: as with two on that one's, its size, models and rows, its column's top and first button where they are",
+    { alone, anthropic },
+  );
+  await two.app.close();
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
-  await again.app.close();
   console.log(failures ? `\n${failures} FAILED` : "\nall passed");
   process.exit(failures ? 1 : 0);
 })().catch((err) => {

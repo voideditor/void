@@ -276,9 +276,16 @@ async function launch(providerEnv) {
   await search.waitFor();
   // The menu takes the focus as it opens, then its search, a moment after.
   check(await until(() => search.evaluate((el) => el === document.activeElement), 2000), "with many models, the menu opens on a search");
-  // With one provider, its column all the same: All providers, Bedrock's, then + (Add provider).
-  const column = await page.locator(".model-menu-rail button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-  check(same(column, ["All providers", "Amazon Bedrock", "Add provider"]), "one provider connected: its column there all the same, its + (Add provider) last", column);
+  // With one provider, its column all the same: Bedrock's, on, then + (Add provider); no All providers (it'd list the same).
+  const column = await page.locator(".model-menu-rail button").evaluateAll((els) => els.map((el) => [el.getAttribute("aria-label"), el.getAttribute("aria-pressed")]));
+  check(
+    same(column, [
+      ["Amazon Bedrock", "true"],
+      ["Add provider", null],
+    ]),
+    "one provider connected: its column there all the same, its icon on, its + (Add provider) last; no All providers",
+    column,
+  );
   const models = await page.locator(".model-menu [cmdk-item]").allInnerTexts();
   check(
     models.length === 11 && models.includes("Claude Opus 5.5 (Global)") && models.includes("Llama 4 Maverick 17B Instruct") && !models.some((m) => /EU|Titan|^Claude Opus 5\.5$/.test(m)),

@@ -42,6 +42,7 @@ new, and GitHub's for pull requests.
 | `--bg` | The page: the chat, panes, dialogs |
 | `--sidebar` | The sidebar |
 | `--input` | What floats over the page (menus, popovers) and fields |
+| `--raised` | Something raised on a card (the ship diagram's boxes): on a light page `--input`'s white, on a dark one a step lighter (dark surfaces lift by getting lighter) |
 | `--bubble` | Fills in the page: the user's messages, counts, a request's buttons' strip |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
@@ -251,10 +252,9 @@ What's done with a task's work, centered over its input box, floating 8 over the
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it; Auto-push and Auto-merge, the modes
-that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`, quiet against the page:
-whitish on a light one, black on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
-still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks), and
-along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away).
+that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`: black on a light page,
+whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
+still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks).
 The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, don't float: the button sits on what's
 under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
 its words `--text-sm`, its icon and arrow 12, its arrow 24 wide), as an editor's tab sits on its page: dropped the 8 onto its
@@ -267,8 +267,8 @@ their size and settling (0.62s); or it stretches up, the flares drawn back in, a
 size, words, corners and shadow easing between button and tag (0.3s). Only those repaint as it moves; the rest is the
 compositor's. Auto-push or Auto-merge picked, once, three
 shooting stars cross its sky (each a line of light with a bright head, `--auto-meteor`: white on the black ink, violet on
-the whitish one), a quarter second apart at their own heights and slants, each across it all, quickening as a real one does
-(0.55s), as its stars come up (0.5s) and each twinkles once at its own pace: meanwhile its stars are drawn one by one from
+the whitish one), a third of a second apart at their own heights and slants, each across it all, quickening as a real one
+does (0.8s), as its stars come up (0.5s) and each twinkles once at its own pace: meanwhile its stars are drawn one by one from
 the sky's own images at their own places (`shipStars.ts`), so as it ends they're the sky's own, pixel for pixel, and then
 all of it's gone, nothing left running. Its star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all
 CSS (no canvas, no timer): its icon and words, then
@@ -320,7 +320,8 @@ card. Clicked, or its key pressed (the card's
 switch focused too), it's picked and the menu shuts. Beside them, the card of
 the one pointed at (the last one, as the pointer crosses to it; out of the menu, the one picked's): its diagram, and under it
 Settings. The diagram (216 by 190, every mode's the same size): square boxes (96 by 28, `--radius-xs`, outlined in a line
-darker than `--border`) with only a step's name in them, down a column, an arrow from each to the next (`--faint`), every arrow
+darker than `--border`, raised on the card: `--raised`, its own white on a light page, a step lighter than the card on a dark
+one, as dark surfaces lift by getting lighter) with only a step's name in them, down a column, an arrow from each to the next (`--faint`), every arrow
 as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Test, 6 under it,
 with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. In
 `--text-sm`: "you click", in `--added` (500), its words alone as "pass" and "fail" are, at the

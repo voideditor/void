@@ -1505,8 +1505,8 @@
 /*
  * Auto-push and Auto-merge (design 289), the modes that go by themselves to their end: the void's ink, black on a light page
  * and whitish on a dark one, its words the other way; a blue cloud at its top left, a violet one at its bottom right; over
- * them, still, small white stars and larger blue to violet ones (two tiles, as masks); along its bottom, 14 in from either
- * end, half a pixel of the rainbow at 70% (291). Its line and arrow as the green's, a touch stronger than the design's.
+ * them, still, small white stars and larger blue to violet ones (two tiles, as masks). Its line and arrow as the green's, a
+ * touch stronger than the design's.
  * Picked, once: three shooting stars cross it as its stars come up (.ship-starfall); else nothing moves.
  */
 .ship-button[data-look="sky"] {
@@ -1553,17 +1553,6 @@
   background: linear-gradient(90deg, var(--auto-star-a), var(--auto-star-b));
   -webkit-mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
   mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
-}
-
-/* 291's hairline. To lose it: this rule and its span in ShipButton. */
-.ship-hairline {
-  position: absolute;
-  right: 14px;
-  bottom: 0;
-  left: 14px;
-  height: 0.5px;
-  background: linear-gradient(90deg, transparent, var(--rainbow-1) 15%, var(--rainbow-2) 32%, var(--rainbow-3) 50%, var(--rainbow-4) 68%, var(--rainbow-5) 85%, transparent);
-  opacity: 0.7;
 }
 
 /*
@@ -1780,8 +1769,8 @@
 
 /*
  * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): three shooting stars (ShipButton),
- * each a line of light with a bright head, white on the ink and violet on the light one, a quarter second apart at their own
- * heights and slants, each across it all, quickening as a real one does (0.55s); meanwhile its stars come up (0.5s) and each
+ * each a line of light with a bright head, white on the ink and violet on the light one, a third of a second apart at their
+ * own heights and slants, each across it all, quickening as a real one does (0.8s); meanwhile its stars come up (0.5s) and each
  * twinkles once at its own pace, drawn one by one from the sky's own images at their own places (shipStars.ts), so as it ends
  * they're the sky's, pixel for pixel; then all of it's gone, the images back. Only places, sizes and opacities move (the
  * compositor's).
@@ -1842,7 +1831,7 @@
   opacity: 0;
   transform-origin: 100% 50%;
   rotate: var(--rot);
-  animation: ship-meteor 0.55s cubic-bezier(0.45, 0, 0.85, 0.55) var(--dl) both;
+  animation: ship-meteor 0.8s cubic-bezier(0.45, 0, 0.85, 0.55) var(--dl) both;
 }
 
 .ship-meteor::after {
@@ -2063,7 +2052,7 @@
 
 /*
  * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
- * --border, so they read as boxes on the menu's own background; arrows and the fix loop (forking from the arrow out of the
+ * --border, raised on the menu (--raised: its own white on a light page, a step lighter on a dark one), so they read as boxes; arrows and the fix loop (forking from the arrow out of the
  * middle of Test's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words
  * under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a box
  * slides or fades, an arrow bends, in 0.3s.
@@ -2107,7 +2096,7 @@
   height: 28px;
   border: 1px solid var(--ship-line);
   border-radius: var(--radius-xs);
-  background: var(--input);
+  background: var(--raised);
   color: var(--text);
   transition:
     top 0.3s var(--ship-ease),

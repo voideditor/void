@@ -20,6 +20,8 @@
   --faint: #9a948c;
   --border: #e8e4de;
   --input: #ffffff;
+  /* Something raised on a card (the ship diagram's boxes): on a light page the card's own white, lifted by its outline. */
+  --raised: var(--input);
   --bubble: #f2f0ec;
   --accent: #1b1a18;
   --on-accent: #ffffff;
@@ -42,20 +44,12 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /*
-   * Auto-push's and Auto-merge's tag (design 289), quiet against the page: on a light one whitish, its words and static near
-   * black, its stars and shooting stars blue to violet, 291's rainbow deep.
-   */
-  --auto-ink: #efeff2;
-  --on-auto: #0c0c10;
-  --auto-star-a: #2563eb;
-  --auto-star-b: #9333ea;
-  --auto-meteor: #9333ea;
-  --rainbow-1: #e11d48;
-  --rainbow-2: #d97706;
-  --rainbow-3: #16a34a;
-  --rainbow-4: #2563eb;
-  --rainbow-5: #9333ea;
+  /* Auto-push's and Auto-merge's tag (design 289): the void's black, white on it, its stars blue to violet, its shooting stars white. */
+  --auto-ink: #000000;
+  --on-auto: #ffffff;
+  --auto-star-a: #60a5fa;
+  --auto-star-b: #c084fc;
+  --auto-meteor: #ffffff;
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;
@@ -140,17 +134,12 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* On a dark page the void's black, white on it, its stars light blue to violet, its shooting stars white. */
-    --auto-ink: #000000;
-    --on-auto: #ffffff;
-    --auto-star-a: #60a5fa;
-    --auto-star-b: #c084fc;
-    --auto-meteor: #ffffff;
-    --rainbow-1: #ff5f6d;
-    --rainbow-2: #ffc371;
-    --rainbow-3: #4ade80;
-    --rainbow-4: #60a5fa;
-    --rainbow-5: #c084fc;
+    /* Auto-merge the other way round from the page, so it never blends in: whitish, its words and static near black. */
+    --auto-ink: #efeff2;
+    --on-auto: #0c0c10;
+    --auto-star-a: #2563eb;
+    --auto-star-b: #9333ea;
+    --auto-meteor: #9333ea;
     --bg: #191817;
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);
@@ -161,6 +150,8 @@
     --faint: #6f6a63;
     --border: #2b2926;
     --input: #211f1d;
+    /* On a dark page a step lighter than the card: dark surfaces lift by getting lighter. */
+    --raised: color-mix(in srgb, var(--input), #fff 5%);
     --bubble: #2a2826;
     --accent: #efede9;
     --on-accent: #191817;

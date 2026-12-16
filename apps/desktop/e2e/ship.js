@@ -271,7 +271,7 @@ const until = async (fn, ms = 30000) => {
   await menu.waitFor({ state: "detached" });
   // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, it drops onto the input box as
   // its tab, and a shooting star lights its stars (drawn one by one meanwhile), once; then still, sat on the box
-  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, attached: b.hasAttribute("data-attached"), morph: b.dataset.morph ?? null, layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, meteor: !!b.querySelector(".ship-meteor"), stars: b.querySelectorAll(".ship-star").length }));
+  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, attached: b.hasAttribute("data-attached"), morph: b.dataset.morph ?? null, layers: b.querySelectorAll(".ship-sky").length, hairline: !!b.querySelector(".ship-hairline"), meteor: !!b.querySelector(".ship-meteor"), stars: b.querySelectorAll(".ship-star").length }));
   // While it moves, only places, sizes and opacities, its size, words, corners and shadow easing to the tag's (the
   // compositor's, but for those small repaints: the page's own work never stalls it)
   const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
@@ -279,7 +279,7 @@ const until = async (fn, ms = 30000) => {
   const rest = await button.evaluate((b) => ({ left: b.querySelectorAll(".ship-meteor, .ship-star, .ship-star-glow").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius }));
   const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "borderTopLeftRadius", "borderTopRightRadius", "boxShadow", "height", "width", "fontSize", "paddingLeft", "paddingRight"]);
   check(
-    lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.attached && sky.morph === "attach" && sky.meteor && sky.stars > 20 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && moving.length > 0 && moving.every((key) => allowed.has(key)),
+    lookBefore === null && sky.look === "sky" && sky.layers === 1 && !sky.hairline && sky.attached && sky.morph === "attach" && sky.meteor && sky.stars > 20 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && moving.length > 0 && moving.every((key) => allowed.has(key)),
     "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); it drops onto the input box as its tab while a shooting star lights its stars, only places, sizes, opacities, its bottom corners and its shadow moving; then still, sat on the box (9 down, square bottom corners), nothing left running",
     { lookBefore, sky, moving: [...new Set(moving)], stillAfter, rest },
   );

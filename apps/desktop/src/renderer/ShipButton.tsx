@@ -114,25 +114,23 @@ function useShipMotion(mode: ShipMode) {
   return { look, fall, ended, landed: () => setFall((f) => ({ ...f, on: false })) };
 }
 
-/** The sky behind its words (design 289): its stars, and 291's hairline; just picked, its shooting stars. */
+/** The sky behind its words (design 289): its stars; just picked, its shooting stars. */
 function ShipSky({ fall, landed }: { fall: Starfall; landed: () => void }) {
   return (
     <span className="ship-sky" aria-hidden>
-      {/* 291's hairline: to lose it, this line and its rule (.ship-hairline). */}
-      <span className="ship-hairline" />
       {fall.on && <ShootingStar key={fall.run} landed={landed} />}
     </span>
   );
 }
 
 /**
- * Its three shooting stars, a quarter second apart, each from 4 off its left across it all, quickening as a real one does
- * (0.55s), at its own height and slant: [how far down, its slant in degrees, when it sets off, its tail's length].
+ * Its three shooting stars, a third of a second apart, each from 4 off its left across it all, quickening as a real one does
+ * (0.8s), at its own height and slant: [how far down, its slant in degrees, when it sets off, its tail's length].
  */
 const METEORS = [
   [2, 12, 0.1, 34],
-  [9, 7, 0.36, 40],
-  [0, 16, 0.6, 30],
+  [9, 7, 0.42, 40],
+  [0, 16, 0.74, 30],
 ] as const;
 const px = (n: number) => `${Number(n.toFixed(2))}px`;
 const sec = (n: number) => `${Number(n.toFixed(2))}s`;
@@ -179,7 +177,7 @@ function Stars({ width }: { width: number }) {
       .map(([x, y, left, top, w, h], i) => {
         const n = layer === "w" ? i : i + 100;
         return (
-          <i key={`${layer}${i}`} className="ship-star" data-layer={layer} style={{ left: px(left), top: px(top), width: px(w), height: px(h), "--mx": px(tx - left), "--my": px(ty - top), "--ox": px(x - left), "--oy": px(y - top), "--bx": px(-left), "--bw": px(width), "--p": sec(0.5 + own(n, 1) * 0.3), "--dl": sec(0.35 + own(n, 2) * 0.5), "--ps": (1.35 + own(n, 3) * 0.3).toFixed(2) }} />
+          <i key={`${layer}${i}`} className="ship-star" data-layer={layer} style={{ left: px(left), top: px(top), width: px(w), height: px(h), "--mx": px(tx - left), "--my": px(ty - top), "--ox": px(x - left), "--oy": px(y - top), "--bx": px(-left), "--bw": px(width), "--p": sec(0.5 + own(n, 1) * 0.3), "--dl": sec(0.4 + own(n, 2) * 0.6), "--ps": (1.35 + own(n, 3) * 0.3).toFixed(2) }} />
         );
       });
   return (

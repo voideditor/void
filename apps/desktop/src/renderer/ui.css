@@ -1103,19 +1103,6 @@
   animation: error-popup-out 0.1s ease-in forwards;
 }
 
-.error-popup[data-swipe="move"] {
-  transform: translateX(var(--radix-toast-swipe-move-x));
-}
-
-.error-popup[data-swipe="cancel"] {
-  transform: translateX(0);
-  transition: transform 0.2s ease-out;
-}
-
-.error-popup[data-swipe="end"] {
-  animation: error-popup-swiped 0.1s ease-out forwards;
-}
-
 @keyframes error-popup-in {
   from {
     opacity: 0;
@@ -1126,16 +1113,6 @@
 @keyframes error-popup-out {
   to {
     opacity: 0;
-  }
-}
-
-@keyframes error-popup-swiped {
-  from {
-    transform: translateX(var(--radix-toast-swipe-end-x));
-  }
-  to {
-    opacity: 0;
-    transform: translateX(100%);
   }
 }
 
@@ -1158,7 +1135,7 @@
   line-height: var(--leading-md);
 }
 
-/* Why, which can be long: up to 8 lines, then it scrolls; to copy, it can be selected. */
+/* Why, which can be long: up to 8 lines, then it scrolls. */
 .error-popup-message {
   max-height: 128px;
   overflow-y: auto;
@@ -1167,6 +1144,11 @@
   line-height: var(--leading-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* What failed and why can be selected and copied (a link to make a key at, an error to look up), as a dialog's words can. */
+.error-popup-title,
+.error-popup-message {
   cursor: auto;
   user-select: text;
 }

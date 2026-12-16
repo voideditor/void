@@ -786,6 +786,16 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
   await page.keyboard.press("Escape");
+  // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
+  // under it (a long error, a host in it), and Retry.
+  if (!ONLY.length || ONLY.includes("error")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await send(CHAT, "fail long");
+    await page.locator('.error-popup[data-state="open"]').waitFor();
+    await page.mouse.move(0, 0);
+    await shot("error");
+  }
 
   if (errors.length) console.log(errors.join("\n"));
   await app.close();

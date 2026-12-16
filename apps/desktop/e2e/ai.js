@@ -485,6 +485,47 @@ const litIn = (page, selector) =>
   });
   console.log("  a long failure's popup:", JSON.stringify(fits));
   check(fits.inside && fits.across && fits.lines > 1, "a long failure, a long word in it, wraps inside its popup, in the window", fits);
+  // Its words can be selected, to copy, and a drag never moves it or closes it (it's never swiped away): dragged rightward,
+  // as a swipe goes, from what failed's start to why's end, both are selected; dragged from its ⚠ to past its right edge,
+  // far past where a swipe would close it, nothing is. Each time it stays open, where it was, mid-drag and after.
+  const longOne = () =>
+    page.evaluate(() => {
+      const popup = [...document.querySelectorAll(".error-popup")].find((el) => el.querySelector(".error-popup-message")?.textContent.startsWith("Failed after 3 attempts."));
+      const box = popup?.getBoundingClientRect();
+      const middle = (part) => {
+        const { left, top, right, bottom, width, height } = popup.querySelector(part).getBoundingClientRect();
+        return { left, top, right, bottom, x: left + width / 2, y: top + height / 2 };
+      };
+      return popup && { state: popup.dataset.state, swipe: popup.dataset.swipe ?? null, at: [box.x, box.y], right: box.right, title: middle(".error-popup-title"), why: middle(".error-popup-message"), icon: middle(".error-popup-icon"), selected: getSelection().toString() };
+    });
+  const placed = await longOne();
+  const drag = async (from, to) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 12 });
+    const during = await longOne();
+    await page.mouse.up();
+    const after = await longOne();
+    return [during, after].map((now) => now && { state: now.state, swipe: now.swipe, moved: now.at.join() !== placed.at.join(), selected: now.selected });
+  };
+  const selecting = await drag({ x: placed.title.left + 1, y: placed.title.y }, { x: placed.why.right - 2, y: placed.why.bottom - 4 });
+  check(
+    selecting.every((now) => now?.state === "open" && !now.swipe && !now.moved) && selecting[1].selected.startsWith("Couldn’t finish the reply\nFailed after 3 attempts."),
+    "an error popup's words, what failed and why, can be selected (to copy), dragged across rightward; it stays, where it was",
+    selecting,
+  );
+  await page.evaluate(() => getSelection().removeAllRanges());
+  const dragged = await drag(placed.icon, { x: placed.right + 8, y: placed.icon.y });
+  console.log(
+    "  an error popup dragged, mid-drag and after, across its words then from its ⚠:",
+    JSON.stringify([...selecting, ...dragged].map((now) => now && { ...now, selected: now.selected.slice(0, 40) })),
+  );
+  check(
+    dragged.every((now) => now?.state === "open" && !now.swipe && !now.moved && now.selected === ""),
+    "an error popup dragged from its ⚠ far to the right: it stays, where it was (never swiped away), nothing selected",
+    dragged,
+  );
+  await page.mouse.move(700, 600);
   await page.locator(".messages:not([hidden])").waitFor();
   // Retry asks again: the first try's connection dropped, the second goes.
   const savedOnce = async (holds) => {

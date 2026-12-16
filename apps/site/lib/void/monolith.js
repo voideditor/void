@@ -9,7 +9,9 @@
 //
 // The cube costs most of a frame (its faces' grain and the V's light, many times the sky), and once the camera has
 // swung round it doesn't change: it's drawn, multisampled, into a layer of its own, again only while the camera swings
-// or when the screen's size or the copy's place changes, and each frame the sky is drawn and the layer laid over it.
+// (20 times a second: it turns less than a pixel a frame) or when the screen's size or the copy's place changes. The
+// sky's still part (its night, glow, band and dust) is drawn into a texture of its own as the screen's size changes, and
+// each frame only its stars and the asteroid are added to it and the layer laid over them.
 // The layer reaches further down than the screen, as far as the scroll raises the cube: raising it is a shift of the
 // lens, the same picture moved up, so scrolling only moves the layer.
 import { createCube, createInterior, fullscreen, I3 } from './gl-cube.js';
@@ -77,32 +79,42 @@ export function mountMonolith(canvas, { topAt } = {}) {
   // The page's own buffer gets only full-screen passes, the sky and the cube's layer: nothing in it to antialias.
   const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) return () => {};
-  // The two front walls keep their texture; the rear walls and caps close the cube in solid black.
-  const cube = createCube(gl, { faces: ['left', 'right'] });
-  const rear = createCube(gl, { faces: ['top', 'back', 'rear', 'bottom'] });
+  // The two front walls keep their texture; the rear walls and caps close the cube in solid black. Neither needs its faces'
+  // band and asteroid made (a sixth of a second's work, as the page loads), but the front walls in the solid look: through,
+  // they're only grained, that light coming from inside; the rear ones are unlit.
+  const cube = createCube(gl, { faces: ['left', 'right'], layers: LOOK !== 'through' });
+  const rear = createCube(gl, { faces: ['top', 'back', 'rear', 'bottom'], layers: false });
   // through: the V runs on past the faces it crosses far enough to reach the cube's edges, where it's cut (toEdges)
   const inside = LOOK === 'through' ? createInterior(gl, { stars: 1600, outside: 0.8 }) : null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const sky = fullscreen(gl, `#version 300 es
-    precision highp float;
-    uniform vec2 uRes; uniform float uT, uLife, uBright, uWH, uWE; uniform vec2 uHead, uEnd; uniform vec2 uGlow;
-    uniform sampler2D uLayer; uniform int uOff; // the cube's layer, and how far up in it this pixel is (it's raised)
-    out vec4 o;
+  // the sky's hash, and its value noise in octaves
+  const HASH = `
     uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
-    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }
+    float h(ivec2 p, uint k){ return float(pcg(uint(p.x)*1597334677u ^ pcg(uint(p.y)^k)))/4294967295.0; }`;
+  const NOISE = `
     float vn(vec2 x, uint k){ vec2 i=floor(x), f=x-i; vec2 w=f*f*(3.0-2.0*f); ivec2 c=ivec2(i)+4096;
       return mix(mix(h(c,k),h(c+ivec2(1,0),k),w.x), mix(h(c+ivec2(0,1),k),h(c+ivec2(1,1),k),w.x), w.y); }
-    float fbm(vec2 x){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*vn(x, uint(i)*31u); x*=2.03; a*=0.5; } return s; }
+    float fbm(vec2 x){ float s=0.0, a=0.5; for(int i=0;i<5;i++){ s+=a*vn(x, uint(i)*31u); x*=2.03; a*=0.5; } return s; }`;
+  // the sky's unit: the hero's height, or its width over 2.4 on a screen wider than that, as the still covers the hero
+  // (scripts/render-sky.mjs): all of it in the unit, from the top left, so the still lies on it at any size
+  const UNIT = 'max(uRes.y, uRes.x / 2.4)';
+
+  // The sky's still part, two thirds of its work a pixel: its night, warming toward the horizon, the glow under the hero,
+  // the milky band and its dust; and in a, the band's strength, which the stars are thicker for (a share of BAND_MAX).
+  // Smooth, it's drawn at half the screen's pixels each way into a texture of its own (ground), only as the screen's size
+  // changes; each frame the stars and the asteroid are added to it.
+  const BAND_MAX = 1.5;
+  const groundPass = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform vec2 uRes, uScale, uGlow; // the screen (device px); the screen's px to a texel; the glow's middle
+    out vec4 o;
+    ${HASH}
+    ${NOISE}
     void main(){
-      // the cube in front, its light premultiplied: where it's solid there's no sky to see
-      vec4 cube = texelFetch(uLayer, ivec2(gl_FragCoord.xy) + ivec2(0, uOff), 0);
-      if (cube.a > 0.999) { o = vec4(cube.rgb, 1.0); return; }
-      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); // top-left origin, device px
-      // the sky's unit: the hero's height, or its width over 2.4 on a screen wider than that, as the still covers the hero
-      // (scripts/render-sky.mjs): all of it in the unit, from the top left, so the still lies on it at any size
-      float unit = max(uRes.y, uRes.x / 2.4);
-      vec2 q = p / unit; // sky units
+      vec2 f = gl_FragCoord.xy * uScale; // the screen's place this texel stands for
+      vec2 p = vec2(f.x, uRes.y - f.y); // top-left origin, device px
+      vec2 q = p / ${UNIT}; // sky units
       // night, warming toward the horizon under the hero
       vec3 c = mix(vec3(13.0,12.0,11.0), vec3(30.0,27.0,24.0), smoothstep(0.25, 1.15, q.y)) / 255.0;
       float g = length((p - uGlow) / vec2(uRes.y * 0.9, uRes.y * 0.45));
@@ -113,6 +125,25 @@ export function mountMonolith(canvas, { topAt } = {}) {
       float band = exp(-across * across / 0.016) * (0.55 + 0.9 * fbm(q * 3.0 + 1.7));
       float dust = smoothstep(0.42, 0.78, fbm(q * 5.5 + 9.1));
       c += vec3(0.05, 0.047, 0.044) * band * (1.0 - 0.6 * dust);
+      o = vec4(c, band / ${BAND_MAX.toFixed(1)});
+    }`);
+
+  const sky = fullscreen(gl, `#version 300 es
+    precision highp float;
+    uniform vec2 uRes; uniform float uT, uLife, uBright, uWH, uWE; uniform vec2 uHead, uEnd;
+    uniform sampler2D uGround; // the sky's still part
+    uniform sampler2D uLayer; uniform int uOff; // the cube's layer, and how far up in it this pixel is (it's raised)
+    out vec4 o;
+    ${HASH}
+    void main(){
+      // the cube in front, its light premultiplied: where it's solid there's no sky to see
+      vec4 cube = texelFetch(uLayer, ivec2(gl_FragCoord.xy) + ivec2(0, uOff), 0);
+      if (cube.a > 0.999) { o = vec4(cube.rgb, 1.0); return; }
+      vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y); // top-left origin, device px
+      float unit = ${UNIT};
+      vec4 ground = texture(uGround, gl_FragCoord.xy / uRes);
+      vec3 c = ground.rgb;
+      float band = ground.a * ${BAND_MAX.toFixed(1)};
       // stars, denser in the band, as many to the sky at any size: 9px apart on a 900px hero
       float cell = unit / 100.0;
       vec2 gc = p / cell; ivec2 c0 = ivec2(floor(gc));
@@ -192,6 +223,45 @@ export function mountMonolith(canvas, { topAt } = {}) {
     }
     return layer;
   };
+
+  // The sky's still part (groundPass), half the screen's pixels each way: in half floats where the GPU can draw into them,
+  // else in bytes. Drawn again only when the screen's size, or its layout, changes.
+  const floats = !!gl.getExtension('EXT_color_buffer_float');
+  let ground = null; // { tex, fb, w, h, key }
+  const freeGround = () => {
+    if (!ground) return;
+    gl.deleteTexture(ground.tex);
+    gl.deleteFramebuffer(ground.fb);
+    ground = null;
+  };
+  function drawGround(W, H, narrow) {
+    const key = `${W} ${H} ${narrow}`;
+    if (ground?.key === key) return;
+    const gw = Math.ceil(W / 2);
+    const gh = Math.ceil(H / 2);
+    if (ground && (ground.w !== gw || ground.h !== gh)) freeGround();
+    if (!ground) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, floats ? gl.RGBA16F : gl.RGBA8, gw, gh);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      const fb = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      ground = { tex, fb, w: gw, h: gh, key: null };
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, ground.fb);
+    gl.viewport(0, 0, gw, gh);
+    gl.useProgram(groundPass.prog);
+    gl.uniform2f(groundPass.u('uRes'), W, H);
+    gl.uniform2f(groundPass.u('uScale'), W / gw, H / gh);
+    gl.uniform2f(groundPass.u('uGlow'), (narrow ? 0.8 : 0.74) * W, 1.02 * H);
+    groundPass.draw();
+    ground.key = key;
+  }
 
   let w = 0;
   let h = 0;
@@ -291,7 +361,12 @@ export function mountMonolith(canvas, { topAt } = {}) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  /** A frame at time t: the cube's layer drawn again if what it shows has changed (or is changing), then the sky, under it. */
+  /**
+   * A frame at time t: the cube's layer drawn again if what it shows has changed (or is changing), and the sky's still part
+   * if the screen's has; then the sky, under the cube. While the camera swings, the cube turns less than a pixel a frame,
+   * so its layer is drawn again 20 times a second, not every frame: as smooth, for a third of the work.
+   */
+  let cubeAt = -Infinity; // when the cube's layer was last drawn
   function draw(t) {
     const W = canvas.width, H = canvas.height;
     const narrow = w < 860;
@@ -299,11 +374,14 @@ export function mountMonolith(canvas, { topAt } = {}) {
     const e = Math.ceil(PARALLAX * h * dpr) + 1; // as far as the scroll raises the cube, in px
     const key = `${W} ${H} ${e} ${dpr} ${narrow} ${top}`;
     const swinging = t < SWING;
-    if (swinging || !layer || layer.key !== key) {
+    const stale = !layer || layer.W !== W || layer.H !== H || layer.e !== e;
+    if (stale || (swinging ? t - cubeAt >= 1 / 20 : layer.key !== key)) {
       drawCube(t, W, H, e, narrow);
+      cubeAt = t;
       layer.key = swinging ? null : key;
       if (!swinging) freeMs();
     }
+    drawGround(W, H, narrow);
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
@@ -333,9 +411,11 @@ export function mountMonolith(canvas, { topAt } = {}) {
     gl.uniform1f(sky.u('uWE'), Math.max(wide / zEnd, 0.6 * dpr));
     gl.uniform2f(sky.u('uHead'), head[0], head[1]);
     gl.uniform2f(sky.u('uEnd'), end[0], end[1]);
-    gl.uniform2f(sky.u('uGlow'), (narrow ? 0.8 : 0.74) * W, 1.02 * H);
     // the cube over it, raised as the page scrolls: a share of the scroll, to the pixel
     const rise = reduced ? 0 : Math.round(PARALLAX * Math.min(Math.max(window.scrollY, 0), h) * dpr);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, ground.tex);
+    gl.uniform1i(sky.u('uGround'), 1);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, layer.tex);
     gl.uniform1i(sky.u('uLayer'), 0);
@@ -359,6 +439,7 @@ export function mountMonolith(canvas, { topAt } = {}) {
       stopped = true;
       ro.disconnect();
       freeLayer();
+      freeGround();
     };
   }
 
@@ -396,5 +477,6 @@ export function mountMonolith(canvas, { topAt } = {}) {
     raf = 0;
     visible = false;
     freeLayer();
+    freeGround();
   };
 }

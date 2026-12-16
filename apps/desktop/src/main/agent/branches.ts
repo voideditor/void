@@ -175,12 +175,14 @@ export function branchTools(ctx: ToolContext, store: Store, lead: TaskLead) {
       inputSchema: z.object({
         title: z.string().describe('What it\'s for, in a few words, e.g. "Add the settings page": its name (as the other tools take it), and its branch\'s'),
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat"),
+        model: z.string().optional().describe(`Its model, if not this chat's (${lead.model}): one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
       }),
-      execute: async ({ title, prompt }) => {
+      execute: async ({ title, prompt, model = lead.model }) => {
+        if (!ctx.chatModels.some((m) => m.id === model)) throw new Error(`There's no model ${model}: one of ${ctx.chatModels.map((m) => m.id).join(", ")}.`);
         const worktree = await branchOf(store, repo, task, title);
         const now = Date.now();
         const name = title.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model: lead.model, mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
+        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, model, mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(lead)), messages: [userMessage(prompt, [], now, [])] };
         await store.saveThread(thread);
         track("branch_started");
         emit("state:changed");

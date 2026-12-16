@@ -1,6 +1,7 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
+import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { ExecError } from "./children";
 import { store } from "./data";
 import { readStart } from "./files";
@@ -17,8 +18,9 @@ export function worktreeChanged(worktree: string): void {
 /** Each worktree's uncommitted lines and merge state, and the pull requests its branch has had since it was made. */
 export async function projectStatus(repo: string, worktrees: Worktree[]): Promise<Record<string, WorktreeStatus>> {
   const [defaultBranch, prs, refs, listed] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo), branchRefs(repo), listWorktrees(repo).catch((): Worktree[] => [])]);
-  // A review's worktree's branch, at the commit it reviews: not another branch that has a task's commits.
-  const reviewing = listed.flatMap((w) => (w.branch && isReviewWorktree(w.path) ? [w.branch] : []));
+  // A review's worktree's branch, at the commit it reviews, or a background agent's own, off a chat's: not another branch that
+  // has a task's commits.
+  const reviewing = listed.flatMap((w) => (w.branch && (isReviewWorktree(w.path) || isBackgroundWorktree(w.path)) ? [w.branch] : []));
   const statuses = await Promise.all(
     worktrees.map(async (w): Promise<[string, WorktreeStatus][]> => {
       // One being made (an agent's, just asked for) has no status till it's whole: its files half there would say wrong lines.

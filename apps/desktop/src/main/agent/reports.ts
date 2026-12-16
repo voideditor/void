@@ -14,7 +14,7 @@ import type { CommandRan } from "../terminal";
  * background) or a background command's to its chat, as it ends (subagentEnded, commandEnded). A message in that chat from
  * the app, not the user, "[agent report] Add the page finished", then what it did, which starts the chat's turn (several
  * at once, one turn for them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and
- * goes then unless the chat's been shown what it says since (list_agents, wait_for_agents, stop_agent; task_output); that
+ * goes then unless the chat's been shown what it says since (list_agents, wait_for_agents, stop_agent; check_background); that
  * reply stopped, it waits for the chat's next turn. A message the manager sends one of its agents while it replies
  * (message_agent) waits the same way. What a command the user ran from a chat's reply printed comes the same way, but starts
  * no turn (terminalRan).
@@ -28,7 +28,7 @@ const OUTPUT_CHARS = 3000;
 const RAN_LINES = 200;
 const RAN_CHARS = 20_000;
 
-/** A report: what it's of (an agent's worktree, a background task, a message), when that ended, its text, and whether it starts a turn. */
+/** A report: what it's of (an agent's worktree, a background command or agent, a message), when that ended, its text, and whether it starts a turn. */
 type Report = { of: string; at: number; text: string; wake: boolean };
 /** A chat's: the reports that came as it replied. */
 const held = new Map<string, Report[]>();
@@ -37,7 +37,7 @@ const seen = new Map<string, number>();
 /** A chat's: when the user last stopped its reply. */
 const stopped = new Map<string, number>();
 
-/** The chat's been shown that what a report's of ended (list_agents, task_output): a report of it held for it isn't sent. */
+/** The chat's been shown that what a report's of ended (list_agents, check_background): a report of it held for it isn't sent. */
 export function shown(of: string): void {
   seen.set(of, Date.now());
 }
@@ -102,7 +102,7 @@ export async function reportAll(chat: string, reports: { of: string; at: number;
  */
 export function subagentEnded(chat: string, ended: SubagentEnded): void {
   const line = ["Background agent", ended.subagent.replace(/\s+/g, " ").trim(), ended.failed ? "failed" : "finished"].filter(Boolean).join(" ");
-  const text = [`[agent report] ${line}`, "", `- Background task: ${ended.id}`, ...(ended.report.trim() ? ["", "Its report:", "", ended.report.trim().replace(/^/gm, "> ")] : [])].join("\n");
+  const text = [`[agent report] ${line}`, "", `- Its id: ${ended.id}`, ...(ended.report.trim() ? ["", "Its report:", "", ended.report.trim().replace(/^/gm, "> ")] : [])].join("\n");
   void report(chat, ended.id, Date.now(), text).catch((err: unknown) => console.error("A background agent's report failed:", err));
 }
 
@@ -133,7 +133,7 @@ export function commandEnded(chat: string, ended: CommandEnded): void {
   const text = [
     `[agent report] Background command "${named}" ${how}`,
     "",
-    `- Background task: ${ended.id}`,
+    `- Its id: ${ended.id}`,
     ...(named === command ? [] : ["", "Its command:", "", fenced(command, "bash")]),
     "",
     ...(printed ? ["The end of its output:", "", fenced(printed)] : ["It printed nothing."]),

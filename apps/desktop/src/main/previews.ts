@@ -274,7 +274,7 @@ export async function makePreview(threadId: string, title: string, source: Previ
   const url = await pageOf(preview, waitMs);
   const tab = await shown(threadId, id, url).catch(() => null);
   const run = runs.get(id);
-  return { link: previewLink(name, id, threadId), url, tab, ...(run && { task: run.task }) };
+  return { link: previewLink(name, id, threadId), url, tab, ...(run && { id: run.task }) };
 }
 
 /** What a preview shows, as it's saved: a page of its own as its file (`own`). */

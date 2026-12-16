@@ -174,7 +174,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   const demoLink = r.out?.link;
   let url = r.out?.url ?? "";
   check(r.asked === "Preview: Demo app, running node serve.js", "asking, it says the command its server runs", r.asked);
-  check(!!demo && /^http:\/\/localhost:\d+\/settings$/.test(url) && /^task-\d+$/.test(r.out?.task ?? ""), "its link; its address on the port it got, its page; its server's task", r.out);
+  check(!!demo && /^http:\/\/localhost:\d+\/settings$/.test(url) && /^bg-\d+$/.test(r.out?.id ?? ""), "its link; its address on the port it got, its page; its server's task", r.out);
   let page1 = await served(url);
   check(page1.includes("Demo app on /settings") && page1.includes(`<p>${REPO}</p>`), "its server runs in the chat's worktree, on that port", page1);
   await until(async () => (await shownAddress()) === url, "the server's page beside the chat", 8000);
@@ -193,9 +193,9 @@ const saved = (id) => threads().find((t) => t.id === id);
   check((await shownAddress()) === url, "clicked, each opens its page beside the chat, the one shown", await shownAddress());
 
   // ---- its server stopped (by its agent): its link starts it again, on a port that's free then
-  await call("task_stop", { id: r.out.task });
+  await call("stop_background", { id: r.out.id });
   await until(async () => !(await listening(firstPort)), "the server to stop", 8000);
-  check(!(await listening(firstPort)), "task_stop stops its server");
+  check(!(await listening(firstPort)), "stop_background stops its server");
   await previewLinks().filter({ hasText: "Demo app" }).last().click();
   url = await until(() => page.evaluate((id) => window.api.previewOpen(id).then((r) => r.url, () => null), demo), "the server again", 20000);
   await until(async () => (await shownAddress()) === url, "its tab sent to its page again", 10000);

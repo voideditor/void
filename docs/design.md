@@ -571,7 +571,7 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 What folds has a caret (`ui/Caret.tsx`): a chevron 12 wide in `--muted` (every chevron's gray, a folder's icon's and a
 tool's too), pointing right while it's folded and down while it's open, turned at once, after its name. In a chat, what
 opens (a run of tool calls, a compaction, an agent's report, what a command the user ran from a reply printed; a command's
-line, to what it printed, its exit code after it where that isn't 0; task_output's, to its output or report) has the same
+line, to what it printed, its exit code after it where that isn't 0; check_background's, to its output or report) has the same
 chevron before its words, turning down as it opens (a background agent's or background command's line has an arrow there
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run; turning while it works; a command's
 says Running command, Ran command once it's ended, then a short preview of it in `--font-mono`, cut short), `--hover`
@@ -1052,7 +1052,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm Manager starts (start_agent) is a plain chat too, on a branch of its
   own, its worktree its own; both are told so (the manager, in start_agent's description and its prompt; the agent, in its
-  prompt). Each turn of its the Swarm Manager began (start_agent, message_agent) ends with its report in the Swarm Manager's
+  prompt). start_agent takes a model too, any the user has: its chat's. Each turn of its the Swarm Manager began (start_agent, message_agent) ends with its report in the Swarm Manager's
   chat (`main/agent/branches.ts`, `main/agent/reports.ts`), the app's, not the user's: "[agent report] Add the page
   finished", then the agent as list_agents has it (its chat's and previews' links, its branch, its commits and uncommitted
   files, its last reply quoted). Reports are held till none of the turns the Swarm Manager began goes on, then come together,
@@ -1167,7 +1167,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   first, as a command is) run in its chat's worktree as that chat's background task, with `PORT` set to a port that's free as
   it starts, a new one each time. Made, it opens in a browser tab beside its agent's chat (in that chat's column, wherever the
   user is), for the agent to check; its link is its id, never its address, so no link finds another's server on a port its
-  own left. A server runs till its chat is archived or deleted, its agent stops it (task_stop), or the app quits; a link to
+  own left. A server runs till its chat is archived or deleted, its agent stops it (stop_background), or the app quits; a link to
   one that's stopped starts it again, on a free port, in the tab it was last in there (sent to its new port), rather than
   opening another. Made again with the same title by the same chat, it's the same preview, its link
   the same, its server started anew. One that ends on its own once it served reports to its chat as any background command
@@ -1193,7 +1193,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   terminal shows it (its colors, its lines written over), read four times a second while it runs, following what comes
   while it's at its end. Opened from its card in the Background tab, its line in the chat, or
   (a review) its card in its bot's Runs. Only for this run of the app: the app restarted, a background agent's or command's is
-  gone (what its report said, or task_output gave, stays in the chat).
+  gone (what its report said, or check_background gave, stays in the chat).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its branch's lines at
@@ -1274,25 +1274,30 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's
   instructions are its first message too (and what's typed to it later, more of them). Every agent a chat's agent starts with
   start_background_agent is a background agent (in words the user sees: none's called a subagent), its reply waiting on one
-  started without run_in_background. One that's ended (finished, failed or stopped) takes a follow-up
-  (message_background_agent, by its task): it goes on with its conversation (an API key model's, its messages; a coding
-  agent's, whose own isn't kept, what it was asked, did and said, as text), in a run (a task, a Running tab) of its own,
+  started without run_in_background. Its options: worktree new, a git worktree of its own off the chat's last commit (not its
+  uncommitted changes), in the app's own folder (`main/backgroundWorktrees.ts`, never shown as a project's worktrees, as
+  reviews' aren't), deleted as it ends if it changed nothing there, else kept, its report ending with where and its branch to
+  merge, till its chat's deleted; model and effort, its own, of its chat's kind (an API key's, or the same coding agent's;
+  one it hasn't turned away, saying which it has); read_only, its reading and searching tools alone, told so. One that's
+  ended (finished, failed or stopped) takes a follow-up
+  (message_background_agent, by its id): it goes on with its conversation, set up as it was (in its kept worktree) (an API key model's, its messages; a coding
+  agent's, whose own isn't kept, what it was asked, did and said, as text), in a run (an id, a Running tab) of its own,
   waited for or in the background as a first one is; one still at work takes none, saying so. One in the background
   (start_background_agent's or message_background_agent's run_in_background) reports as it ends, in either mode, as a task's agent does to its
   Swarm Manager (A task): a message of the app's, not the user's (`main/agent/reports.ts`), "[agent report] Background agent
-  Read the docs finished" (or failed), then its background task and its report quoted, which starts the chat's next turn,
-  or, while it's replying, comes once it's done, unless task_output gave it the report since (that reply stopped by the
-  user, it waits for its next); none for one stopped (task_stop, its chat archived or deleted). A command its agent ran in
+  Read the docs finished" (or failed), then its id (bg-1, bg-2…) and its report quoted, which starts the chat's next turn,
+  or, while it's replying, comes once it's done, unless check_background gave it the report since (that reply stopped by the
+  user, it waits for its next); none for one stopped (stop_background, its chat archived or deleted). A command its agent ran in
   the background (bash's run_in_background) reports the same way when it ends on its own: "[agent report] Background command
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
-  background task, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
+  id, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its
   project's secrets hidden); a preview's server too, once it served (A preview). In Chat view, the same line as a task's
   agent's report. A command that runs away (an agent's, in the background or not, or a preview's server: past 256
   processes, or half the computer's memory, counted every 5 s, `main/runaway.ts`) is stopped at once, all of it, the end of
   what it printed saying why ("[Stopped by the app: it was running 412 processes using 19.6 GB, past its limit …]"), so
   one can't take the computer down (a dev server once spawned thousands of workers, 156 GB). A command's watched till
   nothing it started is left, not just till its first process ends (a dev server outlives the npm that started it):
-  stopping it (task_stop, a preview made again, its chat archived) stops what's left too, asked to end, then made to 5 s
+  stopping it (stop_background, a preview made again, its chat archived) stops what's left too, asked to end, then made to 5 s
   on if any of it's still there; and what's left ends with the app. A command the user runs from a reply (a one-line ```bash block's ▶) is typed into the terminal beside
   the chat, never into a command running there (Couldn’t run the command, "The terminal’s running a command.", instead). The
   terminal's shell marks where each command's output starts and ends (OSC 133's C and D, from its own hooks, the user's

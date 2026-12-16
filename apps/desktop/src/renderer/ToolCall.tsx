@@ -146,8 +146,9 @@ const TOOLS: [string, Describe][] = [
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["item_status", itemStatus],
   ["show_widget", () => named(Shapes, "Visual")],
-  ["task_output", on(Timer, "Check", field("id"), short)],
-  ["task_stop", on(Timer, "Stop", field("id"), short)],
+  // Its background commands and agents (an earlier version's names too: task_output, task_stop).
+  ["check_background task_output", on(Timer, "Check", field("id"), short)],
+  ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],
@@ -377,7 +378,7 @@ function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): R
 }
 
 /**
- * What reads as itself in a call's output, opened: a command's output (and a background one's, task_output's), a background
+ * What reads as itself in a call's output, opened: a command's output (and a background one's, check_background's), a background
  * agent's report, a file it read (an image; else by its name), a search's links, answers, a screenshot.
  */
 function shownOutput(output: unknown): ReactElement | null {

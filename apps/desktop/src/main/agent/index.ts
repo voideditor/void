@@ -7,10 +7,12 @@ import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
-import { clip, endedSubagent, startSubagentTask, subagentReport, type Memory, type SubagentRunning } from "../tasks";
+import type { Effort } from "../../shared/types";
+import { backgroundWorktree, settle, stillThere } from "../backgroundWorktrees";
+import { clip, endedSubagent, startSubagentTask, subagentReport, type Memory, type SubagentRunning, type SubagentSetup } from "../tasks";
 import { agentTools, branchTools } from "./branches";
 import { tool, type PromptContext, type ToolContext } from "./context";
-import { fileTools } from "./files";
+import { editTools, fileTools, searchTools } from "./files";
 import { historyTools } from "./history";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
@@ -22,7 +24,8 @@ import { teamLines } from "./team";
 import { userTools } from "./user";
 import { webTools } from "./web";
 
-export type { ToolContext } from "./context";
+export type { PromptContext, TaskLead, ToolContext } from "./context";
+export { backgroundModels } from "./models";
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
@@ -30,12 +33,16 @@ const WINDOWS = process.platform === "win32";
 export const NAMING = "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, no quotes, no period at its end.";
 
 /**
- * Everything a reply can use; subagents get the same but starting more subagents and asking the user things. A chat without a
- * folder has no files, commands or terminal. The tools go to the model in this order.
+ * Everything a reply can use; subagents get the same but starting more subagents and asking the user things, and one that
+ * only reads (`readOnly`), its reading and searching tools alone. A chat without a folder has no files, commands or terminal.
+ * The tools go to the model in this order.
  */
-export function createTools(ctx: ToolContext, store: Store, { subagent = false } = {}): ToolSet {
+export function createTools(ctx: ToolContext, store: Store, { subagent = false, readOnly = false } = {}): ToolSet {
   if (ctx.review && !subagent) return reviewerTools({ ...ctx, cwd: ctx.review.cwd }, ctx.review);
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
+  if (readOnly) {
+    return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...historyTools(ctx, store) };
+  }
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),
@@ -113,7 +120,7 @@ function workLines(ctx: PromptContext): string[] {
 
 /** How a background agent in the background reports to the chat that started it (agent/reports.ts), as a branch's agent does to its Swarm Manager. */
 const SUBAGENT_REPORTS =
-  "Each one in the background reports to you as it ends, a message from the app, not the user: \"[agent report] Background agent Read the docs finished\", then its report; it starts a turn of yours, or, if you're working, comes once you're done, unless task_output gave you its report since. So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left. To ask one more once it's ended, message it (message_background_agent): it goes on with all it did and said before.";
+  "Each one in the background reports to you as it ends, a message from the app, not the user: \"[agent report] Background agent Read the docs finished\", then its report; it starts a turn of yours, or, if you're working, comes once you're done, unless check_background gave you its report since. So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left. To ask one more once it's ended, message it (message_background_agent): it goes on with all it did and said before.";
 
 /** What a command the user ran with a reply's button printed (agent/reports.ts terminalRan): context, not a turn. */
 const RAN_IN_TERMINAL =
@@ -121,7 +128,7 @@ const RAN_IN_TERMINAL =
 
 /** How a command run in the background reports to the chat that ran it (agent/reports.ts), as a background agent does. */
 const COMMAND_REPORTS =
-  "A command you run in the background (bash's run_in_background) reports to you the same way when it ends on its own, so don't wait on it either: [agent report] Background command \"npm test\" failed (exit code 1), then the end of its output; none when it's stopped (task_stop, or a preview's server made again).";
+  "A command you run in the background (bash's run_in_background) reports to you the same way when it ends on its own, so don't wait on it either: [agent report] Background command \"npm test\" failed (exit code 1), then the end of its output; none when it's stopped (stop_background, or a preview's server made again).";
 
 /** A task's agent's: its report and messages to its Swarm Manager (agent/branches.ts). */
 const BRANCH_LINES = [
@@ -180,7 +187,26 @@ function chatLines(specFile: string | null): string[] {
  * outlives; `running.said` hears its reply as it goes (its words and tool calls), for its tab (docs/design.md, A run);
  * `running.keep` keeps its conversation as it ends, however it ends, for a follow-up.
  */
-export type SubagentWork = (prompt: string, before: Memory | null, running: SubagentRunning) => Promise<string>;
+export type SubagentWork = (ask: SubagentAsk, running: SubagentRunning) => Promise<string>;
+
+/**
+ * What a background agent's asked (`prompt`; `before`, its conversation so far, a follow-up's) and how: where it works (its
+ * own worktree, `place`; null, where the chat that started it does), its model and effort (null, its chat's), whether it
+ * only reads.
+ */
+export type SubagentAsk = { prompt: string; before: Memory | null; place: { cwd: string; label: string; branch: string } | null; model: string | null; effort: Effort | null; readOnly: boolean };
+
+const EFFORTS = ["none", "low", "medium", "high", "xhigh", "max"] as const satisfies readonly Effort[];
+
+/** A background agent's tools' context: its chat's, stopped by its own signal, in its own worktree if it has one. */
+export const subagentContext = (ctx: ToolContext, ask: SubagentAsk, signal: AbortSignal): ToolContext => ({ ...ctx, signal, ...(ask.place && { cwd: ask.place.cwd, worktreeLabel: ask.place.label }) });
+
+/** A background agent's system prompt: a chat's, as a background agent's, saying it only reads, or that its worktree's its own. */
+export function subagentSystem(own: ToolContext, ask: SubagentAsk): string {
+  const readOnly = "You only read and search: files, the web and the user's chats. You can't change files or run commands, so report what you found.";
+  const place = ask.place && `This worktree is your own, off the last commit of the agent that started you (its uncommitted changes aren't in it). Commit what you change before you end: that agent merges your branch, ${ask.place.branch}, to take your work.`;
+  return [systemPrompt(own, true), ...(ask.readOnly ? [readOnly] : []), ...(place ? [place] : [])].join("\n\n");
+}
 
 /** A subagent's steps at most: a guard against one looping, not a limit to work within (a reply's: agent/loop.ts). */
 export const SUBAGENT_STEPS = 200;
@@ -212,20 +238,22 @@ export const followUp = (before: string, prompt: string): string => `You worked 
 
 /** A subagent of the chat's model: its own loop, with the chat's tools but subagents and asking the user; its messages kept, for a follow-up. */
 function backgroundAgentTools(ctx: ToolContext, store: Store) {
-  return subagentTools(ctx, async (prompt, before, { signal, said, keep }) => {
+  return subagentTools(ctx, async (ask, { signal, said, keep }) => {
     const { readUIMessageStream, streamText, stepCountIs } = await import("ai");
-    const own: ToolContext = { ...ctx, signal };
+    const own = subagentContext(ctx, ask, signal);
+    const { prompt, before } = ask;
+    const picked = ask.model !== null || ask.effort !== null ? await ctx.modelOf(ask.model, ask.effort) : null;
     const messages: ModelMessage[] = before && "messages" in before ? [...before.messages, { role: "user", content: prompt }] : [{ role: "user", content: before ? followUp(before.transcript, prompt) : prompt }];
     let words = "";
     try {
       const result = streamText({
-        model: ctx.model,
-        system: systemPrompt(own, true),
+        model: picked?.kind === "api" ? picked.model : ctx.model,
+        system: subagentSystem(own, ask),
         messages,
-        tools: createTools(own, store, { subagent: true }),
+        tools: createTools(own, store, { subagent: true, readOnly: ask.readOnly }),
         stopWhen: stepCountIs(SUBAGENT_STEPS),
         onStepFinish: ({ toolCalls }) => {
-          if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
+          if (own.cwd && toolCalls.length > 0) worktreeChanged(own.cwd);
         },
         abortSignal: signal,
       });
@@ -247,41 +275,72 @@ function backgroundAgentTools(ctx: ToolContext, store: Store) {
 /**
  * The background agent tools (start_background_agent, message_background_agent): a subagent doing `work`, waited for, or
  * working on in the background, its report coming to this chat as it ends (agent/reports.ts); and, once one's ended, a
- * follow-up to it, going on from its conversation, a run (a task) of its own.
+ * follow-up to it, going on from its conversation, set up as it was, a run (an id) of its own. One with a worktree of its own
+ * has it made as its run starts (off this chat's worktree's last commit), and, as it ends, deleted if it changed nothing in
+ * it, else kept, its report saying where (backgroundWorktrees.ts); a follow-up goes on in it.
  */
 export function subagentTools(ctx: ToolContext, work: SubagentWork) {
   type Options = { abortSignal?: AbortSignal; toolCallId: string };
-  const run = async (title: string, doing: (running: SubagentRunning) => Promise<string>, background: boolean, { abortSignal, toolCallId }: Options) => {
-    // Waited for: a task too, so its steps can be followed in its tab; stopped with the reply.
-    if (!background) {
-      const task = startSubagentTask(title, ctx.threadId, doing, { toolCallId, background: false, stopWith: abortSignal ?? ctx.signal });
-      return { task, report: await subagentReport(task) };
+  /** Its run in its own worktree, if it has one: made (again, if its last was deleted), and what's left of it said after its report. */
+  const placed = (title: string, ask: Omit<SubagentAsk, "place">, setup: SubagentSetup) => async (running: SubagentRunning) => {
+    if (setup.worktree === "here") return work({ ...ask, place: null }, running);
+    if (!ctx.cwd) throw new Error("This chat has no folder, so a background agent of its can't have a worktree of its own.");
+    if (!setup.made || !(await stillThere(setup.made))) setup.made = await backgroundWorktree(ctx.threadId, ctx.cwd, title);
+    const made = setup.made;
+    const place = { cwd: made.worktree.path, label: made.worktree.label, branch: made.worktree.branch ?? made.worktree.label };
+    // However it ends: one it changed nothing in goes; what's kept is said after its report.
+    try {
+      const report = await work({ ...ask, place }, running);
+      const left = await settle(made);
+      return left ? `${report}\n\n${left}` : report;
+    } catch (err) {
+      await settle(made);
+      throw err;
     }
-    const task = startSubagentTask(title, ctx.threadId, doing, { toolCallId, background: true, ended: (ended) => subagentEnded(ctx.threadId, ended) });
-    return { task, note: "Working in the background: its report comes to you as it ends, so go on, or end your turn. task_stop stops it." };
   };
+  const run = async (title: string, doing: (running: SubagentRunning) => Promise<string>, setup: SubagentSetup, { background, abortSignal, toolCallId }: Options & { background: boolean }) => {
+    // Waited for: a run too, so its steps can be followed in its tab; stopped with the reply.
+    if (!background) {
+      const id = startSubagentTask(title, ctx.threadId, doing, { toolCallId, background: false, setup, stopWith: abortSignal ?? ctx.signal });
+      return { id, report: await subagentReport(id) };
+    }
+    const id = startSubagentTask(title, ctx.threadId, doing, { toolCallId, background: true, setup, ended: (ended) => subagentEnded(ctx.threadId, ended) });
+    return { id, note: "Working in the background: its report comes to you as it ends, so go on, or end your turn. stop_background stops it." };
+  };
+  const models = ctx.models.map((m) => m.id).join(", ");
   return {
     start_background_agent: tool({
       description:
-        "Start a background agent (a helper with no chat of its own) for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start background agents), works where you do, and returns only its final report; without run_in_background, your reply waits for it. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on, and its report comes to you as it ends ([agent report]), starting a turn of yours if you've ended yours: don't wait or check on it (task_output) unless you can't go on without it. task_stop stops it; message_background_agent asks it more once it's ended.",
+        "Start a background agent (a helper with no chat of its own) for a self-contained piece of work: research across many files, a separate change, a review. It has your tools (but can't start background agents), works where you do unless you give it a worktree of its own, and returns only its final report; without run_in_background, your reply waits for it. It can't see this chat, so give it a complete prompt. With run_in_background, it works on while you go on, and its report comes to you as it ends ([agent report]), starting a turn of yours if you've ended yours: don't wait or check on it (check_background) unless you can't go on without it. stop_background stops it; message_background_agent asks it more once it's ended.",
       inputSchema: z.object({
         description: z.string().describe("A few words, shown to the user"),
         prompt: z.string().describe("Everything the background agent needs to know"),
         run_in_background: z.boolean().optional(),
+        worktree: z
+          .enum(["here", "new"])
+          .optional()
+          .describe("Where it works: here (the default), in your worktree, as you see it; or new, a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: one it changes is kept, its branch named in its report for you to merge, else it's deleted"),
+        model: z.string().optional().describe(`Its model, if not yours (a cheaper one for a quick search, say): one of ${models}`),
+        effort: z.enum(EFFORTS).optional().describe("How hard it thinks, if not as Settings has it for its model: one its model takes"),
+        read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
       }),
-      execute: ({ description, prompt, run_in_background }, options) => run(description, (running) => work(prompt, null, running), !!run_in_background, options),
+      execute: ({ description, prompt, run_in_background, worktree = "here", model, effort, read_only = false }, options) => {
+        const setup: SubagentSetup = { model: model ?? null, effort: effort ?? null, readOnly: read_only, worktree, made: null };
+        return run(description, placed(description, { prompt, before: null, model: setup.model, effort: setup.effort, readOnly: read_only }, setup), setup, { ...options, background: !!run_in_background });
+      },
     }),
     message_background_agent: tool({
       description:
-        "Ask a background agent you started more, once it's ended (finished, failed or stopped): it goes on from where it was, with all it did and said before, in a run of its own (a new task). Waited for, or with run_in_background, in the background, its report coming to you as it ends, as start_background_agent's does.",
+        "Ask a background agent you started more, once it's ended (finished, failed or stopped): it goes on from where it was, with all it did and said before, set up as it was (its worktree, model, effort), in a run of its own (a new id). Waited for, or with run_in_background, in the background, its report coming to you as it ends, as start_background_agent's does.",
       inputSchema: z.object({
-        id: z.string().describe("Its task, as start_background_agent (or an earlier message to it) gave it, e.g. task-1"),
+        id: z.string().describe("Its id, as start_background_agent (or an earlier message to it) gave it, e.g. bg-1"),
         message: z.string().describe("What you ask of it now"),
         run_in_background: z.boolean().optional(),
       }),
       execute: ({ id, message, run_in_background }, options) => {
-        const { title, memory } = endedSubagent(id, ctx.threadId);
-        return run(title, (running) => work(message, memory, running), !!run_in_background, options);
+        const { title, memory, setup: was } = endedSubagent(id, ctx.threadId);
+        const setup: SubagentSetup = was ?? { model: null, effort: null, readOnly: false, worktree: "here", made: null };
+        return run(title, placed(title, { prompt: message, before: memory, model: setup.model, effort: setup.effort, readOnly: setup.readOnly }, setup), setup, { ...options, background: !!run_in_background });
       },
     }),
   };

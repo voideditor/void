@@ -9,6 +9,7 @@ import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
+import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { browserHandlers } from "./browser";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
@@ -105,6 +106,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
   store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forget(thread.id, [thread.worktreePath, project?.path])));
+  // A chat deleted: the worktrees its background agents kept too (backgroundWorktrees.ts).
+  store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forgetBackgroundWorktrees(thread, project?.path)));
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
   onCommandRan(terminalRan);
   return {

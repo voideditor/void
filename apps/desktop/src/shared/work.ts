@@ -7,7 +7,7 @@ import type { UIMessage } from "ai";
  * going (docs/design.md, Running); each opens in the side column (A run).
  */
 export interface WorkItem {
-  /** task_output's and task_stop's, e.g. "task-3". */
+  /** check_background's and stop_background's, e.g. "bg-3". */
   id: string;
   kind: "agent" | "command";
   /** A background agent's description; a command as it was run. */
@@ -21,7 +21,7 @@ export interface WorkItem {
   endedAt: number | null;
   /** A command's exit code; a background agent's 0, or 1 if it failed or was stopped. */
   exitCode: number | null;
-  /** Stopped (task_stop, or the user's Stop), not ended by itself. */
+  /** Stopped (stop_background, stop_agent, or the user's Stop), not ended by itself. */
   stopped: boolean;
 }
 

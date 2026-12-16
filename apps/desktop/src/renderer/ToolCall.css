@@ -102,7 +102,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* A background agent's report (task_output's): its words as a message's. */
+/* A background agent's report (check_background's): its words as a message's. */
 .tool-call-report {
   padding: 8px 10px;
   font-size: var(--text-md);

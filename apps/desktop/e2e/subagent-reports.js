@@ -1,8 +1,8 @@
 // A background agent's report (docs/design.md, A chat's messages) through the mock model (--mock-ai), in the built desktop
 // app, hidden: each subagent a chat starts in the background (the agent tool's run_in_background) ends with a message in that
 // chat from the app, "[agent report] Background agent … finished", which starts its turn: each as it ends, not once all have;
-// one that ends while the chat works on comes once that turn ends, not into it, and not at all if task_output gave the chat
-// its report meanwhile; one that failed says so; none for one task_stop stopped; the chat stopped with one waiting, it's left
+// one that ends while the chat works on comes once that turn ends, not into it, and not at all if check_background gave the chat
+// its report meanwhile; one that failed says so; none for one stop_background stopped; the chat stopped with one waiting, it's left
 // in its chat for its next turn, which it doesn't start. One that's ended takes a follow-up (message_background_agent),
 // going on with its conversation, in a run of its own, waited for or in the background (its report as any one's); one still
 // at work doesn't. A task's agent with one at work isn't done: its own report to its Swarm Manager comes once that one's
@@ -57,13 +57,13 @@ fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: {
 const threads = () => savedChats(DATA);
 const saved = (id) => threads().find((t) => t.id === id);
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
-/** The background agents started, in turn: each one's task is task-1, task-2… (nothing else here runs in the background). */
+/** The background agents started, in turn: each one's id is bg-1, bg-2… (nothing else here runs in the background). */
 const started = [];
 const background = (description, prompt) => {
   started.push(description);
   return tool("start_background_agent", { description, prompt, run_in_background: true });
 };
-const taskOf = (description) => `task-${started.indexOf(description) + 1}`;
+const taskOf = (description) => `bg-${started.indexOf(description) + 1}`;
 const kinds = (messages) => messages.map((m) => (m.role === "assistant" ? "reply" : m.text.startsWith("[agent report] ") ? "report" : "message"));
 const firstLine = (m) => m.text.split("\n")[0];
 
@@ -124,7 +124,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(same(lines, ["[agent report] Background agent Quick one finished", "[agent report] Background agent Slow one finished"]), "each background agent's report as it ends: the quick one's first", lines);
   check(same(kinds(saved(M).messages), ["message", "reply", "report", "reply", "report", "reply"]), "each starts a turn of the chat's, not once both are done", kinds(saved(M).messages));
   const quick = reports()[0].text;
-  check(quick.includes(`- Background task: ${taskOf("Quick one")}`) && quick.includes("Its report:\n\n> ") && quick.includes("> > Say hi"), "its report: its background task, and its own report quoted", quick);
+  check(quick.includes(`- Its id: ${taskOf("Quick one")}`) && quick.includes("Its report:\n\n> ") && quick.includes("> > Say hi"), "its report: its background task, and its own report quoted", quick);
   check(saved(M).messages[3].text.includes("> [agent report] Background agent Quick one finished") && saved(M).messages[5].text.includes("> [agent report] Background agent Slow one finished"), "which the chat takes in", saved(M).messages.map((m) => m.text.slice(0, 50)));
   const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
   check(same(folds, ["Background agent Quick one finished", "Background agent Slow one finished"]), "in the chat, a line each", folds);
@@ -140,15 +140,15 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(midTurn && same(kinds(turn), ["message", "reply", "report", "reply"]) && firstLine(turn[2]) === "[agent report] Background agent Quick two finished", "one that ended while the chat worked: its report after that turn, starting the next", { midTurn, kinds: kinds(turn) });
   check(turn[2].createdAt >= turn[1].createdAt && !turn[1].parts?.some((p) => p.type === "steering-message"), "not put into the turn it ended in", { report: turn[2].createdAt, turnSaved: turn[1].createdAt });
 
-  // ---- one whose report task_output gave the chat as it worked: none after
+  // ---- one whose report check_background gave the chat as it worked: none after
   had = saved(M).messages.length;
   let count = reports().length;
-  await send(`${background("Checked one", "Say hi")}\n${tool("task_output", { id: taskOf("Checked one"), wait_seconds: 30 })}`);
+  await send(`${background("Checked one", "Say hi")}\n${tool("check_background", { id: taskOf("Checked one"), wait_seconds: 30 })}`);
   await turnOver(had, "the turn that waited for it");
   // It ended in that turn, so its report was held for it, and dropped or sent as the turn ended: sent, it's saved by now.
   await settled();
-  const gave = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-task_output")?.output;
-  check(gave?.running === false && gave.report.includes("> Say hi") && reports().length === count && saved(M).messages.length === had + 2 && !(await replying(M)), "one whose report task_output gave the chat as it worked: no report after", { gave, kinds: kinds(saved(M).messages.slice(had)) });
+  const gave = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-check_background")?.output;
+  check(gave?.running === false && gave.report.includes("> Say hi") && reports().length === count && saved(M).messages.length === had + 2 && !(await replying(M)), "one whose report check_background gave the chat as it worked: no report after", { gave, kinds: kinds(saved(M).messages.slice(had)) });
 
   // ---- one that failed: its report says so
   failing = true;
@@ -156,17 +156,17 @@ const firstLine = (m) => m.text.split("\n")[0];
   await reported(count + 1, "the failed one's report, answered");
   failing = false;
   const failed = reports().at(-1).text;
-  check(failed.startsWith("[agent report] Background agent Failing one failed\n") && failed.includes(`- Background task: ${taskOf("Failing one")}`) && failed.includes("[Failed: "), "one that failed: its report says so, and why", failed);
+  check(failed.startsWith("[agent report] Background agent Failing one failed\n") && failed.includes(`- Its id: ${taskOf("Failing one")}`) && failed.includes("[Failed: "), "one that failed: its report says so, and why", failed);
 
-  // ---- one task_stop stopped: no report
+  // ---- one stop_background stopped: no report
   had = saved(M).messages.length;
   count = reports().length;
-  await send(`${background("Stopped one", LONG)}\n${tool("task_stop", { id: taskOf("Stopped one") })}`);
+  await send(`${background("Stopped one", LONG)}\n${tool("stop_background", { id: taskOf("Stopped one") })}`);
   await turnOver(had, "the turn that stopped it");
   // Its end, as the app has it (stopped, or, had it not been, finished): its report would have gone then, and been saved by now.
   await until(async () => (await workItem(M, taskOf("Stopped one")))?.endedAt, "its end");
   await settled();
-  check(reports().length === count && saved(M).messages.length === had + 2 && (await atWork(M)) === 0 && !(await replying(M)), "one task_stop stopped: no report", kinds(saved(M).messages.slice(had)));
+  check(reports().length === count && saved(M).messages.length === had + 2 && (await atWork(M)) === 0 && !(await replying(M)), "one stop_background stopped: no report", kinds(saved(M).messages.slice(had)));
 
   // ---- the chat stopped with a report waiting for its turn to end: the report's in its chat, for its next turn, which it
   // doesn't start
@@ -190,7 +190,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   await turnOver(had, "the turn that waited for the follow-up");
   const followed = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-message_background_agent")?.output;
   const sent = followed?.report?.split("\n\n") ?? [];
-  check(/^waited-\d+$/.test(followed?.task ?? "") && sent[0]?.startsWith("user: Say hi") && sent[1]?.startsWith("assistant: ") && sent.at(-1) === "user: /messages", "a follow-up goes on with its conversation: what it was asked and said before, then the follow-up", followed);
+  check(/^waited-\d+$/.test(followed?.id ?? "") && sent[0]?.startsWith("user: Say hi") && sent[1]?.startsWith("assistant: ") && sent.at(-1) === "user: /messages", "a follow-up goes on with its conversation: what it was asked and said before, then the follow-up", followed);
   const followLine = await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "a background agent" }).last().textContent();
   check(followLine === "Messaged a background agent", "its line in the chat", followLine);
 
@@ -204,7 +204,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const refused = turnParts.find((p) => p.type === "tool-message_background_agent" && p.state === "output-error");
   check(refused?.errorText?.includes("is still working"), "one still at work takes no follow-up, saying why", refused);
   const followReport = reports().slice(count).find((m) => m.text.includes("> Say bye"));
-  check(followReport?.text.startsWith("[agent report] Background agent Quick one finished\n") && followReport.text.includes(`- Background task: ${taskOf("Quick one, again")}`), "the follow-up in the background reports as it ends, as the background agent it goes on from, its run's task its own", followReport?.text);
+  check(followReport?.text.startsWith("[agent report] Background agent Quick one finished\n") && followReport.text.includes(`- Its id: ${taskOf("Quick one, again")}`), "the follow-up in the background reports as it ends, as the background agent it goes on from, its run's task its own", followReport?.text);
 
   // ---- a branch's agent that ends its turn with a background agent at work isn't done: the background agent's report wakes
   // it, and once that turn's over, its own report goes to the Swarm Manager

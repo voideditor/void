@@ -1,6 +1,7 @@
 import type { ModelMessage, UIMessage } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
-import type { WorkItem, WorkLog } from "../shared/types";
+import type { Effort, WorkItem, WorkLog } from "../shared/types";
+import type { BackgroundWorktree } from "./backgroundWorktrees";
 import { signal as kill, spawnChild } from "./children";
 import { watch } from "./runaway";
 import { commandLine, shellEnv } from "./shellEnv";
@@ -33,13 +34,21 @@ interface Task {
   background: boolean;
   startedAt: number;
   endedAt: number | null;
-  /** Stopped (task_stop, the user's Stop, its chat archived, the app quitting), not ended by itself. */
+  /** Stopped (stop_background, stop_agent, the user's Stop, its chat archived, the app quitting), not ended by itself. */
   stopped: boolean;
   /** A subagent's reply so far, as a chat's: its words and tool calls. */
   log: UIMessage | null;
   /** A subagent's conversation so far, once it's ended, for a follow-up to go on from (message_background_agent). */
   memory: Memory | null;
+  /** How a subagent was started, for a follow-up to go on the same way. */
+  setup: SubagentSetup | null;
 }
+
+/**
+ * How a background agent was started (start_background_agent's): its model and effort (null, its chat's), whether it only
+ * reads, and where it works: here, in its chat's worktree, or in a new one of its own (`made`, once it's made).
+ */
+export type SubagentSetup = { model: string | null; effort: Effort | null; readOnly: boolean; worktree: "here" | "new"; made: BackgroundWorktree | null };
 
 /**
  * What a background agent did, for a follow-up to go on from (agent/index.ts): its messages, as its model's own loop had them;
@@ -50,7 +59,7 @@ export type Memory = { messages: ModelMessage[] } | { transcript: string };
 type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop"> & {
   /** The signal that ended it, if one did. */
   signal: NodeJS.Signals | null;
-  /** Ended by its `stop` (task_stop, its chat archived, the app quitting, a preview's server replaced), not on its own. */
+  /** Ended by its `stop` (stop_background, its chat archived, the app quitting, a preview's server replaced), not on its own. */
   stopped: boolean;
 };
 
@@ -127,9 +136,9 @@ export function onTasksChange(listener: () => void): void {
   changed = listener;
 }
 
-/** Its id: a background task's task-1, task-2…, as its agent's told of it; a subagent its reply waits on, waited-1… (only its tab's). */
+/** Its id: one in the background's bg-1, bg-2…, as its agent's told of it; a subagent its reply waits on, waited-1…. */
 function add(task: Task): string {
-  const id = task.background ? `task-${++count}` : `waited-${++waited}`;
+  const id = task.background ? `bg-${++count}` : `waited-${++waited}`;
   tasks.set(id, task);
   return id;
 }
@@ -146,12 +155,12 @@ const stopping = (task: Task, stop: () => void) => () => {
 /**
  * A command that keeps running after the tool returns (a dev server, a long test run), run with `env`: the same object, its
  * output updating; `toolCallId`, the agent's call that ran it (none: the app's own, a preview's server, no chat's work);
- * `ended` hears how it ended, unless it was stopped (task_stop, the user's Stop, its chat archived, the app quitting, a
+ * `ended` hears how it ended, unless it was stopped (stop_background, the user's Stop, its chat archived, the app quitting, a
  * preview's server replaced).
  */
 export async function startTask(command: string, cwd: string, threadId: string, { env = {}, toolCallId = null, ended }: { env?: Record<string, string>; toolCallId?: string | null; ended?: (ended: CommandEnded) => void } = {}): Promise<string> {
   const proc = await spawn(command, cwd, env);
-  const task: Task = Object.assign(proc, { threadId, kind: "command" as const, title: command, toolCallId, background: true, startedAt: Date.now(), endedAt: null, log: null, memory: null });
+  const task: Task = Object.assign(proc, { threadId, kind: "command" as const, title: command, toolCallId, background: true, startedAt: Date.now(), endedAt: null, log: null, memory: null, setup: null });
   const id = add(task);
   void proc.done.then(() => {
     task.endedAt = Date.now();
@@ -171,9 +180,9 @@ export type SubagentEnded = { id: string; subagent: string; failed: boolean; rep
 /**
  * How a subagent runs: `toolCallId`, the call that started it (start_background_agent, message_background_agent); in the
  * `background`, or waited for by its reply, which `stopWith` (that reply's signal) stops it with; `ended` hears how it ended,
- * unless it was stopped (task_stop, the user's Stop, its chat archived, the app quitting).
+ * unless it was stopped (stop_background, the user's Stop, its chat archived, the app quitting).
  */
-type SubagentRun = { toolCallId: string; background: boolean; stopWith?: AbortSignal; ended?: (ended: SubagentEnded) => void };
+type SubagentRun = { toolCallId: string; background: boolean; setup: SubagentSetup; stopWith?: AbortSignal; ended?: (ended: SubagentEnded) => void };
 
 /** What a subagent's work is given: the signal that stops it, what hears its reply as it goes, and what keeps its conversation. */
 export type SubagentRunning = { signal: AbortSignal; said: (log: UIMessage) => void; keep: (memory: Memory) => void };
@@ -185,7 +194,7 @@ export type SubagentRunning = { signal: AbortSignal; said: (log: UIMessage) => v
  */
 export function startSubagentTask(title: string, threadId: string, work: (running: SubagentRunning) => Promise<string>, run: SubagentRun): string {
   const controller = new AbortController();
-  const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => {}, toolCallId: run.toolCallId, background: run.background, startedAt: Date.now(), endedAt: null, stopped: false, log: null, memory: null };
+  const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => {}, toolCallId: run.toolCallId, background: run.background, startedAt: Date.now(), endedAt: null, stopped: false, log: null, memory: null, setup: run.setup };
   task.stop = stopping(task, () => controller.abort());
   if (run.stopWith?.aborted) task.stop();
   run.stopWith?.addEventListener("abort", task.stop, { once: true });
@@ -251,14 +260,14 @@ export async function stopWorkOf(threadId: string): Promise<void> {
 }
 
 /**
- * A background agent of the chat's that's ended, for a follow-up (message_background_agent): what it's for, and its
- * conversation (none, if it ended before it was kept). One still working can't be given one yet.
+ * A background agent of the chat's that's ended, for a follow-up (message_background_agent): what it's for, its
+ * conversation (none, if it ended before it was kept), and how it was started. One still working can't be given one yet.
  */
-export function endedSubagent(id: string, threadId: string): { title: string; memory: Memory | null } {
+export function endedSubagent(id: string, threadId: string): { title: string; memory: Memory | null; setup: SubagentSetup | null } {
   const task = taskIn(id, threadId);
   if (task.kind !== "subagent") throw new Error(`${id} is a command, not a background agent.`);
-  if (task.exitCode === null) throw new Error(`${id} is still working: its report comes to you as it ends. Message it then, or stop it first (task_stop).`);
-  return { title: task.title, memory: task.memory };
+  if (task.exitCode === null) throw new Error(`${id} is still working: its report comes to you as it ends. Message it then, or stop it first (stop_background).`);
+  return { title: task.title, memory: task.memory, setup: task.setup };
 }
 
 export function stopTasksOf(threadId: string): void {
@@ -311,7 +320,7 @@ export function workLog(threadId: string, id: string): WorkLog | null {
   return { item: itemOf(id, task, task.toolCallId), output: task.output.slice(-200_000), log: task.log };
 }
 
-/** The user's Stop (over the input box, or in a run's tab), as task_stop: once it's ended, or a moment's passed. */
+/** The user's Stop (over the input box, or in a run's tab), as stop_background: once it's ended, or a moment's passed. */
 export async function stopWork(threadId: string, id: string): Promise<void> {
   const task = taskIn(id, threadId);
   task.stop();

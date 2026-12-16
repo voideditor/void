@@ -4,12 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
-import { createTools, followUp, memoryText, subagentTools, systemPrompt, type ToolContext } from "../agent";
+import { createTools, followUp, memoryText, subagentContext, subagentSystem, subagentTools, systemPrompt, type SubagentAsk, type ToolContext } from "../agent";
 import { fileAsText, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
-import { clip, type Memory, type SubagentRunning } from "../tasks";
+import { clip, type SubagentRunning } from "../tasks";
 import { linesOf } from "../transcript";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
@@ -230,7 +230,7 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
   const { thread, ctx, store, via, steers, learned, keep } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
-  const tools = { ...createTools(ctx, store), ...subagentTools(ctx, (prompt, before, running) => subagent(chat, { ctx, store, prompt, before, running })) };
+  const tools = { ...createTools(ctx, store), ...subagentTools(ctx, (ask, running) => subagent(chat, { ctx, store, ask, running })) };
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
@@ -271,12 +271,14 @@ const MEMORY_CHARS = 60_000;
  * A subagent: another turn of the same agent and model, in a conversation of its own that isn't kept, with the app's tools
  * (but starting subagents and asking the user). Its report is all the chat's agent gets; its reply as it goes (`said`: its
  * words and tool calls) is its tab's (docs/design.md, A run). What it was asked, did and said is kept as text (`keep`), and a
- * follow-up (`before`) is told it first, as the agent's own conversation isn't kept.
+ * follow-up (`before`) is told it first, as the agent's own conversation isn't kept. Its model and effort, if it's given its
+ * own (the same agent's), where it works, and whether it only reads, as its ask says.
  */
-async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; prompt: string; before: Memory | null; running: SubagentRunning }): Promise<string> {
-  const { ctx } = o;
+async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; ask: SubagentAsk; running: SubagentRunning }): Promise<string> {
+  const { ctx, ask } = o;
   const { signal, said, keep } = o.running;
-  const own: ToolContext = { ...ctx, signal };
+  const own = subagentContext(ctx, ask, signal);
+  const picked = ask.model !== null || ask.effort !== null ? await ctx.modelOf(ask.model, ask.effort) : null;
   const { readUIMessageStream } = await import("ai");
   const { readable, writable } = new TransformStream<UIMessageChunk, UIMessageChunk>();
   const feed = writable.getWriter();
@@ -291,23 +293,24 @@ async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; pr
   })().catch(() => {});
   put({ type: "start", messageId: randomUUID() });
   let text = "";
-  const earlier = o.before ? memoryText(o.before) : null;
+  const earlier = ask.before ? memoryText(ask.before) : null;
   let ended = signal.aborted ? "[It was stopped here.]" : "[It failed here.]";
   try {
     await agentReply({
       ...chat,
+      ...(picked?.kind === "agent" && { model: picked.model, effort: picked.effort }),
       session: null,
-      prompt: earlier ? followUp(earlier, o.prompt) : o.prompt,
-      system: systemPrompt(own, true),
-      cwd: ctx.cwd ?? o.store.dir,
-      tools: createTools(own, o.store, { subagent: true }),
+      prompt: earlier ? followUp(earlier, ask.prompt) : ask.prompt,
+      system: subagentSystem(own, ask),
+      cwd: own.cwd ?? o.store.dir,
+      tools: createTools(own, o.store, { subagent: true, readOnly: ask.readOnly }),
       ephemeral: true,
       signal,
       approve: ({ id, tool, summary }) => ctx.approve(id ?? `subagent-${Date.now()}`, tool, summary),
       write: (chunk) => {
         put(chunk);
         if (chunk.type === "text-delta") text += chunk.delta;
-        if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
+        if (chunk.type === "tool-output-available" && own.cwd) worktreeChanged(own.cwd);
       },
     });
     ended = "";
@@ -316,7 +319,7 @@ async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; pr
     await reading;
     if (ended && signal.aborted) ended = "[It was stopped here.]";
     const did = heard.log ? linesOf({ id: heard.log.id, role: "assistant", text: "", parts: heard.log.parts, createdAt: Date.now() }) : [];
-    keep({ transcript: clip([...(earlier ? [earlier] : []), `Asked: ${o.prompt}`, ...did, ...(ended ? [ended] : [])].join("\n\n"), MEMORY_CHARS) });
+    keep({ transcript: clip([...(earlier ? [earlier] : []), `Asked: ${ask.prompt}`, ...did, ...(ended ? [ended] : [])].join("\n\n"), MEMORY_CHARS) });
   }
   return text.trim() || "The background agent finished without a report.";
 }

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import type { AppState, Project, Thread, Worktree } from "../shared/types";
 import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
+import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
 import { store } from "./data";
@@ -23,14 +24,15 @@ import { runningSubagents, stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
 /**
- * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's), and
+ * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's or a
+ * background agent's own), and
  * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
  * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
  */
 async function projectWorktrees(project: StoredProject, threads: Thread[], layout: Layout) {
   const found = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
   const { git } = found;
-  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path));
+  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path) && !isBackgroundWorktree(w.path));
   const away = new Set<string>();
   const taken = new Set<string>();
   for (const w of worktrees) {

@@ -4,7 +4,7 @@
 // going), one clicked opening its page in the tab (Back, Background › its name; a command's terminal as it prints, an agent's
 // steps as they come); its line in the chat the same (an arrow where a chevron is, turning while it works); Stop on its card
 // or its page. One its reply waited on isn't listed (it's a call in the chat). The New tab offers Running. A command's line
-// opens to what it printed; task_output's to its output. A reply that runs out of steps has Resume in Chat view too.
+// opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in Chat view too.
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -89,9 +89,9 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
 
   // ---- a command and a background agent, in the background: one line over the input box, how many of each
   await ask(tool("bash", { command: "for i in $(seq 1 20); do echo tick-$i; sleep 0.2; done; sleep 60.4471", run_in_background: true }));
-  const command = resultOf("bash")?.task;
+  const command = resultOf("bash")?.id;
   await ask(tool("start_background_agent", { description: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n"), run_in_background: true }));
-  const agent = resultOf("start_background_agent")?.task;
+  const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
   const recap = await strip.evaluate((s) => ({ spins: !!s.querySelector(".running-line > .spin"), arrow: !!s.querySelector(".running-line > .lucide-arrow-up-right"), rows: s.querySelectorAll(".list-item").length }));
   check(said === "1 background agent and 1 command running" && recap.spins && recap.arrow && recap.rows === 0, "over the input box: one line, 1 background agent and 1 command running, turning, an arrow after it, no rows", { said, recap });
@@ -229,7 +229,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // It ends at once: its report starts the chat's next turn, after the reply that started it.
   await until(async () => !(await replying()) && saved().messages.some((m) => m.role === "user" && m.text?.startsWith('[agent report] Background command "echo short-one"')), 8000);
   await until(async () => !(await replying()), 15000);
-  const short = saved().messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash" && p.input?.command === "echo short-one").at(-1)?.output?.task;
+  const short = saved().messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash" && p.input?.command === "echo short-one").at(-1)?.output?.id;
   await until(async () => (await page.evaluate(({ chat, id }) => window.api.getState().then((s) => s.work[chat]?.find((w) => w.id === id)?.endedAt != null), { chat: CHAT, id: short })), 6000);
   await chatPane.locator(`.tool-call[data-work="${short}"] .tool-call-head`).click();
   const shortScreen = await until(async () => {
@@ -247,12 +247,12 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   );
   await page.locator(".side-body .sub-bar .bar-back").click();
 
-  // ---- task_output's line opens to its output
-  await ask(tool("task_output", { id: command }));
+  // ---- check_background's line opens to its output
+  await ask(tool("check_background", { id: command }));
   const checked = lastReply().locator(".tool-call").last();
   await checked.locator(".tool-call-head").click();
   const checkedOutput = await checked.locator(".tool-call-body").innerText().catch(() => "");
-  check(checkedOutput.includes("tick-1"), "task_output's line opens to the command's output", checkedOutput.slice(0, 200));
+  check(checkedOutput.includes("tick-1"), "check_background's line opens to the command's output", checkedOutput.slice(0, 200));
 
   // ---- a background agent its reply waits on: its line opens its page too, its steps and report; then it's under Past
   await ask(tool("start_background_agent", { description: "Read the readme", prompt: view("README.md") }));

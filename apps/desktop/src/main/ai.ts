@@ -5,8 +5,7 @@ import { savedPart } from "../shared/compacting";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
-import { instructionsIn, NAMING, systemPrompt } from "./agent";
-import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
+import { backgroundModels, instructionsIn, NAMING, systemPrompt, type PromptContext, type TaskLead, type ToolContext } from "./agent";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced, type Steered } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
@@ -179,7 +178,7 @@ async function settings(): Promise<AiSettings> {
 async function modelFor(thread: Thread) {
   const { model, models, efforts, fast, mode } = await settings();
   const option = models.find((m) => m.id === thread.model) ?? models.find((m) => m.id === model);
-  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode };
+  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode, models, efforts };
 }
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
@@ -333,7 +332,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
-  const { option, effort, fast, mode } = await modelFor(thread);
+  const { option, effort, fast, mode, ...listed } = await modelFor(thread);
   if (!option) throw new Error("Add a provider in Settings to get replies.");
   const via = await providers.agentFor(option);
   const window = appWindow();
@@ -359,6 +358,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
       return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
     },
     env: projectId ? { names: () => envVars.names(projectId), values: () => envVars.values(projectId), set: (name, value) => envVars.set(projectId, name, value) } : null,
+    ...backgroundModels({ option, via, ...listed, call: (picked, thinks) => providerModel(picked, thinks, false), agentFor: (picked) => providers.agentFor(picked) }),
   };
   // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
   const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };

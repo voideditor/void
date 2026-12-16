@@ -1,7 +1,7 @@
 import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, Settings, type LucideIcon } from "lucide-react";
 import { Collapsible, DropdownMenu, Switch } from "radix-ui";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { firstSettings, flowOf, gated, isShipMode, LOOPS, mateIn, SHIP, SHIP_KINDS, type ShipKind, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
+import { FIRST_SETTINGS, flowOf, gated, isShipMode, LOOPS, mateIn, SHIP, SHIP_KINDS, type ShipKind, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
 import { api } from "./api";
 import { usePopupBounds } from "./popups";
 import { updateState } from "./queries";
@@ -53,7 +53,7 @@ const change = (mode: ShipMode, key: keyof ShipSettings, value: boolean | number
  * goes; clicked, the setting's as it first was. Its click is its own (not the row's label's).
  */
 function Reset({ mode, settings, setting }: { mode: ShipMode; settings: ShipSettings; setting: keyof ShipSettings }) {
-  const first = firstSettings(mode)[setting];
+  const first = FIRST_SETTINGS[setting];
   if (settings[setting] === first) return null;
   return (
     <Tip label="Reset to default">

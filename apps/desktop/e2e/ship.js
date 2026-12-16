@@ -346,7 +346,7 @@ const until = async (fn, ms = 30000) => {
   // A commit by hand: the page shown it (a hidden window reads no status by itself), as its task's shown idle again.
   const nudge = () => page.evaluate(([projectId, worktree]) => window.api.shipIdle(projectId, worktree), ["p-demo", TASK]);
   /** Its last round, once one of the commit `sha` is over. */
-  const roundAt = (sha) => until(() => ((m) => m?.round && !m.round.going && m.round.head === sha && m.round)(marksOf()), 60000);
+  const roundAt = (sha) => until(() => ((m) => m?.review?.state === "done" && m.review.head === sha && m.review)(marksOf()), 60000);
   const FOUND = "Reviewers found problems (round ";
 
   // ---- its agents done (shown idle with work): Review taken by itself, a round of its reviewers (its project's, on its
@@ -354,7 +354,7 @@ const until = async (fn, ms = 30000) => {
   const firstRound = await roundAt(first);
   const pushAsked = await until(() => asks().length >= 1 && asks()[0], 40000);
   check(
-    !!firstRound && firstRound.n === 1 && !firstRound.failed && same(verdicts(first), ["passed"]) && same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && !!marksOf()?.reviewed,
+    !!firstRound && firstRound.n === 1 && firstRound.failed.length === 0 && same(verdicts(first), ["passed"]) && same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && marksOf()?.review?.state === "done",
     "its agents done: Review by itself, a round of its project's reviewers on its newest commit (no message for it); passed, Push asked by itself, the Push skill attached",
     { firstRound, verdicts: verdicts(first), pushAsked, asks: asks().map((a) => a.text.slice(0, 40)) },
   );
@@ -401,14 +401,14 @@ const until = async (fn, ms = 30000) => {
   await nudge();
   const fixedRound = await roundAt(fixCommit);
   const pushFixed = await until(() => asks().slice(beforeFix).find((a) => a.text === "Push this branch"), 40000);
-  check(!!fixedRound && fixedRound.n === 2 && !fixedRound.failed && !!pushFixed, "fixed, its turn over: a second round by itself (the loop), passed: Push asked by itself", { fixedRound, asks: asks().slice(beforeFix).map((a) => a.text.slice(0, 40)) });
+  check(!!fixedRound && fixedRound.n === 2 && fixedRound.failed.length === 0 && !!pushFixed, "fixed, its turn over: a second round by itself (the loop), passed: Push asked by itself", { fixedRound, asks: asks().slice(beforeFix).map((a) => a.text.slice(0, 40)) });
   push();
   await setting("Push anyway", true);
   const beforeAnyway = asks().length;
   commit("anyway.md", "do not ship\n", "Ship anyway");
   await nudge();
   const anywayPush = await until(() => asks().slice(beforeAnyway).find((a) => a.text === "Push this branch"), 60000);
-  check(!!anywayPush && (marksOf()?.round?.failed ?? []).includes("Code quality"), "Push anyway on: its reviews failed, Push asked by itself all the same", { round: marksOf()?.round, asks: asks().slice(beforeAnyway).map((a) => a.text.slice(0, 40)) });
+  check(!!anywayPush && (marksOf()?.review?.failed ?? []).includes("Code quality"), "Push anyway on: its reviews failed, Push asked by itself all the same", { review: marksOf()?.review, asks: asks().slice(beforeAnyway).map((a) => a.text.slice(0, 40)) });
   await setting("Fix failures", false);
   await setting("Push anyway", false);
   push();
@@ -428,7 +428,7 @@ const until = async (fn, ms = 30000) => {
   await button.locator(".ship-button-skip").click();
   const pushNext = await until(async () => (await main.textContent()) === "Push" && (await button.locator(".ship-button-skip").count()) === 0, 10000);
   // Push shows at once (the page first); the skip's saved a moment after.
-  const skipSaved = await until(() => marksOf()?.skipped?.startsWith(skipped), 10000);
+  const skipSaved = await until(() => marksOf()?.review?.state === "skipped" && marksOf().review.sign.startsWith(skipped), 10000);
   check(!!pushNext && !!skipSaved, "Skip clicked: its Review skipped for its work as it is: Push", { marks: marksOf() });
   const beforeManual = asks().length;
   await main.click();
@@ -444,7 +444,7 @@ const until = async (fn, ms = 30000) => {
   await main.click();
   const clickedRound = await roundAt(reviewed);
   const afterReview = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 30000);
-  check(!!clickedRound && !clickedRound.failed && same(verdicts(reviewed), ["passed"]) && !!afterReview && asks().length === beforeReview, "Review clicked: a round of its reviewers, nothing asked of its swarm; passed: Push", { clickedRound, verdicts: verdicts(reviewed), asks: asks().slice(beforeReview).map((a) => a.text) });
+  check(!!clickedRound && clickedRound.failed.length === 0 && same(verdicts(reviewed), ["passed"]) && !!afterReview && asks().length === beforeReview, "Review clicked: a round of its reviewers, nothing asked of its swarm; passed: Push", { clickedRound, verdicts: verdicts(reviewed), asks: asks().slice(beforeReview).map((a) => a.text) });
 
   // ---- run_reviewers, its swarm's own ask: its project's reviewers asked of its newest commit, each verdict given back
   const ownAsk = commit("own.md", "Own review\n", "Ask them yourself");

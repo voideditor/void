@@ -1026,8 +1026,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   commit (PR reviewers); once every one's given its verdict, what failed goes to its Swarm Manager in one message
   ("Reviewers found problems (round N)", each one's summary and what it found): to fix and commit, where the mode took it by
   itself with Fix failures on and rounds left (then, its turn over, another round of the work as it is now: a hard loop,
-  till they pass or it's had its rounds, one and Max loops more, failed in a row: a round passed, or the user's next message
-  in the task, starts the count again),
+  till they pass or it's had its rounds, one and Max loops more, failed in a row: a round passed, Review skipped, or the
+  user's next message in the task, starts the count again),
   else to say, not fix unless the user asks (a round you clicked, Fix failures off, its last round). A round passed says
   nothing: the button goes on. It's taken as the mode says: by itself in the four that go by themselves, as soon as the
   task's turn is over (none of its chats replying, with a subagent going, or stopped on your approval: told as the last

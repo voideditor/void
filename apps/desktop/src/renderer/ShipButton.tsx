@@ -1,12 +1,12 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow, Search } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
-import { SHIP_ASKS, type ShipMode, type ShipState, type ShipWork, type TakenStep } from "../shared/ship";
+import { SHIP_ASKS, workOf, type ShipMode, type ShipState, type ShipWork, type TakenStep } from "../shared/ship";
 import type { AppState, Worktree } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
 import { updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
-import { beginsFor, clickable, reviewing, skipping, viewOf, withMarks, workKey, workOf, type ShipAction, type ShipView } from "./shipView";
+import { beginsFor, clickable, reviewing, skipping, viewOf, withMarks, workKey, type ShipAction, type ShipView } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
 import { Tip } from "./Tip";
 

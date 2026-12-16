@@ -134,7 +134,7 @@ export async function userWrote(threadId: string): Promise<void> {
   const thread = await store.thread(threadId);
   const found = thread && (await taskOf(thread));
   // Not a round's going: its number's what it tells the Swarm Manager.
-  if (found?.root) await markTask(found.task, (m) => (m.round?.n && !m.round.going ? { ...m, round: { ...m.round, n: 0 } } : m));
+  if (found?.root) await markTask(found.task, (m) => (m.review?.state === "done" ? { ...m, review: { ...m.review, n: 0 } } : m));
 }
 
 /** Where and when it reviews, as the Swarm Manager's told. */

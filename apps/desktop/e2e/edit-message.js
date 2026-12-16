@@ -204,11 +204,11 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   check(same(files(), { readme: "# Demo\n", a: null, b: null }) && git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "", "and the files as they were when it was sent: changed ones back, new ones gone; the branch untouched", { files: files(), status: git("status", "--porcelain") });
   const undo = await until(() => bubble("First, edited").locator(".undo-edit").evaluate((el) => {
     const link = el.getBoundingClientRect();
-    const message = el.closest(".user-message").querySelector(".message").getBoundingClientRect();
-    return { text: el.textContent, right: Math.round(message.right - link.right), under: Math.round(link.top - message.bottom), link: el.matches(".link") };
+    const [message, row] = [".message", ".message-row"].map((s) => el.closest(".user-message").querySelector(s).getBoundingClientRect());
+    return { text: el.textContent, right: Math.round(message.right - link.right), under: Math.round(link.top - row.bottom), link: el.matches(".link") };
   }).catch(() => null), 5000);
   const shownNow = await shown().locator(".messages-inner > .user-message .message-text").allInnerTexts();
-  check(same(undo, { text: "Undo edit", right: 0, under: 4, link: true }) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]), "shown so, Undo edit under it, at its right, 4 under it", { undo, shownNow });
+  check(same(undo, { text: "Undo edit", right: 0, under: 4, link: true }) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]), "shown so, Undo edit under it, at its right, 4 under its row (its pencil's and Copy's)", { undo, shownNow });
 
   // ---- Undo edit: the chat as it was, and the files as they were before the edit
   await bubble("First, edited").locator(".undo-edit").click();

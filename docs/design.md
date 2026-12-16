@@ -1334,7 +1334,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "Rewind the files too?", "Should we rewind just the chat, or also the files? You can always undo this.", Cancel, Chat
   only, Chat and files: Cancel goes back to the edit box; Chat only leaves the files as they are;
   Chat and files puts them back as they were (its branch, commits and what's staged as they are). Under the message sent as
-  edited, at its right, 4 under it, Undo edit (`.link`, `--text-sm`), while it's the last message the user typed: it
+  edited, at its right, 4 under its row (its pencil's and Copy's), Undo edit (`.link`, `--text-sm`), while it's the last message the user typed: it
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
   if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
   arrows between versions, no versions kept but that one.

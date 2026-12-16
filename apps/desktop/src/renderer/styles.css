@@ -1320,7 +1320,7 @@ svg {
   flex-direction: column;
 }
 
-/* Its pencil and Copy, their Pencil and Copy 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, pointed at or not. */
+/* Its pencil and Copy, their Pencil and Copy 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
 .message-edit,
 .message-copy {
   opacity: 0;
@@ -1343,8 +1343,7 @@ svg {
 
 .message-row:hover > :is(.message-edit, .message-copy),
 .spec-message:hover > :is(.message-edit, .message-copy),
-:is(.message-edit, .message-copy):focus-visible,
-.message-copy.done {
+:is(.message-edit, .message-copy):focus-visible {
   opacity: 1;
 }
 
@@ -1358,9 +1357,11 @@ svg {
   max-width: none;
 }
 
+/* Its row as wide as the column while it is: no longer at its right (an auto margin would keep it from stretching). */
 .message-row:has(> .message.editing) {
   width: auto;
   max-width: none;
+  margin-left: 0;
 }
 
 .message-field {

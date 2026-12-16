@@ -22,7 +22,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Swarm-driven development</h2>
         <p className="feature-line">
-          Swarm Managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
+          Swarm managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
         </p>
         <div className="showcase-frame">
           <SpecDemo />
@@ -31,7 +31,7 @@ export default async function Home() {
       <section className="feature">
         <h2>Organized swarms</h2>
         <p className="feature-line">
-          Work with a Swarm Manager instead of micromanaging every subagent. The Swarm Manager elevates UI, proposals, and questions from its agents.
+          Work with a swarm manager instead of micromanaging every subagent. The swarm manager elevates UI, proposals, and questions from its agents.
         </p>
         <div className="showcase-frame">
           <PreviewsDemo />

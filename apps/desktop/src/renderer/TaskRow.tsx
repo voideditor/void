@@ -44,6 +44,8 @@ interface TaskRowProps {
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to drag with others. */
   selected: boolean;
+  /** The task its board's beside, in a task's side column: marked as a row shown is. */
+  current?: boolean;
   /** What drags it. */
   drag?: Drag;
   onRenamed: (title: string | null) => void;
@@ -62,7 +64,7 @@ interface TaskRowProps {
  * its title where its heading's name is, taking the room; then its pull requests, as far right as the rest lets them; its lines not committed,
  * its priority, who sees it and who made it, when it last changed, and its ⋯.
  */
-export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
+export function TaskRow({ row, menu, renaming, selected, current = false, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
     <div
       {...drag?.listeners}
@@ -77,6 +79,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       data-every={row.repeats?.every}
       data-remote={row.kind === "remote" ? "" : undefined}
       data-selected={selected || undefined}
+      data-current={current || undefined}
       // Anywhere on it but its buttons opens it (React passes its menus' clicks up to it, though they're not in it).
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen(e)}
       // Its changes read as it's reached: opened, its page shows with them beside it at once.

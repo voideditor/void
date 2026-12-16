@@ -210,6 +210,23 @@ function installRecorder() {
     for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
     return h;
   };
+  /**
+   * The column's board, as a frame has it: its rows by their titles, in order, as the page's own board's are (what's live in a
+   * row, its dot as its task starts and stops working, its lines, its time, isn't the frame's); the rest of it, its bar and its
+   * groups' headings, as any view: how many elements make it, its words.
+   */
+  const boardView = (board) => {
+    let count = 0;
+    let words = "";
+    const walk = document.createTreeWalker(board, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) => (node.nodeType === Node.ELEMENT_NODE && node.matches(".task-row") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+      if (node.nodeType === Node.TEXT_NODE) words += node.data;
+      else count++;
+    }
+    return `${board.className} ${count} ${hash(words)} ${[...board.querySelectorAll(".task-row")].map((row) => row.dataset.title).join("|")}`;
+  };
   const sample = () => {
     // What's shown: a chat's kept under its Tests tab, hidden.
     const messages = document.querySelector(".messages:not([hidden])");
@@ -217,8 +234,8 @@ function installRecorder() {
     // The project whose row is selected: what's shown is in it.
     const selected = document.querySelector(".tree .row.selected");
     const said = inner ? [...inner.querySelectorAll(".message")].at(-1) : null;
-    // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words.
-    // A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
+    // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words;
+    // its board, its rows by their titles (boardView). A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
     const view = document.querySelector(".side-body > .kept-place > .kept-view > *, .side-body > :not(.kept-place)");
     const page = document.querySelector(".new-chat");
     const kanban = document.querySelector(".kanban");
@@ -246,7 +263,7 @@ function installRecorder() {
       top: messages ? Math.round(messages.scrollTop) : null,
       gap: messages ? Math.round(messages.scrollHeight - messages.clientHeight - messages.scrollTop) : null,
       tabs: [...document.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`).join(" "),
-      sideView: view ? `${view.className} ${view.querySelectorAll("*").length} ${hash(view.textContent)}` : null,
+      sideView: view?.classList.contains("side-board") ? boardView(view) : view ? `${view.className} ${view.querySelectorAll("*").length} ${hash(view.textContent)}` : null,
       // Whether it shows no words at all; a terminal, whether it's drawn to the width it's shown at.
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
@@ -555,7 +572,7 @@ function installRecorder() {
   const VIEWS = { changes: ".review .changes, .review > .empty-state", files: ".files .file-tree .file-node", terminal: ".terminal-view .xterm-rows", browser: ".browser-view .browser-viewport .empty-state", pr: ".pr-choose .pr-choose-input", ci: ".ci, .kept-view > .empty-state", chat: ".thread .thread-composer textarea" };
   const front = (kind) => [
     ([kind, view]) =>
-      document.querySelector(".side-tab.selected")?.dataset.sideTab === kind &&
+      [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === kind) &&
       view.split(", ").some((v) => document.querySelector(`.side-body ${v}`)) &&
       (kind !== "terminal" || document.querySelector(".side-body .xterm-rows").textContent.trim().length > 0),
     [kind, VIEWS[kind]],
@@ -706,20 +723,35 @@ function installRecorder() {
   };
 
   /**
-   * Each tab's column, and each chat's outside one, starts closed: opened (on a new tab), or closed again, in each task's own
-   * chat the passes show, and in Alpha two (the other agents' stay closed: theirs are their own).
+   * Each task's tab's column starts shown, its project's board above and a new tab (or its changes) below; a chat's in no
+   * project, closed. Opened on a lone new tab, or closed, in each task's own chat the passes show, and in Alpha two; the other
+   * agents' closed the first time, and kept so (theirs are their own).
    */
+  let othersClosed = false;
   const columns = async (opened) => {
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Spec chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
-      // A chat with changes opens with them beside it: their tab closed, a new tab in its place, as its button opens it on.
-      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
-      if (opened && (await changes.count()) > 0) {
-        await changes.hover();
-        await page.locator('.side button[aria-label="Close Changes"]').click();
+      const button = page.locator('.panel-toggles button[aria-label="Side panel"]');
+      if ((await button.getAttribute("aria-pressed")) !== String(opened)) await button.click();
+      if (opened) await page.locator(".side .side-tab").first().waitFor();
+      // Its board's tab closed, then its changes' (a chat with changes opens with them beside it): a new tab in their place, as
+      // its button once opened it on.
+      for (const kind of opened ? ["board", "changes"] : []) {
+        const tab = page.locator(`.side .side-tab[data-side-tab="${kind}"]`);
+        if ((await tab.count()) === 0) continue;
+        await tab.hover();
+        await tab.locator(".side-tab-close").click();
+        await sleep(300);
       }
-      if ((await page.locator(".side").count()) > 0 !== opened) await page.click('.panel-toggles button[aria-label="Side panel"]');
-      await page.waitForFunction((opened) => !!document.querySelector(".side .side-tab") === opened, opened);
+      await page.waitForFunction((opened) => (opened ? document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]") : !document.querySelector(".side .side-tab")), opened);
+    }
+    if (othersClosed) return;
+    othersClosed = true;
+    for (const title of ["Beta short", "Fix agent", "Heavy two", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3"]) {
+      await open(title);
+      await page.locator(".side .side-tab").first().waitFor();
+      await page.click('.panel-toggles button[aria-label="Side panel"]');
+      await page.waitForFunction(() => !document.querySelector(".side .side-tab"));
     }
   };
 

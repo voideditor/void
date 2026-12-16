@@ -68,7 +68,8 @@ function recorder() {
       // A scroll's (the edges' fades): no time passes in it.
       if (a.timeline && !(a.timeline instanceof DocumentTimeline)) continue;
       const target = a.effect?.target;
-      if (!target) continue;
+      // One on a pseudo-element (a moved row's ::before flash, moved.ts): none's looked at, and it's over nothing of its element's.
+      if (!target || a.effect.pseudoElement) continue;
       const props = "transitionProperty" in a ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((k) => Object.keys(k)).map(css);
       const kinds = on.get(target) ?? new Set();
       for (const p of props) {

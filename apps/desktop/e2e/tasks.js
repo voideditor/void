@@ -378,11 +378,14 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await taskRow("Plan the work").hover();
   const buttons = await taskRow("Plan the work").locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(JSON.stringify(buttons) === JSON.stringify(["More"]), "the row has no button that merges by itself", buttons);
-  // On the Kanban, it only goes there: the task, Create PR over its input box (not its changes: its own branch has none).
+  // On the Kanban, it only goes there: the task, Create PR over its input box, its column as it was (nothing opened in it).
   await page.mouse.move(700, 400);
   await showChat("Plan the work");
   const messagesBefore = savedThreads().reduce((n, t) => n + t.messages.length, 0);
-  const sideBefore = await page.locator(".side .side-tab").allInnerTexts();
+  /** The column's halves, top then bottom: each one's tabs (the one in front starred). */
+  const halves = () =>
+    page.evaluate(() => [...document.querySelectorAll(".side .side-tabs")].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
+  const sideBefore = await halves();
   await showKanban();
   await taskRow("Plan the work").click();
   const createPr = page.locator(".composer-suggestion .ship-button-main");
@@ -391,8 +394,12 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Swarm Manager", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
   check((await createPr.innerText()).trim() === "Create PR" && (await page.locator(".main-header .ship-button").count()) === 0, "over its input box: Create PR; nothing in its header", await createPr.innerText());
-  const sideAfter = await page.locator(".side .side-tab").allInnerTexts();
-  check(JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && !sideAfter.some((t) => t.trim() === "Changes"), "and no Changes tab beside it", { sideBefore, sideAfter });
+  const sideAfter = await halves();
+  check(
+    JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Board*"], ["Changes*"]]),
+    "and nothing opened beside it: its column as a task's starts, its board above its changes (its branch has a commit main hasn't)",
+    { sideBefore, sideAfter },
+  );
   await shot("merge-suggestion");
   // Its branch's tab: its own, its agent's name after it (its status read again as the app reads a worktree an agent's tools
   // changed, as the commit here would have: the window's hidden here, so it isn't read every five seconds).
@@ -432,6 +439,10 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
   }
+  // Its board closed (it starts above its changes): its changes are the column's last tab, as these checks have it.
+  await page.locator('.side .side-tab[data-side-tab="board"]').hover();
+  await page.locator('.side button[aria-label="Close Board"]').click();
+  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor({ state: "detached", timeout: 5000 });
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();

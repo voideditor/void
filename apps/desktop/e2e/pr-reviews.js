@@ -299,8 +299,8 @@ const short = (sha) => sha.slice(0, 7);
   /** The side column's Background tab, from its New tab, its Past open: the task's reviews, a card each. */
   const openBackgroundTab = async () => {
     if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
-    await page.locator('.side-tabs button[aria-label="New tab"]').click();
-    await page.locator(".side-new-option", { hasText: "Background" }).click();
+    await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
+    await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
     const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
     await past.waitFor({ timeout: 5000 });
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();

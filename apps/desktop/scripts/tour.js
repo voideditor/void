@@ -332,6 +332,32 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
+  // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
+    await page.locator('.kanban .task-row[data-title="Fix totals"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Repeats" }).hover();
+    const panel = page.locator(".menu .schedule").last();
+    await panel.waitFor();
+    // Into the panel as a hand goes (a jump straight there shuts a submenu, as Radix reads it), then clicked.
+    const into = async (target) => {
+      const box = await target.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+      await target.click();
+    };
+    await into(panel.locator(".schedule-option", { hasText: "Never" }));
+    await sleep(300);
+    await shot("repeats");
+    await into(panel.locator(".schedule-option", { hasText: "Weekly" }));
+    await sleep(200);
+    await shot("repeats-weekly");
+    await into(panel.locator(".schedule-option", { hasText: "Monthly" }));
+    await panel.locator('.schedule-number[aria-label="How many months"]').fill("3");
+    await sleep(200);
+    await shot("repeats-monthly");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(0, 400);
+  }
   // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
@@ -469,7 +495,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
     await sleep(500);
     await shot("ship-auto-merge");
-    // Settings opened (shut at first): Fix failures, Max loops and Merge anyway under the diagram.
+    // Settings opened (shut at first): Fix failures, Merge anyway and Max loops under the diagram.
     await page.locator(".ship-menu .ship-more-toggle").click();
     await sleep(400);
     await shot("ship-settings");
@@ -493,24 +519,60 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("ship-push");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
-    // Auto-merge picked: its own look (design 289); its flourish once, caught mid-way in each theme (shot's own wait would
-    // miss it), then still; then Create PR again.
+    // Auto-merge picked: its own look (design 289), dropping onto the input box as its tab as a shooting star lights its
+    // stars, held still at a few moments in each theme (around the button and the box's top: shot's own wait would miss it),
+    // then let go to end and shot at rest; then Create PR again, pulling off the box, held still twice.
     const pickMode = async (key) => {
       await page.click(".composer-suggestion .ship-button-more");
       await page.locator(".ship-menu").waitFor();
       await page.keyboard.press(key);
       await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
     };
+    const flourishAt = (ms) =>
+      page.evaluate((t) => {
+        for (const a of document.querySelector(".composer-suggestion .ship-button").getAnimations({ subtree: true })) {
+          if (t === null) a.play();
+          else {
+            a.pause();
+            a.currentTime = t;
+          }
+        }
+      }, ms);
     for (const mode of ["light", "dark"]) {
       if (ONLY.length && !ONLY.includes("ship-sky-flourish")) break;
       await theme(mode);
       await sleep(350);
+      const rest = await page.locator(".composer-suggestion .ship-button").boundingBox();
+      const rect = { x: Math.round(rest.x - 40), y: Math.round(rest.y - 16), width: Math.round(rest.width + 100), height: Math.round(rest.height + 50) };
+      const frame = async (name) => {
+        const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), rect);
+        fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png, "base64"));
+      };
       await pickMode("5");
-      await sleep(230);
-      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
-      fs.writeFileSync(path.join(OUT, `ship-sky-flourish-${mode}.png`), Buffer.from(png, "base64"));
-      await sleep(900);
+      for (const ms of [0, 150, 300, 500, 800]) {
+        await flourishAt(ms);
+        await sleep(80);
+        await frame(`ship-sky-flourish-${mode}-${ms}ms`);
+      }
+      await flourishAt(null);
+      await sleep(1200);
+      await frame(`ship-blending-${mode}`);
+      await sleep(2600);
+      await frame(`ship-attached-${mode}`);
       await pickMode("3");
+      for (const ms of [100, 250]) {
+        await flourishAt(ms);
+        await sleep(80);
+        await frame(`ship-detach-${mode}-${ms}ms`);
+      }
+      await flourishAt(null);
+      await sleep(900);
+      // Auto-PR: its quiet tag, the box's own color (caught while its run's at it, before anything waits on your click).
+      await pickMode("4");
+      await sleep(450);
+      await frame(`ship-auto-pr-${mode}`);
+      await pickMode("3");
+      await sleep(900);
     }
     await theme("light");
     await pickMode("5");
@@ -519,16 +581,18 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await pickMode("3");
   }
 
-  // Its column: a task with changes opens with them beside it (Changes in front, their totals over everything); a new tab, +.
+  // Its column, shown as a task opens: its project's board above, condensed; its changes under it (with none, a new tab).
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  const changesFirst = (await page.locator('.side .side-tab[data-side-tab="changes"]').count()) > 0;
-  if (changesFirst) {
-    await sleep(1200);
-    await shot("side-changes");
-    await page.click('.side-tabs button[aria-label="New tab"]');
-  }
+  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor();
+  await sleep(1200);
+  await shot("side-board");
+  // Its bottom half shut (its tabs' ×): the column one again, its board in it; a new tab, +.
+  const lowClose = page.locator('.side-tabs[data-place="low"] .side-tab-close');
+  while ((await lowClose.count()) > 0) await lowClose.first().click();
+  await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
+  const changesFirst = false;
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
     await openByHand();
@@ -543,6 +607,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
     await sleep(1200);
     await shot("side-changes");
+    // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
+    const tab = await page.locator('.side-tab[data-side-tab="changes"]').boundingBox();
+    const body = await page.locator(".side-body").first().boundingBox();
+    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.8, { steps: 16 });
+    await sleep(200);
+    await shot("side-drop");
+    await page.mouse.up();
+    await sleep(600);
+    await shot("side-split");
     await open("Files");
   }
   await shot("side-files");

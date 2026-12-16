@@ -1,5 +1,6 @@
 // The panes: beside the chat (a task's, started from its project's Kanban, which has none), a column of tabs (the terminal, the
-// changes, browser tabs), closed with no tabs to start, which the side panel button shows and hides; over both, the title bar.
+// changes, browser tabs), shown to start, its project's board above a new tab, which the side panel button hides and shows;
+// over both, the title bar.
 // Usage: node e2e/panes.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -159,18 +160,35 @@ const server = http.createServer((req, res) => {
     return layout();
   };
 
-  // ---- the project's Kanban, shown first, has no column; a task started there has one beside its chat, closed with no tabs to
-  // start; its button opens it, the whole height under the title bar, on a new tab
+  // ---- the project's Kanban, shown first, has no column; a task started there has one beside its chat, shown to start, split:
+  // its project's board above, a new tab below; its tabs closed, it hides, the chat the whole width; its button opens it again,
+  // the whole height under the title bar, on a new tab
   await page.locator(".kanban").waitFor();
   check((await page.locator("[data-pane], .panel-toggles").count()) === 0, "the project's Kanban, shown first, has no column beside it, nor its button");
   await page.fill(".kanban .composer textarea", "Tidy the README");
   await page.press(".kanban .composer textarea", "Enter");
   // Its chat, once it's made (its page shows at once, quiet until then).
   await page.locator(".thread-composer textarea").waitFor({ timeout: 15000 });
-  let l = await settle([]);
+  let l = await settle(["side"]);
+  /** The column's halves, top then bottom: each one's tabs (the one in front starred). */
+  const halves = () =>
+    page.evaluate(() => [...document.querySelectorAll(".side-tabs")].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
+  check(
+    !!l.panes.side && same(await halves(), [["Board*"], ["New tab*"]]) && same(await pressed(), { "Side panel": "true" }) && near(l.chat.right, l.panes.side.x) && near(l.panes.side.right, l.split.right),
+    "the task's column starts shown beside its chat, split: its project's board above, a new tab below",
+    { l, halves: await halves(), pressed: await pressed() },
+  );
+  // Its tabs closed till it hides, as it started before: these checks open it again on a lone new tab, the whole height.
+  const sideTab = page.locator(".side .side-tab");
+  for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {
+    await sideTab.first().hover();
+    await sideTab.first().locator(".side-tab-close").click();
+    await until(async () => (await sideTab.count()) < left);
+  }
+  l = await settle([]);
   check(
     !l.panes.side && l.tabs.length === 0 && same(await pressed(), { "Side panel": "false" }) && near(l.chat.right, l.split.right),
-    "the task's column starts closed, with no tabs: the chat has the whole width",
+    "its tabs closed, it hides: the chat has the whole width",
     { l, pressed: await pressed() },
   );
   await toggle("Side panel");

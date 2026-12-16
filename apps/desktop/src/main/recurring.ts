@@ -5,8 +5,8 @@ import { dataFile } from "./data";
 
 /**
  * The projects' recurring tasks (recurring.json): each a task as any other, that's made, started at once, when it's added,
- * then asked its words again on its schedule (every hour at a minute past it, every day at a time, every week on some days
- * at a time: shared/schedule.ts) while the app's open (one due while it was closed, once, within a minute of it opening);
+ * then asked its words again on its schedule (every so many minutes, hours, days, weeks or months, counted from when it was
+ * set: shared/schedule.ts) while the app's open (one due while it was closed, once, within a minute of it opening);
  * its task gone, it's made again.
  */
 type Saved = Omit<Recurring, "minute" | "hour" | "days"> & Partial<Pick<Recurring, "minute" | "hour" | "days">>;
@@ -35,7 +35,7 @@ export async function add(input: Omit<Recurring, "id" | "nextAt">): Promise<stri
   const words = input.text.trim();
   if (!words) throw new Error("A recurring task needs a project, words and how often.");
   const id = randomUUID();
-  await change((all) => [...all, { ...input, title: input.title.trim() || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, nextAt: 0 }]);
+  await change((all) => [...all, { ...input, title: input.title.trim() || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, from: Date.now(), nextAt: 0 }]);
   return id;
 }
 
@@ -44,13 +44,17 @@ export const remove = (id: string): Promise<void> => change((all) => all.filter(
 /** A task there already, made to repeat: not made again now (it's run), but asked its words at its schedule's next time: its id. */
 export async function repeat(input: Omit<Recurring, "id" | "nextAt">): Promise<string> {
   const id = randomUUID();
-  await change((all) => [...all, { ...input, id, nextAt: nextRun(input, Date.now()) }]);
+  const now = Date.now();
+  await change((all) => [...all, { ...input, id, from: now, nextAt: nextRun({ ...input, from: now }, now) }]);
   return id;
 }
 
-/** When it's asked again, changed: next as its new schedule has it, from now. */
-export const setSchedule = (id: string, schedule: Schedule): Promise<void> =>
-  change((all) => all.map((r) => (r.id === id ? { ...r, ...schedule, nextAt: nextRun(schedule, Date.now()) } : r)));
+/** When it's asked again, changed: next as its new schedule has it, counted from now. */
+export function setSchedule(id: string, schedule: Schedule): Promise<void> {
+  const now = Date.now();
+  const set = { ...schedule, from: now };
+  return change((all) => all.map((r) => (r.id === id ? { ...r, ...set, nextAt: nextRun(set, now) } : r)));
+}
 
 /** Tasks deleted: a recurring one's not made again (deleting it is the end of it, as of any task). */
 export async function stopRepeating(deleted: Thread[]): Promise<void> {

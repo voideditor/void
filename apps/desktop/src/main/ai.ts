@@ -7,7 +7,7 @@ import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
 import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
-import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced, type Steered } from "./agent/loop";
+import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { checkpointed } from "./checkpoints";
@@ -23,6 +23,7 @@ import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
 import { pluginTools } from "./plugins";
 import { Providers, type ProviderModel } from "./providers";
+import { failed, going, replies, type Going } from "./replies";
 import { mockModel } from "./providers/mock";
 import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { reviewAccess } from "./reviewers";
@@ -35,25 +36,6 @@ import { readJson, writeJson, type Store } from "./store";
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
 const mockAi = process.argv.includes("--mock-ai");
 
-/** A chat's reply: asked of the page (its AI SDK Chat calls `reply`), or being made: set up, then streaming (`since`). */
-type Reply = { state: "asked" } | Going;
-interface Going extends Steered {
-  state: "going";
-  controller: AbortController;
-  since: number | null;
-  message: UIMessage | null;
-  /** The user stopped it: a spec's messages sent meanwhile wait for them, rather than getting a reply of its own. */
-  stopped: boolean;
-  /** An edit stopped it: its steers wait for the reply the edit asks for. */
-  keepSteers: boolean;
-}
-const replies = new Map<string, Reply>();
-const going = (threadId: string) => {
-  const reply = replies.get(threadId);
-  return reply?.state === "going" ? reply : undefined;
-};
-/** Chats whose last reply failed: the message it was saved as far as (which a retry goes on from), or null. */
-const failed = new Map<string, string | null>();
 /** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
 export type ReplyOutcome = "done" | "stopped" | "error";
 let ended: (threadId: string, outcome: ReplyOutcome) => void = () => {};
@@ -68,16 +50,9 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export const liveReply = (threadId: string): UIMessage | null => going(threadId)?.message ?? null;
-const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
-export const replyingThreads = (): string[] => streaming().map(([id]) => id);
-export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
-export const replyFailed = (threadId: string): boolean => failed.has(threadId);
+export { isGoing, liveReply, replyFailed, replyingThreads, replyStarts } from "./replies";
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
-
-/** Whether a reply's going in the chat: being set up, or streaming. */
-export const isGoing = (threadId: string): boolean => !!going(threadId);
 
 /**
  * The user's Stop: the reply ends now, and what it hadn't taken in of what was sent as it went is sent at once (settle),
@@ -96,7 +71,10 @@ export async function interrupt(threadId: string, keepSteers = false): Promise<v
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
 export function replyTo(threadId: string): void {
-  if (replies.has(threadId)) return;
+  const was = replies.get(threadId);
+  // One that's over, settling: it asks for its next itself.
+  if (was?.state === "going" && was.over) was.more = true;
+  if (was) return;
   replies.set(threadId, { state: "asked" });
   const askPage = (tries: number) => {
     emit("chat:reply", threadId);
@@ -134,11 +112,16 @@ async function workLeftOn(threadId: string, id: number): Promise<boolean> {
  */
 async function settle(threadId: string, reply: Going): Promise<void> {
   const steered = !reply.keepSteers && ((await reply.take()).length > 0 || reply.undelivered);
-  if (!steered && (reply.stopped || failed.has(threadId))) return;
-  const thread = await app().store.thread(threadId);
-  if (!thread || thread.archivedAt) return;
-  const after = thread.messages.slice(thread.messages.map((m) => m.role).lastIndexOf("assistant") + 1);
-  if (steered || after.some((m) => m.role === "user" && forAgent(userCall(m.text)))) replyTo(threadId);
+  const ends = !steered && (reply.stopped || failed.has(threadId));
+  const thread = await app().store.thread(threadId).catch(() => null);
+  const messages = ends || !thread ? [] : thread.messages;
+  const after = messages.slice(messages.map((m) => m.role).lastIndexOf("assistant") + 1);
+  const asked = reply.more === true || after.some((m) => m.role === "user" && forAgent(userCall(m.text)));
+  const again = !!thread && !thread.archivedAt && (steered || (!reply.stopped && asked));
+  // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
+  // board's row of its task would flash Ready and back).
+  if (replies.get(threadId) === reply) replies.delete(threadId);
+  if (again) replyTo(threadId);
 }
 
 /** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to. */
@@ -301,17 +284,21 @@ export async function reply(id: string): Promise<void> {
     const [turn] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
     entry.since = Date.now();
     app().onChange();
+    // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
     void run(turn).finally(() => {
-      replies.delete(id);
-      app().onChange();
-      void settle(id, entry);
-      ended(id, outcomeOf(id, entry));
+      entry.over = true;
+      void settle(id, entry).finally(() => {
+        app().onChange();
+        ended(id, outcomeOf(id, entry));
+      });
     });
   } catch (err) {
     replies.delete(id);
     failed.set(id, null);
     // What was sent as it was set up: sent, as messages, all at once.
     void takeSteers(id);
+    // Shown replying while it was asked or set up: not any more.
+    app().onChange();
     throw err;
   }
 }

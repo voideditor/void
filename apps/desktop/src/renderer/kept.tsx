@@ -31,14 +31,19 @@ export function useBoxes(ids: readonly string[], className = "kept-view") {
   return boxes;
 }
 
+/** What's shown: one, or one in each half of a split column (docs/design.md, The side column). */
+type Front = string | readonly string[] | undefined;
+const frontOf = (shown: Front): readonly string[] => (typeof shown === "string" ? [shown] : (shown ?? []));
+
 /**
- * The views shown last (`kept`), the shown one first, `most` at most, each kept while it's there (`exists`); and their boxes,
+ * The views shown last (`kept`), the shown ones first, `most` at most, each kept while it's there (`exists`); and their boxes,
  * one made as a view's first kept, gone once it isn't.
  */
-export function useKept(shown: string | undefined, exists: (id: string) => boolean, most: number, className?: string) {
+export function useKept(shown: Front, exists: (id: string) => boolean, most: number, className?: string) {
   const [ids, setIds] = useState<string[]>([]);
+  const front = frontOf(shown);
   // Those gone since (a tab closed) take no room from those still there.
-  if (shown && ids[0] !== shown) setIds([shown, ...ids.filter((id) => id !== shown && exists(id))].slice(0, most));
+  if (front.some((id, i) => ids[i] !== id)) setIds([...front, ...ids.filter((id) => !front.includes(id) && exists(id))].slice(0, most));
   const kept = ids.filter(exists);
   return { kept, boxes: useBoxes(kept, className) };
 }
@@ -84,17 +89,18 @@ export function KeptPlace({ box }: { box: HTMLDivElement | null }) {
 }
 
 /**
- * Views kept drawn at the window's top (`kept`), each into its box: as `view` draws it while it can (its page is the one
- * shown), else as it was last drawn; the one `shown` in its place (KeptPlace) in the page.
+ * Views kept drawn at the window's top (`kept`), each into its box: as `view` draws it while it can (its page is one shown),
+ * else as it was last drawn; those `shown` each in its place (KeptPlace) in the page.
  */
-export function KeptViews({ kept, boxes, shown, view }: { kept: readonly string[]; boxes: Map<string, HTMLDivElement>; shown: string | undefined; view: (id: string) => ReactNode }) {
+export function KeptViews({ kept, boxes, shown, view }: { kept: readonly string[]; boxes: Map<string, HTMLDivElement>; shown: Front; view: (id: string) => ReactNode }) {
   const [last] = useState(() => new Map<string, ReactNode>());
+  const front = frontOf(shown);
   for (const id of last.keys()) if (!kept.includes(id)) last.delete(id);
   return kept.map((id) => {
     const now = view(id);
     if (now !== undefined) last.set(id, now);
     const box = boxes.get(id);
-    return box && last.has(id) && createPortal(<Shown.Provider value={id === shown}>{last.get(id)}</Shown.Provider>, box, id);
+    return box && last.has(id) && createPortal(<Shown.Provider value={front.includes(id)}>{last.get(id)}</Shown.Provider>, box, id);
   });
 }
 

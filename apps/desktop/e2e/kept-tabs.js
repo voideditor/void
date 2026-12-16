@@ -117,7 +117,23 @@ async function run(page) {
   await page.locator('.file-node[data-path="src"]').click();
   await page.locator('.file-node[data-path="src/long.ts"]').click();
   await page.locator(".file-editor .cm-content").first().waitFor();
-  await page.locator(".file-editor-pane .cm-scroller").evaluate((el) => (el.scrollTop = 600));
+  // Scrolled down, as the editor has it once it's measured what it shows (in a half of the column, it may move its scroll a
+  // few pixels then, keeping its top line whole): that's where it's left.
+  const scrolled = await page.locator(".file-editor-pane .cm-scroller").evaluate(
+    (el) =>
+      new Promise((done) => {
+        el.scrollTop = 600;
+        let last = -1;
+        let same = 0;
+        const tick = () => {
+          same = el.scrollTop === last ? same + 1 : 0;
+          last = el.scrollTop;
+          if (same >= 3) done(Math.round(last));
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
   await page.locator('.file-node[data-path="src/cart.ts"]').click();
   await page.waitForFunction(() => document.querySelector(".file-tab.selected .label")?.textContent === "cart.ts");
   const filesPlace = () =>
@@ -126,7 +142,7 @@ async function run(page) {
       top: Math.round(document.querySelector(".file-editor-pane .cm-scroller")?.scrollTop ?? -1),
       open: !!document.querySelector('.file-node[data-path="src/long.ts"]'),
     }));
-  await back("the first file's tab again", page.locator(".file-tab", { hasText: "long.ts" }).locator(".file-tab-main"), filesPlace, { file: "long.ts", top: 600, open: true });
+  await back("the first file's tab again", page.locator(".file-tab", { hasText: "long.ts" }).locator(".file-tab-main"), filesPlace, { file: "long.ts", top: scrolled, open: true });
   // Its editor kept, edits and all: what's typed, then undone once it's shown again.
   const firstLine = async () => {
     await page.locator(".file-editor-pane .cm-scroller").evaluate((el) => (el.scrollTop = 0));

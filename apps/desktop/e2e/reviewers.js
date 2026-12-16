@@ -140,9 +140,9 @@ const chat = (id) => saved().find((t) => t.id === id);
   await sleep(500);
   fs.writeFileSync(path.join(TASK, "notes.md"), "do not ship this yet\n");
   await tab("Swarm Manager").click();
-  await page.locator('button[aria-label="Side panel"]').click();
-  await page.locator('.side-tabs button[aria-label="New tab"]').click();
-  await page.locator(".side-new-option", { hasText: "Side Chat" }).click();
+  // Its column's shown, as a task's starts (its board above): a new tab in its top half, by that half's +.
+  await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
+  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Side Chat" }).click();
   const sideBox = page.locator('[data-pane="side"] .thread-composer textarea');
   await sideBox.fill("Look over the notes");
   await sideBox.press("Enter");
@@ -154,7 +154,7 @@ const chat = (id) => saved().find((t) => t.id === id);
     "a side chat's reply ending, the work changed: no round for the reviewer",
     { side: !!sideChat, reviewer: chat(agent.id)?.messages.map((m) => m.text.slice(0, 40)) },
   );
-  // Its tab closed (archived with it), the column shut: the Swarm Manager's chat alone, as before.
+  // Its tab closed (archived with it), the column hidden: the Swarm Manager's chat alone.
   await page.locator('button[aria-label="Close Side Chat 1"]').click();
   await page.locator('button[aria-label="Side panel"]').click();
   await until(async () => (await page.locator('[data-pane="side"] .thread-composer').count()) === 0, 5000);

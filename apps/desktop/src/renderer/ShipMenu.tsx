@@ -1,12 +1,13 @@
-import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, Settings, type LucideIcon } from "lucide-react";
 import { Collapsible, DropdownMenu, Switch } from "radix-ui";
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { flowOf, gated, isShipMode, LOOPS, SHIP, SHIP_MODES, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
+import { firstSettings, flowOf, gated, isShipMode, LOOPS, SHIP, SHIP_MODES, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
 import { api } from "./api";
 import { usePopupBounds } from "./popups";
 import { updateState } from "./queries";
 import { ShipDiagram } from "./ShipDiagram";
-import type { DiagramPart } from "./shipLayout";
+import { modePicked } from "./shipView";
+import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
 /** Each mode's icon: Push's and Auto-push's a push, the others' a pull request. */
@@ -22,22 +23,54 @@ const change = (mode: ShipMode, key: keyof ShipSettings, value: boolean | number
     (state) => ({ ...state, ship: { ...state.ship, settings: { ...state.ship.settings, [mode]: { ...state.ship.settings[mode], [key]: value } } } }),
   );
 
-/** Max loops, under Fix failures: how many times at most what fails is fixed, one less or one more at a time (1 to LOOPS.most). */
+/**
+ * A row's reset (docs/design.md, Ship button): there only while its setting isn't as it first was, an icon button as every
+ * small one is (RotateCcw, its tooltip saying what it does), before the row's own control, so nothing moves as it comes and
+ * goes; clicked, the setting's as it first was. Its click is its own (not the row's label's).
+ */
+function Reset({ mode, settings, setting }: { mode: ShipMode; settings: ShipSettings; setting: keyof ShipSettings }) {
+  const first = firstSettings(mode)[setting];
+  if (settings[setting] === first) return null;
+  return (
+    <Tip label="Reset to default">
+      <button
+        type="button"
+        className="icon-button small ship-reset"
+        aria-label="Reset to default"
+        onClick={(e) => {
+          e.preventDefault();
+          change(mode, setting, first);
+        }}
+      >
+        <RotateCcw size={12} />
+      </button>
+    </Tip>
+  );
+}
+
+/**
+ * Max loops, the last row, there only while Fix failures is on (the loop it counts): how many times at most what fails is
+ * fixed, one less or one more at a time (1 to LOOPS.most), kept while it's away; never off: at either end, a click leaves it there.
+ */
 function Loops({ mode, settings, shown }: { mode: ShipMode; settings: ShipSettings; shown: boolean }) {
-  const { loops, fix } = settings;
+  const { loops } = settings;
+  const to = (by: number) => Math.min(LOOPS.most, Math.max(1, loops + by));
   // − and + say what they do: no tooltips.
-  const step = (by: number, label: string, Icon: typeof Minus, can: boolean) => (
-    <button type="button" className="icon-button small" aria-label={label} disabled={!shown || !fix || !can} onClick={() => change(mode, "loops", loops + by)}>
+  const step = (by: number, label: string, Icon: typeof Minus) => (
+    <button type="button" className="icon-button small" aria-label={label} disabled={!shown} onClick={() => to(by) !== loops && change(mode, "loops", to(by))}>
       <Icon size={12} />
     </button>
   );
   return (
-    <div className="ship-setting ship-loops" data-shown={shown || undefined} data-off={!fix || undefined}>
+    <div className="ship-setting ship-loops" data-shown={shown || undefined}>
       <span className="label">Max loops</span>
-      <span className="ship-loops-stepper">
-        {step(-1, "Fewer loops", Minus, loops > 1)}
-        <span className="ship-loops-value">{loops}</span>
-        {step(1, "More loops", Plus, loops < LOOPS.most)}
+      <span className="ship-setting-end">
+        {shown && <Reset mode={mode} settings={settings} setting="loops" />}
+        <span className="ship-loops-stepper">
+          {step(-1, "Fewer loops", Minus)}
+          <span className="ship-loops-value">{loops}</span>
+          {step(1, "More loops", Plus)}
+        </span>
       </span>
     </div>
   );
@@ -45,62 +78,65 @@ function Loops({ mode, settings, shown }: { mode: ShipMode; settings: ShipSettin
 
 /**
  * Beside the list, the mode pointed at (else the one picked): its diagram, and under it, on the modes that go by themselves,
- * Settings under it, which opens (and shuts) their switches under it at once, nothing over them moving: Fix
- * failures (the loop), Max loops under it, and Push anyway (Merge anyway: the last arrow's words) on the two that take their
- * last step themselves; a mode you click does nothing by itself, so it has none (Settings there all the same, off). A row a
- * mode can never use isn't shown, its room kept, so nothing moves. Open or shut, it stays so for every mode. A
- * switch pointed at (or focused): its one part of the diagram as a click would make it, faded, nothing else changing;
- * clicked, it's so, as it is (till it's pointed at again).
+ * Settings (the app's gear before it) under it, which opens (and shuts) their switches under it at once, nothing over them
+ * moving: Fix failures (the loop), Push anyway (Merge anyway: the last arrow's words) on the two that take their last step
+ * themselves, and last, while Fix failures is on, Max loops; a mode you click does nothing by itself, so it has none (Settings
+ * there all the same). A row a
+ * mode can never use isn't there: Settings open is as tall as its rows. Open or shut, it stays so for every mode. Pointing at a
+ * switch changes nothing in the diagram: clicked, its part changes there. A row whose setting isn't as it first was has a
+ * reset of its own (Reset). Nothing's ever off or dimmed: Settings opens and shuts on every mode (a mode you click has none
+ * to show).
  */
 function ShipCard({ mode, settings, more, onMore }: { mode: ShipMode; settings: ShipSettings; more: boolean; onMore: (open: boolean) => void }) {
-  const [pointed, setPointed] = useState<DiagramPart | null>(null);
   const { auto, kind } = SHIP[mode];
-  const row = (key: "fix" | "anyway", label: string, part: DiagramPart, shown: boolean) => (
-    <label className="ship-setting" data-shown={shown || undefined} onPointerEnter={() => shown && setPointed(part)} onPointerLeave={() => setPointed(null)}>
+  const row = (key: "fix" | "anyway", label: string, shown: boolean) => (
+    <label className="ship-setting" data-shown={shown || undefined}>
       <span className="label">{label}</span>
-      <Switch.Root
-        className="switch"
-        checked={settings[key]}
-        disabled={!shown}
-        onCheckedChange={(on) => (change(mode, key, on), setPointed(null))}
-        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setPointed(part)}
-        onBlur={() => setPointed(null)}
-      >
-        <Switch.Thumb className="switch-thumb" />
-      </Switch.Root>
+      <span className="ship-setting-end">
+        {shown && <Reset mode={mode} settings={settings} setting={key} />}
+        <Switch.Root className="switch" checked={settings[key]} disabled={!shown} onCheckedChange={(on) => change(mode, key, on)}>
+          <Switch.Thumb className="switch-thumb" />
+        </Switch.Root>
+      </span>
     </label>
   );
   return (
     <div className="menu ship-card" onKeyDown={ownKeys}>
       <div className="ship-head">
-        <ShipDiagram flow={flowOf(mode, settings)} pointed={pointed} />
+        <ShipDiagram flow={flowOf(mode, settings)} />
       </div>
-      <Collapsible.Root className="ship-more" open={more} onOpenChange={onMore} disabled={!auto}>
+      <Collapsible.Root className="ship-more" open={more} onOpenChange={onMore}>
         <Collapsible.Trigger className="ship-more-toggle">
-          <span className="label">Settings</span>
+          <span className="ship-more-label">
+            <Settings size={14} aria-hidden />
+            <span className="label">Settings</span>
+          </span>
           <ChevronDown size={14} aria-hidden />
         </Collapsible.Trigger>
         <Collapsible.Content className="ship-settings">
-          {row("fix", "Fix failures", "loop", auto)}
-          <Loops mode={mode} settings={settings} shown={auto} />
-          {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, "gate", gated(mode))}
+          {row("fix", "Fix failures", auto)}
+          {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, gated(mode))}
+          <Loops mode={mode} settings={settings} shown={auto && settings.fix} />
         </Collapsible.Content>
       </Collapsible.Root>
     </div>
   );
 }
 
-/** The mode picked: kept at once, the page first (every task's run of the one before gone with it). */
-const pick = (mode: ShipMode) => void updateState(() => api.setShipMode(mode), (state) => ({ ...state, ship: { ...state.ship, mode, picked: true, runs: {} } }));
+/** The mode picked: kept at once, the page first (every task's run of the one before gone with it, each to begin again by itself). */
+const pick = (mode: ShipMode) => {
+  modePicked();
+  void updateState(() => api.setShipMode(mode), (state) => ({ ...state, ship: { ...state.ship, mode, picked: true, runs: {} } }));
+};
 
 /** Between the menu and the button: the menu over it, its left edge the arrow's (moved left only as far as it must, to fit). */
 const GAP = 6;
 
 /**
  * Settings shut, the menu's height (and its list's) kept; open, how far it reaches down past where it sat: as much as it
- * grew, so its top, its list and the diagram stay where they are.
+ * grew, for the mode shown (its rows), so its top, its list and the diagram stay where they are.
  */
-function useDrop(more: boolean) {
+function useDrop(more: boolean, rows: string) {
   const content = useRef<HTMLDivElement>(null);
   const shut = useRef(0);
   const [drop, setDrop] = useState(0);
@@ -115,7 +151,7 @@ function useDrop(more: boolean) {
   useLayoutEffect(() => {
     const height = content.current?.offsetHeight ?? 0;
     setDrop(more ? Math.max(0, height - shut.current) : 0);
-  }, [more]);
+  }, [more, rows]);
   return { content, drop, mark };
 }
 
@@ -154,10 +190,10 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
   const [pointed, setPointed] = useState<ShipMode | null>(null);
   // Settings open or shut: the same for every mode, till it's clicked again (shut each time the menu opens).
   const [more, setMore] = useState(false);
-  const { content, drop, mark } = useDrop(more);
-  const { arrow, moved } = useStill(open, ship);
   // The one pointed at last stays shown while the pointer crosses to its card; out of the menu, the one picked again, at once.
   const shown = pointed ?? ship.mode;
+  const { content, drop, mark } = useDrop(more, `${shown} ${ship.settings[shown].fix}`);
+  const { arrow, moved } = useStill(open, ship);
   const toggle = (next: boolean) => {
     if (next && !ship.opened) opened();
     setOpen(next);

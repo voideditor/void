@@ -56,7 +56,7 @@
  */
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
-.list-item.task-row[data-selected]::before,
+.list-item.task-row:is([data-selected], [data-current])::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
@@ -73,7 +73,7 @@
 .settings-nav-item[data-state="active"],
 .file-node.selected,
 .file-tab.selected,
-.schedule-option[data-state="on"],
+.schedule-option[data-state="active"],
 .schedule-day[data-state="on"] {
   background: var(--selected);
 }
@@ -1212,33 +1212,72 @@
   -webkit-app-region: no-drag;
 }
 
+/* A menu holding a schedule: as wide as it is (wider than a menu's most). */
+.menu:has(> div > .schedule) {
+  max-width: none;
+}
+
 /*
- * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's): Never, Hourly, Daily, Weekly, words across it;
- * a week's days under them, round, each its letter (its name its label); then At and its time (a minute past the hour,
- * hourly); then, on a task's, when it's next asked, --muted. Pointed at --hover, picked --selected, as every option.
+ * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
+ * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
+ * in --text (pointed at --hover, picked --selected); past a line at their right, the picked one's fields, a line each: its
+ * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
+ * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
+ * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
  */
 .schedule {
-  display: grid;
-  gap: 6px;
-  width: 252px;
+  display: flex;
+  gap: 12px;
+  width: 384px;
 }
 
 .schedule-every {
   display: flex;
+  flex: none;
+  flex-direction: column;
   gap: 2px;
+  width: 96px;
 }
 
 .schedule-option {
-  flex: 1;
   height: var(--control-md);
+  padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
+  text-align: left;
+}
+
+.schedule-fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  outline: none;
+}
+
+.schedule-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-md);
+}
+
+.schedule-word {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.schedule-line > .schedule-word:first-child {
+  flex: none;
+  width: 44px;
 }
 
 .schedule-days {
   display: flex;
-  justify-content: space-between;
-  padding: 0 2px;
+  gap: 2px;
 }
 
 .schedule-day {
@@ -1246,17 +1285,6 @@
   height: var(--control-md);
   border-radius: 50%;
   color: var(--text);
-}
-
-.schedule-at {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-left: 8px;
-}
-
-.schedule-at-word {
-  color: var(--muted);
 }
 
 .input.schedule-time {
@@ -1269,15 +1297,24 @@
   display: none;
 }
 
-.input.schedule-minute {
-  width: 44px;
+.input.schedule-number {
+  width: 40px;
   padding: 0;
   text-align: center;
 }
 
 .schedule-next {
-  padding: 0 8px 2px;
+  display: flex;
+  align-items: center;
+  height: var(--control-md);
   color: var(--muted);
+}
+
+/* Repeats' Save, at the fields' bottom right (Schedule.tsx, ScheduleDraft). */
+.schedule-save {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
 }
 
 /*
@@ -1366,17 +1403,47 @@
  * --on-banner, 500, the same for every mode; its icon and words, then its arrow (`ChevronDown`, 12) after a line. Pointed at,
  * or its menu open, each half a film of its words' color over it; its words while its run's at it, none.
  */
+/* Its clouds' colors (the sky's), so they can ease as it blends into the input box. */
+@property --ship-cloud-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ship-cloud-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 .ship-button {
+  /* Its round ends' radius (half its height). */
+  --ship-r: calc(var(--control-md) / 2);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   flex: none;
   height: var(--control-md);
-  border-radius: var(--radius-full);
-  background: var(--banner-create);
+  border-radius: var(--ship-r);
+  background-color: var(--banner-create);
   color: var(--on-banner);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  transform-origin: 50% 100%;
+  /* To and from the input box's tag (below): its size, its words, its top corners, its colors and its shadow ease. */
+  transition:
+    box-shadow 0.3s ease,
+    height 0.3s var(--ship-size-ease),
+    font-size 0.3s var(--ship-size-ease),
+    border-top-left-radius 0.3s var(--ship-size-ease),
+    border-top-right-radius 0.3s var(--ship-size-ease),
+    background-color 0.3s ease,
+    color 0.3s ease,
+    --ship-cloud-a 0.3s ease,
+    --ship-cloud-b 0.3s ease;
+  --ship-size-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   -webkit-app-region: no-drag;
 }
 
@@ -1418,7 +1485,7 @@
   justify-content: center;
   width: 30px;
   padding-right: 2px;
-  border-left: 1px solid color-mix(in srgb, var(--on-banner) 55%, transparent);
+  border-left: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 
@@ -1436,7 +1503,7 @@
 
 .ship-button > button:hover,
 .ship-button > button[data-state="open"] {
-  background: color-mix(in srgb, var(--on-banner) 12%, transparent);
+  background: color-mix(in srgb, currentcolor 12%, transparent);
 }
 
 .ship-button > .ship-button-main[aria-disabled="true"] {
@@ -1447,27 +1514,18 @@
 /*
  * Auto-push and Auto-merge (design 289), the modes that go by themselves to their end: the void's ink, black on a light page
  * and whitish on a dark one, its words the other way; a blue cloud at its top left, a violet one at its bottom right; over
- * them, still, small white stars and larger blue to violet ones (two tiles, as masks); along its bottom, 14 in from either
- * end, half a pixel of the rainbow at 70% (291). Its line and arrow as the green's, a touch stronger than the design's.
- * Picked, once: it swells a hair and glows, its stars come up and a sheen crosses it (0.8s); else nothing moves.
+ * them, still, small white stars and larger blue to violet ones (two tiles, as masks). Its line and arrow as the green's, a
+ * touch stronger than the design's.
+ * Picked, once: three shooting stars cross it as its stars come up (.ship-starfall); else nothing moves.
  */
 .ship-button[data-look="sky"] {
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(70px 20px at 22% -10%, rgb(96 165 250 / 0.75), transparent 100%),
-    radial-gradient(70px 20px at 78% 110%, rgb(192 132 252 / 0.75), transparent 100%),
-    var(--auto-ink);
+  --ship-cloud-a: rgb(96 165 250 / 0.75);
+  --ship-cloud-b: rgb(192 132 252 / 0.75);
+  background-color: var(--auto-ink);
+  background-image:
+    radial-gradient(70px 20px at 22% -10%, var(--ship-cloud-a), transparent 100%),
+    radial-gradient(70px 20px at calc(100% - 31px) 110%, var(--ship-cloud-b), transparent 100%);
   color: var(--on-auto);
-}
-
-.ship-button[data-look="sky"] > button:hover,
-.ship-button[data-look="sky"] > button[data-state="open"] {
-  background: color-mix(in srgb, var(--on-auto) 12%, transparent);
-}
-
-.ship-button[data-look="sky"] .ship-button-more {
-  border-left-color: color-mix(in srgb, var(--on-auto) 55%, transparent);
 }
 
 .ship-sky {
@@ -1477,6 +1535,7 @@
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
+  transition: opacity 0.3s ease;
 }
 
 .ship-sky::before,
@@ -1498,75 +1557,353 @@
   mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
 }
 
-/* 291's hairline. To lose it: this rule and its span in ShipButton. */
-.ship-hairline {
+/*
+ * The modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat: not floating over its input box but sat on
+ * it as its tab, quiet, a tag rather than a button: 20 high (--control-xs), its words --text-sm, its icon and arrow 12, its
+ * arrow 24 wide; dropped the 8 onto the box's top edge (and 1 over its line), its bottom corners square, flaring out into the
+ * edge on both sides (::before and ::after: a concave quarter circle each, 7 across, its own color), its shadow a hair,
+ * upward. Its color and all in it as they were; a mode you click floats again. Between
+ * the two, once (never as it's first shown; none where motion's reduced), it moves like jelly: it falls onto the box and
+ * squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches up, the flares
+ * drawn back in, and springs off to float (0.58s), its size, words, corners and shadow easing between the two (0.3s). Only
+ * those repaint as it moves (a small button, for under a second); the rest is the compositor's.
+ */
+.thread-suggestion .ship-button[data-attached] {
+  --ship-r: calc(var(--control-xs) / 2);
+  height: var(--control-xs);
+  border-radius: var(--ship-r) var(--ship-r) 0 0;
+  box-shadow: 0 -1px 4px rgb(0 0 0 / 0.08);
+  font-size: var(--text-sm);
+  transform: translateY(9px);
+}
+
+.thread-suggestion .ship-button > .ship-button-main {
+  transition: padding 0.3s var(--ship-size-ease);
+}
+
+.thread-suggestion .ship-button[data-attached] > .ship-button-main {
+  padding: 0 8px 0 9px;
+  border-radius: var(--ship-r) 0 0;
+}
+
+.thread-suggestion .ship-button > .ship-button-more {
+  transition: width 0.3s var(--ship-size-ease);
+}
+
+.thread-suggestion .ship-button[data-attached] > .ship-button-more {
+  width: 24px;
+  border-radius: 0 var(--ship-r) 0 0;
+}
+
+.thread-suggestion .ship-button :is(.ship-button-face, .ship-button-more) > svg {
+  transition:
+    width 0.3s var(--ship-size-ease),
+    height 0.3s var(--ship-size-ease);
+}
+
+.thread-suggestion .ship-button[data-attached] .ship-button-face {
+  gap: 5px;
+}
+
+.thread-suggestion .ship-button[data-attached] :is(.ship-button-face, .ship-button-more) > svg {
+  width: 12px;
+  height: 12px;
+}
+
+.thread-suggestion .ship-button::before,
+.thread-suggestion .ship-button::after {
+  content: "";
   position: absolute;
-  right: 14px;
   bottom: 0;
-  left: 14px;
-  height: 0.5px;
-  background: linear-gradient(90deg, transparent, var(--rainbow-1) 15%, var(--rainbow-2) 32%, var(--rainbow-3) 50%, var(--rainbow-4) 68%, var(--rainbow-5) 85%, transparent);
-  opacity: 0.7;
+  width: 7px;
+  height: 7px;
+  background-color: inherit;
+  pointer-events: none;
+  scale: 0;
 }
 
-/* Picked, once (0.8s): it swells a hair and glows in its stars' colors, its stars come up, a sheen crosses it; then still. */
-.ship-button[data-flourish] {
-  animation: ship-glow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+.thread-suggestion .ship-button::before {
+  right: 100%;
+  -webkit-mask: radial-gradient(circle at 0 0, transparent 6.5px, #000 7px);
+  mask: radial-gradient(circle at 0 0, transparent 6.5px, #000 7px);
+  transform-origin: 100% 100%;
 }
 
-.ship-button[data-flourish] .ship-sky::before,
-.ship-button[data-flourish] .ship-sky::after {
-  animation: ship-stars-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.thread-suggestion .ship-button::after {
+  left: 100%;
+  -webkit-mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
+  mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
+  transform-origin: 0 100%;
 }
 
-.ship-gleam {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -55%;
-  width: 55%;
-  background: linear-gradient(100deg, transparent 8%, color-mix(in srgb, var(--auto-star-a) 60%, transparent) 36%, var(--auto-gleam) 50%, color-mix(in srgb, var(--auto-star-b) 60%, transparent) 64%, transparent 92%);
-  animation: ship-gleam 0.8s cubic-bezier(0.45, 0, 0.2, 1) both;
+/* The sky's violet cloud reaches its bottom right: its right flare carries it on from where it lies (31 in from the right, a tenth of its height under it), so there's no seam. */
+.thread-suggestion .ship-button[data-look="sky"]::after {
+  background-image: radial-gradient(70px 20px at -31px calc(var(--control-xs) * 0.1 + 7px), var(--ship-cloud-b), transparent 100%);
 }
 
-@keyframes ship-glow {
-  35% {
-    box-shadow:
-      0 2px 8px rgb(0 0 0 / 0.16),
-      0 0 18px 3px color-mix(in srgb, var(--auto-star-b) 55%, transparent);
-    transform: scale(1.035);
+/*
+ * Sat on the box, it blends in: Auto-push's and Auto-merge's, once its shooting stars are done, slowly fades (1.8s) to very
+ * close to the box's own color (--input with 6% of --text), its words --muted, its clouds and stars all but gone; picked
+ * again, its sky comes back at once while its stars fall, then it blends in again. As it's first shown, it's already so.
+ */
+.thread-suggestion .ship-button[data-attached][data-look="sky"]:not([data-starfall]) {
+  --ship-cloud-a: rgb(96 165 250 / 0.06);
+  --ship-cloud-b: rgb(192 132 252 / 0.06);
+  background-color: color-mix(in srgb, var(--input), var(--text) 6%);
+  color: var(--muted);
+  transition:
+    box-shadow 0.3s ease,
+    height 0.3s var(--ship-size-ease),
+    font-size 0.3s var(--ship-size-ease),
+    border-top-left-radius 0.3s var(--ship-size-ease),
+    border-top-right-radius 0.3s var(--ship-size-ease),
+    background-color 1.8s ease-in-out 0.25s,
+    color 1.8s ease-in-out 0.25s,
+    --ship-cloud-a 1.8s ease-in-out 0.25s,
+    --ship-cloud-b 1.8s ease-in-out 0.25s;
+}
+
+.thread-suggestion .ship-button[data-attached][data-look="sky"]:not([data-starfall]) .ship-sky {
+  opacity: 0.2;
+  transition: opacity 1.8s ease-in-out 0.25s;
+}
+
+/* Auto-PR's, sat on the box: no color of its own, the box's (--input), its words --muted. */
+.thread-suggestion .ship-button[data-attached]:not([data-look="sky"]) {
+  background-color: var(--input);
+  color: var(--muted);
+}
+
+.thread-suggestion .ship-button[data-attached]::before,
+.thread-suggestion .ship-button[data-attached]::after {
+  scale: 1;
+}
+
+.thread-suggestion .ship-button[data-morph="attach"] {
+  animation: ship-attach 0.62s both;
+}
+
+.thread-suggestion .ship-button[data-morph="attach"]::before,
+.thread-suggestion .ship-button[data-morph="attach"]::after {
+  animation: ship-flare-in 0.62s both;
+}
+
+.thread-suggestion .ship-button[data-morph="detach"] {
+  animation: ship-detach 0.58s both;
+}
+
+.thread-suggestion .ship-button[data-morph="detach"]::before,
+.thread-suggestion .ship-button[data-morph="detach"]::after {
+  animation: ship-flare-out 0.58s both;
+}
+
+@keyframes ship-attach {
+  0% {
+    border-bottom-right-radius: var(--ship-r);
+    border-bottom-left-radius: var(--ship-r);
+    transform: translateY(0);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.4);
+  }
+
+  36% {
+    border-bottom-right-radius: 5px;
+    border-bottom-left-radius: 5px;
+    transform: translateY(9px) scale(1.07, 0.86);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  60% {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+    transform: translateY(9px) scale(0.98, 1.04);
+    animation-timing-function: ease-in-out;
+  }
+
+  80% {
+    transform: translateY(9px) scale(1.01, 0.99);
+    animation-timing-function: ease-in-out;
+  }
+
+  100% {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+    transform: translateY(9px);
   }
 }
 
-@keyframes ship-stars-in {
+@keyframes ship-flare-in {
+  0%,
+  30% {
+    scale: 0;
+  }
+
+  58% {
+    scale: 1.3;
+  }
+
+  80% {
+    scale: 0.92;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes ship-detach {
+  0% {
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+    transform: translateY(9px);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.7, 0.4);
+  }
+
+  28% {
+    border-bottom-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    transform: translateY(7px) scale(0.95, 1.1);
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  58% {
+    border-bottom-right-radius: var(--ship-r);
+    border-bottom-left-radius: var(--ship-r);
+    transform: translateY(-2px) scale(1.03, 0.97);
+    animation-timing-function: ease-in-out;
+  }
+
+  80% {
+    transform: translateY(0.5px) scale(0.99, 1.01);
+    animation-timing-function: ease-in-out;
+  }
+
+  100% {
+    border-bottom-right-radius: var(--ship-r);
+    border-bottom-left-radius: var(--ship-r);
+    transform: none;
+  }
+}
+
+@keyframes ship-flare-out {
+  0% {
+    scale: 1;
+    animation-timing-function: ease-in;
+  }
+
+  12% {
+    scale: 1.15;
+  }
+
+  32%,
+  100% {
+    scale: 0;
+  }
+}
+
+/*
+ * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): three shooting stars (ShipButton),
+ * each a line of light with a bright head, white on the ink and violet on the light one, a third of a second apart at their
+ * own heights and slants, each across it all, quickening as a real one does (0.8s); meanwhile its stars come up (0.5s) and each
+ * twinkles once at its own pace, drawn one by one from the sky's own images at their own places (shipStars.ts), so as it ends
+ * they're the sky's, pixel for pixel; then all of it's gone, the images back. Only places, sizes and opacities move (the
+ * compositor's).
+ */
+.ship-button[data-starfall] .ship-sky::before,
+.ship-button[data-starfall] .ship-sky::after {
+  opacity: 0;
+}
+
+.ship-starfall {
+  position: absolute;
+  inset: 0;
+}
+
+.ship-star {
+  position: absolute;
+  transform-origin: var(--ox) var(--oy);
+  animation:
+    ship-star-in 0.5s ease-out 0.1s both,
+    ship-star-twinkle var(--p) ease-in-out var(--dl) both;
+}
+
+.ship-star[data-layer="w"] {
+  background: #fff;
+  -webkit-mask: url("./assets/ship/stars-white.png") var(--mx) var(--my) / 288px 96px;
+  mask: url("./assets/ship/stars-white.png") var(--mx) var(--my) / 288px 96px;
+}
+
+.ship-star[data-layer="c"] {
+  background: linear-gradient(90deg, var(--auto-star-a), var(--auto-star-b)) var(--bx) 0 / var(--bw) 100% no-repeat;
+  -webkit-mask: url("./assets/ship/stars-color.png") var(--mx) var(--my) / 288px 96px;
+  mask: url("./assets/ship/stars-color.png") var(--mx) var(--my) / 288px 96px;
+}
+
+@keyframes ship-star-in {
   from {
     opacity: 0;
-    transform: scale(1.12);
   }
 }
 
-@keyframes ship-gleam {
+@keyframes ship-star-twinkle {
+  0%,
+  100% {
+    scale: 1;
+  }
+
+  40% {
+    scale: var(--ps);
+  }
+}
+
+.ship-meteor {
+  position: absolute;
+  width: var(--tail);
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--auto-meteor) 55%, transparent) 65%, var(--auto-meteor));
+  opacity: 0;
+  transform-origin: 100% 50%;
+  rotate: var(--rot);
+  animation: ship-meteor 0.8s cubic-bezier(0.45, 0, 0.85, 0.55) var(--dl) both;
+}
+
+.ship-meteor::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -1.5px;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--auto-meteor);
+  box-shadow: 0 0 5px 1.5px color-mix(in srgb, var(--auto-meteor) 70%, transparent);
+}
+
+@keyframes ship-meteor {
+  from {
+    opacity: 0;
+    translate: 0 0;
+  }
+
+  12% {
+    opacity: 1;
+  }
+
+  78% {
+    opacity: 1;
+  }
+
   to {
-    transform: translateX(285%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ship-button[data-flourish],
-  .ship-button[data-flourish] .ship-sky::before,
-  .ship-button[data-flourish] .ship-sky::after {
-    animation: none;
-  }
-
-  .ship-gleam {
-    display: none;
+    opacity: 0;
+    translate: var(--tx) var(--ty);
   }
 }
 
 /*
  * Its menu (ShipMenu), over the button, its left edge the arrow's: two boxes, each a menu's, 6 apart: the modes (each its
  * icon, name and what it does, its key at its right), and the card of the one pointed at, its diagram over Settings. As tall
- * as each other; Settings open, the card reaches down past the list's bottom (over the button), so nothing else moves.
+ * as each other; Settings open, the card reaches down past the list's bottom (over the button) as far as its rows.
  */
 .ship-menu {
   --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -1634,7 +1971,7 @@
   padding: 10px 12px 3px;
 }
 
-/* Settings: past a line the card's width, a row as a menu's item, its chevron turned up while open; a mode with none, off (40%). */
+/* Settings: past a line the card's width, a row as a menu's item, its chevron turned up while open; on every mode, never off. */
 .ship-more {
   display: grid;
   gap: 2px;
@@ -1661,16 +1998,33 @@
   cursor: default;
 }
 
-.ship-more-toggle:not(:disabled):hover {
+.ship-more-toggle:hover {
   background: var(--hover);
-}
-
-.ship-more-toggle:disabled {
-  opacity: 0.4;
 }
 
 .ship-more-toggle > svg {
   color: var(--faint);
+}
+
+/* Its word after the app's Settings gear (`Settings`, 14), in its color. */
+.ship-more-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/*
+ * A row's own end: its control at the row's right, and before it, while its setting isn't as it first was, its reset (a small
+ * icon button, RotateCcw 12, the pointing hand over it: a button on a row), so the control never moves as it comes and goes.
+ */
+.ship-setting-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ship-setting .ship-reset {
+  cursor: pointer;
 }
 
 .ship-more-toggle[data-state="open"] > svg {
@@ -1703,18 +2057,17 @@
   background: var(--hover);
 }
 
-/* A row the mode shown can never use: not shown, its room kept, so nothing moves. */
+/* A row the mode shown can never use: not there, so Settings open is as tall as its rows. */
 .ship-setting:not([data-shown]) {
-  visibility: hidden;
+  display: none;
 }
 
-/* Max loops: its number between − and +, both small icon buttons; with Fix failures off, its words --faint and both off. */
-.ship-loops:hover {
-  background: none;
-}
-
-.ship-loops[data-off] > .label {
-  color: var(--faint);
+/*
+ * Max loops: a row as the switches' are (pointed at, --hover), its number between − and +, both small icon buttons, the
+ * pointing hand over them (buttons on a row that's pointed at), never off.
+ */
+.ship-loops .icon-button {
+  cursor: pointer;
 }
 
 .ship-loops-stepper {
@@ -1730,15 +2083,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ship-loops[data-off] .ship-loops-value {
-  color: var(--faint);
-}
-
 /*
  * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
- * --border, so they read as boxes on the menu's own background; arrows and the fix loop (forking from the arrow out of the middle
- * of Review's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a
- * box slides or fades, an arrow bends, in 0.3s.
+ * --border, raised on the menu (--raised: its own white on a light page, a step lighter on a dark one), so they read as boxes; arrows and the fix loop (forking from the arrow out of the
+ * middle of Test's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words
+ * under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a box
+ * slides or fades, an arrow bends, in 0.3s.
  */
 .ship-diagram {
   --ship-line: color-mix(in srgb, var(--text) 22%, var(--input));
@@ -1779,7 +2129,7 @@
   height: 28px;
   border: 1px solid var(--ship-line);
   border-radius: var(--radius-xs);
-  background: var(--input);
+  background: var(--raised);
   color: var(--text);
   transition:
     top 0.3s var(--ship-ease),
@@ -1819,11 +2169,6 @@
 
 .ship-diagram .off {
   opacity: 0;
-}
-
-/* A setting pointed at: its one part (the loop, or the last arrow's words) as a click would make it, faded; nothing else. */
-.ship-diagram .ghost {
-  opacity: 0.4;
 }
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
@@ -2485,18 +2830,6 @@
     transition: none;
     animation: none;
   }
-}
-
-/* Repeats' fields over its Save, at their right (Schedule.tsx, ScheduleDraft). */
-.schedule-draft {
-  display: grid;
-  gap: 8px;
-}
-
-.schedule-save {
-  display: flex;
-  justify-content: flex-end;
-  padding: 0 2px 2px;
 }
 
 /* A menu's button (MenuButton): one of its entries, so pointed at or keyed to, the film any button in its color has. */

@@ -1,6 +1,7 @@
 // The green button over a task's input box (docs/design.md, Ship button; main/ship.ts): its mode before one's picked (Create
 // PR for someone whose GitHub has a pull request of theirs, else Push), its menu (the five ways; beside them the card of the
-// one pointed at, its diagram and its switches, each switch changing its part of the diagram), and the modes that go by
+// one pointed at, its diagram and its switches, each switch changing its part of the diagram once it's clicked, Reset to
+// default once one isn't its first, nothing dimmed), and the modes that go by
 // themselves: once the task's agents are done, its reviews here waited for, what fails sent to its agent to fix (once a
 // commit), then its push or merge asked for once everything passes (or anyway), stopping with why when it can't go on, and
 // going on once its work moves on. The mock agent does nothing it's asked, so this check does it by hand: a commit, a push,
@@ -192,6 +193,8 @@ const until = async (fn, ms = 30000) => {
     return Math.round(Math.abs(words.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) * 10) / 10;
   });
   check(level < 1, "Settings level with the last mode's description beside it", level);
+  // Create PR's (a mode you click, with no settings): Settings there all the same, never off or dimmed
+  const settingsOff = await menu.locator(".ship-more-toggle").evaluate((t) => ({ disabled: t.disabled, opacity: getComputedStyle(t).opacity, color: getComputedStyle(t).color, cursor: getComputedStyle(t).cursor }));
   const card = () =>
     menu.evaluate((m) => ({
       boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
@@ -209,31 +212,55 @@ const until = async (fn, ms = 30000) => {
     [...m.querySelectorAll(".ship-list .menu-item")].map((i) => ({ name: i.querySelector(".label").textContent, filled: getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)", check: !!i.querySelector("svg.lucide-check") })),
   );
   check(
-    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["Create PR"]),
-    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (Create PR) a check in its key's place",
+    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["Manual PR"]),
+    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (Manual PR) a check in its key's place",
     looks,
   );
   const autoPush = await card();
+  const settingsOn = await menu.locator(".ship-more-toggle").evaluate((t) => ({ disabled: t.disabled, color: getComputedStyle(t).color }));
+  // Pointed at, a switch changes nothing in the diagram (a click does); Max loops' row lit as a switch's is, the pointing hand
+  // over its − and +; no Reset to default while every setting's its first
   await menu.locator(".ship-setting", { hasText: "Fix failures" }).hover();
-  const fixPointed = await until(async () => (await card()).faded.length > 0 && card(), 3000);
+  await sleep(300);
+  const fixPointed = await card();
   await menu.locator(".ship-setting", { hasText: "Push anyway" }).hover();
-  const anywayPointed = await until(async () => (await card()).faded[0]?.startsWith("gate") && card(), 3000);
+  await sleep(300);
+  const anywayPointed = await card();
+  await menu.locator(".ship-loops").hover();
+  const loopsRow = await menu.locator(".ship-loops").evaluate((r) => ({ lit: getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)", hand: getComputedStyle(r.querySelector(".icon-button")).cursor }));
+  const resetFirst = await menu.locator(".ship-reset").count();
   const settingSwitch = (name) => menu.locator(".ship-setting", { hasText: name }).locator(".switch");
   await settingSwitch("Push anyway").click();
-  await until(async () => (await card()).faded.length === 0, 3000);
-  const anyway = { ...(await card()), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000) };
-  await settingSwitch("Push anyway").click();
+  const anyway = { ...(await until(async () => ((c) => c.words[0] === "always" && c)(await card()), 3000)), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000), reset: await menu.locator(".ship-reset").count() };
+  // Reset to default: Push anyway off again, the button gone
+  await menu.locator(".ship-reset").click();
+  const reset = await until(async () => (await menu.locator(".ship-reset").count()) === 0 && readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.anyway === false && card(), 3000);
+  // Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again
+  const loopsKept = () => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.loops;
+  await menu.locator('.ship-loops button[aria-label="More loops"]').click();
+  const loops = { more: await until(() => loopsKept() === 4, 3000), reset: await menu.locator(".ship-loops .ship-reset").count() };
+  await menu.locator(".ship-loops .ship-reset").click();
+  loops.back = await until(() => loopsKept() === 3, 3000);
+  // Fix failures off: no loop, so no Max loops (kept for when it's back); on again, Max loops back, last
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 2, 3000);
   const unfixed = await card();
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 3, 3000);
-  const base = { boxes: ["Build", "Test", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
-  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
-  check(same(fixPointed, { ...base, faded: ["loop", "loop fail"] }), "Fix failures pointed at: the loop and its fail alone faded (a click would take it away), nothing else changed", fixPointed);
-  check(same(anywayPointed, { ...base, words: ["always", "fail"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
-  check(anyway.words[0] === "always" && same(anyway.faded, []) && anyway.kept?.anyway === true, "Push anyway clicked: always, there as it is (nothing faded); kept", anyway);
-  check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []), "Fix failures off: no loop", unfixed);
+  const refixed = await card();
+  const base = { boxes: ["Build", "Test", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Push anyway", "false"], ["Max loops", "3"]] };
+  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Push anyway off, Max loops 3", autoPush);
+  check(
+    !settingsOff.disabled && settingsOff.opacity === "1" && settingsOff.cursor !== "not-allowed" && !settingsOn.disabled && settingsOn.color === settingsOff.color,
+    "Settings under a mode you click: as Auto-push's, never off or dimmed, no not-allowed cursor",
+    { settingsOff, settingsOn },
+  );
+  check(same(fixPointed, base) && same(anywayPointed, base), "a switch pointed at: nothing in the diagram changes (only a click changes it)", { fixPointed, anywayPointed });
+  check(loopsRow.lit && loopsRow.hand === "pointer" && resetFirst === 0, "Max loops pointed at: lit as a switch's row, the pointing hand over its − and +; no Reset to default while every setting's its first", { loopsRow, resetFirst });
+  check(anyway.words[0] === "always" && anyway.kept?.anyway === true && anyway.reset === 1, "Push anyway clicked: always; kept; Reset to default there", anyway);
+  check(!!reset && reset.words[0] === "pass", "Reset to default clicked: Push anyway off again (pass), the button gone", reset);
+  check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []) && same(unfixed.switches, [["Fix failures", "false"], ["Push anyway", "false"]]), "Fix failures off: no loop, and no Max loops", unfixed);
+  check(!!loops.more && loops.reset === 1 && !!loops.back && same(refixed.switches, base.switches), "Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again; Fix failures on again, it's back, last", { loops, refixed: refixed.switches });
 
   // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
   // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
@@ -242,10 +269,20 @@ const until = async (fn, ms = 30000) => {
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
   // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
-  // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, its flourish once, then still
-  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, flourish: b.hasAttribute("data-flourish"), layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, ink: getComputedStyle(b).backgroundColor }));
-  const stillAfter = await until(async () => !(await button.evaluate((b) => b.hasAttribute("data-flourish") || !!b.querySelector(".ship-gleam"))), 3000);
-  check(lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.flourish && !!stillAfter, "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline), its flourish once, then still; Create PR's the green", { lookBefore, sky, stillAfter });
+  // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, it drops onto the input box as
+  // its tab, and a shooting star lights its stars (drawn one by one meanwhile), once; then still, sat on the box
+  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, attached: b.hasAttribute("data-attached"), morph: b.dataset.morph ?? null, layers: b.querySelectorAll(".ship-sky").length, hairline: !!b.querySelector(".ship-hairline"), meteor: !!b.querySelector(".ship-meteor"), stars: b.querySelectorAll(".ship-star").length }));
+  // While it moves, only places, sizes and opacities, its size, words, corners and shadow easing to the tag's (the
+  // compositor's, but for those small repaints: the page's own work never stalls it)
+  const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
+  const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-morph") && !b.hasAttribute("data-starfall") && b.getAnimations({ subtree: true }).length === 0), 8000);
+  const rest = await button.evaluate((b) => ({ left: b.querySelectorAll(".ship-meteor, .ship-star, .ship-star-glow").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius }));
+  const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "borderTopLeftRadius", "borderTopRightRadius", "boxShadow", "height", "width", "fontSize", "paddingLeft", "paddingRight", "backgroundColor", "color", "--ship-cloud-a", "--ship-cloud-b"]);
+  check(
+    lookBefore === null && sky.look === "sky" && sky.layers === 1 && !sky.hairline && sky.attached && sky.morph === "attach" && sky.meteor && sky.stars > 20 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && moving.length > 0 && moving.every((key) => allowed.has(key)),
+    "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); it drops onto the input box as its tab while a shooting star lights its stars, only places, sizes, opacities, its bottom corners and its shadow moving; then still, sat on the box (9 down, square bottom corners), nothing left running",
+    { lookBefore, sky, moving: [...new Set(moving)], stillAfter, rest },
+  );
   const picked = readJson(path.join(DATA, "ship.json"), {});
   check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
   const pushAsked = await until(() => asks().length === 1 && asks()[0], 40000);
@@ -255,12 +292,12 @@ const until = async (fn, ms = 30000) => {
   check(stopped?.why === "Not pushed" && (await main.textContent()) === "Push" && (await tipOf(main)) === "Not pushed", "the agent doesn't push: it stops, the button Push, saying why", stopped);
 
   // ---- pushed by hand: its run's done; with nothing to push (but a pull request still to open: Create PR's work), the button
-  // stays, Auto-push faded, saying why, so another mode can still be picked from it
+  // stays, Auto-push as it always is (not faded, saying what it does), so another mode can still be picked from it
   push();
   const done = await until(() => runOf() === null, 10000);
-  const faded = await until(async () => (await button.count()) === 1 && (await main.getAttribute("data-none")) !== null, 15000);
+  const resting = await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Auto-push" && (await main.getAttribute("data-none")) === null, 15000);
   const idle = { label: await main.textContent(), tip: await tipOf(main) };
-  check(done && faded && same(idle, { label: "Auto-push", tip: "Nothing to push" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push faded, saying so", { run: runOf(), buttons: await button.count(), idle });
+  check(done && resting && same(idle, { label: "Auto-push", tip: "Pushes if tests pass" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push as always, saying what it does", { run: runOf(), buttons: await button.count(), idle });
   // Its history has the push (its remote branch's log), for its row's See history
   const pushes = await until(async () => {
     const at = (await page.evaluate(async (task) => (await window.api.getStatus("p-demo"))[task]?.pushes ?? [], TASK))[0];
@@ -280,9 +317,16 @@ const until = async (fn, ms = 30000) => {
   // saying so
   commit("slow.md", "review slowly\n", "Take it slow");
   await say(page, "Take it slow");
-  await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true" && (await main.getAttribute("data-none")) === null, 20000);
+  await until(async () => runOf()?.stage === "reviewing" && (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true", 20000);
   const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
   check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for tests" }), "new work: its run begins, Auto-push not clicked, Waiting for tests", waiting);
+  // A mode that goes by itself is never clicked: a click asks nothing, no pointing hand over it
+  const asksNow = asks().length;
+  // (Playwright won't click what's marked disabled: forced, as a person's click would land.)
+  await main.click({ force: true });
+  await sleep(800);
+  const clicked = { asked: asks().length - asksNow, cursor: await main.evaluate((b) => getComputedStyle(b).cursor) };
+  check(same(clicked, { asked: 0, cursor: "default" }), "Auto-push clicked: nothing asked, no pointing hand (it goes by itself)", clicked);
 
   // ---- newer work, that a review fails (the slow review stale, canceled): its agent asked to fix it, once (round 1 of 3, what
   // it found); it doesn't, so it stops, saying why
@@ -326,7 +370,7 @@ const until = async (fn, ms = 30000) => {
 
   // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
   // stops, the button Merge PR, saying why
-  await until(async () => (await main.getAttribute("data-none").catch(() => null)) !== null, 15000);
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-push", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("FAILURE");
   await page.evaluate(() => window.api.setShipMode("auto-merge"));

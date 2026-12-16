@@ -548,6 +548,7 @@ svg {
  */
 .main,
 .kanban,
+.side-board,
 .page-pending,
 .remote-task {
   display: flex;
@@ -557,6 +558,7 @@ svg {
 }
 
 .kanban,
+.side-board,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -584,9 +586,41 @@ svg {
  * A project's board: its name (big) and ⋯; its tasks in groups, scrolled, in a column at most 1100 wide in the middle, at
  * least 28 in from its sides; then the new task's input box, as wide and as far in, kept at the bottom.
  */
-.kanban {
+.kanban,
+.side-board {
   --kanban-width: 1100px;
   --kanban-inset: 28px;
+}
+
+/*
+ * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
+ * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
+ * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
+ * then its lines under 480.
+ */
+.side-board {
+  --kanban-inset: 12px;
+  container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+  .side-board .list-item:is(.task-row, .bot-row) {
+    grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 56px 24px 14px 20px 32px 30px;
+  }
+
+  .side-board .task-prs {
+    display: none;
+  }
+}
+
+@container (max-width: 480px) {
+  .side-board .list-item:is(.task-row, .bot-row) {
+    grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 24px 14px 20px 32px 30px;
+  }
+
+  .side-board .task-lines {
+    display: none;
+  }
 }
 
 .kanban-scroll {
@@ -922,6 +956,8 @@ svg {
  */
 .thread-suggestion {
   position: relative;
+  /* Over what's under it: its button, sat on the input box as its tab, covers the box's top line. */
+  z-index: 1;
   flex: none;
   height: 0;
   padding: 0 32px;

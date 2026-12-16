@@ -8,10 +8,10 @@ import { scrollQuietly } from "./scroll";
 const KEPT_CHATS = 4;
 
 /**
- * The chats shown last (`kept`), the shown one first, each kept while it's there; and their boxes, by chat: one made as a
- * chat's first kept, gone once it isn't.
+ * The chats shown last (`kept`), the shown ones first (the side column's two halves can each show one), each kept while it's
+ * there; and their boxes, by chat: one made as a chat's first kept, gone once it isn't.
  */
-export const useKeptChats = (shown: string | undefined, threads: Thread[]) => useKept(shown, (id) => threads.some((t) => t.id === id), KEPT_CHATS, "kept-chat");
+export const useKeptChats = (shown: string | readonly string[] | undefined, threads: Thread[]) => useKept(shown, (id) => threads.some((t) => t.id === id), KEPT_CHATS, "kept-chat");
 
 /**
  * The chats shown last (`kept`), each drawn into its box, kept as it was: where it was scrolled, what was opened and typed in

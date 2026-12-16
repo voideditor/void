@@ -14,9 +14,9 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, closedSide, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closeFile, closeSide, openBrowser, openFile, openSide, type Panes } from "./sideTabs";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -161,13 +161,6 @@ const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: st
     instructIn(projectId, worktreePath, ask.text, skills.map((k) => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown") })));
   }, report);
 
-/** A task's run of the mode picked begun now (its green button clicked): GitHub connected first for one that makes a pull request. */
-const startShipping = (s: Shell) => (projectId: string, worktree: string, github: boolean) =>
-  void (async () => {
-    if (github && !(await s.connectGitHub(WHY.createPr, "cli"))) return;
-    await updateState(() => api.startShipping(projectId, worktree, false));
-  })().catch(report);
-
 /**
  * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
  * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
@@ -211,7 +204,6 @@ function taskActions(s: Shell) {
   return {
     instructIn,
     askWithSkill: askWithSkill(s, instructIn),
-    startShipping: startShipping(s),
     mergeBranches: (projectId: string, task: string) =>
       void (async () => {
         const project = s.state.projects.find((p) => p.id === projectId);
@@ -312,9 +304,9 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       const made = linkTabs.get(link);
       // Open already beside this chat (the tab this link opened, or another on its page): that tab to the front. Still being
       // made (a double click's second): it shows once it's made.
-      const tabs = (s.sides[owner] ?? closedSide).panes.side.flatMap((t) => (t.kind === "browser" ? [t] : []));
+      const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
       const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
-      s.openBeside((p) => (open && made?.id !== null ? { ...p, shown: open.key } : p));
+      s.openBeside((p) => (open && made?.id !== null ? showKey(p, open.key) : p));
       if (open || made?.id === null) return;
       const tab: { id: string | null } = { id: null };
       linkTabs.set(link, tab);
@@ -344,6 +336,18 @@ const noteArea = (event: Event) => {
   lastArea = event.target instanceof Element && event.target.closest('[data-pane="side"]') ? "side" : "main";
 };
 
+/**
+ * The column's tab in front where the user is (docs/design.md, The side column): split, the one shown in the half with the
+ * focus (a browser tab's page having it, the half showing a page); else, or with the focus elsewhere, the top half's.
+ */
+function frontTab(s: Shell, inBrowser: boolean): SideTab | undefined {
+  const { low } = s.panes;
+  const shownIn = (half: { side: SideTab[]; shown: string | null }) => half.side.find((t) => t.key === half.shown);
+  const focused = document.activeElement?.closest<HTMLElement>('[data-pane="side"] [data-place]')?.dataset.place;
+  const below = low && (inBrowser ? shownIn(low)?.kind === "browser" && shownIn(s.panes)?.kind !== "browser" : focused === "low");
+  return shownIn(below ? low : s.panes);
+}
+
 function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> {
   return {
     "next-chat": () => s.openNeighbor(1),
@@ -351,7 +355,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     // The terminal's tab in front, the column shown; once it's there, the column hides.
     "toggle-terminal": () => {
       if (s.cwd === null) return;
-      if (s.sideShown && s.panes.side.find((t) => t.key === s.panes.shown)?.kind === "terminal") s.hideSide();
+      if (s.sideShown && frontTab(s, false)?.kind === "terminal") s.hideSide();
       else s.openBeside((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
@@ -360,13 +364,14 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
     "close-pane": (inBrowser) => {
       const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
-      if (pane === "side" && s.sideShown && s.panes.shown) s.closeSideTab(s.panes.shown);
+      const front = frontTab(s, inBrowser);
+      if (pane === "side" && s.sideShown && front) s.closeSideTab(front.key);
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
     // shown, as its × does (asking first: an agent and its branch, or the Swarm Manager, go); elsewhere (or on a tab with
     // no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
-      const front = s.panes.side.find((t) => t.key === s.panes.shown);
+      const front = frontTab(s, inBrowser);
       if ((inBrowser || lastArea === "side") && s.sideShown && front) {
         if (front.kind === "files" && front.active) void closeFileTab(front.active, s.confirm, (file) => s.updatePanes((p) => closeFile(p, file)));
         else s.closeSideTab(front.key);
@@ -401,7 +406,7 @@ function listen<K extends keyof WindowEventMap>(type: K, handler: (event: Window
 const withoutBrowser = (s: Shell, id: string) =>
   s.setSides((sides) => {
     const key = `browser:${id}`;
-    const has = (side: (typeof sides)[string]) => side.panes.side.some((t) => t.key === key);
+    const has = (side: (typeof sides)[string]) => tabsOf(side.panes).some((t) => t.key === key);
     if (!Object.values(sides).some(has)) return sides;
     return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? { ...side, panes: closeSide(side.panes, key) } : side]));
   });
@@ -414,8 +419,8 @@ export function useShellActions(s: Shell) {
   const sideActions = useStableCallbacks({
     /** A tab of the column's, picked: in front; a side chat's, its input box ready to type in. */
     show: (key: string) => {
-      s.updatePanes((p) => (p.shown === key ? p : { ...p, shown: key }));
-      if (s.panes.side.some((t) => t.key === key && t.kind === "chat")) focusSideChat();
+      s.updatePanes((p) => showKey(p, key));
+      if (tabsOf(s.panes).some((t) => t.key === key && t.kind === "chat")) focusSideChat();
     },
     /** The column shown changed; or the one `key` (a tab kept drawn's, which may be shown elsewhere by the time it's changed). */
     update: (change: (panes: Panes) => Panes, key?: string) => s.updatePanes(change, key),

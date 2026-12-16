@@ -4,7 +4,7 @@ import type { Thread } from "../shared/types";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { queryClient, statusQuery, useProjectStatus } from "./queries";
 import type { Shell } from "./shell";
-import { openSide } from "./sideTabs";
+import { chooseSide, openSide } from "./sideTabs";
 
 /** A worktree's changes and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
 export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]);
@@ -39,8 +39,9 @@ export function whenChangesRead(chat: Thread, open: () => void, fresh: boolean):
 }
 
 /**
- * A task's chat with changes (its branch's lines since it left its base, as its tab counts them) opens with them beside it,
- * its Changes tab shown, the first time it's shown, or as they come (a new agent's, not those it's made with: madeWith);
+ * A task's chat with changes (its branch's lines since it left its base: All changes') opens with them beside it,
+ * its Changes tab shown, the first time it's shown (in its column's bottom half, in the new tab's place, under its board), or
+ * as they come (a new agent's, not those it's made with: madeWith);
  * the column's as it's left from then on.
  */
 export function useChangesFirst(shell: Shell) {
@@ -48,8 +49,8 @@ export function useChangesFirst(shell: Shell) {
   const total = shell.cwd ? statuses?.[shell.cwd]?.total : undefined;
   const born = shell.thread && bornWith.get(shell.thread.id);
   const changed = !!total && total.added + total.removed > 0 && !(born && born.added === total.added && born.removed === total.removed);
-  // The shown tab's own column (an agent's, on its tab), never another's.
-  const fresh = !!shell.thread && !(shell.sideKey in shell.sides);
+  // The shown tab's own column (an agent's, on its tab), never another's: one never changed, or changed only off screen.
+  const fresh = !!shell.thread && (!(shell.sideKey in shell.sides) || shell.sides[shell.sideKey]?.offScreen === true);
   const { openBeside, cwd, sideKey } = shell;
   // The tab last shown without changes: those it has after came as it was shown.
   const without = useRef<string | null>(null);
@@ -59,7 +60,12 @@ export function useChangesFirst(shell: Shell) {
       without.current = sideKey;
       return;
     }
-    const open = () => openBeside((panes) => openSide(panes, "changes"));
+    // In the column's bottom half, in its new tab's place (under its board), if it has one there; else a tab of its own.
+    const open = () =>
+      openBeside((panes) => {
+        const spot = panes.low?.side.find((t) => t.kind === "new");
+        return spot ? chooseSide(panes, spot.key, "changes") : openSide(panes, "changes");
+      });
     // As it's shown: before it's drawn, its column there from its first frame, never a frame without it in between (its
     // changes read as it was picked: whenChangesRead; else at once).
     if (without.current !== sideKey || isRead(cwd)) {

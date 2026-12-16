@@ -78,12 +78,12 @@ async function sweep(part, names, only = []) {
       await page.locator(".side-new-option", { hasText: choice }).click();
     } else if (kind === "new" && (await tab.count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');
     else await tab.first().locator(".side-tab-main").click();
-    await page.waitForFunction((k) => document.querySelector(".side-tab.selected")?.dataset.sideTab === k, kind);
+    await page.waitForFunction((k) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k), kind);
     await sleep(400);
   };
   const onTask = (title, sideKind = null) => [
     ([t, k]) =>
-      document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread") && !document.querySelector(".page.settings") && (k === null ? !document.querySelector(".side") : document.querySelector(".side-tab.selected")?.dataset.sideTab === k),
+      document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread") && !document.querySelector(".page.settings") && (k === null ? !document.querySelector(".side") : [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k)),
     [title, sideKind],
   ];
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.

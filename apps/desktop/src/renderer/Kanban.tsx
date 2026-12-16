@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { taskStatus } from "../shared/kanban";
 import { type AppState, type Project, type RemoteTask, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
@@ -232,9 +232,11 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
 /**
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
- * newest first), those shared from elsewhere too (to read); then the box that makes another.
+ * newest first), those shared from elsewhere too (to read); then the box that makes another. `condensed`, in a task's side
+ * column: only its tasks, closer in, its columns going as it narrows (ui.css), no header (the task's bar says where it is), no
+ * box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
  */
-export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
+export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null }) {
   const project = scope.kind === "project" ? scope.project : null;
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -249,8 +251,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   const incognito = useIncognito(justMeFor ?? undefined);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
   const order = useBoardOrder(rows);
-  const me = state.cloud.me?.name ?? null;
-  const people = [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
+  const { root, shown } = useShown(current, rows, folded, (id) => setFolded((was) => new Set([...was].filter((g) => g !== id))));
+  const people = peopleOf(state, rows);
   const groups = GROUPS.map(([id, label]) => ({ id, label, rows: rows.filter((r) => r.group === id && (!person || r.person === person)) })).filter((g) => g.rows.length > 0);
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
@@ -260,8 +262,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
     <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} onOpen={actions.openBot} />
   );
   return (
-    <div className={clsx("kanban", incognito && "incognito")}>
-      <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
+    <div ref={root} className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
+      {!condensed && <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />}
       <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
         <div className="kanban-tasks">
           {groups.length === 0 && (rows.length > 0 ? <p className="empty kanban-empty">No tasks match</p> : <EmptyState>Send a task to get started</EmptyState>)}
@@ -282,6 +284,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                   menu={menuOf(row, context)}
                   renaming={renaming === row.key}
                   selected={order.selected.has(row.key)}
+                  current={row.key === shown}
                   {...(drag && { drag })}
                   onRenamed={(title) => {
                     setRenaming(null);
@@ -313,6 +316,31 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
 /**
+ * The row of the task a board's beside (a task's side column's, `current`), if it's on it: its group opened if it was folded,
+ * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it.
+ */
+function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: RefObject<HTMLDivElement | null>; shown: string | null } {
+  const root = useRef<HTMLDivElement>(null);
+  const row = current ? rows.find((r) => r.kind !== "remote" && r.chat.id === current) : undefined;
+  const [seen, setSeen] = useState<string | null>(null);
+  if (row && seen !== row.key) {
+    setSeen(row.key);
+    if (folded.has(row.group)) unfold(row.group);
+  }
+  const key = row?.key ?? null;
+  useLayoutEffect(() => {
+    if (key) root.current?.querySelector(".task-row[data-current]")?.scrollIntoView({ block: "nearest" });
+  }, [key]);
+  return { root, shown: key };
+}
+
+/** Who made its tasks, you first: the filter's faces. */
+function peopleOf(state: AppState, rows: Row[]): string[] {
+  const me = state.cloud.me?.name ?? null;
+  return [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
+}
+
+/**
  * A board's name (a project's renamed in place, double-clicked); and, kept at the top right of its column as its tasks scroll,
  * its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's).
  */
@@ -321,7 +349,8 @@ function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actio
   const [renaming, setRenaming] = useState(false);
   return (
     <>
-      <header className="bar page-title board-bar">
+      {/* The page's title bar. */}
+      <header className="bar board-bar page-title">
         {renaming && project ? (
           <NameInput
             className="board-rename"

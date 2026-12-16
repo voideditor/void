@@ -148,6 +148,18 @@ function installRecorder() {
     await row(MANAGER.title).click();
     await page.locator('.main-header button[aria-label="New agent"]').waitFor({ timeout: 10000 });
   };
+  /** The column's halves, top then bottom: each one's tabs (the one in front starred). */
+  const halves = () =>
+    page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
+  /** Its tabs closed by their ×, one at a time, till it hides (a lone new tab's × hides it). */
+  const closeAll = async () => {
+    const sideTab = page.locator('[data-pane="side"] .side-tab');
+    for (let left = await sideTab.count(); left > 0; left = await sideTab.count()) {
+      await sideTab.first().hover();
+      await sideTab.first().locator(".side-tab-close").click();
+      await until(async () => (await sideTab.count()) < left, 3000);
+    }
+  };
   const toggle = () => page.locator('button[aria-label="Side panel"]').click();
   const newTab = () => page.locator('.side-tabs button[aria-label="New tab"]').click();
   const choose = async (label) => {
@@ -187,21 +199,36 @@ function installRecorder() {
   };
   const toolOutput = (id) => JSON.stringify(byId(id)?.messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-bash").map((p) => p.output) ?? []);
 
-  // ---- the Swarm Manager's column: opened, a Terminal in it (the task's worktree's)
+  // ---- the Swarm Manager's column: shown, its board above a new tab; opened on a new tab, a Terminal in it (the task's
+  // worktree's)
   await openTask();
-  check(same(await tabs(), ["Swarm Manager"]) && !(await side()).shown, "the task: its Swarm Manager, its column hidden", { tabs: await tabs(), side: await side() });
+  await until(async () => (await side()).tabs.length === 2, 5000);
+  check(
+    same(await tabs(), ["Swarm Manager"]) && same(await halves(), [["Board*"], ["New tab*"]]) && (await side()).pressed === "true",
+    "the task: its Swarm Manager, its column shown, split: its project's board above, a new tab below",
+    { tabs: await tabs(), halves: await halves(), side: await side() },
+  );
+  // Its tabs closed till it hides, as it started before: these checks open it on a lone new tab.
+  await closeAll();
   await toggle();
   await choose("Terminal");
   await until(async () => same((await side()).tabs, ["Terminal*"]));
   check(same((await side()).tabs, ["Terminal*"]), "its column, opened, a Terminal chosen in its new tab", await side());
 
-  // ---- +: an agent on a branch of its own, its column its own: hidden, no tabs
+  // ---- +: an agent on a branch of its own, its column its own: its board above a new tab, not the Swarm Manager's Terminal
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1");
   const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 15000);
   await page.waitForTimeout(300);
   const agentSide = await side();
-  check(!!agent && !agentSide.shown && agentSide.pressed === "false", "+ makes Agent 1 on a branch of its own; its column is its own, hidden though the Swarm Manager's is shown", { agent: agent?.worktreePath, agentSide });
+  const agentHalves = await halves();
+  check(
+    !!agent && agentSide.shown && agentSide.pressed === "true" && same(agentHalves, [["Board*"], ["New tab*"]]),
+    "+ makes Agent 1 on a branch of its own; its column is its own, its board above a new tab, no Terminal (the Swarm Manager's)",
+    { agent: agent?.worktreePath, agentSide, agentHalves },
+  );
+  // Its tabs closed till it hides, as it started before: these checks open it on a lone new tab.
+  await closeAll();
   await toggle();
   await choose("Files");
   await until(async () => same((await side()).tabs, ["Files*"]));
@@ -341,9 +368,13 @@ function installRecorder() {
   await app.close();
   ({ app, page } = await launch());
   await openTask();
-  await toggle();
-  await until(async () => (await side()).tabs.length === 2);
-  check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Side Chat 1", "Side Chat 2"]), "after a restart, the Swarm Manager's column, opened: its side chats", await side());
+  await until(async () => (await side()).tabs.length === 4);
+  const restarted = (await halves()).map((half) => half.map((t) => t.replace("*", "")));
+  check(
+    same(restarted, [["Board", "Side Chat 1", "Side Chat 2"], ["New tab"]]),
+    "after a restart, the Swarm Manager's column, shown as a task's starts: its side chats after its board, a new tab below",
+    { restarted, side: await side() },
+  );
 
   // ---- gone with its chat: Agent 1's ×, its branch and its side chat; the task deleted, all of them
   await showTab("Agent 1");

@@ -250,8 +250,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   // Its page shown first (its column open or not as it was left), then its column opened if it isn't.
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Write the notes" && !!document.querySelector(".thread"), null, { timeout: 10000 });
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
-  await page.locator('.side-tabs button[aria-label="New tab"]').click();
-  await page.locator(".side-new-option", { hasText: "Background" }).click();
+  await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
+  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
   const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();

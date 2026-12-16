@@ -10,7 +10,7 @@ import { sideChatBeingMade, startMaking } from "./making";
 import { answer, chatOriginQuery, editThread, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
-import { chooseChat, isKept, openRunning, unchooseChat } from "./sideTabs";
+import { chooseChat, isKept, openRunning, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -39,17 +39,18 @@ export function columnOf(shell: Shell, actions: SideActions) {
 export type Column = ReturnType<typeof columnOf>;
 
 /**
- * The tabs beside chats shown last, each kept drawn as it was left while it's in its column (isKept): the one in front of the
- * column shown, the chat's page showing it, first.
+ * The tabs beside chats shown last, each kept drawn as it was left while it's in its column (isKept): those in front of the
+ * column shown (one in each half, split), the chat's page showing it, first.
  */
 export function useKeptTabs({ view, sideShown, sideKey, panes, sides }: Shell) {
-  const front = panes.side.find((t) => t.key === panes.shown);
-  const shown = (view.kind === "thread" || view.kind === "agent") && sideShown && front && isKept(front) ? keptTabId(sideKey, front.key) : undefined;
-  /** A kept tab, as its column has it now. */
+  const page = (view.kind === "thread" || view.kind === "agent") && sideShown;
+  const shown = page ? shownTabs(panes).flatMap((t) => (isKept(t) ? [keptTabId(sideKey, t.key)] : [])) : [];
+  /** A kept tab, as its column has it now (in either half). */
   const tabOf = (id: string) => {
     const at = id.indexOf("\n");
     const column = id.slice(0, at);
-    return (column === sideKey ? panes : sides[column]?.panes)?.side.find((t) => t.key === id.slice(at + 1));
+    const its = column === sideKey ? panes : sides[column]?.panes;
+    return its && tabsOf(its).find((t) => t.key === id.slice(at + 1));
   };
   const exists = (id: string) => {
     const tab = tabOf(id);
@@ -75,10 +76,9 @@ export function KeptSideTabs({ shell, actions, sideActions, kept }: { shell: She
 /** The column's width till it's dragged, a percent of the chat's row. */
 export const SIDE_WIDTH = 45;
 
-/** The side chat in front in the column shown, if one is. */
-export function shownSideChat({ sideShown, panes }: Shell): string | undefined {
-  const front = sideShown ? panes.side.find((t) => t.key === panes.shown) : undefined;
-  return front?.kind === "chat" ? front.id : undefined;
+/** The side chats in front in the column shown: its top half's, then its bottom half's (split), each if one is. */
+export function shownSideChats({ sideShown, panes }: Shell): string[] {
+  return sideShown ? shownTabs(panes).flatMap((t) => (t.kind === "chat" ? [t.id] : [])) : [];
 }
 
 /** The side chat in front: its input box ready to type in, once it's drawn. */

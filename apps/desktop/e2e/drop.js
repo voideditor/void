@@ -213,8 +213,9 @@ const partsOf = (message) =>
   await sent.locator('.file-card[data-name="total.ts"] .file-card-open').click();
   const editor = page.locator(".side .code-editor .cm-content");
   await editor.waitFor({ timeout: 10000 });
+  // The column's own tabs are its top half's (under them, split, the new tab its task's column starts with).
   check(
-    (await page.locator('.side-tabs .side-tab-main[data-state="active"]').innerText()) === "Files" && same(await fileTabs(), ["total.ts *"]),
+    (await page.locator('.side-tabs[data-place="top"] .side-tab-main[data-state="active"]').innerText()) === "Files" && same(await fileTabs(), ["total.ts *"]),
     "chat: clicking an attachment opens it in the Files tab",
     await fileTabs(),
   );

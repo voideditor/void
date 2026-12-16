@@ -27,7 +27,7 @@ interface Events {
   pane_opened: { pane: Pane };
 }
 
-const PANES: readonly string[] = ["changes", "files", "terminal", "browser", "pull_request", "ci", "tests", "side_chat", "running"] satisfies Pane[];
+const PANES: readonly string[] = ["changes", "files", "terminal", "browser", "pull_request", "ci", "tests", "side_chat", "running", "board"] satisfies Pane[];
 const isPane = (value: string): value is Pane => PANES.includes(value);
 
 /** Runtimes on this computer (providers/local.ts): their models are whatever the user has, so unnamed. */

@@ -6,7 +6,7 @@ import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
 import { updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
-import { beginsFor, clickable, viewOf, workKey, workOf, type ShipAction } from "./shipView";
+import { beginsFor, clickable, viewOf, workKey, workOf, type ShipAction, type ShipView } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
 import { COLOR_STARS, SKY_TILES, WHITE_STARS, type SkyStar } from "./shipStars";
 import { Tip } from "./Tip";
@@ -88,30 +88,41 @@ interface Starfall {
 }
 
 /**
- * How it moves as its mode changes (not as it's first shown): between a mode you click and one that goes by itself, it drops
- * onto the input box as its tab, or pulls off it (`morph`, till its own animation ends: not its flares', its ::before and
- * ::after, nor its sky's); Auto-push or Auto-merge picked, its shooting stars. The mode last seen kept while rendering,
- * React's way to follow a prop's change: no effect, no timer.
+ * Where it sits: a mode that goes by itself, while nothing waits on your click, on the input box as its quiet tag (Auto-push's
+ * and Auto-merge's in their sky); a step by hand (a mode you click, Auto-PR's Merge PR, a stopped run's step), the green
+ * button over it.
  */
-function useShipMotion(mode: ShipMode) {
-  const [seen, setSeen] = useState(mode);
+const placed = (mode: ShipMode, view: ShipView | null) => {
+  const attached = SHIP[mode].auto && !!view && !clickable(view.action);
+  return { attached, sky: attached && SKY.has(mode) };
+};
+
+/**
+ * How it moves as that changes (not as it's first shown): it drops onto the input box as its tag, or pulls off it (`morph`,
+ * till its own animation ends: not its flares', its ::before and ::after, nor its sky's); Auto-push or Auto-merge picked, its
+ * sky shown, its shooting stars (gone with its sky). What was last seen kept while rendering, React's way to follow a prop's
+ * change: no effect, no timer.
+ */
+function useShipMotion(mode: ShipMode, { attached, sky }: { attached: boolean; sky: boolean }) {
+  const [seen, setSeen] = useState({ mode, attached });
   const [morph, setMorph] = useState<"attach" | "detach" | null>(null);
   const [fall, setFall] = useState<Starfall>({ run: 0, on: false });
-  if (seen !== mode) {
-    setSeen(mode);
-    if (!still.matches && SHIP[seen].auto !== SHIP[mode].auto) setMorph(SHIP[mode].auto ? "attach" : "detach");
-    if (!still.matches && SKY.has(mode)) setFall((f) => ({ run: f.run + 1, on: true }));
+  if (seen.mode !== mode || seen.attached !== attached) {
+    setSeen({ mode, attached });
+    if (!still.matches && seen.attached !== attached) setMorph(attached ? "attach" : "detach");
+    if (!still.matches && seen.mode !== mode && sky) setFall((f) => ({ run: f.run + 1, on: true }));
   }
+  if (fall.on && !sky) setFall((f) => ({ ...f, on: false }));
   const ended = (e: AnimationEvent) => {
     if (e.target === e.currentTarget && !e.pseudoElement) setMorph(null);
   };
   const look = {
-    ...(SKY.has(mode) && { "data-look": "sky" }),
-    "data-attached": SHIP[mode].auto || undefined,
+    ...(sky && { "data-look": "sky" }),
+    "data-attached": attached || undefined,
     "data-morph": morph ?? undefined,
     "data-starfall": fall.on || undefined,
   };
-  return { look, fall, ended, landed: () => setFall((f) => ({ ...f, on: false })) };
+  return { look, sky, fall, ended, landed: () => setFall((f) => ({ ...f, on: false })) };
 }
 
 /** The sky behind its words (design 289): its stars; just picked, its shooting stars. */
@@ -200,13 +211,13 @@ function Stars({ width }: { width: number }) {
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
   const statuses = useProjectStatus(projectId);
-  const motion = useShipMotion(ship.mode);
   // Where its pull request goes: its project's Merge into.
   const base = useAppState()?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
   const own = tab.agent === null;
   const view = viewOf(ship.mode, own ? ship.runs[tab.worktree] : undefined, workOf(statuses, tab.worktree, tab.paths), own);
   const begin = own && tab.idle && view?.action.do === "start";
   const work = workKey(statuses, tab.paths);
+  const motion = useShipMotion(ship.mode, placed(ship.mode, view));
   useEffect(() => {
     if (!begin || !beginsFor(tab.worktree, work)) return;
     void updateState(() => api.startShipping(projectId, tab.worktree, false));
@@ -225,7 +236,7 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
   );
   return (
     <span className="ship-button" data-mode={ship.mode} {...motion.look} onAnimationEnd={motion.ended}>
-      {SKY.has(ship.mode) && <ShipSky fall={motion.fall} landed={motion.landed} />}
+      {motion.sky && <ShipSky fall={motion.fall} landed={motion.landed} />}
       {view.tip ? <Tip label={view.tip}>{main}</Tip> : main}
       <ShipMenu ship={ship} />
     </span>

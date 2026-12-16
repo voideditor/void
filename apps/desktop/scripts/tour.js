@@ -518,7 +518,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
         await frame(`ship-sky-flourish-${mode}-${ms}ms`);
       }
       await flourishAt(null);
-      await sleep(1300);
+      await sleep(1200);
+      await frame(`ship-blending-${mode}`);
+      await sleep(2600);
       await frame(`ship-attached-${mode}`);
       await pickMode("3");
       for (const ms of [100, 250]) {
@@ -527,6 +529,12 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
         await frame(`ship-detach-${mode}-${ms}ms`);
       }
       await flourishAt(null);
+      await sleep(900);
+      // Auto-PR: its quiet tag, the box's own color (caught while its run's at it, before anything waits on your click).
+      await pickMode("4");
+      await sleep(450);
+      await frame(`ship-auto-pr-${mode}`);
+      await pickMode("3");
       await sleep(900);
     }
     await theme("light");

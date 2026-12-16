@@ -1410,30 +1410,46 @@
  * --on-banner, 500, the same for every mode; its icon and words, then its arrow (`ChevronDown`, 12) after a line. Pointed at,
  * or its menu open, each half a film of its words' color over it; its words while its run's at it, none.
  */
+/* Its clouds' colors (the sky's), so they can ease as it blends into the input box. */
+@property --ship-cloud-a {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --ship-cloud-b {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 .ship-button {
-  /* Its round ends' radius (half its height), and its own color: the flares it spreads, on the input box, are this. */
+  /* Its round ends' radius (half its height). */
   --ship-r: calc(var(--control-md) / 2);
-  --ship-fill: var(--banner-create);
   position: relative;
   isolation: isolate;
   display: inline-flex;
   flex: none;
   height: var(--control-md);
   border-radius: var(--ship-r);
-  background: var(--banner-create);
+  background-color: var(--banner-create);
   color: var(--on-banner);
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   white-space: nowrap;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
   transform-origin: 50% 100%;
-  /* To and from the input box's tag (below): its size, its words and its top corners ease, as its shadow does. */
+  /* To and from the input box's tag (below): its size, its words, its top corners, its colors and its shadow ease. */
   transition:
     box-shadow 0.3s ease,
     height 0.3s var(--ship-size-ease),
     font-size 0.3s var(--ship-size-ease),
     border-top-left-radius 0.3s var(--ship-size-ease),
-    border-top-right-radius 0.3s var(--ship-size-ease);
+    border-top-right-radius 0.3s var(--ship-size-ease),
+    background-color 0.3s ease,
+    color 0.3s ease,
+    --ship-cloud-a 0.3s ease,
+    --ship-cloud-b 0.3s ease;
   --ship-size-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   -webkit-app-region: no-drag;
 }
@@ -1476,7 +1492,7 @@
   justify-content: center;
   width: 30px;
   padding-right: 2px;
-  border-left: 1px solid color-mix(in srgb, var(--on-banner) 55%, transparent);
+  border-left: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
 }
 
@@ -1494,7 +1510,7 @@
 
 .ship-button > button:hover,
 .ship-button > button[data-state="open"] {
-  background: color-mix(in srgb, var(--on-banner) 12%, transparent);
+  background: color-mix(in srgb, currentcolor 12%, transparent);
 }
 
 .ship-button > .ship-button-main[aria-disabled="true"] {
@@ -1510,21 +1526,13 @@
  * Picked, once: three shooting stars cross it as its stars come up (.ship-starfall); else nothing moves.
  */
 .ship-button[data-look="sky"] {
-  --ship-fill: var(--auto-ink);
-  background:
-    radial-gradient(70px 20px at 22% -10%, rgb(96 165 250 / 0.75), transparent 100%),
-    radial-gradient(70px 20px at calc(100% - 31px) 110%, rgb(192 132 252 / 0.75), transparent 100%),
-    var(--auto-ink);
+  --ship-cloud-a: rgb(96 165 250 / 0.75);
+  --ship-cloud-b: rgb(192 132 252 / 0.75);
+  background-color: var(--auto-ink);
+  background-image:
+    radial-gradient(70px 20px at 22% -10%, var(--ship-cloud-a), transparent 100%),
+    radial-gradient(70px 20px at calc(100% - 31px) 110%, var(--ship-cloud-b), transparent 100%);
   color: var(--on-auto);
-}
-
-.ship-button[data-look="sky"] > button:hover,
-.ship-button[data-look="sky"] > button[data-state="open"] {
-  background: color-mix(in srgb, var(--on-auto) 12%, transparent);
-}
-
-.ship-button[data-look="sky"] .ship-button-more {
-  border-left-color: color-mix(in srgb, var(--on-auto) 55%, transparent);
 }
 
 .ship-sky {
@@ -1534,6 +1542,7 @@
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
+  transition: opacity 0.3s ease;
 }
 
 .ship-sky::before,
@@ -1615,7 +1624,7 @@
   bottom: 0;
   width: 7px;
   height: 7px;
-  background: var(--ship-fill);
+  background-color: inherit;
   pointer-events: none;
   scale: 0;
 }
@@ -1636,9 +1645,40 @@
 
 /* The sky's violet cloud reaches its bottom right: its right flare carries it on from where it lies (31 in from the right, a tenth of its height under it), so there's no seam. */
 .thread-suggestion .ship-button[data-look="sky"]::after {
-  background:
-    radial-gradient(70px 20px at -31px calc(var(--control-xs) * 0.1 + 7px), rgb(192 132 252 / 0.75), transparent 100%),
-    var(--ship-fill);
+  background-image: radial-gradient(70px 20px at -31px calc(var(--control-xs) * 0.1 + 7px), var(--ship-cloud-b), transparent 100%);
+}
+
+/*
+ * Sat on the box, it blends in: Auto-push's and Auto-merge's, once its shooting stars are done, slowly fades (1.8s) to very
+ * close to the box's own color (--input with 6% of --text), its words --muted, its clouds and stars all but gone; picked
+ * again, its sky comes back at once while its stars fall, then it blends in again. As it's first shown, it's already so.
+ */
+.thread-suggestion .ship-button[data-attached][data-look="sky"]:not([data-starfall]) {
+  --ship-cloud-a: rgb(96 165 250 / 0.06);
+  --ship-cloud-b: rgb(192 132 252 / 0.06);
+  background-color: color-mix(in srgb, var(--input), var(--text) 6%);
+  color: var(--muted);
+  transition:
+    box-shadow 0.3s ease,
+    height 0.3s var(--ship-size-ease),
+    font-size 0.3s var(--ship-size-ease),
+    border-top-left-radius 0.3s var(--ship-size-ease),
+    border-top-right-radius 0.3s var(--ship-size-ease),
+    background-color 1.8s ease-in-out 0.25s,
+    color 1.8s ease-in-out 0.25s,
+    --ship-cloud-a 1.8s ease-in-out 0.25s,
+    --ship-cloud-b 1.8s ease-in-out 0.25s;
+}
+
+.thread-suggestion .ship-button[data-attached][data-look="sky"]:not([data-starfall]) .ship-sky {
+  opacity: 0.2;
+  transition: opacity 1.8s ease-in-out 0.25s;
+}
+
+/* Auto-PR's, sat on the box: no color of its own, the box's (--input), its words --muted. */
+.thread-suggestion .ship-button[data-attached]:not([data-look="sky"]) {
+  background-color: var(--input);
+  color: var(--muted);
 }
 
 .thread-suggestion .ship-button[data-attached]::before,

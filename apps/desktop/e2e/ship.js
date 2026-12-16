@@ -275,9 +275,9 @@ const until = async (fn, ms = 30000) => {
   // While it moves, only places, sizes and opacities, its size, words, corners and shadow easing to the tag's (the
   // compositor's, but for those small repaints: the page's own work never stalls it)
   const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
-  const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-morph") && !b.hasAttribute("data-starfall") && b.getAnimations({ subtree: true }).length === 0), 4000);
+  const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-morph") && !b.hasAttribute("data-starfall") && b.getAnimations({ subtree: true }).length === 0), 8000);
   const rest = await button.evaluate((b) => ({ left: b.querySelectorAll(".ship-meteor, .ship-star, .ship-star-glow").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius }));
-  const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "borderTopLeftRadius", "borderTopRightRadius", "boxShadow", "height", "width", "fontSize", "paddingLeft", "paddingRight"]);
+  const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "borderTopLeftRadius", "borderTopRightRadius", "boxShadow", "height", "width", "fontSize", "paddingLeft", "paddingRight", "backgroundColor", "color", "--ship-cloud-a", "--ship-cloud-b"]);
   check(
     lookBefore === null && sky.look === "sky" && sky.layers === 1 && !sky.hairline && sky.attached && sky.morph === "attach" && sky.meteor && sky.stars > 20 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && moving.length > 0 && moving.every((key) => allowed.has(key)),
     "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); it drops onto the input box as its tab while a shooting star lights its stars, only places, sizes, opacities, its bottom corners and its shadow moving; then still, sat on the box (9 down, square bottom corners), nothing left running",

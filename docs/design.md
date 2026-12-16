@@ -255,7 +255,8 @@ place while it's there); never over the board's box, a worktree picked in it or 
 that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`: black on a light page,
 whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
 still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks).
-The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, don't float: the button sits on what's
+The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, while nothing waits on your click,
+don't float (a step by hand, Auto-PR's Merge PR or a stopped run's, is the green button over the box again): the button sits on what's
 under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
 its words `--text-sm`, its icon and arrow 12, its arrow 24 wide), as an editor's tab sits on its page: dropped the 8 onto its
 top edge and 1 over its line, its bottom corners square, flaring out into the edge on both sides (a concave quarter
@@ -264,7 +265,10 @@ its right one from where it lies, 31 in from the button's right, so there's no s
 color and all in it as they were. Between a mode you click and one of these, once (never as it's first shown; none with
 reduced motion), it moves like jelly: it falls onto the box and squashes flat as it lands, the flares spilling out past
 their size and settling (0.62s); or it stretches up, the flares drawn back in, and springs off to float (0.58s), its
-size, words, corners and shadow easing between button and tag (0.3s). Only those repaint as it moves; the rest is the
+size, words, corners and shadow easing between button and tag (0.3s). Sat on the box, it blends in: once its shooting stars are done (at once, on
+Auto-PR), it slowly fades (1.8s) to very close to the box's own color (`--input` with 6% of `--text`), its words `--muted`,
+its clouds and stars all but gone; picked again, its sky's back at once while its stars fall, then it blends in again; as
+it's first shown, it's already so. Auto-PR's tag has no color of its own: the box's (`--input`), its words `--muted`. Only those repaint as it moves; the rest is the
 compositor's. Auto-push or Auto-merge picked, once, three
 shooting stars cross its sky (each a line of light with a bright head, `--auto-meteor`: white on the black ink, violet on
 the whitish one), a third of a second apart at their own heights and slants, each across it all, quickening as a real one

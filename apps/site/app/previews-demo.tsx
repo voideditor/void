@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   LuAppWindow,
   LuArrowLeft,
@@ -23,7 +23,7 @@ import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
 
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
-const ITEM = "Try three simulations for the home page";
+const ITEM = "Generate a few physics simulations to showcase the physics engine";
 
 /**
  * Each agent's simulation (Agent 1, 2, 3): its page's title, what it is (the page's line under it), the simulation it runs
@@ -123,7 +123,8 @@ function find(win: HTMLElement, to: Target): Element | null {
  * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
  * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
  * named by its agent's tab (Agent 2 › Ink); clicked, its page opens beside the spec, in the Swarm Manager's own column,
- * running at its own address, the user staying where they are.
+ * running at its own address, the user staying where they are. The visitor can click the links too, to switch between the
+ * pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -185,17 +186,23 @@ export default function PreviewsDemo() {
     // Each move once, as what it points at (`pointing`, which names it) changes.
   }, [pointing]);
 
-  const shown = frame.preview;
+  // The visitor's pick, while the walkthrough's preview is the one it was picked over, or has come to it (not loaded again);
+  // its pointer's next click on another wins.
+  const [pick, setPick] = useState<{ design: number; over: number | null } | null>(null);
+  const picked = pick && (pick.over === frame.preview || pick.design === frame.preview) ? pick.design : null;
+  const shown = picked ?? frame.preview;
+  const loading = picked === null && frame.loading;
+  const choose = (design: number) => setPick({ design, over: frame.preview });
   return (
     <>
       <div
         ref={windowRef}
         className={`aw pv${live ? " live" : ""}${shown === null ? "" : " open"}`}
         role="img"
-        aria-label="Void: a task's Swarm Manager hands three simulations for a home page to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
+        aria-label="Void: a task's Swarm Manager hands a few physics simulations, to show off a physics engine, to three agents, which finish out of order, each with a preview running; under the item, a link to each preview, named by its agent's tab, which the user opens in turn beside the spec, its simulation running"
       >
-        <Sidebar projects={["desktop", "sim", "api"]} board={null} />
-        <TitleBar project="sim" title="Home page" />
+        <Sidebar projects={["sim"]} board={null} />
+        <TitleBar project="sim" title="Showcase" />
 
         <main className="aw-main">
           <div className="aw-tabs">
@@ -210,21 +217,27 @@ export default function PreviewsDemo() {
             <span className="aw-grow" />
             <LuPanelRight className="aw-dim aw-bar-icon" />
           </div>
-          <Spec frame={frame} sent={sent} />
+          <Spec frame={frame} sent={sent} onPick={choose} />
           <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
         </main>
 
-        <aside className="aw-side">{shown !== null && <Browser design={shown} loading={frame.loading} play={live} />}</aside>
+        <aside className="aw-side">{shown !== null && <Browser design={shown} loading={loading} play={live} />}</aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
-      <Replay shown={ended} onClick={replay} />
+      <Replay
+        shown={ended}
+        onClick={() => {
+          setPick(null);
+          replay();
+        }}
+      />
     </>
   );
 }
 
-/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished. */
-function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
+/** The Swarm Manager's tab: the spec, its one item, and under it a note for each agent that's finished, its link clickable. */
+function Spec({ frame, sent, onPick }: { frame: Frame; sent: boolean; onPick: (design: number) => void }) {
   return (
     <div className="aw-spec">
       {sent && (
@@ -243,7 +256,7 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
                 <div className="aw-told pv-note">
                   <LuInfo />
                   <span>
-                    <Crumb design={design} over={frame.over === i} />
+                    <Crumb design={design} over={frame.over === i} onClick={() => onPick(design)} />
                   </span>
                 </div>
               </div>
@@ -257,11 +270,11 @@ function Spec({ frame, sent }: { frame: Frame; sent: boolean }) {
 
 /**
  * The Swarm Manager's link to an agent's preview, as the app draws one: the agent, named as its tab is, then its preview, a ›
- * between, one link (one line under all of it, in the text's color while it's pointed at: `over`).
+ * between, one link (one line under all of it, in the text's color while it's pointed at: `over`). Clicked, its preview shows.
  */
-function Crumb({ design, over }: { design: number; over: boolean }) {
+function Crumb({ design, over, onClick }: { design: number; over: boolean; onClick: () => void }) {
   return (
-    <span className={`pv-crumb${over ? " over" : ""}`}>
+    <span className={`pv-crumb${over ? " over" : ""}`} onClick={onClick}>
       Agent {design + 1}
       <LuChevronRight className="pv-crumb-sep" />
       <LuAppWindow />

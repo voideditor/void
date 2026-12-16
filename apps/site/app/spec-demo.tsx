@@ -205,7 +205,7 @@ export default function SpecDemo() {
   return (
     <>
       <div ref={windowRef} className={`aw${live ? " live" : ""}`} role="img" aria-label="Void: a task's spec sent item by item, its Swarm Manager's agents at all of them at once, finishing them out of order, its PR reviewers passing its last commit">
-        <Sidebar projects={["desktop", "site", "api"]} board={null} />
+        <Sidebar projects={["desktop"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 
         <main className={`aw-main${frame.pr ? " pr" : ""}`}>

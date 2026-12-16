@@ -50,8 +50,8 @@ function Lights() {
 }
 
 /**
- * The sidebar: the team picked, New task, then Projects (its +) over a row per project, the one whose board shows picked
- * out (none in a task: its title bar says which); Settings at its foot.
+ * The sidebar, as the app's: the team picked, New task, then Projects (its + shown while it's pointed at) over a row per
+ * project, the one whose board shows picked out (none in a task: its title bar says which); Settings at its foot.
  */
 export function Sidebar({ projects, board }: { projects: string[]; board: string | null }) {
   return (

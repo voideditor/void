@@ -251,7 +251,7 @@ export default function TasksDemo() {
         role="img"
         aria-label="Void: tasks queued from the box into an empty board's Backlog and started there, a teammate's coming in, each task's status an icon that changes in place, its uncommitted lines while its agent works, and Ready to PR or Ready to Merge once it's done"
       >
-        <Sidebar projects={["web", "api", "mobile"]} board="web" />
+        <Sidebar projects={["web"]} board="web" />
         <TitleBar project="web" />
         <main className="aw-main">
           <div className="aw-groups">

@@ -66,23 +66,28 @@
   }
 }
 
-/* The sidebar: the window's buttons; the team picked and New task; Projects over its projects; Settings at its foot. */
+/*
+ * The sidebar, as the app's (apps/desktop/src/renderer/Sidebar.tsx, styles.css): the window's buttons, in a strip 48 tall; the
+ * team picked and New task; Projects over its projects; Settings at its foot. Its rows 8 in from its sides, each 34 tall, its
+ * background (pointed at, picked) 32, a pixel in from its top and bottom.
+ */
 .aw-sidebar {
   grid-area: sidebar;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 12px 8px 8px;
+  padding: 0 8px 5px;
   border-right: 1px solid var(--a-border);
   background: var(--a-sidebar);
 }
 
+/* Where macOS puts them for the app (main.ts's trafficLightPosition): 16 in, 13 down. */
 .aw-lights {
   display: flex;
   flex: none;
   gap: 8px;
-  height: 30px;
-  padding: 2px 6px 0;
+  height: 48px;
+  padding: 13px 0 0 8px;
 }
 
 .aw-lights i {
@@ -100,15 +105,16 @@
   background: #28c840;
 }
 
+/* A row: its icon (or the team's letter) 20 wide, then its name, 9 after it, so every name starts at one edge. */
 .aw-row {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  height: 28px;
-  margin: 3px 0;
+  gap: 9px;
+  height: 32px;
+  margin: 1px 0;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 
 .aw-row.selected {
@@ -116,6 +122,7 @@
 }
 
 .aw-row-icon {
+  margin: 0 3px;
   color: var(--a-muted);
 }
 
@@ -127,44 +134,46 @@
   text-overflow: ellipsis;
 }
 
-/* The team picked: its letter on a square in the text's color, its name, and the switcher's arrows. The letter's line is no
-   taller than the letter, so it sits in the middle of its square: the window's 20px line had sat it low. */
-.aw-team {
-  font-weight: 500;
-}
-
+/* The team picked: its letter on a square (20, as an avatar is) in the text's color, its name, and the switcher's arrows, as far
+   in from the row's end as from its background's top and bottom. The letter's line is no taller than it, to sit in the middle. */
 .aw-team-mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 16px;
-  height: 16px;
-  margin-left: -1px;
-  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
   background: var(--a-text);
   color: var(--a-bg);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
 
-/* Projects: a heading that's a row of its own, its words small and faint in capitals, its + at its right. */
+.aw-team > svg {
+  margin-right: 1px;
+  color: var(--a-muted);
+}
+
+/* Projects: a heading that's a row of its own, as a project's is: its name in a row's words, where the projects' names start;
+   its + at its right, shown only while it's pointed at. */
 .aw-section {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
-  margin-top: 14px;
+  height: 32px;
+  margin: 11px 0 1px;
   padding: 0 9px 0 8px;
-  color: var(--a-faint);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .aw-section svg {
   color: var(--a-muted);
+  opacity: 0;
+}
+
+.aw-section:hover svg {
+  opacity: 1;
 }
 
 /* The main area: a page's title bar (its project, or its project › its title), then its tab bar, then the page. */

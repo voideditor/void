@@ -166,11 +166,13 @@ function plan(scene: Scene) {
   return { flights, taken, end: Math.max(...flights.map((f) => f.land)) + 1500 };
 }
 
-/** An item where it's shown (x, y), its way down (or up) to its ship's (top to bottom), and while it's shown. */
+/** An item where it's shown (x, y), the box it crosses on its way into its ship (left to right, top to bottom), and while it's shown. */
 interface Placed {
   x: number;
   y: number;
   w: number;
+  left: number;
+  right: number;
   top: number;
   bottom: number;
   from: number;
@@ -186,27 +188,40 @@ const seen = (scene: Scene, x: number, y: number) => Math.hypot((x / scene.width
 function passes(g: Flight, p: Placed) {
   return g.points.some((pt, i) => {
     const t = g.start + (g.along[i] ?? 0) / SPEED;
-    return t > p.from - 150 && t < p.to + 150 && Math.abs(pt.x - p.x) < p.w / 2 + 10 && pt.y > p.top - 14 && pt.y < p.bottom + 14;
+    return t > p.from - 150 && t < p.to + 150 && pt.x > p.left - 10 && pt.x < p.right + 10 && pt.y > p.top - 14 && pt.y < p.bottom + 14;
   });
 }
 
+const SIDE = 40; // between a way going up or down and the near end of an item shown beside it
+
 /**
- * Where a flight's items show: stacked over its way, the nearest RISE over it, the rest GAP apart past it (or under it,
- * where there's no room over); at the first of over, under, then each a GAP further off, out of the sky's faded edges
- * (where any are), that's clear: no other ship's item shown at the same time overlaps one, nor its way down (or up) to
- * its ship; no other ship flies through one while it's shown, nor does this one through theirs; and none covers a sun. False if there's none, to leave a moment later;
- * but at last (`force`), where it would be with nothing else there.
+ * Where a flight's items show. Over a way going across: stacked over it, the nearest RISE over it, the rest GAP apart past
+ * it (or under it, where there's no room over), each dropping straight into its ship. Beside a way going up or down (the
+ * tree down a phone): SIDE off it on the side with more room where it turns (or the other), GAP apart along it, each sliding
+ * straight across into its ship, kept off the sky's faded sides. At the first of those two sides, the other, then each a GAP further off,
+ * out of the sky's faded edges (where any are), that's clear: no other ship's item shown at the same time overlaps one,
+ * nor its way into its ship; no other ship flies through one while it's shown, nor does this one through theirs; and none
+ * covers a sun. False if there's none, to leave a moment later; but at last (`force`), where it would be with nothing else there.
  */
 function place(f: Flight, from: Point, scene: Scene, flights: Flight[], placed: Placed[], force: boolean) {
   if (!force && placed.some((p) => passes(f, p))) return false;
   if (!f.items.length) return true;
   const width = (item: Item) => item.text.length * 8 + (item.kind === "task" ? 80 : 64);
-  const over = from.y - RISE - GAP * f.items.length > 16;
-  const tries = [0, 1, 2, 3].flatMap((k) => [{ up: over, k }, { up: !over, k }]);
+  const upright = Math.abs(f.to.y - from.y) > Math.abs(f.to.x - from.x);
+  const down = Math.sign(f.to.y - from.y);
+  const faded = scene.width * 0.06; // the sky's faded sides (stars.css)
+  // Tried first (`up`; beside a way going up or down, left): over a way across, if there's room over it; left of one going
+  // up or down, if there's more room left of where it turns.
+  const turn = f.items.at(-1)?.at.x ?? from.x;
+  const first = upright ? turn > scene.width / 2 : from.y - RISE - GAP * f.items.length > 16;
+  const tries = [0, 1, 2, 3].flatMap((k) => [{ up: first, k }, { up: !first, k }]);
   const layout = ({ up, k }: { up: boolean; k: number }): Placed[] =>
     f.items.map((it, i) => {
-      const y = it.at.y + (up ? -1 : 1) * (RISE + GAP * (i + k));
-      return { x: it.at.x, y, w: width(it.item), top: Math.min(y, it.at.y) - HALF, bottom: Math.max(y, it.at.y) + HALF, from: it.appear, to: it.pickup };
+      const w = width(it.item);
+      const side = up ? -1 : 1;
+      const x = upright ? Math.min(Math.max(it.at.x + side * (SIDE + w / 2 + GAP * k), faded + w / 2), scene.width - faded - w / 2) : it.at.x;
+      const y = upright ? it.at.y + down * GAP * (i - (f.items.length - 1) / 2) : it.at.y + side * (RISE + GAP * (i + k));
+      return { x, y, w, left: Math.min(x, it.at.x) - w / 2, right: Math.max(x, it.at.x) + w / 2, top: Math.min(y, it.at.y) - HALF, bottom: Math.max(y, it.at.y) + HALF, from: it.appear, to: it.pickup };
     });
   const clear = (spots: Placed[]) =>
     spots.every(
@@ -214,13 +229,13 @@ function place(f: Flight, from: Point, scene: Scene, flights: Flight[], placed: 
         p.y - HALF > 8 &&
         p.y + HALF < scene.height - 8 &&
         !scene.suns.some((m) => Math.abs(m.x - p.x) < p.w / 2 + m.r && Math.abs(m.y - p.y) < HALF + m.r + 4) &&
-        !placed.some((q) => q.from < p.to && p.from < q.to && Math.abs(q.x - p.x) < (q.w + p.w) / 2 + 12 && q.top < p.bottom + 8 && p.top < q.bottom + 8) &&
+        !placed.some((q) => q.from < p.to && p.from < q.to && q.left < p.right + 12 && p.left < q.right + 12 && q.top < p.bottom + 8 && p.top < q.bottom + 8) &&
         !flights.some((g) => passes(g, p)),
     );
   // Of the places clear of the sky's faded edges (if any are), the first that's clear of everything else.
   const layouts = tries.map(layout);
   const unfaded = layouts.filter((spots) => spots.every((p) => seen(scene, p.x, p.y)));
-  const spots = (unfaded.length ? unfaded : layouts).find(clear) ?? (force ? layout({ up: over, k: 0 }) : undefined);
+  const spots = (unfaded.length ? unfaded : layouts).find(clear) ?? (force ? layout({ up: first, k: 0 }) : undefined);
   if (!spots) return false;
   spots.forEach((p, i) => {
     const it = f.items[i];
@@ -303,11 +318,22 @@ function ItemArt({ item }: { item: Item }) {
   );
 }
 
-/** The designs, to pick from: A, a cluster; B, a tree, growing to the right; C, a ring round a home sun. */
+/** The designs, to pick from: A, a cluster; B, a tree, growing to the right (down, on a phone); C, a ring round a home sun. */
 export type Design = "cluster" | "steps" | "ring";
 
 export default function Stars({ design }: { design: Design }) {
-  return <Sky scene={{ cluster: CLUSTER, steps: TREE, ring: RING }[design]} />;
+  if (design !== "steps") return <Sky scene={design === "cluster" ? CLUSTER : RING} />;
+  // Across a screen, and down a phone's (stars.css): both drawn, the one that fits shown.
+  return (
+    <>
+      <div className="stars-wide">
+        <Sky scene={TREE} />
+      </div>
+      <div className="stars-tall">
+        <Sky scene={TREE_TALL} />
+      </div>
+    </>
+  );
 }
 
 function Sky({ scene }: { scene: Scene }) {
@@ -384,7 +410,7 @@ function Sky({ scene }: { scene: Scene }) {
       if (!el) return;
       const k = Math.min(1, Math.max(0, (t - (pickup - DROP)) / DROP));
       el.style.opacity = t < appear || t >= pickup ? "0" : Math.min(1, (t - appear) / 300).toFixed(3);
-      place(el, { x: shown.x, y: shown.y + (at.y - shown.y) * k * k }, " translate(-50%, -50%)");
+      place(el, { x: shown.x + (at.x - shown.x) * k * k, y: shown.y + (at.y - shown.y) * k * k }, " translate(-50%, -50%)");
     });
   };
   const { ended, replay } = usePlayback(frameRef, end, draw);
@@ -488,6 +514,14 @@ const TREE: Scene = {
     { id: "b1", from: "b", to: "b1", after: "b", delay: 500, items: [{ kind: "test", text: "1 failed" }] },
   ],
 };
+
+/**
+ * B down a phone: the same tree, growing down, each sun where it is in B with across and down swapped (and HEAD lower, so
+ * the ship on the first is clear of the sky's faded top), so it's as big as a phone's width lets it be; what steers a ship
+ * shows beside its way and slides across into it.
+ */
+const HEAD = 40;
+const TREE_TALL: Scene = { ...TREE, width: TREE.height, height: TREE.width + HEAD, suns: TREE.suns.map((m) => ({ ...m, x: m.y, y: m.x + HEAD })) };
 
 /** A: a cluster, taken from one sun outward; those that head off steered back by each of the three. */
 const CLUSTER: Scene = {

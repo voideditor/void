@@ -188,13 +188,17 @@ export async function intoBranches(repo: string): Promise<{ branches: string[]; 
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
-/** Where the worktree's branch left `baseBranch` (its task's, or the default one). */
+/**
+ * Where the worktree's branch left `baseBranch` (its task's, or the default one): where it left the two of it together, the
+ * branch here and origin's, so the newer counts. A local branch never pulled after work merged on GitHub (fetched, so
+ * origin's is ahead) would otherwise make all that merged work look like this branch's own: thousands of lines for one.
+ */
 export async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
-  for (const ref of baseBranch ? [baseBranch, `origin/${baseBranch}`] : []) {
-    const base = await git(worktree, "merge-base", "HEAD", ref).then((out) => out.trim(), () => "");
-    if (base) return base;
-  }
-  return null;
+  if (!baseBranch) return null;
+  const has = (ref: string) => git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then(() => ref, () => null);
+  const refs = (await Promise.all([has(baseBranch), has(`origin/${baseBranch}`)])).filter((ref): ref is string => ref !== null);
+  if (refs.length === 0) return null;
+  return git(worktree, "merge-base", "HEAD", ...refs).then((out) => out.trim() || null, () => null);
 }
 
 export async function branchCommits(worktree: string, baseBranch: string | null): Promise<CommitSummary[]> {

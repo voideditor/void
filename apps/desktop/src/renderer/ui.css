@@ -1410,19 +1410,6 @@
  * --on-banner, 500, the same for every mode; its icon and words, then its arrow (`ChevronDown`, 12) after a line. Pointed at,
  * or its menu open, each half a film of its words' color over it; its words while its run's at it, none.
  */
-/* Its clouds' colors (the sky's), so they can ease as it blends into the input box. */
-@property --ship-cloud-a {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
-@property --ship-cloud-b {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
 .ship-button {
   /* Its round ends' radius (half its height). */
   --ship-r: calc(var(--control-md) / 2);
@@ -1447,9 +1434,7 @@
     border-top-left-radius 0.3s var(--ship-size-ease),
     border-top-right-radius 0.3s var(--ship-size-ease),
     background-color 0.3s ease,
-    color 0.3s ease,
-    --ship-cloud-a 0.3s ease,
-    --ship-cloud-b 0.3s ease;
+    color 0.3s ease;
   --ship-size-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   -webkit-app-region: no-drag;
 }
@@ -1519,57 +1504,11 @@
 }
 
 /*
- * Auto-push and Auto-merge (design 289), the modes that go by themselves to their end: the void's ink, black on a light page
- * and whitish on a dark one, its words the other way; a blue cloud at its top left, a violet one at its bottom right; over
- * them, still, small white stars and larger blue to violet ones (two tiles, as masks). Its line and arrow as the green's, a
- * touch stronger than the design's.
- * Picked, once: three shooting stars cross it as its stars come up (.ship-starfall); else nothing moves.
- */
-.ship-button[data-look="sky"] {
-  --ship-cloud-a: rgb(96 165 250 / 0.75);
-  --ship-cloud-b: rgb(192 132 252 / 0.75);
-  background-color: var(--auto-ink);
-  background-image:
-    radial-gradient(70px 20px at 22% -10%, var(--ship-cloud-a), transparent 100%),
-    radial-gradient(70px 20px at calc(100% - 31px) 110%, var(--ship-cloud-b), transparent 100%);
-  color: var(--on-auto);
-}
-
-.ship-sky {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-  transition: opacity 0.3s ease;
-}
-
-.ship-sky::before,
-.ship-sky::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.ship-sky::before {
-  background: #fff;
-  -webkit-mask: url("./assets/ship/stars-white.png") -264px -66px / 288px 96px;
-  mask: url("./assets/ship/stars-white.png") -264px -66px / 288px 96px;
-}
-
-.ship-sky::after {
-  background: linear-gradient(90deg, var(--auto-star-a), var(--auto-star-b));
-  -webkit-mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
-  mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
-}
-
-/*
  * The modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat: not floating over its input box but sat on
  * it as its tab, quiet, a tag rather than a button: 20 high (--control-xs), its words --text-sm, its icon and arrow 12, its
  * arrow 24 wide; dropped the 8 onto the box's top edge (and 1 over its line), its bottom corners square, flaring out into the
  * edge on both sides (::before and ::after: a concave quarter circle each, 7 across, its own color), its shadow a hair,
- * upward. Its color and all in it as they were; a mode you click floats again. Between
+ * upward; in the box's own color (--input), its words --muted. A step by hand floats again, the green button. Between
  * the two, once (never as it's first shown; none where motion's reduced), it moves like jelly: it falls onto the box and
  * squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches up, the flares
  * drawn back in, and springs off to float (0.58s), its size, words, corners and shadow easing between the two (0.3s). Only
@@ -1578,6 +1517,8 @@
 .thread-suggestion .ship-button[data-attached] {
   --ship-r: calc(var(--control-xs) / 2);
   height: var(--control-xs);
+  background-color: var(--input);
+  color: var(--muted);
   border-radius: var(--ship-r) var(--ship-r) 0 0;
   box-shadow: 0 -1px 4px rgb(0 0 0 / 0.08);
   font-size: var(--text-sm);
@@ -1641,44 +1582,6 @@
   -webkit-mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
   mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
   transform-origin: 0 100%;
-}
-
-/* The sky's violet cloud reaches its bottom right: its right flare carries it on from where it lies (31 in from the right, a tenth of its height under it), so there's no seam. */
-.thread-suggestion .ship-button[data-look="sky"]::after {
-  background-image: radial-gradient(70px 20px at -31px calc(var(--control-xs) * 0.1 + 7px), var(--ship-cloud-b), transparent 100%);
-}
-
-/*
- * Sat on the box, it blends in: Auto-push's and Auto-merge's, once its shooting stars are done, slowly fades (1.8s) to very
- * close to the box's own color (--input with 6% of --text), its words --muted, its clouds and stars all but gone; picked
- * again, its sky comes back at once while its stars fall, then it blends in again. As it's first shown, it's already so.
- */
-.thread-suggestion .ship-button[data-attached][data-look="sky"]:not([data-starfall]) {
-  --ship-cloud-a: rgb(96 165 250 / 0.06);
-  --ship-cloud-b: rgb(192 132 252 / 0.06);
-  background-color: color-mix(in srgb, var(--input), var(--text) 6%);
-  color: var(--muted);
-  transition:
-    box-shadow 0.3s ease,
-    height 0.3s var(--ship-size-ease),
-    font-size 0.3s var(--ship-size-ease),
-    border-top-left-radius 0.3s var(--ship-size-ease),
-    border-top-right-radius 0.3s var(--ship-size-ease),
-    background-color 1.8s ease-in-out 0.25s,
-    color 1.8s ease-in-out 0.25s,
-    --ship-cloud-a 1.8s ease-in-out 0.25s,
-    --ship-cloud-b 1.8s ease-in-out 0.25s;
-}
-
-.thread-suggestion .ship-button[data-attached][data-look="sky"]:not([data-starfall]) .ship-sky {
-  opacity: 0.2;
-  transition: opacity 1.8s ease-in-out 0.25s;
-}
-
-/* Auto-PR's, sat on the box: no color of its own, the box's (--input), its words --muted. */
-.thread-suggestion .ship-button[data-attached]:not([data-look="sky"]) {
-  background-color: var(--input);
-  color: var(--muted);
 }
 
 .thread-suggestion .ship-button[data-attached]::before,
@@ -1808,58 +1711,18 @@
 }
 
 /*
- * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): three shooting stars (ShipButton),
- * each a line of light with a bright head, white on the ink and violet on the light one, a third of a second apart at their
- * own heights and slants, each across it all, quickening as a real one does (0.8s); meanwhile its stars come up (0.5s) and each
- * twinkles once at its own pace, drawn one by one from the sky's own images at their own places (shipStars.ts), so as it ends
- * they're the sky's, pixel for pixel; then all of it's gone, the images back. Only places, sizes and opacities move (the
- * compositor's).
+ * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): three shooting stars (ShipButton)
+ * cross its tag behind its words, each a line of light with a bright head in --auto-meteor (a violet that shows on the box's
+ * color), a third of a second apart at their own heights and slants, each across it all, quickening as a real one does
+ * (0.8s); then they're gone, nothing left running. Only places and opacities move (the compositor's).
  */
-.ship-button[data-starfall] .ship-sky::before,
-.ship-button[data-starfall] .ship-sky::after {
-  opacity: 0;
-}
-
 .ship-starfall {
   position: absolute;
   inset: 0;
-}
-
-.ship-star {
-  position: absolute;
-  transform-origin: var(--ox) var(--oy);
-  animation:
-    ship-star-in 0.5s ease-out 0.1s both,
-    ship-star-twinkle var(--p) ease-in-out var(--dl) both;
-}
-
-.ship-star[data-layer="w"] {
-  background: #fff;
-  -webkit-mask: url("./assets/ship/stars-white.png") var(--mx) var(--my) / 288px 96px;
-  mask: url("./assets/ship/stars-white.png") var(--mx) var(--my) / 288px 96px;
-}
-
-.ship-star[data-layer="c"] {
-  background: linear-gradient(90deg, var(--auto-star-a), var(--auto-star-b)) var(--bx) 0 / var(--bw) 100% no-repeat;
-  -webkit-mask: url("./assets/ship/stars-color.png") var(--mx) var(--my) / 288px 96px;
-  mask: url("./assets/ship/stars-color.png") var(--mx) var(--my) / 288px 96px;
-}
-
-@keyframes ship-star-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes ship-star-twinkle {
-  0%,
-  100% {
-    scale: 1;
-  }
-
-  40% {
-    scale: var(--ps);
-  }
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .ship-meteor {

@@ -12,7 +12,12 @@ import { exec, ExecError } from "./children";
 // Packaged, in the app's Resources (electron-builder.yml's extraResources), where python3 can read it.
 const COW_WORKTREE = app.isPackaged ? path.join(process.resourcesPath, "cow-worktree", "cow_worktree.py") : path.join(__dirname, "../../../../packages/cow-worktree/cow_worktree.py");
 
-export const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, maxBuffer: 256 * 1024 * 1024 })).stdout;
+/**
+ * Git, in `cwd`. Never taking a lock it doesn't need (GIT_OPTIONAL_LOCKS=0: a status or diff refreshing the index as it
+ * reads), so the app's looks every few seconds never make an agent's own commit, or the user's, fail on index.lock; what
+ * must lock (a commit, a checkout) still does.
+ */
+export const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" }, maxBuffer: 256 * 1024 * 1024 })).stdout;
 
 /** What git (or the copy-on-write tool) said, without its hints and "fatal: " prefixes. */
 function failure(err: unknown): Error {

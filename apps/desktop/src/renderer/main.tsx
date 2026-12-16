@@ -17,22 +17,8 @@ import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryCli
 import { ErrorPopups } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
 import "./styles.css";
-import starsColor from "./assets/ship/stars-color.png";
-import starsWhite from "./assets/ship/stars-white.png";
 
 document.documentElement.dataset.platform = platform;
-
-/**
- * The Auto modes' stars (ui.css, design 289), fetched and decoded as the window opens and kept, so the first Auto-push or
- * Auto-merge picked draws them at once: nothing loads while it swells.
- */
-const stars: HTMLImageElement[] = [];
-for (const src of [starsWhite, starsColor]) {
-  const image = new Image();
-  image.src = src;
-  void image.decode().catch(() => {});
-  stars.push(image);
-}
 
 interface Welcome {
   screen: ComponentType<{ state: SetupState; onDone: () => void }>;

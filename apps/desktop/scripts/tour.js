@@ -405,6 +405,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
+  // The last message edited (Editing a message): its edit box as wide as its bubble was, Send and Cancel under it at its left.
+  if (!ONLY.length || ONLY.includes("chat-edit")) {
+    const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
+    await asked.locator(".message").hover();
+    await asked.locator(".message-edit").click();
+    await page.locator(".messages:not([hidden]) .message.editing textarea").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("chat-edit");
+    await page.keyboard.press("Escape");
+    await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
+  }
   // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
   // column's Running tab (Running now, Past opened, the task's reviews in it); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.

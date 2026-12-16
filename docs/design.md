@@ -1363,10 +1363,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
   message and its row are at the column's right, as wide as its words, at least 160, at most 85%; in Spec view, as wide as
   the column.
-  Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column, its files atop
+  Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as it was (in Chat view at the
+  column's right, its words wrapped in it as they were; in Spec view, as wide as the column), its files atop
   it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in
-  a field that grows with them, focused at their end; in its row under it, at its left, Send (primary) and Cancel alone,
+  a field that grows with them, taller, never wider (words typed past its edge wrap in it), focused at their end; in its
+  row under it, at its left (the box's), Send (primary) and Cancel alone,
   the main one first (its pencil, Copy and, in Spec view, its state gone: they're where its state was), small (24 tall, as
   its pencil and Copy are), 4 apart, so nothing under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it

@@ -7,6 +7,12 @@ import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
 import { showError } from "./ui/ErrorPopups";
 
+declare module "react" {
+  interface CSSProperties {
+    "--bubble-width"?: string;
+  }
+}
+
 /** Where the user's messages are edited (docs/design.md, Editing a message): a chat's, in either view (ThreadView); a bot's instructions (BotPage). */
 export interface Editing {
   /** Whether the message `id` is one to edit: one the user typed, as saved. */
@@ -58,8 +64,8 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 }
 
 /**
- * Copy under it at its right, its pencil after it, shown as it's pointed at; the pencil makes it its edit box in place, its
- * files in it, its action and Cancel under it; after an edit, Undo edit under it.
+ * Copy under it at its right, its pencil after it, shown as it's pointed at; the pencil makes it its edit box in place (in a
+ * chat, as wide as the bubble was), its files in it, its action and Cancel under it; after an edit, Undo edit under it.
  */
 function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -67,10 +73,14 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   const [busy, setBusy] = useState(false);
   // What it was sent as, shown till it's saved so (a bot's) or the chat's rewound past it (a chat's).
   const [sent, setSent] = useState<{ from: string; to: string; files: FileUIPart[] } | null>(null);
+  // The bubble's width as its pencil's clicked: its edit box's in a chat's row (styles.css, .message-row > .message.editing).
+  const held = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
   const shown = sent?.from === text ? sent.to : text;
   const shownFiles = sent?.from === text ? sent.files : files;
   const ready = sendable(draft, editing.files ? draftFiles : [], busy);
   const edit = () => {
+    setWidth(held.current?.querySelector(":scope > .message")?.getBoundingClientRect().width ?? 0);
     setDraft(shown);
     setDraftFiles(shownFiles);
   };
@@ -95,7 +105,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   };
   return (
     <div className="user-message">
-      <div className={row}>
+      <div ref={held} className={row} style={draft === null ? undefined : { "--bubble-width": `${width}px` }}>
         {draft === null && (
           <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={edit}>
             <Pencil size={14} />
@@ -152,7 +162,10 @@ interface EditBoxProps {
   onSend: () => void;
 }
 
-/** The message as its edit box: the bubble as it was, as wide as the column, its files atop it, its words in a field that grows with them, focused at their end. */
+/**
+ * The message as its edit box: the bubble as it was, as wide as it was (in Spec view, the column), its files atop it, its
+ * words in a field that grows with them, taller, never wider, focused at their end.
+ */
 function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSend }: EditBoxProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);

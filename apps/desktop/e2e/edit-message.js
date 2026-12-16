@@ -1,6 +1,6 @@
 // Editing a message (docs/design.md, Editing a message), in Chat view and Spec view alike: a message the user typed has a
-// pencil under it, shown as it's pointed at; clicked, the message is its edit box in place (Cancel and Send in its row under
-// it, at its right; Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply asked for. As each reply
+// pencil under it, shown as it's pointed at; clicked, the message is its edit box in place, as wide as it was (Send and Cancel
+// in its row under it, at its left; Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply asked for. As each reply
 // starts, the worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched);
 // if they've changed since the message edited was sent, sending asks first: Cancel (back to the edit box), Chat only, or
 // Chat and files (put back as they were). Undo edit, under the message sent as edited, brings back the chat as it was, and
@@ -150,25 +150,25 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   // What's under it, from the bubble's foot to its row's: as it was while it's edited (nothing under it moves).
   const below = (where) => where.evaluate((el) => Math.round(el.querySelector(".message-row").getBoundingClientRect().bottom - el.querySelector(".message-row > .message").getBoundingClientRect().bottom));
   const belowShown = await below(bubble("Second"));
+  const wide = await bubble("Second").locator(".message-row > .message").evaluate((el) => Math.round(el.getBoundingClientRect().width));
 
-  // ---- clicked: its edit box in place, as wide as the column, focused at its words' end; Send and Cancel in its row under it,
-  // at its left, the main one first, small as its pencil and Copy are, so nothing under it moves; Escape cancels
+  // ---- clicked: its edit box in place, as wide as the bubble was, focused at its words' end; Send and Cancel in its row under
+  // it, at its left, the main one first, small as its pencil and Copy are, so nothing under it moves; Escape cancels
   await bubble("Second").locator(".message-edit").click();
   const belowEditing = await below(shown().locator(".user-message", { has: page.locator(".message.editing") }));
   check(belowShown === 28 && belowEditing === belowShown, "while it's edited, its row under it as it was, its pencil and Copy gone: nothing under it moves", { belowShown, belowEditing });
-  const box = await page.evaluate(() => {
+  const box = await page.evaluate((wide) => {
     const field = document.querySelector(".messages:not([hidden]) .message.editing textarea");
-    const column = document.querySelector(".messages:not([hidden]) .messages-inner").getBoundingClientRect();
     return {
       text: field?.value,
       focused: document.activeElement === field,
       end: field?.selectionStart === field?.value.length,
-      width: Math.round(field?.closest(".message").getBoundingClientRect().width ?? 0) === Math.round(column.width),
+      width: Math.round(field?.closest(".message").getBoundingClientRect().width ?? 0) === wide,
       buttons: [...document.querySelectorAll(".messages:not([hidden]) .message-edit-buttons button")].map((b) => b.textContent),
       messages: document.querySelectorAll(".messages:not([hidden]) .messages-inner > .user-message").length,
     };
-  });
-  check(same(box, { text: "Second (quiet)", focused: true, end: true, width: true, buttons: ["Send", "Cancel"], messages: 3 }), "clicked, the message is its edit box in place: as wide as the column, focused at its end, Send and Cancel with it, the rest as it was", box);
+  }, wide);
+  check(same(box, { text: "Second (quiet)", focused: true, end: true, width: true, buttons: ["Send", "Cancel"], messages: 3 }), "clicked, the message is its edit box in place: as wide as the bubble was, focused at its end, Send and Cancel with it, the rest as it was", { ...box, wide });
   const actions = await shown().locator(".user-message", { has: page.locator(".message.editing") }).evaluate((el) => {
     const [row, edited, buttons] = [".message-row", ".message-row > .message.editing", ".message-row > .message-edit-buttons"].map((s) => el.querySelector(s)?.getBoundingClientRect());
     const sizes = [...el.querySelectorAll(".message-edit-buttons button")].map((b) => Math.round(b.getBoundingClientRect().height));

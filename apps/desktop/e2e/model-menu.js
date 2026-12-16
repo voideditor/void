@@ -211,7 +211,8 @@ const threads = () => savedChats(DATA);
     const at = await first.boundingBox({ timeout: 2000 }).catch(() => null);
     const name = at && (await first.locator(".label").textContent());
     if (at) await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 14 });
-    await sleep(250);
+    // Lit once the pointer's there (a moment, under load), or never, its levels shut.
+    await until(async () => (await page.locator(".effort-menu .menu-item[data-highlighted]").count()) > 0 || (await page.locator(".effort-menu").count()) === 0, 2000);
     const got = { first: name, open: await page.locator(".effort-menu").count(), lit: await page.locator(".effort-menu .menu-item[data-highlighted]").allTextContents() };
     await closeMenu();
     return got;

@@ -31,7 +31,7 @@ const ITEM = "Generate a few physics simulations to showcase the physics engine"
  */
 const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
   { title: "Orbits", line: "A star, five planets, a moon and a comet", sim: "orbits", port: 53187 },
-  { title: "Ink", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
+  { title: "Fluid Simulation", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
   { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
 ];
 
@@ -122,9 +122,9 @@ function find(win: HTMLElement, to: Target): Element | null {
 /**
  * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
  * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
- * named by its agent's tab (Agent 2 › Ink); clicked, its page opens beside the spec, in the Swarm Manager's own column,
- * running at its own address, the user staying where they are. The visitor can click the links too, to switch between the
- * pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
+ * named by its agent's tab (Agent 2 › Fluid Simulation); clicked, its page opens beside the spec, in the Swarm Manager's own
+ * column, running at its own address, the user staying where they are. The visitor can click the links too, to switch
+ * between the pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -348,7 +348,7 @@ function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObj
   return <canvas ref={ref} className="pv-sim-canvas" />;
 }
 
-/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Ink's two sliders, Slingshot's Launch. */
+/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Fluid Simulation's two sliders, Slingshot's Launch. */
 function Controls({ sim }: { sim: SimKind }) {
   if (sim === "ink")
     return (

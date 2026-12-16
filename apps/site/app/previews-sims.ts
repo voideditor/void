@@ -1,8 +1,9 @@
 /**
  * The Organized swarms demo's simulations (previews-demo.tsx), each agent's page one of them, drawn live into its canvas:
- * Orbits (a star, its planets, a moon and a comet, all under each other's gravity, each with its trail), Ink (dye in a fluid,
- * stirred by three jets going round) and Slingshot (a probe swinging round a planet as it passes, and leaving faster). Each runs
- * only while its page is open and in view, a frame's worth of time a frame; with reduced motion, one frame of it, still.
+ * Orbits (a star, its planets, a moon and a comet, all under each other's gravity, each with its trail), Fluid Simulation
+ * (dye in a fluid, stirred by three jets going round) and Slingshot (a probe swinging round a planet as it passes, and leaving
+ * faster). Each runs only while its page is open and in view, a frame's worth of time a frame; with reduced motion, one frame
+ * of it, still.
  */
 
 export type SimKind = "orbits" | "ink" | "slingshot";
@@ -310,8 +311,9 @@ function orbits(): Sim {
   };
 }
 
-// ---- Ink: dye in a fluid on a grid of 4-point cells (stable fluids: semi-Lagrangian advection, a pressure solve, vorticity
-// confinement for its curls), three jets going round the middle a third of a turn apart, each blowing its color.
+// ---- Fluid Simulation (its id, ink): dye in a fluid on a grid of 4-point cells (stable fluids: semi-Lagrangian advection, a
+// pressure solve, vorticity confinement for its curls), three jets going round the middle a third of a turn apart, each
+// blowing its color.
 
 const JETS = [
   [1, 0.24, 0.6],

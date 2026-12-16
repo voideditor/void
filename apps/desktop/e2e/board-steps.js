@@ -319,7 +319,7 @@ const reviewers = () => {
   const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
   const menuOf = {
     lines: await menu.locator(".ship-list .menu-separator").count(),
-    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face:not([data-mate]) .label').textContent(),
+    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face .label').textContent(),
     kind: await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label"),
   };
   const diagram = () =>
@@ -355,18 +355,18 @@ const reviewers = () => {
       menuOf.kind === "Pull Request" &&
       same(ways, [
         ["Manual", "", "Opens a PR and merges when you click"],
-        ["Auto-PR", "2", "Opens a PR by itself, merges when you click"],
+        ["Auto-PR", "2", "Opens a PR by itself and merges when you click"],
         ["Auto-merge", "3", "Opens a PR and merges it if reviews pass"],
       ]) &&
       same(pushWays, [
         ["Manual", "1", "Reviews and pushes when you click"],
-        ["Auto-review", "2", "Reviews by itself, pushes when you click"],
+        ["Auto-review", "2", "Reviews by itself and pushes when you click"],
         ["Auto-push", "3", "Pushes if reviews pass"],
       ]),
     "its arrow: a toggle on the pull request's (PR and Merge picked), its three ways, keys 1 to 3; ← Push's three: Push, Auto-review, Auto-push",
     { menuOf, ways, pushWays },
   );
-  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click", "you click"], switches: [] }), "beside them, Manual's card: Build, PR, Review, Merge down, you click at PR, at Review and at Merge; no switches (a mode you click has no fix loop)", before);
+  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Manual's card: Build, PR, Review, Merge down, you click at PR and at Merge (its reviews run by themselves once the PR's open); no switches (a mode you click has no fix loop)", before);
   check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click", "you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "← then 1 pressed: Manual push picked (no reviewers here: Push alone), the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();

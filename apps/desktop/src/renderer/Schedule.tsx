@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { COUNTS, countOf, nextRun, scheduleAt } from "../shared/schedule";
 import type { Every, Schedule } from "../shared/types";
 import { Dropdown, MenuButton } from "./RightClickMenu";
+import { Keys } from "./ui/Keys";
 
 /**
  * When a recurring task's asked again (docs/design.md, Schedule), as a calendar's repeat is: down its left, tabs (Never, for
@@ -88,6 +89,9 @@ function nextText(schedule: Schedule): string {
 
 /** Keys typed in it stay in it: the menu it's in would take them (its letters, its arrows, Tab), all but Escape, which closes it. */
 const ownKeys = (e: KeyboardEvent) => e.key !== "Escape" && e.stopPropagation();
+
+/** Whether a key's typed into a field (a number's, a time's), not pressed to pick a tab. */
+const typing = (e: KeyboardEvent) => e.target instanceof HTMLInputElement;
 
 /**
  * A number in a small field: its digits typed (kept while they're not one yet), or ↑ ↓ one on, held at its ends (`round`:
@@ -206,6 +210,8 @@ function PeriodFields({ schedule, onChange }: { schedule: Schedule; onChange: (s
  */
 export function ScheduleFields({ schedule, onChange, never = false, next = false, footer }: { schedule: Schedule | null; onChange: (schedule: Schedule | null) => void; never?: boolean; next?: boolean; footer?: ReactNode }) {
   const periods = never ? [[NEVER, "Never"] as const, ...PERIODS] : PERIODS;
+  // Each tab's key, as a menu's entries have them: Never 0, then 1 to 5.
+  const keyOf = (period: string) => String(period === NEVER ? 0 : PERIODS.findIndex(([p]) => p === period) + 1);
   const value = schedule?.every ?? NEVER;
   const pick = (picked: string) => {
     if (picked === NEVER) return onChange(null);
@@ -217,11 +223,28 @@ export function ScheduleFields({ schedule, onChange, never = false, next = false
     onChange({ ...was, every, interval: COUNTS[every].first });
   };
   return (
-    <Tabs.Root className="schedule" orientation="vertical" activationMode="manual" value={value} onValueChange={pick} onKeyDown={ownKeys}>
+    <Tabs.Root
+      className="schedule"
+      orientation="vertical"
+      activationMode="manual"
+      value={value}
+      onValueChange={pick}
+      onKeyDown={(e) => {
+        // A tab's key, pressed anywhere in it but a field: that tab, as its click.
+        const period = typing(e) ? undefined : periods.find(([p]) => keyOf(p) === e.key)?.[0];
+        if (period) {
+          e.preventDefault();
+          pick(period);
+        }
+        ownKeys(e);
+      }}
+    >
       <Tabs.List className="schedule-every" aria-label="Repeats">
+        {/* Each its key at its right; pressed in the menu it's in (the focus on its entry), it's clicked (data-key). */}
         {periods.map(([period, label]) => (
-          <Tabs.Trigger key={period} value={period} className="schedule-option">
-            {label}
+          <Tabs.Trigger key={period} value={period} className="schedule-option" data-key={keyOf(period)} aria-keyshortcuts={keyOf(period)} onClick={() => pick(period)}>
+            <span className="label">{label}</span>
+            <Keys keys={keyOf(period)} className="menu-key" hidden />
           </Tabs.Trigger>
         ))}
       </Tabs.List>

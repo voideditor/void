@@ -102,8 +102,8 @@ export interface Api {
   renameRepoReviewer: (id: string, name: string) => Promise<AppState>;
   /** Its priority, as a task's is set (null, none). */
   setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
-  /** A task's reviewer saved to its project (`on`: every task's there, as it reviews), or taken off it. */
-  saveReviewer: (threadId: string, on: boolean) => Promise<AppState>;
+  /** A task's reviewer saved to its project (every task's there, as it reviews), or saved again: its memories too, never its chat. */
+  saveReviewer: (threadId: string) => Promise<AppState>;
   /** When a task's reviewer reviews (its saved one's, and every copy's, too). */
   setReviewerWhen: (threadId: string, when: ReviewWhen) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */

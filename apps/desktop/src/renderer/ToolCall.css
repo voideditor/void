@@ -244,23 +244,3 @@
   border-radius: var(--radius-md);
   font-size: var(--text-md);
 }
-
-/*
- * Over a reviewer agent's chat (ReviewerBar): when it reviews (a pill), where it runs (Segmented), then Save to project's
- * switch at the right, its words --muted; one row, wrapping if the column's narrow.
- */
-.reviewer-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.reviewer-save {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}

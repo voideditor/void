@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Folder, GitBranch, KeyRound, Repeat, X } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Project } from "../../shared/types";
 import { api } from "../api";
 import { updateState, useAppState, useUpdateState } from "../queries";
@@ -114,19 +114,20 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
 
 /**
  * Merge into (docs/design.md, Project settings): the branch its pull requests go into, and so where its tasks' work is
- * merged; a pill with its name, its menu the repository's branches (read as it opens), its default first ("Default").
+ * merged; a pill with its name, its menu the repository's branches, its default first ("Default"). They're read as the
+ * settings open, so the menu opens whole (read again as it opens, a branch made since joining it in place); till then, the
+ * branch picked alone.
  */
 function MergeInto({ project }: { project: Project }) {
-  const [open, setOpen] = useState(false);
-  const { data } = useQuery({ queryKey: ["into-branches", project.id], queryFn: () => api.intoBranches(project.id), enabled: open });
+  const { data, refetch } = useQuery({ queryKey: ["into-branches", project.id], queryFn: () => api.intoBranches(project.id) });
   const pick = (branch: string, repoDefault: string | null) => () =>
-    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change where it merges", err));
-  const entries: MenuEntry[] = data
-    ? data.branches.map((b) => ({ label: b, id: b, checked: b === project.defaultBranch, ...(b === data.repoDefault && { detail: "Default" }), run: pick(b, data.repoDefault) }))
-    : [{ heading: "Loading…" }];
+    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
+  const picked = project.defaultBranch;
+  const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
+  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b, repoDefault) }));
   return (
     <Setting label="Merge into">
-      <PillMenu label="Merge into" icon={<GitBranch size={14} />} text={project.defaultBranch ?? "None"} entries={entries} onOpenChange={setOpen} />
+      <PillMenu label="Merge into" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />
     </Setting>
   );
 }

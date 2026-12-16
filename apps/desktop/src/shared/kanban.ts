@@ -23,6 +23,17 @@ function specWaits(thread: Thread, replying: boolean): boolean {
 
 const BY_MERGE: Partial<Record<MergeState, TaskStatus>> = { merged: "done", "pr-open": "in_pr" };
 
+/** What a task's chats are up to, as the app knows it now. */
+export type Live = { replying: ReadonlySet<string>; requests: readonly UserRequest[]; subagents: Readonly<Record<string, number>> };
+
+/**
+ * Whether a task's turn isn't over (the green button's wait: docs/design.md, Ship button): any of its chats replying, its
+ * subagents at work, or stopped mid-turn on the user's approval (a request). One that ended waiting on the user's words (a
+ * question, a spec item) has ended its turn: a step of theirs is theirs to take then.
+ */
+export const atWork = (chats: readonly Thread[], { replying, requests, subagents }: Live): boolean =>
+  chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0 || requests.some((r) => r.threadId === t.id));
+
 /**
  * A task's status, from all its chats (its first one first): Unassigned until it's started; then Needs you while any waits on
  * the user, Working while any replies or has subagents at work, else Done once its pull request's merged, In PR while one's

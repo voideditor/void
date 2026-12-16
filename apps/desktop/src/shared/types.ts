@@ -152,6 +152,8 @@ export interface Message {
   edit?: { previous: Message[]; files?: string };
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
   steered?: true;
+  /** Sent by the app (a review round, what reviewers found, the Swarm Manager's words to a reviewer), not typed by the user. */
+  app?: true;
   createdAt: number;
 }
 
@@ -164,6 +166,8 @@ export interface Steer {
   id: string;
   text: string;
   files?: FileUIPart[];
+  /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
+  app?: true;
   createdAt: number;
 }
 
@@ -462,6 +466,8 @@ export interface RepoReviewer {
   from?: string;
   /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
   priority?: Priority;
+  /** The model its reviews reply with (its chat's, as saved); none, its task's. */
+  model?: string;
 }
 
 /**

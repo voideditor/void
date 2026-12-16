@@ -1,4 +1,4 @@
-import { roundsOf, type ShipRound, type ShipSettings } from "../shared/ship";
+import { roundsOf, type ReviewMark, type ShipSettings } from "../shared/ship";
 import type { Review, Thread } from "../shared/types";
 import { replyFailed, replyingThreads } from "./ai";
 import { store } from "./data";
@@ -37,13 +37,13 @@ export async function startRound(task: string, projectId: string, how: { setting
   const work = agents.length + bots.length > 0 ? await workOf(task) : "";
   if (!work.trim()) return false;
   const [sign, head] = await Promise.all([workSign(task), git(task, "rev-parse", "HEAD").then((out) => out.trim(), () => "")]);
-  // Counted on from a round that failed; a round passed, or the user's message since (n 0), starts the count again.
-  const last = (await shipState()).marks[task]?.round;
-  const n = (last?.failed ? last.n : 0) + 1;
+  // Counted on from a round that failed; a round passed, a skip, or the user's message since (n 0) starts the count again.
+  const last = (await shipState()).marks[task]?.review;
+  const n = (last?.state === "done" && last.failed.length > 0 ? last.n : 0) + 1;
   const fixes = how.settings?.fix === true;
-  const fix = fixes && n < roundsOf(how.settings ?? { fix: false, loops: 0, anyway: false });
-  const round: ShipRound = { n, sign, head, at: Date.now(), agents: agents.map((a) => a.id), bots: bots.map((b) => b.name), fix, ...(fixes && !fix && { last: true as const }), going: true };
-  await markTask(task, (m) => ({ ...m, round }));
+  const fix = fixes && how.settings !== null && n < roundsOf(how.settings);
+  const round: ReviewMark = { state: "going", n, sign, head, at: Date.now(), agents: agents.map((a) => a.id), bots: bots.map((b) => b.name), fix, ...(fixes && !fix && { last: true as const }) };
+  await markTask(task, (m) => ({ ...m, review: round }));
   if (bots.length > 0) await askBots(projectId, task);
   await startReviews(agents, `Round ${n}\n\n${askFor(work)}`);
   return true;
@@ -55,8 +55,8 @@ export async function startRound(task: string, projectId: string, how: { setting
  * (the work it reviewed, who failed it), and what failed goes to the Swarm Manager. False if none's going or it isn't over.
  */
 export async function roundOver(task: string, projectId: string): Promise<boolean> {
-  const round = (await shipState()).marks[task]?.round;
-  if (!round?.going) return false;
+  const round = (await shipState()).marks[task]?.review;
+  if (round?.state !== "going") return false;
   const going = new Set(replyingThreads());
   const agents = (await Promise.all(round.agents.map((id) => store.thread(id)))).filter((t): t is Thread => t !== null && !t.archivedAt);
   if (agents.some((t) => going.has(t.id))) return false;
@@ -67,15 +67,14 @@ export async function roundOver(task: string, projectId: string): Promise<boolea
   for (const t of agents) if (t.review?.state === "running" || replyFailed(t.id)) await verdict(t, { state: "none" });
   const given = (await Promise.all(agents.map((t) => store.thread(t.id)))).flatMap((t): Verdict[] => (t?.review ? [{ name: nameOf(t, chats), review: t.review }] : []));
   const failed = [...given, ...bots.verdicts].filter((v) => v.review.state === "failed");
-  const { going: _going, failed: _failed, ...done } = round;
-  await markTask(task, (m) => ({ ...m, reviewed: round.sign, round: { ...done, ...(failed.length > 0 && { failed: failed.map((v) => v.name) }) } }));
+  await markTask(task, (m) => ({ ...m, review: { state: "done", n: round.n, sign: round.sign, head: round.head, failed: failed.map((v) => v.name) } }));
   const root = chats.find((t) => t.worktreePath === task && !t.role);
   if (root && failed.length > 0) await say(root.id, feedback(round, failed));
   return true;
 }
 
 /** What failed, as the Swarm Manager's told it: each reviewer's summary and what it found; then to fix it, or to say it. */
-function feedback(round: ShipRound, failed: Verdict[]): string {
+function feedback(round: Extract<ReviewMark, { state: "going" }>, failed: Verdict[]): string {
   const found = failed.map(({ name, review }) => (review.state === "failed" ? `${name}: ${review.summary}${review.critique ? `\n\n${review.critique}` : ""}` : name)).join("\n\n");
   const then = round.fix ? "Fix them and commit: once your turn's over, they review it again." : `Don't fix them unless the user asks: say what fails.${round.last ? " That was its last round (Max loops)." : ""}`;
   return `Reviewers found problems (round ${round.n})\n\n${found}\n\n${then}`;

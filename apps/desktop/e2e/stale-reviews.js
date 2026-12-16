@@ -1,11 +1,11 @@
 // Interrupt PR reviewers at Cancel (docs/design.md, PR reviewers; main/prReviews.ts), as the app starts: only a branch's newest
-// commit is reviewed; each reviewer's run of one under it is canceled, never started (no chat); a review going whose branch
-// gets a newer commit (one on top of its own, or its own amended) is stopped and canceled, its worktree removed, what it
-// read kept; the newer one's reviewed instead. Its task's Background tab lists every canceled run (a slashed magnifier)
-// under Past, and opened, why. Settings › Toggles' dropdown (its label's tooltip saying what it does) sets it to Don’t
-// cancel: then every commit's reviewed, and those canceled stay so. The mock reviews a commit whose changes say "review slowly" a minute late,
-// so it's going when the newer one comes. A fake gh says no branch has a pull request; nothing reaches GitHub. Driven
-// through the built app, hidden, with --mock-ai.
+// commit is asked, and reviewed; those under it, never asked, have no run. Once its branch gets a newer commit (one on top of
+// its own, or its own amended), a review of it going is stopped and canceled, its worktree removed, what it read kept, and
+// each reviewer's that hadn't begun is canceled, never started (no chat); the newer one's reviewed instead. Its task's
+// Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
+// (its label's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
+// The mock reviews a commit whose changes say "review slowly" a minute late, so it's going when the newer one comes. A fake
+// gh says no branch has a pull request; nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/stale-reviews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -57,7 +57,7 @@ const commit = (text, subject, { at = later(), amend = false } = {}) => {
   execFileSync("git", ["commit", "-qm", subject, ...(amend ? ["--amend"] : [])], { cwd: TASK, env: { ...env, ...dated } });
   return git(TASK, "rev-parse", "HEAD");
 };
-// Three commits made an hour ago, a minute apart, before the task had a chat: its newest alone is due.
+// Three commits made an hour ago, a minute apart, before the task had a chat: its newest alone is asked.
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const planned = [commit("One\n", "Plan one", { at: ago(62) }), commit("Two\n", "Plan two", { at: ago(61) }), commit("Three\n", "Plan three", { at: ago(60) })];
 fs.writeFileSync(
@@ -117,6 +117,12 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(png, "base64"));
   };
   const state = () => page.evaluate(() => window.api.getState());
+  /** A whole look for commits to review, begun since now, done (the app counts them for the checks: globalThis.reviewLooks). */
+  const lookedAgain = async () => {
+    const looks = () => app.evaluate(() => globalThis.reviewLooks ?? 0);
+    const now = await looks();
+    await until(async () => (await looks()) >= now + 2, 20000);
+  };
   // Its project's reviewers review nothing unasked: a task's swarm asks them (run_reviewers, as its Review does), here the mock's own call.
   const askReviews = async () => {
     const id = await until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
@@ -148,8 +154,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     } catch {}
   }, 20);
 
-  // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer;
-  // the two under it, each reviewer's run canceled, never started
+  // ---- at Cancel as the app starts; three commits on feature, then a chat there: only the newest is asked, and reviewed by
+  // each reviewer; the two under it, never asked, have no run
   check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Interrupt PR reviewers at Cancel at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   // Its three PR reviewers, made as the box makes them (a new project has none).
@@ -157,15 +163,17 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.evaluate(({ projectId, TASK }) => window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), { projectId, TASK });
   await askReviews();
   const newest = await reviewedAll(planned[2], 3);
-  const passedOver = [...runsOf(planned[0]), ...runsOf(planned[1])];
+  // A look begun since, and done: none of them asked meanwhile either.
+  await lookedAgain();
+  const under = [...runsOf(planned[0]), ...runsOf(planned[1])];
   check(
-    !!newest && newest.every((r) => r.review.state === "passed") && passedOver.length === 6 && passedOver.every((r) => r.review.state === "canceled" && !thread(r.chat)),
-    "a branch's newest commit alone is reviewed (by all three); those under it, stale, each reviewer's run canceled, never started (no chat)",
+    !!newest && newest.every((r) => r.review.state === "passed") && under.length === 0,
+    "a branch's newest commit alone is asked, and reviewed by all three; those under it, never asked, have no run",
     runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
   );
 
   // ---- Settings › Toggles: its dropdown, at Cancel, its label's tooltip saying what it does; at Don’t cancel, every
-  // commit's reviewed
+  // commit's asked, and reviewed
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
@@ -203,7 +211,12 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
   }, 40000);
   check(!!both, "at Don’t cancel, reviews asked: two commits, one on the other: each reviewed by all three, none canceled", notes.flatMap(runsOf).map((r) => [r.reviewer, r.commit.subject, r.review.state]));
-  check([...runsOf(planned[0]), ...runsOf(planned[1])].every((r) => r.review.state === "canceled"), "and the runs canceled before stay so: none reviewed after all");
+  // Those under the newest, never asked at Cancel, asked now too: reviewed, all done before Cancel's picked again.
+  const unasked = await until(() => {
+    const all = [...runsOf(planned[0]), ...runsOf(planned[1])];
+    return all.length === 6 && all.every((r) => r.review.state !== "running") && all;
+  }, 40000);
+  check(!!unasked && unasked.every((r) => r.review.state === "passed"), "and the two under Plan three, never asked at Cancel, asked now: each reviewed by all three", [...runsOf(planned[0]), ...runsOf(planned[1])].map((r) => [r.reviewer, r.commit.subject, r.review.state]));
   await pick("Cancel");
   const turnedOn = await until(async () => {
     const now = await off();
@@ -243,7 +256,8 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   const third = runsOf(draft).find((r) => !(drafting || []).some((d) => d.id === r.id));
   check(runsOf(draft).length === 3 && third?.review.state === "canceled" && !thread(third.chat), "the third reviewer's of the stale one, never started: canceled too, with no chat", runsOf(draft).map((r) => [r.reviewer, r.review.state]));
 
-  // ---- a commit two reviewers are at, amended: their reviews canceled; the amended one's reviewed instead
+  // ---- a commit two reviewers are at, amended: their reviews canceled, and the third's, never started; the amended one's
+  // reviewed instead
   const polish = commit("Polish: review slowly\n", "Polish the notes");
   await askReviews();
   const polishing = await going(polish, 2);
@@ -252,9 +266,14 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await askReviews();
   const rewritten = await until(() => {
     const all = runsOf(polish);
-    return all.length === 2 && all.every((r) => r.review.state === "canceled") && all;
+    return all.length === 3 && all.every((r) => r.review.state === "canceled") && all;
   }, 20000);
-  check(!!rewritten && amended !== polish, "amended: the reviews going of the commit it was are canceled", runsOf(polish).map((r) => [r.reviewer, r.review]));
+  const unbegun = runsOf(polish).find((r) => !(polishing || []).some((p) => p.id === r.id));
+  check(
+    !!rewritten && amended !== polish && !!unbegun && !thread(unbegun.chat),
+    "amended: the reviews going of the commit it was are canceled, and the third's, never started, too (no chat)",
+    runsOf(polish).map((r) => [r.reviewer, r.review, !!thread(r.chat)]),
+  );
   const amendedRuns = await reviewedAll(amended, 3);
   check(!!amendedRuns && amendedRuns.every((r) => r.review.state === "passed"), "the amended commit: reviewed by all three", runsOf(amended).map((r) => [r.reviewer, r.review.state]));
   clearInterval(sampling);
@@ -278,15 +297,17 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     all.map((c) => ({ verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, said: c.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: c.querySelector(".list-detail")?.textContent })),
   );
   const cut = listed.filter((r) => r.verdict === "canceled");
-  const firstOf = (subject) => listed.findIndex((r) => (r.commit ?? "").endsWith(subject));
   check(
-    listed.length === runs().length && cut.length === 11 && cut.every((r) => r.said === "Canceled" && /Plan (one|two)|Draft the notes|Polish the notes$/.test(r.commit ?? "")),
-    "its Background tab, under Past: every run, the eleven canceled ones' verdict a slashed magnifier, “Canceled”",
+    listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
+    "its Background tab, under Past: every run, the six canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
-  check(firstOf("Plan three") < firstOf("Plan two") && firstOf("Plan two") < firstOf("Plan one"), "those passed over listed under the newer commit's, newest first", listed.map((r) => r.commit));
   await shot("running-reviews");
-  await page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).first().click();
+  /** A canceled run's card: of the commit `subject`, by the reviewer `name`. */
+  const canceledCard = (subject, name) =>
+    page.locator(pastCards, { has: page.locator('.reviewer-icon[data-verdict="canceled"]') }).filter({ hasText: subject }).filter({ has: page.locator(`.label:text-is("${name}")`) }).first();
+  // One stopped as it went (one of the first two at the polish), with its chat.
+  await canceledCard("Polish the notes", (polishing || [])[0]?.reviewer ?? "").click();
   // Its page in the tab's place (A run), as pr-reviews.js opens one.
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
   const opened = await page.evaluate(() => ({
@@ -304,9 +325,10 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.evaluate(() => window.api.setTheme("dark"));
   await sleep(300);
   await shot("canceled-run-dark");
-  // One canceled before it started: back to the list, and opened; looked at once its chat's read (nothing loading).
+  // One canceled before it began (the draft's third reviewer's): back to the list, and opened; looked at once its chat's read
+  // (nothing loading).
   await page.locator('.side-body .running-item button[aria-label="Back to Background"]').click();
-  await page.locator(pastCards, { hasText: "Plan one" }).first().click();
+  await canceledCard("Draft the notes", third?.reviewer ?? "").click();
   await page.locator(".side-body .run-view .review-found").waitFor({ timeout: 5000 });
   await page.locator(".side-body .run-view .page-loading").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const never = await page.evaluate(() => ({
@@ -314,7 +336,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     messages: document.querySelectorAll(".side-body .run-view .message").length,
     loading: document.querySelectorAll(".side-body .run-view .page-loading").length,
   }));
-  check(never.found === "Canceled due to a newer commit" && never.messages === 0 && never.loading === 0, "one canceled before it started, opened: why, and no chat (nothing left loading)", never);
+  check(never.found === "Canceled due to a newer commit" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: why, and no chat (nothing left loading)", never);
   await shot("passed-over-run");
 
   check(logs.length === 0, "no errors in the page", logs);

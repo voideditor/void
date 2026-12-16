@@ -95,6 +95,7 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
     >
       <span className="task-state">
         <ActivityDot activity={activityOf(row)} />
+        {/* At the row's left, so its menu lines up with its left edge. */}
         {menu && (
           <span className="row-buttons">
             <MoreMenu entries={menu} align="start" />

@@ -1,42 +1,53 @@
+import type { WorktreeStatus } from "./types";
+
 /**
  * What a task's green button does with its work once it's done (docs/design.md, Ship button): reviewed, then pushed or made
  * a pull request of and merged, by your click or by itself once its turn's over, as the mode says. Review is the app's: a
  * round of all its reviewers (main/reviewLoop.ts), what fails sent back to its swarm, round after round as Fix failures says.
  * The rest's asked of its Swarm Manager in its chat, as your click would: the swarm pushes, opens and merges, as asked.
  */
-export type ShipMode = "push" | "auto-review" | "auto-push" | "pr" | "auto-pr" | "auto-merge";
-
-/** Push's three, then the pull request's three. */
-export const SHIP_MODES = ["push", "auto-review", "auto-push", "pr", "auto-pr", "auto-merge"] as const satisfies readonly ShipMode[];
-
+export const SHIP_MODES = ["push", "auto-review", "auto-push", "pr", "auto-pr", "auto-merge"] as const;
+export type ShipMode = (typeof SHIP_MODES)[number];
 export type ShipKind = "push" | "pr";
+export type ShipStep = "build" | "review" | "push" | "pr" | "merge";
+/** A step the button takes, after its agents' work (Build). */
+export type TakenStep = Exclude<ShipStep, "build">;
 
 /**
- * Each kind's three, as its menu shows them once its kind's picked (keys 1 to 3): all by your click; reviewed by itself,
- * the last step yours (Auto-review, Auto-PR); all by itself (Auto-push, Auto-merge).
+ * Each mode: its name (its tag's words), what it does (under its name in the menu, its tag's tooltip), its kind, whether it
+ * goes by itself (then it has settings), and the steps that are your clicks (the rest go by themselves, as the turn before
+ * them ends). The pull request's Manual reviews by itself once its PR's open: a PR open is always reviewed.
  */
+export const SHIP: Record<ShipMode, { name: string; description: string; kind: ShipKind; auto: boolean; yours: readonly TakenStep[] }> = {
+  push: { name: "Manual", description: "Reviews and pushes when you click", kind: "push", auto: false, yours: ["review", "push"] },
+  "auto-review": { name: "Auto-review", description: "Reviews by itself and pushes when you click", kind: "push", auto: true, yours: ["push"] },
+  "auto-push": { name: "Auto-push", description: "Pushes if reviews pass", kind: "push", auto: true, yours: [] },
+  pr: { name: "Manual", description: "Opens a PR and merges when you click", kind: "pr", auto: false, yours: ["pr", "merge"] },
+  "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself and merges when you click", kind: "pr", auto: true, yours: ["merge"] },
+  "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if reviews pass", kind: "pr", auto: true, yours: [] },
+};
+
+/** Each kind's three, as its menu shows them (keys 1 to 3): by your click, reviewed by itself, all by itself. */
 export const SHIP_KINDS: Record<ShipKind, readonly ShipMode[]> = { push: ["push", "auto-review", "auto-push"], pr: ["pr", "auto-pr", "auto-merge"] };
+
+/** Each kind's steps after its agents' work (Build), in order. */
+export const STEPS: Record<ShipKind, readonly TakenStep[]> = { push: ["review", "push"], pr: ["pr", "review", "merge"] };
+
+export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Review", push: "Push", pr: "PR", merge: "Merge" };
+
+export const yours = (mode: ShipMode, step: TakenStep): boolean => SHIP[mode].yours.includes(step);
+
+/** The ones that take their last step themselves (none yours), once everything passes (or anyway). */
+export const gated = (mode: ShipMode): boolean => SHIP[mode].yours.length === 0;
 
 /** The mode at the same place in the other kind's three (Auto-push's is Auto-merge's), or itself in its own. */
 export const mateIn = (kind: ShipKind, mode: ShipMode): ShipMode => SHIP_KINDS[kind][SHIP_KINDS[SHIP[mode].kind].indexOf(mode)] ?? mode;
 
-export const isShipMode = (value: unknown): value is ShipMode => typeof value === "string" && (SHIP_MODES as readonly string[]).includes(value);
-
-/** Each: its name (its button's words too), what it does under its name in the menu, what it ends in, and whether it starts by itself. */
-export const SHIP: Record<ShipMode, { name: string; description: string; kind: ShipKind; auto: boolean }> = {
-  push: { name: "Manual", description: "Reviews and pushes when you click", kind: "push", auto: false },
-  "auto-review": { name: "Auto-review", description: "Reviews by itself, pushes when you click", kind: "push", auto: true },
-  "auto-push": { name: "Auto-push", description: "Pushes if reviews pass", kind: "push", auto: true },
-  pr: { name: "Manual", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
-  "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself, merges when you click", kind: "pr", auto: true },
-  "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if reviews pass", kind: "pr", auto: true },
-};
+export const isShipMode = (value: unknown): value is ShipMode => SHIP_MODES.some((mode) => mode === value);
 
 /**
- * A mode's settings, each its own, only the modes that go by themselves have (a mode you click does nothing by itself):
- * - fix: what a review round finds goes back to its swarm to fix, and once its turn's over, another round
- * - loops: how many rounds of that at most
- * - anyway: its last step asked though something still fails (the two that take it themselves: `gated`)
+ * A mode's settings, only those that go by themselves use: what a round finds goes back to its swarm to be fixed (`fix`),
+ * that many more rounds at most (`loops`); its last step asked though something still fails (`anyway`: the gated two).
  */
 export interface ShipSettings {
   fix: boolean;
@@ -47,97 +58,65 @@ export interface ShipSettings {
 /** Max loops: at first, and at most. */
 export const LOOPS = { first: 3, most: 9 };
 
-/** The ones that take their last step themselves, once everything passes (or anyway). */
-export const gated = (mode: ShipMode): boolean => mode === "auto-push" || mode === "auto-merge";
-
-/** A mode's settings at first: no fixing (Fix failures off), 3 rounds at most once it's on; none goes on past a failure. */
-export const firstSettings = (_mode: ShipMode): ShipSettings => ({ fix: false, loops: LOOPS.first, anyway: false });
-
-/** A setting's value, as it may be kept: a switch's on or off, Max loops a whole number from 1 to LOOPS.most. */
-export function settingValue(key: keyof ShipSettings, value: unknown): boolean | number | null {
-  if (key === "loops") return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= LOOPS.most ? value : null;
-  return typeof value === "boolean" ? value : null;
-}
+/** Every mode's settings at first: nothing fixed, 3 more rounds once it is, none going on past a failure. */
+export const FIRST_SETTINGS: ShipSettings = { fix: false, loops: LOOPS.first, anyway: false };
 
 export const firstShipSettings = (): Record<ShipMode, ShipSettings> => ({
-  push: firstSettings("push"),
-  "auto-review": firstSettings("auto-review"),
-  "auto-push": firstSettings("auto-push"),
-  pr: firstSettings("pr"),
-  "auto-pr": firstSettings("auto-pr"),
-  "auto-merge": firstSettings("auto-merge"),
+  push: { ...FIRST_SETTINGS },
+  "auto-review": { ...FIRST_SETTINGS },
+  "auto-push": { ...FIRST_SETTINGS },
+  pr: { ...FIRST_SETTINGS },
+  "auto-pr": { ...FIRST_SETTINGS },
+  "auto-merge": { ...FIRST_SETTINGS },
 });
 
-export type ShipStep = "build" | "review" | "push" | "pr" | "merge";
+/** A setting's value as it may be kept: a switch's on or off, Max loops a whole number from 1 to LOOPS.most; else null. */
+export function settingValue(key: keyof ShipSettings, value: unknown): boolean | number | null {
+  if (key !== "loops") return typeof value === "boolean" ? value : null;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= LOOPS.most ? value : null;
+}
 
-export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Review", push: "Push", pr: "PR", merge: "Merge" };
+/** How many rounds a mode that goes by itself has, from the user's last message in its task: one, and Max loops more with Fix failures on. */
+export const roundsOf = (settings: ShipSettings): number => 1 + (settings.fix ? settings.loops : 0);
 
-/** A step the button takes: one after its agents' work. */
-export type TakenStep = Exclude<ShipStep, "build">;
-
-/** Each kind's steps after its agents' work (Build), in order: the ones the button takes, by your click or by itself. */
-export const STEPS: Record<ShipKind, TakenStep[]> = { push: ["review", "push"], pr: ["pr", "review", "merge"] };
-
-/** The steps a click of yours takes, in each mode; the rest are asked by themselves, as the turn before them ends. */
-const YOURS: Record<ShipMode, ShipStep[]> = { push: ["review", "push"], "auto-review": ["push"], "auto-push": [], pr: ["pr", "review", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
-
-export const yours = (mode: ShipMode, step: ShipStep): boolean => YOURS[mode].includes(step);
-
-/**
- * A mode as its diagram draws it: its steps, top to bottom; the ones a click of yours takes; whether Review goes back up to
- * Build (what fails is fixed); and what its last step waits for where it's taken by itself (all passing, or nothing).
- */
+/** A mode as its diagram draws it: its steps top to bottom, the ones you click, whether Review loops back, what its last step waits for. */
 export interface ShipFlow {
   steps: ShipStep[];
-  yours: ShipStep[];
+  yours: readonly ShipStep[];
   loop: boolean;
   gate: "pass" | "always" | null;
 }
 
 export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
-  const steps: ShipStep[] = ["build", ...STEPS[SHIP[mode].kind]];
+  const { kind, auto } = SHIP[mode];
   const waits = settings.anyway ? "always" : "pass";
-  return { steps, yours: YOURS[mode], loop: SHIP[mode].auto && settings.fix, gate: gated(mode) ? waits : null };
+  return { steps: ["build", ...STEPS[kind]], yours: SHIP[mode].yours, loop: auto && settings.fix, gate: gated(mode) ? waits : null };
 }
 
 /**
- * A task's review round (main/reviewLoop.ts): its number, counting rounds failed in a row (a round passed, or the user's
- * message in the task, starts it again), the work it reviews (its
- * sign) and the commit its project's reviewers review, when it began, its reviewer agents and its project's reviewers asked,
- * and whether what fails goes back to be fixed; going till every one's given its verdict, then who failed it.
+ * A task's Review as its button last had it (main/reviewLoop.ts), for the work it saw (`sign`, signOf) and its commit: a
+ * round going (its number, counting rounds failed in a row; its reviewer agents and its project's reviewers asked; whether
+ * what fails goes back to be fixed, and whether it's its mode's last); a round done (who failed it: none, it passed); or
+ * Review skipped by you.
  */
-export interface ShipRound {
-  n: number;
-  sign: string;
-  head: string;
-  at: number;
-  agents: string[];
-  bots: string[];
-  fix: boolean;
-  /** Its mode's last round (Fix failures on, its Max loops had): what fails is said, not fixed. */
-  last?: true;
-  going?: true;
-  failed?: string[];
-}
+export type ReviewMark =
+  | { state: "going"; n: number; sign: string; head: string; at: number; agents: string[]; bots: string[]; fix: boolean; last?: true }
+  | { state: "done"; n: number; sign: string; head: string; failed: string[] }
+  | { state: "skipped"; sign: string };
 
 /**
- * A task's steps as its button last took them (main/ship.ts), by its worktree: the step last asked (by your click or by
- * itself), the commit it was asked at (one asked by itself never twice at one commit), and once that turn's over; its last
- * review round; and the work its Review was done for (a round over) or skipped at.
+ * A task's marks (main/ship.ts), by its worktree: the step last asked (by your click or by itself), at which commit (one
+ * asked by itself never twice at one commit), and once that turn's over; and its Review.
  */
 export interface ShipMarks {
-  asked?: { step: TakenStep; head: string; by: "you" | "itself"; over?: true };
-  round?: ShipRound;
-  reviewed?: string;
-  skipped?: string;
+  asked?: { step: TakenStep; head: string; over?: true };
+  review?: ReviewMark;
 }
 
-/** The mode picked, each mode's settings, and the tasks' marks, by their worktrees. */
+/** The mode picked (else the one suggested), each mode's settings, its menu opened ever, and the tasks' marks, by worktree. */
 export interface ShipState {
   mode: ShipMode;
-  /** Picked by the user; else it's the one their GitHub history suggests, till they pick. */
   picked: boolean;
-  /** Its menu's been opened (its arrow clicked), ever: till then, a dot on the arrow. */
   opened: boolean;
   settings: Record<ShipMode, ShipSettings>;
   marks: Record<string, ShipMarks>;
@@ -154,51 +133,72 @@ export interface ShipWork {
   /** Its own pull request, open. */
   open: { number: number } | null;
   merged: boolean;
-  /** It has reviewers that review here (its project's, or its own reviewer agents): Review has someone to ask. */
+  /** Someone Review asks: its project's reviewers, or its own reviewer agents. */
   reviewers: boolean;
-  /** Its branch's newest commit. */
+  /** Its branch's newest commit, and its work as a round sees it (signOf); none off a branch. */
   head: string | null;
-  /** Its work as a review round sees it (signOf), none off a branch. */
   sign: string | null;
 }
 
-/** A task's work as a review round sees it: its branch's commit, its lines not committed and when they last changed (the page reads them from its status). */
+/** A task's work as a round sees it: its branch's commit, its lines not committed, and when they last changed. */
 export const signOf = (head: string, added: number, removed: number, changedAt: number): string => `${head} +${added} -${removed} @${Math.round(changedAt)}`;
 
-/** Its Review done (a round of its reviewers over) or skipped for its work as it is now (or no reviewers to ask). */
-function reviewed(work: ShipWork, marks: ShipMarks | undefined): boolean {
-  if (!work.reviewers) return true;
-  return work.sign !== null && (marks?.reviewed === work.sign || marks?.skipped === work.sign);
+/**
+ * A task's work as its worktrees' statuses say it (main/status.ts; `paths`, its own first, then its agents' branches'), and
+ * whether it has reviewers that review here: read the same way by the page and the app's own steps (main/ship.ts).
+ */
+export function workOf(statuses: Readonly<Record<string, WorktreeStatus>> | undefined, worktree: string, paths: readonly string[], reviewers: boolean): ShipWork {
+  const all = paths.flatMap((path) => statuses?.[path] ?? []);
+  const own = statuses?.[worktree];
+  const dirty = all.some((s) => s.added + s.removed > 0);
+  return {
+    dirty,
+    unpushed: all.some((s) => s.merge === "unmerged" && !s.pushed),
+    changed: dirty || all.some((s) => s.merge === "unmerged"),
+    open: (own?.merge === "pr-open" && own.pr) || null,
+    merged: own?.merge === "merged",
+    reviewers,
+    head: own?.head ?? null,
+    sign: own?.head ? signOf(own.head, own.added, own.removed, own.changedAt) : null,
+  };
 }
 
-/** How many review rounds a mode that goes by itself has, from the user's last message in its task: one, and Max loops more with Fix failures on. */
-export const roundsOf = (settings: ShipSettings): number => 1 + (settings.fix ? settings.loops : 0);
+/** The last round failed its work as it is now: who failed it; else none. */
+export const failedNow = (work: ShipWork, marks: ShipMarks | undefined): string[] => (marks?.review?.state === "done" && marks.review.sign === work.sign ? marks.review.failed : []);
 
-/**
- * A mode that goes by itself has had its rounds, each failed (and none's going): Review's yours then, its fixes not reviewed
- * by themselves. A round passed, or the user's message in the task, starts the count again.
- */
-export const roundsOut = (mode: ShipMode, settings: ShipSettings, marks: ShipMarks | undefined): boolean => {
-  const round = marks?.round;
-  return SHIP[mode].auto && !!round && !round.going && (round.failed?.length ?? 0) > 0 && round.n >= roundsOf(settings);
-};
-
-/** The last round failed its work as it is now: what failed it, else none. */
-export const failedNow = (work: ShipWork, marks: ShipMarks | undefined): string[] => (work.sign !== null && marks?.reviewed === work.sign ? (marks.round?.failed ?? []) : []);
-
-/** A last step taken by itself held back: its work's last round failed it and the mode waits for everything to pass (Push anyway, Merge anyway off). */
-export const held = (mode: ShipMode, settings: ShipSettings, work: ShipWork, marks: ShipMarks | undefined): boolean => gated(mode) && !settings.anyway && failedNow(work, marks).length > 0;
-
-/** The button's next step for the task's work, in the mode: none with nothing to ship. */
+/** The button's next step for the task's work: none with nothing to ship; Review till its work as it is is reviewed or skipped. */
 export function nextStep(mode: ShipMode, work: ShipWork, marks: ShipMarks | undefined): TakenStep | null {
+  const review = marks?.review;
+  const reviewed = !work.reviewers || (review !== undefined && review.state !== "going" && review.sign === work.sign);
   if (SHIP[mode].kind === "push") {
     if (!work.dirty && !work.unpushed) return null;
-    return reviewed(work, marks) ? "push" : "review";
+    return reviewed ? "push" : "review";
   }
   if (work.merged) return null;
   if (!work.open) return work.changed ? "pr" : null;
-  return reviewed(work, marks) ? "merge" : "review";
+  return reviewed ? "merge" : "review";
 }
+
+/** A task's button as it's read: the mode and its settings, the task's marks and its work. */
+export interface ShipSeen {
+  mode: ShipMode;
+  settings: ShipSettings;
+  marks: ShipMarks | undefined;
+  work: ShipWork;
+}
+
+/** A mode that goes by itself has had its rounds, each failed: Review's yours then (one more by your click). */
+function roundsHad({ mode, settings, marks }: ShipSeen): boolean {
+  const review = marks?.review;
+  return SHIP[mode].auto && review?.state === "done" && review.failed.length > 0 && review.n >= roundsOf(settings);
+}
+
+/** Asked at this commit already and not taken; or held back, its reviews failed and the mode waiting for them to pass (anyway off). */
+const stopped = ({ mode, settings, marks, work }: ShipSeen, step: TakenStep): boolean =>
+  (marks?.asked?.step === step && marks.asked.head === (work.head ?? "")) || (gated(mode) && !settings.anyway && failedNow(work, marks).length > 0);
+
+/** Who takes a step: you (a click: one the mode leaves you, roundsHad, stopped), or the app by itself once its turn's over. */
+export const takerOf = (seen: ShipSeen, step: TakenStep): "you" | "itself" => (yours(seen.mode, step) || (step === "review" ? roundsHad(seen) : stopped(seen, step)) ? "you" : "itself");
 
 const FROM_AGENTS = "Merge all the changes from the agents' branches into this branch, then";
 
@@ -210,5 +210,5 @@ export const SHIP_ASKS = {
   merge: (number: number): string => `Merge PR #${number}`,
 };
 
-/** The mode before any's picked: the pull request's Manual for someone whose GitHub has a pull request of theirs, Push's Manual for anyone else (or if that can't be told). */
+/** The mode before any's picked: the pull request's Manual for someone whose GitHub has a pull request of theirs, else Push's. */
 export const firstMode = (hasPullRequests: boolean): ShipMode => (hasPullRequests ? "pr" : "push");

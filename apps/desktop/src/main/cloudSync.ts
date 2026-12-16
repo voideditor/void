@@ -185,7 +185,8 @@ export function projectRow({ client }: Session, team: string, repo: string, name
 /** The team's project for the repository, if it has one: not made by looking. */
 export async function existingProjectRow({ client }: Session, team: string, repo: string): Promise<string | undefined> {
   const known = projectRows.get(`${team}\n${repo}`);
-  return known ? await known : ok(await client.from("projects").select("id").eq("org_id", team).eq("repo", repo).maybeSingle())?.id;
+  if (known) return known;
+  return ok(await client.from("projects").select("id").eq("org_id", team).eq("repo", repo).maybeSingle())?.id;
 }
 
 function statusOf(deps: Deps, projectId: string): Promise<Record<string, WorktreeStatus>> {

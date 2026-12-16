@@ -125,6 +125,8 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id}>
+          {/* A reviewer's bar, under its tabs: over its chat, in either view, never scrolled away. */}
+          <ReviewerBar thread={thread} />
           {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
           {drawn.has("spec") && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
@@ -251,7 +253,6 @@ function ChatLog({ thread, messages, onRun, pinned, thinking, going, onGitHub, s
   const shown = useMemo(() => withSent(messages, thread.messages), [messages, thread.messages]);
   return (
     <>
-      {thread.role === "reviewer" && <ReviewerBar thread={thread} />}
       <MessageList messages={shown} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />

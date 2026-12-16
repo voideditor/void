@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react"
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
-import { taskStatus } from "../shared/kanban";
+import { atWork } from "../shared/kanban";
 import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -160,14 +160,16 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} suggestion={null} />;
 }
 
-/** The shown task, for its green button: its place, and whether its chats (its agents' too) are all done, none waiting on you. */
+/**
+ * The shown task, for its green button: its place, and whether its turn's over (atWork: none of its chats, its agents' too,
+ * at work or stopped on an approval). One that ended waiting on your words is over: your step pops up all the same.
+ */
 function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
   if (!atPlace || !task) return null;
   const paths = [task.worktreePath, ...task.branches.map((b) => b.path)];
   const chats = state.threads.filter((t) => t.worktreePath !== null && paths.includes(t.worktreePath) && !t.archivedAt);
-  // Its agents done, as its row on the board says: neither at work nor waiting on you.
-  const status = taskStatus(chats, { replying: new Set(state.replying), requests: state.requests, subagents: state.subagents });
-  return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done: status !== "working" && status !== "needs_you" };
+  const done = !atWork(chats, { replying: new Set(state.replying), requests: state.requests, subagents: state.subagents });
+  return { projectId: task.projectId, task: task.worktreePath, branches: task.branches, done };
 }
 
 /**

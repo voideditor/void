@@ -43,10 +43,9 @@ export async function shipState(): Promise<ShipState> {
   const settings = firstShipSettings();
   // Each as kept, where it's one a setting can be (one kept by a version before, or by hand, that can't: as at first).
   for (const mode of SHIP_MODES) {
-    for (const [key, value] of Object.entries(saved.settings?.[mode] ?? {})) {
-      const known = (["fix", "loops", "anyway"] as const).find((k) => k === key);
-      const kept = known && settingValue(known, value);
-      if (known && kept !== null && kept !== undefined) Object.assign(settings[mode], { [known]: kept });
+    for (const key of ["fix", "loops", "anyway"] as const) {
+      const kept = settingValue(key, saved.settings?.[mode]?.[key]);
+      if (kept !== null) Object.assign(settings[mode], { [key]: kept });
     }
   }
   return { mode: saved.mode ?? suggested(), picked: saved.mode !== undefined, opened: saved.opened === true, settings, marks: saved.marks ?? {} };

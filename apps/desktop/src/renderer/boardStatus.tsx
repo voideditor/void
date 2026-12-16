@@ -72,7 +72,8 @@ const PLACES = [["backlog", "Backlog"], ["todo", "Todo"], ["in_progress", "In pr
 /**
  * A task's Status, the same for every task, as Linear's (its keys 0 to 4): Backlog, Todo, In progress, Done, Archived, each
  * with its group's icon, the one it's in picked out (a recurring one's In progress: Recurring is where that shows). Any one
- * picked moves it there, whatever it was: archived, it's brought back first; Archived, it's archived.
+ * picked moves it there, whatever it was: archived, it's brought back first; Archived, it's archived. One that can't be
+ * archived (a chat on its project's own folder) has no Archived: never there and dimmed.
  */
 export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }, { archive, restore }: StatusMoves): MenuEntry[] {
   const now = group === "recurring" ? "in_progress" : group;
@@ -82,14 +83,8 @@ export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }, { 
     if (!restore) return setStatus(chat, to);
     restore().then(() => setStatus(chat, to), (err: unknown) => showError("Couldn’t change the status", err));
   };
-  return PLACES.map(([id, label], i) => ({
-    label,
-    key: String(i),
-    icon: <StateIcon state={id} />,
-    checked: now === id,
-    disabled: id === "archived" && now !== id && !archive,
-    run: () => now !== id && move(id),
-  }));
+  const can = (id: (typeof PLACES)[number][0]) => id !== "archived" || now === id || !!archive;
+  return PLACES.flatMap(([id, label], i) => (can(id) ? [{ label, key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }] : []));
 }
 
 /**

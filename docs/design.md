@@ -261,7 +261,8 @@ which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past"
 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
 "Every month on the 1st at 9:15 AM"), 384 wide, its kinds as tabs down its left as Settings has them: Never (in Repeats
 only), Minutes, Hourly, Daily, Weekly, Monthly, each a row 96 wide (`--control-md` tall, its words at its left, `--text`;
-pointed at `--hover`, picked `--selected`). Past a line at their right, the picked one's fields, a line each, its word in
+pointed at `--hover`, picked `--selected`), its key at its right as a menu entry's (`--faint`, Keys: Never 0, then 1 to 5),
+which picks it, pressed anywhere in it but a field, or in the menu it's in with its entry focused. Past a line at their right, the picked one's fields, a line each, its word in
 a column of its own so the fields line up: Every [2] hours (a number's field 40 wide: typed, or ↑ ↓ one on, held at its
 ends; minutes 1 to 59, 15 at first; hours to 23; days to 31; weeks to 52; months to 12; 1 at first, a kind picked again
 starting there, as every 2 hours isn't every 2 days); hourly, At [23] minutes past (↑ ↓ round the hour); weekly, On and the
@@ -304,8 +305,10 @@ What's done with a task's work, centered over its input box, floating 8 over the
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it.
-In a chat, while its agents work (any of them replying, waiting on you, or with a subagent going), or with nothing next, it
-doesn't float: its agents done and its next step yours to click, it pops up, the green button over the box again. The button sits on what's
+In a chat, while its agents work (any of them replying, with a subagent going, or stopped mid-turn on your approval), or
+with nothing next, it doesn't float: its turn over (a reply ended, stopped, or ended asking you something: a question or a
+spec item waiting on you ends a turn too) and its next step yours to click, it pops up, the green button over the box again
+(`shared/kanban.ts` atWork, the same wait the steps taken by themselves have). The button sits on what's
 under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
 its words `--text-sm` in `--muted`, its icon and arrow 12, its arrow 24 wide), in the box's own color (`--input`), as an
 editor's tab sits on its page: dropped the 8 onto its top edge and 1 over its line, its bottom corners square, flaring out
@@ -338,33 +341,36 @@ there.
 
 Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, the pull request's Manual for someone whose
 GitHub account has ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push's
-Manual, that too where it can't be told. Each kind's first is called Manual: all of it by your click.
+Manual, that too where it can't be told. Each kind's first is called Manual: by your click, but the pull request's reviews,
+which run by themselves once its PR is open (a PR open is reviewed, always).
 
 | Mode | Its menu says | Steps | Yours |
 | --- | --- | --- | --- |
 | Manual (push) | Reviews and pushes when you click | Build, Review, Push | Review, then Push |
-| Auto-review | Reviews by itself, pushes when you click | Build, Review, Push | Push |
+| Auto-review | Reviews by itself and pushes when you click | Build, Review, Push | Push |
 | Auto-push | Pushes if reviews pass | Build, Review, Push | none |
-| Manual (pull request) | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, Review, then Merge |
-| Auto-PR | Opens a PR by itself, merges when you click | Build, PR, Review, Merge | Merge |
+| Manual (pull request) | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, then Merge |
+| Auto-PR | Opens a PR by itself and merges when you click | Build, PR, Review, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if reviews pass | Build, PR, Review, Merge | none |
 
 Its words: popped up, its next step's, which it takes clicked (Review, its `Search` icon, Skip beside it; Push; Create PR;
 Merge PR); on the box, the mode's name, never clicked (no pointing hand, a click does nothing), its tooltip what its agents
-are doing at a step asked ("Reviewing" while a round of its reviewers goes, "Reviews once its agents are done" for a Review
-clicked as they work, "Pushing", "Opening the pull request", "Merging"), else what the mode does ("Reviews and pushes when you
-click", "Pushes if reviews pass"…). Its next step, from its work (shared/ship.ts `nextStep`): pushing, Review, then Push,
-with lines not committed or commits not pushed; a pull request, Create PR with none open, then Review, then Merge PR once
+are doing at a step asked ("Reviewing" while a round of its reviewers goes, "Reviews when agents finish" for a Review
+clicked as they work, "Pushing", "Opening a PR", "Merging"), else what the mode does ("Reviews and pushes when you
+click", "Pushes if reviews pass"…), as every tooltip, with no comma, colon or apostrophe. Its next step, from its work (shared/ship.ts `nextStep`): pushing, Review, then Push,
+with lines not committed or commits not pushed (in Push's modes a branch's changes count from its last push, on origin:
+its tab's lines, its Changes and what its reviewers are given, so a push leaves none); a pull request, Create PR with none open, then Review, then Merge PR once
 it's open; Review where it's not been done (a round over) or skipped for its work as it is (its commit and its lines not
 committed), and where there's someone to ask (its project's reviewers that review here, or its own reviewer agents; those of
-its pull request once it's open): else straight on. The steps a mode leaves to you are yours to click (each kind's Manual:
-all of them); the rest it takes by itself once its agents' turn is over (and as it's shown idle with them, once for that
+its pull request once it's open): else straight on. The steps a mode leaves to you are yours to click (Push's Manual:
+all of them; the pull request's, PR and Merge); the rest it takes by itself once its agents' turn is over (and as it's shown idle with them, once for that
 work, mode and settings: a mode or a setting changed asks again). Review is a round of all its reviewers (Shipping, below),
 clicked or by itself; Push, Create PR and Merge are asked of its Swarm Manager as your click would. A step asked at a commit,
 by itself or by your click, and not taken (its swarm didn't) is yours then: it pops up, and nothing's asked again at that
 commit. So too a step that goes no further by itself: Review once its mode has had its rounds (it pops up, Review; clicked,
 one more round), and Push or Merge where its reviews failed and the mode waits for them to pass (Push anyway, Merge anyway
-off): it pops up, its tooltip who failed it ("Still fails: Reviewer 2, Code quality"), as a popped Push or Merge's is
+off): it pops up, its tooltip who failed it (one or two by name, "Code quality and Reviewer 2 failed"; more, "3 reviewers
+failed"), as a popped Push or Merge's is
 wherever the last round failed the work as it is. Skip, beside Review: Review skipped for the work as it is (its next step,
 the one after, taken by itself where the mode takes it: new work has its Review again), and the Swarm Manager told so.
 On an agent's tab, the step by hand for its branch, the agent's name after
@@ -375,19 +381,19 @@ the branch its project's Merge into says), Merge PR #7
 agents' branches into this branch, then push it"); GitHub connected first for a pull request's (Connect GitHub).
 
 Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
-the eye stays where the button is: two boxes, each a menu's, 6 apart, their tops level: the list as tall as the card's
+the eye stays where the button is (the user's call: left aligned with its arrow, not its right edge): two boxes, each a menu's, 6 apart, their tops level: the list as tall as the card's
 diagram part (its foot on the card's Settings line, its toggle level with the diagram's first box, the card's room over its
 diagram the list's own 4), Settings below it (open, the card reaches down further, over the button, as far as its rows,
 its top staying where it is). At the list's top, a toggle
 (Segmented, with its words): Push (`ArrowUp`) or Pull Request (`GitPullRequestArrow`), its first icon over the rows', on
 the picked mode's kind as it opens (← and → too); under it that kind's three modes, no heading over them, each from by
 your click to all by itself (Manual, Auto-review, Auto-push; Manual, Auto-PR, Auto-merge), each its icon, its name and
-under it what it does on one line (the list as wide as its longest), in `--muted`, its key at its right (1 to 3, Keys),
+under it what it does on one line, in `--muted`, its key at its right (1 to 3, Keys),
 right under the toggle (13 under it, so the list's foot meets Settings' line), one under another with nothing between them;
 the one
 picked with a check (`Check`, `--muted`) in its key's place (none, the other kind shown), a key and a check the same room.
-Each row holds its mate's words too (the other kind's mode at its place), unseen, so it's as big whichever kind's shown:
-switching kinds moves nothing, not the list, not the card beside it. The card, out of the menu, shows the picked mode's, or with the other kind shown, the
+The list is one width for both kinds (380, as wide as the longest of their six, Auto-PR's), nothing unseen holding it
+open: switching kinds moves nothing, not the list, not the card beside it. The card, out of the menu, shows the picked mode's, or with the other kind shown, the
 mode at its place there (Auto-push's is Auto-merge). One
 background in the list, on the mode the card shows (pointed at, or else the one picked), kept as the pointer goes on to the
 card. Clicked, or its key pressed (the card's
@@ -399,16 +405,17 @@ one, as dark surfaces lift by getting lighter) with only a step's name in them, 
 as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Review, 6 under it,
 with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. In
 `--text-sm`: "you click", in `--added` (500), its words alone as "pass" and "fail" are, at the
-right of each box that waits for your click, level with it, so it's the same to every box; under where the loop forks, at
-the arrow's right, "pass", or "still fails" (Push anyway, Merge anyway on), before a last step taken by itself, halfway down the arrow where there's no loop (Auto-PR's "pass" comes and goes with its loop). With Fix
+right of each box that waits for your click, level with it, so it's the same to every box; halfway down the arrow out of
+Review, at its right, loop or not (the loop turns off to the left, clear of it), "pass", or "still fails" (Push anyway,
+Merge anyway on), before a last step taken by itself (Auto-PR's "pass" comes and goes with its loop). With Fix
 failures on (off at first), a small loop, its corners rounded: out of the middle of Review's bottom, the point the arrow on
 to the last step leaves from (the two fork there), round to the left, up the column's left and back into Build (past PR,
 where there's one: what fails is built again), "fail" at its left. No dashed lines. Another mode
 pointed at, or a setting changed, it changes in place, in 0.3s: a box two modes share slides, one only one has fades, an
 arrow bends where it now goes. Under it, past a line the card's width, at the card's bottom, its words level with the last
 mode's description beside them (the same size and shade), Settings (`--muted`, after the app's gear, `Settings` 14, as
-the sidebar's Settings has it; a row as a menu's item, `--hover` pointed at, `ChevronDown` at its right, turned up while
-open): open each time the menu opens, its switches under it, the card reaching down past the list's foot (over the button,
+the sidebar's Settings has it; a row as a menu's item, `--hover` pointed at, `ChevronDown` at its right in `--muted` as
+its words and every chevron are, turned up while open): open each time the menu opens, its switches under it, the card reaching down past the list's foot (over the button,
 the list sat 6 over it as if there were no Settings) as far as the mode's rows; clicked, shut (or open again) at once, the
 menu's top, the list and the diagram staying where they are, only how far the card reaches changing, and it stays open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
 eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
@@ -609,14 +616,17 @@ group, `--selected` behind them; dragging one of them takes them all, as one: th
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
-icon's), Status (Backlog or Todo, a task not started; In progress or Done, a started one), Stop repeating (a recurring
-one's), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
+icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Archived; no Archived on
+one that can't be archived, a chat on its project's own folder, rather than one there and dimmed), Repeats (its schedule,
+Schedule), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
 never the system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a
-chat's with no worktree: Priority, Status, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
+chat's with no worktree: Priority, Status, Repeats, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
-Written to once its pull request merged, it goes on on a branch of its own off the default branch's newest (its name and
+Its pull request merged (its swarm's turn over, as its green button's Merge ends; or written to after one merged by hand),
+it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
+as it is) (its name and
 the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See history.
@@ -720,10 +730,11 @@ height), it scrolls inside its border, never past the window's edge; never sidew
 entry's words cut short instead (its label, for what's at its right, which is whole, but never more than 60% of the entry;
 a file's name as wide as it is first, its folder in what's left, cut first, at its start, …/screenshots/iphone-6.3, its
 lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there; come to rest on one of them, it lights once that moment's over, opening its own submenu if it has one). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
-on the side of what it's in the button is at: at its right (a project's or a file's ⋯, a board row's priority, Projects' +,
-the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes),
-the button's right edge, the menu opening leftward; at its left (a board row's ⋯, in its dot's place; the team picker,
-the box's worktree, project and Priority, a setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's priority and See
+history, a bot row's priority, Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model,
+permissions, schedule and what it makes), the button's right edge, the menu opening leftward; at its left (a task row's
+⋯, in its dot's place, and a bot row's, in its robot's; the team picker, the box's worktree, project and Priority, a
+setting's picker, a reviewer's When), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but
@@ -1086,7 +1097,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Merge into (a git project's: the branch its pull
   requests go into, so where its tasks' work is merged, and what its tasks' lines are counted from; a pill with its name
-  and `GitBranch`, its menu the repository's branches here and on origin, read as it opens, its default first, "Default"
+  and `GitBranch`, its menu the repository's branches here and on origin, read as the settings open (so it opens whole,
+never "Loading…"; read again as it opens, a branch made since joining in place), its default first, "Default"
   at its right, none of its worktrees' own; picked, every Create PR, merge, Merge branches and status after goes by it;
   the default picked, it follows the repository's again; a branch that's gone, the default till it's back), Env variables (while its agents have asked for some),
   Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
@@ -1110,10 +1122,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   finish_review; its verdict and feedback are a run of that reviewer on that task (its Background tab's, its bot's Runs'; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
   with many old ones holds up no new one), two at once. With Interrupt PR reviewers at Cancel (Settings › Toggles; so
-  at first), a branch's newest commit alone is reviewed: each reviewer's run of a commit under it is canceled, never
-  started (a run with no chat), and a review going whose branch gets a newer commit (one on top of its own, or its own
-  amended or rebased) is stopped within a look (5s), canceled (what its chat read kept, its worktree gone); the newer
-  one is reviewed instead. At Don’t cancel, every commit is reviewed from then on; a canceled run stays so.
+  at first), a branch's newest commit alone is asked, those under it never (no run); once its branch gets a newer commit
+  (one on top of its own, or its own amended or rebased), a review of it going is stopped within a look (5s), canceled
+  (what its chat read kept, its worktree gone), and each reviewer's that hadn't begun is canceled, never started (a run
+  with no chat), so a round waiting on it is over; the newer one is reviewed instead. At Don’t cancel, every commit is
+  asked from then on, those under the newest too; a canceled run stays so.
   Reviewing in the cloud (on every pull request, the team's bot) is out of the app for now: nothing makes, shows or runs
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **Shipping** (`main/ship.ts`, `main/reviewLoop.ts`; Ship button): all on this computer, no bot. Review is the app's, a
@@ -1122,12 +1135,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   commit (PR reviewers); once every one's given its verdict, what failed goes to its Swarm Manager in one message
   ("Reviewers found problems (round N)", each one's summary and what it found): to fix and commit, where the mode took it by
   itself with Fix failures on and rounds left (then, its turn over, another round of the work as it is now: a hard loop,
-  till they pass or it's had its rounds, one and Max loops more, failed in a row: a round passed, or the user's next message
-  in the task, starts the count again),
+  till they pass or it's had its rounds, one and Max loops more, failed in a row: a round passed, Review skipped, or the
+  user's next message in the task, starts the count again),
   else to say, not fix unless the user asks (a round you clicked, Fix failures off, its last round). A round passed says
   nothing: the button goes on. It's taken as the mode says: by itself in the four that go by themselves, as soon as the
-  task's turn is over (none of its chats replying, waiting on you, or with a subagent going: told as the last reply
-  ends); by your click in each kind's Manual (now, or once the turn's over). The rest is the swarm's, each step asked of its
+  task's turn is over (none of its chats replying, with a subagent going, or stopped on your approval: told as the last
+  reply ends), and in the pull request's Manual once its PR is open; by your click in Push's Manual (now, or once the turn's
+  over). The rest is the swarm's, each step asked of its
   Swarm Manager in its chat in the words your click on the button says (Push this branch, the Push skill attached; Create a
   PR into its Merge into, the Create PR skill; Merge PR #7, the Merge PR skill), taken as it takes anything asked: git and
   the GitHub CLI, as the user; Push or Merge by itself only once its reviews passed (or anyway). Kept (ship.json): the step
@@ -1136,8 +1150,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its steps, which are taken by themselves and which the user clicks, its settings, its last round, a Review skipped; in a
   Manual mode, that reviews are the user's click (it runs its reviewers itself, run_reviewers, only when asked); and while
   the last round failed its work as it is, not to push or merge unless the user says so anyway. Asked out of turn (push
-  now), it does as asked, and the button follows what's done. Never on the default branch; with no origin,
-  its Review alone. What
+  now), it does as asked, and the button follows what's done. Never on the default branch; with no origin, its Review
+  alone goes by itself: a step that would (Push, Create PR, Merge) is kept as asked and left to you, the button popping
+  up for your click, never a tag stuck on the box with something to do. What
   changes a task's marks is taken one at a time, in the order it came (a mode picked, a step clicked, a task shown idle, a
   turn over), so nothing's asked twice at one commit; each tells the page, which reads its task's status again.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
@@ -1168,17 +1183,26 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
-  cloud was off, to review every PR there. Atop its chat, its bar (`ReviewerBar`, `.reviewer-bar`, one row, wrapping
-  when the column's narrow): when it reviews, a pill (When agents finish, `Users`; When a PR opens,
-  `GitPullRequestArrow`; its menu the two, the one picked checked); where it runs, a Segmented (This computer, `Laptop`,
-  its tooltip the warning "Your computer must be on for it to run"; Cloud, `Cloud`, off, "Cloud coming soon": the app has
-  no cloud to run it in for now); then, at the right, Save to project (`--muted`, `--text-sm`) and its switch. Then its
-  instructions, its first message (what's typed to it later, more of them). Saved, it's every task's in the project: a
-  `RepoReviewer` (`when` its when; named by its instructions' first line; in the project's settings' Reviewers, its when
-  at its right, not on the board's Bots, which are PR reviewers of every commit), and each task going on in the project
-  gets a copy (a reviewer agent linked to it, `repoReviewer`), as each new task does as it starts; its when changed on any
-  copy is the saved one's and every copy's. Switched off, it's off the project: copies that never ran go, the others stay
-  their tasks' alone. The Swarm Manager says when one it adds reviews (start_reviewer's `when`: done, the default, or pr).
+  cloud was off, to review every PR there. A reviewer is its instructions (its first message, its spec file), its
+  memories, when it reviews, where it runs and its model; each runs as a chat of its own in its task. Under its tabs,
+  over its chat in either view (never scrolled away), its bar (`ReviewerBar`, `.review-bar` as Changes' is: 36 tall over
+  its line, pills in `--text`): when it reviews, a pill (After agents finish, `Users`: once the task's agents are done;
+  After a PR opens, `GitPullRequestArrow`: once its pull request is open, and on each new commit to it; its menu the two,
+  the one picked by its background, their keys 1 and 2); where it runs, a pill (This computer, `Laptop`, picked, key 1;
+  Sandbox, `Box`, "Coming soon" at its right, off: the app has nowhere else to run it for now); its model is its input
+  box's, as every chat's; at the right, Save to project (`.button.ghost.small`; clicked, a check and "Saved" a moment,
+  1.5s, as Copy says Copied). Saved, it's every task's in the project: a `RepoReviewer` (its instructions, `when`, `model`;
+  named by its instructions' first line; in the project's settings' Reviewers, its when at its right, not on the board's
+  Bots, which are PR reviewers of every commit) and its folder (`reviewers/<id>`, `main/reviewerFiles.ts`), never its chat:
+  `instructions.md`, its instructions as first written (its spec before its Follow-ups), and `memories/`, made as it's
+  first saved, empty till it's taught: what the user said to it in its chat after its instructions (not what the app sent
+  it: rounds, the Swarm Manager's words, `Message.app`) is kept there as a memory, a Markdown file for that chat
+  (`<chat id>.md`, a line each). Every copy's reviews read the folder: its instructions, then its memories. Each task going on in the
+  project gets a copy (a reviewer agent linked to it, `repoReviewer`, its instructions, when and model), as each new task
+  does as it starts; Save to project again, from any copy, saves it as that copy is (its instructions to its folder, which
+  every copy reads; its model to every copy; what was said in its chat to its memories); its when changed on any copy is the saved one's and every copy's at
+  once. Taken off the project (its × in the project's settings), its folder goes too: copies that never ran go, the others
+  stay their tasks' alone. The Swarm Manager says when one it adds reviews (start_reviewer's `when`: done, the default, or pr).
   Its reviewers review in the task's Review, a round of all its reviewers (Shipping): those that review when agents finish
   in every round, those that review its pull request once it has one open. Given the work ("Round N", the diff since its
   base branch), it reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails, with

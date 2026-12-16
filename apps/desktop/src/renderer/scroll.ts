@@ -34,17 +34,17 @@ export const scrolledQuietly = (scroll: HTMLElement) => quietTop.get(scroll) ===
  * A scrollbar that takes room shows anyway: taking it away would lay the chat out again. Sideways too (`left`), the same way.
  */
 export function scrollQuietly(scroll: HTMLElement, top: number, left = scroll.scrollLeft) {
-  top = Math.max(0, top);
-  left = Math.max(0, left);
-  const down = scroll.scrollTop !== top;
-  const across = scroll.scrollLeft !== left;
+  const toTop = Math.max(0, top);
+  const toLeft = Math.max(0, left);
+  const down = scroll.scrollTop !== toTop;
+  const across = scroll.scrollLeft !== toLeft;
   if (!down && !across) return;
   const overlayY = down && scroll.offsetWidth === scroll.clientWidth;
   const overlayX = across && scroll.offsetHeight === scroll.clientHeight;
   if (overlayY) scroll.style.overflowY = "hidden";
   if (overlayX) scroll.style.overflowX = "hidden";
-  if (down) scroll.scrollTop = top;
-  if (across) scroll.scrollLeft = left;
+  if (down) scroll.scrollTop = toTop;
+  if (across) scroll.scrollLeft = toLeft;
   if (overlayY) scroll.style.overflowY = "";
   if (overlayX) scroll.style.overflowX = "";
   quietTop.set(scroll, scroll.scrollTop);

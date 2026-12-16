@@ -295,12 +295,11 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
       icon={<GitBranch size={14} />}
       value={target.worktreePath ?? NEW_WORKTREE}
       options={[
-        ...worktrees
-          .filter((w) => !w.task)
-          .flatMap((w) => [
-            { value: w.path, label: w.label, icon: <GitBranch size={14} /> },
-            ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> })),
-          ]),
+        ...worktrees.flatMap((w) =>
+          w.task
+            ? []
+            : [{ value: w.path, label: w.label, icon: <GitBranch size={14} /> }, ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> }))],
+        ),
         // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
         // folder to make one in, none.
         { value: NEW_WORKTREE, label: project?.branch ?? "No folder", icon: <Plus size={14} /> },

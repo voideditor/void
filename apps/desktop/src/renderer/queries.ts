@@ -3,6 +3,7 @@ import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, us
 import { flushSync } from "react-dom";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, ChatRole, Effort, PendingComment, RequestAnswer, Suggestion, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
+import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -118,7 +119,7 @@ export function whenPrRead(url: string, projectId: string | null, open: () => vo
  * The editor's module (CodeMirror, its languages), once it's loaded kept here: what's read already is then there at once, in
  * the click that opens a file (an import's answer, even of a module loaded, comes a task or two after: a frame late).
  */
-let editorModule: typeof import("./CodeEditor") | null = null;
+let editorModule: typeof CodeEditor | null = null;
 const codeEditor = async () => (editorModule ??= await import("./CodeEditor"));
 
 /**

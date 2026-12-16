@@ -67,7 +67,7 @@ function keep(thread: Thread, steers: Steer[]): void {
 function send(thread: Thread, steers: Steer[]): Message[] {
   const now = Date.now();
   const sent = steers.map((steer) => {
-    const message: Message = { ...userMessage(steer.text, steer.files ?? [], now, thread.messages), id: steer.id, steered: true };
+    const message: Message = { ...userMessage(steer.text, steer.files ?? [], now, thread.messages), id: steer.id, steered: true, ...(steer.app && { app: true }) };
     thread.messages.push(message);
     return message;
   });

@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import type { AppState, Project, Thread, WorkItem, Worktree } from "../shared/types";
+import type { AppState, Message, Project, Thread, WorkItem, Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
@@ -194,22 +194,25 @@ export function stopChat(threadId: string): void {
 
 /**
  * What's sent a chat in Chat mode while its reply goes: one of its steers (steering.ts), true; sent as a message, and replied
- * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going).
+ * to, if the reply's ended meanwhile. False for what's sent as any message is (Spec mode, or no reply going). The app's words
+ * (`app`) stay the app's (Message.app).
  */
-export async function steered(threadId: string, value: string, files?: FileUIPart[]): Promise<boolean> {
+export async function steered(threadId: string, value: string, files?: FileUIPart[], app = false): Promise<boolean> {
   if (!isGoing(threadId) || ((await store.need(threadId)).mode ?? (await defaultChatMode())) === "spec") return false;
-  if (!(await addSteer(threadId, steerOf(value, files), () => isGoing(threadId)))) replyTo(threadId);
+  const steer = steerOf(value, files);
+  if (!(await addSteer(threadId, app ? { ...steer, app } : steer, () => isGoing(threadId)))) replyTo(threadId);
   stateChanged();
   return true;
 }
 
 /** Says `text` in the chat as the user (a review's round, a recurring task's words again), and has it replied to. */
 export async function say(threadId: string, text: string): Promise<void> {
-  if (await steered(threadId, text).catch(() => false)) return;
+  if (await steered(threadId, text, [], true).catch(() => false)) return;
   const sent = await store
     .update(threadId, (thread) => {
       const now = Date.now();
-      const message = userMessage(text, [], now, thread.messages);
+      // The app's words, not the user's: no reviewer's memory (repoReviewers.ts).
+      const message: Message = { ...userMessage(text, [], now, thread.messages), app: true };
       thread.messages.push(message);
       thread.updatedAt = now;
       return message;

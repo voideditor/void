@@ -1,12 +1,12 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow, Search } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
-import { SHIP_ASKS, type ShipMode, type ShipState, type TakenStep } from "../shared/ship";
+import { SHIP_ASKS, workOf, type ShipMode, type ShipState, type ShipWork, type TakenStep } from "../shared/ship";
 import type { AppState, Worktree, WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
 import { copiedStatus, updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
-import { beginsFor, clickable, viewOf, workKey, workOf, type ShipAction, type ShipView } from "./shipView";
+import { beginsFor, clickable, reviewing, skipping, viewOf, withMarks, workKey, type ShipAction, type ShipView } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
 import { Tip } from "./Tip";
 
@@ -63,14 +63,15 @@ function asItllBe(statuses: Record<string, WorktreeStatus> | undefined, { worktr
 }
 
 /**
- * What a click does: Review, a round of the task's reviewers (main/ship.ts), now or once its agents are done; another step
- * asked of the tab's agent, in its chat, as you'd ask it (its skill attached; GitHub connected first for a pull request's),
- * on the Swarm Manager's tab kept as the step last asked, its turn going.
+ * What a click does: Review, a round of the task's reviewers (main/ship.ts), its tag drawn at once; another step asked of
+ * the tab's agent, in its chat, as you'd ask it (its skill attached; GitHub connected first for a pull request's), on the
+ * Swarm Manager's tab kept as the step last asked, its turn going.
  */
-function act({ projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction, open: number) {
+function act({ projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction, work: ShipWork) {
   if (action.do !== "step") return;
   const { step } = action;
-  if (step === "review") return void updateState(() => api.shipAsked(tab.worktree, "review"));
+  if (step === "review") return void updateState(() => api.shipAsked(tab.worktree, "review"), (s) => withMarks(s, tab.worktree, (m) => reviewing(m, work)));
+  const open = work.open?.number ?? 0;
   const own = tab.agent === null;
   const agents = own && tab.paths.length > 1;
   const asks: Record<Exclude<TakenStep, "review">, Ask> = {
@@ -221,7 +222,7 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
   const words = (label: string) => (tab.agent ? `${label} (${tab.agent})` : label);
   const off = !clickable(view.action);
   const main = (
-    <button type="button" className="ship-button-main" aria-disabled={off || undefined} onClick={() => act({ projectId, tab, actions, base }, view.action, shipWork.open?.number ?? 0)}>
+    <button type="button" className="ship-button-main" aria-disabled={off || undefined} onClick={() => act({ projectId, tab, actions, base }, view.action, shipWork)}>
       <span className="ship-button-face">
         <Icon size={14} />
         <span className="label">{words(view.label)}</span>
@@ -233,7 +234,7 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
       {motion.fall.on && <ShootingStars key={motion.fall.run} landed={motion.landed} />}
       {view.tip ? <Tip label={view.tip}>{main}</Tip> : main}
       {view.skip && (
-        <button type="button" className="ship-button-skip" onClick={() => void updateState(() => api.skipReview(tab.worktree))}>
+        <button type="button" className="ship-button-skip" onClick={() => void updateState(() => api.skipReview(tab.worktree), (s) => withMarks(s, tab.worktree, (m) => skipping(m, shipWork)))}>
           Skip
         </button>
       )}

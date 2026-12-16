@@ -61,7 +61,7 @@ export const repeatMenu = (chat: Thread, repeats: Recurring | null): MenuEntry[]
         schedule={repeats}
         onSave={(schedule) => {
           watchMove(chat.id);
-          if (schedule) void updateState(() => api.repeatTask(chat.id, schedule), (s) => repeating(s, chat, schedule)).catch((err: unknown) => showError("Couldn’t change when it repeats", err));
+          if (schedule) void updateState(() => api.repeatTask(chat.id, schedule), (s) => repeating(s, chat, schedule)).catch((err: unknown) => showError("Couldn’t change when the task repeats", err));
           else if (repeats) removeRecurring(repeats.id);
         }}
       />

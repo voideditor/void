@@ -1,4 +1,4 @@
-import type { Experimental_Steering as Steering, LanguageModelMiddleware, ModelMessage, ToolSet, UIMessage, UIMessageChunk } from "ai";
+import type { Experimental_Steering as Steering, LanguageModelMiddleware, ModelMessage, streamText, ToolSet, UIMessage, UIMessageChunk, wrapLanguageModel } from "ai";
 import { randomUUID } from "node:crypto";
 import { messageOf } from "../cli-agents/types";
 import { errorWords, type Prompt } from "../compaction";
@@ -57,17 +57,17 @@ function retrying(modelId: string, overflow: (error: unknown, prompt: Prompt) =>
       } catch (error) {
         const prompt = await overflow(error, params.prompt);
         if (!prompt) throw error;
-        return await send(prompt);
+        return send(prompt);
       }
     },
   };
 }
 
-type StreamOptions = Parameters<typeof import("ai").streamText>[0];
+type StreamOptions = Parameters<typeof streamText>[0];
 
 /** A reply's model (and its ID), system prompt, messages and tools; its compactions, steering and when it stops; and the chat's messages before it. */
 export type ReplyCall = {
-  model: Parameters<typeof import("ai").wrapLanguageModel>[0]["model"];
+  model: Parameters<typeof wrapLanguageModel>[0]["model"];
   modelId: string;
   system: string;
   messages: ModelMessage[];

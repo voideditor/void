@@ -5,6 +5,7 @@ import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } 
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
 import { api, platform } from "./api";
+import type * as CodeHighlight from "./codeHighlight";
 import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
@@ -44,7 +45,7 @@ const runnable = (block: Block | null): string | null =>
   block?.language && SHELLS.has(block.language) && block.text.trim() && !block.text.includes("\n") ? block.text.trim() : null;
 
 /** The highlighter (codeHighlight.ts), loaded apart from the chat as the app starts, with the common languages; null till then. */
-let highlighter: typeof import("./codeHighlight") | null = null;
+let highlighter: typeof CodeHighlight | null = null;
 const highlighting = import("./codeHighlight").then((loaded) => (highlighter = loaded));
 
 /** A block's words colored by its language: at once once that's loaded, else as they are (null) till it has. */

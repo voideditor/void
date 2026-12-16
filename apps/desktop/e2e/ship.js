@@ -346,7 +346,7 @@ const until = async (fn, ms = 30000) => {
   // A commit by hand: the page shown it (a hidden window reads no status by itself), as its task's shown idle again.
   const nudge = () => page.evaluate(([projectId, worktree]) => window.api.shipIdle(projectId, worktree), ["p-demo", TASK]);
   /** Its last round, once one of the commit `sha` is over. */
-  const roundAt = (sha) => until(() => ((m) => m?.round && !m.round.going && m.round.head === sha && m.round)(marksOf()), 60000);
+  const roundAt = (sha) => until(() => ((m) => m?.review?.state === "done" && m.review.head === sha && m.review)(marksOf()), 60000);
   const FOUND = "Reviewers found problems (round ";
 
   // ---- its agents done (shown idle with work): Review taken by itself, a round of its reviewers (its project's, on its
@@ -354,7 +354,7 @@ const until = async (fn, ms = 30000) => {
   const firstRound = await roundAt(first);
   const pushAsked = await until(() => asks().length >= 1 && asks()[0], 40000);
   check(
-    !!firstRound && firstRound.n === 1 && !firstRound.failed && same(verdicts(first), ["passed"]) && same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && !!marksOf()?.reviewed,
+    !!firstRound && firstRound.n === 1 && firstRound.failed.length === 0 && same(verdicts(first), ["passed"]) && same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && marksOf()?.review?.state === "done",
     "its agents done: Review by itself, a round of its project's reviewers on its newest commit (no message for it); passed, Push asked by itself, the Push skill attached",
     { firstRound, verdicts: verdicts(first), pushAsked, asks: asks().map((a) => a.text.slice(0, 40)) },
   );
@@ -391,7 +391,7 @@ const until = async (fn, ms = 30000) => {
   const heldPush = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 30000);
   const heldTip = await tipOf(main);
   check(
-    !!failedRound && same(failedRound.failed, ["Code quality"]) && !!told && told.text.startsWith(`${FOUND}1)\n\nCode quality: `) && told.text.endsWith("Fix them and commit: once your turn's over, they review it again.") && !!heldPush && heldTip === "Still fails: Code quality" && !asks().slice(before).some((a) => a.text.startsWith("Push")),
+    !!failedRound && same(failedRound.failed, ["Code quality"]) && !!told && told.text.startsWith(`${FOUND}1)\n\nCode quality: `) && told.text.endsWith("Fix them and commit: once your turn's over, they review it again.") && !!heldPush && heldTip === "Code quality failed" && !asks().slice(before).some((a) => a.text.startsWith("Push")),
     "Fix failures on, its reviewer fails the work: what it found goes back to the swarm, to fix; not fixed, Push waits for the reviews (anyway off): popped, its tooltip who failed it",
     { failedRound, told: told?.text, heldTip, asks: asks().slice(before).map((a) => a.text.slice(0, 40)) },
   );
@@ -401,14 +401,14 @@ const until = async (fn, ms = 30000) => {
   await nudge();
   const fixedRound = await roundAt(fixCommit);
   const pushFixed = await until(() => asks().slice(beforeFix).find((a) => a.text === "Push this branch"), 40000);
-  check(!!fixedRound && fixedRound.n === 2 && !fixedRound.failed && !!pushFixed, "fixed, its turn over: a second round by itself (the loop), passed: Push asked by itself", { fixedRound, asks: asks().slice(beforeFix).map((a) => a.text.slice(0, 40)) });
+  check(!!fixedRound && fixedRound.n === 2 && fixedRound.failed.length === 0 && !!pushFixed, "fixed, its turn over: a second round by itself (the loop), passed: Push asked by itself", { fixedRound, asks: asks().slice(beforeFix).map((a) => a.text.slice(0, 40)) });
   push();
   await setting("Push anyway", true);
   const beforeAnyway = asks().length;
   commit("anyway.md", "do not ship\n", "Ship anyway");
   await nudge();
   const anywayPush = await until(() => asks().slice(beforeAnyway).find((a) => a.text === "Push this branch"), 60000);
-  check(!!anywayPush && (marksOf()?.round?.failed ?? []).includes("Code quality"), "Push anyway on: its reviews failed, Push asked by itself all the same", { round: marksOf()?.round, asks: asks().slice(beforeAnyway).map((a) => a.text.slice(0, 40)) });
+  check(!!anywayPush && (marksOf()?.review?.failed ?? []).includes("Code quality"), "Push anyway on: its reviews failed, Push asked by itself all the same", { review: marksOf()?.review, asks: asks().slice(beforeAnyway).map((a) => a.text.slice(0, 40)) });
   await setting("Fix failures", false);
   await setting("Push anyway", false);
   push();
@@ -427,12 +427,18 @@ const until = async (fn, ms = 30000) => {
   check(!!manualPicked && !!reviewFirst && same(verdicts(skipped), []), "Push's Manual, new work: the green button pops up, Review, Skip beside it; nothing reviewed by itself", { label: await main.textContent(), verdicts: verdicts(skipped) });
   await button.locator(".ship-button-skip").click();
   const pushNext = await until(async () => (await main.textContent()) === "Push" && (await button.locator(".ship-button-skip").count()) === 0, 10000);
-  check(!!pushNext && marksOf()?.skipped?.startsWith(skipped), "Skip clicked: its Review skipped for its work as it is: Push", { marks: marksOf() });
+  // Push shows at once (the page first); the skip's saved a moment after.
+  const skipSaved = await until(() => marksOf()?.review?.state === "skipped" && marksOf().review.sign.startsWith(skipped), 10000);
+  check(!!pushNext && !!skipSaved, "Skip clicked: its Review skipped for its work as it is: Push", { marks: marksOf() });
   const beforeManual = asks().length;
   await main.click();
   const manualPush = await until(() => asks().length === beforeManual + 1 && asks().at(-1), 15000);
   check(same(manualPush, { text: "Push this branch", files: ["push.md"] }), "Push clicked: its push asked, the Push skill attached", manualPush);
   push();
+  // In Push's modes a push leaves no changes: a branch's lines count from its last push (origin's branch).
+  const linesOf = () => page.evaluate((worktree) => window.api.getStatus("p-demo").then((all) => all[worktree]?.total ?? null), TASK);
+  const pushedLines = await until(async () => ((t) => t?.added === 0 && t.removed === 0 && t)(await linesOf()), 15000);
+  check(!!pushedLines, "pushed: its lines count from its last push, none left", await linesOf());
 
   // ---- new work again: Review; clicked, a round of its reviewers (nothing asked of its swarm); passed: Push
   const reviewed = commit("review.md", "Review it\n", "Review this");
@@ -442,7 +448,7 @@ const until = async (fn, ms = 30000) => {
   await main.click();
   const clickedRound = await roundAt(reviewed);
   const afterReview = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 30000);
-  check(!!clickedRound && !clickedRound.failed && same(verdicts(reviewed), ["passed"]) && !!afterReview && asks().length === beforeReview, "Review clicked: a round of its reviewers, nothing asked of its swarm; passed: Push", { clickedRound, verdicts: verdicts(reviewed), asks: asks().slice(beforeReview).map((a) => a.text) });
+  check(!!clickedRound && clickedRound.failed.length === 0 && same(verdicts(reviewed), ["passed"]) && !!afterReview && asks().length === beforeReview, "Review clicked: a round of its reviewers, nothing asked of its swarm; passed: Push", { clickedRound, verdicts: verdicts(reviewed), asks: asks().slice(beforeReview).map((a) => a.text) });
 
   // ---- run_reviewers, its swarm's own ask: its project's reviewers asked of its newest commit, each verdict given back
   const ownAsk = commit("own.md", "Own review\n", "Ask them yourself");
@@ -475,7 +481,16 @@ const until = async (fn, ms = 30000) => {
   const mergeYours = await until(async () => same(verdicts(prWork), ["passed"]) && (await main.textContent()) === "Merge PR" && !(await attached()), 40000);
   check(!!mergeYours && asks().slice(beforePr).every((a) => !a.text.startsWith("Merge")), "Auto-PR: Review by itself, a round; passed: Merge PR, yours, popped; nothing merged by itself", { verdicts: verdicts(prWork), asks: asks().slice(beforePr).map((a) => a.text) });
 
-  // ---- Auto-merge: its work reviewed (Auto-PR's round): Merge asked by itself, the Merge PR skill attached; merged on
+  // ---- the pull request's Manual, its pull request open: new work reviewed by itself all the same (a PR open is always
+  // reviewed, no Review click); passed: Merge PR, yours
+  await page.evaluate(() => window.api.setShipMode("pr"));
+  const manualPr = commit("manual-pr.md", "Reviewed by itself\n", "Ready it by hand");
+  push();
+  await nudge();
+  const manualMerge = await until(async () => same(verdicts(manualPr), ["passed"]) && (await main.textContent()) === "Merge PR" && !(await attached()), 40000);
+  check(!!manualMerge, "the pull request's Manual, its PR open: new work reviewed by itself, no Review click; passed: Merge PR, yours", { verdicts: verdicts(manualPr), label: await main.textContent() });
+
+  // ---- Auto-merge: its work reviewed (Manual's round): Merge asked by itself, the Merge PR skill attached; merged on
   // GitHub: the button gone
   const beforeMerge = asks().length;
   await page.evaluate(() => window.api.setShipMode("auto-merge"));
@@ -487,6 +502,18 @@ const until = async (fn, ms = 30000) => {
   fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
   const hidden = await until(async () => (await button.count()) === 0, 30000);
   check(!!hidden, "merged on GitHub: the button gone", { buttons: await button.count() });
+  // Its next step looked for (as a turn's end does): the task goes on past its merged pull request at once, on a new branch
+  // off origin's main, nothing changed.
+  await nudge();
+  const branchNow = () => {
+    try {
+      return git(TASK, "symbolic-ref", "--short", "HEAD");
+    } catch {
+      return null;
+    }
+  };
+  const onward = await until(() => branchNow() === "feature-2" && git(TASK, "status", "--porcelain") === "" && git(TASK, "rev-parse", "HEAD") === git(REPO, "rev-parse", "origin/main"), 20000);
+  check(!!onward, "merged: the task goes on at once on a new branch off origin's main (feature-2), nothing changed", { branch: branchNow(), status: git(TASK, "status", "--porcelain") });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

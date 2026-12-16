@@ -21,7 +21,7 @@ import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./reviewers";
-import { appendSpec, ensureSpec, readSpec } from "./specFiles";
+import { appendSpec, ensureSpec, firstSaid, readSpec } from "./specFiles";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
@@ -201,7 +201,8 @@ const agentsLinkedTo = async (threadId: string) => (await store.threads()).filte
 async function withItsOwn(threadId: string): Promise<string[]> {
   const threads = await store.threads();
   const ids = [threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)];
-  for (let i = 0; i < ids.length; i++) for (const t of threads) if (t.parentId === ids[i] && !ids.includes(t.id)) ids.push(t.id);
+  // Each one's own, those found on the way too: an array's for...of reaches what's pushed onto it as it goes.
+  for (const id of ids) for (const t of threads) if (t.parentId === id && !ids.includes(t.id)) ids.push(t.id);
   return [...ids, ...threads.filter((t) => t.sideOf !== undefined && ids.includes(t.sideOf)).map((t) => t.id)];
 }
 
@@ -465,13 +466,13 @@ export const threadHandlers = {
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
-  // A task's reviewer saved to its project, every task's there (named by what it checks), or taken off it again.
-  saveReviewer: async (threadId, on) => {
+  // A task's reviewer saved to its project, every task's there (named by what it checks), or saved again: its instructions,
+  // when it reviews, its model and what was said to it (its memories), never its chat. Taken off: the project's settings.
+  saveReviewer: async (threadId) => {
     const thread = await store.need(threadId);
     if (thread.role !== "reviewer") throw new Error("Only a reviewer can be saved to its project.");
-    if (!on) return thread.repoReviewer ? stated(repoReviewers.remove(thread.repoReviewer)) : loadState();
-    if (thread.repoReviewer) return loadState();
-    const instructions = ((await readSpec(thread.id)) ?? "").trim();
+    // Its instructions as first said: what was typed to it since is its memories, not its instructions.
+    const instructions = firstSaid((await readSpec(thread.id)) ?? "");
     if (!instructions) throw new Error("Say what it checks first: its instructions are empty.");
     return stated(repoReviewers.save(thread, oneLine(instructions.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").slice(0, 60), instructions));
   },

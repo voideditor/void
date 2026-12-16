@@ -65,10 +65,12 @@
   display: block;
 }
 
+/* Cut to its circle by clip-path, not overflow: Safari cuts what turns on a layer of its own (its surfaces) to an overflow's
+   box, not its rounded corners, so the coarser surface, bigger than the sun, showed as a square round it. */
 .sun-body {
   z-index: 1;
   inset: 0;
-  overflow: hidden;
+  clip-path: circle(50%);
   border-radius: 50%;
   background: radial-gradient(circle closest-side, hsl(var(--h) 80% 24%) 0%, hsl(var(--h) 88% 38%) 55%, hsl(var(--h) 95% 54%) 88%, hsl(var(--h) 100% 66%) 100%);
   filter: grayscale(1) brightness(0.55);

@@ -1133,8 +1133,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the GitHub CLI, as the user; Push or Merge by itself only once its reviews passed (or anyway). Kept (ship.json): the step
   last asked and the commit it was asked at (whether its turn's over), its last round (its number, the work it reviewed,
   going, who failed it), and the work its Review was done or skipped for. The Swarm Manager's told the mode as it replies:
-  its steps, which are taken by themselves and which the user clicks, its settings, its last round, a Review skipped; asked
-  out of turn (push now), it does as asked, and the button follows what's done. Never on the default branch; with no origin,
+  its steps, which are taken by themselves and which the user clicks, its settings, its last round, a Review skipped; in a
+  Manual mode, that reviews are the user's click (it runs its reviewers itself, run_reviewers, only when asked); and while
+  the last round failed its work as it is, not to push or merge unless the user says so anyway. Asked out of turn (push
+  now), it does as asked, and the button follows what's done. Never on the default branch; with no origin,
   its Review alone. What
   changes a task's marks is taken one at a time, in the order it came (a mode picked, a step clicked, a task shown idle, a
   turn over), so nothing's asked twice at one commit; each tells the page, which reads its task's status again.

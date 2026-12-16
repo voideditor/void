@@ -248,7 +248,11 @@ export async function shipLines(worktree: string | null): Promise<string[]> {
       : "What a round finds, say; don't fix it unless the user asks.",
     ...gateLines(mode, set),
     ...roundLines(mark, sign),
-    "Push, Create PR and Merge come to you as the user's words (the button's). You can run your reviewers yourself too (run_reviewers), whenever you want them.",
+    "Push, Create PR and Merge come to you as the user's words (the button's).",
+    // In a Manual mode reviews are the user's click: none run unasked, the swarm's own run_reviewers included.
+    yours(mode, "review")
+      ? "Reviews are the user's to start here (the button's Review): don't run your reviewers yourself (run_reviewers) unless the user asks you to."
+      : "You can run your reviewers yourself too (run_reviewers), whenever you want them.",
   ];
 }
 
@@ -263,7 +267,9 @@ function gateLines(mode: ShipMode, settings: ShipSettings): string[] {
 function roundLines(mark: ShipMarks | undefined, sign: string): string[] {
   const round = mark?.round && !mark.round.going && mark.reviewed === sign ? mark.round : null;
   const failed = round?.failed ?? [];
-  const said = round ? [failed.length > 0 ? `The last round (${round.n}) failed your work as it is now: ${failed.join(", ")}.` : "The last round passed your work as it is now."] : [];
+  const said = round
+    ? [failed.length > 0 ? `The last round (${round.n}) failed your work as it is now: ${failed.join(", ")}. Don't push or merge while it does, unless the user tells you to anyway.` : "The last round passed your work as it is now."]
+    : [];
   return [...said, ...(mark?.skipped === sign ? ["The user skipped Review for your work as it is now."] : [])];
 }
 

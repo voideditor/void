@@ -24,6 +24,8 @@ gl.getExtension('EXT_float_blend');
 const size = autosize(canvas, 2, 4.2e6);
 const scale = +(params.get('scale') || 1);
 const count = +(params.get('n') || 360000);
+// ?edges=0: the cube without its outline, the stars on its edges dark till they're on their way into the galaxy's bulge
+const EDGES = params.get('edges') === '0' ? 0 : 1;
 
 // ---- the loop (8 s): rest as the icon · dissolve into a galaxy while turning · the galaxy wheels · fold back ----
 const PERIOD = 8;
@@ -239,6 +241,7 @@ uniform mat3 uCube;
 uniform float uMorph; uniform float uK; uniform vec2 uC; uniform vec2 uRes;
 uniform vec3 uL; uniform float uA; uniform float uSize; uniform float uGain;
 uniform vec3 uEdgeN[24];
+uniform float uEdge; // the edges' light on the cube (0: no outline)
 uniform vec3 uSpin; // the galaxy's turn in view space; cross(uSpin, p) points along the orbit
 const vec3 FN[6] = vec3[6](vec3(0,1,0), vec3(0,0,1), vec3(1,0,0), vec3(0,0,-1), vec3(-1,0,0), vec3(0,-1,0));
 out float vI; out vec3 vTint;
@@ -292,7 +295,7 @@ void main() {
     int e = int(face - 6.0 + 0.5);
     vec3 n1 = uCube * uEdgeN[e * 2], n2 = uCube * uEdgeN[e * 2 + 1];
     facing = max(sstep(-0.05, 0.2, n1.z), sstep(-0.05, 0.2, n2.z));
-    tone = 1.0;
+    tone = uEdge;
   }
   float b = aInfo.x;
   float onCube = face < -0.5 ? tone : tone * mix(0.045, 1.0, facing);
@@ -375,6 +378,7 @@ function drawStars(t, W, H, jitter, weight, qOverride) {
   gl.uniform3f(u.uL, ...LIGHT.L);
   gl.uniform1f(u.uA, LIGHT.A);
   gl.uniform3fv(u.uEdgeN, data.edgeN);
+  gl.uniform1f(u.uEdge, EDGES);
   const sizePx = Math.max(1.9, 2.8 * Math.sqrt(k / 200));
   gl.uniform1f(u.uSize, sizePx);
   // keep the light per unit of cube area the same at any size and count

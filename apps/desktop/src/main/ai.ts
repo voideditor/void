@@ -4,19 +4,19 @@ import path from "node:path";
 import { savedPart } from "../shared/compacting";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
-import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
-import { instructionsIn, NAMING, systemPrompt } from "./agent";
-import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
+import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import { modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, steerIn, type Produced } from "./agent/loop";
-import { taskRepo, teamPrompt } from "./agent/team";
+import { promptContext } from "./agent/promptContext";
+import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
+import { isBackgroundChat, onBusy } from "./backgroundChats";
 import { checkpointed } from "./checkpoints";
 import { CliAgents } from "./cli-agents";
 import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
 import { EnvVars } from "./envVars";
-import { isRepository } from "./git";
 import { compactWhenIdle, notIdle, type IdleChats } from "./idle";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
@@ -26,11 +26,9 @@ import { Providers, type ProviderModel } from "./providers";
 import { failed, going, replies, type Going } from "./replies";
 import { mockModel } from "./providers/mock";
 import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
-import { reviewAccess } from "./reviewers";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { takeSteers } from "./steering";
-import { specPath } from "./specFiles";
 import { readJson, writeJson, type Store } from "./store";
 
 // For automated checks: keys skip the system keychain (whose first use can prompt), and replies come from a mock model.
@@ -50,7 +48,7 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export { isGoing, liveReply, replyFailed, replyingThreads, replyStarts } from "./replies";
+export { isBusy, isGoing, liveReply, replyFailed, replyingThreads, replyStarts } from "./replies";
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
@@ -75,6 +73,9 @@ export function replyTo(threadId: string): void {
   // One that's over, settling: it asks for its next itself.
   if (was?.state === "going" && was.over) was.more = true;
   if (was) return;
+  // A background agent's: no window shows it, so the app replies itself, as it does a PR review's; one that can't start (no
+  // model) has failed, which its parent's told of as any reply's end (agent/agents.ts).
+  if (isBackgroundChat(threadId)) return void reply(threadId).catch(() => ended(threadId, "error"));
   replies.set(threadId, { state: "asked" });
   const askPage = (tries: number) => {
     emit("chat:reply", threadId);
@@ -162,7 +163,7 @@ async function settings(): Promise<AiSettings> {
 async function modelFor(thread: Thread) {
   const { model, models, efforts, fast, mode } = await settings();
   const option = models.find((m) => m.id === thread.model) ?? models.find((m) => m.id === model);
-  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode };
+  return { option, effort: (option && efforts[option.id]) ?? null, fast: option ? fast[option.id] === true : false, mode, models, efforts };
 }
 
 const languageModel = (option: ModelOption, effort: Effort | null, fast: boolean) => app().providers.languageModel(option, effort, fast, mockAi ? mockModel : undefined);
@@ -207,6 +208,8 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor);
   ai = { store, providers, envVars, settingsFile: path.join(store.dir, "chat-settings.json"), onChange };
+  // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
+  onBusy(() => [...replies.keys()]);
   // An unreadable file means asking.
   autoApprove = (await saved().catch(() => null))?.autoApprove === true;
   const andSettings = async (change: Promise<unknown>) => {
@@ -258,7 +261,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, branch: false, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -276,6 +279,10 @@ export async function reply(id: string): Promise<void> {
   try {
     const thread = await app().store.thread(id);
     if (!thread) throw new Error("Chat not found.");
+    // A turn of its own: not stopped any more (agent/agents.ts).
+    if (thread.stopped) await update(id, (t) => {
+      delete t.stopped;
+    });
     // A reply to the user's message; or (a retry) going on from one cut off partway.
     const last = thread.messages.at(-1);
     // Or one that ran out of steps (Resume).
@@ -312,7 +319,8 @@ const approval =
   (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
     if (autoApprove) return Promise.resolve(true);
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return requestApproval({ id: toolCallId, threadId: ctx.threadId, tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
+    // A background agent's: asked in its parent's chat, as a background agent's call (no window shows its own).
+    return requestApproval({ id: toolCallId, threadId: (ctx.background && ctx.parent) || ctx.threadId, tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -320,13 +328,15 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
-  const { option, effort, fast, mode } = await modelFor(thread);
+  const { option, effort, fast, mode, ...listed } = await modelFor(thread);
   if (!option) throw new Error("Add a provider in Settings to get replies.");
   const via = await providers.agentFor(option);
   const window = appWindow();
   const { id, projectId } = thread;
   const { signal } = entry.controller;
-  const notify = (what: string) => notifyWaiting(window, id, thread.title, what);
+  // A background agent's waits on the user in its parent's chat, which a notification opens.
+  const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
+  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what);
   const ctx: ToolContext = {
     threadId: id,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
@@ -334,18 +344,19 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return ask({ id: toolCallId, threadId: id, ...request }, signal, onChange);
+      return ask({ id: toolCallId, threadId: shownIn.id, ...request }, signal, onChange);
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
     notify,
-    ...(await promptContext(thread, thread.mode ?? mode, option.id)),
+    ...(await promptContext(store, thread, { mode: thread.mode ?? mode, model: option.id })),
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {
       const kept = await store.thread(id);
       return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
     },
     env: projectId ? { names: () => envVars.names(projectId), values: () => envVars.values(projectId), set: (name, value) => envVars.set(projectId, name, value) } : null,
+    chatModels: modelChoices(listed.models),
   };
   // An agent's told its default effort too, where it says one (its own config's might be another), and its word for fast.
   const chat = via && { ...via, effort: effort ?? option.defaultEffort ?? null, fast: fast ? via.fastMode : null };
@@ -360,25 +371,6 @@ async function providerModel(option: ModelOption, effort: Effort | null, fast: b
   const model = await languageModel(option, effort, fast);
   if (typeof model === "string") throw new Error(`${option.label} can't be called here.`);
   return model;
-}
-
-/** What the system prompt says that's the chat's, read for each reply. A task's reviewer reads the task's worktree, not its own. */
-async function promptContext(thread: Thread, mode: ChatMode, model: string): Promise<PromptContext> {
-  const review = await reviewAccess(thread);
-  if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, specFile: null, lead: null, branch: false, review, team: null };
-  const cwd = thread.worktreePath;
-  const specFile = mode === "legacy" && hasSpec(thread) ? specPath(app().store.dir, thread.id) : null;
-  const team = await teamPrompt(await taskRepo(thread, app().store));
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(thread, model), branch: thread.role === "agent", review: null, team };
-}
-
-/** The task a swarm manager leads: its chat has no role, in a project's repository's worktree that isn't a task's branch. */
-async function leadOf(thread: Thread, model: string): Promise<TaskLead | null> {
-  const { store } = app();
-  const { projectId, worktreePath: task } = thread;
-  if (thread.role || !projectId || !task || Object.hasOwn((await store.layout()).branches, task) || !(await isRepository(task))) return null;
-  const repo = (await store.projects()).find((p) => p.id === projectId)?.path;
-  return repo ? { repo, task, projectId, model, ...(thread.teamId && { teamId: thread.teamId }) } : null;
 }
 
 /** Changes the chat as saved, in turn with every other write to it: false if it's gone. */
@@ -403,7 +395,7 @@ async function compactChat(id: string): Promise<Message> {
   if (!option) throw new Error("Add a provider in Settings to compact.");
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
-  const system = systemPrompt(await promptContext(thread, thread.mode ?? mode, option.id));
+  const system = systemPrompt(await promptContext(app().store, thread, { mode: thread.mode ?? mode, model: option.id }));
   const data = await compactNow({ model: await languageModel(option, effort, fast), system, history: historyOf(thread), window: await app().providers.windowOf(option) });
   const message: Message = { id: randomUUID(), role: "assistant", text: "", parts: [{ type: "data-compaction", id: randomUUID(), data }], createdAt: Date.now() };
   if (!(await update(id, (t) => void t.messages.push(message)))) throw new Error("Chat not found.");

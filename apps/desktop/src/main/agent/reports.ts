@@ -4,17 +4,19 @@ import { replyingThreads, specSent, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
 import { userMessage } from "../messages";
-import type { CommandEnded, SubagentEnded } from "../tasks";
+import type { CommandEnded } from "../tasks";
 import type { CommandRan } from "../terminal";
 
 /**
- * An agent's report to the chat that set it working (docs/design.md, A task; A chat's messages): a branch's agent's to its
- * Swarm Manager, each turn of its that the manager began (agent/branches.ts), and a background agent's (a subagent in the
- * background) or a background command's to its chat, as it ends (subagentEnded, commandEnded). A message in that chat from
- * the app, not the user, "[agent report] Add the page finished", then what it did, which starts the chat's turn. One that
- * comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the chat's been shown what
- * it says since (list_branches, wait_for_branches; task_output); that reply stopped, it waits for the chat's next turn. What a
- * command the user ran from a chat's reply printed comes the same way, but starts no turn (terminalRan).
+ * What comes to a chat from the agents and commands it set working (docs/design.md, Agents; A chat's messages): its children's
+ * reports (agent/agents.ts), held till none of the turns it began goes on and then sent together, and its children's lines,
+ * which wake nothing; a background command's report as it ends (commandEnded). A message in that chat from the app, not the
+ * user, "[agent report] Add the page finished", then what it did, which starts the chat's turn (several at once, one turn for
+ * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
+ * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
+ * wakes a stopped chat but a message from you, or its parent's. Messages from agents (message_agent, message_parent) go in
+ * at once: at the chat's next tool call while it replies (deliver). What a command the user ran from a chat's reply printed
+ * comes as a report does, but starts no turn (terminalRan).
  */
 
 /** How much of the end of what a background command printed its report quotes. */
@@ -25,24 +27,26 @@ const OUTPUT_CHARS = 3000;
 const RAN_LINES = 200;
 const RAN_CHARS = 20_000;
 
-/** A report: what it's of (a branch's worktree, a background task), when that ended, its text, and whether it starts a turn. */
+/** A report: what it's of (an agent's worktree, a background command or agent, a message), when that ended, its text, and whether it starts a turn. */
 type Report = { of: string; at: number; text: string; wake: boolean };
 /** A chat's: the reports that came as it replied. */
 const held = new Map<string, Report[]>();
 /** What a report's of: when its chat was last shown it ended. */
 const seen = new Map<string, number>();
-/** A chat's: when the user last stopped its reply. */
-const stopped = new Map<string, number>();
-
-/** The chat's been shown that what a report's of ended (list_branches, task_output): a report of it held for it isn't sent. */
+/** The chat's been shown that what a report's of ended (check_background): a report of it held for it isn't sent. */
 export function shown(of: string): void {
   seen.set(of, Date.now());
 }
 
-/** A report as the chat's next message; `wake`, and has it replied to (else it waits for the chat's next turn, shown meanwhile). */
-async function post(chat: string, text: string, wake: boolean): Promise<void> {
+/**
+ * A report as the chat's next message; `wake`, and has it replied to (taken in at its next tool call, if it's replying), unless
+ * it was stopped (by you, its parent, the app quitting) and it's not `force`d (its parent's message); else it waits for the
+ * chat's next turn, shown meanwhile.
+ */
+async function post(chat: string, text: string, wake: boolean, force = false): Promise<void> {
   const thread = await data.store.thread(chat);
   if (!thread || thread.archivedAt) return;
+  const woken = wake && (force || !thread.stopped);
   const sent = await data.store
     .update(chat, (saved) => {
       const now = Date.now();
@@ -54,36 +58,51 @@ async function post(chat: string, text: string, wake: boolean): Promise<void> {
     .catch(() => null);
   if (!sent) return;
   emit("state:changed");
-  if (wake) await specSent(chat, sent);
+  if (woken) await specSent(chat, sent);
   else emit("chat:saved", chat);
+}
+
+/** Reports as the chat's next messages, in turn: the last of them that starts a turn starts it, once those before it are in. */
+async function postAll(chat: string, reports: { text: string; wake: boolean }[]): Promise<void> {
+  const last = reports.map((r) => r.wake).lastIndexOf(true);
+  for (const [i, r] of reports.entries()) await post(chat, r.text, i === last);
 }
 
 /** A report to `chat`: it starts the chat's turn (`wake`; else it's for the next), or, while it's replying, waits for that reply's end. */
 async function arrived(chat: string, r: Report): Promise<void> {
-  // Not replying: it starts its turn, unless the user stopped the one it was in since (as a report held for it would wait).
-  if (!replyingThreads().includes(chat)) return post(chat, r.text, r.wake && (stopped.get(chat) ?? 0) < r.at);
+  // Not replying: it starts its turn (unless you stopped it).
+  if (!replyingThreads().includes(chat)) return post(chat, r.text, r.wake);
   held.set(chat, [...(held.get(chat) ?? []).filter((h) => h.of !== r.of), r]);
 }
 
 /** A report (`text`) to `chat` of what ended `at` (`of`): it starts the chat's turn, or, while it's replying, waits for that reply's end. */
 export const report = (chat: string, of: string, at: number, text: string): Promise<void> => arrived(chat, { of, at, text, wake: true });
 
+/** A line (`text`) to `chat` of how one it set working ended (`of`, `at`): in its chat, waking nothing; while it's replying, once it's done. */
+export const line = (chat: string, of: string, at: number, text: string): Promise<void> => arrived(chat, { of, at, text, wake: false });
+
+/**
+ * A message to `chat` from an agent (message_agent's, its parent's; message_parent's, its child's): its next message now,
+ * taken in at its next tool call while it replies, else starting its turn; `force`, even if you stopped it (its parent's).
+ */
+export const deliver = (chat: string, text: string, force: boolean): Promise<void> => post(chat, text, true, force);
+
 /** A chat's reply ended: the reports held as it replied, of what it hasn't been shown since; stopped, they wait for its next turn. */
 export async function reportsHeld(chat: string, outcome: ReplyOutcome): Promise<void> {
-  if (outcome === "stopped") stopped.set(chat, Date.now());
   const reports = held.get(chat) ?? [];
   held.delete(chat);
-  for (const r of reports) if ((seen.get(r.of) ?? 0) < r.at) await post(chat, r.text, r.wake && outcome !== "stopped");
+  const unseen = reports.filter((r) => (seen.get(r.of) ?? 0) < r.at);
+  await postAll(chat, unseen.map((r) => ({ text: r.text, wake: r.wake && outcome !== "stopped" })));
 }
 
 /**
- * A background agent (a subagent in the background, agent/index.ts) ended, not stopped: its report to the chat that started it,
- * "[agent report] Background agent Read the docs finished", then its task and its own report quoted.
+ * Reports to `chat`, together (its children's, agent/agents.ts): all in, then one turn for them all; or, while
+ * it's replying, each waits for that reply's end. One of what it's been shown since isn't sent.
  */
-export function subagentEnded(chat: string, ended: SubagentEnded): void {
-  const line = ["Background agent", ended.subagent.replace(/\s+/g, " ").trim(), ended.failed ? "failed" : "finished"].filter(Boolean).join(" ");
-  const text = [`[agent report] ${line}`, "", `- Background task: ${ended.id}`, ...(ended.report.trim() ? ["", "Its report:", "", ended.report.trim().replace(/^/gm, "> ")] : [])].join("\n");
-  void report(chat, ended.id, Date.now(), text).catch((err: unknown) => console.error("A background agent's report failed:", err));
+export async function reportAll(chat: string, reports: { of: string; at: number; text: string }[]): Promise<void> {
+  const unseen = reports.filter((r) => (seen.get(r.of) ?? 0) < r.at);
+  if (!replyingThreads().includes(chat)) return postAll(chat, unseen.map((r) => ({ text: r.text, wake: true })));
+  for (const r of unseen) held.set(chat, [...(held.get(chat) ?? []).filter((h) => h.of !== r.of), { ...r, wake: true }]);
 }
 
 /** `text` as a code block, its fence longer than any run of backticks in it. */
@@ -113,7 +132,7 @@ export function commandEnded(chat: string, ended: CommandEnded): void {
   const text = [
     `[agent report] Background command "${named}" ${how}`,
     "",
-    `- Background task: ${ended.id}`,
+    `- Its id: ${ended.id}`,
     ...(named === command ? [] : ["", "Its command:", "", fenced(command, "bash")]),
     "",
     ...(printed ? ["The end of its output:", "", fenced(printed)] : ["It printed nothing."]),

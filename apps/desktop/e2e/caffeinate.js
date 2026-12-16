@@ -162,7 +162,7 @@ async function launch() {
   await page.evaluate(() => window.api.setAutoApprove(true));
 
   // ---- a background agent its reply left going: held till it's stopped
-  await send(tool("agent", { description: "Wait a while", prompt: tool("bash", { command: "sleep 30.4483" }), run_in_background: true }));
+  await send(tool("start_background_agent", { title: "Wait a while", prompt: tool("bash", { command: "sleep 30.4483" }) }));
   const left = await until(async () => {
     const now = await state();
     return !now.replying.includes(CHAT) && (now.subagents[CHAT] ?? 0) === 1 && now;

@@ -89,7 +89,7 @@ body > main {
 
 /* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
    at 20, semibold; a link the header's full height, less the line at its foot, from the window's edge (the cube where the
-   page's inset puts it) to a page's button's padding past Void, lit while hovered as a page's button is */
+   page's inset puts it) to a page's button's padding past Void */
 .site-lockup {
   display: flex;
   align-items: center;
@@ -102,11 +102,6 @@ body > main {
   font-weight: 600;
   letter-spacing: -0.03em;
   text-decoration: none;
-  transition: background 0.15s;
-}
-
-.site-lockup:hover {
-  background: #161618;
 }
 
 .site-lockup img {
@@ -137,25 +132,13 @@ body > main {
   background: #1d1d20;
 }
 
-/* Download: a link the header's full height (less the line at its foot), as wide as the button in it, the site's primary
-   button a size smaller than the page's, lit while the link's hovered */
-.site-header-download {
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  margin: 0 0 1px 16px;
-  text-decoration: none;
-}
-
+/* Download: the site's primary button, a size smaller than the page's */
 .site-header .button {
   height: 36px;
+  margin-left: 16px;
   padding: 0 14px;
   border-radius: 8px;
   font-size: 15px;
-}
-
-.site-header-download:hover .button.primary {
-  background: #d8d8d4;
 }
 
 /* ---- The site's footer (site-footer.tsx), with no lines in it: the cube as stardust at the left, the links at the right, and
@@ -238,7 +221,7 @@ body > main {
     padding: 0 10px;
   }
 
-  .site-header-download {
+  .site-header .button {
     display: none;
   }
 

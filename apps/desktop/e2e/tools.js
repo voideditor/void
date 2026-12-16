@@ -261,18 +261,18 @@ const server = http.createServer((req, res) => {
   ({ reply } = await ask(view("../outside.txt")));
   check((await reply.locator(".tool-call.failed").count()) === 1, "files outside the worktree are refused");
 
-  // ---- background tasks (it ends as task_output waits for it, which gives its end: no report of it comes after; command-reports.js
+  // ---- background commands (it ends as check_background waits for it, which gives its end: no report of it comes after; command-reports.js
   // checks the reports)
   ({ reply } = await ask(tool("bash", { command: "sleep 4; echo bg-done", run_in_background: true })));
-  check((await replyText(reply)).includes("task-1"), "a background task starts and gets an id", await replyText(reply));
+  check((await replyText(reply)).includes("bg-1"), "a background command starts and gets an id", await replyText(reply));
   const preview = await reply.locator(".tool-call-preview").first().textContent().catch(() => null);
   check((await toolTitle(reply)) === "Running command" && preview === "sleep 4; echo bg-done", "shown as Running command, then a short preview of it", { title: await toolTitle(reply), preview });
-  ({ reply } = await ask(tool("task_output", { id: "task-1", wait_seconds: 10 })));
+  ({ reply } = await ask(tool("check_background", { id: "bg-1", wait_seconds: 10 })));
   const taskText = await replyText(reply);
-  check(taskText.includes("bg-done") && taskText.includes('"running":false'), "task_output waits for it and shows its output", taskText);
+  check(taskText.includes("bg-done") && taskText.includes('"running":false'), "check_background waits for it and shows its output", taskText);
   await page.waitForTimeout(1000);
   const reported = threads().find((t) => t.id === threadId).messages.filter((m) => m.text.startsWith("[agent report]"));
-  check(reported.length === 0, "task_output gave it its end: no report of it after", reported.map((m) => m.text.split("\n")[0]));
+  check(reported.length === 0, "check_background gave it its end: no report of it after", reported.map((m) => m.text.split("\n")[0]));
 
   // ---- the terminal panel
   const terminalText = () => page.locator(".terminal-view .xterm-rows").textContent();
@@ -533,9 +533,9 @@ const server = http.createServer((req, res) => {
   check((await replyText(reply)).includes("Make the login page blue"), "read_chat reads one", await replyText(reply));
 
   // ---- a background agent (a subagent its reply waits on)
-  ({ saved, reply } = await ask(tool("agent", { description: "Read the readme", prompt: view("README.md") })));
+  ({ saved, reply } = await ask(tool("start_background_agent", { title: "Read the readme", prompt: view("README.md"), wait: true })));
   check((await toolTitle(reply)) === "Background agent: Read the readme", "a background agent shows as one line", await toolTitle(reply));
-  const sub = saved.parts.find((p) => p.type === "tool-agent");
+  const sub = saved.parts.find((p) => p.type === "tool-start_background_agent");
   check(sub?.output?.report?.includes("hello world"), "it runs its own tool calls and reports back", sub?.output);
 
   // ---- after a restart: the tool calls are still there

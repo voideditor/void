@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { isHiddenChat, isSideChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
+import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
 import { reply } from "./ai";
 import { dataFile, store } from "./data";
 import { createWorktree, deleteWorktree, git } from "./git";
@@ -173,7 +173,7 @@ async function placesOf(project: StoredProject, repo: string): Promise<Place[]> 
   const defaultBranch = await defaultBranchOf(repo);
   if (!defaultBranch) return [];
   const [worktrees, threads] = await Promise.all([shownWorktrees(project), store.threads()]);
-  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !isHiddenChat(t) && !t.archivedAt && !isSideChat(t) ? [t.worktreePath] : [])));
+  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !isHiddenChat(t) && !t.archivedAt && !isAside(t) ? [t.worktreePath] : [])));
   return worktrees.flatMap((w) => {
     if (!withChats.has(w.path) || !w.branch) return [];
     const task = worktrees.find((t) => t.path === w.task);

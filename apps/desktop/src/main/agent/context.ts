@@ -17,8 +17,12 @@ export interface PromptContext {
   /** Chat mode's spec: a Markdown file the user writes in their own editor. */
   specFile: string | null;
   lead: TaskLead | null;
-  /** One of a task's agents, on a branch of its own: its Swarm Manager reads its last reply. */
+  /** One of a task's agents, on a branch of its own: its Swarm Manager reads its report. */
   branch: boolean;
+  /** A background agent's (a chat with no tab, its parent's helper): whether it only reads, and its own worktree's branch (null: its parent's worktree). */
+  background: { readOnly: boolean; branch: string | null } | null;
+  /** The chat that started it (an agent's, a background agent's): its reports and messages go there. */
+  parent: string | null;
   review: ReviewAccess | null;
   /** Signed in to a team: its shared tasks are the agent's to read. */
   team: TeamPrompt | null;
@@ -44,7 +48,12 @@ export interface ToolContext extends PromptContext {
   /** Tells the user (in a notification, while they're in another app) that the chat waits on them for `what`. */
   notify: (what: string) => void;
   specItems: () => Promise<Item[]>;
+  /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
+  chatModels: ModelChoice[];
 }
+
+/** A model a chat can be put on: its id and its name. */
+export type ModelChoice = { id: string; label: string };
 
 /** The task a swarm manager leads: its worktree, in its project's repository, and the model its branches' chats get. */
 export interface TaskLead {

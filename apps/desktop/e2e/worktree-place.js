@@ -125,10 +125,10 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     return threads().find((t) => t.title === text);
   };
   const where = (t) => t && { worktreePath: t.worktreePath, label: t.worktreeLabel };
-  /** Has the task shown's Swarm Manager start a branch titled `title` (the mock model's "/tool start_branch"): its agent's chat, as saved. */
+  /** Has the task shown's Swarm Manager start a branch titled `title` (the mock model's "/tool start_agent"): its agent's chat, as saved. */
   const startBranch = async (title) => {
     await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
-    await page.fill(".thread-composer textarea", `/tool start_branch ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
+    await page.fill(".thread-composer textarea", `/tool start_agent ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
     await page.press(".thread-composer textarea", "Enter");
     const made = () => threads().find((t) => t.role === "agent" && t.title === title && t.worktreePath);
     for (let i = 0; i < 150 && !made(); i++) await sleep(100);
@@ -231,7 +231,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     where(plain),
   );
   check(!fs.existsSync(path.join(plainAt, "deps")), "without the repository's ignored files");
-  // A branch's worktree too (its Swarm Manager's start_branch, the mock model's "/tool"): off a task whose worktree has them.
+  // A branch's worktree too (its Swarm Manager's start_agent, the mock model's "/tool"): off a task whose worktree has them.
   await project.locator(".row-main").click();
   await page.locator('.kanban .task-row[data-title="third chat"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "third chat", null, { timeout: 15000 });

@@ -143,7 +143,7 @@ export interface Api {
   stopReply: (threadId: string) => Promise<void>;
   /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
   taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
-  /** Stops a chat's background agent or background command, as task_stop does: the user's Stop, which its agent isn't told of. */
+  /** Stops a chat's background agent or background command, as stop_background does: the user's Stop, which its agent isn't told of. */
   stopTask: (threadId: string, id: string) => Promise<void>;
   /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
   compactChat: (threadId: string) => Promise<Message>;

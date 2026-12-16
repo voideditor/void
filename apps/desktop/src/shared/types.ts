@@ -327,6 +327,23 @@ export interface Thread {
   teamId?: string;
   /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
   taskId?: string;
+  /**
+   * The chat that started it (docs/design.md, Agents): the Swarm Manager, for an agent it started (start_agent) or one + made;
+   * any chat, for a background agent (start_background_agent). Its reports and messages go there.
+   */
+  parentId?: string;
+  /** A turn its parent began goes on: its report's owed (kept, so a restart can say it was cut off). */
+  owed?: true;
+  /** What it said of its turn as it ended it (wrap_up): its report's first part. Cleared as a turn its parent began starts. */
+  recap?: string;
+  /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
+  stopped?: { at: number; by: StopBy };
+  /** A background agent's: it only reads and searches (start_background_agent's read_only). */
+  readOnly?: true;
+  /** A background agent's: the call that started it, whose line in its parent's reply opens its page. */
+  startCall?: string;
+  /** A background agent its parent's turn waited on (wait): a call in its parent's reply, no card on its Background tab's list. */
+  waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
   /** What it is in its task (unset: the task's own chat, its swarm manager, or a chat of its own). */
@@ -395,15 +412,22 @@ export interface Recurring extends Schedule {
 /**
  * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's, no spec); a reviewer (it only
  * reads, and reviews the task's work from its instructions once its other chats finish: main/reviewers.ts); a side chat (a
- * plain chat in the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own).
+ * plain chat in the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent
+ * (a chat with no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats).
  */
-export type Role = "agent" | "reviewer" | "side";
+export type Role = "agent" | "reviewer" | "side" | "background";
+
+/** Who stopped an agent's turn: you (its Stop, its card's), its parent (stop_agent, kill_agent), or the app quitting. */
+export type StopBy = "you" | "parent" | "quit";
 
 /** Kept out of the state's chats: a PR review's (its task's Background tab shows it). */
 export const isHiddenChat = (thread: Pick<Thread, "reviewRun">): boolean => !!thread.reviewRun;
 
 /** Has a spec file in chat mode: only a reviewer, its instructions. A task's chat is plain messages, its first what it was asked. */
 export const hasSpec = (thread: Pick<Thread, "role">): boolean => thread.role === "reviewer";
+
+/** Kept aside from its task's chats: a side chat (a tab of another's column), or a background agent's (its parent's helper). */
+export const isAside = (thread: Pick<Thread, "role">): boolean => thread.role === "side" || thread.role === "background";
 
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
@@ -498,7 +522,7 @@ export interface AppState {
   replying: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
-  /** Subagents working in the background (the agent tool's run_in_background), by chat. */
+  /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
   subagents: Record<string, number>;
   /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
   work: Record<string, WorkItem[]>;

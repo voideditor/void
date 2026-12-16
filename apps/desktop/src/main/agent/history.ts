@@ -2,12 +2,12 @@ import { z } from "zod";
 import { taskStatus, type TaskStatus } from "../../shared/kanban";
 import type { Message, Thread } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
+import { runningSubagents } from "../backgroundChats";
 import { repoOf } from "../cloudSync";
 import { messageOf } from "../cli-agents/types";
 import { projectWorktreeStatus } from "../projects";
 import { pendingRequests } from "../requests";
 import type { Store } from "../store";
-import { runningSubagents } from "../tasks";
 import { ago, readTeamChat, snippet, teamChats, teamHits, timeOf, whoTakesMe, type ChatEntry, type ChatFilters, type ChatKind } from "../teamChats";
 import { linesOf, textOf } from "../transcript";
 import { tool, type ToolContext } from "./context";
@@ -31,7 +31,7 @@ const SEARCHED_CHARS = 20_000;
 const ASKED = 400;
 
 const STATUSES = ["needs_you", "working", "ready", "in_pr", "unassigned", "done"] as const satisfies readonly TaskStatus[];
-const KINDS = ["task", "agent", "reviewer", "side"] as const satisfies readonly ChatKind[];
+const KINDS = ["task", "agent", "reviewer", "side", "background"] as const satisfies readonly ChatKind[];
 
 const filters = {
   who: z.string().optional().describe('Whose: "me" (the user\'s, here and on their other computers), "others" (their teammates\'), or a teammate by name, first name or GitHub login; everyone\'s if not given'),
@@ -42,7 +42,7 @@ const filters = {
     .array(z.enum(STATUSES))
     .optional()
     .describe("Only those whose task is: needs_you (waiting on whoever made it), working, ready (to review), in_pr (its pull request open), unassigned (not started), done"),
-  kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Swarm Manager's), agent (one of its agents'), reviewer, side (a side chat)"),
+  kind: z.array(z.enum(KINDS)).optional().describe("Only these: task (a task's own chat, its Swarm Manager's), agent (one of its agents'), reviewer, side (a side chat), background (a background agent's)"),
   title: z.string().optional().describe("Only those whose title, or their task's, has this in it"),
   since: z.string().optional().describe("Only those active since then: a date (2026-12-01), a time, or days back (7d)"),
   until: z.string().optional().describe("Only those last active before then: a date, a time, or days back"),
@@ -77,7 +77,7 @@ function tasksOf(threads: Thread[], branches: Record<string, string>) {
 }
 
 const kindOf = (t: Thread, root: Thread | undefined): ChatKind => {
-  if (t.role === "agent" || t.role === "reviewer" || t.role === "side") return t.role;
+  if (t.role === "agent" || t.role === "reviewer" || t.role === "side" || t.role === "background") return t.role;
   return root?.id === t.id ? "task" : "agent";
 };
 

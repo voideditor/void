@@ -138,15 +138,18 @@ const TOOLS: [string, Describe][] = [
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
-  ["agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "description task_name")}`)],
+  ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "title description task_name")}`)],
+  // An earlier version's follow-up to a background agent (message_agent's now).
+  ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user", questions],
   ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["item_status", itemStatus],
   ["show_widget", () => named(Shapes, "Visual")],
-  ["task_output", on(Timer, "Check", field("id"), short)],
-  ["task_stop", on(Timer, "Stop", field("id"), short)],
+  // Its background commands and agents (an earlier version's names too: task_output, task_stop).
+  ["check_background task_output", on(Timer, "Check", field("id"), short)],
+  ["stop_background task_stop", on(Timer, "Stop", field("id"), short)],
   ["run_in_terminal", (i) => step(SquareTerminal, "Run", `${programOf(command(i))} in the terminal`, `${command(i)} in the terminal`)],
   ["read_terminal", () => step(SquareTerminal, "Read", "the terminal")],
   ["exec", () => step(SquareTerminal, "Run", "code")],
@@ -175,13 +178,19 @@ const TOOLS: [string, Describe][] = [
   ["search_chats", (i) => step(MessagesSquare, "Search for", `"${clip(str(i.query))}" in ${whose(i)}chats`, `"${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
   ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
-  ["start_branch", (i) => named(GitBranch, `Branch: ${str(i.title)}`)],
+  // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
+  ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
   // A reviewer's verdict, with its magnifier (as its tab and its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
-  ["list_branches", () => step(GitBranch, "Check", "on the branches")],
-  ["wait_for_branches", () => step(Hourglass, "Wait for", "the branches")],
-  ["message_branch", on(MessagesSquare, "Message", field("branch"), clip)],
+  ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
+  ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
+  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => pick(i, "agent branch"), clip)],
+  ["stop_agent", on(X, "Stop", field("agent"), clip)],
+  ["kill_agent", on(X, "Close", field("agent"), clip)],
+  // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "its parent", `its parent: ${str(i.message)}`)],
+  ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
@@ -373,7 +382,7 @@ function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): R
 }
 
 /**
- * What reads as itself in a call's output, opened: a command's output (and a background one's, task_output's), a background
+ * What reads as itself in a call's output, opened: a command's output (and a background one's, check_background's), a background
  * agent's report, a file it read (an image; else by its name), a search's links, answers, a screenshot.
  */
 function shownOutput(output: unknown): ReactElement | null {

@@ -1,4 +1,3 @@
-import type { UIMessage } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkItem, WorkLog } from "../shared/types";
 import { signal as kill, spawnChild } from "./children";
@@ -13,36 +12,31 @@ export function clip(text: string, max = 30_000): string {
 }
 
 /**
- * What works on for a chat after the tool that started it returns, as Claude Code has it: a command, or a subagent (a background
- * agent: one its reply waits on too, so its steps can be followed). The chat shows the agent's own (AppState.work): over its
- * input box while they go, each in a tab of the side column (docs/design.md, Running; A run).
+ * A command that works on for a chat after the tool that started it returns (bash's run_in_background, a preview's server), as
+ * Claude Code has it. The chat shows its agent's own (AppState.work): over its input box while they go, each in its Background
+ * tab (docs/design.md, Running; A run). Background agents are chats of their own (agent/agents.ts), not these.
  */
 interface Task {
   threadId: string;
-  kind: "command" | "subagent";
   title: string;
-  /** What it's printed; a subagent's report, or what it's said so far. */
+  /** What it's printed. */
   output: string;
-  /** null while it works; a subagent's 0 once it's done, 1 if it failed or was stopped. */
+  /** null while it runs. */
   exitCode: number | null;
   done: Promise<void>;
   stop: () => void;
   /** The agent's tool call that started it (its line in the chat); null for the app's own (a preview's server), no chat's work. */
   toolCallId: string | null;
-  /** False for a subagent its reply waits on. */
-  background: boolean;
   startedAt: number;
   endedAt: number | null;
-  /** Stopped (task_stop, the user's Stop, its chat archived, the app quitting), not ended by itself. */
+  /** Stopped (stop_background, the user's Stop, its chat archived, its background agent's turn over, the app quitting), not ended by itself. */
   stopped: boolean;
-  /** A subagent's reply so far, as a chat's: its words and tool calls. */
-  log: UIMessage | null;
 }
 
 type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop"> & {
   /** The signal that ended it, if one did. */
   signal: NodeJS.Signals | null;
-  /** Ended by its `stop` (task_stop, its chat archived, the app quitting, a preview's server replaced), not on its own. */
+  /** Ended by its `stop` (stop_background, its chat archived, the app quitting, a preview's server replaced), not on its own. */
   stopped: boolean;
 };
 
@@ -111,40 +105,27 @@ export async function run(command: string, cwd: string, timeoutMs: number, signa
 
 const tasks = new Map<string, Task>();
 let count = 0;
-let waited = 0;
 let changed = () => {};
 
-/** Told when a task starts or ends: the app's state has them (AppState.work, subagents). */
+/** Told when a command starts or ends: the app's state has them (AppState.work). */
 export function onTasksChange(listener: () => void): void {
   changed = listener;
 }
 
-/** Its id: a background task's task-1, task-2…, as its agent's told of it; a subagent its reply waits on, waited-1… (only its tab's). */
-function add(task: Task): string {
-  const id = task.background ? `task-${++count}` : `waited-${++waited}`;
-  tasks.set(id, task);
-  return id;
-}
-
-/** A command in the background that ended on its own, not stopped: its task, its command, its exit code or the signal that ended it, and what it printed. */
+/** A command in the background that ended on its own, not stopped: its id, its command, its exit code or the signal that ended it, and what it printed. */
 export type CommandEnded = { id: string; command: string; exitCode: number; signal: string | null; output: string };
-
-/** Stops a subagent, if it's at it, saying it was stopped (a command's `stop` says so itself: spawn). */
-const stopping = (task: Task, stop: () => void) => () => {
-  if (task.exitCode === null) task.stopped = true;
-  stop();
-};
 
 /**
  * A command that keeps running after the tool returns (a dev server, a long test run), run with `env`: the same object, its
- * output updating; `toolCallId`, the agent's call that ran it (none: the app's own, a preview's server, no chat's work);
- * `ended` hears how it ended, unless it was stopped (task_stop, the user's Stop, its chat archived, the app quitting, a
- * preview's server replaced).
+ * output updating; its id bg-1, bg-2…, as its agent's told of it; `toolCallId`, the agent's call that ran it (none: the app's
+ * own, a preview's server, no chat's work); `ended` hears how it ended, unless it was stopped (stop_background, the user's
+ * Stop, its chat archived, its background agent's turn over, the app quitting, a preview's server replaced).
  */
 export async function startTask(command: string, cwd: string, threadId: string, { env = {}, toolCallId = null, ended }: { env?: Record<string, string>; toolCallId?: string | null; ended?: (ended: CommandEnded) => void } = {}): Promise<string> {
   const proc = await spawn(command, cwd, env);
-  const task: Task = Object.assign(proc, { threadId, kind: "command" as const, title: command, toolCallId, background: true, startedAt: Date.now(), endedAt: null, log: null });
-  const id = add(task);
+  const task: Task = Object.assign(proc, { threadId, title: command, toolCallId, startedAt: Date.now(), endedAt: null });
+  const id = `bg-${++count}`;
+  tasks.set(id, task);
   void proc.done.then(() => {
     task.endedAt = Date.now();
     changed();
@@ -154,59 +135,15 @@ export async function startTask(command: string, cwd: string, threadId: string, 
   return id;
 }
 
-/** A reply's words so far: what a subagent's said, while it works. */
-const wordsOf = (log: UIMessage) => log.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n\n");
-
-/** A subagent in the background that ended, not stopped: its task, its description, whether it failed, and its report. */
-export type SubagentEnded = { id: string; subagent: string; failed: boolean; report: string };
-
-/**
- * How a subagent runs: `toolCallId`, the agent tool's call; in the `background`, or waited for by its reply, which `stopWith`
- * (that reply's signal) stops it with; `ended` hears how it ended, unless it was stopped (task_stop, the user's Stop, its chat
- * archived, the app quitting).
- */
-type SubagentRun = { toolCallId: string; background: boolean; stopWith?: AbortSignal; ended?: (ended: SubagentEnded) => void };
-
-/**
- * A subagent, a task (in the background, it keeps working after the tool returns): `work` gets the signal that stops it, hears
- * its reply as it goes (`said`: its words and tool calls), and gives its report.
- */
-export function startSubagentTask(title: string, threadId: string, work: (signal: AbortSignal, said: (log: UIMessage) => void) => Promise<string>, run: SubagentRun): string {
-  const controller = new AbortController();
-  const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => {}, toolCallId: run.toolCallId, background: run.background, startedAt: Date.now(), endedAt: null, stopped: false, log: null };
-  task.stop = stopping(task, () => controller.abort());
-  if (run.stopWith?.aborted) task.stop();
-  run.stopWith?.addEventListener("abort", task.stop, { once: true });
-  const id = add(task);
-  const end = (output: string, exitCode: number) => {
-    Object.assign(task, { output, exitCode, endedAt: Date.now() });
-    if (!controller.signal.aborted) run.ended?.({ id, subagent: title, failed: exitCode !== 0, report: clip(output) });
-  };
-  const said = (log: UIMessage) => Object.assign(task, { log, output: wordsOf(log) });
-  task.done = work(controller.signal, said)
-    .then(
-      (report) => end(report, 0),
-      (err: unknown) => end(`${task.output}\n[${controller.signal.aborted ? "Stopped." : `Failed: ${err instanceof Error ? err.message : String(err)}`}]`.trim(), 1),
-    )
-    .finally(() => changed());
-  changed();
-  return id;
-}
-
-function status(id: string, task: Task) {
-  const running = task.exitCode === null;
-  return task.kind === "command"
-    ? { id, command: task.title, running, exitCode: task.exitCode, output: clip(task.output) }
-    : { id, subagent: task.title, running, ...(!running && task.exitCode !== 0 && { failed: true }), report: clip(task.output) };
-}
+const status = (id: string, task: Task) => ({ id, command: task.title, running: task.exitCode === null, exitCode: task.exitCode, output: clip(task.output) });
 
 function taskIn(id: string, threadId: string): Task {
   const task = tasks.get(id);
-  if (task?.threadId !== threadId) throw new Error(`There's no task ${id} in this chat.`);
+  if (task?.threadId !== threadId) throw new Error(`There's no background command ${id} of this chat's (a background agent's its own: list_agents, stop_agent).`);
   return task;
 }
 
-/** The task's output so far, having waited up to `waitMs` for it to finish. */
+/** The command's output so far, having waited up to `waitMs` for it to finish. */
 export async function taskOutput(id: string, threadId: string, waitMs: number) {
   const task = taskIn(id, threadId);
   if (waitMs > 0) await Promise.race([task.done, delay(waitMs)]);
@@ -222,11 +159,16 @@ export function stopTask(id: string, threadId: string) {
 /** A command's background task as the app follows it (a preview's server): whether it's running, what it's printed, its end. */
 export function commandTask(id: string): { running: boolean; output: string; done: Promise<void> } | null {
   const task = tasks.get(id);
-  return task?.kind === "command" ? { running: task.exitCode === null, output: task.output, done: task.done } : null;
+  return task ? { running: task.exitCode === null, output: task.output, done: task.done } : null;
 }
 
 /** Stops a task, whoever's it is (a preview's server, replaced). */
 export const stopTaskById = (id: string): void => tasks.get(id)?.stop();
+
+/** A chat's agent's commands in the background stopped (not its previews' servers, the app's own): a background agent's, its turn over. */
+export function stopCommandsOf(threadId: string): void {
+  for (const task of tasks.values()) if (task.threadId === threadId && task.toolCallId !== null) task.stop();
+}
 
 export function stopTasksOf(threadId: string): void {
   for (const task of tasks.values()) if (task.threadId === threadId) task.stop();
@@ -236,49 +178,33 @@ export function stopAllTasks(): void {
   for (const task of tasks.values()) task.stop();
 }
 
-/** Subagents working in the background, by chat. */
-export function runningSubagents(): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const task of tasks.values()) if (task.kind === "subagent" && task.background && task.exitCode === null) counts[task.threadId] = (counts[task.threadId] ?? 0) + 1;
-  return counts;
-}
-
-/** A subagent its reply waits on, once it ends: its report; failed or stopped, what it said and why, as the error its call ends with. */
-export async function subagentReport(id: string): Promise<string> {
-  const task = tasks.get(id);
-  if (!task) throw new Error(`There's no task ${id}.`);
-  await task.done;
-  if (task.exitCode !== 0) throw new Error(task.output);
-  return task.output;
-}
-
 const itemOf = (id: string, task: Task, toolCallId: string): WorkItem => ({
   id,
-  kind: task.kind === "subagent" ? "agent" : "command",
+  kind: "command",
   title: task.title,
   toolCallId,
-  background: task.background,
+  background: true,
   startedAt: task.startedAt,
   endedAt: task.endedAt,
   exitCode: task.exitCode,
   stopped: task.stopped,
 });
 
-/** Each chat's background agents and background commands, the agent's (no preview's server), oldest first (AppState.work). */
+/** Each chat's background commands, the agent's (no preview's server), oldest first (AppState.work: its background agents too, agent/agents.ts). */
 export function workOf(): Record<string, WorkItem[]> {
   const work: Record<string, WorkItem[]> = {};
   for (const [id, task] of tasks) if (task.toolCallId !== null) (work[task.threadId] ??= []).push(itemOf(id, task, task.toolCallId));
   return work;
 }
 
-/** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); none by that id, null. */
+/** A chat's background command's output so far, for its page (docs/design.md, A run); none by that id, null. */
 export function workLog(threadId: string, id: string): WorkLog | null {
   const task = tasks.get(id);
   if (task?.threadId !== threadId || task.toolCallId === null) return null;
-  return { item: itemOf(id, task, task.toolCallId), output: task.output.slice(-200_000), log: task.log };
+  return { item: itemOf(id, task, task.toolCallId), output: task.output.slice(-200_000), log: null };
 }
 
-/** The user's Stop (over the input box, or in a run's tab), as task_stop: once it's ended, or a moment's passed. */
+/** The user's Stop of a command (over the input box, or on its card), as stop_background: once it's ended, or a moment's passed. */
 export async function stopWork(threadId: string, id: string): Promise<void> {
   const task = taskIn(id, threadId);
   task.stop();

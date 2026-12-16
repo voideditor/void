@@ -1,7 +1,6 @@
 // What the app starts ends with it, however it goes: a command in the background, a terminal's
-// shell and what it's running, a background agent working in the background and its command. A
-// background agent is a task as a command is (task_output, task_stop), and the chat says it's
-// running, over its input box. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
+// shell and what it's running, a background agent working and its command. A background agent's command stops with its
+// turn (stop_agent), and the chat says it's at work, over its input box. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
 // reaper leaves none either. Told to quit from outside (Cmd-Q, a signal), it ends. Started for the checks (hidden), what
 // started it killed outright, it ends too.
 // Usage: node e2e/processes.js
@@ -100,26 +99,20 @@ const launch = async () => {
 (async () => {
   let { app, page, ask, start } = await launch();
 
-  // ---- a subagent in the background: a task, as a command is; the chat says it's running; task_stop stops it and its command
-  await ask(tool("agent", { description: "Look around", prompt: tool("bash", { command: "sleep 16180" }), run_in_background: true }));
-  const started = resultOf("agent");
+  // ---- a background agent at work, its command running: the chat says so over its input box; stop_agent stops its turn, and
+  // its command with it
+  await ask(tool("start_background_agent", { title: "Look around", prompt: tool("bash", { command: "sleep 16180" }) }));
+  const started = resultOf("start_background_agent");
   const working = await until(() => running("sleep 16180"), 10000);
   // What the chat says is running, over its input box (Running); null if nothing.
   const runningSaid = async () => ((await page.locator(".thread:not([hidden]) .running").count()) ? await page.locator(".thread:not([hidden]) .running .tool-call-title").innerText() : null);
   const said = await until(runningSaid, 5000);
-  check(started?.task === "task-1" && !!working && said === "1 background agent running", "a background agent is task-1, working on (its command running), and over the chat's input box: 1 background agent running", { started, working, said });
-  await ask(tool("task_stop", { id: "task-1" }));
-  const stopped = resultOf("task_stop");
+  check(started?.agent === "Look around" && /^[0-9a-f-]{36}$/.test(started.id ?? "") && !!working && said === "1 background agent running", "a background agent at work (its command running), over the chat's input box: 1 background agent running", { started, working, said });
+  await ask(tool("stop_agent", { agent: "Look around" }));
+  const stopped = resultOf("stop_agent");
   const gone = await until(() => !running("sleep 16180"), 5000);
   await until(async () => (await runningSaid()) === null, 3000);
-  check(
-    stopped?.id === "task-1" && stopped.subagent === "Look around" && !!gone && (await runningSaid()) === null,
-    "task_stop stops it, and its command: nothing running any more",
-    { stopped, gone },
-  );
-  await ask(tool("task_output", { id: "task-1" }));
-  const output = resultOf("task_output");
-  check(output?.running === false && output.failed === true && output.report.includes("[Stopped.]"), "task_output says it's stopped", output);
+  check(stopped?.stopped === true && stopped.agent?.state === "stopped" && stopped.agent.stoppedBy === "parent" && !!gone && (await runningSaid()) === null, "stop_agent stops its turn, and its command: nothing running any more", { stopped, gone });
 
   // ---- a runaway: a command in the background that starts 400 processes is stopped, all of it, within a check or two
   // (every 5 s, runaway.ts), its report to the chat saying why

@@ -1,8 +1,11 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import type { AppState, Project, Thread, Worktree } from "../shared/types";
+import type { AppState, Project, Thread, WorkItem, Worktree } from "../shared/types";
+import { backgroundWork } from "./agent/agents";
 import { defaultChatMode, interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
+import { runningSubagents } from "./backgroundChats";
+import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
 import { store } from "./data";
@@ -19,18 +22,26 @@ import { shipState } from "./shipStore";
 import { defaultBranchOf } from "./status";
 import { addSteer, steerOf } from "./steering";
 import type { Layout, StoredProject } from "./store";
-import { runningSubagents, stopTasksOf, workOf } from "./tasks";
+import { stopTasksOf, workOf } from "./tasks";
 import { listedIn, teamProjects, type Listed } from "./teamProjects";
 
+/** Each chat's background commands and background agents, its commands first, as its Background tab lists them. */
+function withBackground(commands: Record<string, WorkItem[]>, agents: Record<string, WorkItem[]>): Record<string, WorkItem[]> {
+  const work = { ...commands };
+  for (const [chat, items] of Object.entries(agents)) work[chat] = [...(work[chat] ?? []), ...items];
+  return work;
+}
+
 /**
- * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's), and
+ * A project's worktrees in the sidebar: git's (not the repo's own checkout, unless chats are in it, nor a PR review's or a
+ * background agent's own), and
  * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
  * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
  */
 async function projectWorktrees(project: StoredProject, threads: Thread[], layout: Layout) {
   const found = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
   const { git } = found;
-  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path));
+  const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path) && !isBackgroundWorktree(w.path));
   const away = new Set<string>();
   const taken = new Set<string>();
   for (const w of worktrees) {
@@ -120,11 +131,11 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only on its run's page (Running, a bot's Runs).
-    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
+    // A PR review's chat shows only on its run's page (Running, a bot's Runs); a background agent's, on its card's page (its parent's Background tab).
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun && t.role !== "background").sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs, ship] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState()]);
+    const [recurrings, reviewers, runs, ship, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState(), backgroundWork(store)]);
     return stateAnswer({
       projects,
       threads,
@@ -132,7 +143,7 @@ export function loadState(): Promise<AppState> {
       replying: replyingThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
-      work: workOf(),
+      work: withBackground(workOf(), background),
       requests: pendingRequests(),
       cloud: cloudState(),
       remoteTasks: remoteTasks(),

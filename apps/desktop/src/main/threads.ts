@@ -3,10 +3,12 @@ import type { FileUIPart } from "ai";
 import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namedAfter, savedFiles } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { hasSpec, isSideChat, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
-import { branchOf } from "./agent/branches";
+import { hasSpec, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { branchOf } from "./agent/agentTools";
+import { cutOff } from "./agent/agents";
 import { defaultChatMode, isModel, nameTask, replyTo, specSent, startsInSpec } from "./ai";
 import { messageKind, track } from "./analytics";
+import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { store } from "./data";
@@ -184,7 +186,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
-    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", ...(await origin(manager)), messages: [] };
+    const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...(model !== undefined && { model }), mode: (await startsInSpec("agent")) ? "spec" : "legacy", role: "agent", parentId: manager.id, ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
   });
 }
@@ -192,11 +194,24 @@ function saveAgent(id: string, task: string): Promise<void> {
 /** The agents of a task with no worktree: those linked to its own chat. */
 const agentsLinkedTo = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId);
 
-/** What goes with a chat archived or deleted: it, its agents (a task with no worktree's, linked to it), and their side chats. */
+/**
+ * What goes with a chat archived or deleted: it, its agents (a task with no worktree's, linked to it), the agents and background
+ * agents it started and theirs (docs/design.md, Agents), and their side chats.
+ */
 async function withItsOwn(threadId: string): Promise<string[]> {
   const threads = await store.threads();
   const ids = [threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)];
+  for (let i = 0; i < ids.length; i++) for (const t of threads) if (t.parentId === ids[i] && !ids.includes(t.id)) ids.push(t.id);
   return [...ids, ...threads.filter((t) => t.sideOf !== undefined && ids.includes(t.sideOf)).map((t) => t.id)];
+}
+
+/** A chat you archived or deleted, a child its parent waited on: its parent told, by a line (agent/agents.ts). Those that go with it, not. */
+async function toldOf(ids: string[], how: "archived" | "deleted"): Promise<void> {
+  for (const id of ids) {
+    const thread = await store.thread(id);
+    if (thread && !(thread.parentId && ids.includes(thread.parentId))) await cutOff(thread, how).catch((err: unknown) => console.error("An agent's parent couldn't be told of it:", err));
+    else if (thread) forgetBackgroundChat(thread.id);
+  }
 }
 
 /** Side chats made one at a time, each numbered after those before it. */
@@ -209,7 +224,7 @@ const makingSideChats = oneAtATime();
 function saveSideChat(id: string, beside: string): Promise<void> {
   return makingSideChats(async () => {
     const chat = await store.need(beside);
-    if (chat.worktreePath === null || chat.archivedAt || isSideChat(chat)) throw new Error("A side chat goes beside a chat with a worktree.");
+    if (chat.worktreePath === null || chat.archivedAt || isAside(chat)) throw new Error("A side chat goes beside a chat with a worktree.");
     const { projectId, worktreePath, worktreeLabel, model } = chat;
     const others = (await store.threads()).filter((t) => t.sideOf === beside && !t.archivedAt);
     const now = Date.now();
@@ -354,12 +369,16 @@ export const threadHandlers = {
   // chats, back only those archived with it (not one closed before).
   archiveThread: async (threadId, archived) => {
     const since = (await store.thread(threadId))?.archivedAt ?? 0;
-    for (const id of await withItsOwn(threadId)) {
-      await store.update(id, (thread) => {
-        if (archived) thread.archivedAt ??= Date.now();
-        else if (!thread.sideOf || (thread.archivedAt ?? 0) >= since) delete thread.archivedAt;
+    const ids = await withItsOwn(threadId);
+    if (archived) await toldOf(ids, "archived");
+    for (const id of ids) {
+      const thread = await store.update(id, (t) => {
+        if (archived) t.archivedAt ??= Date.now();
+        else if (!t.sideOf || (t.archivedAt ?? 0) >= since) delete t.archivedAt;
+        return t;
       });
       if (archived) stopChat(id);
+      else if (thread.role === "background" && thread.parentId && !thread.archivedAt) noteBackgroundChat(thread.id, thread.parentId);
     }
     return loadState();
   },
@@ -376,7 +395,9 @@ export const threadHandlers = {
   // chats; an agent's, its branch too if it's left with nothing (dropUnusedBranch).
   deleteThread: async (threadId) => {
     const thread = await store.need(threadId);
-    for (const id of await withItsOwn(threadId)) {
+    const ids = await withItsOwn(threadId);
+    await toldOf(ids, "deleted");
+    for (const id of ids) {
       stopChat(id);
       await store.deleteThread(id);
     }

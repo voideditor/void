@@ -21,6 +21,7 @@ import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePo
 import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
+import "./worlds.css";
 
 /** What's asked: one spec item, which the Swarm Manager hands to three agents. */
 const ITEM = "Generate a few physics simulations to showcase the physics engine";
@@ -30,12 +31,12 @@ const ITEM = "Generate a few physics simulations to showcase the physics engine"
  * (previews-sims.ts), and the port its server got (a free one, picked by the app).
  */
 const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
-  { title: "Orbits", line: "A star, five planets, a moon and a comet", sim: "orbits", port: 53187 },
-  { title: "Fluid Simulation", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
   { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
+  { title: "Fluid Simulation", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
+  { title: "Orbits", line: "A star, four planets, a moon and a comet", sim: "orbits", port: 53187 },
 ];
 
-/** The order the agents finish in: Agent 2's, then 3's, then 1's. A note under the item each, in that order. */
+/** The order the agents finish in: Agent 2's (Fluid Simulation), then 3's (Orbits), then 1's (Slingshot). A note under the item each, in that order. */
 const FINISHED = [1, 2, 0];
 
 /** Where the pointer goes: a note's link, by its place among the notes. */
@@ -69,8 +70,8 @@ const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes
 const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
- * The walkthrough, in milliseconds from its start (about 27s). The item's in the input box at once, whole, and is sent; the
- * Swarm Manager starts three agents (a tab each). They finish out of order (2, 3, then 1), each with a preview of its
+ * The walkthrough, in milliseconds from its start (about 24s). The item's in the input box at once, whole, and is sent; the
+ * Swarm Manager starts three agents (a tab each), and the first is done almost at once. They finish out of order (2, 3, then 1), each with a preview of its
  * simulation running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its
  * agent's tab. The user clicks each in turn, as it comes: its page opens beside the spec at once, in the Swarm Manager's column,
  * loading a moment as its server starts, then there, its simulation running; the user stays on the spec, where the others come
@@ -87,8 +88,8 @@ function script() {
   });
   const at = (ms: number, apply: (f: Frame) => void) => s.at(sent + ms, apply);
   for (const n of [1, 2, 3]) at(1000 + (n - 1) * 400, (f) => void (f.agents = n));
-  for (const ms of [5200, 9400, 13600]) at(ms, (f) => void f.notes++);
-  at(14200, (f) => void (f.item = "done"));
+  for (const ms of [2000, 6200, 10400]) at(ms, (f) => void f.notes++);
+  at(11000, (f) => void (f.item = "done"));
   /**
    * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the spec at once,
    * in the Swarm Manager's column, loading while its server starts, then there.
@@ -105,13 +106,13 @@ function script() {
     });
     at(ms + 1350 + 1200, (f) => void (f.loading = false));
   };
-  preview(0, 6200);
-  preview(1, 11200);
-  preview(2, 16600);
-  at(20200, (f) => void (f.pointer = "out"));
-  at(21100, (f) => void (f.pointer = null));
-  // A while on the spec and Agent 1's page beside it before it ends.
-  at(26500, () => {});
+  preview(0, 3000);
+  preview(1, 8000);
+  preview(2, 13400);
+  at(17000, (f) => void (f.pointer = "out"));
+  at(17900, (f) => void (f.pointer = null));
+  // A while on the spec and Agent 1's page (Slingshot) beside it before it ends.
+  at(23300, () => {});
   return s.sorted();
 }
 
@@ -296,7 +297,7 @@ function Crumb({ design, over, onClick }: { design: number; over: boolean; onCli
 /**
  * The Swarm Manager's column: a browser, each preview opened in a tab of its own (`tabs`), the one `shown` at its address, its
  * page; `loading` (its server starting), its tab named by its host as it has no title yet, its reload a spinner, its page
- * blank. A tab clicked shows its page (`onPick`); the others' pages are kept as they are, their simulations stopped, till
+ * blank (its simulation running out of sight, so it's there, going, the moment it shows). A tab clicked shows its page (`onPick`); the others' pages are kept as they are, their simulations stopped, till
  * theirs is shown again. Each tab's × shows as the app's does, and closes nothing. The simulations run while the walkthrough
  * does (`play`).
  */
@@ -325,8 +326,8 @@ function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown
       </div>
       <div className="pv-viewport">
         {tabs.map((design) => (
-          <div key={design} className="pv-tab-page" hidden={design !== shown}>
-            {!(design === shown && loading) && <Page design={design} play={play} />}
+          <div key={design} className={`pv-tab-page${design === shown && loading ? " loading" : ""}`} hidden={design !== shown}>
+            <Page design={design} play={play} />
           </div>
         ))}
       </div>
@@ -357,20 +358,28 @@ function Page({ design, play }: { design: number; play: boolean }) {
 }
 
 /**
- * The simulation, drawn into its canvas: running once the walkthrough plays; with reduced motion, one frame of it, still; else
- * (as the page is first drawn, at its end) not at all.
+ * The simulation, drawn into its canvas, its star and planets in CSS over it (worlds.css), before the page is first shown (a
+ * few seconds of it run already, so it's never blank): running once the walkthrough plays; with reduced motion, or before it
+ * plays (as the page is first drawn, at its end), one frame of it, still.
  */
 function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObject<HTMLSpanElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  const bodies = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
     const canvas = ref.current;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!canvas || !(play || still)) return;
-    return runSim(canvas, sim, still, (text) => {
+    const layer = bodies.current;
+    const still = !play || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!canvas || !layer) return;
+    return runSim(canvas, layer, sim, still, (text) => {
       if (stat.current) stat.current.textContent = text;
     });
   }, [sim, play, stat]);
-  return <canvas ref={ref} className="pv-sim-canvas" />;
+  return (
+    <>
+      <canvas ref={ref} className="pv-sim-canvas" />
+      <div ref={bodies} className="pv-sim-bodies" aria-hidden="true" />
+    </>
+  );
 }
 
 /** Each page's controls, as its agent made them: Orbits' Pause and Reset, Fluid Simulation's two sliders, Slingshot's Launch. */

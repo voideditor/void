@@ -36,3 +36,5 @@ export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 
 /** Whether a reply's going in the chat: being set up, or streaming. */
 export const isGoing = (threadId: string): boolean => !!going(threadId);
+/** Whether it's busy: replying, or asked to (an agent's report waits till it isn't). */
+export const isBusy = (threadId: string): boolean => replies.has(threadId);

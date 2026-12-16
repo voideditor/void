@@ -14,7 +14,7 @@ try {
   // Include a short rest at either end, so the poster handoff and replay both start on a settled cube.
   execFileSync(process.execPath, [
     join(root, 'brand/void-logo/tools/frames.mjs'),
-    '3d/particles-through.html?capture=1&scale=1.44&bg=black&start=0.75&edges=inner',
+    '3d/particles-through.html?capture=1&scale=1.44&bg=black&start=0.75&edges=inner&rock=icon',
     join(temp, 'render'), '--w', '528', '--h', '528', '--fps', '30', '--dur', String(202 / 30),
   ], { stdio: 'inherit' });
   // Supersample to the existing 2× display size and keep the cube centered in its 132 px square.

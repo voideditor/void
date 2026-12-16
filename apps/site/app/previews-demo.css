@@ -119,9 +119,14 @@
   background: #000;
 }
 
-/* A tab's page, all of the page; only the shown tab's in sight (the others hidden). */
+/* A tab's page, all of the page; only the shown tab's in sight (the others hidden), and not while it loads (its simulation
+   running out of sight, so it's going the moment it shows). */
 .pv-tab-page {
   height: 100%;
+}
+
+.pv-tab-page.loading {
+  visibility: hidden;
 }
 
 /* A link to an agent's preview, as the app draws one: in the Swarm Manager's notes, the agent's chat, a faint › (4 each side),

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import type { ToolSet, UIMessage, UIMessageChunk } from "ai";
 import type { Message, ModelOption, Thread } from "../../shared/types";
-import { createTools, subagentTool, systemPrompt, type ToolContext } from "../agent";
+import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { fileAsText, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
 import type { AgentModelOf, ProviderModel } from "../providers";
@@ -222,13 +222,13 @@ export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { 
 }
 
 /**
- * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its subagents, turns of their
- * own); its conversation's kept with the chat (`keep`), and the next goes on with it.
+ * A chat's reply from a coding agent: one of its turns, with the chat's system prompt and tools (its background agents chats of
+ * their own, agent/agents.ts); its conversation's kept with the chat (`keep`), and the next goes on with it.
  */
 export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; store: Store; via: AgentModelOf & Pick<AgentTurn, "effort" | "fast">; steers: Steered; learned: (levels: Levels) => void; keep: (session: string) => Promise<unknown> }): Promise<Produced> {
   const { thread, ctx, store, via, steers, learned, keep } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
-  const tools = { ...createTools(ctx, store), agent: subagentTool(ctx, (prompt, signal, said) => subagent(chat, { ctx, store, prompt, signal, said })) };
+  const tools = createTools(ctx, store);
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
@@ -260,47 +260,6 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
     },
   });
   return { chunks };
-}
-
-/**
- * A subagent: another turn of the same agent and model, in a conversation of its own that isn't kept, with the app's tools
- * (but starting subagents and asking the user). Its report is all the chat's agent gets; its reply as it goes (`said`: its
- * words and tool calls) is its tab's (docs/design.md, A run).
- */
-async function subagent(chat: ChatAgent, o: { ctx: ToolContext; store: Store; prompt: string; signal: AbortSignal; said: (log: UIMessage) => void }): Promise<string> {
-  const { ctx, signal } = o;
-  const own: ToolContext = { ...ctx, signal };
-  const { readUIMessageStream } = await import("ai");
-  const { readable, writable } = new TransformStream<UIMessageChunk, UIMessageChunk>();
-  const feed = writable.getWriter();
-  const put = (chunk: UIMessageChunk) => void feed.write(chunk).catch(() => {});
-  const reading = (async () => {
-    for await (const log of readUIMessageStream({ stream: readable })) o.said(log);
-  })().catch(() => {});
-  put({ type: "start", messageId: randomUUID() });
-  let text = "";
-  try {
-    await agentReply({
-      ...chat,
-      session: null,
-      prompt: o.prompt,
-      system: systemPrompt(own, true),
-      cwd: ctx.cwd ?? o.store.dir,
-      tools: createTools(own, o.store, { subagent: true }),
-      ephemeral: true,
-      signal,
-      approve: ({ id, tool, summary }) => ctx.approve(id ?? `subagent-${Date.now()}`, tool, summary),
-      write: (chunk) => {
-        put(chunk);
-        if (chunk.type === "text-delta") text += chunk.delta;
-        if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
-      },
-    });
-  } finally {
-    await feed.close().catch(() => {});
-    await reading;
-  }
-  return text.trim() || "The background agent finished without a report.";
 }
 
 /** What a part tells an agent of the chat: its words; a file (all but text, an image) as a line saying it wasn't sent. */

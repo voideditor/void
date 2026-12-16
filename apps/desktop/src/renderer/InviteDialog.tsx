@@ -2,6 +2,7 @@ import { Dialog } from "radix-ui";
 import { useRef } from "react";
 import type { CloudState } from "../shared/types";
 import { ShareSettings } from "./settings/ShareSettings";
+import { reachLink } from "./settingsLinks";
 
 /**
  * Invite people… (the team switcher's): the team's settings in a dialog, as Settings › Team has them (its name, renamed in
@@ -30,7 +31,7 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
             <ShareSettings cloud={cloud} />
           </div>
           <div className="alert-buttons">
-            <button type="button" className="link alert-aside" onClick={onNewTeam}>
+            <button type="button" className="link alert-aside" onClick={onNewTeam} onPointerEnter={reachLink} onFocus={reachLink}>
               New team
             </button>
             <Dialog.Close ref={done} className="button primary">

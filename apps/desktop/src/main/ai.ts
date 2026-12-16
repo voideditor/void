@@ -2,6 +2,7 @@ import type { UIMessage, UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
+import { PROVIDER_WANTED } from "../shared/settingsWords";
 import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import type { AiSettings, ChatMode, ChatRole, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
@@ -333,7 +334,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
   const { option, effort, fast, mode, ...listed } = await modelFor(thread);
-  if (!option) throw new Error("Add a provider in Settings to get replies.");
+  if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
   const window = appWindow();
   const { id, projectId } = thread;
@@ -396,7 +397,7 @@ async function compactChat(id: string): Promise<Message> {
   const thread = await app().store.thread(id);
   if (!thread) throw new Error("Chat not found.");
   const { option, effort, fast, mode } = await modelFor(thread);
-  if (!option) throw new Error("Add a provider in Settings to compact.");
+  if (!option) throw new Error(PROVIDER_WANTED.toCompact);
   const via = await app().providers.agentFor(option);
   if (via) throw new Error(`${via.agent.name} keeps its own conversation's context, so there's nothing to compact here.`);
   const system = systemPrompt(await promptContext(app().store, thread, { mode: thread.mode ?? mode, model: option.id }));

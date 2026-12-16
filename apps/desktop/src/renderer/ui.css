@@ -1024,6 +1024,19 @@
   text-decoration-color: currentColor;
 }
 
+/* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, on
+   --flash for 5 s, then back to its own background over 1 s; its words and outline as they were. */
+[data-linked] {
+  animation: linked 6s ease-out;
+}
+
+@keyframes linked {
+  from,
+  83.333% {
+    background-color: var(--flash);
+  }
+}
+
 /* Nothing to show in a pane: a line in its middle, the button that would fill it under it. */
 .empty-state {
   display: flex;

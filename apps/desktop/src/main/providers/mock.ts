@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { signInAgain } from "../../shared/settingsWords";
 import type { ModelOption } from "../../shared/types";
 import { NAMING } from "../agent";
 import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
@@ -8,9 +9,10 @@ import type { ProviderModel } from "./connections";
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
- * "/overflow" fail as a provider can; its commands answer in words. A review gives its verdict (toolAnswer). A chat that says
- * "(slow compaction)" takes 2 s to summarize, long enough to see it written (Compacting). A message that says "(quiet)" is
- * answered "Noted.", not quoted (a long one would take minutes, word by word).
+ * "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its commands answer in words. A
+ * review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
+ * written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a long one would take minutes, word
+ * by word).
  */
 
 /** What it was sent. */
@@ -75,6 +77,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
   const spoken = said.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
   if (spoken.trim() === "fail") throw new Error("The mock request failed.");
   if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
+  if (spoken.trim() === "fail signed out") throw new Error(`${signInAgain("Claude Code")} (Not logged in · Please run /login)`);
   const asked = spoken.replace(/(?:^|\n)\/fail once\s*$/, "");
   const answer = commandAnswer(option, { call, said, asked, compacted }) ?? toolAnswer(asked, turn);
   if (answer) return answer;

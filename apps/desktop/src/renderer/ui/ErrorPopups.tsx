@@ -2,6 +2,7 @@ import { CircleAlert, RotateCw, X } from "lucide-react";
 import { Toast } from "radix-ui";
 import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import { errorMessage } from "../api";
+import { followLink, reachLink, settingsWordsIn } from "../settingsLinks";
 
 /**
  * What went wrong, a small popup at the window's top right: what failed, why, and Retry where trying again can help. It stays
@@ -90,6 +91,24 @@ export function useErrorPopup(error: unknown, title: string, retry?: () => void,
   useEffect(() => (message === null ? undefined : () => void dismiss(id)), [message, id]);
 }
 
+/**
+ * Why it failed, its words that send the user to a place in Settings a link there ("Sign in again in Settings › Providers.":
+ * the agent's Sign in), as any link into Settings goes (docs/design.md, Lit). The popup stays, for Retry once that's done.
+ */
+function Said({ message }: { message: string }) {
+  const to = settingsWordsIn(message);
+  if (!to) return message;
+  return (
+    <>
+      {message.slice(0, to.at)}
+      <button type="button" className="link" onClick={() => followLink(to.link)} onPointerEnter={reachLink} onFocus={reachLink}>
+        {to.words}
+      </button>
+      {message.slice(to.at + to.words.length)}
+    </>
+  );
+}
+
 export function ErrorPopups() {
   const shown = useSyncExternalStore(subscribe, () => popups);
   return (
@@ -114,7 +133,11 @@ export function ErrorPopups() {
           <CircleAlert size={14} className="error-popup-icon" />
           <div className="error-popup-text">
             <Toast.Title className="error-popup-title">{title}</Toast.Title>
-            {message && <Toast.Description className="error-popup-message">{message}</Toast.Description>}
+            {message && (
+              <Toast.Description className="error-popup-message">
+                <Said message={message} />
+              </Toast.Description>
+            )}
             {retry && (
               <button
                 type="button"

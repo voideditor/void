@@ -1,6 +1,6 @@
 // Teams, signed in to a stand-in for the cloud (e2e/fakes/cloud.js): the team switcher's menu and Projects' tooltip at their
 // rows' right ends; Invite people… (the team shown's settings, its invite link copied on a click, nothing picked out,
-// New team a link to Settings › Team, as far down as its New team); Settings › Team, every team the
+// New team a link to Settings › Team, its New team lit in the middle of the page); Settings › Team, every team the
 // account's in (one it owns and one it was invited to), what only owners can do there for that team's owners alone, all of
 // it there as it opens; no project's own settings in Settings.
 // Usage: node e2e/teams.js
@@ -141,7 +141,7 @@ const litIn = (page, selector) =>
   const said = await dialog.locator(".copy-field .icon-button").getAttribute("aria-label");
   check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
 
-  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team as far down as its button
+  // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its button in the middle, lit
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
   const linkText = await dialog.locator(".alert-aside").textContent();
   check(
@@ -162,8 +162,9 @@ const litIn = (page, selector) =>
     return { chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent, top: button.top, bottom: button.bottom, pageTop: page.top + fade, pageBottom: page.bottom - fade, scrolled: view.scrollTop };
   });
   const newTeamLit = await litIn(page, '.settings-section[data-section="share"] .share-new .button');
-  check(!!newTeamLit?.lit && newTeamLit.text === "New team", "what it links to lit a moment: Team's New team", newTeamLit);
-  check(shown.chosen === "Team" && shown.top >= shown.pageTop && shown.bottom <= shown.pageBottom && shown.scrolled > 0, "it opens Settings on Team, scrolled down as far as its New team, clear of the fades", shown);
+  check(!!newTeamLit?.lit && newTeamLit.text === "New team", "what it links to lit (Lit): Team's New team", newTeamLit);
+  const middle = Math.abs((shown.top + shown.bottom) / 2 - (shown.pageTop + shown.pageBottom) / 2) <= 2;
+  check(shown.chosen === "Team" && middle && shown.scrolled > 0, "it opens Settings on Team, its New team in the middle of the page", shown);
 
   // ---- Settings › Team: every team the account's in, as the switcher lists them; owners' controls on the one it owns alone
   const team = (teamId) => page.locator(`.team-settings[data-team="${teamId}"]`);

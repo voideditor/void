@@ -504,9 +504,8 @@ of theirs (its branch's, its earlier branches' once it went on past a merged one
 when it was merged, else opened; picked, it opens beside the task's chat, its page opened, its PR tab beside, named "PR 12":
 no #, as no other tab's name has one), newest first, how long ago at their right; a teammate's task's pull request opens on
 GitHub. Then its lines, each
-worktree's as its tab counts them (its branch's since it left its base, committed or not; merged, what's not committed
-since): the Swarm Manager's, or its agents' branches' added up, whichever's more (what an agent's merged into the task's
-branch is the Swarm Manager's too, so never counted twice) (56, at its right end: +N −M, `--text-sm`, as every +N −M in the app, `--added`
+worktree's as its tab counts them (what it hasn't committed yet, since its last commit): the Swarm Manager's, or its
+agents' added up, whichever's more (56, at its right end: +N −M, `--text-sm`, as every +N −M in the app, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Its priority (24) once it has one (a button, its icon, Priority
 icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys by them, 0 and 1 to 4, the one it has picked
 out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who sees it (14:
@@ -1142,10 +1141,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
   Empty); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
-  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, once it has
+  characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Swarm Manager's, each agent's) says what its worktree hasn't committed yet (its lines since its last commit: none once all's committed) at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Swarm Manager's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
-  first); merged, only what's not committed since (its work's gone where it goes). Never making the tab wider: its slot's the ×'s (24) whatever's in it, so a tab's as wide with its lines as with its
+  first). Never making the tab wider: its slot's the ×'s (24) whatever's in it, so a tab's as wide with its lines as with its
   × alone. On one line, added then removed, 1.5 apart (`--added` +, then `--removed` −, the signs saying it without the
   colors too, `--text-2xs`, digits tabular), in the middle of a room from 2 past the slot's right (3 in from
   the tab's edge) into its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the

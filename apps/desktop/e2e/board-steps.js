@@ -238,15 +238,15 @@ const reviewers = () => {
     return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(cell.getBoundingClientRect().right - counts.getBoundingClientRect().right) : null };
   });
   check(
-    inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed" && inPrWork.atEnd === 0,
-    "a task's lines: the Swarm Manager's branch (+4: its commit and its 3 not committed) or its agent's (+2), whichever's more, in its column, at its right end",
+    inPrWork.text === "+3−0" && inPrWork.label === "Changes: 3 lines added, 0 removed" && inPrWork.atEnd === 0,
+    "a task's lines, what's not committed yet: the Swarm Manager's (+3, its commit not counted) or its agent's (+2), whichever's more, in its column, at its right end",
     inPrWork,
   );
   await row("Fix the totals").locator(".task-lines > .line-counts").hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +4 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"]:not(.task-run), .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start (a backlog row's ▶ alone), no next step's column anywhere");
 
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
@@ -367,8 +367,9 @@ const reviewers = () => {
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 
-  // ---- each of a task's tabs says its branch's lines at its end (the Swarm Manager's: its commit and its 3 lines not committed;
-  // Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor shrinking
+  // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Swarm Manager's: its 3 lines, its
+  // commit not counted; Agent 1's: its 2), where its × is: pointed at, the × takes their place, the tab neither growing nor
+  // shrinking
   await row("Fix the totals").click();
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
@@ -393,8 +394,8 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines at its end, on one line, no zero said (+4, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+3", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.

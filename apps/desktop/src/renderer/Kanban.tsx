@@ -162,8 +162,8 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
 }
 
 /**
- * A started task's lines (+N −M), each worktree's as its tab counts them: the Swarm Manager's, or its agents' branches'
- * added up, whichever's more (what an agent's merged into the task's branch is the Swarm Manager's too: never counted twice).
+ * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Swarm Manager's,
+ * or its agents' added up, whichever's more.
  */
 function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
   if (row.kind !== "local" || !row.worktreePath || row.group === "archived") return null;

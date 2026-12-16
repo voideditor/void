@@ -188,13 +188,14 @@ export async function intoBranches(repo: string): Promise<{ branches: string[]; 
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
-/** Where the worktree's branch left `baseBranch` (its task's, or the default one). */
+/** Where the worktree's branch left `baseBranch` (its task's, or the default one), here or on origin: the newer. */
 export async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
-  for (const ref of baseBranch ? [baseBranch, `origin/${baseBranch}`] : []) {
-    const base = await git(worktree, "merge-base", "HEAD", ref).then((out) => out.trim(), () => "");
-    if (base) return base;
-  }
-  return null;
+  const mergeBase = (ref: string) => git(worktree, "merge-base", "HEAD", ref).then((out) => out.trim(), () => "");
+  const [own, origin] = baseBranch ? await Promise.all([mergeBase(baseBranch), mergeBase(`origin/${baseBranch}`)]) : ["", ""];
+  if (!own || !origin || own === origin) return own || origin || null;
+  // The newer of the two (a branch made off origin's, ahead of the branch here; or one that's taken in origin's since): what's
+  // in either isn't its own work.
+  return (await git(worktree, "merge-base", "--is-ancestor", own, origin).then(() => true, () => false)) ? origin : own;
 }
 
 export async function branchCommits(worktree: string, baseBranch: string | null): Promise<CommitSummary[]> {

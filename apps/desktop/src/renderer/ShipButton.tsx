@@ -1,10 +1,10 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow } from "lucide-react";
 import { useEffect } from "react";
 import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipState } from "../shared/ship";
-import type { AppState, Worktree } from "../shared/types";
+import type { AppState, Worktree, WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
-import { updateState, useAppState, useProjectStatus } from "./queries";
+import { copiedStatus, updateState, useAppState, useProjectStatus } from "./queries";
 import type { Ask, ShellActions } from "./shellActions";
 import { viewOf, workOf, type ShipAction } from "./shipView";
 import { ShipMenu } from "./ShipMenu";
@@ -20,13 +20,14 @@ export interface PrPlace {
 
 /**
  * The task's tab shown, for its green button: the worktree its agent works in; the worktrees whose work it ships (the Swarm
- * Manager's: the task's and every agent's branch; an agent's, its own); its agent's name (none for the Swarm Manager); and
- * whether it's idle, neither at work nor waiting on you.
+ * Manager's: the task's and every agent's branch; an agent's, its own); the task's worktree; its agent's name (none for the
+ * Swarm Manager); and whether it's idle, neither at work nor waiting on you.
  */
 export interface PrTab {
   key: string;
   worktree: string;
   paths: string[];
+  task: string;
   agent: string | null;
   idle: boolean;
 }
@@ -37,6 +38,16 @@ const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge };
 const begun = new Set<string>();
 
 type Actions = Pick<ShellActions, "askWithSkill" | "startShipping">;
+
+/**
+ * The statuses its button goes by: a new agent's worktree's as it'll be till it's read (its task's changes, copied: queries.ts
+ * copiedStatus). Made, its chat moves there from the task's before its status is read, and its button stays meanwhile, rather
+ * than going till then.
+ */
+function asItllBe(statuses: Record<string, WorktreeStatus> | undefined, { worktree, task }: PrTab): Record<string, WorktreeStatus> | undefined {
+  const copy = statuses && worktree !== task && !(worktree in statuses) ? copiedStatus(statuses[task]) : undefined;
+  return copy ? { ...statuses, [worktree]: copy } : statuses;
+}
 
 /** A click on the Swarm Manager's tab takes the step itself: one that opens the pull request in a mode that goes on by itself waits for it, then goes on; any other ends its run. */
 function after(ship: ShipState, projectId: string, tab: PrTab, action: ShipAction): (() => Promise<AppState>) | null {
@@ -66,7 +77,7 @@ function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: st
  * done, say), once.
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
-  const statuses = useProjectStatus(projectId);
+  const statuses = asItllBe(useProjectStatus(projectId), tab);
   // Where its pull request goes: its project's Merge into.
   const base = useAppState()?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
   const own = tab.agent === null;

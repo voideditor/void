@@ -174,13 +174,13 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   if (!place) return null;
   const { shownAgent } = headerOf(shell);
-  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done };
+  if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], task: place.task, agent: null, idle: place.done };
   const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
   if (shownAgent.chat.role === "reviewer" || !worktree) return null;
   const { id } = shownAgent.chat;
   const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);
-  return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
+  return { key: id, worktree, paths: [worktree], task: place.task, agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
 }
 
 /** The tab shown's green button, over the input box of a task in a repository (ShipButton): in its branches too, never over a box that will make a worktree. */

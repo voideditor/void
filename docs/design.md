@@ -283,7 +283,8 @@ its menu's first opened (ever: kept in `ship.json`), a dot at the arrow's top ri
 `--bg`). Its icon: a push (`ArrowUp`, a plain up arrow) for Push's, a pull request (`GitPullRequestArrow`) for one's, the merge
 (`GitMerge`) on Merge PR. It's there only with something to ship in some mode: lines not committed, commits of its own, or
 its pull request open; a mode with nothing to do then says its name, faded (60%), its tooltip why ("Nothing to push",
-"Nothing to merge"), clicked nothing: it never goes as modes are picked.
+"Nothing to merge"), clicked nothing: it never goes as modes are picked. A new agent's goes by its task's changes, copied
+(what it's made with), from its tab's first moment till its own branch's status is read: never gone as its chat moves there.
 
 Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, Create PR for someone whose GitHub account has
 ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push, Push too where that

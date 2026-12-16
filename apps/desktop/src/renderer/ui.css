@@ -1852,9 +1852,12 @@
  */
 .ship-menu {
   --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The card's room over its diagram (the list's own 4), and between its diagram and Settings' line. */
+  --ship-card-top: 4px;
+  --ship-head-gap: 8px;
   z-index: 50;
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 6px;
   -webkit-app-region: no-drag;
 }
@@ -1870,28 +1873,33 @@
 
 /*
  * Its list: at its top a toggle (Segmented, with its words), which kind's three it shows, Push's or the pull request's, its
- * first icon over the rows' icons (each 8 in); under it that kind's three modes, one under another, at the list's foot (the
- * last's description level with Settings beside it), the room the card leaves between them and the toggle.
+ * first icon over the rows' icons (each 8 in), level with the diagram's first box; under it that kind's three modes, one
+ * under another. As tall as the diagram's part of the card: its foot on the card's Settings line, Settings below it.
  */
 .ship-list {
   display: flex;
   flex-direction: column;
 }
 
+/* Under the toggle, as much as puts the list's foot on Settings' line: the card's room over and under its diagram, and its line. */
 .ship-kinds {
   display: flex;
+  margin-bottom: calc(var(--ship-card-top) + var(--ship-head-gap) + 1px);
 }
 
 .ship-modes {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  justify-content: flex-end;
 }
 
-/* A row's words: its mode's, and its mate's unseen in the same place (ShipMenu's Face), so the row's as big either way. */
+/*
+ * A row's words: its mode's, and its mate's unseen in the same place (ShipMenu's Face), so the row's as big either way; each
+ * on one line, however long (the list as wide as its longest), so no row's ever taller than another.
+ */
 .ship-modes .menu-choice-words {
   display: grid;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .ship-face {
@@ -1949,15 +1957,15 @@
 }
 
 /*
- * Its diagram, Settings at its bottom, its switches opening under that: the same place for every mode. Settings' words level
- * with the last mode's description beside them (the same size and shade): its line as tall, as far from the card's bottom.
+ * Its diagram, Settings at its bottom, its switches opening under that: the same place for every mode. Its diagram's part as
+ * tall as the list beside it (Settings' line level with the list's foot), Settings below the list.
  */
 .menu.ship-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--ship-head-gap);
   max-width: none;
-  padding: 10px 12px 3px;
+  padding: var(--ship-card-top) 12px 3px;
 }
 
 /* Settings: past a line the card's width, a row as a menu's item, its chevron turned up while open; on every mode, never off. */

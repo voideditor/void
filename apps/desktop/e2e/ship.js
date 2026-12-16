@@ -175,6 +175,8 @@ const until = async (fn, ms = 30000) => {
   await button.waitFor({ timeout: 15000 });
   check((await main.textContent()) === "Create PR", "the task's button over its input box: Create PR", await main.textContent());
   const tipOf = async (locator) => {
+    // Off it first: a pointer already on it (a click just there) moving nowhere opens no tooltip.
+    await page.mouse.move(5, 5);
     await locator.hover();
     const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
     await page.mouse.move(5, 5);
@@ -205,10 +207,10 @@ const until = async (fn, ms = 30000) => {
   await page.keyboard.press("ArrowRight");
   const prKind = await until(async () => ((l) => l.kind === "Pull Request" && l)(await listed()), 3000);
   check(
-    same(opensOn, { kind: "Pull Request", rows: [["PR and Merge", "checked"], ["Auto-PR", "2"], ["Auto-merge", "3"]] }) &&
-      same(pushKind, { kind: "Push", rows: [["Push", "1"], ["Auto-review", "2"], ["Auto-push", "3"]] }) &&
+    same(opensOn, { kind: "Pull Request", rows: [["Manual", "checked"], ["Auto-PR", "2"], ["Auto-merge", "3"]] }) &&
+      same(pushKind, { kind: "Push", rows: [["Manual", "1"], ["Auto-review", "2"], ["Auto-push", "3"]] }) &&
       same(prKind, opensOn),
-    "its menu opens on the picked mode's kind: the pull request's three, PR and Merge checked; ← Push's three (Push, Auto-review, Auto-push; keys 1 to 3), → the pull request's again",
+    "its menu opens on the picked mode's kind: the pull request's three, its Manual checked; ← Push's three (Manual, Auto-review, Auto-push; keys 1 to 3), → the pull request's again",
     { opensOn, pushKind, prKind },
   );
   const placeBack = await where();
@@ -221,11 +223,16 @@ const until = async (fn, ms = 30000) => {
   const between = await menu.evaluate((m) => ((rows) => rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)))([...m.querySelectorAll(".ship-list .menu-item")]));
   check(same(between, [0, 0]), "its three modes one under another, nothing between them", between);
   // Settings' words level with the last mode's description beside them (the same size and shade)
+  // The list as tall as the diagram's part of the card: its foot on the card's Settings line (its own bottom line level with
+  // that one), its toggle level with the diagram's first box; Settings below it
+  // (Once the diagram's boxes have slid back from the kind switched to and fro.)
+  await until(() => menu.evaluate((m) => m.getAnimations({ subtree: true }).length === 0), 3000);
   const level = await menu.evaluate((m) => {
-    const [words, last] = [m.querySelector(".ship-more-toggle .label"), [...m.querySelectorAll(".ship-list .ship-face:not([data-mate]) .menu-description")].at(-1)];
-    return Math.round(Math.abs(words.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) * 10) / 10;
+    const box = (q) => m.querySelector(q).getBoundingClientRect();
+    const [list, more, kinds, first] = [box(".ship-list"), box(".ship-more"), box(".ship-kinds"), box(".ship-box:not(.off)")];
+    return { foot: Math.round((list.bottom - (more.top + 1)) * 10) / 10, top: Math.round((kinds.top - first.top) * 10) / 10 };
   });
-  check(level < 1, "Settings level with the last mode's description beside it", level);
+  check(Math.abs(level.foot) < 0.6 && Math.abs(level.top) < 0.6, "its list as tall as the diagram's part of the card: its foot on Settings' line, its toggle level with the diagram's first box", level);
   // Create PR's (a mode you click, with no settings): Settings there all the same, never off or dimmed
   const settingsOff = await menu.locator(".ship-more-toggle").evaluate((t) => ({ disabled: t.disabled, opacity: getComputedStyle(t).opacity, color: getComputedStyle(t).color, cursor: getComputedStyle(t).cursor }));
   const card = () =>
@@ -434,10 +441,40 @@ const until = async (fn, ms = 30000) => {
   push();
   check(!!(await until(() => runOf() === null, 10000)), "Auto-review pushed by hand: done");
 
+  // ---- Manual push (← then 1): new work isn't reviewed by itself; the button Review (green, floating); clicked, its commit
+  // reviewed (its tag meanwhile), then it stops, nothing pushed by itself: the button Push, saying the reviews passed;
+  // clicked, its push asked for; pushed, done
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-review", 15000);
+  await button.locator(".ship-button-more").click();
+  await menu.waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("1");
+  const manualPicked = await until(() => readJson(path.join(DATA, "ship.json"), {}).mode === "push", 3000);
+  const byHand = commit("by-hand.md", "By hand\n", "Do it by hand");
+  await until(async () => (await main.textContent()) === "Review", 15000);
+  // Two of the reviews' looks (5s each) pass: none by itself
+  await sleep(11000);
+  const unasked = { label: await main.textContent(), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), verdicts: verdicts(byHand) };
+  check(!!manualPicked && same(unasked, { label: "Review", attached: false, verdicts: [] }), "Manual push: new work isn't reviewed by itself; the button Review, green, floating", unasked);
+  const asksManual = asks().length;
+  await main.click();
+  const manualStopped = await until(async () => runOf()?.why === "Reviews passed" && (await main.textContent()) === "Push" && runOf(), 40000);
+  const manualView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksManual).map((x) => x.text) };
+  check(
+    !!manualStopped && same(manualView, { label: "Push", tip: "Reviews passed", attached: false, asked: [] }) && same(verdicts(byHand), ["passed"]),
+    "Review clicked: its commit reviewed, then it stops, nothing pushed by itself: the button Push, saying the reviews passed",
+    { manualStopped, manualView, verdicts: verdicts(byHand) },
+  );
+  await main.click();
+  const manualPush = await until(() => asks().length === asksManual + 1 && asks().at(-1), 15000);
+  check(same(manualPush, { text: "Push this branch", files: ["push.md"] }), "Manual push's Push clicked: its push asked for, the Push skill attached", { manualPush, run: runOf(), label: await main.textContent(), asks: asks().slice(asksManual) });
+  push();
+  check(!!(await until(() => runOf() === null, 10000)), "Manual push pushed by hand: done");
+
   // ---- Auto-PR, its pull request open and pushed (its checks passing): new work (a review that's slow) reviewed by itself;
   // while its run's at it, its tag, no Merge PR to click yet; newer work, its review passed: it stops, nothing merged by
   // itself, the button Merge PR (floating), saying its reviews passed
-  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-review", 15000);
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Manual", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("SUCCESS");
   await page.evaluate(() => window.api.setShipMode("auto-pr"));
@@ -453,7 +490,8 @@ const until = async (fn, ms = 30000) => {
   const prReady = commit("pr-ready.md", "Ready\n", "Finish the PR");
   push();
   const prStopped = await until(async () => runOf()?.why === "Reviews passed" && (await main.textContent()) === "Merge PR" && runOf(), 40000);
-  const prView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksPr).map((x) => x.text) };
+  // (Its branch pushed to its pull request it may ask for, its commit there before the test's own push: no merge, though.)
+  const prView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksPr).map((x) => x.text).filter((t) => t.startsWith("Merge")) };
   check(
     !!prStopped && same(prView, { label: "Merge PR", tip: "Reviews passed", attached: false, asked: [] }) && same(verdicts(prReady), ["passed"]),
     "its reviews and checks passed: it stops, nothing merged by itself, the button Merge PR (floating), saying its reviews passed",

@@ -1,4 +1,4 @@
-import { SHIP, type ShipMode, type ShipRun, type ShipStage } from "../shared/ship";
+import { reviewsByClick, SHIP, type ShipMode, type ShipRun, type ShipStage } from "../shared/ship";
 import type { WorktreeStatus } from "../shared/types";
 
 /** What the tab shown has to ship, as its worktrees' statuses say (on the Swarm Manager's tab, its agents' branches' too). */
@@ -12,9 +12,11 @@ export interface ShipWork {
   /** Its own pull request, open. */
   open: { number: number } | null;
   merged: boolean;
+  /** Its project has reviewers that review its commits here: Manual push's Review has someone to ask. */
+  reviewers: boolean;
 }
 
-export function workOf(statuses: Record<string, WorktreeStatus> | undefined, worktree: string, paths: string[]): ShipWork {
+export function workOf(statuses: Record<string, WorktreeStatus> | undefined, worktree: string, paths: string[], reviewers: boolean): ShipWork {
   const all = paths.flatMap((path) => statuses?.[path] ?? []);
   const own = statuses?.[worktree];
   const dirty = all.some((s) => s.added + s.removed > 0);
@@ -24,18 +26,22 @@ export function workOf(statuses: Record<string, WorktreeStatus> | undefined, wor
     changed: dirty || all.some((s) => s.merge === "unmerged"),
     open: (own?.merge === "pr-open" && own.pr) || null,
     merged: own?.merge === "merged",
+    reviewers,
   };
 }
 
-/** What it does: a step a click asks of its agent; or no click at all (`start`, its run's to begin by itself; `wait`, its run's at it; `none`, its mode has nothing to do). */
-export type ShipAction = { do: "push" } | { do: "open" } | { do: "merge"; number: number } | { do: "start" } | { do: "wait" } | { do: "none" };
+/**
+ * What it does: a step a click asks of its agent, or Manual push's Review (a run begun, its commit reviewed); or no click at
+ * all (`start`, its run's to begin by itself; `wait`, its run's at it; `none`, its mode has nothing to do).
+ */
+export type ShipAction = { do: "push" } | { do: "open" } | { do: "merge"; number: number } | { do: "review" } | { do: "start" } | { do: "wait" } | { do: "none" };
 
 /** Whether a click on it does something: a step by hand. A mode that goes by itself is never clicked. */
-export const clickable = (action: ShipAction): boolean => action.do === "push" || action.do === "open" || action.do === "merge";
+export const clickable = (action: ShipAction): boolean => action.do === "push" || action.do === "open" || action.do === "merge" || action.do === "review";
 
 export interface ShipView {
   label: string;
-  icon: "push" | "pr" | "merge";
+  icon: "push" | "pr" | "merge" | "review";
   action: ShipAction;
   /** Its tooltip: what its run's doing, or why it stopped; none for a button that says what it does. */
   tip: string | null;
@@ -68,7 +74,7 @@ function byHand(mode: ShipMode, work: ShipWork): ShipView {
 
 /**
  * The green button over a task's input box (docs/design.md, Ship button), for the mode picked: none with nothing to ship in
- * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (Push, PR and Merge) says
+ * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (each kind's Manual) says
  * its step; one that goes by itself says its name and is never clicked, its tooltip what it's doing, or before it's begun what
  * it does ("Pushes if reviews pass"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-review leaves the push to you, Auto-PR the merge: its run
  * stops once its reviews (and checks) are done, saying how they went, so it's Push, or Merge PR, then. A mode
@@ -82,8 +88,17 @@ export function viewOf(mode: ShipMode, run: ShipRun | undefined, work: ShipWork,
   if (step.action.do === "none") return SHIP[mode].auto ? { ...byItself(mode, null), action: { do: "wait" } } : { ...step, label: SHIP[mode].name };
   if (run?.stage === "stopped") return { ...step, tip: run.why ?? null };
   const doing = run ? doingOf(run.stage, mode) : null;
-  if (!SHIP[mode].auto) return { ...step, tip: doing };
+  if (!SHIP[mode].auto) return reviewFirst(mode, work, step, doing) ?? { ...step, tip: doing };
   return byItself(mode, doing);
+}
+
+/**
+ * Manual push, its project having reviewers: Review first, by your click (its run then at it, never clicked, its tooltip
+ * what it's doing), Push once they're done (its run stopped, saying how they went). With no reviewers, Push alone.
+ */
+function reviewFirst(mode: ShipMode, work: ShipWork, step: ShipView, doing: string | null): ShipView | null {
+  if (!reviewsByClick(mode) || !work.reviewers || step.action.do !== "push") return null;
+  return { label: "Review", icon: "review", action: doing ? { do: "wait" } : { do: "review" }, tip: doing };
 }
 
 /** A mode that goes by itself, never clicked: its name, its tooltip what it's doing, or before it's begun, what it does ("Pushes if reviews pass"). */

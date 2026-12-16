@@ -23,10 +23,10 @@ export const isShipMode = (value: unknown): value is ShipMode => typeof value ==
 
 /** Each: its name (its button's words too), what it does under its name in the menu, what it ends in, and whether it starts by itself. */
 export const SHIP: Record<ShipMode, { name: string; description: string; kind: ShipKind; auto: boolean }> = {
-  push: { name: "Push", description: "Pushes when you click", kind: "push", auto: false },
+  push: { name: "Manual", description: "Reviews and pushes when you click", kind: "push", auto: false },
   "auto-review": { name: "Auto-review", description: "Reviews by itself, pushes when you click", kind: "push", auto: true },
   "auto-push": { name: "Auto-push", description: "Pushes if reviews pass", kind: "push", auto: true },
-  pr: { name: "PR and Merge", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
+  pr: { name: "Manual", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
   "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself, merges when you click", kind: "pr", auto: true },
   "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if reviews pass", kind: "pr", auto: true },
 };
@@ -67,6 +67,12 @@ export const firstShipSettings = (): Record<ShipMode, ShipSettings> => ({
   "auto-merge": firstSettings("auto-merge"),
 });
 
+/**
+ * Whether the project's reviewers review its commits only when you click (Manual push's Review): then a commit's reviewed
+ * once asked, none by itself. Every other mode has each new commit reviewed by itself.
+ */
+export const reviewsByClick = (mode: ShipMode): boolean => mode === "push";
+
 /** Whether anything happens by itself in it: only in the modes that go by themselves (a mode you click: nothing, ever). */
 export const runs = (mode: ShipMode): boolean => SHIP[mode].auto;
 
@@ -86,7 +92,7 @@ export interface ShipFlow {
 }
 
 /** The steps a click of yours takes, in each mode. */
-const YOURS: Record<ShipMode, ShipStep[]> = { push: ["push"], "auto-review": ["push"], "auto-push": [], pr: ["pr", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
+const YOURS: Record<ShipMode, ShipStep[]> = { push: ["review", "push"], "auto-review": ["push"], "auto-push": [], pr: ["pr", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
 
 export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
   const steps: ShipStep[] = SHIP[mode].kind === "push" ? ["build", "review", "push"] : ["build", "pr", "review", "merge"];
@@ -136,5 +142,5 @@ export const SHIP_ASKS = {
   commit: "Commit your changes.",
 };
 
-/** The mode before any's picked: PR and Merge for someone whose GitHub has a pull request of theirs, Push for anyone else (or if that can't be told). */
+/** The mode before any's picked: the pull request's Manual for someone whose GitHub has a pull request of theirs, Push's Manual for anyone else (or if that can't be told). */
 export const firstMode = (hasPullRequests: boolean): ShipMode => (hasPullRequests ? "pr" : "push");

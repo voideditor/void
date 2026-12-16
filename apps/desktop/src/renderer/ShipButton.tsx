@@ -1,4 +1,4 @@
-import { ArrowUp, GitMerge, GitPullRequestArrow } from "lucide-react";
+import { ArrowUp, GitMerge, GitPullRequestArrow, Search } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
 import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipMode, type ShipState } from "../shared/ship";
 import type { AppState, Worktree, WorktreeStatus } from "../shared/types";
@@ -48,7 +48,7 @@ export interface PrTab {
   idle: boolean;
 }
 
-const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge };
+const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge, review: Search };
 
 type Actions = Pick<ShellActions, "askWithSkill">;
 
@@ -70,6 +70,8 @@ function after(ship: ShipState, projectId: string, tab: PrTab, action: ShipActio
 
 /** What a click does: its step asked of the tab's agent (its skill attached); a mode that goes by itself, nothing. */
 function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction) {
+  // Manual push's Review: a run begun, what isn't committed committed and its commit reviewed, then Push.
+  if (action.do === "review") return void updateState(() => api.startShipping(projectId, tab.worktree, false));
   if (action.do !== "push" && action.do !== "open" && action.do !== "merge") return;
   const own = tab.agent === null;
   const agents = own && tab.paths.length > 1;
@@ -99,7 +101,8 @@ interface Starfall {
  * own color; a step by hand (a mode you click, Auto-PR's Merge PR, a stopped run's step), the green button over it.
  */
 const placed = (mode: ShipMode, view: ShipView | null) => {
-  const attached = SHIP[mode].auto && !!view && !clickable(view.action);
+  // A mode that goes by itself, while nothing waits on your click; one you click, while its run's at it (Manual push's Review).
+  const attached = !!view && (SHIP[mode].auto ? !clickable(view.action) : view.action.do === "wait");
   return { attached, starry: attached && STARRY.has(mode) };
 };
 
@@ -194,10 +197,13 @@ function ShootingStars({ landed }: { landed: () => void }) {
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
   const statuses = asItllBe(useProjectStatus(projectId), tab);
+  const state = useAppState();
   // Where its pull request goes: its project's Merge into.
-  const base = useAppState()?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
+  const base = state?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
+  // Its project's reviewers that review every commit here, for Manual push's Review.
+  const reviewers = !!state?.repoReviewers.some((r) => r.projectId === projectId && !r.when);
   const own = tab.agent === null;
-  const view = viewOf(ship.mode, own ? ship.runs[tab.worktree] : undefined, workOf(statuses, tab.worktree, tab.paths), own);
+  const view = viewOf(ship.mode, own ? ship.runs[tab.worktree] : undefined, workOf(statuses, tab.worktree, tab.paths, reviewers), own);
   const begin = own && tab.idle && view?.action.do === "start";
   const work = workKey(statuses, tab.paths);
   const motion = useShipMotion(ship.mode, placed(ship.mode, view));

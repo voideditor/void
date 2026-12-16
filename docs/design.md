@@ -322,21 +322,22 @@ does ("Pushes if reviews pass"), waiting for work: it never goes as modes are pi
 copied (what it's made with), from its tab's first moment till its own branch's status is read: never gone as its chat moves
 there.
 
-Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, PR and Merge for someone whose GitHub account has
-ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push, Push too where that
-can't be told.
+Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, the pull request's Manual for someone whose
+GitHub account has ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push's
+Manual, that too where it can't be told. Each kind's first is called Manual: all of it by your click.
 
 | Mode | Its menu says | Steps | Yours |
 | --- | --- | --- | --- |
-| Push | Pushes when you click | Build, Review, Push | Push |
+| Manual (push) | Reviews and pushes when you click | Build, Review, Push | Review, then Push |
 | Auto-review | Reviews by itself, pushes when you click | Build, Review, Push | Push |
 | Auto-push | Pushes if reviews pass | Build, Review, Push | none |
-| PR and Merge | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, then Merge |
+| Manual (pull request) | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, then Merge |
 | Auto-PR | Opens a PR by itself, merges when you click | Build, PR, Review, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if reviews pass | Build, PR, Review, Merge | none |
 
-Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push; Create PR, then Merge PR once
-its pull request is open); the mode's name on one that goes by itself (Auto-review, Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for reviews",
+Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push's Manual: Review, then Push once
+its reviews are done, its tooltip how they went, its tag meanwhile; Push alone where its project has no reviewers here; the
+pull request's Manual: Create PR, then Merge PR once its pull request is open); the mode's name on one that goes by itself (Auto-review, Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for reviews",
 "Fixing what failed", "Pushing", "Merging", "Opening the pull request", "Committing"), when it isn't clicked (nothing
 pointed at lightens it): it's never clicked (no pointing hand, a click does nothing), and before its run's begun its
 tooltip says what it does ("Reviews by itself, pushes when you click", "Pushes if reviews pass", "Opens a PR by itself, merges when you click", "Opens a PR and merges it if reviews pass"), as it begins by
@@ -355,13 +356,16 @@ the branch its project's Merge into says), Merge PR #7
 agents' branches into this branch, then push it"); GitHub connected first for a pull request's (Connect GitHub).
 
 Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
-the eye stays where the button is: two boxes, each a menu's, 6 apart, as tall as each other (Settings open, the card reaches down
-past the list's bottom, over the button, as far as its rows, its top staying where it is). At the list's top, a toggle
+the eye stays where the button is: two boxes, each a menu's, 6 apart, their tops level: the list as tall as the card's
+diagram part (its foot on the card's Settings line, its toggle level with the diagram's first box, the card's room over its
+diagram the list's own 4), Settings below it (open, the card reaches down further, over the button, as far as its rows,
+its top staying where it is). At the list's top, a toggle
 (Segmented, with its words): Push (`ArrowUp`) or Pull Request (`GitPullRequestArrow`), its first icon over the rows', on
 the picked mode's kind as it opens (← and → too); under it that kind's three modes, no heading over them, each from by
-your click to all by itself (Push, Auto-review, Auto-push; PR and Merge, Auto-PR, Auto-merge), each its icon, its name and
-under it what it does, in `--muted`, its key at its right (1 to 3, Keys), one under another with nothing between them, at
-the list's foot (the last's description level with Settings), the room the card leaves between them and the toggle; the one
+your click to all by itself (Manual, Auto-review, Auto-push; Manual, Auto-PR, Auto-merge), each its icon, its name and
+under it what it does on one line (the list as wide as its longest), in `--muted`, its key at its right (1 to 3, Keys),
+right under the toggle (13 under it, so the list's foot meets Settings' line), one under another with nothing between them;
+the one
 picked with a check (`Check`, `--muted`) in its key's place (none, the other kind shown), a key and a check the same room.
 Each row holds its mate's words too (the other kind's mode at its place), unseen, so it's as big whichever kind's shown:
 switching kinds moves nothing, not the list, not the card beside it. The card, out of the menu, shows the picked mode's, or with the other kind shown, the
@@ -393,10 +397,10 @@ whole row its label, `--hover` pointed at): on the four that go by themselves, F
 then, on the two that take their last step themselves, Push anyway (Merge anyway), the last arrow's words; and last, there
 only while Fix failures is on (the loop it counts), Max loops (how many rounds of fixes at most, 3 at first, 1 to 9: its
 number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit pointed at as a switch's is;
-kept while it's away; never off: at either end a click leaves it there). A mode you click (Push, PR and Merge) has none: a fix loop is for a run that goes on by
+kept while it's away; never off: at either end a click leaves it there). A mode you click (each kind's Manual) has none: a fix loop is for a run that goes on by
 itself. Settings is there on every mode and opens and shuts on every one (nothing in it is ever off, dimmed or shown a
 not-allowed cursor); a row a mode can never use isn't there (Push's
-and PR and Merge's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
+and the pull request's Manual's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
 diagram, and changes nothing else: pointed at, nothing in the diagram changes; clicked, it's kept at once and its part
 changes there (Fix failures, the loop and its "fail" coming or going; Push anyway, the words the other way, "always" or
 "pass"). A row whose setting isn't as it first was has its own reset, there only then: a small icon button as every one is
@@ -1065,7 +1069,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
   Flash, "Ensure tests exist (and relevant ones were run) to …"): those still as they were made are gone (one changed
   stays, the user's; their runs stay their tasks'). Every commit in a task (not an archived one) is reviewed by each of them, once, a pull request or not: those
-  made before the reviewer was, and each one after. A task's commits are its chats' (a side chat's are its chat's: it works
+  made before the reviewer was, and each one after; but while Push's Manual is picked, only the ones its Review click asks
+  for (none by itself). A task's commits are its chats' (a side chat's are its chat's: it works
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
   task's own, the default branch), nor the default branch here or on origin, merges aside. One reviewer never reviews a
   commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
@@ -1084,8 +1089,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **Shipping** (`main/ship.ts`; Ship button): all on this computer, no bot: a task's own agent pushes, opens and merges, with
   git and the GitHub CLI, as the user, asked in its chat as the user would ask it, and the project's PR reviewers review
-  here. In a mode that goes by itself (Auto-review, Auto-push, Auto-PR, Auto-merge; a mode you click, Push or PR and Merge, does nothing
-  by itself), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
+  here. In a mode that goes by itself (Auto-review, Auto-push, Auto-PR, Auto-merge; a mode you click, each kind's Manual,
+  does nothing by itself, but for Push's Manual's Review: its click begins a run that commits what isn't committed, has its
+  newest commit reviewed and stops, saying how that went, for your Push), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
   its button's shown idle with none, or clicked. Every look (5s), a run whose task is idle (none of its chats replying,
   waiting on you, or with a subagent going) takes its next step: what isn't committed, committed first (one that goes by
   itself; only as its agents finish or its button's clicked: lines changed while it waits are yours at work, left out of

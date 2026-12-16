@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { reviewsByClick } from "../shared/ship";
 import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
 import { reply } from "./ai";
 import { dataFile, store } from "./data";
@@ -7,6 +8,7 @@ import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
+import { shipState } from "./shipStore";
 import { shownWorktrees, stopChat } from "./state";
 import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
@@ -37,6 +39,15 @@ type Due = { projectId: string; repo: string; task: string; worktree: string; re
 
 /** Looks asked for, and whether one's going. */
 let asked = 0;
+/** The commits a click asked to be reviewed (Manual push's Review), by sha: in that mode, the only ones reviewed. */
+const clicked = new Set<string>();
+
+/** A commit's review asked for by your click (main/ship.ts, Manual push's Review): looked for at once. */
+export function reviewClicked(sha: string): void {
+  if (clicked.has(sha)) return;
+  clicked.add(sha);
+  void look();
+}
 let looking = false;
 // For the checks (--mock-ai): how often it looks (VOID_REVIEW_EVERY_MS), and the looks done so far, so one can wait for a
 // whole look after what it changed (nothing else says a look that found nothing due is done).
@@ -98,6 +109,8 @@ const keyOf = (due: Due) => reviewRuns.keyOf(due.reviewer.id, due.commit.sha);
  */
 async function lookOnce(): Promise<void> {
   const newestOnly = await cancelsStale();
+  // Manual push picked: none reviewed by itself, only those a click asked for.
+  const byClick = reviewsByClick((await shipState()).mode);
   tick++;
   const reviewed = await reviewRuns.reviewed(await reviewRuns.list());
   // One project that can't be looked at holds up no other's.
@@ -108,7 +121,7 @@ async function lookOnce(): Promise<void> {
     });
   const found = await Promise.all((await store.projects()).map(lookIn));
   // The sort's stable: a commit's reviewers in their order.
-  const due = found.flatMap((f) => f.due).filter((d) => !reviewed.has(keyOf(d))).sort((a, b) => b.commit.at - a.commit.at);
+  const due = found.flatMap((f) => f.due).filter((d) => !reviewed.has(keyOf(d)) && (!byClick || clicked.has(d.commit.sha))).sort((a, b) => b.commit.at - a.commit.at);
   // Those of worktrees gone (or no chat's now) forgotten.
   for (const [worktree, kept] of listed) if (kept.tick !== tick) listed.delete(worktree);
   const going = () => reviewRuns.list().then((runs) => runs.filter((r) => r.review.state === "running"));

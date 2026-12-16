@@ -218,10 +218,10 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and in the task's Review (a round of all its reviewers, taken by the app once your turn's over, or by the user's click, as the green button's mode says; with `when` pr, only once the task's pull request is open) it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs and save it to the project (every task's there). Gives its chat's link.",
+        "Add a reviewer agent to this task: it only reads, and in the task's Review (a round of all its reviewers, taken by the app once your turn's over, or by the user's click, as the green button's mode says; with `when` pr, only once the task's pull request is open) it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs, where and on which model, teach it in its chat, and save it to the project (every task's there, what they taught it kept as its memories). Gives its chat's link.",
       inputSchema: z.object({
         instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"'),
-        when: z.enum(["done", "pr"]).optional().describe("When it reviews: in every Review round (done, the default), or only in those once the task's pull request is open (pr)"),
+        when: z.enum(["done", "pr"]).optional().describe("When it reviews, as the user sees it: After agents finish (done, the default: every Review round), or After a PR opens (pr: only the rounds once the task's pull request is open)"),
       }),
       execute: async ({ instructions, when }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);

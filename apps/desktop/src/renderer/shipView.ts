@@ -26,7 +26,7 @@ const WAIT: ShipAction = { do: "wait" };
 const quiet = (mode: ShipMode, icon: TakenStep, tip: string | null, action: ShipAction): ShipView => ({ label: SHIP[mode].name, icon, action, tip: tip ?? SHIP[mode].description, popped: false, skip: false });
 
 /** Who failed its work, with no colon or comma: one or two by name ("Code quality and Reviewer 2 failed"), more by how many. */
-export const failedTip = (failed: string[]): string | null => (failed.length === 0 ? null : `${failed.length > 2 ? `${failed.length} reviewers` : failed.join(" and ")} failed`);
+const failedTip = (failed: string[]): string | null => (failed.length === 0 ? null : `${failed.length > 2 ? `${failed.length} reviewers` : failed.join(" and ")} failed`);
 
 /** Popped up, the green button: the step yours to click, its words the step's; its tooltip who failed its work, if a round did. */
 const popped = (step: TakenStep, failed: string[] = []): ShipView => ({ label: LABELS[step], icon: step, action: { do: "step", step }, tip: failedTip(failed), popped: true, skip: step === "review" });

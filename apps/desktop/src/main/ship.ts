@@ -115,7 +115,7 @@ async function goOn(worktree: string, projectId: string): Promise<void> {
     return changed(worktree);
   }
   const move = moveOf({ mode, settings: settings[mode], marks: mark, work });
-  if (move.by === "ask" && at.origin) return take(at, move.step, work);
+  if (move.by === "ask") return take(at, move.step, work);
   if (move.by !== "round") return;
   if (move.clicked) await markTask(worktree, over);
   if (await startRound(worktree, projectId, { settings: move.clicked ? null : settings[mode], pr: work.open !== null })) changed(worktree);
@@ -131,12 +131,17 @@ function moveOf(seen: ShipSeen): Move {
   return step === "review" ? { by: "round", clicked } : { by: "ask", step };
 }
 
-/** Push, Create PR or Merge taken by itself: asked of its Swarm Manager, kept as asked at its commit. */
+/**
+ * Push, Create PR or Merge taken by itself: asked of its Swarm Manager, kept as asked at its commit. With no origin to push
+ * to, it can't be: kept as asked all the same (over), it's yours (takerOf), and the button pops up for your click.
+ */
 async function take(at: Task, step: Exclude<TakenStep, "review">, work: ShipWork & { agents: boolean }): Promise<void> {
   const { worktree } = at;
-  const said = askOf(step, work, at.base);
-  await markTask(worktree, (m) => ({ ...m, asked: { step, head: work.head ?? "" } }));
-  await ask(at.root.id, said.text, said.skill);
+  await markTask(worktree, (m) => ({ ...m, asked: { step, head: work.head ?? "", ...(!at.origin && { over: true as const }) } }));
+  if (at.origin) {
+    const said = askOf(step, work, at.base);
+    await ask(at.root.id, said.text, said.skill);
+  }
   changed(worktree);
 }
 

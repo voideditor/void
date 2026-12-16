@@ -435,6 +435,10 @@ const until = async (fn, ms = 30000) => {
   const manualPush = await until(() => asks().length === beforeManual + 1 && asks().at(-1), 15000);
   check(same(manualPush, { text: "Push this branch", files: ["push.md"] }), "Push clicked: its push asked, the Push skill attached", manualPush);
   push();
+  // In Push's modes a push leaves no changes: a branch's lines count from its last push (origin's branch).
+  const linesOf = () => page.evaluate((worktree) => window.api.getStatus("p-demo").then((all) => all[worktree]?.total ?? null), TASK);
+  const pushedLines = await until(async () => ((t) => t?.added === 0 && t.removed === 0 && t)(await linesOf()), 15000);
+  check(!!pushedLines, "pushed: its lines count from its last push, none left", await linesOf());
 
   // ---- new work again: Review; clicked, a round of its reviewers (nothing asked of its swarm); passed: Push
   const reviewed = commit("review.md", "Review it\n", "Review this");
@@ -477,7 +481,16 @@ const until = async (fn, ms = 30000) => {
   const mergeYours = await until(async () => same(verdicts(prWork), ["passed"]) && (await main.textContent()) === "Merge PR" && !(await attached()), 40000);
   check(!!mergeYours && asks().slice(beforePr).every((a) => !a.text.startsWith("Merge")), "Auto-PR: Review by itself, a round; passed: Merge PR, yours, popped; nothing merged by itself", { verdicts: verdicts(prWork), asks: asks().slice(beforePr).map((a) => a.text) });
 
-  // ---- Auto-merge: its work reviewed (Auto-PR's round): Merge asked by itself, the Merge PR skill attached; merged on
+  // ---- the pull request's Manual, its pull request open: new work reviewed by itself all the same (a PR open is always
+  // reviewed, no Review click); passed: Merge PR, yours
+  await page.evaluate(() => window.api.setShipMode("pr"));
+  const manualPr = commit("manual-pr.md", "Reviewed by itself\n", "Ready it by hand");
+  push();
+  await nudge();
+  const manualMerge = await until(async () => same(verdicts(manualPr), ["passed"]) && (await main.textContent()) === "Merge PR" && !(await attached()), 40000);
+  check(!!manualMerge, "the pull request's Manual, its PR open: new work reviewed by itself, no Review click; passed: Merge PR, yours", { verdicts: verdicts(manualPr), label: await main.textContent() });
+
+  // ---- Auto-merge: its work reviewed (Manual's round): Merge asked by itself, the Merge PR skill attached; merged on
   // GitHub: the button gone
   const beforeMerge = asks().length;
   await page.evaluate(() => window.api.setShipMode("auto-merge"));
@@ -487,6 +500,18 @@ const until = async (fn, ms = 30000) => {
   fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
   const hidden = await until(async () => (await button.count()) === 0, 30000);
   check(!!hidden, "merged on GitHub: the button gone", { buttons: await button.count() });
+  // Its next step looked for (as a turn's end does): the task goes on past its merged pull request at once, on a new branch
+  // off origin's main, nothing changed.
+  await nudge();
+  const branchNow = () => {
+    try {
+      return git(TASK, "symbolic-ref", "--short", "HEAD");
+    } catch {
+      return null;
+    }
+  };
+  const onward = await until(() => branchNow() === "feature-2" && git(TASK, "status", "--porcelain") === "" && git(TASK, "rev-parse", "HEAD") === git(REPO, "rev-parse", "origin/main"), 20000);
+  check(!!onward, "merged: the task goes on at once on a new branch off origin's main (feature-2), nothing changed", { branch: branchNow(), status: git(TASK, "status", "--porcelain") });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

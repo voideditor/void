@@ -157,6 +157,9 @@ const kept = () => {
     { one, link: chat(reviewer.id)?.repoReviewer, saidSaved },
   );
   check(remembered === "- Don't flag TODO comments.\n", "what it was told in its chat kept as its memory (reviewers/<id>/memories/<chat>.md), not its instructions nor the chat", remembered);
+  const firstFile = path.join(DATA, "reviewers", one?.id ?? "none", "instructions.md");
+  const first = fs.existsSync(firstFile) ? fs.readFileSync(firstFile, "utf8") : null;
+  check(first === "Check that nothing says do not ship.\n", "its folder has its instructions as first written (reviewers/<id>/instructions.md), not what it was told after", first);
   const copy = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK2 && t.repoReviewer === one?.id), 5000);
   check(
     copy?.reviewWhen === "pr" && copy.model === "claude-sonnet-5-5" && !!copy.messages[0]?.text.endsWith("Check that nothing says do not ship.") && copy.messages.length === 1,

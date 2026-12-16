@@ -1041,8 +1041,9 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   its steps, which are taken by themselves and which the user clicks, its settings, its last round, a Review skipped; in a
   Manual mode, that reviews are the user's click (it runs its reviewers itself, run_reviewers, only when asked); and while
   the last round failed its work as it is, not to push or merge unless the user says so anyway. Asked out of turn (push
-  now), it does as asked, and the button follows what's done. Never on the default branch; with no origin,
-  its Review alone. What
+  now), it does as asked, and the button follows what's done. Never on the default branch; with no origin, its Review
+  alone goes by itself: a step that would (Push, Create PR, Merge) is kept as asked and left to you, the button popping
+  up for your click, never a tag stuck on the box with something to do. What
   changes a task's marks is taken one at a time, in the order it came (a mode picked, a step clicked, a task shown idle, a
   turn over), so nothing's asked twice at one commit; each tells the page, which reads its task's status again.
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
@@ -1086,13 +1087,14 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   box's, as every chat's; at the right, Save to project (`.button.ghost.small`; clicked, a check and "Saved" a moment,
   1.5s, as Copy says Copied). Saved, it's every task's in the project: a `RepoReviewer` (its instructions, `when`, `model`;
   named by its instructions' first line; in the project's settings' Reviewers, its when at its right, not on the board's
-  Bots, which are PR reviewers of every commit) and its folder (`reviewers/<id>/memories`, made as it's first saved,
-  empty till it's taught), never its chat: what the user said to it in its chat after its instructions (not what the app
-  sent it: rounds, the Swarm Manager's words, `Message.app`) is kept there as a memory, a Markdown file for that chat
-  (`<chat id>.md`, a line each), which every copy's reviews read after its instructions. Each task going on in the
+  Bots, which are PR reviewers of every commit) and its folder (`reviewers/<id>`, `main/reviewerFiles.ts`), never its chat:
+  `instructions.md`, its instructions as first written (its spec before its Follow-ups), and `memories/`, made as it's
+  first saved, empty till it's taught: what the user said to it in its chat after its instructions (not what the app sent
+  it: rounds, the Swarm Manager's words, `Message.app`) is kept there as a memory, a Markdown file for that chat
+  (`<chat id>.md`, a line each). Every copy's reviews read the folder: its instructions, then its memories. Each task going on in the
   project gets a copy (a reviewer agent linked to it, `repoReviewer`, its instructions, when and model), as each new task
-  does as it starts; Save to project again, from any copy, saves it as that copy is (its instructions and model to every
-  copy, what was said in its chat to its memories); its when changed on any copy is the saved one's and every copy's at
+  does as it starts; Save to project again, from any copy, saves it as that copy is (its instructions to its folder, which
+  every copy reads; its model to every copy; what was said in its chat to its memories); its when changed on any copy is the saved one's and every copy's at
   once. Taken off the project (its × in the project's settings), its folder goes too: copies that never ran go, the others
   stay their tasks' alone. The Swarm Manager says when one it adds reviews (start_reviewer's `when`: done, the default, or pr).
   Its reviewers review in the task's Review, a round of all its reviewers (Shipping): those that review when agents finish

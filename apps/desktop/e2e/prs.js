@@ -197,7 +197,12 @@ const chat = {
   messages: [{ id: "m1", role: "user", text: "Read the port from the environment", createdAt: Date.now() - 60_000 }],
 };
 fs.writeFileSync(path.join(DATA, "threads", `${chat.id}.json`), JSON.stringify(chat));
-const threads = () => fs.readdirSync(path.join(DATA, "threads")).map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+// Saved chats alone: not a write's temporary file, renamed away as it's read.
+const threads = () =>
+  fs
+    .readdirSync(path.join(DATA, "threads"))
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
 
 (async () => {
@@ -483,7 +488,9 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     posted,
   );
   check((await mergePr.count()) === 1, "Merge PR still over the input box", await mergePr.count());
-  check((await page.locator(".pr-comment.pending").count()) === 0 && !fs.readFileSync(path.join(DATA, "pending-reviews.json"), "utf8").includes("HOST"), "and nothing's pending any more");
+  // Cleared once GitHub's answered (a moment after the review's posted).
+  const cleared = await until(async () => (await page.locator(".pr-comment.pending").count()) === 0 && !fs.readFileSync(path.join(DATA, "pending-reviews.json"), "utf8").includes("HOST"), 5000);
+  check(!!cleared, "and nothing's pending any more");
   await until(() => viewed() > viewedBefore);
   check(viewed() > viewedBefore, "the pull request is fetched again, to show the review", { viewedBefore, viewed: viewed() });
 

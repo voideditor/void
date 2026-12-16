@@ -5,7 +5,7 @@ import type { ReviewAccess } from "./agent/context";
 import { store } from "./data";
 import { userMessage } from "./messages";
 import { origin } from "./origin";
-import { memories } from "./reviewerMemories";
+import { definition } from "./reviewerFiles";
 import * as reviewRuns from "./reviewRuns";
 import { markTask } from "./shipStore";
 import { readSpec, writeSpec } from "./specFiles";
@@ -91,9 +91,10 @@ export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | nul
   const found = isReviewer(reviewer) ? await taskOf(reviewer) : null;
   if (!found) return null;
   const spec = found.root ? await specText(found.root) : "";
-  // A saved one's memories after its instructions: what it was taught in its chats (reviewerMemories.ts).
-  const taught = reviewer.repoReviewer ? await memories(reviewer.repoReviewer) : "";
-  const instructions = `${await specText(reviewer)}${taught ? `\n\nYour memories, what the user taught you in earlier reviews:\n\n${taught}` : ""}`;
+  // A saved one's: its folder's instructions (its own spec, saved before it had one), then its memories (reviewerFiles.ts).
+  const saved = reviewer.repoReviewer ? await definition(reviewer.repoReviewer) : { instructions: null, memories: "" };
+  const own = saved.instructions ?? (await specText(reviewer));
+  const instructions = saved.memories ? `${own}\n\nYour memories, what the user taught you in earlier reviews:\n\n${saved.memories}` : own;
   return { cwd: found.task, instructions, spec, record: (review) => verdict(reviewer, review) };
 }
 
@@ -140,7 +141,7 @@ export async function userWrote(threadId: string): Promise<void> {
 /** Where and when it reviews, as the Swarm Manager's told. */
 function runsOf(r: Thread): string {
   if (r.cloudBot) return "on every pull request";
-  return r.reviewWhen === "pr" ? "here, in the task's Review once its pull request is open" : "here, in the task's Review";
+  return r.reviewWhen === "pr" ? "After a PR opens: here, in the task's Review once its pull request is open" : "After agents finish: here, in every round of the task's Review";
 }
 
 /** A task's reviewers, as its Swarm Manager sees them. */

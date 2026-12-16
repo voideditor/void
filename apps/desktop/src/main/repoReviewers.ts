@@ -3,9 +3,8 @@ import { titled } from "../shared/instructions";
 import type { RepoReviewer, ReviewWhen, Thread } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile, store } from "./data";
-import { forget, remember } from "./reviewerMemories";
+import { forget, keep } from "./reviewerFiles";
 import { makeReviewer } from "./reviewers";
-import { writeSpec } from "./specFiles";
 
 /**
  * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
@@ -74,11 +73,11 @@ async function copyInto(manager: Thread, saved: RepoReviewer): Promise<void> {
 }
 
 /**
- * A task's reviewer saved to its project (its bar's Save to project; docs/design.md, A task), or saved again: what it checks
- * (its instructions), when it reviews and its model, and what was said to it in its chat, kept as a memory of its own
- * (reviewerMemories.ts), never the chat itself. Saved the first time, it becomes the saved one's copy, and every other task
- * going on in the project gets one, as each new one will (forNewSwarm); saved again (from any copy), every copy reviews as it
- * says from then on.
+ * A task's reviewer saved to its project (its bar's Save to project; docs/design.md, A task), or saved again: its folder
+ * (reviewerFiles.ts: its instructions, and what was said to it in its chat as a memory, never the chat), when it reviews
+ * and its model. Saved the first time, it becomes the saved one's copy, and every other task going on in the project gets
+ * one, as each new one will (forNewSwarm); saved again (from any copy), every copy reviews as it says (its folder) and on its
+ * model from then on.
  */
 export async function save(from: Thread, name: string, instructions: string): Promise<void> {
   if (!from.projectId) throw new Error("Only a project's reviewer can be saved to it.");
@@ -93,20 +92,17 @@ export async function save(from: Thread, name: string, instructions: string): Pr
     from: kept?.from ?? from.id,
     ...(from.model !== undefined && { model: from.model }),
   };
-  await remember(saved.id, from);
+  await keep(saved.id, instructions, from);
   await file.change((all) => (kept ? all.map((r) => (r.id === saved.id ? saved : r)) : [...all, saved]));
   if (!kept) {
     await store.update(from.id, (t) => void (t.repoReviewer = saved.id));
     for (const manager of await swarmManagers(saved.projectId)) if (manager.worktreePath !== from.worktreePath) await copyInto(manager, saved);
     return;
   }
-  // Every copy as it's saved now: its instructions (its spec file, which its reviews read) and its model.
-  for (const copy of (await store.threads()).filter((t) => t.repoReviewer === saved.id && t.id !== from.id)) {
-    await writeSpec(copy.id, `${instructions}\n`);
-    await store.update(copy.id, (t) => {
-      if (saved.model !== undefined) t.model = saved.model;
-    });
-  }
+  // Every copy on its model now (what it checks is its folder's, which every copy's reviews read).
+  const { model } = saved;
+  if (model === undefined) return;
+  for (const copy of (await store.threads()).filter((t) => t.repoReviewer === saved.id && t.id !== from.id)) await store.update(copy.id, (t) => void (t.model = model));
 }
 
 /** When a task's reviewer reviews: its saved one's too, and so every copy of it. */
@@ -116,12 +112,9 @@ export async function setWhen(reviewer: Thread, when: ReviewWhen): Promise<void>
     if (when === "pr") t.reviewWhen = "pr";
     else delete t.reviewWhen;
   };
-  if (!id) {
-    await store.update(reviewer.id, set);
-    return;
-  }
-  await file.change((all) => all.map((r) => (r.id === id ? { ...r, when } : r)));
-  for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) await store.update(t.id, set);
+  if (id) await file.change((all) => all.map((r) => (r.id === id ? { ...r, when } : r)));
+  const copies = id ? (await store.threads()).filter((t) => t.repoReviewer === id) : [reviewer];
+  for (const t of copies) await store.update(t.id, set);
 }
 
 /** A new task's copies of its project's saved reviewers (those saved from tasks'). */

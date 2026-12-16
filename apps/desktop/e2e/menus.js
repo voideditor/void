@@ -384,8 +384,12 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   };
   // A priority, so its row has one to click; the window told, as nothing in it changed it.
   await page.evaluate((id) => window.api.setPriority(id, "high"), noteId);
+  // A bot on the board too (a PR reviewer, as the box makes one): its row's ⋯ is in its robot's place, as a task's is in its dot's.
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-shop", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const box = page.locator(".kanban .new-chat");
+  const bot = page.locator('.kanban .bot-row[data-bot="Code quality"]');
+  await bot.waitFor();
   const edges = {
     "Projects' +": await edgeOf(page.locator('.sidebar-head button[aria-label="New project"]')),
     "a project's ⋯": await edgeOf(project("Shop").getByRole("button", { name: "More" }), project("Shop")),
@@ -393,6 +397,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "the board's filter": await edgeOf(page.locator('.board-tools button[aria-label="Filter by creator"]')),
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
+    "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
   };
   await box.locator('button[aria-label="Expand"]').click();
@@ -413,8 +418,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a project's ⋯": "end",
       "the board's ⋯": "end",
       "the board's filter": "end",
-      "a task's ⋯": "end",
+      "a task's ⋯": "start",
       "a task's priority on its row": "end",
+      "a bot's ⋯": "start",
       "the box's worktree": "start",
       "the box's Priority, opened out": "start",
       "what the box makes, by Send": "end",

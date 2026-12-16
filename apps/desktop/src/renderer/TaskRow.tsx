@@ -97,7 +97,7 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
         <ActivityDot activity={activityOf(row)} />
         {menu && (
           <span className="row-buttons">
-            <MoreMenu entries={menu} />
+            <MoreMenu entries={menu} align="start" />
           </span>
         )}
       </span>

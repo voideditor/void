@@ -81,7 +81,7 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
       <span className="task-state">
         <BotIcon color={color} />
         <span className="row-buttons">
-          <MoreMenu entries={menu} />
+          <MoreMenu entries={menu} align="start" />
         </span>
       </span>
       <span className="task-title">

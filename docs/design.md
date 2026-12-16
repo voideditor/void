@@ -330,9 +330,9 @@ moving under it). Till
 its menu's first opened (ever: kept in `ship.json`), a dot at the arrow's top right (`--dot`, `--unread`, ringed 2 in
 `--bg`). Its icon: a push (`ArrowUp`, a plain up arrow) for Push's, a pull request (`GitPullRequestArrow`) for one's, the merge
 (`GitMerge`) on Merge PR. It's there only with something to ship in some mode: lines not committed, commits of its own, or
-its pull request open; a mode you click with nothing to do then says its name, faded (60%), its tooltip why ("Nothing to
-push", "Nothing to merge"), clicked nothing; one that goes by itself stays as it always is, not faded, its tooltip what it
-does ("Pushes if reviews pass"), waiting for work: it never goes as modes are picked. A new agent's goes by its task's changes,
+its pull request open; with nothing next in the mode picked (Manual's push, everything pushed), it's its quiet tag, a mode
+you click as one that goes by itself: its name, its tooltip what the mode does ("Reviews and pushes when you click", "Pushes
+if reviews pass"), clicked nothing, waiting for work: it never goes as modes are picked. A new agent's goes by its task's changes,
 copied (what it's made with), from its tab's first moment till its own branch's status is read: never gone as its chat moves
 there.
 
@@ -720,10 +720,10 @@ height), it scrolls inside its border, never past the window's edge; never sidew
 entry's words cut short instead (its label, for what's at its right, which is whole, but never more than 60% of the entry;
 a file's name as wide as it is first, its folder in what's left, cut first, at its start, …/screenshots/iphone-6.3, its
 lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there; come to rest on one of them, it lights once that moment's over, opening its own submenu if it has one). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
-on the side of what it's in the button is at: at its right (a row's ⋯ and priority, Projects' +, the board's ⋯ and
-filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes), the button's
-right edge, the menu opening leftward; at its left (the team picker, the box's worktree, project and Priority, a
-setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+on the side of what it's in the button is at: at its right (a project's or a file's ⋯, a board row's priority, Projects' +,
+the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes),
+the button's right edge, the menu opening leftward; at its left (a board row's ⋯, in its dot's place; the team picker,
+the box's worktree, project and Priority, a setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but

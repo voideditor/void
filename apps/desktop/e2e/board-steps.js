@@ -559,7 +559,8 @@ const reviewers = () => {
       return group && {
         icon: group.querySelector(".kanban-heading .state-icon svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
-        buttons: group.querySelectorAll("button:not(.kanban-heading)").length,
+        // Its own, not its rows' (a bot's ⋯): no +.
+        buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
         last: document.querySelector(".kanban-tasks")?.lastElementChild === group,
       };
     });

@@ -73,7 +73,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ mcpServers: {
   await row.getByRole("button", { name: "Add", exact: true }).click();
   const dialog = page.locator(".alert");
   await dialog.waitFor();
-  await dialog.locator('button:has-text("Install")').click();
+  await dialog.locator('button:has-text("Add")').click();
   const added = page.locator('.plugin-row[data-plugin="picky"] .list-detail').first();
   let detail = null;
   for (let i = 0; i < 120 && detail !== "1 tool"; i++) {

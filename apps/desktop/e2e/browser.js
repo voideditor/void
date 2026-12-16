@@ -1,7 +1,7 @@
 // Drives the agent's browser tools that work through Chrome's DevTools protocol (hover, drag, scroll, keys, select, wait,
 // find, JavaScript, network, upload, close, clicks by point and long pages) through the mock model (--mock-ai), in the
 // built desktop app, hidden, against a local site; then the curated plugins for the user's own Chrome (Chrome DevTools,
-// Playwright): Install shows each one's command, runs it (a stand-in npx) and connects. Usage: node e2e/browser.js
+// Playwright): Add shows each one's command, runs it (a stand-in npx) and connects. Usage: node e2e/browser.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
@@ -313,7 +313,7 @@ const server = http.createServer((req, res) => {
   await until(() => row(PLAYWRIGHT).count(), "the curated plugins");
   const curated = await page.locator(".plugins-scroll section", { has: page.locator('h2.section-label:text-is("All plugins")') }).locator(".plugin-row").evaluateAll((rows) => rows.map((r) => r.dataset.plugin));
   check(curated.includes(CHROME) && curated.indexOf(PLAYWRIGHT) === curated.indexOf(CHROME) + 1, "Plugins lists Chrome DevTools, then Playwright", curated);
-  check(same(await Promise.all([CHROME, PLAYWRIGHT].map((id) => row(id).locator("button").textContent())), ["Install", "Install"]), "each with Install: they run on this computer");
+  check(same(await Promise.all([CHROME, PLAYWRIGHT].map((id) => row(id).locator("button").textContent())), ["Add", "Add"]), "each with Add: they run on this computer");
   check((await row(CHROME).locator(".logo svg path").count()) === 1, "Chrome's logo, bundled");
   const dialog = page.locator(".alert");
   const commands = [
@@ -321,11 +321,11 @@ const server = http.createServer((req, res) => {
     [CHROME, "Chrome DevTools", "npx -y chrome-devtools-mcp --autoConnect --no-usage-statistics"],
   ];
   for (const [id, title, command] of commands) {
-    await row(id).getByRole("button", { name: "Install", exact: true }).click();
+    await row(id).getByRole("button", { name: "Add", exact: true }).click();
     await dialog.waitFor();
     const shown = { title: await dialog.locator(".alert-title").textContent(), command: await dialog.locator(".code").textContent() };
-    check(same(shown, { title: `Install ${title}?`, command }), `Install shows ${title}'s command first: the user's own Chrome`, shown);
-    await dialog.locator('button:has-text("Install")').click();
+    check(same(shown, { title: `Add ${title}?`, command }), `Add shows ${title}'s command first: the user's own Chrome`, shown);
+    await dialog.locator('button:has-text("Add")').click();
     await dialog.waitFor({ state: "detached" });
   }
   const detail = async (id) => (await row(id).locator(".list-detail").first().textContent())?.trim();

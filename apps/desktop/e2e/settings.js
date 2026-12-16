@@ -261,9 +261,9 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Reviewer default", "Interrupt PR bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
-      same([setTo.Permissions, setTo["Interrupt PR bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
-    "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt PR bots Cancel, While agents are running Caffeinate, Analytics Share",
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Reviewer default", "Interrupt PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same([setTo.Permissions, setTo["Interrupt PR reviewers"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
+    "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt PR reviewers Cancel, While agents are running Caffeinate, Analytics Share",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
@@ -404,7 +404,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Reviewer default", "Interrupt PR bots", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Reviewer default", "Interrupt PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics", "Worktree mode"];
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
   /** What each is at first, and the options its list says Default by. */
@@ -431,7 +431,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   // Each list says Default by the one the app has at first (none for the model): nothing's saved here for any but Permissions
   // (Full access), so each other is at it, and the Default said is the app's own.
-  const DEFAULTS = { Permissions: "Ask", "Swarm Manager default": "Spec view", "Agent default": "Chat view", "Reviewer default": "Chat view", "Interrupt PR bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": "Fast copy" };
+  const DEFAULTS = { Permissions: "Ask", "Swarm Manager default": "Spec view", "Agent default": "Chat view", "Reviewer default": "Chat view", "Interrupt PR reviewers": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "Worktree mode": "Fast copy" };
   check(same(marked, Object.fromEntries(PICKERS.map((label) => [label, DEFAULTS[label] ? [DEFAULTS[label]] : []]))), "each Settings dropdown's list says Default by the one it has at first (the model's, none)", marked);
   check(Object.entries(DEFAULTS).every(([label, value]) => label === "Permissions" || atFirst[label] === value), "and each, nothing saved for it here, is at that one: the app's own default", atFirst);
   // Default at its option's right, in --faint, as a menu's key is; never in the pill.

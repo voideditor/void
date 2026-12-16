@@ -1,14 +1,14 @@
 /**
  * The Organized swarms demo's simulations (previews-demo.tsx), each agent's page one of them, drawn live into its canvas:
- * Orbits (a star, its planets, a moon and a comet, all under each other's gravity, each with its trail), Fluid Simulation
- * (dye in a fluid, stirred by three jets going round) and Slingshot (a probe swinging round a planet as it passes, and leaving
- * faster). Each runs only while its page is open and in view, a frame's worth of time a frame; with reduced motion, one frame
+ * Orbits (a star, its planets, a moon and a comet, all under each other's gravity, each with its trail), Rings (a moon
+ * torn apart by its planet, its pieces winding round into a ring) and Slingshot (a probe swinging round a planet as it passes,
+ * and leaving faster). Each runs only while its page is open and in view, a frame's worth of time a frame; with reduced motion, one frame
  * of it, still. Their star and planets are elements in CSS (worlds.ts, worlds.css) over the canvas, placed each frame.
  */
 
-import { JUPITER, MOON, PLANETS as WORLDS, starElement, worldElement } from "./worlds";
+import { JUPITER, MOON, PLANETS as WORLDS, SATURN, starElement, worldElement } from "./worlds";
 
-export type SimKind = "orbits" | "ink" | "slingshot";
+export type SimKind = "orbits" | "rings" | "slingshot";
 
 /**
  * A simulation: its bodies in CSS put into `layer` (over the canvas), sized to its canvas's pixels, moved on by real seconds,
@@ -22,13 +22,13 @@ interface Sim {
   stat(): string;
 }
 
-const MAKE: Record<SimKind, () => Sim> = { orbits, ink, slingshot };
+const MAKE: Record<SimKind, () => Sim> = { orbits, rings, slingshot };
 
 /**
- * How many seconds of each run before it's first drawn, so it's never seen blank (its trails, its dye, its probe there): a
+ * How many seconds of each run before it's first drawn, so it's never seen blank (its trails, its moon coming apart, its probe there): a
  * moment that shows what it is. Drawn still at that, with reduced motion.
  */
-const STILL: Record<SimKind, number> = { orbits: 7, ink: 1.5, slingshot: 1.9 };
+const STILL: Record<SimKind, number> = { orbits: 7, rings: 1.2, slingshot: 1.9 };
 
 /**
  * Runs `kind` in `canvas`, its bodies in `layer` over it, from STILL's seconds in, drawn at once: then a frame each animation
@@ -64,7 +64,7 @@ export function runSim(canvas: HTMLCanvasElement, layer: HTMLElement, kind: SimK
     return true;
   };
   const pose = () => {
-    // in steps of a 30th of a second (half a frame's cost, a fluid's being the dearest)
+    // in steps of a 30th of a second
     for (let t = 0; t < STILL[kind]; t += 1 / 30) sim.step(1 / 30);
     sim.draw(ctx);
     report();
@@ -382,193 +382,183 @@ function orbits(): Sim {
   };
 }
 
-// ---- Fluid Simulation (its id, ink): dye in a fluid on a grid of 4-point cells (stable fluids: semi-Lagrangian advection, a
-// pressure solve, vorticity confinement for its curls), three jets going round the middle a third of a turn apart, each
-// blowing its color.
+// ---- Rings: a moon too near its planet, inside its Roche limit, torn apart: each piece of it goes round on its own, under the
+// planet's pull alone, the nearer ones faster, so the moon draws out into an arc that winds round into a ring, flattening as
+// its pieces knock together. Seen from a little above the ring's plane: its far side behind the planet (and, opposite the
+// sun, in its shadow), its near side in front. Once it's a ring it fades, and a moon comes in again: a loop. Lengths in the
+// canvas's shorter side, the planet in the middle; x right, y up (the planet's axis), z away from us, in the ring's plane.
 
-const JETS = [
-  [1, 0.24, 0.6],
-  [0.2, 0.72, 1],
-  [1, 0.64, 0.18],
-];
-/** Dye to light: each channel's density through 1 − e^(−1.6d), 256 steps to a unit of it */
-const TONE = Uint8ClampedArray.from({ length: 1024 }, (_, i) => 255 * (1 - Math.exp((-1.6 * i) / 256)));
+const RING_PLANET = 0.13;
+/** Where the moon's middle starts, how big it is, and in how many pieces */
+const RING_MOON_AT = 0.24;
+const RING_MOON = 0.034;
+const RING_PIECES = 4000;
+/** How far above the ring's plane it's seen from (radians) */
+const RING_TILT = 0.36;
+/** Seconds the moon takes to go round, where it starts */
+const RING_ROUND = 2.4;
+const RING_GM = ((2 * Math.PI) / RING_ROUND) ** 2 * RING_MOON_AT ** 3;
+/** How long it runs (a ring by then), fades, and is gone a moment, before a moon again; and a moon's fading in (seconds) */
+const RING_RUN = 9;
+const RING_FADE = 1;
+const RING_REST = 0.4;
+const RING_IN = 0.5;
+/** The sun's way, as seen (right, up, toward us): from the upper left, a little in front */
+const RING_SUN = [-0.62, 0.42, 0.66].map((c, _, v) => c / Math.hypot(...v));
 
-function ink(): Sim {
-  let nx = 8;
-  let ny = 8;
-  let cell = 1;
+function rings(): Sim {
+  let w = 1;
+  let h = 1;
+  let dpr = 1;
+  let unit = 1;
+  let ground: HTMLCanvasElement | null = null;
+  let planet: HTMLElement | null = null;
+  let front: HTMLCanvasElement | null = null;
+  /**
+   * Each piece's place (x, y, z) and speed; how bright it is in the moon (lit as its side of the moon is) and on its own (once
+   * it's broken away); and the order they're drawn in (the moon's far side first, so its near side's over it)
+   */
+  const at = new Float32Array(RING_PIECES * 3);
+  const go = new Float32Array(RING_PIECES * 3);
+  const lit = new Float32Array(RING_PIECES);
+  const bright = new Float32Array(RING_PIECES);
+  let order: number[] = [];
   let t = 0;
-  const grid = () => new Float32Array(nx * ny);
-  let u = grid();
-  let v = grid();
-  let u0 = grid();
-  let v0 = grid();
-  let p = grid();
-  let div = grid();
-  let curl = grid();
-  let dye = [grid(), grid(), grid()];
-  let next = [grid(), grid(), grid()];
-  let small: HTMLCanvasElement | null = null;
-  let image: ImageData | null = null;
-
-  /** `src` carried along the flow for `dt`, into `out`: each cell takes what was where its flow came from. */
-  const advect = (out: Float32Array, src: Float32Array, dt: number) => {
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i;
-        const x = Math.min(nx - 1.001, Math.max(0, i - dt * u[k]));
-        const y = Math.min(ny - 1.001, Math.max(0, j - dt * v[k]));
-        const i0 = x | 0;
-        const j0 = y | 0;
-        const fx = x - i0;
-        const fy = y - j0;
-        const k0 = j0 * nx + i0;
-        out[k] = (src[k0] * (1 - fx) + src[k0 + 1] * fx) * (1 - fy) + (src[k0 + nx] * (1 - fx) + src[k0 + nx + 1] * fx) * fy;
+  const rand = random(17);
+  /**
+   * A moon: its pieces through a ball, its middle at RING_MOON_AT, on the near side, to the left; going round as one, as a
+   * moon held to its planet does (its near side always toward it), but each a little nearer the speed for where it is, and
+   * each a little off it (as it breaks, its pieces knock apart), so they spread into a broad ring, not a few strands.
+   */
+  const begin = () => {
+    t = 0;
+    const a0 = (-2 * Math.PI) / 3;
+    const cx = RING_MOON_AT * Math.cos(a0);
+    const cz = RING_MOON_AT * Math.sin(a0);
+    const spin = (2 * Math.PI) / RING_ROUND;
+    for (let i = 0; i < RING_PIECES; i++) {
+      let dx = 0;
+      let dy = 0;
+      let dz = 0;
+      do {
+        dx = 2 * rand() - 1;
+        dy = 2 * rand() - 1;
+        dz = 2 * rand() - 1;
+      } while (dx * dx + dy * dy + dz * dz > 1);
+      const x = cx + dx * RING_MOON;
+      const y = dy * RING_MOON;
+      const z = cz + dz * RING_MOON;
+      const r = Math.hypot(x, z);
+      // round its planet: as one with the moon, mostly at the speed for its own distance
+      const speed = (0.85 * Math.sqrt(RING_GM / r) + 0.15 * spin * r) * (1 + 0.07 * (rand() - 0.5));
+      const out = speed * 0.05 * (rand() - 0.5);
+      at.set([x, y, z], i * 3);
+      go.set([(-z / r) * speed + (x / r) * out, 0, (x / r) * speed + (z / r) * out], i * 3);
+      // its side of the moon, as seen, toward the sun or away
+      const d = Math.hypot(dx, dy, dz) || 1;
+      const [sx, sy, sz] = RING_SUN;
+      const facing = (dx * sx + (dy * Math.cos(RING_TILT) + dz * Math.sin(RING_TILT)) * sy + (-dz * Math.cos(RING_TILT) + dy * Math.sin(RING_TILT)) * sz) / d;
+      lit[i] = Math.max(0.1, Math.min(1, 0.3 + 0.75 * facing)) * (0.8 + 0.2 * rand());
+      bright[i] = 0.4 + 0.6 * rand();
+    }
+    const depth = (i: number) => -at[i * 3 + 2] * Math.cos(RING_TILT) + at[i * 3 + 1] * Math.sin(RING_TILT);
+    order = Array.from({ length: RING_PIECES }, (_, i) => i).sort((a, b) => depth(a) - depth(b));
+  };
+  begin();
+  /** Every piece on by `dt` (leapfrog) under the planet's pull, its rise and fall out of the plane damped (they knock together). */
+  const move = (dt: number) => {
+    const damp = Math.exp(-0.55 * dt);
+    for (let k = 0; k < RING_PIECES * 3; k += 3) {
+      for (const half of [0, 1]) {
+        const x = at[k];
+        const y = at[k + 1];
+        const z = at[k + 2];
+        const d2 = x * x + y * y + z * z;
+        const f = (-RING_GM / (d2 * Math.sqrt(d2))) * (dt / 2);
+        go[k] += x * f;
+        go[k + 1] += y * f;
+        go[k + 2] += z * f;
+        if (half) break;
+        at[k] += go[k] * dt;
+        at[k + 1] += go[k + 1] * dt;
+        at[k + 2] += go[k + 2] * dt;
       }
+      go[k + 1] *= damp;
+      at[k + 1] *= damp;
     }
   };
-  /** A jet at (x, y): the flow there drawn toward its (fx, fy), its color laid down, both fading out round it. */
-  const jet = (x: number, y: number, fx: number, fy: number, color: number[], amount: number, dt: number) => {
-    const reach = 7;
-    for (let j = Math.max(1, Math.floor(y - reach)); j <= Math.min(ny - 2, Math.ceil(y + reach)); j++) {
-      for (let i = Math.max(1, Math.floor(x - reach)); i <= Math.min(nx - 2, Math.ceil(x + reach)); i++) {
-        const near = Math.exp(-((i - x) ** 2 + (j - y) ** 2) / 6);
-        if (near < 0.01) continue;
-        const k = j * nx + i;
-        const pull = Math.min(1, dt * 10) * near;
-        u[k] += (fx - u[k]) * pull;
-        v[k] += (fy - v[k]) * pull;
-        for (let c = 0; c < 3; c++) dye[c][k] += color[c] * amount * near * dt;
-      }
-    }
-  };
-  /** Vorticity confinement: each curl turned up a little, so the flow's eddies keep their shape. */
-  const confine = (dt: number) => {
-    for (let j = 1; j < ny - 1; j++) {
-      for (let i = 1; i < nx - 1; i++) {
-        const k = j * nx + i;
-        curl[k] = 0.5 * (v[k + 1] - v[k - 1] - (u[k + nx] - u[k - nx]));
-      }
-    }
-    for (let j = 2; j < ny - 2; j++) {
-      for (let i = 2; i < nx - 2; i++) {
-        const k = j * nx + i;
-        const gx = 0.5 * (Math.abs(curl[k + 1]) - Math.abs(curl[k - 1]));
-        const gy = 0.5 * (Math.abs(curl[k + nx]) - Math.abs(curl[k - nx]));
-        const f = (18 * curl[k] * dt) / (Math.hypot(gx, gy) + 1e-5);
-        u[k] = Math.max(-150, Math.min(150, u[k] + gy * f));
-        v[k] = Math.max(-150, Math.min(150, v[k] - gx * f));
-      }
-    }
-  };
-  /** The flow made to neither gather nor thin anywhere: its pressure solved for (Gauss–Seidel, from the last), its push taken off. */
-  const project = () => {
-    for (let j = 1; j < ny - 1; j++) {
-      for (let i = 1; i < nx - 1; i++) {
-        const k = j * nx + i;
-        div[k] = -0.5 * (u[k + 1] - u[k - 1] + v[k + nx] - v[k - nx]);
-      }
-    }
-    for (let pass = 0; pass < 14; pass++) {
-      for (let j = 1; j < ny - 1; j++) {
-        for (let i = 1; i < nx - 1; i++) {
-          const k = j * nx + i;
-          p[k] = (div[k] + p[k - 1] + p[k + 1] + p[k - nx] + p[k + nx]) / 4;
-        }
-      }
-      for (let i = 0; i < nx; i++) {
-        p[i] = p[i + nx];
-        p[(ny - 1) * nx + i] = p[(ny - 2) * nx + i];
-      }
-      for (let j = 0; j < ny; j++) {
-        p[j * nx] = p[j * nx + 1];
-        p[j * nx + nx - 1] = p[j * nx + nx - 2];
-      }
-    }
-    for (let j = 1; j < ny - 1; j++) {
-      for (let i = 1; i < nx - 1; i++) {
-        const k = j * nx + i;
-        u[k] -= 0.5 * (p[k + 1] - p[k - 1]);
-        v[k] -= 0.5 * (p[k + nx] - p[k - nx]);
-      }
-    }
-    // the walls: nothing flows through them
-    for (let i = 0; i < nx; i++) u[i] = v[i] = u[(ny - 1) * nx + i] = v[(ny - 1) * nx + i] = 0;
-    for (let j = 0; j < ny; j++) u[j * nx] = v[j * nx] = u[j * nx + nx - 1] = v[j * nx + nx - 1] = 0;
+  /** How much of a full turn the pieces cover, in degrees (by fives) */
+  const round = () => {
+    const bins = new Uint16Array(72);
+    for (let k = 0; k < RING_PIECES * 3; k += 3) bins[Math.floor(((Math.atan2(at[k + 2], at[k]) / (2 * Math.PI)) * 72 + 72) % 72)]++;
+    return bins.reduce((n, b) => n + (b >= 3 ? 5 : 0), 0);
   };
   return {
-    // no bodies: dye alone
-    mount() {},
-    resize(w, h, dpr) {
-      cell = Math.round(4 * dpr);
-      nx = Math.max(8, Math.ceil(w / cell));
-      ny = Math.max(8, Math.ceil(h / cell));
-      u = grid();
-      v = grid();
-      u0 = grid();
-      v0 = grid();
-      p = grid();
-      div = grid();
-      curl = grid();
-      dye = [grid(), grid(), grid()];
-      next = [grid(), grid(), grid()];
-      small = document.createElement("canvas");
-      small.width = nx;
-      small.height = ny;
-      image = small.getContext("2d")?.createImageData(nx, ny) ?? null;
-      t = 0;
+    mount(layer) {
+      planet = worldElement(SATURN, 30);
+      light(planet, RING_SUN[0], -RING_SUN[1]);
+      front = document.createElement("canvas");
+      front.className = "pv-sim-front";
+      layer.replaceChildren(planet, front);
+    },
+    resize(width, height, ratio) {
+      w = width;
+      h = height;
+      dpr = ratio;
+      unit = Math.min(w, h);
+      ground = starfield(w, h, dpr, 23);
+      if (front) {
+        front.width = w;
+        front.height = h;
+      }
+      if (planet) {
+        planet.style.setProperty("--r", `${(RING_PLANET * unit) / dpr}px`);
+        place(planet, w / 2, h / 2, dpr);
+      }
     },
     step(dt) {
-      if (dt <= 0) return;
       t += dt;
-      const span = Math.min(nx, ny);
-      JETS.forEach((color, n) => {
-        const at = t * 0.25 + (n * Math.PI * 2) / 3;
-        const x = nx / 2 + Math.cos(at) * span * 0.36;
-        const y = ny / 2 + Math.sin(at) * span * 0.36;
-        // across the middle, a little to one side of it, so the three streams wind up together; their strength rising and falling
-        const heading = at + Math.PI + 0.35;
-        const strength = 0.7 + 0.3 * Math.sin(t * 1.4 + n * 2.1);
-        jet(x, y, Math.cos(heading) * 90 * strength, Math.sin(heading) * 90 * strength, color, 10 * strength, dt);
-      });
-      confine(dt);
-      advect(u0, u, dt);
-      advect(v0, v, dt);
-      [u, u0] = [u0, u];
-      [v, v0] = [v0, v];
-      project();
-      const fade = 0.993 ** (dt * 60);
-      const slow = 0.998 ** (dt * 60);
-      for (let c = 0; c < 3; c++) {
-        advect(next[c], dye[c], dt);
-        [dye[c], next[c]] = [next[c], dye[c]];
-        const d = dye[c];
-        for (let k = 0; k < d.length; k++) d[k] *= fade;
-      }
-      for (let k = 0; k < u.length; k++) {
-        u[k] *= slow;
-        v[k] *= slow;
-      }
+      if (t >= RING_RUN + RING_FADE + RING_REST) begin();
+      else if (t < RING_RUN + RING_FADE) for (let left = dt; left > 1e-9; left -= 1 / 240) move(Math.min(1 / 240, left));
     },
     draw(ctx) {
-      const g = small?.getContext("2d");
-      if (!small || !image || !g) return;
-      const [r, gr, b] = dye;
-      const data = image.data;
-      for (let k = 0, o = 0; k < r.length; k++, o += 4) {
-        data[o] = TONE[Math.min(1023, (r[k] * 256) | 0)];
-        data[o + 1] = TONE[Math.min(1023, (gr[k] * 256) | 0)];
-        data[o + 2] = TONE[Math.min(1023, (b[k] * 256) | 0)];
-        data[o + 3] = 255;
-      }
-      g.putImageData(image, 0, 0);
       ctx.globalAlpha = 1;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(small, 0, 0, nx * cell, ny * cell);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, w, h);
+      if (ground) ctx.drawImage(ground, 0, 0);
+      const near = front?.getContext("2d");
+      near?.clearRect(0, 0, w, h);
+      const fade = t < RING_IN ? t / RING_IN : t < RING_RUN ? 1 : Math.max(0, 1 - (t - RING_RUN) / RING_FADE);
+      if (fade <= 0) return;
+      const ct = Math.cos(RING_TILT);
+      const st = Math.sin(RING_TILT);
+      const [sx, sy, sz] = RING_SUN;
+      const R2 = RING_PLANET * RING_PLANET;
+      const size = 1.4 * dpr;
+      // lit as the moon is, at first; then each piece as it is, once it's broken away
+      const apart = Math.min(1, Math.max(0, (t - 0.5) / 2.5));
+      ctx.fillStyle = "#efe7d6";
+      if (near) near.fillStyle = "#efe7d6";
+      for (const i of order) {
+        const x = at[i * 3];
+        const y = at[i * 3 + 1];
+        const z = at[i * 3 + 2];
+        // as seen: across, up (the far side higher), toward us
+        const up = y * ct + z * st;
+        const toward = -z * ct + y * st;
+        // in the planet's shadow: behind it from the sun, within its radius of the line through it
+        const s = x * sx + up * sy + toward * sz;
+        const shade = s < 0 && x * x + up * up + toward * toward - s * s < R2 ? 0.12 : 1;
+        const g = toward > 0 ? near : ctx;
+        if (!g) continue;
+        g.globalAlpha = 0.92 * (lit[i] + (bright[i] - lit[i]) * apart) * shade * fade;
+        g.fillRect(w / 2 + x * unit - size / 2, h / 2 - up * unit - size / 2, size, size);
+      }
+      ctx.globalAlpha = 1;
+      if (near) near.globalAlpha = 1;
     },
-    stat: () => `${nx} × ${ny} cells`,
+    stat: () => `${RING_PIECES.toLocaleString("en-US")} pieces · ${round()}° round`,
   };
 }
 

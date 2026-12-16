@@ -1185,7 +1185,7 @@
   }
 }
 /* The Braille cube (ui/VoidBraille.tsx): the Void cube in Braille dots, tumbling, drawn on a canvas as round dots, in the color
-   around it: large, 3 apart (72 by 78); small, 1.5 apart (15 by 18). */
+   around it: large, 3 apart (63 by 75); small, 1.5 apart (13.5 by 16.5). */
 .void-braille {
   display: block;
   flex: none;

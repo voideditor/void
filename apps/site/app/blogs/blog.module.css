@@ -10,9 +10,9 @@
   text-decoration: none;
 }
 
-.postLink:hover h2 {
-  text-decoration: underline;
-  text-underline-offset: var(--blog-space);
+/* Pointed at: a rounded gray behind it, as a tab's in the app (the header's links' gray), its words where they were. */
+.postLink:hover {
+  background: #161618;
 }
 
 .title {
@@ -37,12 +37,15 @@
 }
 
 .posts li {
-  border-top: 1px solid var(--line);
+  padding: var(--blog-space) 0;
 }
 
+/* As far in as its gray reaches out, so its words line up with the page's; posts a little apart, no line between. */
 .postLink {
   display: block;
-  padding: calc(var(--blog-space) * 6) 0;
+  margin: 0 calc(var(--blog-space) * -3);
+  padding: calc(var(--blog-space) * 5) calc(var(--blog-space) * 3);
+  border-radius: var(--blog-radius);
 }
 
 .postLink h2 {

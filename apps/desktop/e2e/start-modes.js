@@ -1,6 +1,6 @@
 // The view new chats start in (docs/design.md, Settings; Settings › Toggles): each kind's default, Chat view or Spec
 // view, picked as a chat's is: Swarm Managers' Spec view at first (none saved), agents' and reviewers' Chat view. A task sent
-// from its board's box starts in Spec; an agent added (+), a branch's agent (start_branch) and a reviewer (start_reviewer) in
+// from its board's box starts in Spec; an agent added (+), a branch's agent (start_agent) and a reviewer (start_reviewer) in
 // Chat. Each default picked the other way (kept in chat-settings.json), the next of its kind starts the other way. Driven
 // through the built app, hidden, with --mock-ai.
 // Usage: node e2e/start-modes.js
@@ -168,8 +168,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   await openNotes();
   const agent1 = await addAgent();
   check(agent1.mode === "legacy" && agent1.shows === "Chat view", "an agent added (+): in Chat mode", agent1);
-  const branch1 = await tell('/tool start_branch {"title":"Draft the intro","prompt":"Draft the intro."}', (t) => t.role === "agent" && t.title === "Draft the intro");
-  check(branch1?.mode === "legacy", "a branch's agent (start_branch): in Chat mode", branch1 && { mode: branch1.mode });
+  const branch1 = await tell('/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}', (t) => t.role === "agent" && t.title === "Draft the intro");
+  check(branch1?.mode === "legacy", "a branch's agent (start_agent): in Chat mode", branch1 && { mode: branch1.mode });
   const reviewer1 = await tell('/tool start_reviewer {"instructions":"Check the notes read well."}', (t) => t.role === "reviewer");
   check(reviewer1?.mode === "legacy", "a reviewer (start_reviewer): in Chat mode", reviewer1 && { mode: reviewer1.mode });
 
@@ -194,8 +194,8 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   await openNotes();
   const agent2 = await addAgent();
   check(agent2.mode === "spec" && agent2.shows === "Spec view", "then an agent added (+): in Spec mode", agent2);
-  const branch2 = await tell('/tool start_branch {"title":"Draft the outro","prompt":"Draft the outro."}', (t) => t.role === "agent" && t.title === "Draft the outro");
-  check(branch2?.mode === "spec", "a branch's agent (start_branch): in Spec mode", branch2 && { mode: branch2.mode });
+  const branch2 = await tell('/tool start_agent {"title":"Draft the outro","prompt":"Draft the outro."}', (t) => t.role === "agent" && t.title === "Draft the outro");
+  check(branch2?.mode === "spec", "a branch's agent (start_agent): in Spec mode", branch2 && { mode: branch2.mode });
   const reviewer2 = await tell('/tool start_reviewer {"instructions":"Check the outro reads well."}', (t) => t.role === "reviewer" && t.id !== reviewer1?.id);
   check(reviewer2?.mode === "spec", "a reviewer (start_reviewer): in Spec mode", reviewer2 && { mode: reviewer2.mode });
   const task2 = await sendTask("Ship the launch");

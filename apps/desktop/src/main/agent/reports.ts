@@ -8,13 +8,16 @@ import type { CommandEnded, SubagentEnded } from "../tasks";
 import type { CommandRan } from "../terminal";
 
 /**
- * An agent's report to the chat that set it working (docs/design.md, A task; A chat's messages): a branch's agent's to its
- * Swarm Manager, each turn of its that the manager began (agent/branches.ts), and a background agent's (a subagent in the
+ * An agent's report to the chat that set it working (docs/design.md, A task; A chat's messages): a task's agent's to its
+ * Swarm Manager, each turn of its that the manager began, held till none of the turns the manager began goes on and then sent
+ * together (agent/branches.ts), and its messages to it as it works (message_manager); a background agent's (a subagent in the
  * background) or a background command's to its chat, as it ends (subagentEnded, commandEnded). A message in that chat from
- * the app, not the user, "[agent report] Add the page finished", then what it did, which starts the chat's turn. One that
- * comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the chat's been shown what
- * it says since (list_branches, wait_for_branches; task_output); that reply stopped, it waits for the chat's next turn. What a
- * command the user ran from a chat's reply printed comes the same way, but starts no turn (terminalRan).
+ * the app, not the user, "[agent report] Add the page finished", then what it did, which starts the chat's turn (several
+ * at once, one turn for them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and
+ * goes then unless the chat's been shown what it says since (list_agents, wait_for_agents, stop_agent; task_output); that
+ * reply stopped, it waits for the chat's next turn. A message the manager sends one of its agents while it replies
+ * (message_agent) waits the same way. What a command the user ran from a chat's reply printed comes the same way, but starts
+ * no turn (terminalRan).
  */
 
 /** How much of the end of what a background command printed its report quotes. */
@@ -25,7 +28,7 @@ const OUTPUT_CHARS = 3000;
 const RAN_LINES = 200;
 const RAN_CHARS = 20_000;
 
-/** A report: what it's of (a branch's worktree, a background task), when that ended, its text, and whether it starts a turn. */
+/** A report: what it's of (an agent's worktree, a background task, a message), when that ended, its text, and whether it starts a turn. */
 type Report = { of: string; at: number; text: string; wake: boolean };
 /** A chat's: the reports that came as it replied. */
 const held = new Map<string, Report[]>();
@@ -34,7 +37,7 @@ const seen = new Map<string, number>();
 /** A chat's: when the user last stopped its reply. */
 const stopped = new Map<string, number>();
 
-/** The chat's been shown that what a report's of ended (list_branches, task_output): a report of it held for it isn't sent. */
+/** The chat's been shown that what a report's of ended (list_agents, task_output): a report of it held for it isn't sent. */
 export function shown(of: string): void {
   seen.set(of, Date.now());
 }
@@ -58,6 +61,12 @@ async function post(chat: string, text: string, wake: boolean): Promise<void> {
   else emit("chat:saved", chat);
 }
 
+/** Reports as the chat's next messages, in turn: the last of them that starts a turn starts it, once those before it are in. */
+async function postAll(chat: string, reports: { text: string; wake: boolean }[]): Promise<void> {
+  const last = reports.map((r) => r.wake).lastIndexOf(true);
+  for (const [i, r] of reports.entries()) await post(chat, r.text, i === last);
+}
+
 /** A report to `chat`: it starts the chat's turn (`wake`; else it's for the next), or, while it's replying, waits for that reply's end. */
 async function arrived(chat: string, r: Report): Promise<void> {
   // Not replying: it starts its turn, unless the user stopped the one it was in since (as a report held for it would wait).
@@ -73,7 +82,18 @@ export async function reportsHeld(chat: string, outcome: ReplyOutcome): Promise<
   if (outcome === "stopped") stopped.set(chat, Date.now());
   const reports = held.get(chat) ?? [];
   held.delete(chat);
-  for (const r of reports) if ((seen.get(r.of) ?? 0) < r.at) await post(chat, r.text, r.wake && outcome !== "stopped");
+  const unseen = reports.filter((r) => (seen.get(r.of) ?? 0) < r.at);
+  await postAll(chat, unseen.map((r) => ({ text: r.text, wake: r.wake && outcome !== "stopped" })));
+}
+
+/**
+ * Reports to `chat`, together (a Swarm Manager's agents', agent/branches.ts): all in, then one turn for them all; or, while
+ * it's replying, each waits for that reply's end. One of what it's been shown since isn't sent.
+ */
+export async function reportAll(chat: string, reports: { of: string; at: number; text: string }[]): Promise<void> {
+  const unseen = reports.filter((r) => (seen.get(r.of) ?? 0) < r.at);
+  if (!replyingThreads().includes(chat)) return postAll(chat, unseen.map((r) => ({ text: r.text, wake: (stopped.get(chat) ?? 0) < r.at })));
+  for (const r of unseen) held.set(chat, [...(held.get(chat) ?? []).filter((h) => h.of !== r.of), { ...r, wake: true }]);
 }
 
 /**

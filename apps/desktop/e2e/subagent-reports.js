@@ -3,9 +3,11 @@
 // chat from the app, "[agent report] Background agent … finished", which starts its turn: each as it ends, not once all have;
 // one that ends while the chat works on comes once that turn ends, not into it, and not at all if task_output gave the chat
 // its report meanwhile; one that failed says so; none for one task_stop stopped; the chat stopped with one waiting, it's left
-// in its chat for its next turn, which it doesn't start. A branch's agent with one at work isn't done: its own report to its
-// Swarm Manager comes once that one's report has woken it and that turn's over. (reports.js checks the report's kind: how
-// another chat reads it, no item in Spec view.)
+// in its chat for its next turn, which it doesn't start. One that's ended takes a follow-up (message_background_agent),
+// going on with its conversation, in a run of its own, waited for or in the background (its report as any one's); one still
+// at work doesn't. A task's agent with one at work isn't done: its own report to its Swarm Manager comes once that one's
+// report has woken it and that turn's over. (reports.js checks the report's kind: how another chat reads it, no item in
+// Spec view.)
 // Usage: node e2e/subagent-reports.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -59,7 +61,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 const started = [];
 const background = (description, prompt) => {
   started.push(description);
-  return tool("agent", { description, prompt, run_in_background: true });
+  return tool("start_background_agent", { description, prompt, run_in_background: true });
 };
 const taskOf = (description) => `task-${started.indexOf(description) + 1}`;
 const kinds = (messages) => messages.map((m) => (m.role === "assistant" ? "reply" : m.text.startsWith("[agent report] ") ? "report" : "message"));
@@ -129,7 +131,7 @@ const firstLine = (m) => m.text.split("\n")[0];
 
   // ---- one that ends while the chat works on: its report once that turn ends, not into it
   let had = saved(M).messages.length;
-  await send(`${background("Quick two", "Say hi again")}\n${tool("agent", { description: "Think it over", prompt: LONG })}`);
+  await send(`${background("Quick two", "Say hi again")}\n${tool("start_background_agent", { description: "Think it over", prompt: LONG })}`);
   await until(async () => (await atWork(M)) > 0, "the quick one at work");
   await until(async () => (await atWork(M)) === 0, "the quick one's end");
   const midTurn = await replying(M);
@@ -169,7 +171,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   // ---- the chat stopped with a report waiting for its turn to end: the report's in its chat, for its next turn, which it
   // doesn't start
   count = reports().length;
-  await send(`${background("Quick three", "Say hi once more")}\n${tool("agent", { description: "Think it over", prompt: LONG })}`);
+  await send(`${background("Quick three", "Say hi once more")}\n${tool("start_background_agent", { description: "Think it over", prompt: LONG })}`);
   await until(async () => (await atWork(M)) > 0, "the third quick one at work");
   await until(async () => (await atWork(M)) === 0, "its end");
   const stillWorking = await replying(M);
@@ -181,10 +183,33 @@ const firstLine = (m) => m.text.split("\n")[0];
   const last = saved(M).messages.at(-1);
   check(stillWorking && firstLine(last) === "[agent report] Background agent Quick three finished" && word === "chat:saved" && !(await replying(M)), "stopped as one waited, the chat has the report in it, and no turn started for it", { stillWorking, last: firstLine(last), word, replying: await replying(M) });
 
+  // ---- a follow-up to one that's ended (message_background_agent), waited for: it goes on with its conversation (the mock's
+  // "/messages" says what it was sent), in a run of its own; its line in the chat
+  had = saved(M).messages.length;
+  await send(tool("message_background_agent", { id: taskOf("Quick one"), message: "/messages" }));
+  await turnOver(had, "the turn that waited for the follow-up");
+  const followed = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-message_background_agent")?.output;
+  const sent = followed?.report?.split("\n\n") ?? [];
+  check(/^waited-\d+$/.test(followed?.task ?? "") && sent[0]?.startsWith("user: Say hi") && sent[1]?.startsWith("assistant: ") && sent.at(-1) === "user: /messages", "a follow-up goes on with its conversation: what it was asked and said before, then the follow-up", followed);
+  const followLine = await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "a background agent" }).last().textContent();
+  check(followLine === "Messaged a background agent", "its line in the chat", followLine);
+
+  // ---- one in the background: its report as any one's; one still at work takes none
+  count = reports().length;
+  await send(`${background("Busy one", LONG)}\n${tool("message_background_agent", { id: taskOf("Busy one"), message: "hi" })}\n${tool("message_background_agent", { id: taskOf("Quick one"), message: "Say bye", run_in_background: true })}`);
+  // The follow-up's run, a background task too: the next after the busy one's.
+  started.push("Quick one, again");
+  await reported(count + 2, "the follow-up's report and the busy one's, answered");
+  const turnParts = saved(M).messages.findLast((m) => m.parts?.some((p) => p.type === "tool-message_background_agent"))?.parts ?? [];
+  const refused = turnParts.find((p) => p.type === "tool-message_background_agent" && p.state === "output-error");
+  check(refused?.errorText?.includes("is still working"), "one still at work takes no follow-up, saying why", refused);
+  const followReport = reports().slice(count).find((m) => m.text.includes("> Say bye"));
+  check(followReport?.text.startsWith("[agent report] Background agent Quick one finished\n") && followReport.text.includes(`- Background task: ${taskOf("Quick one, again")}`), "the follow-up in the background reports as it ends, as the background agent it goes on from, its run's task its own", followReport?.text);
+
   // ---- a branch's agent that ends its turn with a background agent at work isn't done: the background agent's report wakes
   // it, and once that turn's over, its own report goes to the Swarm Manager
   count = reports().length;
-  await send(tool("start_branch", { title: "Branch one", prompt: background("Branch helper", LONG) }));
+  await send(tool("start_agent", { title: "Branch one", prompt: background("Branch helper", LONG) }));
   const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "Branch one"), "the branch's agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "the branch's agent's first turn");
   const helping = await atWork(agent.id);

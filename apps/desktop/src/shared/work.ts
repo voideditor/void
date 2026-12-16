@@ -1,8 +1,9 @@
 import type { UIMessage } from "ai";
 
 /**
- * What a chat's agent set working beside its replies (main/tasks.ts): a background agent (the agent tool's, in the background or
- * waited for) or a command run in the background, from when it started to when it ended. Over the chat's input box, what's still
+ * What a chat's agent set working beside its replies (main/tasks.ts): a background agent (start_background_agent's, or a
+ * follow-up's, message_background_agent's: in the background or waited for) or a command run in the background, from when it
+ * started to when it ended. Over the chat's input box, what's still
  * going (docs/design.md, Running); each opens in the side column (A run).
  */
 export interface WorkItem {

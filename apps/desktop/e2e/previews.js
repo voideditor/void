@@ -4,7 +4,7 @@
 // a reply's link to it, with the preview's icon, opening it beside the chat; its server stopped, then started again by its link
 // (on whatever port is free then), also after the app restarts; made again under its title, the same link; a server that never
 // serves on PORT, or stops, told to the agent; a link to a preview this computer doesn't have; the Swarm Manager told to start
-// branches wherever it can and link their previews, which list_branches gives; its chat archived, its server stopped.
+// branches wherever it can and link their previews, which list_agents gives; its chat archived, its server stopped.
 // Usage: node e2e/previews.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -223,17 +223,17 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(popup.includes("Couldn’t open the preview"), "a link to a preview this computer doesn't have says so", popup);
   await page.keyboard.press("Escape");
 
-  // ---- a branch's agent's preview: list_branches gives its link, beside its chat's. Its turns here are waited for in the turns
-  // that begin them (wait_for_branches), which shows the Swarm Manager the branch: no report of them after.
-  const waitFor = (call) => `${tool(...call)}\n${tool("wait_for_branches", { timeout_seconds: 60 })}`;
+  // ---- a branch's agent's preview: list_agents gives its link, beside its chat's. Its turns here are waited for in the turns
+  // that begin them (wait_for_agents), which shows the Swarm Manager the branch: no report of them after.
+  const waitFor = (call) => `${tool(...call)}\n${tool("wait_for_agents", { timeout_seconds: 60 })}`;
   const outputOf = (message, name) => message.parts.findLast((p) => p.type === `tool-${name}`)?.output;
-  const started = (await ask(waitFor(["start_branch", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }]))).reply;
-  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_branch")?.worktree);
-  r = { out: outputOf(started, "wait_for_branches") };
-  const listed = r.out?.branches?.[0];
+  const started = (await ask(waitFor(["start_agent", { title: "Add pricing", prompt: tool("start_preview", { title: "Pricing", html: "<h1>Pricing</h1>" }) }]))).reply;
+  const branchChat = threads().find((t) => t.worktreePath === outputOf(started, "start_agent")?.worktree);
+  r = { out: outputOf(started, "wait_for_agents") };
+  const listed = r.out?.agents?.[0];
   check(
     listed?.link === `[Add pricing](void-desktop://chat/${branchChat?.id})` && listed.previews?.length === 1 && new RegExp(`^\\[Pricing\\]\\(void-desktop://chat/${branchChat?.id}/preview/[0-9a-f-]{36}\\)$`).test(listed.previews[0].link) && listed.previews[0].title === "Pricing",
-    "list_branches gives a branch's chat's link and its previews'",
+    "list_agents gives a branch's chat's link and its previews'",
     listed,
   );
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
@@ -249,17 +249,17 @@ const saved = (id) => threads().find((t) => t.id === id);
   await until(async () => /^http:\/\/localhost:\d+\/[0-9a-f-]{36}\/$/.test(await shownAddress()), "the preview beside the Swarm Manager's chat", 10000);
   const revealed = { tab: await shownTab(), address: await shownAddress() };
   check(revealed.tab === "Swarm Manager" && revealed.address.includes(`/${/preview\/([0-9a-f-]{36})/.exec(listed?.previews?.[0]?.link ?? "")?.[1]}/`), "clicked, it opens in the Swarm Manager's own column, in front, the user staying where they are (no switching to the agent)", revealed);
-  const slowTurn = ask(waitFor(["message_branch", { branch: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }]));
+  const slowTurn = ask(waitFor(["message_agent", { agent: listed?.branch, message: tool("start_preview", { title: "Slow page", command: "node slow.js" }) }]));
   const asked = await until(() => page.evaluate((chat) => window.api.getState().then((s) => s.requests.find((q) => q.threadId === chat)?.id ?? null), branchChat?.id), "the branch's agent to ask to run its server");
   await page.evaluate((id) => window.api.answerRequest(id, true), asked);
   await slowTurn;
-  const slowLink = (await call("list_branches", {})).out?.branches?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
+  const slowLink = (await call("list_agents", {})).out?.agents?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
-  await ask(waitFor(["message_branch", { branch: listed?.branch, message: "/system" }]));
+  await ask(waitFor(["message_agent", { agent: listed?.branch, message: "/system" }]));
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("your last reply as your report") && told.includes("your preview's link") && !told.includes("start_branch"), "a branch's agent is told its last reply is its report to the Swarm Manager, its preview's link in it", told.slice(-1600));
+  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("your last reply as your report") && told.includes("your preview's link") && !told.includes("start_agent"), "a branch's agent is told its last reply is its report to the Swarm Manager, its preview's link in it", told.slice(-1600));
   await sleep(1500);
-  check(!saved(threadId).messages.some((m) => m.text.startsWith("[agent report]")), "turns the Swarm Manager waited for (wait_for_branches) send it no report", saved(threadId).messages.slice(-3).map((m) => m.text.slice(0, 60)));
+  check(!saved(threadId).messages.some((m) => m.text.startsWith("[agent report]")), "turns the Swarm Manager waited for (wait_for_agents) send it no report", saved(threadId).messages.slice(-3).map((m) => m.text.slice(0, 60)));
 
   // ---- the Swarm Manager reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

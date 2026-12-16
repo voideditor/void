@@ -1,10 +1,13 @@
-// A branch's agent's report (docs/design.md, A task) through the mock model (--mock-ai), in the built desktop app, hidden: each
+// A task's agent's report (docs/design.md, A task) through the mock model (--mock-ai), in the built desktop app, hidden: each
 // turn of an agent's that its Swarm Manager began ends with a message in the Swarm Manager's chat from the app, "[agent report]
-// …", which starts its turn: each agent's as it finishes, not once all have; one that finishes while the Swarm Manager works on
-// comes once that turn ends, not into it; none for a turn the user stopped; the Swarm Manager stopped with one waiting, it's
-// left in its chat for its next turn, which it doesn't start. Another chat reads it as the app's, not the user's; Spec view
-// shows no item for it. (tasks.js checks its words and its line in the chat; tasks.js and previews.js, none after a turn
-// the Swarm Manager waited for, nor one the user began in the agent's tab.)
+// …", held till all the agents it set working have ended theirs, then sent together, starting one turn; one that finishes
+// while the Swarm Manager works on comes once that turn ends, not into it; none for a turn the user stopped; the Swarm
+// Manager stopped with one waiting, it's left in its chat for its next turn, which it doesn't start. A message the Swarm
+// Manager sends an agent at work (message_agent) waits for its turn to end; stop_agent stops its turn and its background
+// agents, no report after; an agent's message to it (message_manager), "[agent report] … says", starts its turn at once.
+// Another chat reads a report as the app's, not the user's; Spec view shows no item for it. (tasks.js checks its words and its
+// line in the chat; tasks.js and previews.js, none after a turn the Swarm Manager waited for, nor one the user began in the
+// agent's tab.)
 // Usage: node e2e/reports.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -92,7 +95,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "work", exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent.includes("work"));
-  const first = `${tool("start_branch", { title: "Quick one", prompt: "Say hi" })}\n${tool("start_branch", { title: "Slow one", prompt: LONG })}`;
+  const first = `${tool("start_agent", { title: "Quick one", prompt: "Say hi" })}\n${tool("start_agent", { title: "Slow one", prompt: LONG })}`;
   await send(first);
   const M = (await until(() => threads().find((t) => t.messages[0]?.text === `[text 1] ${first}`), "the task")).id;
   const agent = (title) => threads().find((t) => t.role === "agent" && t.title === title);
@@ -103,20 +106,20 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const reported = (n, what) => until(async () => reports().length === n && saved(M).messages.at(-1).role === "assistant" && !(await replying(M)), what, 40000);
   const kinds = (messages) => messages.map((m) => (m.role === "assistant" ? "reply" : m.text.startsWith("[agent report] ") ? "report" : "message"));
 
-  // ---- each agent's report as it finishes, each starting a turn of the Swarm Manager's
-  await reported(2, "both reports, each answered");
+  // ---- the agents' reports held till both have finished, then together, starting one turn of the Swarm Manager's
+  await reported(2, "both reports, answered");
   const firstLines = reports().map((m) => m.text.split("\n")[0]);
-  check(same(firstLines, ["[agent report] Quick one finished", "[agent report] Slow one finished"]), "each agent's report as it finishes: the quick one's first", firstLines);
+  check(same(firstLines, ["[agent report] Quick one finished", "[agent report] Slow one finished"]), "each agent's report, the quick one's first", firstLines);
   const slowDone = saved(slow.id).messages.at(-1).createdAt;
-  check(reports()[0].createdAt < slowDone, "the quick one's came while the slow one still worked, not once both were done", { quick: reports()[0].createdAt, slowDone });
-  check(same(kinds(saved(M).messages), ["message", "reply", "report", "reply", "report", "reply"]), "each starts a turn of the Swarm Manager's", kinds(saved(M).messages));
-  check(saved(M).messages[3].text.includes("> [agent report] Quick one finished") && saved(M).messages[5].text.includes("> [agent report] Slow one finished"), "which takes it in", saved(M).messages.map((m) => m.text.slice(0, 50)));
+  check(reports()[0].createdAt >= slowDone, "the quick one's held till the slow one finished too, not sent as it finished", { quick: reports()[0].createdAt, slowDone });
+  check(same(kinds(saved(M).messages), ["message", "reply", "report", "report", "reply"]), "both together, starting one turn of the Swarm Manager's", kinds(saved(M).messages));
+  check(saved(M).messages[4].text.includes("> [agent report] Slow one finished"), "which takes them in", saved(M).messages.map((m) => m.text.slice(0, 50)));
   const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
   check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "in its chat, a line each, its agent named as its tab is", folds);
 
   // ---- one that finishes while the Swarm Manager works on (not waiting for it): its report once that turn ends, not into it
   let had = saved(M).messages.length;
-  await send(`${tool("message_branch", { branch: quick.worktreeLabel, message: "Say hi again" })}\n${tool("agent", { description: "Think it over", prompt: LONG })}`);
+  await send(`${tool("message_agent", { agent: quick.worktreeLabel, message: "Say hi again" })}\n${tool("start_background_agent", { description: "Think it over", prompt: LONG })}`);
   await reported(3, "the third report, answered");
   const turn = saved(M).messages.slice(had);
   const quickDone = saved(quick.id).messages.at(-1);
@@ -125,7 +128,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- a turn the user stops: no report
   had = reports().length;
-  await send(tool("message_branch", { branch: slow.worktreeLabel, message: LONG }));
+  await send(tool("message_agent", { agent: slow.worktreeLabel, message: LONG }));
   await until(() => replying(slow.id), "the slow one at work");
   await until(async () => !(await replying(M)), "the Swarm Manager's turn over");
   await page.evaluate((id) => window.api.stopReply(id), slow.id);
@@ -138,7 +141,7 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   // ---- the Swarm Manager stopped with a report waiting for its turn to end: the report's in its chat, for its next turn,
   // which it doesn't start
   had = reports().length;
-  await send(`${tool("message_branch", { branch: quick.worktreeLabel, message: "Say hi once more" })}\n${tool("agent", { description: "Think it over", prompt: LONG })}`);
+  await send(`${tool("message_agent", { agent: quick.worktreeLabel, message: "Say hi once more" })}\n${tool("start_background_agent", { description: "Think it over", prompt: LONG })}`);
   await until(async () => saved(quick.id).messages.at(-1).text.includes("> Say hi once more") && !(await replying(quick.id)), "the quick one's reply");
   const stillWorking = await replying(M);
   const from = await toldSoFar();
@@ -148,6 +151,53 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const word = await until(() => toldOf(M, from), "the page told of it");
   const last = saved(M).messages.at(-1);
   check(stillWorking && last.text.startsWith("[agent report] Quick one finished") && word === "chat:saved" && !(await replying(M)), "stopped as one waited, the Swarm Manager has the report in its chat, and no turn started for it", { stillWorking, last: last.text.slice(0, 60), word, replying: await replying(M) });
+
+  // ---- message_agent to an agent at work: queued, it gets it once its turn ends, not into it; then its report, once
+  had = reports().length;
+  await send(tool("message_agent", { agent: "Slow one", message: LONG }));
+  await until(() => replying(slow.id), "the slow one at work");
+  await until(async () => !(await replying(M)), "the Swarm Manager's turn over");
+  const slowHad = saved(slow.id).messages.length;
+  let turn2 = saved(M).messages.length;
+  await send(tool("message_agent", { agent: "Slow one", message: "And this after" }));
+  await until(async () => saved(M).messages.length >= turn2 + 2 && !(await replying(M)), "the Swarm Manager's turn that queued it");
+  const queuedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-message_agent")?.output;
+  const stillAtIt = await replying(slow.id);
+  await reported(had + 1, "the slow one's report, once it took in the message");
+  const slowTurns = saved(slow.id).messages.slice(slowHad);
+  check(queuedOut?.queued === true && stillAtIt, "messaged as it worked: queued, not refused", { queuedOut, stillAtIt });
+  check(same(kinds(slowTurns), ["reply", "message", "reply"]) && slowTurns[1].text.endsWith("And this after") && slowTurns[1].createdAt >= slowTurns[0].createdAt && !slowTurns[0].parts?.some((p) => p.type === "steering-message"), "it gets the message once its turn ends, not into it, and replies to it", slowTurns.map((m) => `${m.role}:${m.text.slice(0, 40)}`));
+  check(reports().length === had + 1 && reports().at(-1).text.includes("> > And this after"), "one report after, once it's replied to the message too", reports().slice(had).map((m) => m.text.slice(0, 200)));
+
+  // ---- stop_agent: its turn stopped, its background agents too; no report after
+  had = reports().length;
+  const helped = `${tool("start_background_agent", { description: "Slow helper", prompt: LONG, run_in_background: true })}\n${tool("start_background_agent", { description: "Think it over", prompt: LONG })}`;
+  await send(tool("message_agent", { agent: "Slow one", message: helped }));
+  const atWork = (id) => page.evaluate((id) => window.api.getState().then((s) => s.subagents[id] ?? 0), id);
+  await until(async () => (await replying(slow.id)) && (await atWork(slow.id)) > 0, "the slow one at work, its helper too");
+  await until(async () => !(await replying(M)), "the Swarm Manager's turn over");
+  turn2 = saved(M).messages.length;
+  await send(tool("stop_agent", { agent: "Slow one" }));
+  await until(async () => saved(M).messages.length >= turn2 + 2 && !(await replying(M)), "the Swarm Manager's turn that stopped it");
+  const stoppedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-stop_agent")?.output;
+  // A report would have come by now: its turn's end, and its helper's, handled (nothing in the app's state says when).
+  await sleep(2000);
+  check(stoppedOut?.stopped === true && stoppedOut.agent?.state === "done" && !(await replying(slow.id)) && (await atWork(slow.id)) === 0, "stop_agent stops its turn and its background agent", { stoppedOut, replying: await replying(slow.id), atWork: await atWork(slow.id) });
+  check(reports().length === had && !saved(slow.id).messages.some((m) => m.text.startsWith("[agent report] Background agent Slow helper")), "no report of the turn it stopped, nor of its helper", { reports: reports().slice(had).map((m) => m.text.slice(0, 60)) });
+  const stopLine = await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Stop" }).last().textContent();
+  check(stopLine === "Stopped Slow one", "its line in the Swarm Manager's chat", stopLine);
+
+  // ---- message_manager: an agent's message to its Swarm Manager as it works, starting a turn of its, then its report
+  had = reports().length;
+  await send(tool("message_agent", { agent: "Quick one", message: tool("message_manager", { message: "Which color?" }) }));
+  await reported(had + 2, "the quick one's message, then its report, each answered");
+  const [says, done] = reports().slice(had);
+  check(says.text.startsWith("[agent report] Quick one says\n") && says.text.includes(`- Chat: [Quick one](void-desktop://chat/${quick.id})`) && says.text.includes("Its message:\n\n> Which color?"), "its message: from the app, the agent named, its message quoted", says.text);
+  check(done.text.startsWith("[agent report] Quick one finished") && done.createdAt > says.createdAt, "then its report, once its turn's over", done.text.slice(0, 80));
+  const saysIndex = saved(M).messages.findIndex((m) => m.id === says.id);
+  check(saved(M).messages[saysIndex + 1]?.role === "assistant" && saved(M).messages[saysIndex + 1].text.includes("> Which color?"), "its message starts a turn of the Swarm Manager's", kinds(saved(M).messages.slice(saysIndex)));
+  const saysFold = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
+  check(saysFold.includes("Agent 1 says"), "in the Swarm Manager's chat, a line: the agent named as its tab is, and says", saysFold);
 
   // ---- another chat reads a report as the app's, not the user's (read_chat); a turn the user begins in an agent's tab, none
   had = reports().length;

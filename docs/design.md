@@ -1042,7 +1042,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   whichever its mode (its name the same; nothing on it right-clicked), then Agent 1, Agent 2…,
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking; then its reviewers';
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
-  its own, as the Swarm Manager's start_branch makes one (a worktree of the task's as it is then, its uncommitted changes
+  its own, as the Swarm Manager's start_agent makes one (a worktree of the task's as it is then, its uncommitted changes
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
   commit yet, in the task's own worktree; a task with none (in the backlog, or a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
@@ -1050,15 +1050,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
-  note, and its prompt no spec file. An agent the Swarm Manager starts on a branch of its own (start_branch) is a plain
-  chat too, its worktree its own. Each turn of its the Swarm Manager began (start_branch, message_branch) ends with its
-  report in the Swarm Manager's chat (`main/agent/branches.ts`, `main/agent/reports.ts`), the app's, not the user's: "[agent report] Add the page
-  finished", then its branch as list_branches has it (its chat's and previews' links, its commits and uncommitted files,
-  its last reply quoted), which starts the Swarm Manager's next turn, or, while it's replying, comes once it's done, unless
-  list_branches or wait_for_branches showed it the branch since (that reply stopped by the user, it waits for its next);
-  none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work goes on till
-  their reports (A chat's messages) have been taken in. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, a background
-  command's `SquareTerminal`; the agent named as its tab is, and how its turn ended: "Agent 1 finished") that opens to the rest, in the box a compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  note, and its prompt no spec file. An agent the Swarm Manager starts (start_agent) is a plain chat too, on a branch of its
+  own, its worktree its own; both are told so (the manager, in start_agent's description and its prompt; the agent, in its
+  prompt). Each turn of its the Swarm Manager began (start_agent, message_agent) ends with its report in the Swarm Manager's
+  chat (`main/agent/branches.ts`, `main/agent/reports.ts`), the app's, not the user's: "[agent report] Add the page
+  finished", then the agent as list_agents has it (its chat's and previews' links, its branch, its commits and uncommitted
+  files, its last reply quoted). Reports are held till none of the turns the Swarm Manager began goes on, then come together,
+  starting one turn of its (as Claude's sessions' notes wake the one that started them), or, while it's replying, once it's
+  done, unless list_agents, wait_for_agents or stop_agent showed it the agent since (that reply stopped by the user, they wait
+  for its next); none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work
+  goes on till their reports (A chat's messages) have been taken in. The Swarm Manager waits for one alone (wait_for_agents,
+  by its name) when another's work waits on it. message_agent sent while the agent replies waits for its turn's end, not
+  into it (as a report would); stop_agent stops its turn (as its tab's Stop) and the background agents and commands it
+  started (not its previews), no report after. An agent messages its Swarm Manager as it works (message_manager): "[agent
+  report] Add the page says", its chat's link, then its message quoted, which starts the Swarm Manager's turn at once (or,
+  while it's replying, once it's done), not held with the reports. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, a background
+  command's `SquareTerminal`; the agent named as its tab is, and how its turn ended, or that it says something: "Agent 1 finished", "Agent 1 says") that opens to the rest, in the box a compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -1165,7 +1172,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   opening another. Made again with the same title by the same chat, it's the same preview, its link
   the same, its server started anew. One that ends on its own once it served reports to its chat as any background command
   does (A chat's messages); none for one that never served (its start fails, saying why), nor for its stops and starts again. A Swarm Manager hands work to its branches wherever it can, has their agents start
-  previews of what there is to see, and links each branch's preview (list_branches gives them), which shows as its agent's
+  previews of what there is to see, and links each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Swarm Manager's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tab of the column beside it (Running), only
@@ -1265,9 +1272,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bubble over its last two lines, See more under them, a ghost button, opening it all, See less folding it again, measured
   before it's drawn so it never shows unfolded first), the name typed with it in the task box atop it, bold, no bigger
   (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's
-  instructions are its first message too (and what's typed to it later, more of them). Every agent a chat's agent starts with the
-  agent tool is a background agent (in words the user sees: none's called a subagent), its reply waiting on one started
-  without run_in_background. One in the background (the agent tool's run_in_background) reports as it ends, in either mode, as a task's agent does to its
+  instructions are its first message too (and what's typed to it later, more of them). Every agent a chat's agent starts with
+  start_background_agent is a background agent (in words the user sees: none's called a subagent), its reply waiting on one
+  started without run_in_background. One that's ended (finished, failed or stopped) takes a follow-up
+  (message_background_agent, by its task): it goes on with its conversation (an API key model's, its messages; a coding
+  agent's, whose own isn't kept, what it was asked, did and said, as text), in a run (a task, a Running tab) of its own,
+  waited for or in the background as a first one is; one still at work takes none, saying so. One in the background
+  (start_background_agent's or message_background_agent's run_in_background) reports as it ends, in either mode, as a task's agent does to its
   Swarm Manager (A task): a message of the app's, not the user's (`main/agent/reports.ts`), "[agent report] Background agent
   Read the docs finished" (or failed), then its background task and its report quoted, which starts the chat's next turn,
   or, while it's replying, comes once it's done, unless task_output gave it the report since (that reply stopped by the

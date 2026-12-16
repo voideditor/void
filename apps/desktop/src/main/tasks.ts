@@ -1,4 +1,4 @@
-import type { UIMessage } from "ai";
+import type { ModelMessage, UIMessage } from "ai";
 import { setTimeout as delay } from "node:timers/promises";
 import type { WorkItem, WorkLog } from "../shared/types";
 import { signal as kill, spawnChild } from "./children";
@@ -37,7 +37,15 @@ interface Task {
   stopped: boolean;
   /** A subagent's reply so far, as a chat's: its words and tool calls. */
   log: UIMessage | null;
+  /** A subagent's conversation so far, once it's ended, for a follow-up to go on from (message_background_agent). */
+  memory: Memory | null;
 }
+
+/**
+ * What a background agent did, for a follow-up to go on from (agent/index.ts): its messages, as its model's own loop had them;
+ * or, a coding agent's (whose conversation isn't kept), what it was asked, did and said, as text.
+ */
+export type Memory = { messages: ModelMessage[] } | { transcript: string };
 
 type Proc = Pick<Task, "output" | "exitCode" | "done" | "stop"> & {
   /** The signal that ended it, if one did. */
@@ -143,7 +151,7 @@ const stopping = (task: Task, stop: () => void) => () => {
  */
 export async function startTask(command: string, cwd: string, threadId: string, { env = {}, toolCallId = null, ended }: { env?: Record<string, string>; toolCallId?: string | null; ended?: (ended: CommandEnded) => void } = {}): Promise<string> {
   const proc = await spawn(command, cwd, env);
-  const task: Task = Object.assign(proc, { threadId, kind: "command" as const, title: command, toolCallId, background: true, startedAt: Date.now(), endedAt: null, log: null });
+  const task: Task = Object.assign(proc, { threadId, kind: "command" as const, title: command, toolCallId, background: true, startedAt: Date.now(), endedAt: null, log: null, memory: null });
   const id = add(task);
   void proc.done.then(() => {
     task.endedAt = Date.now();
@@ -161,19 +169,23 @@ const wordsOf = (log: UIMessage) => log.parts.flatMap((part) => (part.type === "
 export type SubagentEnded = { id: string; subagent: string; failed: boolean; report: string };
 
 /**
- * How a subagent runs: `toolCallId`, the agent tool's call; in the `background`, or waited for by its reply, which `stopWith`
- * (that reply's signal) stops it with; `ended` hears how it ended, unless it was stopped (task_stop, the user's Stop, its chat
- * archived, the app quitting).
+ * How a subagent runs: `toolCallId`, the call that started it (start_background_agent, message_background_agent); in the
+ * `background`, or waited for by its reply, which `stopWith` (that reply's signal) stops it with; `ended` hears how it ended,
+ * unless it was stopped (task_stop, the user's Stop, its chat archived, the app quitting).
  */
 type SubagentRun = { toolCallId: string; background: boolean; stopWith?: AbortSignal; ended?: (ended: SubagentEnded) => void };
 
+/** What a subagent's work is given: the signal that stops it, what hears its reply as it goes, and what keeps its conversation. */
+export type SubagentRunning = { signal: AbortSignal; said: (log: UIMessage) => void; keep: (memory: Memory) => void };
+
 /**
  * A subagent, a task (in the background, it keeps working after the tool returns): `work` gets the signal that stops it, hears
- * its reply as it goes (`said`: its words and tool calls), and gives its report.
+ * its reply as it goes (`said`: its words and tool calls), keeps its conversation as it ends (`keep`, however it ends), and
+ * gives its report.
  */
-export function startSubagentTask(title: string, threadId: string, work: (signal: AbortSignal, said: (log: UIMessage) => void) => Promise<string>, run: SubagentRun): string {
+export function startSubagentTask(title: string, threadId: string, work: (running: SubagentRunning) => Promise<string>, run: SubagentRun): string {
   const controller = new AbortController();
-  const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => {}, toolCallId: run.toolCallId, background: run.background, startedAt: Date.now(), endedAt: null, stopped: false, log: null };
+  const task: Task = { threadId, kind: "subagent", title, output: "", exitCode: null, done: Promise.resolve(), stop: () => {}, toolCallId: run.toolCallId, background: run.background, startedAt: Date.now(), endedAt: null, stopped: false, log: null, memory: null };
   task.stop = stopping(task, () => controller.abort());
   if (run.stopWith?.aborted) task.stop();
   run.stopWith?.addEventListener("abort", task.stop, { once: true });
@@ -183,7 +195,10 @@ export function startSubagentTask(title: string, threadId: string, work: (signal
     if (!controller.signal.aborted) run.ended?.({ id, subagent: title, failed: exitCode !== 0, report: clip(output) });
   };
   const said = (log: UIMessage) => Object.assign(task, { log, output: wordsOf(log) });
-  task.done = work(controller.signal, said)
+  const keep = (memory: Memory) => {
+    task.memory = memory;
+  };
+  task.done = work({ signal: controller.signal, said, keep })
     .then(
       (report) => end(report, 0),
       (err: unknown) => end(`${task.output}\n[${controller.signal.aborted ? "Stopped." : `Failed: ${err instanceof Error ? err.message : String(err)}`}]`.trim(), 1),
@@ -227,6 +242,24 @@ export function commandTask(id: string): { running: boolean; output: string; don
 
 /** Stops a task, whoever's it is (a preview's server, replaced). */
 export const stopTaskById = (id: string): void => tasks.get(id)?.stop();
+
+/** A chat's agent's background agents and commands stopped (not its previews' servers, the app's own), once they've ended or a moment's passed: stop_agent's. */
+export async function stopWorkOf(threadId: string): Promise<void> {
+  const going = [...tasks.values()].filter((task) => task.threadId === threadId && task.toolCallId !== null && task.exitCode === null);
+  for (const task of going) task.stop();
+  await Promise.race([Promise.all(going.map((task) => task.done)), delay(3000)]);
+}
+
+/**
+ * A background agent of the chat's that's ended, for a follow-up (message_background_agent): what it's for, and its
+ * conversation (none, if it ended before it was kept). One still working can't be given one yet.
+ */
+export function endedSubagent(id: string, threadId: string): { title: string; memory: Memory | null } {
+  const task = taskIn(id, threadId);
+  if (task.kind !== "subagent") throw new Error(`${id} is a command, not a background agent.`);
+  if (task.exitCode === null) throw new Error(`${id} is still working: its report comes to you as it ends. Message it then, or stop it first (task_stop).`);
+  return { title: task.title, memory: task.memory };
+}
 
 export function stopTasksOf(threadId: string): void {
   for (const task of tasks.values()) if (task.threadId === threadId) task.stop();

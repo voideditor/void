@@ -319,7 +319,7 @@ function front(preview: Preview, threadId: string): { tab: string; made: boolean
   return { tab, made: true };
 }
 
-/** The previews the chats' agents made, oldest first, each by its title and link: what list_branches says of a branch's. */
+/** The previews the chats' agents made, oldest first, each by its title and link: what list_agents says of an agent's. */
 export async function previewsOf(threadIds: string[]): Promise<{ title: string; link: string }[]> {
   const chats = new Set(threadIds);
   return (await saved.read()).filter((p) => chats.has(p.threadId)).map((p) => ({ title: p.title, link: previewLink(p.title, p.id, p.threadId) }));

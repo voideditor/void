@@ -101,8 +101,8 @@ const launch = async () => {
   let { app, page, ask, start } = await launch();
 
   // ---- a subagent in the background: a task, as a command is; the chat says it's running; task_stop stops it and its command
-  await ask(tool("agent", { description: "Look around", prompt: tool("bash", { command: "sleep 16180" }), run_in_background: true }));
-  const started = resultOf("agent");
+  await ask(tool("start_background_agent", { description: "Look around", prompt: tool("bash", { command: "sleep 16180" }), run_in_background: true }));
+  const started = resultOf("start_background_agent");
   const working = await until(() => running("sleep 16180"), 10000);
   // What the chat says is running, over its input box (Running); null if nothing.
   const runningSaid = async () => ((await page.locator(".thread:not([hidden]) .running").count()) ? await page.locator(".thread:not([hidden]) .running .tool-call-title").innerText() : null);

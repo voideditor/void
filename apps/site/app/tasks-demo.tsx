@@ -14,7 +14,7 @@ const TASKS: Record<string, { title: string; person: string }> = {
   alt: { title: "Alt text for product images", person: MORGAN },
 };
 
-/** The board's two groups of tasks: In progress, every started task; Backlog, those not started yet. (Bots, after them.) */
+/** The board's two groups of tasks: In progress, every started task; Backlog, those not started yet. */
 type Shown = "in_progress" | "backlog";
 
 /** The window at a moment of the walkthrough. */
@@ -154,8 +154,7 @@ const GROUP_LABEL: Record<Shown, string> = { in_progress: "In progress", backlog
  * at once, or into its Backlog, queued, and started from there, into In progress, the only move a task makes; shared with
  * your team, whose tasks come in as they start them. Each task's status is an icon by its title, changing in place as its agent goes (Working, Needs you, its
  * check once it's done); its uncommitted lines while it works; once it's done and its work's committed, what it's ready for
- * (Ready to PR, Ready to Merge). Each keeps its place as it changes, newest first by when it was started. Then Bots, its PR
- * reviewers, folded.
+ * (Ready to PR, Ready to Merge). Each keeps its place as it changes, newest first by when it was started.
  */
 export default function TasksDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -280,10 +279,6 @@ export default function TasksDemo() {
                 </div>
               </section>
             ))}
-            {/* Then Bots, its PR reviewers: the three every project starts with, folded. */}
-            <section className="aw-group" data-group="bots">
-              <GroupHeading group="bots" label="Bots" count={3} folded />
-            </section>
           </div>
           <TaskBox typed={frame.typed} typedRef={typedRef} />
         </main>

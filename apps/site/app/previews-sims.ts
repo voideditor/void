@@ -1,7 +1,7 @@
 /**
  * The Organized swarms demo's simulations (previews-demo.tsx), each agent's page one of them, drawn live into its canvas:
  * Orbits (a star, its planets, a moon and a comet, all under each other's gravity, each with its trail), Rings (a moon
- * torn apart by its planet, its pieces winding round into a ring) and Slingshot (a probe swinging round a planet as it passes,
+ * torn apart by its planet, its pieces winding round into a ring) and Near-orbit (a probe swinging round a planet as it passes,
  * and leaving faster). Each runs only while its page is open and in view, a frame's worth of time a frame; with reduced motion, one frame
  * of it, still. Their star and planets are elements in CSS (worlds.ts, worlds.css) over the canvas, placed each frame.
  */
@@ -231,7 +231,7 @@ const COMET = PLANETS.length + 2;
 const MOON_OUT = 3.9;
 const YEARS_A_SECOND = 0.3;
 /** The trail's length, in years, and how often a point is laid down on it */
-const TRAIL = 2;
+const TRAIL = 1.4;
 const TRAIL_EVERY = 1 / 60;
 /** Softening: no two bodies' pull grows past what a step can follow */
 const SOFT = 1e-5;
@@ -562,7 +562,7 @@ function rings(): Sim {
   };
 }
 
-// ---- Slingshot: Jupiter, still (the page goes along its orbit with it, to the right), turning, and a probe swinging past it: in
+// ---- Near-orbit (its id, slingshot): Jupiter, still (the page goes along its orbit with it, to the right), turning, and a probe swinging past it: in
 // from below, round its trailing side and away up to the right, as fast as it came as Jupiter sees it, but faster as the sun
 // does (its readout, Jupiter's own speed added back): a gravity assist. Its whole way is a faint dashed line, still; along
 // it, its trail. Once it's gone, its trail fades, and it comes in again: the same pass, a loop. Lengths in the canvas's

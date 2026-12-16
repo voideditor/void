@@ -831,10 +831,6 @@
   color: var(--a-muted);
 }
 
-.aw .aw-caret.folded {
-  transform: rotate(-90deg);
-}
-
 .aw-count {
   margin-left: -2px;
   color: var(--a-faint);

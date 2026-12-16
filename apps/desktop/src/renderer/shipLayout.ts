@@ -151,6 +151,6 @@ export function arrowPaths(points: Point[]): { line: string; head: string } {
 /** The diagram in words, for a screen reader. */
 export function describe(flow: ShipFlow): string {
   const steps = flow.steps.map((step) => `${STEP_NAMES[step]}${flow.yours.includes(step) ? " when you click" : ""}`).join(", then ");
-  const gate = { pass: " The last step waits for every review to pass.", always: " The last step goes ahead whatever the reviews say." };
-  return `${steps}.${flow.loop ? " What a review fails is fixed and reviewed again." : ""}${flow.gate ? gate[flow.gate] : ""}`;
+  const gate = { pass: " The last step waits for every test to pass.", always: " The last step goes ahead whatever the tests say." };
+  return `${steps}.${flow.loop ? " What a test fails is fixed and tested again." : ""}${flow.gate ? gate[flow.gate] : ""}`;
 }

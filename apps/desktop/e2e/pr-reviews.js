@@ -1,6 +1,6 @@
 // PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): a new project has none, however it's made, and
 // earlier versions' three defaults are gone where they're still as made (one changed stays). Three made for demo (Code
-// quality, UI quality, Flash): with Stale PR reviewers at Don’t cancel (as it's saved here; stale-reviews.js has it at Cancel),
+// quality, UI quality, Flash): with Stale PR tests at Don’t cancel (as it's saved here; stale-reviews.js has it at Cancel),
 // every commit in a task gets one review per reviewer, a pull request or not, made before the reviewer was or after: its
 // chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
 // removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
@@ -336,7 +336,7 @@ const short = (sha) => sha.slice(0, 7);
   );
   await page.locator(`${pastCards} .running-kind`).first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(kindTip === "Reviewer", "a review's kind, named by its tooltip: Reviewer", kindTip);
+  check(kindTip === "Tests", "a review's kind, named by its tooltip: Tests", kindTip);
   await page.mouse.move(0, 0);
 
   // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,

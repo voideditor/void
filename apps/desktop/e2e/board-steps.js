@@ -354,8 +354,8 @@ const reviewers = () => {
     "its arrow: the five ways, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
     { menuOf, ways },
   );
-  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Create PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
-  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked, the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
+  check(same(before, { boxes: ["Build", "PR", "Test", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Create PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
+  check(same(after, { boxes: ["Build", "Test", "Push"], words: ["you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked, the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();
   const said = await until(() => {
@@ -570,7 +570,7 @@ const reviewers = () => {
   await desc.press("Shift+Enter");
   await page.locator(".kanban .composer-props").waitFor();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "PR tests" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   const opened = await page.evaluate(() => {
@@ -581,7 +581,7 @@ const reviewers = () => {
       cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
     };
   });
-  check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
+  check(opened.makes === "PR tests" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");

@@ -1,6 +1,6 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow } from "lucide-react";
-import { useEffect } from "react";
-import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipState } from "../shared/ship";
+import { useEffect, useState } from "react";
+import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipMode, type ShipState } from "../shared/ship";
 import type { AppState, Worktree, WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
@@ -70,6 +70,37 @@ function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: st
   actions.askWithSkill(projectId, tab.worktree, { ...asks[action.do], ...(then && { first: () => void updateState(then) }) });
 }
 
+/** Auto-push and Auto-merge, the modes that go by themselves to their end: design 289's look (docs/design.md, Ship button). */
+const SKY = new Set<ShipMode>(["auto-push", "auto-merge"]);
+
+/**
+ * Auto-push or Auto-merge picked (from another mode, not as it's first shown): its flourish, once, till it ends (`end`). The
+ * mode last seen kept while rendering, React's way to follow a prop's change: no effect, nothing left running.
+ */
+function useFlourish(mode: ShipMode) {
+  const [seen, setSeen] = useState(mode);
+  const [on, setOn] = useState(false);
+  if (seen !== mode) {
+    setSeen(mode);
+    setOn(SKY.has(mode));
+  }
+  return { on, end: () => setOn(false) };
+}
+
+/** Its look: Auto-push's and Auto-merge's sky (else the green), flourishing once it's picked. */
+const lookOf = (mode: ShipMode, flourishing: boolean) => (SKY.has(mode) ? { "data-look": "sky", "data-flourish": flourishing || undefined } : {});
+
+/** The sky behind its words (design 289): its stars, and 291's hairline; picked, a sheen crossing it once. */
+function ShipSky({ gleam, onEnd }: { gleam: boolean; onEnd: () => void }) {
+  return (
+    <span className="ship-sky" aria-hidden>
+      {/* 291's hairline: to lose it, this line and its rule (.ship-hairline). */}
+      <span className="ship-hairline" />
+      {gleam && <span className="ship-gleam" onAnimationEnd={onEnd} />}
+    </span>
+  );
+}
+
 /**
  * Over the task's input box, centered (docs/design.md, Ship button): the round green button for the mode picked, its agent's
  * name after its words on an agent's tab ("Push (Agent 1)"), then its arrow, the modes' menu. None with nothing to ship. On the
@@ -78,6 +109,7 @@ function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: st
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
   const statuses = asItllBe(useProjectStatus(projectId), tab);
+  const flourish = useFlourish(ship.mode);
   // Where its pull request goes: its project's Merge into.
   const base = useAppState()?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
   const own = tab.agent === null;
@@ -101,7 +133,8 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
     </button>
   );
   return (
-    <span className="ship-button" data-mode={ship.mode}>
+    <span className="ship-button" data-mode={ship.mode} {...lookOf(ship.mode, flourish.on)}>
+      {SKY.has(ship.mode) && <ShipSky gleam={flourish.on} onEnd={flourish.end} />}
       {view.tip ? <Tip label={view.tip}>{main}</Tip> : main}
       <ShipMenu ship={ship} />
     </span>

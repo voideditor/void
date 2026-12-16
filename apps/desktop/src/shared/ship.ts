@@ -13,10 +13,10 @@ export const isShipMode = (value: unknown): value is ShipMode => typeof value ==
 /** Each: its name (its button's words too), what it does under its name in the menu, what it ends in, and whether it starts by itself. */
 export const SHIP: Record<ShipMode, { name: string; description: string; kind: "push" | "pr"; auto: boolean }> = {
   push: { name: "Push", description: "Pushes when you click", kind: "push", auto: false },
-  "auto-push": { name: "Auto-push", description: "Pushes by itself", kind: "push", auto: true },
+  "auto-push": { name: "Auto-push", description: "Pushes if tests pass", kind: "push", auto: true },
   pr: { name: "Create PR", description: "Opens a PR when you click", kind: "pr", auto: false },
   "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself", kind: "pr", auto: true },
-  "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it by itself", kind: "pr", auto: true },
+  "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if tests pass", kind: "pr", auto: true },
 };
 
 /**

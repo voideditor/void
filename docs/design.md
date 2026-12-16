@@ -253,13 +253,22 @@ place while it's there); never over the board's box, a worktree picked in it or 
 that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`: black on a light page,
 whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
 still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks), and
-along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away);
-picked, once, it comes in like a sticker pressed on (1s; none with reduced motion): big at first (1.1), settling to its
-size and never past it, its stars coming up, a stripe crossing it, neutral (white on the black ink, a soft grey on the whitish one: no color moves, no glow). Only
-sizes, opacities and the stripe's place move, which the compositor runs off the page's thread (nothing repainted, so the
-page's own work never stalls it); the stripe's there only while it runs, and once it's ended nothing's left running; its
-star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all CSS (no canvas, no
-timer): its icon and words, then
+along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away).
+The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, don't float: the button sits on what's
+under it (the input box, or what's over the box) as its tab, as an editor's tab sits on its page: dropped the 8 onto its
+top edge and 1 over its line, its bottom corners square, flaring out into the edge on both sides (a concave quarter
+circle each, 9 across, in the button's own color: `--banner-create`, or `--auto-ink`), its shadow a hair, upward; its
+color and all in it as they were. Between a mode you click and one of these, once (never as it's first shown; none with
+reduced motion), it moves like jelly: it falls onto the box and squashes flat as it lands, the flares spilling out past
+their size and settling (0.62s); or it stretches up, the flares drawn back in, and springs off to float (0.58s), its shadow
+easing between the two (0.3s). Only its bottom corners' rounding and its shadow repaint as it moves; the rest is the
+compositor's. Auto-push or Auto-merge picked, once, a
+shooting star crosses its sky (a line of light with a bright head, `--auto-meteor`: white on the black ink, violet on the
+whitish one), 7° down at an even pace (0.9s, 0.1s after the pick), and each star lights as it's reached, from twice its
+size, the brighter ones with a glow: meanwhile its stars are drawn one by one from the sky's own images at their own
+places (`shipStars.ts`), so as the last lights they're the sky's own, pixel for pixel, and then all of it's gone, nothing
+left running. Its star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all
+CSS (no canvas, no timer): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
 as its words: another mode picked, it grows or shrinks to fit them, and its menu, open, stays where it opened (its arrow
@@ -277,16 +286,16 @@ can't be told.
 | Mode | Its menu says | Steps | Yours |
 | --- | --- | --- | --- |
 | Push | Pushes when you click | Build, Test, Push | Push |
-| Auto-push | Pushes by itself | Build, Test, Push | none |
+| Auto-push | Pushes if tests pass | Build, Test, Push | none |
 | Create PR | Opens a PR when you click | Build, PR, Test, Merge | PR, then Merge |
 | Auto-PR | Opens a PR by itself | Build, PR, Test, Merge | Merge |
-| Auto-merge | Opens a PR and merges it by itself | Build, PR, Test, Merge | none |
+| Auto-merge | Opens a PR and merges it if tests pass | Build, PR, Test, Merge | none |
 
 Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push; Create PR, then Merge PR once
 its pull request is open); the mode's name on one that goes by itself (Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for tests",
 "Fixing what failed", "Pushing", "Merging", "Opening the pull request", "Committing"), when it isn't clicked (nothing
 pointed at lightens it): it's never clicked (no pointing hand, a click does nothing), and before its run's begun its
-tooltip says what it does ("Pushes by itself", "Opens a PR by itself", "Opens a PR and merges it by itself"), as it begins by
+tooltip says what it does ("Pushes if tests pass", "Opens a PR by itself", "Opens a PR and merges it if tests pass"), as it begins by
 itself once it's shown idle with work (once for that work: new work, a commit by hand say, begins it again, as does a mode
 picked). A run that stopped makes it the step by hand again,
 its tooltip why ("A test still fails", "A check still fails", "Not pushed", "Not merged", "The pull request was not
@@ -300,15 +309,16 @@ agents' branches into this branch, then push it"); GitHub connected first for a 
 
 Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
 the eye stays where the button is: two boxes, each a menu's, 6 apart, as tall as each other (Settings open, the card reaches down
-past the list's bottom, over the button, so nothing in the menu moves). The modes, no heading over them, each its icon, its name and under it what it does, in `--muted`, its key at its right (1 to 5, Keys),
+past the list's bottom, over the button, as far as its rows, its top staying where it is). The modes, no heading over them, each its icon, its name and under it what it does, in `--muted`, its key at its right (1 to 5, Keys),
 Push's two, a line, then the pull request's three; the one picked with a check (`Check`, `--muted`) in its key's place. One
 background in the list, on the mode the card shows (pointed at, or else the one picked), kept as the pointer goes on to the
 card. Clicked, or its key pressed (the card's
 switch focused too), it's picked and the menu shuts. Beside them, the card of
 the one pointed at (the last one, as the pointer crosses to it; out of the menu, the one picked's): its diagram, and under it
-Settings. The diagram (216 by 190, every mode's the same size), on a canvas as a flow editor's is (React Flow's, n8n's): the
-sidebar's color, a well 4 in from the card's edges, top and bottom alike (to the line over Settings), rounded to match, dotted every 12 (dots of
-`--text` at 15%), 10 more of it at each side than the diagram, its boxes in its middle: square
+Settings. The diagram (216 by 190, every mode's the same size), on a canvas as a flow editor's is (React Flow's, n8n's): a
+hair lighter than the card (its color with 6% white), never darker, so on a white card it's the card's own white, 4 in from
+the card's edges, top and bottom alike (to the line over Settings), rounded to match, dotted every 12 (dots of `--text` at
+15%), 10 more of it at each side than the diagram, its boxes in its middle: square
 boxes (96 by 28, `--radius-sm`, in the card's color outlined in a line darker than `--border`, a hair of shadow under them,
 their names 500) with only a step's name in them, down a column, an arrow from each to the next (`--text` at 34%), every arrow
 as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Test, 6 under it,
@@ -320,19 +330,21 @@ failures on, a small loop, its corners rounded: out of the middle of Test's bott
 leaves from (the two fork there), round to the right, up the column's right and back into Build (past PR, where there's one: what fails is built again), "fail" at its right: every setting's part is on the same side, so the eye stays in one place. No dashed lines. Another mode
 pointed at, or a setting changed, it changes in place, in 0.3s: a box two modes share slides, one only one has fades, an
 arrow bends where it now goes. Under it, past a line the card's width, at the card's bottom, its words level with the last
-mode's description beside them (the same size and shade), Settings (`--muted`, a row as a menu's item,
-`--hover` pointed at, `ChevronDown` at its right, turned up while open): shut each time the menu opens; clicked, its
-switches open under it at once, the card reaching down past the list (over the button) so nothing else moves, and it stays
+mode's description beside them (the same size and shade), Settings (`--muted`, after the app's gear, `Settings` 14, as
+the sidebar's Settings has it; a row as a menu's item, `--hover` pointed at, `ChevronDown` at its right, turned up while
+open): shut each time the menu opens; clicked, its
+switches open under it at once, the card reaching down past the list (over the button) as far as the mode's rows (its
+top, the list and the diagram staying where they are), and it stays
 open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
 eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
-whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first, but on Auto-PR), the loop, and under it Max loops (how many rounds of fixes
-at most, 3 at first, 1 to 9: its number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit
-pointed at as a switch's is; never off: it changes with Fix failures off too, kept for when it's on, and at either end a
-click leaves it there); then, on the two that take their last step themselves, Push anyway
-(Merge anyway), the last arrow's words. A mode you click (Push, Create PR) has none: a fix loop is for a run that goes on by
+whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first, but on Auto-PR), the loop;
+then, on the two that take their last step themselves, Push anyway (Merge anyway), the last arrow's words; and last, there
+only while Fix failures is on (the loop it counts), Max loops (how many rounds of fixes at most, 3 at first, 1 to 9: its
+number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit pointed at as a switch's is;
+kept while it's away; never off: at either end a click leaves it there). A mode you click (Push, Create PR) has none: a fix loop is for a run that goes on by
 itself. Settings is there on every mode and opens and shuts on every one (nothing in it is ever off, dimmed or shown a
-not-allowed cursor); a row a mode can never use isn't shown (Push's
-and Create PR's, all; Auto-PR's Merge anyway), its room kept, so nothing moves. Each switch has one part of the
+not-allowed cursor); a row a mode can never use isn't there (Push's
+and Create PR's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
 diagram, and changes nothing else: pointed at, nothing in the diagram changes; clicked, it's kept at once and its part
 changes there (Fix failures, the loop and its "fail" coming or going; Push anyway, the words the other way, "always" or
 "pass"). A row whose setting isn't as it first was has its own reset, there only then: a small icon button as every one is

@@ -345,10 +345,10 @@ const reviewers = () => {
       menuOf.picked === "Create PR" &&
       same(ways, [
         ["Push", "1", "Pushes when you click"],
-        ["Auto-push", "2", "Pushes by itself"],
+        ["Auto-push", "2", "Pushes if tests pass"],
         ["Create PR", "", "Opens a PR when you click"],
         ["Auto-PR", "4", "Opens a PR by itself"],
-        ["Auto-merge", "5", "Opens a PR and merges it by itself"],
+        ["Auto-merge", "5", "Opens a PR and merges it if tests pass"],
       ]),
     "its arrow: the five ways, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
     { menuOf, ways },

@@ -458,7 +458,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
     await sleep(500);
     await shot("ship-auto-merge");
-    // Settings opened (shut at first): Fix failures, Max loops and Merge anyway under the diagram.
+    // Settings opened (shut at first): Fix failures, Merge anyway and Max loops under the diagram.
     await page.locator(".ship-menu .ship-more-toggle").click();
     await sleep(400);
     await shot("ship-settings");
@@ -482,8 +482,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("ship-push");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
-    // Auto-merge picked: its own look (design 289); its flourish once, held still at a few moments in each theme (around the
-    // button: shot's own wait would miss it), then let go to end; then Create PR again.
+    // Auto-merge picked: its own look (design 289), dropping onto the input box as its tab as a shooting star lights its
+    // stars, held still at a few moments in each theme (around the button and the box's top: shot's own wait would miss it),
+    // then let go to end and shot at rest; then Create PR again, pulling off the box, held still twice.
     const pickMode = async (key) => {
       await page.click(".composer-suggestion .ship-button-more");
       await page.locator(".ship-menu").waitFor();
@@ -504,18 +505,29 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
       if (ONLY.length && !ONLY.includes("ship-sky-flourish")) break;
       await theme(mode);
       await sleep(350);
+      const rest = await page.locator(".composer-suggestion .ship-button").boundingBox();
+      const rect = { x: Math.round(rest.x - 40), y: Math.round(rest.y - 16), width: Math.round(rest.width + 100), height: Math.round(rest.height + 50) };
+      const frame = async (name) => {
+        const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), rect);
+        fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png, "base64"));
+      };
       await pickMode("5");
-      const box = await page.locator(".composer-suggestion .ship-button").boundingBox();
-      const rect = { x: Math.round(box.x - 40), y: Math.round(box.y - 16), width: Math.round(box.width + 80), height: Math.round(box.height + 32) };
-      for (const ms of [0, 120, 300, 600]) {
+      for (const ms of [0, 150, 300, 500, 800]) {
         await flourishAt(ms);
         await sleep(80);
-        const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), rect);
-        fs.writeFileSync(path.join(OUT, `ship-sky-flourish-${mode}-${ms}ms.png`), Buffer.from(png, "base64"));
+        await frame(`ship-sky-flourish-${mode}-${ms}ms`);
       }
       await flourishAt(null);
-      await sleep(1100);
+      await sleep(1300);
+      await frame(`ship-attached-${mode}`);
       await pickMode("3");
+      for (const ms of [100, 250]) {
+        await flourishAt(ms);
+        await sleep(80);
+        await frame(`ship-detach-${mode}-${ms}ms`);
+      }
+      await flourishAt(null);
+      await sleep(900);
     }
     await theme("light");
     await pickMode("5");

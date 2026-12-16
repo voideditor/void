@@ -974,6 +974,8 @@ svg {
  */
 .thread-suggestion {
   position: relative;
+  /* Over what's under it: its button, sat on the input box as its tab, covers the box's top line. */
+  z-index: 1;
   flex: none;
   height: 0;
   padding: 0 32px;

@@ -235,19 +235,21 @@ const until = async (fn, ms = 30000) => {
   // Reset to default: Push anyway off again, the button gone
   await menu.locator(".ship-reset").click();
   const reset = await until(async () => (await menu.locator(".ship-reset").count()) === 0 && readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.anyway === false && card(), 3000);
+  // Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again
+  const loopsKept = () => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.loops;
+  await menu.locator('.ship-loops button[aria-label="More loops"]').click();
+  const loops = { more: await until(() => loopsKept() === 4, 3000), reset: await menu.locator(".ship-loops .ship-reset").count() };
+  await menu.locator(".ship-loops .ship-reset").click();
+  loops.back = await until(() => loopsKept() === 3, 3000);
+  // Fix failures off: no loop, so no Max loops (kept for when it's back); on again, Max loops back, last
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 2, 3000);
   const unfixed = await card();
-  // Fix failures off: Max loops changes all the same (kept for when it's on), its row's reset there; reset, 3 again
-  const loopsKept = () => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.loops;
-  await menu.locator('.ship-loops button[aria-label="More loops"]').click();
-  const loopsOff = { more: await until(() => loopsKept() === 4, 3000), reset: await menu.locator(".ship-loops .ship-reset").count() };
-  await menu.locator(".ship-loops .ship-reset").click();
-  loopsOff.back = await until(() => loopsKept() === 3, 3000);
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 3, 3000);
-  const base = { boxes: ["Build", "Test", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
-  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
+  const refixed = await card();
+  const base = { boxes: ["Build", "Test", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Push anyway", "false"], ["Max loops", "3"]] };
+  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Push anyway off, Max loops 3", autoPush);
   check(
     !settingsOff.disabled && settingsOff.opacity === "1" && settingsOff.cursor !== "not-allowed" && !settingsOn.disabled && settingsOn.color === settingsOff.color,
     "Settings under a mode you click: as Auto-push's, never off or dimmed, no not-allowed cursor",
@@ -257,8 +259,8 @@ const until = async (fn, ms = 30000) => {
   check(loopsRow.lit && loopsRow.hand === "pointer" && resetFirst === 0, "Max loops pointed at: lit as a switch's row, the pointing hand over its − and +; no Reset to default while every setting's its first", { loopsRow, resetFirst });
   check(anyway.words[0] === "always" && anyway.kept?.anyway === true && anyway.reset === 1, "Push anyway clicked: always; kept; Reset to default there", anyway);
   check(!!reset && reset.words[0] === "pass", "Reset to default clicked: Push anyway off again (pass), the button gone", reset);
-  check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []), "Fix failures off: no loop", unfixed);
-  check(!!loopsOff.more && loopsOff.reset === 1 && !!loopsOff.back, "Fix failures off, Max loops still changes (+, 4, kept), its row's reset there; reset, 3 again", loopsOff);
+  check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []) && same(unfixed.switches, [["Fix failures", "false"], ["Push anyway", "false"]]), "Fix failures off: no loop, and no Max loops", unfixed);
+  check(!!loops.more && loops.reset === 1 && !!loops.back && same(refixed.switches, base.switches), "Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again; Fix failures on again, it's back, last", { loops, refixed: refixed.switches });
 
   // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
   // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
@@ -267,17 +269,19 @@ const until = async (fn, ms = 30000) => {
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
   // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
-  // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, its flourish once, then still
-  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, flourish: b.hasAttribute("data-flourish"), layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, stripe: !!b.querySelector(".ship-gleam"), ink: getComputedStyle(b).backgroundColor }));
-  // While it comes in, only sizes, opacities and its stripe's place move (the compositor's: nothing repainted, the page's
-  // own work never stalls it)
+  // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, it drops onto the input box as
+  // its tab, and a shooting star lights its stars (drawn one by one meanwhile), once; then still, sat on the box
+  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, attached: b.hasAttribute("data-attached"), morph: b.dataset.morph ?? null, layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, meteor: !!b.querySelector(".ship-meteor"), stars: b.querySelectorAll(".ship-star").length }));
+  // While it moves, only places, sizes and opacities, its bottom corners' rounding and its shadow (the compositor's, but for
+  // those small repaints: the page's own work never stalls it)
   const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
-  const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-flourish") && b.getAnimations({ subtree: true }).length === 0), 4000);
-  const stripeAfter = await button.evaluate((b) => !!b.querySelector(".ship-gleam"));
+  const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-morph") && !b.hasAttribute("data-starfall") && b.getAnimations({ subtree: true }).length === 0), 4000);
+  const rest = await button.evaluate((b) => ({ left: b.querySelectorAll(".ship-meteor, .ship-star, .ship-star-glow").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius }));
+  const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "boxShadow"]);
   check(
-    lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.flourish && sky.stripe && !!stillAfter && !stripeAfter && moving.length > 0 && moving.every((key) => key === "transform" || key === "opacity"),
-    "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); in once like a sticker, a stripe crossing it, only sizes, opacities and places moving; then still, nothing left running, the stripe gone",
-    { lookBefore, sky, moving: [...new Set(moving)], stillAfter, stripeAfter },
+    lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.attached && sky.morph === "attach" && sky.meteor && sky.stars > 20 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && moving.length > 0 && moving.every((key) => allowed.has(key)),
+    "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); it drops onto the input box as its tab while a shooting star lights its stars, only places, sizes, opacities, its bottom corners and its shadow moving; then still, sat on the box (9 down, square bottom corners), nothing left running",
+    { lookBefore, sky, moving: [...new Set(moving)], stillAfter, rest },
   );
   const picked = readJson(path.join(DATA, "ship.json"), {});
   check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);

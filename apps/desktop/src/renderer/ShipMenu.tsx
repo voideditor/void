@@ -1,4 +1,4 @@
-import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, Settings, type LucideIcon } from "lucide-react";
 import { Collapsible, DropdownMenu, Switch } from "radix-ui";
 import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { firstSettings, flowOf, gated, isShipMode, LOOPS, SHIP, SHIP_MODES, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
@@ -49,8 +49,8 @@ function Reset({ mode, settings, setting }: { mode: ShipMode; settings: ShipSett
 }
 
 /**
- * Max loops, under Fix failures: how many times at most what fails is fixed, one less or one more at a time (1 to LOOPS.most),
- * changed whether Fix failures is on or not (it's kept for when it is); never off: at either end, a click leaves it there.
+ * Max loops, the last row, there only while Fix failures is on (the loop it counts): how many times at most what fails is
+ * fixed, one less or one more at a time (1 to LOOPS.most), kept while it's away; never off: at either end, a click leaves it there.
  */
 function Loops({ mode, settings, shown }: { mode: ShipMode; settings: ShipSettings; shown: boolean }) {
   const { loops } = settings;
@@ -78,13 +78,14 @@ function Loops({ mode, settings, shown }: { mode: ShipMode; settings: ShipSettin
 
 /**
  * Beside the list, the mode pointed at (else the one picked): its diagram, and under it, on the modes that go by themselves,
- * Settings under it, which opens (and shuts) their switches under it at once, nothing over them moving: Fix
- * failures (the loop), Max loops under it, and Push anyway (Merge anyway: the last arrow's words) on the two that take their
- * last step themselves; a mode you click does nothing by itself, so it has none (Settings there all the same, off). A row a
- * mode can never use isn't shown, its room kept, so nothing moves. Open or shut, it stays so for every mode. Pointing at a
+ * Settings (the app's gear before it) under it, which opens (and shuts) their switches under it at once, nothing over them
+ * moving: Fix failures (the loop), Push anyway (Merge anyway: the last arrow's words) on the two that take their last step
+ * themselves, and last, while Fix failures is on, Max loops; a mode you click does nothing by itself, so it has none (Settings
+ * there all the same). A row a
+ * mode can never use isn't there: Settings open is as tall as its rows. Open or shut, it stays so for every mode. Pointing at a
  * switch changes nothing in the diagram: clicked, its part changes there. A row whose setting isn't as it first was has a
  * reset of its own (Reset). Nothing's ever off or dimmed: Settings opens and shuts on every mode (a mode you click has none
- * to show, its rows' room kept), and Max loops changes whether Fix failures is on or not.
+ * to show).
  */
 function ShipCard({ mode, settings, more, onMore }: { mode: ShipMode; settings: ShipSettings; more: boolean; onMore: (open: boolean) => void }) {
   const { auto, kind } = SHIP[mode];
@@ -106,13 +107,16 @@ function ShipCard({ mode, settings, more, onMore }: { mode: ShipMode; settings: 
       </div>
       <Collapsible.Root className="ship-more" open={more} onOpenChange={onMore}>
         <Collapsible.Trigger className="ship-more-toggle">
-          <span className="label">Settings</span>
+          <span className="ship-more-label">
+            <Settings size={14} aria-hidden />
+            <span className="label">Settings</span>
+          </span>
           <ChevronDown size={14} aria-hidden />
         </Collapsible.Trigger>
         <Collapsible.Content className="ship-settings">
           {row("fix", "Fix failures", auto)}
-          <Loops mode={mode} settings={settings} shown={auto} />
           {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, gated(mode))}
+          <Loops mode={mode} settings={settings} shown={auto && settings.fix} />
         </Collapsible.Content>
       </Collapsible.Root>
     </div>
@@ -130,9 +134,9 @@ const GAP = 6;
 
 /**
  * Settings shut, the menu's height (and its list's) kept; open, how far it reaches down past where it sat: as much as it
- * grew, so its top, its list and the diagram stay where they are.
+ * grew, for the mode shown (its rows), so its top, its list and the diagram stay where they are.
  */
-function useDrop(more: boolean) {
+function useDrop(more: boolean, rows: string) {
   const content = useRef<HTMLDivElement>(null);
   const shut = useRef(0);
   const [drop, setDrop] = useState(0);
@@ -147,7 +151,7 @@ function useDrop(more: boolean) {
   useLayoutEffect(() => {
     const height = content.current?.offsetHeight ?? 0;
     setDrop(more ? Math.max(0, height - shut.current) : 0);
-  }, [more]);
+  }, [more, rows]);
   return { content, drop, mark };
 }
 
@@ -186,10 +190,10 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
   const [pointed, setPointed] = useState<ShipMode | null>(null);
   // Settings open or shut: the same for every mode, till it's clicked again (shut each time the menu opens).
   const [more, setMore] = useState(false);
-  const { content, drop, mark } = useDrop(more);
-  const { arrow, moved } = useStill(open, ship);
   // The one pointed at last stays shown while the pointer crosses to its card; out of the menu, the one picked again, at once.
   const shown = pointed ?? ship.mode;
+  const { content, drop, mark } = useDrop(more, `${shown} ${ship.settings[shown].fix}`);
+  const { arrow, moved } = useStill(open, ship);
   const toggle = (next: boolean) => {
     if (next && !ship.opened) opened();
     setOpen(next);

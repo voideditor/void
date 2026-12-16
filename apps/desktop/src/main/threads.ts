@@ -456,7 +456,7 @@ export const threadHandlers = {
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: ({ projectId, name, instructions }) => {
-    if (!instructions.trim()) throw new Error("PR tests need a project and what they check.");
+    if (!instructions.trim()) throw new Error("A reviewer needs a project and what it checks.");
     return stated(repoReviewers.add({ projectId, name, instructions: instructions.trim() }));
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
@@ -466,7 +466,7 @@ export const threadHandlers = {
   // A task's reviewer saved to its project, every task's there (named by what it checks), or taken off it again.
   saveReviewer: async (threadId, on) => {
     const thread = await store.need(threadId);
-    if (thread.role !== "reviewer") throw new Error("Only a task's tests can be saved to its project.");
+    if (thread.role !== "reviewer") throw new Error("Only a reviewer can be saved to its project.");
     if (!on) return thread.repoReviewer ? stated(repoReviewers.remove(thread.repoReviewer)) : loadState();
     if (thread.repoReviewer) return loadState();
     const instructions = ((await readSpec(thread.id)) ?? "").trim();
@@ -475,7 +475,7 @@ export const threadHandlers = {
   },
   setReviewerWhen: async (threadId, when) => {
     const thread = await store.need(threadId);
-    if (thread.role !== "reviewer") throw new Error("Only a task's tests can change when they run.");
+    if (thread.role !== "reviewer") throw new Error("Only a reviewer reviews.");
     return stated(repoReviewers.setWhen(thread, when));
   },
 } satisfies Partial<Handlers>;

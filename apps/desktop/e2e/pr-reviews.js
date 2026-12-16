@@ -336,7 +336,7 @@ const short = (sha) => sha.slice(0, 7);
   );
   await page.locator(`${pastCards} .running-kind`).first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(kindTip === "Tests", "a review's kind, named by its tooltip: Tests", kindTip);
+  check(kindTip === "Reviewer", "a review's kind, named by its tooltip: Reviewer", kindTip);
   await page.mouse.move(0, 0);
 
   // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,

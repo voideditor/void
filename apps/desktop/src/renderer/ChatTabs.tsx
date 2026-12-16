@@ -85,7 +85,7 @@ export function MainTabs({ mode, view, manager = false, menu, lines, read, onCha
               value={value}
               label={label}
               icon={reviewer && reviewerIcon(reviewer.review)}
-              after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Tests every PR" />}
+              after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Reviews every PR" />}
               selected={value === view}
               onPick={onPick}
               onClose={onClose}

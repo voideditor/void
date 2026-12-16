@@ -31,7 +31,7 @@ type Kind = "run" | "backlog" | "reviewer" | "recurring";
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   run: { label: "Start", icon: <Play size={14} />, tip: "Adds to In progress" },
   backlog: { label: "Backlog", icon: <CircleDashed size={14} />, tip: "Queues for later" },
-  reviewer: { label: "PR tests", icon: <BotIcon size={14} />, tip: "Tests new PRs" },
+  reviewer: { label: "PR reviewer", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Recurring", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);

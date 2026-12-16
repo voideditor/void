@@ -228,7 +228,7 @@ function reviewerTools(ctx: ToolContext, store: Store, task: string) {
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished (or, with `when` pr, once the task's pull request is open, and on each new commit to it), it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, named Tests 1, Tests 2… (call them tests to the user), where they can change when it runs and save it to the project (every task's there). Gives its chat's link.",
+        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished (or, with `when` pr, once the task's pull request is open, and on each new commit to it), it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs and save it to the project (every task's there). Gives its chat's link.",
       inputSchema: z.object({
         instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"'),
         when: z.enum(["done", "pr"]).optional().describe("When it reviews: once the task's other agents finish (done, the default), or once the task's pull request is open and on each new commit to it (pr)"),
@@ -237,11 +237,11 @@ function reviewerTools(ctx: ToolContext, store: Store, task: string) {
         const manager = await store.need(ctx.threadId);
         const made = await makeReviewer(manager, instructions, await startsInSpec("reviewer"), when ? { when } : {});
         emit("state:changed");
-        return { link: chatLink("Tests", made.id) };
+        return { link: chatLink("Reviewer", made.id) };
       },
     }),
     list_reviewers: tool({
-      description: "This task's reviewer agents: each by its tab's name (Tests 1…), where it runs (here, or on every pull request), whether it's reviewing now, its last verdict and its last reply.",
+      description: "This task's reviewer agents: each by its tab's name (Reviewer 1…), where it runs (here, or on every pull request), whether it's reviewing now, its last verdict and its last reply.",
       inputSchema: z.object({}),
       execute: async () => ({ reviewers: await reviewersOf(task) }),
     }),
@@ -249,14 +249,14 @@ function reviewerTools(ctx: ToolContext, store: Store, task: string) {
       description:
         "Have this task's reviewers that run here review the work now, as often as you like (not only once the agents finish): each is given the changes since the task's base branch, and you get each one's verdict once it's given (passed, or failed with what it found).",
       inputSchema: z.object({
-        reviewers: z.array(z.string()).optional().describe("Only these, by name (Tests 1…); by default, all that run here"),
+        reviewers: z.array(z.string()).optional().describe("Only these, by name (Reviewer 1…); by default, all that run here"),
         timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),
       }),
       execute: async ({ reviewers, timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await runReviewers(task, reviewers, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
     }),
     message_reviewer: tool({
       description: "Say something to one of this task's reviewers in its chat (to ask it something, or what to look at), which it answers there; its answer shows in list_reviewers.",
-      inputSchema: z.object({ reviewer: z.string().describe("Its name, e.g. Tests 1"), message: z.string() }),
+      inputSchema: z.object({ reviewer: z.string().describe("Its name, e.g. Reviewer 1"), message: z.string() }),
       execute: async ({ reviewer, message }) => {
         await messageReviewer(task, reviewer, message);
         return { sent: true };

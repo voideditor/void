@@ -317,7 +317,11 @@ const reviewers = () => {
   const menu = page.locator(".ship-menu");
   await menu.waitFor({ timeout: 3000 });
   const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
-  const menuOf = { lines: await menu.locator(".ship-list .menu-separator").count(), picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .label').textContent() };
+  const menuOf = {
+    lines: await menu.locator(".ship-list .menu-separator").count(),
+    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face:not([data-mate]) .label').textContent(),
+    kind: await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label"),
+  };
   const diagram = () =>
     menu.evaluate((m) => ({
       boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
@@ -325,6 +329,10 @@ const reviewers = () => {
       switches: [...m.querySelectorAll(".ship-setting[data-shown] .label")].map((l) => l.textContent),
     }));
   const before = await diagram();
+  // ← for Push's three, then 1: Push
+  await page.keyboard.press("ArrowLeft");
+  await until(async () => (await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label")) === "Push", 3000);
+  const pushWays = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
   await page.keyboard.press("1");
   await until(async () => (await ship.locator(".ship-button-main").textContent()) === "Push", 3000);
   const shut = await menu.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
@@ -342,20 +350,24 @@ const reviewers = () => {
   await menu.waitFor({ state: "detached", timeout: 3000 });
   check(look.words === "Create PR" && look.icon && look.green && look.round && look.header === 0, "a ready task: over its input box, Create PR, round and green, the pull request's icon before it; nothing in its header", look);
   check(
-    menuOf.lines === 1 &&
+    menuOf.lines === 0 &&
       menuOf.picked === "PR and Merge" &&
+      menuOf.kind === "Pull Request" &&
       same(ways, [
-        ["Push", "1", "Pushes when you click"],
-        ["Auto-push", "2", "Pushes if tests pass"],
         ["PR and Merge", "", "Opens a PR and merges when you click"],
-        ["Auto-PR", "4", "Opens a PR if tests pass"],
-        ["Auto-merge", "5", "Opens a PR and merges it if tests pass"],
+        ["Auto-PR", "2", "Opens a PR by itself, merges when you click"],
+        ["Auto-merge", "3", "Opens a PR and merges it if reviews pass"],
+      ]) &&
+      same(pushWays, [
+        ["Push", "1", "Pushes when you click"],
+        ["Auto-review", "2", "Reviews by itself, pushes when you click"],
+        ["Auto-push", "3", "Pushes if reviews pass"],
       ]),
-    "its arrow: the five ways, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
-    { menuOf, ways },
+    "its arrow: a toggle on the pull request's (PR and Merge picked), its three ways, keys 1 to 3; ← Push's three: Push, Auto-review, Auto-push",
+    { menuOf, ways, pushWays },
   );
-  check(same(before, { boxes: ["Build", "PR", "Test", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, PR and Merge's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
-  check(same(after, { boxes: ["Build", "Test", "Push"], words: ["you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked, the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
+  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, PR and Merge's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
+  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "← then 1 pressed: Push picked, the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();
   const said = await until(() => {
@@ -572,7 +584,7 @@ const reviewers = () => {
   await desc.press("Shift+Enter");
   await page.locator(".kanban .composer-props").waitFor();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR tests" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   const opened = await page.evaluate(() => {
@@ -583,7 +595,7 @@ const reviewers = () => {
       cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
     };
   });
-  check(opened.makes === "PR tests" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
+  check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
   await desc.click();
   // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
   await page.keyboard.type("Check every change has a test");

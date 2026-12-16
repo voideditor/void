@@ -1868,6 +1868,50 @@
   height: var(--ship-list);
 }
 
+/*
+ * Its list: at its top a toggle (Segmented, with its words), which kind's three it shows, Push's or the pull request's, its
+ * first icon over the rows' icons (each 8 in); under it that kind's three modes, one under another, at the list's foot (the
+ * last's description level with Settings beside it), the room the card leaves between them and the toggle.
+ */
+.ship-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ship-kinds {
+  display: flex;
+}
+
+.ship-modes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* A row's words: its mode's, and its mate's unseen in the same place (ShipMenu's Face), so the row's as big either way. */
+.ship-modes .menu-choice-words {
+  display: grid;
+}
+
+.ship-face {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ship-face[data-mate] {
+  visibility: hidden;
+}
+
+/* Its key, or the picked one's check, in the same room (14 across, at its right), so neither moves the row's end. */
+.ship-modes .menu-key {
+  box-sizing: content-box;
+  width: 14px;
+  text-align: right;
+}
+
 /* Its diagram's room: all the card has over Settings, the diagram in its middle; Settings open, as tall as it was. */
 .ship-head {
   display: grid;
@@ -2476,6 +2520,15 @@
 
 .segmented-item[data-state="on"] {
   background: var(--selected);
+}
+
+/* With its words (the ship menu's kinds): each its icon and its name, as wide as they are, 8 in on each side. */
+.segmented-words .segmented-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 8px;
 }
 
 .segmented-item:disabled {

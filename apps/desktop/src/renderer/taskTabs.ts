@@ -38,7 +38,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
   });
   const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];
-  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Tests 1, 2…
+  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
   const names = tabNames(all);
   return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }

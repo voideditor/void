@@ -392,7 +392,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await desc.press("Shift+Enter");
   await page.locator(".kanban .composer-props").waitFor();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR tests" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   await desc.click();

@@ -169,7 +169,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await shown()) === "Cancel", 5000);
   check((await shown()) === "Cancel", "Settings › Toggles › Interrupt PR bots: a dropdown, at Cancel");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Interrupt PR bots") === labels.indexOf("Tests default") + 1, "its row right after Tests default", labels);
+  check(labels.indexOf("Interrupt PR bots") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
   await page.mouse.move(4, 300);
   await row.locator("span", { hasText: "Interrupt PR bots" }).first().hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });

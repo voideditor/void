@@ -1,5 +1,5 @@
 // A task's reviewers (docs/design.md, A task; main/reviewers.ts): an agent stays an agent (its tab has no menu, its chat no
-// line to make it a reviewer); the Swarm Manager adds a reviewer (start_reviewer): its tab is Tests 1 with a magnifier, its
+// line to make it a reviewer); the Swarm Manager adds a reviewer (start_reviewer): its tab is Reviewer 1 with a magnifier, its
 // chat has its bar (when it reviews, where, Save to project), its instructions its first message. Once the task's other chats have all finished and its
 // work's changed, it's given the work ("Round 1", its diff), reads it and gives its verdict (the mock fails work that says
 // "do not ship"); what fails goes to the Swarm Manager. The user writing in the task gives the reviews their rounds again;
@@ -111,14 +111,14 @@ const chat = (id) => saved().find((t) => t.id === id);
   check((await tabMenu("Agent 1")).length === 0 && (await page.locator(".make-reviewer").count()) === 0, "an agent's tab, right-clicked: no menu (no Make reviewer); its chat, no line to make it one");
   check(helper?.role === "agent", "and it's saved an agent", helper && { role: helper.role });
 
-  // ---- the Swarm Manager adds a reviewer (start_reviewer): Tests 1, a magnifier; its chat says when reviewers run; its
+  // ---- the Swarm Manager adds a reviewer (start_reviewer): Reviewer 1, a magnifier; its chat says when reviewers run; its
   // instructions its first message, kept as what it checks (its spec file, which its reviews read)
   await tab("Swarm Manager").click();
   await send('/tool start_reviewer {"instructions":"Check that nothing says do not ship."}');
   const agent = await until(() => saved().find((t) => t.role === "reviewer"), 15000);
   await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
-  await tab("Tests 1").waitFor({ timeout: 5000 });
-  await tab("Tests 1").click();
+  await tab("Reviewer 1").waitFor({ timeout: 5000 });
+  await tab("Reviewer 1").click();
   await page.locator(".messages:not([hidden]) .reviewer-bar").waitFor({ timeout: 5000 });
   const look = await page.evaluate(() => ({
     icon: document.querySelector('.main-header .main-tab-item.selected .reviewer-icon')?.getAttribute("class") ?? null,
@@ -127,7 +127,7 @@ const chat = (id) => saved().find((t) => t.id === id);
   }));
   check(
     /lucide-search/.test(look.icon ?? "") && look.when === "When agents finish" && look.notes === 0,
-    "start_reviewer: its tab Tests 1 with a magnifier; over its chat, when it reviews (When agents finish); no note (its instructions are messages)",
+    "start_reviewer: its tab Reviewer 1 with a magnifier; over its chat, when it reviews (When agents finish); no note (its instructions are messages)",
     look,
   );
   check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions", chat(agent.id));
@@ -167,26 +167,26 @@ const chat = (id) => saved().find((t) => t.id === id);
   check(!!round && round.text.includes("notes.md") && round.text.includes("End with finish_review."), "once the Swarm Manager's done, the reviewer's given the work: Round 1, its diff", round?.text.slice(0, 300));
   const failed = await until(() => chat(agent.id)?.review?.state === "failed" && chat(agent.id).review);
   check(failed && failed.summary === "It says do not ship", "it reads it and fails it (finish_review)", chat(agent.id)?.review);
-  const told = await until(() => chat(ROOT)?.messages.find((m) => m.role === "user" && m.text.includes("Tests found problems (round 1)")));
-  check(!!told && told.text.includes("Tests 1: It says do not ship") && told.text.includes("Take out what says do not ship."), "what failed goes to the Swarm Manager, as a message of its own", told?.text);
+  const told = await until(() => chat(ROOT)?.messages.find((m) => m.role === "user" && m.text.includes("Reviewers found problems (round 1)")));
+  check(!!told && told.text.includes("Reviewer 1: It says do not ship") && told.text.includes("Take out what says do not ship."), "what failed goes to the Swarm Manager, as a message of its own", told?.text);
   await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant");
-  check((await tab("Tests 1").locator('.reviewer-icon[data-verdict="failed"]').count()) === 1, "its tab's magnifier says it failed it");
+  check((await tab("Reviewer 1").locator('.reviewer-icon[data-verdict="failed"]').count()) === 1, "its tab's magnifier says it failed it");
   await sleep(1500);
   check(chat(agent.id).messages.filter((m) => m.text.includes("Round ")).length === 1, "nothing changed since: no second round");
 
   // ---- fixed, and the user writing: the rounds again; it passes, and nothing more goes to the Swarm Manager
   fs.writeFileSync(path.join(TASK, "notes.md"), "ready\n");
-  const toldBefore = chat(ROOT).messages.filter((m) => m.text.includes("Tests found problems")).length;
+  const toldBefore = chat(ROOT).messages.filter((m) => m.text.includes("Reviewers found problems")).length;
   await send("Fixed the notes");
   const passed = await until(() => chat(agent.id)?.review?.state === "passed");
   check(passed && chat(agent.id).messages.filter((m) => m.text.includes("Round 1")).length === 2, "changed again (and the user wrote), Round 1 again: it passes", chat(agent.id)?.review);
-  await until(async () => (await tab("Tests 1").locator('.reviewer-icon[data-verdict="passed"]').count()) === 1, 5000);
-  check((await tab("Tests 1").locator('.reviewer-icon[data-verdict="passed"]').count()) === 1, "its tab's magnifier says it passed");
+  await until(async () => (await tab("Reviewer 1").locator('.reviewer-icon[data-verdict="passed"]').count()) === 1, 5000);
+  check((await tab("Reviewer 1").locator('.reviewer-icon[data-verdict="passed"]').count()) === 1, "its tab's magnifier says it passed");
   await sleep(1500);
-  check(chat(ROOT).messages.filter((m) => m.text.includes("Tests found problems")).length === toldBefore, "passed, nothing goes to the Swarm Manager");
+  check(chat(ROOT).messages.filter((m) => m.text.includes("Reviewers found problems")).length === toldBefore, "passed, nothing goes to the Swarm Manager");
 
   // ---- a reviewer's tab: no menu either (its bar over its chat saves it to the project; nothing makes it an agent again)
-  check((await tabMenu("Tests 1")).length === 0, "a reviewer's tab, right-clicked: no menu (no Make agent)");
+  check((await tabMenu("Reviewer 1")).length === 0, "a reviewer's tab, right-clicked: no menu (no Make agent)");
   check(chat(agent.id)?.role === "reviewer" && !chat(agent.id)?.repoReviewer, "it stays the task's reviewer, saved to no project till its bar's switch says so", chat(agent.id) && { role: chat(agent.id).role, repoReviewer: chat(agent.id).repoReviewer });
 
   check(logs.length === 0, "no errors in the page", logs);

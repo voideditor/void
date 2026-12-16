@@ -3,20 +3,32 @@
  * of, by a click or by itself. Everything's done from this computer: its agent pushes, opens and merges with git and gh, and
  * the project's reviewers review here.
  */
-export type ShipMode = "push" | "auto-push" | "pr" | "auto-pr" | "auto-merge";
+export type ShipMode = "push" | "auto-review" | "auto-push" | "pr" | "auto-pr" | "auto-merge";
 
-/** In the order its menu has them, their keys 1 to 5. */
-export const SHIP_MODES = ["push", "auto-push", "pr", "auto-pr", "auto-merge"] as const satisfies readonly ShipMode[];
+/** Push's three, then the pull request's three. */
+export const SHIP_MODES = ["push", "auto-review", "auto-push", "pr", "auto-pr", "auto-merge"] as const satisfies readonly ShipMode[];
+
+export type ShipKind = "push" | "pr";
+
+/**
+ * Each kind's three, as its menu shows them once its kind's picked (keys 1 to 3): all by your click; reviewed by itself,
+ * the last step yours (Auto-review, Auto-PR); all by itself (Auto-push, Auto-merge).
+ */
+export const SHIP_KINDS: Record<ShipKind, readonly ShipMode[]> = { push: ["push", "auto-review", "auto-push"], pr: ["pr", "auto-pr", "auto-merge"] };
+
+/** The mode at the same place in the other kind's three (Auto-push's is Auto-merge's), or itself in its own. */
+export const mateIn = (kind: ShipKind, mode: ShipMode): ShipMode => SHIP_KINDS[kind][SHIP_KINDS[SHIP[mode].kind].indexOf(mode)] ?? mode;
 
 export const isShipMode = (value: unknown): value is ShipMode => typeof value === "string" && (SHIP_MODES as readonly string[]).includes(value);
 
 /** Each: its name (its button's words too), what it does under its name in the menu, what it ends in, and whether it starts by itself. */
-export const SHIP: Record<ShipMode, { name: string; description: string; kind: "push" | "pr"; auto: boolean }> = {
+export const SHIP: Record<ShipMode, { name: string; description: string; kind: ShipKind; auto: boolean }> = {
   push: { name: "Push", description: "Pushes when you click", kind: "push", auto: false },
-  "auto-push": { name: "Auto-push", description: "Pushes if tests pass", kind: "push", auto: true },
+  "auto-review": { name: "Auto-review", description: "Reviews by itself, pushes when you click", kind: "push", auto: true },
+  "auto-push": { name: "Auto-push", description: "Pushes if reviews pass", kind: "push", auto: true },
   pr: { name: "PR and Merge", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
-  "auto-pr": { name: "Auto-PR", description: "Opens a PR if tests pass", kind: "pr", auto: true },
-  "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if tests pass", kind: "pr", auto: true },
+  "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself, merges when you click", kind: "pr", auto: true },
+  "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if reviews pass", kind: "pr", auto: true },
 };
 
 /**
@@ -48,6 +60,7 @@ export function settingValue(key: keyof ShipSettings, value: unknown): boolean |
 
 export const firstShipSettings = (): Record<ShipMode, ShipSettings> => ({
   push: firstSettings("push"),
+  "auto-review": firstSettings("auto-review"),
   "auto-push": firstSettings("auto-push"),
   pr: firstSettings("pr"),
   "auto-pr": firstSettings("auto-pr"),
@@ -59,7 +72,7 @@ export const runs = (mode: ShipMode): boolean => SHIP[mode].auto;
 
 export type ShipStep = "build" | "review" | "push" | "pr" | "merge";
 
-export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Test", push: "Push", pr: "PR", merge: "Merge" };
+export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Review", push: "Push", pr: "PR", merge: "Merge" };
 
 /**
  * A mode as its diagram draws it: its steps, top to bottom; the ones a click of yours takes; whether Review goes back up to
@@ -73,7 +86,7 @@ export interface ShipFlow {
 }
 
 /** The steps a click of yours takes, in each mode. */
-const YOURS: Record<ShipMode, ShipStep[]> = { push: ["push"], "auto-push": [], pr: ["pr", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
+const YOURS: Record<ShipMode, ShipStep[]> = { push: ["push"], "auto-review": ["push"], "auto-push": [], pr: ["pr", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
 
 export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
   const steps: ShipStep[] = SHIP[mode].kind === "push" ? ["build", "review", "push"] : ["build", "pr", "review", "merge"];

@@ -275,5 +275,5 @@ export function ChatSettings() {
 const DEFAULTS: { role: ChatRole; label: string; byDefault: ChatMode }[] = [
   { role: "manager", label: "Swarm Manager default", byDefault: "spec" },
   { role: "agent", label: "Agent default", byDefault: "legacy" },
-  { role: "reviewer", label: "Tests default", byDefault: "legacy" },
+  { role: "reviewer", label: "Reviewer default", byDefault: "legacy" },
 ];

@@ -1,7 +1,7 @@
 import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, Settings, type LucideIcon } from "lucide-react";
 import { Collapsible, DropdownMenu, Switch } from "radix-ui";
-import { Fragment, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { firstSettings, flowOf, gated, isShipMode, LOOPS, SHIP, SHIP_MODES, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { firstSettings, flowOf, gated, isShipMode, LOOPS, mateIn, SHIP, SHIP_KINDS, type ShipKind, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
 import { api } from "./api";
 import { usePopupBounds } from "./popups";
 import { updateState } from "./queries";
@@ -9,12 +9,39 @@ import { ShipDiagram } from "./ShipDiagram";
 import { modePicked } from "./shipView";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
+import { Segmented, type Segment } from "./ui/Segmented";
 
-/** Each mode's icon: Push's and Auto-push's a push, the others' a pull request. */
-export const SHIP_ICON: Record<ShipMode, LucideIcon> = { push: ArrowUp, "auto-push": ArrowUp, pr: GitPullRequestArrow, "auto-pr": GitPullRequestArrow, "auto-merge": GitPullRequestArrow };
+/** Each mode's icon: a push for Push's three, a pull request for the others. */
+export const SHIP_ICON: Record<ShipMode, LucideIcon> = {
+  push: ArrowUp,
+  "auto-review": ArrowUp,
+  "auto-push": ArrowUp,
+  pr: GitPullRequestArrow,
+  "auto-pr": GitPullRequestArrow,
+  "auto-merge": GitPullRequestArrow,
+};
 
-/** Keys typed in the card are its own (a switch's Space): the menu's typeahead gets none of them; Escape still shuts it, and 1 to 5 still pick. */
-const ownKeys = (e: KeyboardEvent) => e.key !== "Escape" && !/^[1-5]$/.test(e.key) && e.stopPropagation();
+/** Its list's toggle: which kind's three it shows, each its icon and its name. */
+const KINDS: Segment<ShipKind>[] = [
+  { value: "push", label: "Push", icon: <ArrowUp size={14} /> },
+  { value: "pr", label: "Pull Request", icon: <GitPullRequestArrow size={14} /> },
+];
+
+/**
+ * A row's words, its mode's name and what it does; and its mate's (the other kind's mode at its place) unseen in the same
+ * place, so the row's as big whichever kind's shown: switching kinds moves nothing.
+ */
+function Face({ mode, mate = false }: { mode: ShipMode; mate?: boolean }) {
+  return (
+    <span className="ship-face" data-mate={mate || undefined} aria-hidden={mate || undefined}>
+      <span className="label">{SHIP[mode].name}</span>
+      <span className="menu-description">{SHIP[mode].description}</span>
+    </span>
+  );
+}
+
+/** Keys typed in the card are its own (a switch's Space): the menu's typeahead gets none of them; Escape still shuts it, and 1 to 3 still pick. */
+const ownKeys = (e: KeyboardEvent) => e.key !== "Escape" && !/^[1-3]$/.test(e.key) && e.stopPropagation();
 
 /** A setting changed: kept at once, the page first. */
 const change = (mode: ShipMode, key: keyof ShipSettings, value: boolean | number) =>
@@ -179,31 +206,42 @@ function useStill(open: boolean, ship: ShipState) {
 const opened = () => void updateState(() => api.shipMenuOpened(), (state) => ({ ...state, ship: { ...state.ship, opened: true } }));
 
 /**
- * The green button's arrow and its menu (docs/design.md, Ship button), over the button, its left edge the arrow's: the modes,
- * each its icon, its name and what it does, its key at its right (1 to 5, Push's two, a line, then the pull request's
- * three), the one picked by its background; beside them, the card of the one pointed at. Picked (clicked or its key), it
- * shuts. Till it's first opened, a dot at the arrow's top right.
+ * The green button's arrow and its menu (docs/design.md, Ship button), over the button, its left edge the arrow's: at its
+ * list's top a toggle, Push's or the pull request's (opened on the picked mode's kind; ← and → too), and under it that kind's
+ * three modes, each its icon, its name and what it does, its key at its right (1 to 3), the one picked checked; beside them,
+ * the card of the one pointed at. Picked (clicked or its key), it shuts. Till it's first opened, a dot at the arrow's top right.
  */
 export function ShipMenu({ ship }: { ship: ShipState }) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
   const [pointed, setPointed] = useState<ShipMode | null>(null);
+  const [kind, setKind] = useState<ShipKind>(SHIP[ship.mode].kind);
   // Settings open or shut: the same for every mode, till it's clicked again (shut each time the menu opens).
   const [more, setMore] = useState(false);
-  // The one pointed at last stays shown while the pointer crosses to its card; out of the menu, the one picked again, at once.
-  const shown = pointed ?? ship.mode;
+  // The one pointed at last stays shown while the pointer crosses to its card; out of the menu, the one picked again, at once
+  // (the other kind shown: its mode at the picked one's place).
+  const shown = pointed ?? mateIn(kind, ship.mode);
   const { content, drop, mark } = useDrop(more, `${shown} ${ship.settings[shown].fix}`);
   const { arrow, moved } = useStill(open, ship);
   const toggle = (next: boolean) => {
     if (next && !ship.opened) opened();
+    if (next) setKind(SHIP[ship.mode].kind);
     setOpen(next);
     if (next) return;
     setPointed(null);
     setMore(false);
   };
-  // 1 to 5: that mode picked, and the menu shut, as a click on it does.
+  const showKind = (next: ShipKind) => {
+    setKind(next);
+    setPointed(null);
+  };
+  // ← and →: Push's three or the pull request's. 1 to 3: that mode picked, and the menu shut, as a click on it does.
   const keyed = (e: KeyboardEvent) => {
-    const mode = /^[1-5]$/.test(e.key) ? SHIP_MODES[Number(e.key) - 1] : undefined;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      return showKind(e.key === "ArrowLeft" ? "push" : "pr");
+    }
+    const mode = /^[1-3]$/.test(e.key) ? SHIP_KINDS[kind][Number(e.key) - 1] : undefined;
     if (!mode) return;
     e.preventDefault();
     pick(mode);
@@ -230,7 +268,7 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
           onKeyDown={keyed}
           onPointerLeave={() => setPointed(null)}
         >
-          <ShipModes ship={ship} shown={shown} point={setPointed} />
+          <ShipModes ship={ship} kind={kind} onKind={showKind} shown={shown} point={setPointed} />
           <ShipCard mode={shown} settings={ship.settings[shown]} more={more} onMore={(next) => (next && mark(), setMore(next))} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -238,25 +276,29 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
   );
 }
 
-/** The menu's list: the five modes, the one picked checked; pointed at or focused, its card shows. */
-function ShipModes({ ship, shown, point }: { ship: ShipState; shown: ShipMode; point: (mode: ShipMode) => void }) {
+/**
+ * The menu's list: its toggle, then the kind's three modes (in the same three places, whichever kind: so a row focused stays
+ * so), the one picked checked; pointed at or focused, its card shows.
+ */
+function ShipModes({ ship, kind, onKind, shown, point }: { ship: ShipState; kind: ShipKind; onKind: (kind: ShipKind) => void; shown: ShipMode; point: (mode: ShipMode) => void }) {
   return (
     <div className="menu ship-list">
-      <DropdownMenu.RadioGroup value={ship.mode} onValueChange={(value) => isShipMode(value) && pick(value)}>
-        {SHIP_MODES.map((mode, i) => {
+      <div className="ship-kinds">
+        <Segmented label="Kind" value={kind} segments={KINDS} onChange={onKind} words />
+      </div>
+      <DropdownMenu.RadioGroup className="ship-modes" value={ship.mode} onValueChange={(value) => isShipMode(value) && pick(value)}>
+        {SHIP_KINDS[kind].map((mode, i) => {
           const Icon = SHIP_ICON[mode];
           return (
-            <Fragment key={mode}>
-              {i === 2 && <DropdownMenu.Separator className="menu-separator" />}
-              <DropdownMenu.RadioItem value={mode} className="menu-item menu-choice" data-shown={mode === shown || undefined} onPointerEnter={() => point(mode)} onFocus={() => point(mode)}>
-                <Icon size={14} className="menu-choice-icon" />
-                <span className="menu-choice-words">
-                  <span className="label">{SHIP[mode].name}</span>
-                  <span className="menu-description">{SHIP[mode].description}</span>
-                </span>
-                {mode === ship.mode ? <Check size={14} className="menu-key ship-check" aria-hidden /> : <Keys keys={String(i + 1)} className="menu-key" />}
-              </DropdownMenu.RadioItem>
-            </Fragment>
+            // A place, not a mode: the row focused stays so as the kind changes.
+            <DropdownMenu.RadioItem key={i} value={mode} className="menu-item menu-choice" data-shown={mode === shown || undefined} onPointerEnter={() => point(mode)} onFocus={() => point(mode)}>
+              <Icon size={14} className="menu-choice-icon" />
+              <span className="menu-choice-words">
+                <Face mode={mode} />
+                <Face mode={SHIP_KINDS[kind === "push" ? "pr" : "push"][i] ?? mode} mate />
+              </span>
+              {mode === ship.mode ? <Check size={14} className="menu-key ship-check" aria-hidden /> : <Keys keys={String(i + 1)} className="menu-key" />}
+            </DropdownMenu.RadioItem>
           );
         })}
       </DropdownMenu.RadioGroup>

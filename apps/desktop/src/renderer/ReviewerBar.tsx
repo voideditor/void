@@ -35,13 +35,13 @@ export function ReviewerBar({ thread }: { thread: Thread }) {
   const when: ReviewWhen = thread.reviewWhen ?? "done";
   const pick = (next: ReviewWhen) => () =>
     void updateState(() => api.setReviewerWhen(thread.id, next), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === thread.id ? withWhen(t, next) : t)) })).catch((err: unknown) =>
-      showError("Couldn’t change when it tests", err),
+      showError("Couldn’t change when it reviews", err),
     );
   const save = (on: boolean) => void updateState(() => api.saveReviewer(thread.id, on)).catch((err: unknown) => showError(on ? "Couldn’t save it to the project" : "Couldn’t take it off the project", err));
   const entries: MenuEntry[] = (["done", "pr"] as const).map((w) => ({ label: WHEN[w].label, icon: WHEN[w].icon, checked: w === when, run: pick(w) }));
   return (
     <div className="reviewer-bar">
-      <PillMenu label="When it tests" icon={WHEN[when].icon} text={WHEN[when].label} entries={entries} />
+      <PillMenu label="When it reviews" icon={WHEN[when].icon} text={WHEN[when].label} entries={entries} />
       <Segmented label="Where it runs" value="local" segments={WHERE} onChange={() => {}} />
       <label className="reviewer-save">
         <span className="label">Save to project</span>

@@ -39,10 +39,10 @@ const onFinish = (t: Thread) => runsHere(t) && t.reviewWhen !== "pr";
 const onPr = (t: Thread) => runsHere(t) && t.reviewWhen === "pr";
 /** How often tasks' pull requests are looked at, for their reviewers. */
 const PR_EVERY = 15_000;
-/** As its tab has it: Tests N, by when it was made among its task's reviewers. */
-const nameOf = (reviewer: Thread, chats: Thread[]) => `Tests ${chats.filter(isReviewer).findIndex((t) => t.id === reviewer.id) + 1}`;
-/** A name as the Swarm Manager gives it, Reviewer N (as tabs were named before) read as Tests N. */
-const asName = (name: string) => name.trim().replace(/^reviewer\b/i, "Tests");
+/** As its tab has it: Reviewer N, by when it was made among its task's reviewers. */
+const nameOf = (reviewer: Thread, chats: Thread[]) => `Reviewer ${chats.filter(isReviewer).findIndex((t) => t.id === reviewer.id) + 1}`;
+/** A name as an agent gives it: Tests N (as tabs were named for a while) read as Reviewer N. */
+const asName = (name: string) => name.trim().replace(/^tests\b/i, "Reviewer");
 const verdict = (reviewer: Thread, review: Review) => store.update(reviewer.id, (t) => void (t.review = review));
 
 /** A task's chats, oldest first: those in its worktree, and those on its branches (not a side chat). */
@@ -109,7 +109,7 @@ export async function makeReviewer(manager: Thread, instructions: string, spec: 
     projectId,
     worktreePath,
     worktreeLabel,
-    title: "Tests",
+    title: "Reviewer",
     createdAt: now,
     updatedAt: now,
     mode: spec ? "spec" : "legacy",
@@ -202,7 +202,7 @@ async function reviewed(root: Thread, chats: Thread[], reviewers: Thread[]): Pro
   });
   for (const r of reviewers) if (r.review?.state === "running") await verdict(r, { state: "none" });
   const found = reviewers.flatMap((r) => (r.review?.state === "failed" ? [`${nameOf(r, chats)}: ${r.review.summary}${r.review.critique ? `\n\n${r.review.critique}` : ""}`] : []));
-  if (found.length > 0) await replies.say(root.id, `Tests found problems (round ${root.reviewRound ?? 1})\n\n${found.join("\n\n")}\n\nFix them.`);
+  if (found.length > 0) await replies.say(root.id, `Reviewers found problems (round ${root.reviewRound ?? 1})\n\n${found.join("\n\n")}\n\nFix them.`);
 }
 
 /** The user wrote in a task's chat: its reviews have their rounds again. */
@@ -236,9 +236,9 @@ export async function messageReviewer(task: string, name: string, text: string):
 export async function runReviewers(task: string, names: string[] | undefined, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
   const chats = await chatsOf(task);
   const picked = chats.filter((t) => runsHere(t) && (!names?.length || names.map(asName).includes(nameOf(t, chats))));
-  if (picked.length === 0) throw new Error("None of this task's tests run here: add one with start_reviewer.");
+  if (picked.length === 0) throw new Error("No reviewer that runs here: add one with start_reviewer.");
   const work = await workOf(task);
-  if (!work.trim()) throw new Error("Nothing to test yet: the task's worktree has no changes since its base branch.");
+  if (!work.trim()) throw new Error("Nothing to review yet: the task's worktree has no changes since its base branch.");
   await startReviews(picked, askFor(work));
   const end = Date.now() + timeoutMs;
   for (;;) {

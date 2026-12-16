@@ -272,6 +272,16 @@ function AllPlugins({ registry, plugins, adding }: { registry: ReturnType<typeof
   );
 }
 
+/**
+ * The search the registry's answered (its list come, or why it couldn't): what every part's filtered by, so they change
+ * together, never Added and In your other apps before All plugins.
+ */
+function useAnswered(search: string, registry: ReturnType<typeof useRegistry>) {
+  const [answered, setAnswered] = useState(search);
+  if (answered !== search && !registry.isPending && !registry.isPlaceholderData) setAnswered(search);
+  return answered;
+}
+
 /** Settings › Plugins (docs/design.md, Layouts): those added; those in the user's other apps, to bring over; and the curated and registry's. */
 export function PluginsPage() {
   const plugins = usePlugins();
@@ -279,6 +289,7 @@ export function PluginsPage() {
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
   const registry = useRegistry(search);
+  const answered = useAnswered(search, registry);
   const searchField = useRef<HTMLInputElement>(null);
   /** Clear: nothing typed, the search still there to type in. */
   const clear = () => {
@@ -290,7 +301,7 @@ export function PluginsPage() {
     return () => clearTimeout(timer);
   }, [typed]);
   const adding = useAdding();
-  const matches = (...texts: string[]) => texts.some((text) => text.toLowerCase().includes(search.toLowerCase()));
+  const matches = (...texts: string[]) => texts.some((text) => text.toLowerCase().includes(answered.toLowerCase()));
   const added = (plugins ?? []).filter((plugin) => matches(plugin.title, plugin.name));
   const offered = (found ?? []).filter((server) => !addedAs(plugins, server.key, server.where) && matches(server.name, server.app));
   return (
@@ -299,7 +310,7 @@ export function PluginsPage() {
         <SearchField close={typed ? { label: "Clear", onClick: clear } : null}>
           <input ref={searchField} className="command-input" placeholder="Search plugins" aria-label="Search plugins" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} />
         </SearchField>
-        {/* Busy till what's typed is answered (its wait, then the registry's reply): the sweeps wait on it (e2e/lib/frames.js). */}
+        {/* Busy till what's typed is answered (its wait, then the registry's reply): the checks wait on it (e2e/lib/frames.js). */}
         <div aria-busy={typed.trim() !== search || registry.isPending || registry.isPlaceholderData}>
           <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
           <List

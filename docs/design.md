@@ -1246,8 +1246,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat's closed (Settings › Closed chats reopens it, in its column); its chat deleted or archived, or its task deleted, it
   goes too. A link to it, or a notification, shows its chat, its column open on it.
 - **Plugins**: a section of Settings (after Providers): a search
-  field (what's typed is searched a moment after the last key, what's under it `aria-busy` till it's answered: the checks
-  wait on it), then its parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
+  field (what's typed is searched a moment after the last key; every part as it was till the registry's answered, then all
+  at once, never Added or In your other apps first; what's under it `aria-busy` meanwhile: the checks wait on it), then its
+  parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list

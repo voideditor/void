@@ -20,6 +20,7 @@ const APP = path.join(__dirname, "..");
 const PREFIX = process.argv[2];
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { watch, describe, BUSY } = require("./lib/frames");
 const WORK = path.join(TMP, "plugins");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin"); // a stand-in GitHub CLI, and a stand-in npx
@@ -96,6 +97,8 @@ const access = new Map(); // access token → { resource, expired }
 const refreshes = new Map(); // refresh token → { mode, client_id, resource }
 // While /test/hold has them wait, the token endpoint's answers: each let go by /test/release.
 let held = null;
+// While a check holds them, the registry's answers to a search: each let go when it says.
+let registryHeld = null;
 const registered = new Map(); // DCR client_id → its metadata
 
 /** The registry's entries, in server.json's shape. */
@@ -165,6 +168,7 @@ const server = http.createServer(async (req, res) => {
     // The registry: its servers, `limit` at a time from `cursor` (an offset), `search`ed in their names and words.
     if (url.pathname === "/v0.1/servers") {
       const search = (url.searchParams.get("search") ?? "").toLowerCase();
+      if (registryHeld && search) await new Promise((go) => registryHeld.push(go));
       const all = entries().filter((e) => !search || [e.name, e.title, e.description].some((t) => t.toLowerCase().includes(search)));
       const from = Number(url.searchParams.get("cursor") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 30);
@@ -407,9 +411,23 @@ async function browse(url) {
   );
   await shot("page");
 
-  // ---- searched, the curated that match, then the registry's (without them again, nor what doesn't run here), a page at a
-  // time as it's scrolled to its end
-  await page.fill('.plugins-page input[aria-label="Search plugins"]', "io.test");
+  // ---- searched: every part as it was till the registry's answered, then all at once (In your other apps, which this search
+  // empties, never gone first), its answer held till a frame's drawn without it, each frame watched (lib/frames.js)
+  registryHeld = [];
+  const together = await watch(page, async () => {
+    await page.fill('.plugins-page input[aria-label="Search plugins"]', "io.test");
+    try {
+      await until(() => registryHeld.length > 0, "the registry asked", 10000);
+      await page.evaluate(() => window.__frames.nextFrame());
+    } finally {
+      const answers = registryHeld;
+      registryHeld = null;
+      for (const go of answers) go();
+    }
+  }, { busy: BUSY });
+  check(together.ok && together.settled, "searched, every part as it was till the registry's answered, then all at once: In your other apps never gone first", describe(together));
+  // ---- the curated that match, then the registry's (without them again, nor what doesn't run here), a page at a time as
+  // it's scrolled to its end
   await until(async () => (await registryNames()).length > CURATED.length, "the registry's first page", 10000).catch(() => {});
   const searched = await registryNames();
   check(

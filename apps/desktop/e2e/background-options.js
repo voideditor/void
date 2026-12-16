@@ -81,12 +81,14 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   const M = (await until(() => threads().find((t) => t.messages[0]?.text === "[text 1] Say hi"), "the task")).id;
   await until(async () => saved(M).messages.length >= 2 && !(await replying(M)), "its first reply");
   /** Sends `text`, then, once its turn's over, the call to `name` in it: its output, or its error. */
+  // The call, done, in the turn this message started: not always the last message, as an agent's report that came meanwhile
+  // starts a turn of its own after it.
   const ask = async (text, name) => {
     const had = saved(M).messages.length;
     await send(text);
-    await until(async () => saved(M).messages.length >= had + 2 && saved(M).messages.at(-1).role === "assistant" && !(await replying(M)), `the turn that calls ${name}`, 40000);
-    const part = saved(M).messages.at(-1).parts?.find((p) => p.type === `tool-${name}`);
-    return { out: part?.output, error: part?.errorText };
+    const call = () => saved(M).messages.slice(had).flatMap((m) => m.parts ?? []).find((p) => p.type === `tool-${name}` && (p.output !== undefined || p.errorText !== undefined));
+    await until(async () => !!call() && !(await replying(M)), `the turn that calls ${name}`, 40000);
+    return { out: call()?.output, error: call()?.errorText };
   };
   const settings = await page.evaluate(() => window.api.getAiSettings());
   const mine = settings.models.find((m) => m.id === saved(M)?.model) ?? settings.models.find((m) => m.id === settings.model);

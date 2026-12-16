@@ -138,6 +138,8 @@ async function checksOf(worktree: string, repo: string, number: number, head: st
 /** What fails now: what the project's reviewers here found in its newest commit and, with a pull request, its checks that failed. */
 interface Failures {
   going: boolean;
+  /** Whether the project has reviewers here that review its newest commit (none: nothing's tested). */
+  tested: boolean;
   /** Each failed review: its reviewer, what it found. */
   reviews: string[];
   /** The checks that failed, by name. */
@@ -147,12 +149,19 @@ interface Failures {
 async function failuresOf(run: ShipRun, at: Place): Promise<Failures> {
   const local = await headReviews(run.projectId, run.worktree);
   const reviews = local.failed.map((r) => `${r.reviewer}: ${r.summary}${r.critique ? `\n\n${r.critique}` : ""}`);
-  if (SHIP[run.mode].kind !== "pr" || !at.pr) return { going: local.going, reviews, checks: [] };
+  const tested = local.commit !== null;
+  if (SHIP[run.mode].kind !== "pr" || !at.pr) return { going: local.going, tested, reviews, checks: [] };
   const checks = await checksOf(run.worktree, at.repo, at.pr.number, at.head);
   if (seen.get(run.worktree)?.head !== at.head) seen.set(run.worktree, { head: at.head, at: Date.now() });
   const fresh = Date.now() - (seen.get(run.worktree)?.at ?? 0) < GRACE;
-  if (!checks) return { going: local.going, reviews, checks: [] };
-  return { going: local.going || checks.going || (checks.count === 0 && fresh), reviews, checks: checks.failed };
+  if (!checks) return { going: local.going, tested, reviews, checks: [] };
+  return { going: local.going || checks.going || (checks.count === 0 && fresh), tested, reviews, checks: checks.failed };
+}
+
+/** How Auto-test's tests went, as its Push button's tooltip says it once they're done. */
+function testsWent({ reviews, tested }: Failures): string {
+  if (reviews.length > 0) return stillFails(reviews.length, 0);
+  return tested ? "Tests passed" : "No tests to run";
 }
 
 /** Why it stopped, what still fails. */
@@ -200,7 +209,10 @@ async function reviewed(run: ShipRun, at: Place, settings: ShipSettings, again: 
   if (found.going) return { do: "wait", stage: "reviewing" };
   const fixing = fixed(run, found, settings, again);
   if (fixing) return fixing;
-  return gated(run.mode) ? shipped(run, at, again) : DONE;
+  if (gated(run.mode)) return shipped(run, at, again);
+  // Auto-test's push is yours: it waits for your click (its button Push again), saying how its tests went.
+  if (run.mode === "auto-test") return stop(testsWent(found));
+  return DONE;
 }
 
 /** Nothing left to ship: its pull request merged, or nothing it has isn't where it goes. */

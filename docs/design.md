@@ -252,8 +252,8 @@ What's done with a task's work, centered over its input box, floating 8 over the
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it.
-The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, while nothing waits on your click,
-don't float (a step by hand, Auto-PR's Merge PR or a stopped run's, is the green button over the box again): the button sits on what's
+The modes that go by themselves (Auto-test, Auto-push, Auto-PR, Auto-merge), in a chat, while nothing waits on your click,
+don't float (a step by hand, Auto-test's Push or Auto-PR's Merge PR or a stopped run's, is the green button over the box again): the button sits on what's
 under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
 its words `--text-sm` in `--muted`, its icon and arrow 12, its arrow 24 wide), in the box's own color (`--input`), as an
 editor's tab sits on its page: dropped the 8 onto its top edge and 1 over its line, its bottom corners square, flaring out
@@ -289,21 +289,23 @@ can't be told.
 | Mode | Its menu says | Steps | Yours |
 | --- | --- | --- | --- |
 | Push | Pushes when you click | Build, Test, Push | Push |
+| Auto-test | Tests by itself, pushes when you click | Build, Test, Push | Push |
 | Auto-push | Pushes if tests pass | Build, Test, Push | none |
 | PR and Merge | Opens a PR and merges when you click | Build, PR, Test, Merge | PR, then Merge |
 | Auto-PR | Opens a PR if tests pass | Build, PR, Test, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if tests pass | Build, PR, Test, Merge | none |
 
 Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push; Create PR, then Merge PR once
-its pull request is open); the mode's name on one that goes by itself (Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for tests",
+its pull request is open); the mode's name on one that goes by itself (Auto-test, Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for tests",
 "Fixing what failed", "Pushing", "Merging", "Opening the pull request", "Committing"), when it isn't clicked (nothing
 pointed at lightens it): it's never clicked (no pointing hand, a click does nothing), and before its run's begun its
-tooltip says what it does ("Pushes if tests pass", "Opens a PR if tests pass", "Opens a PR and merges it if tests pass"), as it begins by
+tooltip says what it does ("Tests by itself, pushes when you click", "Pushes if tests pass", "Opens a PR if tests pass", "Opens a PR and merges it if tests pass"), as it begins by
 itself once it's shown idle with work (once for that work: new work, a commit by hand say, begins it again, as does a mode
 picked). A run that stopped makes it the step by hand again,
 its tooltip why ("A test still fails", "A check still fails", "Not pushed", "Not merged", "The pull request was not
-opened", "Commits not pushed", "Changes not committed", "The reply failed"); clicked, it takes it. Auto-PR leaves the merge
-to you: Merge PR, once its pull request's open. On an agent's tab, the step by hand for its branch, the agent's name after
+opened", "Commits not pushed", "Changes not committed", "The reply failed"); clicked, it takes it. Auto-test leaves the
+push to you: once its tests are done, Push, its tooltip how they went ("Tests passed", "A test still fails", "No tests to
+run": the project has no reviewers here). Auto-PR leaves the merge to you: Merge PR, once its pull request's open. On an agent's tab, the step by hand for its branch, the agent's name after
 its words ("Push (Agent 1)", "Create PR (Agent 1)"). Clicked, it asks the tab's agent in its chat, as you'd ask it: Push
 this branch (the Push skill attached; no GitHub needed: its remote may be anywhere), Create a PR into main (Create PR's;
 the branch its project's Merge into says), Merge PR #7
@@ -312,8 +314,14 @@ agents' branches into this branch, then push it"); GitHub connected first for a 
 
 Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
 the eye stays where the button is: two boxes, each a menu's, 6 apart, as tall as each other (Settings open, the card reaches down
-past the list's bottom, over the button, as far as its rows, its top staying where it is). The modes, no heading over them, each its icon, its name and under it what it does, in `--muted`, its key at its right (1 to 5, Keys),
-Push's two, a line, then the pull request's three; the one picked with a check (`Check`, `--muted`) in its key's place. One
+past the list's bottom, over the button, as far as its rows, its top staying where it is). At the list's top, a toggle
+(Segmented): Push's (`ArrowUp`) or the pull request's (`GitPullRequestArrow`), each named by its tooltip, on the picked
+mode's kind as it opens (← and → too); under it that kind's three modes, no heading over them, each from by your click to
+all by itself (Push, Auto-test, Auto-push; PR and Merge, Auto-PR, Auto-merge), each its icon, its name and under it what
+it does, in `--muted`, its key at its right (1 to 3, Keys), the last at the list's foot and the room the card leaves shared
+out evenly over the first (under the toggle) and between them; the one picked with a check (`Check`, `--muted`) in its key's
+place (none, the other kind shown). The card, out of the menu, shows the picked mode's, or with the other kind shown, the
+mode at its place there (Auto-push's is Auto-merge). One
 background in the list, on the mode the card shows (pointed at, or else the one picked), kept as the pointer goes on to the
 card. Clicked, or its key pressed (the card's
 switch focused too), it's picked and the menu shuts. Beside them, the card of
@@ -337,7 +345,7 @@ switches open under it at once, the card reaching down past the list (over the b
 top, the list and the diagram staying where they are), and it stays
 open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
 eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
-whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first), the loop;
+whole row its label, `--hover` pointed at): on the four that go by themselves, Fix failures (on at first), the loop;
 then, on the two that take their last step themselves, Push anyway (Merge anyway), the last arrow's words; and last, there
 only while Fix failures is on (the loop it counts), Max loops (how many rounds of fixes at most, 3 at first, 1 to 9: its
 number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit pointed at as a switch's is;
@@ -983,7 +991,7 @@ last change, as it's left, and as it closes; no Save button.
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **Shipping** (`main/ship.ts`; Ship button): all on this computer, no bot: a task's own agent pushes, opens and merges, with
   git and the GitHub CLI, as the user, asked in its chat as the user would ask it, and the project's PR reviewers review
-  here. In a mode that goes by itself (Auto-push, Auto-PR, Auto-merge; a mode you click, Push or PR and Merge, does nothing
+  here. In a mode that goes by itself (Auto-test, Auto-push, Auto-PR, Auto-merge; a mode you click, Push or PR and Merge, does nothing
   by itself), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
   its button's shown idle with none, or clicked. Every look (5s), a run whose task is idle (none of its chats replying,
   waiting on you, or with a subagent going) takes its next step: what isn't committed, committed first (one that goes by
@@ -993,7 +1001,8 @@ last change, as it's left, and as it closes; no Save button.
   fails, sent to the agent to fix ("Tests found problems (round 1 of 3)", what each found, the checks that failed by
   name, then "Fix them, then commit and push."), with Fix failures on, three times at most, never twice for one commit;
   then its last step, by itself on Auto-push and Auto-merge once everything passes, or with Push anyway (Merge anyway) on
-  whatever fails. Nothing's asked twice of one commit: asked and not done, it stops, saying why, till its work moves on (a
+  whatever fails; Auto-test's, the push, waits for your click once its tests are done (stopped, saying how they went: its
+  work moving on tests it again). Nothing's asked twice of one commit: asked and not done, it stops, saying why, till its work moves on (a
   commit: it goes on from there), its button's clicked (the step by hand), its agent's written to again, or one of its
   mode's settings changes. Done (pushed; its pull request merged; nothing left that its base hasn't), its run's gone. Never
   on the default branch, nor with no origin. Another mode picked, every run of the one before is gone. The page's asks (a

@@ -447,8 +447,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
 
-  // The green button over the input box, the tab shown having changes: its menu, the five ways beside Create PR's card; then
-  // Auto-merge pointed at, its card; then Push's.
+  // The green button over the input box, the tab shown having changes: its menu, the pull request's three beside PR and
+  // Merge's card; then Auto-merge pointed at, its card; then Push's three (its toggle), each pointed at; then Auto-PR.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("ship-"))) {
     await shot("ship-button");
     await page.click(".composer-suggestion .ship-button-more");
@@ -470,25 +470,33 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .ship-setting", { hasText: "Merge anyway" }).hover();
     await sleep(400);
     await shot("ship-anyway-pointed");
+    // Push's three (the toggle's push): Auto-push, Auto-test (its tests by itself, you click at Push), Push (you click at Push).
+    await page.click('.ship-menu .ship-kinds [aria-label="Push"]');
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-push" }).hover();
     await sleep(500);
     await shot("ship-auto-push");
-    // Auto-PR (Fix failures off at first: no loop; you click at Merge) and Push (you click at Push).
-    await page.locator(".ship-menu .menu-item", { hasText: "Auto-PR" }).hover();
+    await page.locator(".ship-menu .menu-item", { hasText: "Auto-test" }).hover();
     await sleep(500);
-    await shot("ship-auto-pr");
+    await shot("ship-auto-test");
     await page.locator(".ship-menu .menu-item", { hasText: "Push" }).first().hover();
     await sleep(500);
     await shot("ship-push");
+    // The pull request's again: Auto-PR (its loop; you click at Merge).
+    await page.click('.ship-menu .ship-kinds [aria-label="Pull request"]');
+    await page.locator(".ship-menu .menu-item", { hasText: "Auto-PR" }).hover();
+    await sleep(500);
+    await shot("ship-auto-pr");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
     // Auto-merge picked: dropping onto the input box as its quiet tag as three shooting stars cross it, held still at a few
     // moments in each theme (around the button and the box's top: shot's own wait would miss it), then let go to end and shot
     // at rest; then PR and Merge again, pulling off the box, held still twice.
-    const pickMode = async (key) => {
+    // A mode picked by its keys: ← or → for its kind, then its place in that kind's three.
+    const KEYS = { push: ["ArrowLeft", "1"], "auto-test": ["ArrowLeft", "2"], "auto-push": ["ArrowLeft", "3"], pr: ["ArrowRight", "1"], "auto-pr": ["ArrowRight", "2"], "auto-merge": ["ArrowRight", "3"] };
+    const pickMode = async (mode) => {
       await page.click(".composer-suggestion .ship-button-more");
       await page.locator(".ship-menu").waitFor();
-      await page.keyboard.press(key);
+      for (const key of KEYS[mode]) await page.keyboard.press(key);
       await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
     };
     const flourishAt = (ms) =>
@@ -511,7 +519,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
         const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), rect);
         fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png, "base64"));
       };
-      await pickMode("5");
+      await pickMode("auto-merge");
       for (const ms of [0, 150, 300, 500, 800]) {
         await flourishAt(ms);
         await sleep(80);
@@ -522,7 +530,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
       await frame(`ship-blending-${mode}`);
       await sleep(2600);
       await frame(`ship-attached-${mode}`);
-      await pickMode("3");
+      await pickMode("pr");
       for (const ms of [100, 250]) {
         await flourishAt(ms);
         await sleep(80);
@@ -531,17 +539,17 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
       await flourishAt(null);
       await sleep(900);
       // Auto-PR: its quiet tag, the box's own color (caught while its run's at it, before anything waits on your click).
-      await pickMode("4");
+      await pickMode("auto-pr");
       await sleep(450);
       await frame(`ship-auto-pr-${mode}`);
-      await pickMode("3");
+      await pickMode("pr");
       await sleep(900);
     }
     await theme("light");
-    await pickMode("5");
+    await pickMode("auto-merge");
     await sleep(1000);
     await shot("ship-sky");
-    await pickMode("3");
+    await pickMode("pr");
   }
 
   // Its column, shown as a task opens: its project's board above, condensed; its changes under it (with none, a new tab).

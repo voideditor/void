@@ -187,6 +187,25 @@ const until = async (fn, ms = 30000) => {
   await button.locator(".ship-button-more").click();
   const menu = page.locator(".ship-menu");
   await menu.waitFor();
+  // Opened on the picked mode's kind (the pull request's): its toggle there, its three, the picked one checked; ← shows Push's
+  // three (keys 1 to 3, none checked: the one picked is the pull request's), → the pull request's again
+  const listed = () =>
+    menu.evaluate((m) => ({
+      kind: m.querySelector('.ship-kinds [data-state="on"]')?.getAttribute("aria-label") ?? null,
+      rows: [...m.querySelectorAll(".ship-list .menu-item")].map((i) => [i.querySelector(".label").textContent, i.querySelector(".ship-check") ? "checked" : (i.querySelector(".menu-key")?.textContent ?? "")]),
+    }));
+  const opensOn = await listed();
+  await page.keyboard.press("ArrowLeft");
+  const pushKind = await until(async () => ((l) => l.kind === "Push" && l)(await listed()), 3000);
+  await page.keyboard.press("ArrowRight");
+  const prKind = await until(async () => ((l) => l.kind === "Pull request" && l)(await listed()), 3000);
+  check(
+    same(opensOn, { kind: "Pull request", rows: [["PR and Merge", "checked"], ["Auto-PR", "2"], ["Auto-merge", "3"]] }) &&
+      same(pushKind, { kind: "Push", rows: [["Push", "1"], ["Auto-test", "2"], ["Auto-push", "3"]] }) &&
+      same(prKind, opensOn),
+    "its menu opens on the picked mode's kind: the pull request's three, PR and Merge checked; ← Push's three (Push, Auto-test, Auto-push; keys 1 to 3), → the pull request's again",
+    { opensOn, pushKind, prKind },
+  );
   // Settings' words level with the last mode's description beside them (the same size and shade)
   const level = await menu.evaluate((m) => {
     const [words, last] = [m.querySelector(".ship-more-toggle .label"), [...m.querySelectorAll(".ship-list .menu-description")].at(-1)];
@@ -203,6 +222,7 @@ const until = async (fn, ms = 30000) => {
       faded: [...m.querySelectorAll(".ship-diagram .ghost")].map((g) => `${g.dataset.part}${g.textContent ? ` ${g.textContent}` : ""}`),
       switches: [...m.querySelectorAll(".ship-setting[data-shown]")].map((s) => [s.querySelector(".label").textContent, s.querySelector(".switch")?.getAttribute("aria-checked") ?? s.querySelector(".ship-loops-value")?.textContent ?? null]),
     }));
+  await menu.locator('.ship-kinds [aria-label="Push"]').click();
   await menu.locator(".menu-item", { hasText: "Auto-push" }).hover();
   await until(async () => (await card()).boxes.length === 3, 3000);
   await menu.locator(".ship-more-toggle").click();
@@ -212,8 +232,8 @@ const until = async (fn, ms = 30000) => {
     [...m.querySelectorAll(".ship-list .menu-item")].map((i) => ({ name: i.querySelector(".label").textContent, filled: getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)", check: !!i.querySelector("svg.lucide-check") })),
   );
   check(
-    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["PR and Merge"]),
-    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (PR and Merge) a check in its key's place",
+    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), []),
+    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; no check in Push's three (the one picked is the pull request's)",
     looks,
   );
   const autoPush = await card();
@@ -262,10 +282,11 @@ const until = async (fn, ms = 30000) => {
   check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []) && same(unfixed.switches, [["Fix failures", "false"], ["Push anyway", "false"]]), "Fix failures off: no loop, and no Max loops", unfixed);
   check(!!loops.more && loops.reset === 1 && !!loops.back && same(refixed.switches, base.switches), "Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again; Fix failures on again, it's back, last", { loops, refixed: refixed.switches });
 
-  // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
-  // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
+  // ---- 3 pressed (Push's three shown): Auto-push picked, kept; shown idle with nothing going, its run begins: its review
+  // waited for, then its push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's
+  // Push then, saying why
   const lookBefore = await button.evaluate((b) => b.dataset.look ?? null);
-  await page.keyboard.press("2");
+  await page.keyboard.press("3");
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
   // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
@@ -374,9 +395,34 @@ const until = async (fn, ms = 30000) => {
   push();
   check(!!(await until(() => runOf() === null, 10000)), "pushed by hand: done");
 
+  // ---- Auto-test (← then 2): new work tested by itself, its review passed, nothing pushed by itself: it stops, the button
+  // Push again (a step by hand, floating), saying its tests passed; clicked, its push asked for, the Push skill attached;
+  // pushed, done
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-push", 15000);
+  await button.locator(".ship-button-more").click();
+  await menu.waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("2");
+  const testPicked = await until(() => readJson(path.join(DATA, "ship.json"), {}).mode === "auto-test", 3000);
+  const tested = commit("tested.md", "Tested\n", "Test it");
+  await say(page, "Test it");
+  const asksTested = asks().length;
+  const ready = await until(async () => runOf()?.why === "Tests passed" && (await main.textContent()) === "Push" && runOf(), 40000);
+  const readyView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksTested) };
+  check(
+    !!testPicked && !!ready && same(readyView, { label: "Push", tip: "Tests passed", attached: false, asked: [] }) && same(verdicts(tested), ["passed"]),
+    "Auto-test: new work tested by itself, its review passed, nothing pushed by itself: it stops, the button Push (floating), saying its tests passed",
+    { ready, readyView, verdicts: verdicts(tested) },
+  );
+  await main.click();
+  const pushClicked = await until(() => asks().length === asksTested + 1 && asks().at(-1), 15000);
+  check(same(pushClicked, { text: "Push this branch", files: ["push.md"] }), "Auto-test's Push clicked: its push asked for, the Push skill attached", pushClicked);
+  push();
+  check(!!(await until(() => runOf() === null, 10000)), "Auto-test pushed by hand: done");
+
   // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
   // stops, the button Merge PR, saying why
-  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-push", 15000);
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-test", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("FAILURE");
   await page.evaluate(() => window.api.setShipMode("auto-merge"));

@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { ShipMode, ShipSettings } from "./ship";
 import type { ReviewWhen } from "./types";
@@ -136,6 +136,15 @@ export interface Api {
   saveApiKey: (provider: string, key: string) => Promise<AiSettings>;
   providerChoices: () => Promise<ProviderChoice[]>;
   connectProvider: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<AiSettings>;
+  /**
+   * Connects a coding agent: at once if it's signed in on this computer already, else once its own sign-in's done, run by the
+   * app (in the browser, or in a terminal Settings shows: "provider:sign-in" says which). Rejects with an AbortError, cancelled.
+   */
+  signInProvider: (id: string) => Promise<AiSettings>;
+  cancelProviderSignIn: () => Promise<void>;
+  /** Keys typed in the sign-in's terminal, and its size. */
+  providerSignInInput: (data: string) => Promise<void>;
+  providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
   setModel: (modelId: string) => Promise<AiSettings>;
   /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
@@ -347,6 +356,10 @@ export interface Events {
   "app:command": [command: AppCommand, inBrowser: boolean];
   /** The one-time code to enter on GitHub's page, while signing in. */
   "github:code": [code: string, url: string];
+  /** How a coding agent's sign-in goes on (signInProvider): in the browser, or in a terminal shown in Settings. */
+  "provider:sign-in": [id: string, way: SignInWay];
+  /** What the sign-in's terminal shows. */
+  "provider:sign-in-data": [data: string];
   "plugins:changed": [];
   "cloud:task-changed": [taskId: string];
   /** A PR reviewer's run started or ended, or a bot changed. */

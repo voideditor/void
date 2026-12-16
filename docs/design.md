@@ -1239,7 +1239,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   field, then its parts, 24 apart (the first 24 under the search), each under a section label, 4 apart (no line: a divider
   is a Settings section's): Added, In your other apps, and All plugins: the curated ones, about
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
-  then the registry's (none twice; more as it's scrolled to its end). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
+  then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
+  till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its
   address or command), and at its right its one action as a small button (Connect, Install, Add, Sign in, Enter key,
   Retry), a spinner while it's at it, and an added one's ⋯ (Remove…). An added one, connected, opens (its caret after its
@@ -1278,8 +1279,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
   list's always there), then the one
-  picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; + (`Plus`,
-  Connect), alone, at the right). Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
+  picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect, a
+  button with its words as a plugin's is, alone, at the right: no + while one's being added, where it'd read as Add
+  provider). A coding agent's (Claude Code, Codex, an ACP agent) is Sign in in its place, no words over it: connected at
+  once if it's signed in on this computer, else once its own sign-in's done, which the app runs as the user would (Claude
+  Code's `claude auth login`, Codex's app-server sign-in, an ACP agent's `authenticate`), its page in the browser; meanwhile
+  a Waiting line (Connecting, then Waiting for your browser) and Cancel (a ghost button) where Sign in was. One that signs in
+  only in a terminal has it run in a run's terminal box (A run) over them, 12 rows, typed in, focused (Waiting for you to
+  sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply says
+  to sign in again there. Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was), Agent default and Tests default (Chat view at first); a chat's own (`ModeSwitch`) changes it

@@ -156,12 +156,6 @@
   top: -1px;
 }
 
-.connect-note {
-  margin: 0 0 4px;
-  color: var(--muted);
-  line-height: var(--leading-md);
-}
-
 .connect-methods {
   display: flex;
   flex-direction: column;

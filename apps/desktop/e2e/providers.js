@@ -310,6 +310,14 @@ async function launch(providerEnv) {
   await openSettings();
   await choose("openrouter", "OpenRouter");
   check((await page.locator('form[aria-label="Connect OpenRouter"] .connect-method').count()) === 0, "with one way to sign in, no choice of one");
+  // While one's being added, nothing in Providers reads as Add provider: its + is gone, and the form's Connect has words.
+  const openRouter = page.locator('form[aria-label="Connect OpenRouter"]');
+  const adding = {
+    addProvider: await page.locator('.settings button[aria-label="Add provider"]').count(),
+    plus: await openRouter.locator("svg.lucide-plus").count(),
+    connect: (await openRouter.locator('button[aria-label="Connect OpenRouter"]').innerText()).trim(),
+  };
+  check(same(adding, { addProvider: 0, plus: 0, connect: "Connect" }), "while one's being added, no + in Providers: not Add provider, nor as its Connect, a button with its words", adding);
   await page.fill('input[aria-label="OpenRouter API key"]', "sk-or-e2e-ABCD");
   await connect("OpenRouter");
   check(same((await connected()).at(-1), ["OpenRouter", "API key ••••ABCD"]) && readJson("api-keys.json")?.openrouter?.hint === "ABCD", "a key: kept encrypted, shown by its last characters", await connected());
@@ -340,6 +348,8 @@ async function launch(providerEnv) {
   await turnedAway.waitFor({ timeout: 3000 }).catch(() => {});
   const why = await turnedAway.locator(".error-popup-message").innerText({ timeout: 1000 }).catch(() => "");
   check(why === "The base URL should start with http:// or https://.", "an address without http:// is turned away, said in a popup", why);
+  const said = await page.locator('.error-popup[data-state="open"] .error-popup-title').allInnerTexts();
+  check(same(said, ["Couldn’t connect Other (OpenAI-compatible)"]), "said once: its own popup, no Couldn’t save the change beside it", said);
   await custom.locator('input[aria-label="Other (OpenAI-compatible) Base URL"]').fill("http://127.0.0.1:9/v1");
   await custom.locator('button[aria-label="Connect Other (OpenAI-compatible)"]').click();
   await until(async () => (await connected()).some(([n]) => n === "Box"), 5000);

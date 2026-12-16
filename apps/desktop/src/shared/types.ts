@@ -623,9 +623,10 @@ export interface ConnectOption {
   method: ConnectMethod;
   label: string;
   fields: ConnectField[];
-  /** What to do first, outside the app (an agent's: sign in to it in a terminal). */
-  note?: string;
 }
+
+/** How a coding agent's own sign-in goes on, run by the app: in the browser (its page opened), or in a terminal Settings shows. */
+export type SignInWay = "browser" | "terminal";
 
 /** A provider that can be connected: models.dev's catalog (as OpenCode uses it), and any OpenAI-compatible API. */
 export interface ProviderChoice {

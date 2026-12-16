@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
 import type { ConnectMethod, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
-import { AGENTS, type Agent, type CliAgents, type Found } from "../cli-agents";
+import { AGENTS, type Agent, type CliAgents, type Found, type SignIn } from "../cli-agents";
 import type { Levels } from "../cli-agents/types";
 import type { Secrets } from "../secrets";
 import { readJson, writeJson } from "../store";
@@ -87,7 +87,7 @@ export class Providers {
     const prefill = { env, profiles, project, azureCli };
     const providers = Object.values({ ...BUILT_IN, ...catalog }).sort((a, b) => rank(POPULAR, a.id) - rank(POPULAR, b.id) || a.name.localeCompare(b.name));
     return [
-      ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, ...(agent.recommended && { recommended: true }), methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [], note: agent.signIn }] })),
+      ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, ...(agent.recommended && { recommended: true }), methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [] }] })),
       ...providers.map((p): ProviderChoice => ({ id: p.id, name: p.name, ...(POPULAR.includes(p.id) && { popular: true }), methods: kindOf(p.id).methods(p, prefill) })),
       CUSTOM,
     ];
@@ -114,7 +114,18 @@ export class Providers {
   private async connectAgent(id: string): Promise<void> {
     const agent = AGENTS.find((a) => a.id === id);
     if (!agent) throw new Error("Unknown provider.");
-    if (!(await this.options.agents.lookAgain(id))) throw new Error(`${agent.name} isn't installed or signed in on this computer. ${agent.signIn}`);
+    if (!(await this.options.agents.lookAgain(id))) throw new Error(`${agent.name} isn't signed in on this computer.`);
+    await this.saveAgent(id);
+  }
+
+  /** Connects a coding agent once it's signed in: at once if it is on this computer, else once its own sign-in's done (`signIn`). */
+  async signInAgent(id: string, signIn: Omit<SignIn, "env">): Promise<void> {
+    await this.options.agents.signIn(id, signIn);
+    await this.saveAgent(id);
+  }
+
+  /** Saved as connected, by its own sign-in. */
+  private async saveAgent(id: string): Promise<void> {
     await writeJson(this.file, { ...(await this.saved()), [id]: { method: "cli", settings: {} } });
   }
 

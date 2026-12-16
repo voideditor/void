@@ -60,7 +60,7 @@ async function settled(s: Session, after: number, quiet: number, max: number): P
 }
 
 /** node-pty's callbacks come from a thread of its own, where an exception isn't caught but aborts the app: logged instead. */
-const guarded =
+export const guarded =
   <A extends unknown[]>(callback: (...args: A) => void) =>
   (...args: A) => {
     try {

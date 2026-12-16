@@ -1,5 +1,5 @@
 // Back (docs/design.md, Project › title) goes back to where its page was opened from. A page a link on another page opened
-// (a bot's Runs' run: its task's page, on Past Tests) goes back to that page, on the tab it had, its tooltip naming it
+// (a bot's Runs' run: its task's page, on Past Reviews) goes back to that page, on the tab it had, its tooltip naming it
 // ("Back to Tests"), and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
 // ⌘W, and ⌘← with its input box empty, go back as Back does; a board shown starts the way back again; opened from All
 // projects, back there in the end; a page gone since is passed over. Bots and runs are seeded (review-runs.json); its tasks
@@ -94,7 +94,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
       const back = seen(".main-header .bar-back")?.getAttribute("aria-label") ?? null;
       if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
-      // The run open in front in the side column (A run), its row picked out in Past Tests.
+      // The run open in front in the side column (A run), its row picked out in Past Reviews.
       const run = seen(".past-reviews .past-review.selected")?.dataset.run;
       return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}${run ? ` / ${run}` : ""}`, back };
     });
@@ -114,7 +114,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     return shows("board demo");
   };
   const BOT_RUNS = "bot Tests / Runs";
-  const RUN = "task Fix the totals / Past Tests / run-totals";
+  const RUN = "task Fix the totals / Past Reviews / run-totals";
   /** The bot's page from the board shown, on Runs. */
   const openRuns = async () => {
     await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
@@ -128,7 +128,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     return shows(RUN);
   };
 
-  // ---- a run, from its bot's Runs: its task's page, on Past Tests; Back names the bot and goes back to its page, on Runs;
+  // ---- a run, from its bot's Runs: its task's page, on Past Reviews; Back names the bot and goes back to its page, on Runs;
   // Back from there, as a page its board opened, to its board
   await openBoard();
   await openRuns();
@@ -139,23 +139,23 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   const atBoard = await shows("board demo");
   check(
     atRun.ok && atRun.back === "Back to Tests" && atBot.ok && atBot.back === "Back to demo" && atBoard.ok,
-    "a run from its bot's Runs: its task's page (Past Tests, that run), Back to Tests: the bot's page, on Runs; then Back to demo: its board",
+    "a run from its bot's Runs: its task's page (Past Reviews, that run), Back to Tests: the bot's page, on Runs; then Back to demo: its board",
     { atRun, atBot, atBoard },
   );
 
-  // ---- the task's tabs picked meanwhile change nothing: Past Tests' list, Swarm Manager, then Back: still the bot's page
+  // ---- the task's tabs picked meanwhile change nothing: Past Reviews' list, Swarm Manager, then Back: still the bot's page
   await openRuns();
   await openRun();
-  // Its Running tab in the column closed: Past Tests' list, no run open.
+  // Its Running tab in the column closed: Past Reviews' list, no run open.
   await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
-  const list = await shows("task Fix the totals / Past Tests");
+  const list = await shows("task Fix the totals / Past Reviews");
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).locator("visible=true").click();
   const manager = await shows("task Fix the totals / Swarm Manager");
   await back();
   const afterTabs = await shows(BOT_RUNS);
   check(
     list.ok && list.back === "Back to Tests" && manager.ok && manager.back === "Back to Tests" && afterTabs.ok,
-    "its tabs picked meanwhile (Past Tests' list, Swarm Manager): Back still names the bot, and goes back to its page, on Runs",
+    "its tabs picked meanwhile (Past Reviews' list, Swarm Manager): Back still names the bot, and goes back to its page, on Runs",
     { list, manager, afterTabs },
   );
 

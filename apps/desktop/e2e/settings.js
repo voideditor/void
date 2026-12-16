@@ -382,7 +382,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  for (const label of ["Cancel stale PR tests", "Share analytics"]) {
+  for (const label of ["Cancel stale PR reviewers", "Share analytics"]) {
     const toggle = page.locator(".page.settings .setting-switch", { hasText: label }).getByRole("switch");
     const seen = await clicked(() => toggle.getAttribute("aria-checked"), () => toggle.click(), () => toggle.click());
     check(seen.now !== seen.was && seen.back === seen.was, `${label}, clicked: switched as it's clicked, and back again`, seen);

@@ -1,4 +1,4 @@
-// Cancel stale PR tests (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
+// Cancel stale PR reviewers (docs/design.md, PR reviewers; main/prReviews.ts), on as the app starts: only a branch's newest
 // commit is reviewed, those under it never are; a review going whose branch gets a newer commit (one on top of its own, or
 // its own amended) is stopped and canceled, its worktree removed, what it read kept; the newer one's reviewed instead. Past
 // Reviews shows a canceled run's slashed magnifier, and opened, why. Settings › Configurations' switch (its tooltip saying
@@ -124,7 +124,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }, 20);
 
   // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer
-  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR tests is on at first (nothing saved)");
+  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR reviewers is on at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   await page.evaluate(({ projectId, TASK }) => window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), { projectId, TASK });
   const newest = await reviewedAll(planned[2], 3);
@@ -139,15 +139,15 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Configurations", exact: true }).click();
-  const row = page.locator(".setting-switch", { hasText: "Cancel stale PR tests" });
+  const row = page.locator(".setting-switch", { hasText: "Cancel stale PR reviewers" });
   await row.waitFor();
   const toggle = row.getByRole("switch");
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
-  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Cancel stale PR tests: a switch, on");
+  check((await toggle.getAttribute("aria-checked")) === "true", "Settings › Configurations › Cancel stale PR reviewers: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Cancel stale PR tests") === labels.indexOf("Tests default") + 1, "its row right after Tests default", labels);
+  check(labels.indexOf("Cancel stale PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
   await page.mouse.move(4, 300);
-  await row.locator("span", { hasText: "Cancel stale PR tests" }).hover();
+  await row.locator("span", { hasText: "Cancel stale PR reviewers" }).hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
   await tip.waitFor({ timeout: 5000 }).catch(() => {});
   check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its tooltip: "${TOOLTIP}"`);
@@ -218,11 +218,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   clearInterval(sampling);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- Past Tests: the canceled runs among the others, each a slashed magnifier; one opened, why it was canceled
+  // ---- Past Reviews: the canceled runs among the others, each a slashed magnifier; one opened, why it was canceled
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
-  await page.locator(".main-header .main-tab", { hasText: "Past Tests" }).click();
+  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
   const listed = await page.locator(".past-reviews .past-review").evaluateAll((all) =>
     all.map((r) => ({ verdict: r.querySelector(".reviewer-icon")?.dataset.verdict, said: r.querySelector(".reviewer-icon")?.getAttribute("aria-label"), commit: r.querySelector(".list-detail")?.textContent })),
@@ -230,7 +230,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
     listed.length === runs().length && cut.length === 4 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
-    "Past Tests: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
+    "Past Reviews: every run, the four canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
   await shot("past-reviews");

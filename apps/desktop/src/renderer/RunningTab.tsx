@@ -81,7 +81,7 @@ function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     detail: `${run.commit.sha.slice(0, 7)} ${run.commit.subject}`,
     state: reviewerIcon(run.review),
     kind: <BotIcon color={botColor(run.reviewerId, bots)} />,
-    kindName: "Tests",
+    kindName: "Reviewer",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
   };
 }

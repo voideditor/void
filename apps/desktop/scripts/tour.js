@@ -84,7 +84,7 @@ thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 })
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
-// reviews of the checkout's commit (Past Tests; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
@@ -348,8 +348,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-makes");
     // A PR reviewer picked; then Run again.
-    await page.locator("[role=option]", { hasText: "PR tests" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR tests" }).waitFor();
+    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
@@ -382,9 +382,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
-  // The task's Past Tests: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
+  // The task's Past Reviews: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("past-review"))) {
-    await page.locator(".main-header .main-tab", { hasText: "Past Tests" }).click();
+    await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
     await page.locator(".past-reviews .past-review").first().waitFor();
     await shot("past-reviews");
     await page.locator(".past-reviews .past-review").first().click();
@@ -470,14 +470,14 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .ship-setting", { hasText: "Merge anyway" }).hover();
     await sleep(400);
     await shot("ship-anyway-pointed");
-    // Push's three (the toggle's push): Auto-push, Auto-test (its tests by itself, you click at Push), Push (you click at Push).
+    // Push's three (the toggle's push): Auto-push, Auto-review (its reviews by itself, you click at Push), Push (you click at Push).
     await page.click('.ship-menu .ship-kinds [aria-label="Push"]');
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-push" }).hover();
     await sleep(500);
     await shot("ship-auto-push");
-    await page.locator(".ship-menu .menu-item", { hasText: "Auto-test" }).hover();
+    await page.locator(".ship-menu .menu-item", { hasText: "Auto-review" }).hover();
     await sleep(500);
-    await shot("ship-auto-test");
+    await shot("ship-auto-review");
     await page.locator(".ship-menu .menu-item", { hasText: "Push" }).first().hover();
     await sleep(500);
     await shot("ship-push");
@@ -492,7 +492,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     // moments in each theme (around the button and the box's top: shot's own wait would miss it), then let go to end and shot
     // at rest; then PR and Merge again, pulling off the box, held still twice.
     // A mode picked by its keys: ← or → for its kind, then its place in that kind's three.
-    const KEYS = { push: ["ArrowLeft", "1"], "auto-test": ["ArrowLeft", "2"], "auto-push": ["ArrowLeft", "3"], pr: ["ArrowRight", "1"], "auto-pr": ["ArrowRight", "2"], "auto-merge": ["ArrowRight", "3"] };
+    const KEYS = { push: ["ArrowLeft", "1"], "auto-review": ["ArrowLeft", "2"], "auto-push": ["ArrowLeft", "3"], pr: ["ArrowRight", "1"], "auto-pr": ["ArrowRight", "2"], "auto-merge": ["ArrowRight", "3"] };
     const pickMode = async (mode) => {
       await page.click(".composer-suggestion .ship-button-more");
       await page.locator(".ship-menu").waitFor();

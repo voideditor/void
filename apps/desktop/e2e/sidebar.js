@@ -519,7 +519,7 @@ const savedThreads = () =>
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You", "Start"], makes: ["Start", "Backlog", "PR tests", "Recurring"] }),
+    same(noProjectBox, { props: ["No priority", "You", "Start"], makes: ["Start", "Backlog", "PR reviewer", "Recurring"] }),
     "No project's box is a project's: opened out, what it makes, a priority and you",
     noProjectBox,
   );

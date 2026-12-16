@@ -14,7 +14,7 @@ import { Segmented, type Segment } from "./ui/Segmented";
 /** Each mode's icon: a push for Push's three, a pull request for the others. */
 export const SHIP_ICON: Record<ShipMode, LucideIcon> = {
   push: ArrowUp,
-  "auto-test": ArrowUp,
+  "auto-review": ArrowUp,
   "auto-push": ArrowUp,
   pr: GitPullRequestArrow,
   "auto-pr": GitPullRequestArrow,

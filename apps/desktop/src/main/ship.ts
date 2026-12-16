@@ -138,8 +138,8 @@ async function checksOf(worktree: string, repo: string, number: number, head: st
 /** What fails now: what the project's reviewers here found in its newest commit and, with a pull request, its checks that failed. */
 interface Failures {
   going: boolean;
-  /** Whether the project has reviewers here that review its newest commit (none: nothing's tested). */
-  tested: boolean;
+  /** Whether the project has reviewers here that review its newest commit (none: nothing's reviewed). */
+  reviewed: boolean;
   /** Each failed review: its reviewer, what it found. */
   reviews: string[];
   /** The checks that failed, by name. */
@@ -149,26 +149,26 @@ interface Failures {
 async function failuresOf(run: ShipRun, at: Place): Promise<Failures> {
   const local = await headReviews(run.projectId, run.worktree);
   const reviews = local.failed.map((r) => `${r.reviewer}: ${r.summary}${r.critique ? `\n\n${r.critique}` : ""}`);
-  const tested = local.commit !== null;
-  if (SHIP[run.mode].kind !== "pr" || !at.pr) return { going: local.going, tested, reviews, checks: [] };
+  const reviewed = local.commit !== null;
+  if (SHIP[run.mode].kind !== "pr" || !at.pr) return { going: local.going, reviewed, reviews, checks: [] };
   const checks = await checksOf(run.worktree, at.repo, at.pr.number, at.head);
   if (seen.get(run.worktree)?.head !== at.head) seen.set(run.worktree, { head: at.head, at: Date.now() });
   const fresh = Date.now() - (seen.get(run.worktree)?.at ?? 0) < GRACE;
-  if (!checks) return { going: local.going, tested, reviews, checks: [] };
-  return { going: local.going || checks.going || (checks.count === 0 && fresh), tested, reviews, checks: checks.failed };
+  if (!checks) return { going: local.going, reviewed, reviews, checks: [] };
+  return { going: local.going || checks.going || (checks.count === 0 && fresh), reviewed, reviews, checks: checks.failed };
 }
 
-/** How Auto-test's tests went, as its Push button's tooltip says it once they're done. */
-function testsWent({ reviews, tested }: Failures): string {
+/** How Auto-review's reviews went, as its Push button's tooltip says it once they're done. */
+function reviewsWent({ reviews, reviewed }: Failures): string {
   if (reviews.length > 0) return stillFails(reviews.length, 0);
-  return tested ? "Tests passed" : "No tests to run";
+  return reviewed ? "Reviews passed" : "No reviewers";
 }
 
 /** Why it stopped, what still fails. */
 function stillFails(reviews: number, checks: number): string {
-  if (checks === 0) return reviews === 1 ? "A test still fails" : "Tests still fail";
+  if (checks === 0) return reviews === 1 ? "A review still fails" : "Reviews still fail";
   if (reviews === 0) return checks === 1 ? "A check still fails" : "Checks still fail";
-  return "Tests and checks still fail";
+  return "Reviews and checks still fail";
 }
 
 /** The pull request there and its branch pushed, for a mode that makes one: what's next till they are, else null. */
@@ -190,7 +190,7 @@ function fixed(run: ShipRun, { reviews, checks }: Failures, settings: ShipSettin
   if (settings.fix && run.rounds < settings.loops && !again("fix")) {
     const found = [...reviews, ...(checks.length > 0 ? [`These checks failed on the pull request: ${checks.join(", ")}. Read what they said with gh.`] : [])];
     const then = SHIP[run.mode].kind === "pr" ? "commit and push" : "commit";
-    const text = `Tests found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
+    const text = `Reviews found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
     return { do: "ask", ask: "fix", stage: "fixing", text, skills: [] };
   }
   if (gated(run.mode) && !settings.anyway) return stop(stillFails(reviews.length, checks.length));
@@ -210,8 +210,8 @@ async function reviewed(run: ShipRun, at: Place, settings: ShipSettings, again: 
   const fixing = fixed(run, found, settings, again);
   if (fixing) return fixing;
   if (gated(run.mode)) return shipped(run, at, again);
-  // Auto-test's push is yours: it waits for your click (its button Push again), saying how its tests went.
-  if (run.mode === "auto-test") return stop(testsWent(found));
+  // Auto-review's push is yours: it waits for your click (its button Push again), saying how its reviews went.
+  if (run.mode === "auto-review") return stop(reviewsWent(found));
   return DONE;
 }
 

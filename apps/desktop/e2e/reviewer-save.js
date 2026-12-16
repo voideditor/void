@@ -116,7 +116,7 @@ const kept = () => {
   await send('/tool start_reviewer {"instructions":"Check that nothing says do not ship."}');
   const reviewer = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK), 15000);
   await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
-  await tab("Tests 1").click();
+  await tab("Reviewer 1").click();
   const bar = page.locator(".messages:not([hidden]) .reviewer-bar");
   await bar.waitFor({ timeout: 5000 });
   const look = await bar.evaluate((b) => ({
@@ -177,7 +177,7 @@ const kept = () => {
   check(rounds === 1, "the same commit: not given it again", rounds);
 
   // ---- taken off the project: its copy that never ran goes; it stays the task's reviewer
-  await tab("Tests 1").click();
+  await tab("Reviewer 1").click();
   await bar.locator(".reviewer-save .switch").click();
   await until(() => !kept().some((r) => r.when) && !chat(reviewer.id)?.repoReviewer && !chat(copy?.id), 5000);
   check(!kept().some((r) => r.when) && !chat(copy?.id) && chat(reviewer.id)?.role === "reviewer" && !chat(reviewer.id)?.repoReviewer, "off: off the project, its copy that never ran gone, this one the task's alone", {

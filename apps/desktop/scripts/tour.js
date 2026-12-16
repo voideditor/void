@@ -447,7 +447,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
-    await send(CHAT, `/tool agent ${JSON.stringify({ description: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}', run_in_background: true })}`);
+    await send(CHAT, `/tool start_background_agent ${JSON.stringify({ title: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}' })}`);
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();

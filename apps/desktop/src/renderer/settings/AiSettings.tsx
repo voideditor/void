@@ -244,5 +244,5 @@ export function ChatSettings() {
 const DEFAULTS: { role: ChatRole; label: string }[] = [
   { role: "manager", label: "Swarm Manager default" },
   { role: "agent", label: "Agent default" },
-  { role: "reviewer", label: "Reviewer default" },
+  { role: "reviewer", label: "Tests default" },
 ];

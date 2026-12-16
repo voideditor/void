@@ -234,7 +234,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return [Math.round(box.left), Math.round(box.width), Math.round(box.height)];
   });
 
-  // ---- a run clicked: its task's page, on its Past Reviews, that run open in the side column (A run); Back from there, the
+  // ---- a run clicked: its task's page, on its Past Tests, that run open in the side column (A run); Back from there, the
   // bot's page, on Runs, and from that, its board (e2e/back.js has the rest of the way back)
   await page.locator(".bot-page .bot-run").first().hover();
   await page.locator(".bot-page .bot-run").first().click();
@@ -250,12 +250,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     bot: document.querySelectorAll(".bot-page").length,
   }));
   check(
-    same(shown, { title: "Fix the totals", picked: "Past Reviews", row: "run-totals", tab: "Background", titled: "Tests", found: "Nothing tests the rounding", said: true, bot: 0 }),
-    "a run clicked: its task's page (Fix the totals), on Past Reviews, its row picked out, that run open in the side column's Background tab (Background › its bot: what it found, its review chat)",
+    same(shown, { title: "Fix the totals", picked: "Past Tests", row: "run-totals", tab: "Background", titled: "Tests", found: "Nothing tests the rounding", said: true, bot: 0 }),
+    "a run clicked: its task's page (Fix the totals), on Past Tests, its row picked out, that run open in the side column's Background tab (Background › its bot: what it found, its review chat)",
     shown,
   );
   check(same(await pickedOut(), ["demo"]), "its project still picked out in the sidebar", await pickedOut());
-  // The same column as its task's Past Reviews' rows, as tall, with no column beside them (as the bot's page has none).
+  // The same column as its task's Past Tests' rows, as tall, with no column beside them (as the bot's page has none).
   await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
   const taskBars = await bars();
@@ -268,7 +268,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const { name: taskName, robot: _none, ...taskRest } = taskBars;
   check(
     same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null && same(botRun, pastRow),
-    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Reviews' are",
+    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Tests' are",
     { botBars, taskBars, botRun, pastRow },
   );
   const runBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
@@ -323,7 +323,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await desc.press("Shift+Enter");
   await page.locator(".kanban .composer-props").waitFor();
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
+  await page.locator(".select-menu .menu-item", { hasText: "PR tests" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);
   await desc.click();

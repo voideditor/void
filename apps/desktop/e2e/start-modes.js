@@ -87,7 +87,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     }
     return got;
   };
-  const LABELS = ["Swarm Manager default", "Agent default", "Reviewer default"];
+  const LABELS = ["Swarm Manager default", "Agent default", "Tests default"];
   const pillOf = (label) => page.locator(`.page.settings [data-section="configurations"] .setting-switch .pill[aria-label="${label}"]`);
   /** Settings › Configurations: each kind's default, Spec view (true) or Chat view, as its pill says. */
   const defaults = async () => Promise.all(LABELS.map(async (label) => (await pillOf(label).locator(".pill-label").innerText().catch(() => null)) === "Spec view"));
@@ -151,7 +151,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
     same(first, [true, false, false]) && same(modes, [["Chat view", false], ["Spec view", true]]) && lined.pillAtRight === 0 && lined.listAtRight === 0,
-    "Settings › Configurations: Swarm Manager default Spec view, Agent default and Reviewer default Chat view, each a pill at its row's right, its list Chat view and Spec view, lined up with its right",
+    "Settings › Configurations: Swarm Manager default Spec view, Agent default and Tests default Chat view, each a pill at its row's right, its list Chat view and Spec view, lined up with its right",
     { first, modes, lined },
   );
   await closeSettings();

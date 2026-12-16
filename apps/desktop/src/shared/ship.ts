@@ -62,7 +62,7 @@ export const runs = (mode: ShipMode): boolean => SHIP[mode].auto;
 
 export type ShipStep = "build" | "review" | "push" | "pr" | "merge";
 
-export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Review", push: "Push", pr: "PR", merge: "Merge" };
+export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Test", push: "Push", pr: "PR", merge: "Merge" };
 
 /**
  * A mode as its diagram draws it: its steps, top to bottom; the ones a click of yours takes; whether Review goes back up to

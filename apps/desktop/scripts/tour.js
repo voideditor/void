@@ -84,7 +84,7 @@ thread(randomUUID(), WT2, "fix-totals", "Round to cents", { createdAt: at + 5 })
 // A chat in no project, from before every chat was a project's: No project's row, and its Kanban.
 thread(randomUUID(), null, null, "Plan the launch", { projectId: null });
 // Shop's PR reviewers (its board's Bots, each opening a bot's page), the three every new project starts with; and their
-// reviews of the checkout's commit (Past Reviews; a bot's Runs): two passed it, Code quality failed it; each its chat (told
+// reviews of the checkout's commit (Past Tests; a bot's Runs): two passed it, Code quality failed it; each its chat (told
 // the commit and its files, it read the changes), kept out of the app's chats, its worktree gone once it was done. Before
 // them, UI quality's of the checkout's first try, canceled as the commit came; and Code quality passed the totals' earlier
 // (commits since rebased away, so nothing's reviewed again while the tour runs).
@@ -322,8 +322,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-makes");
     // A PR reviewer picked; then Run again.
-    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
+    await page.locator("[role=option]", { hasText: "PR tests" }).click();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR tests" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
@@ -356,9 +356,9 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
-  // The task's Past Reviews: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
+  // The task's Past Tests: its PR reviewers' reviews, newest first; one opened, what it found, then its review chat.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("past-review"))) {
-    await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+    await page.locator(".main-header .main-tab", { hasText: "Past Tests" }).click();
     await page.locator(".past-reviews .past-review").first().waitFor();
     await shot("past-reviews");
     await page.locator(".past-reviews .past-review").first().click();

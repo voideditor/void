@@ -1,10 +1,10 @@
 // PR reviewers here (docs/design.md, PR reviewers; main/prReviews.ts): every new project starts with three (Code quality,
-// UI quality, Flash), however it's made. With Cancel stale PR reviewers off (as it's saved here; stale-reviews.js has it on),
+// UI quality, Flash), however it's made. With Cancel stale PR tests off (as it's saved here; stale-reviews.js has it on),
 // every commit in a task gets one review per reviewer, a pull request or not, made before the reviewer was or after: its
 // chats' commits, an agent's branch's too (as its task's), each reviewed in a worktree of its own checked out at that commit,
 // removed once it's done, its chat told the commit and the files it changed (not its diff: it reads that, commit_diff). They
 // take turns in one queue, newest commits first, two at once. No reviewer reviews a commit twice: not once it's merged into
-// another branch, nor once its task's deleted. Each is a run on its task, listed in its Past Reviews tab with its verdict
+// another branch, nor once its task's deleted. Each is a run on its task, listed in its Past Tests tab with its verdict
 // (the mock fails a commit whose changes say "do not ship"), and opens to what it found and its review chat. A fake gh says
 // feature's pull request is open (no other branch has one); nothing reaches GitHub. Driven through the built app, hidden,
 // with --mock-ai.
@@ -267,7 +267,7 @@ const short = (sha) => sha.slice(0, 7);
   check(runs().length === 20 && Object.keys(times).length === 20 && !runs().some((r) => r.task === IDLE), "each of the five commits reviewed once by each of the four reviewers: twenty runs, none twice; none of idle's task", times);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- Past Reviews: on feature's task, after its tabs; newest first, each its verdict, reviewer, commit and when
+  // ---- Past Tests: on feature's task, after its tabs; newest first, each its verdict, reviewer, commit and when
   const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
   const board = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
@@ -289,9 +289,9 @@ const short = (sha) => sha.slice(0, 7);
   }, 10000);
   check(same([...(rows || [])].sort(), ["Plan quietly", "Tidy alone", "Write the notes"]), "the board: the three tasks, no review (nor agent) as a task of its own", rows);
   await openTask("Write the notes");
-  await until(async () => (await tabs()).includes("Past Reviews"), 5000);
-  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Past Reviews"]), "its tab bar: Swarm Manager, its agent, then Past Reviews", await tabs());
-  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+  await until(async () => (await tabs()).includes("Past Tests"), 5000);
+  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Past Tests"]), "its tab bar: Swarm Manager, its agent, then Past Tests", await tabs());
+  await page.locator(".main-header .main-tab", { hasText: "Past Tests" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
   const listed = await listedRuns();
   const commitOf = (sha, subject) => `${short(sha)} ${subject}`;
@@ -302,11 +302,11 @@ const short = (sha) => sha.slice(0, 7);
       listed.slice(8).every((r) => r.verdict === "passed" && [commitOf(first, "Add the notes"), commitOf(before, "Start the notes")].includes(r.commit)) &&
       same([...new Set(listed.map((r) => r.name))].sort(), ALL) &&
       listed.every((r) => /ago|just now/.test(r.when ?? "")),
-    "Past Reviews: its runs newest first (its agent's commit's too), each its verdict (failed, passed), reviewer, commit and when",
+    "Past Tests: its runs newest first (its agent's commit's too), each its verdict (failed, passed), reviewer, commit and when",
     listed,
   );
   const selected = await page.locator(".main-header .main-tab-item.selected .label").innerText();
-  check(selected === "Past Reviews" && (await page.locator(".thread-composer").count()) === 0, "its tab picked out, nothing to type in", selected);
+  check(selected === "Past Tests" && (await page.locator(".thread-composer").count()) === 0, "its tab picked out, nothing to type in", selected);
 
   // ---- a run, picked: in the side column's Background tab (A run), its page (Back, Background › its bot, its robot), what it found,
   // then its chat, only to read; the list stays, its row picked out; another picked, its page in the same tab
@@ -345,24 +345,24 @@ const short = (sha) => sha.slice(0, 7);
   const cards = await page.locator('.side-body .running-part[data-part="Past"] .running-card').evaluateAll((all) => all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), label: c.querySelector(".label")?.textContent, detail: c.querySelector(".list-detail")?.textContent })));
   await page.locator(".side-body .running-card .running-kind").first().hover();
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
-  check(cards.length === 16 && cards.every((c) => c.key.startsWith("run:") && c.robot && c.verdict && ALL.includes(c.label) && /^[0-9a-f]{7} /.test(c.detail ?? "")) && kindTip === "Reviewer", "Back: the Background tab's list, the task's 16 reviews under Past, a card each (its verdict, its bot's robot and name, Reviewer its tooltip, the commit)", { cards: cards.slice(0, 3), kindTip });
+  check(cards.length === 16 && cards.every((c) => c.key.startsWith("run:") && c.robot && c.verdict && ALL.includes(c.label) && /^[0-9a-f]{7} /.test(c.detail ?? "")) && kindTip === "Tests", "Back: the Background tab's list, the task's 16 reviews under Past, a card each (its verdict, its bot's robot and name, Reviewer its tooltip, the commit)", { cards: cards.slice(0, 3), kindTip });
   await page.mouse.move(0, 0);
   await page.locator(".side-body .running-card").first().click();
-  check((await page.locator(".side-body .running-item .past-review-found").count()) === 1 && (await page.locator(".past-reviews .past-review.selected").count()) === 1, "a review's card clicked: its page, and its row in Past Reviews picked out");
+  check((await page.locator(".side-body .running-item .past-review-found").count()) === 1 && (await page.locator(".past-reviews .past-review.selected").count()) === 1, "a review's card clicked: its page, and its row in Past Tests picked out");
   await page.locator(".main-header .main-tab", { hasText: "Swarm Manager" }).click();
   await page.locator(".thread-composer textarea").waitFor({ timeout: 3000 });
   check((await page.locator(".past-reviews").count()) === 0, "the Swarm Manager's tab: its chat again");
 
-  // ---- solo's task, with no pull request: its Past Reviews, its commit's four. Idle's, with no commit: none, no tab
+  // ---- solo's task, with no pull request: its Past Tests, its commit's four. Idle's, with no commit: none, no tab
   await openTask("Tidy alone");
-  await until(async () => (await tabs()).includes("Past Reviews"), 5000);
-  await page.locator(".main-header .main-tab", { hasText: "Past Reviews" }).click();
+  await until(async () => (await tabs()).includes("Past Tests"), 5000);
+  await page.locator(".main-header .main-tab", { hasText: "Past Tests" }).click();
   await page.locator(".past-reviews .past-review").first().waitFor({ timeout: 5000 });
   const solos = await listedRuns();
-  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Past Reviews, its commit reviewed by all four", solos);
+  check(solos.length === 4 && solos.every((r) => r.verdict === "passed" && r.commit === commitOf(lone, "Tidy alone")) && same(solos.map((r) => r.name).sort(), ALL), "a task with no pull request: its Past Tests, its commit reviewed by all four", solos);
   await openTask("Plan quietly");
   await sleep(300);
-  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: no reviews, no Past Reviews tab", await tabs());
+  check(same(await tabs(), ["Swarm Manager"]), "a task with no commit of its own: no reviews, no Past Tests tab", await tabs());
 
   // ---- solo's commit taken into idle's branch, then solo's task deleted (its runs with it): never reviewed again
   git(IDLE, "merge", "-q", "--ff-only", "solo");

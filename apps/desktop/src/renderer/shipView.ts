@@ -43,7 +43,7 @@ const DOING: Record<Exclude<ShipStage, "stopped" | "shipping">, string> = {
   committing: "Committing",
   opening: "Opening the pull request",
   pushing: "Pushing",
-  reviewing: "Waiting for reviews",
+  reviewing: "Waiting for tests",
   fixing: "Fixing what failed",
 };
 

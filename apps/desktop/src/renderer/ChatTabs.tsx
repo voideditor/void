@@ -74,11 +74,11 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, o
   const tabs: (AgentTab & { value: string })[] = [
     { key: mode, value: mode, label: mode === "chat" && !manager ? "Chat" : "Swarm Manager", onPick: () => onChange(mode), menu, lines, ...(onClose && { onClose }) },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
-    ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Reviews", onPick: onPastReviews }] : []),
+    ...(onPastReviews ? [{ key: PAST_REVIEWS, value: PAST_REVIEWS, label: "Past Tests", onPick: onPastReviews }] : []),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
-      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past reviews" {...scrollbar.events}>
+      <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past tests" {...scrollbar.events}>
         {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries, lines: counts }) => {
           const tab = (
             <TabItem
@@ -86,7 +86,7 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, o
               value={value}
               label={label}
               icon={reviewer && reviewerIcon(reviewer.review)}
-              after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Reviews every PR" />}
+              after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Tests every PR" />}
               selected={value === view}
               onPick={onPick}
               onClose={onClose}

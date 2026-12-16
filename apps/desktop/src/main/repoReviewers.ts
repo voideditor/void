@@ -77,7 +77,7 @@ async function copyInto(manager: Thread, saved: RepoReviewer): Promise<void> {
  * project gets one, as each new one will (forNewSwarm).
  */
 export async function save(from: Thread, name: string, instructions: string): Promise<void> {
-  if (!from.projectId) throw new Error("Only a project's reviewer can be saved to it.");
+  if (!from.projectId) throw new Error("Only a project's tests can be saved to it.");
   const saved: RepoReviewer = { id: randomUUID(), projectId: from.projectId, name, instructions, runs: { kind: "local" }, when: from.reviewWhen ?? "done", from: from.id };
   await store.update(from.id, (t) => void (t.repoReviewer = saved.id));
   await file.change((all) => [...all, saved]);

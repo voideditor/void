@@ -15,7 +15,7 @@ const { crawl } = require("./crawl");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work.
-const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|push|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local)\\b";
+const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|push|review|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 

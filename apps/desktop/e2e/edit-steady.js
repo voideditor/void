@@ -1,7 +1,7 @@
 // Editing a message moves nothing (docs/design.md, Editing a message): its pencil clicked, the message is its edit box in
 // place, its files, its name and its words just where they were in it, the box as tall as the message was and where it was
-// (in Chat view, as wide as the column; in Spec view, as it was), the row under it as tall, Cancel and Send there alone at its
-// right (its pencil and Copy gone; in Spec view its state hidden), and what's under it where it was; a line typed, the box a
+// (in Chat view, as wide as the column; in Spec view, as it was), the row under it as tall, Send and Cancel there alone at its
+// left (its pencil and Copy gone; in Spec view its state hidden), and what's under it where it was; a line typed, the box a
 // line taller, nothing atop it moved; Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first
 // message (its name over two lines), a one-line message, one with two files, one of three lines with a file, and a long one
 // over two lines (in Chat view its box widened to the column, its words wrapped anew, on one: only its height and what's under
@@ -129,6 +129,8 @@ const CASES = [
           below: r(row.bottom - b.bottom),
           next: next ? r(next.top - base) : null,
           buttons: [...holder.querySelectorAll(".message-edit-buttons button")].map((x) => x.textContent),
+          // Where they are: from the box's left.
+          buttonsAt: holder.querySelector(".message-edit-buttons") && r(holder.querySelector(".message-edit-buttons").getBoundingClientRect().left - b.left),
           others: holder.querySelectorAll(".message-edit, .message-copy").length,
           state: mark ? getComputedStyle(mark).visibility : null,
         };
@@ -141,7 +143,7 @@ const CASES = [
    */
   const steady = (a, b, spec, reflows) => {
     const wraps = reflows && !spec;
-    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, others: undefined, state: undefined, box: spec ? m.box : { top: m.box.top, height: wraps ? undefined : m.box.height }, next: wraps ? undefined : m.next });
+    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, buttonsAt: undefined, others: undefined, state: undefined, box: spec ? m.box : { top: m.box.top, height: wraps ? undefined : m.box.height }, next: wraps ? undefined : m.next });
     return same(keep(a), keep(b)) && (!wraps || b.next - a.next === b.box.height - a.box.height);
   };
   const lineHeight = (words, spec) =>
@@ -191,9 +193,9 @@ const CASES = [
         { before, editing },
       );
       check(
-        !!editing && same(editing.buttons, ["Cancel", "Send"]) && editing.others === 0 && editing.state === (spec ? "hidden" : null),
-        `${what}: in its row, Cancel and Send alone (no pencil, no Copy${spec ? ", its state hidden" : ""})`,
-        editing && { buttons: editing.buttons, others: editing.others, state: editing.state },
+        !!editing && same(editing.buttons, ["Send", "Cancel"]) && editing.buttonsAt === 0 && editing.others === 0 && editing.state === (spec ? "hidden" : null),
+        `${what}: in its row, Send and Cancel alone at its left, the main one first (no pencil, no Copy${spec ? ", its state hidden" : ""})`,
+        editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others, state: editing.state },
       );
       if (!spec || c.files) {
         // A line typed at its end: the box a line taller, nothing atop its words moved.

@@ -351,6 +351,8 @@ const until = async (fn, ms = 30000) => {
   push();
   const mergeAsked = await until(() => asks().at(-1)?.text === "Merge PR #7" && asks().at(-1), 40000);
   check(same(mergeAsked, { text: "Merge PR #7", files: ["merge-pr.md"] }) && same(verdicts(fixed), ["passed"]), "everything passes: its merge asked for, the Merge PR skill attached", { mergeAsked, verdicts: verdicts(fixed) });
+  const skillFrom = (chat()?.messages ?? []).findLast((m) => m.role === "user")?.parts?.filter((p) => p.type === "file").map((p) => p.from);
+  check(same(skillFrom, ["Settings › Skills"]), "the skill's file says where it came from, as its button's does: Settings › Skills", skillFrom);
   await until(() => runOf()?.why === "Not merged", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
   const merged = await until(() => runOf() === null, 10000);

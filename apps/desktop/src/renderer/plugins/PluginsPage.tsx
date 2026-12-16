@@ -86,7 +86,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
       <Dialog.Portal>
         <Dialog.Overlay className="overlay alert-overlay" />
         <Dialog.Content className="alert">
-          <Dialog.Title className="alert-title">{install ? `Install ${asking.title}?` : `Connect ${asking.title}`}</Dialog.Title>
+          <Dialog.Title className="alert-title">{install ? `Add ${asking.title}?` : `Add ${asking.title}`}</Dialog.Title>
           <Dialog.Description className="alert-description">{asking.about}</Dialog.Description>
           <form
             id="plugin-add"
@@ -121,7 +121,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
           </form>
           <div className="alert-buttons">
             {button("Cancel", onClose, "button")}
-            <button type="submit" form="plugin-add" className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>{install ? "Install" : "Connect"}</button>
+            <button type="submit" form="plugin-add" className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>Add</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
@@ -164,7 +164,8 @@ function Row({ id, name, icon, iconDark, detail, busy, end }: { id: string; name
 }
 
 export function RegistryRow({ server, added, adding }: { server: RegistryServer; added: boolean; adding: Adding }) {
-  const end = added ? <span className="plugin-note">Added</span> : button(server.add === "package" ? "Install" : "Connect", () => adding.add(server));
+  // Every one Add, whether it's on the web or a package (its dialog says which, if it asks anything).
+  const end = added ? <span className="plugin-note">Added</span> : button("Add", () => adding.add(server));
   return <Row id={server.name} name={server.title} icon={server.icon} iconDark={server.iconDark} detail={server.description} busy={adding.busy.includes(server.name)} end={end} />;
 }
 

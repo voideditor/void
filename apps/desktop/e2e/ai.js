@@ -172,7 +172,7 @@ const litIn = (page, selector) =>
 
   /** Picks a provider in the list, opening it if it isn't, and types its key. */
   const typeKey = async (name, key) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('.settings button[aria-label="Add provider"]');
+    if ((await page.locator(".connect-list").count()) === 0) await page.click(".settings .connect-another");
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.fill(`input[aria-label="${name} API key"]`, key);
   };

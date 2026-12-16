@@ -297,13 +297,13 @@ const HELPERS = () => {
       const out = { right: [], full: [], left: [], heads: [], lines: [], under: [], rules: [], marks: [], pencils: [] };
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
         for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
-        // As wide as the column: its bubble from the column's left. Under it, 4 down, at the column's left, its state; then
-        // its pencil, 4 from it, their middles on one line.
+        // As wide as the column: its bubble from the column's left. Under it, 4 down, at the column's left, its state; at its
+        // right, Copy, then its pencil 4 from it (the last at the very right), their middles on one line.
         const [mark, own, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => q(`.spec-message > ${s}`, item));
         out.full.push(a.round(a.box(own).left - column.left));
         out.marks.push(a.round(a.box(mark).left - column.left), a.round(Math.min(a.box(mark).top, a.box(copy).top) - a.box(own).bottom - 4));
-        if (pencil) out.pencils.push(a.round(a.box(copy).left - a.box(pencil).right - 4), a.round(a.box(pencil).mid - a.box(mark).mid));
-        out.pencils.push(a.round(a.box(copy).right - a.box(own).right), a.round(a.box(copy).mid - a.box(mark).mid));
+        if (pencil) out.pencils.push(a.round(a.box(pencil).left - a.box(copy).right - 4), a.round(a.box(pencil).mid - a.box(mark).mid));
+        out.pencils.push(a.round(a.box(pencil ?? copy).right - a.box(own).right), a.round(a.box(copy).mid - a.box(mark).mid));
         for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
         const followups = q(":scope > .spec-followups", item);
         if (!followups) continue;

@@ -182,6 +182,35 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   check(kept.buttons === "visible" && kept.background === kept.hover, "while it's open, the row keeps its ⋯ and hover look", kept);
   await shot("worktree-menu");
   await closeMenu();
+  // Its submenus, as Effort's (model-menu.js): Status reached off the entry over it from either side, down across to it as a
+  // hand goes, then on to its submenu's first entry, stays open all the way there, the entry reached lit, whichever side it
+  // opens at (right-clicked near the board's right edge, the menu's there, and its submenus open at its left).
+  const reachStatus = async (at, from) => {
+    await task("Plan the store").click({ button: "right", position: at });
+    await menu.first().waitFor();
+    const [root, status] = [await menu.first().boundingBox(), await page.getByRole("menuitem", { name: "Status" }).boundingBox()];
+    await page.mouse.move(from === "left" ? root.x + 14 : root.x + root.width - 14, status.y - 20, { steps: 4 });
+    await page.mouse.move(from === "left" ? status.x + status.width * 0.7 : status.x + status.width * 0.3, status.y + status.height / 2, { steps: 10 });
+    const sub = page.locator('[role="menu"][data-side]').last();
+    await sleep(150);
+    const first = sub.getByRole("menuitem").first();
+    const box = await first.boundingBox({ timeout: 2000 }).catch(() => null);
+    const name = box && (await first.textContent());
+    const side = box && (box.x > status.x ? "right" : "left");
+    if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 14 });
+    await sleep(250);
+    const got = { side, first: name, open: await page.getByRole("menu").count(), lit: await sub.getByRole("menuitem").evaluateAll((els) => els.filter((el) => el.hasAttribute("data-highlighted")).map((el) => el.textContent)) };
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await menu.first().waitFor({ state: "detached" });
+    return got;
+  };
+  const rowBox = await task("Plan the store").boundingBox();
+  for (const [where, at] of [["left", { x: 20, y: rowBox.height / 2 }], ["right", { x: rowBox.width - 20, y: rowBox.height / 2 }]])
+    for (const from of ["left", "right"]) {
+      const got = await reachStatus(at, from);
+      check(got.open === 2 && !!got.first && same(got.lit, [got.first]), `a row's Status, its menu opened at the row's ${where}, reached off Priority from its ${from}: its submenu (at its ${got.side}) stays open all the way to its first entry, which lights`, got);
+    }
   check(same(await rightClickMenu(task("Jot it down")), ["Priority", "Status", "Repeats", "Rename R", "Delete… D"]), "a chat with no worktree has no folder to open, nor worktree to copy or archive: Priority, Status, Repeats, Rename, Delete…", await entries());
   check((await menu.locator(".menu-separator").count()) === 2, "with a line under Priority and above Delete…");
   await closeMenu();

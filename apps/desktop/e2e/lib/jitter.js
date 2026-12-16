@@ -16,6 +16,8 @@ const { crawl } = require("./crawl");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work.
 const DENY = "^(send|stop|connect|delete|remove|archive|merge|create pr|create|auto-merge|push|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local)\\b";
+// The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
+const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
 /**
  * Goes over `part` (its screens, by the names SCREENS gives them, each matched by its start: "settings" is every section's),
@@ -128,7 +130,7 @@ async function sweep(part, names, only = []) {
     // Settings, each section.
     // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings" }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }) }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.

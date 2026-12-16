@@ -546,6 +546,15 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const said = (message) => message?.text.replace(/^\[text \d+\] /, "");
   check(sent?.role === "user" && said(sent) === "Merge PR #7" && (threads().find((t) => t.id === chat.id)?.mode ?? "legacy") === "legacy", "Merge PR sends the agent a message in the shown chat, which shows; the chat stays a conversation", sent);
   check(attached(sent, "merge-pr.md") === "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n", "with the Merge PR skill as a file", sent?.parts);
+  const skillCard = page.locator('.messages:not([hidden]) .message-attachments .file-card[data-name="merge-pr.md"]').last();
+  await skillCard.waitFor({ timeout: 5000 }).catch(() => {});
+  const skillWords = (await skillCard.count()) === 1 ? (await skillCard.innerText()).trim() : null;
+  check(
+    sent?.parts?.find((p) => p.filename === "merge-pr.md")?.from === "Settings › Skills" && skillWords === "merge-pr.md\nSettings › Skills",
+    "its card says where the skill came from: Settings › Skills (no MD)",
+    { skillWords, parts: sent?.parts?.map((p) => ({ ...p, url: p.url?.slice(0, 30) })) },
+  );
+  await shot("merge-pr-skill");
   const replied = await until(() => threads().find((t) => t.id === chat.id)?.messages.at(-1)?.text?.includes("(mock) got:"), 10000);
   check(!!replied, "and its reply comes");
 

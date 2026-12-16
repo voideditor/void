@@ -98,6 +98,10 @@ export interface Api {
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
+  /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */
+  renameRepoReviewer: (id: string, name: string) => Promise<AppState>;
+  /** Its priority, as a task's is set (null, none). */
+  setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
   /** A task's reviewer saved to its project (`on`: every task's there, as it reviews), or taken off it. */
   saveReviewer: (threadId: string, on: boolean) => Promise<AppState>;
   /** When a task's reviewer reviews (its saved one's, and every copy's, too). */
@@ -356,6 +360,10 @@ export interface Events {
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */
 export interface Bridge {
   platform: string;
+  /** The home folder, shown as ~ in a path. */
+  home: string;
+  /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */
+  pathOf: (file: File) => string;
   invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
   on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
 }

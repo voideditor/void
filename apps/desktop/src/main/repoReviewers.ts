@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { RepoReviewer, ReviewWhen, Thread } from "../shared/types";
+import { PRIORITIES, type Priority, type RepoReviewer, type ReviewWhen, type Thread } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile, store } from "./data";
 import { makeReviewer } from "./reviewers";
@@ -44,6 +44,24 @@ export async function setInstructions(id: string, instructions: string): Promise
   if (!saved) return;
   if (saved.runs.kind === "pr") await setBotInstructions(saved.runs.bot, instructions).catch(() => {});
   await file.change((all) => all.map((r) => (r.id === id ? { ...r, instructions } : r)));
+}
+
+/** Its name, as its row's Rename on the board leaves it: trimmed; empty, as it was. */
+export async function rename(id: string, name: string): Promise<void> {
+  const named = name.replace(/\s+/g, " ").trim();
+  if (named) await file.change((all) => all.map((r) => (r.id === id ? { ...r, name: named } : r)));
+}
+
+/** Its priority, as a task's (its row's ⋯ on the board): one of a task's, or none. */
+export async function setPriority(id: string, priority: Priority | null): Promise<void> {
+  if (priority !== null && !PRIORITIES.includes(priority)) throw new Error("That's no priority.");
+  await file.change((all) =>
+    all.map((r) => {
+      if (r.id !== id) return r;
+      const { priority: _, ...rest } = r;
+      return priority ? { ...rest, priority } : rest;
+    }),
+  );
 }
 
 /**

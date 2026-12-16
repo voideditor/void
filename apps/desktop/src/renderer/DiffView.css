@@ -38,9 +38,25 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A file's folder in the files' menu, before its lines (+N −M). */
+/*
+ * A file's folder in the files' menu, before its lines (+N −M): the first thing in its entry cut short, at its start, so the
+ * folder it's in shows (…/screenshots/iphone-6.3); its name then, never its lines (docs/design.md, Menu). Its words laid
+ * right to left, as words cut at their start are; the path itself, in its <bdi>, left to right still.
+ */
 .review-bar-folder {
-  margin-right: 10px;
+  justify-self: end;
+  min-width: 0;
+  max-width: 100%;
+  margin-right: 2px;
+  padding-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+
+.review-bar-lines {
+  flex: none;
 }
 
 /* react-diff-view's tables, in the app's colors: a line added or removed has one across its numbers and code, translucent to read on light and dark alike. */

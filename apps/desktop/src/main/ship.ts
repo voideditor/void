@@ -1,6 +1,5 @@
-import type { FileUIPart } from "ai";
 import { gated, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
-import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
+import { isSideChat, SKILL_FROM, type Attachment, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
 import { replyFailed, replyingThreads, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { store } from "./data";
@@ -226,7 +225,7 @@ async function decide(run: ShipRun, at: Place, settings: ShipSettings): Promise<
 /** Says `text` in the chat as the user, the skills it follows attached as files (as its button attaches them), and has it replied to. */
 async function ask(threadId: string, text: string, skills: SkillId[]): Promise<void> {
   const files = await Promise.all(
-    skills.map(async (id): Promise<FileUIPart> => ({ type: "file", mediaType: "text/markdown", filename: `${id}.md`, url: `data:text/markdown;base64,${Buffer.from(await skillText(id)).toString("base64")}` })),
+    skills.map(async (id): Promise<Attachment> => ({ type: "file", mediaType: "text/markdown", filename: `${id}.md`, url: `data:text/markdown;base64,${Buffer.from(await skillText(id)).toString("base64")}`, from: SKILL_FROM })),
   );
   const sent = await store.update(threadId, (thread) => {
     const now = Date.now();

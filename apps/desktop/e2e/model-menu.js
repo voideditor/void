@@ -196,6 +196,26 @@ const threads = () => savedChats(DATA);
       .locator(".effort-menu .menu-item")
       .evaluateAll((els) => els.map((el) => `${el.querySelector(".label").textContent}${el.querySelector(".menu-badge") ? " (Recommended)" : ""}${el.getAttribute("aria-checked") === "true" ? " ✓" : ""}`));
   };
+  /**
+   * Effort reached from the models over it, from their `from` side, down across to it as a hand goes, then on to its levels'
+   * first: whether they stayed open all the way there, and which lit. Whichever way the pointer came in by, they should:
+   * Radix's way to a submenu goes by which way the pointer's going, so its moves over Effort are left to it (taken, it went by
+   * the way the pointer came in, and shut them whenever that wasn't toward them).
+   */
+  const reachLevels = async (from) => {
+    await openMenu();
+    const [eb, mb] = [await effortRow.boundingBox(), await menu.boundingBox()];
+    await page.mouse.move(from === "left" ? mb.x + 14 : mb.x + mb.width - 14, eb.y - 60, { steps: 4 });
+    await page.mouse.move(from === "left" ? eb.x + eb.width * 0.7 : eb.x + eb.width * 0.3, eb.y + eb.height / 2, { steps: 10 });
+    const first = page.locator(".effort-menu .menu-item").first();
+    const at = await first.boundingBox({ timeout: 2000 }).catch(() => null);
+    const name = at && (await first.locator(".label").textContent());
+    if (at) await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 14 });
+    await sleep(250);
+    const got = { first: name, open: await page.locator(".effort-menu").count(), lit: await page.locator(".effort-menu .menu-item[data-highlighted]").allTextContents() };
+    await closeMenu();
+    return got;
+  };
   /** A level picked in Effort's menu, as a hand goes there: across the menu toward it (a jump straight there closes it, as Radix reads it). */
   const pickLevel = async (name) => {
     await levels();
@@ -233,6 +253,10 @@ const threads = () => savedChats(DATA);
   check(faded === 0, "the models at full strength (only what can't be chosen is faded)", faded);
   await shot("board-levels");
   await closeMenu();
+  for (const from of ["left", "right"]) {
+    const got = await reachLevels(from);
+    check(got.open === 1 && same(got.lit, [got.first]), `Effort reached from the models at its ${from}, its levels at its left: they stay open all the way to their first, which lights`, got);
+  }
   await openMenu();
   const rail = menu.locator(".model-menu-rail button");
   const railButton = (name) => menu.locator(`.model-menu-rail button[aria-label="${name}"]`);
@@ -293,6 +317,25 @@ const threads = () => savedChats(DATA);
   await until(async () => (await headings()).length === 4, 2000);
   const separators = await menu.locator("[cmdk-separator]").count();
   check((await headings()).length === 4 && separators === 3 && (await pressed("All providers")) === "true" && same(await sizeOf(), opened), "All providers clicked: every provider's, a separator between each, the menu the same size", { headings: await headings(), separators });
+  // Scrolled partway, they fade at their end, right down to the line under them (their room there their own: nothing blank
+  // past a fade); at their top, under the search, a hard edge 4 under it, no fade; at rest, the first 4 under the search.
+  const list = menu.locator(".command-list");
+  const ends = () =>
+    list.evaluate((el) => {
+      const s = getComputedStyle(el);
+      const at = (x) => x.getBoundingClientRect();
+      const [search, line] = [el.closest(".model-menu").querySelector(".command-input"), el.closest(".model-menu").querySelector(".model-menu-main > .menu-separator")];
+      return { start: s.getPropertyValue("--fade-start"), end: s.getPropertyValue("--fade-end"), toSearch: Math.round(at(el).top - at(search).bottom), toLine: Math.round(at(line).top - at(el).bottom), first: Math.round(at(el.querySelector("[cmdk-item]")).top - at(search).bottom) };
+    });
+  const rest = await ends();
+  await list.evaluate((el) => (el.scrollTop = (el.scrollHeight - el.clientHeight) / 2));
+  const middle = await until(async () => ((await ends()).end === "24px" ? ends() : null), 2000);
+  await list.evaluate((el) => (el.scrollTop = 0));
+  check(
+    rest.start === "0px" && rest.first === 4 && !!middle && middle.start === "0px" && middle.end === "24px" && middle.toSearch === 4 && middle.toLine === 0,
+    "its models scrolled partway fade at their end, right down to the line under them; at their top a hard edge, 4 under the search, no fade; at rest, the first 4 under the search",
+    { rest, middle },
+  );
   // A name cut short: hovered, said whole in a tooltip; a whole one, none.
   await railButton("DeepSeek").click();
   const longRow = menu.locator("[cmdk-item]", { hasText: "DeepSeek V4 Extended" });
@@ -347,7 +390,7 @@ const threads = () => savedChats(DATA);
   }, 2000);
   await shot("connect-provider-lit");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add provider",
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add a provider",
     "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add provider lit",
     { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
   );
@@ -465,6 +508,10 @@ const threads = () => savedChats(DATA);
   check(placed.levels.left >= placed.menu.right - 8 && placed.levels.right > placed.pane.right, "Effort's levels at the menu's right, past the chat's pane, over the column beside it", placed);
   await shot("levels-right");
   await closeMenu();
+  for (const from of ["left", "right"]) {
+    const got = await reachLevels(from);
+    check(got.open === 1 && same(got.lit, [got.first]), `Effort reached from the models at its ${from}, its levels at its right: they stay open all the way to their first, which lights`, got);
+  }
 
   // ---- only a model with a fast mode can have it turned on
   const refused = await page.evaluate(() => window.api.setFast("claude-haiku-5-5", true).then(() => "set", (e) => String(e?.message ?? e)));

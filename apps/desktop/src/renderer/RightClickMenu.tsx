@@ -87,9 +87,15 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
   const trigger = {
     onPointerMove(e: PointerEvent<HTMLElement>) {
       if (e.pointerType !== "mouse" || e.currentTarget.hasAttribute("data-disabled")) return;
-      e.preventDefault();
-      if (levelRef && onTheWay(levelRef, e)) return;
-      e.currentTarget.focus({ preventScroll: true });
+      if (levelRef) {
+        // Its menu's own way to a submenu: none of Radix's taken.
+        e.preventDefault();
+        if (onTheWay(levelRef, e)) return;
+        e.currentTarget.focus({ preventScroll: true });
+      }
+      // With Radix's way, the move's Radix's too: it lights the entry, and its menu keeps track of which way the pointer's
+      // going, which its way to the submenu goes by once the pointer's left the entry. (Taken here, the menu would still have
+      // the way the pointer came in by, and shut the submenu whenever that wasn't toward it.)
       if (!open) change(true);
     },
     onPointerLeave(e: PointerEvent<HTMLElement>) {

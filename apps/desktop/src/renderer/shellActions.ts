@@ -364,7 +364,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     },
     // The tab in front where the user is: beside the chat, its tab (in Files, the file in front); over a task, the tab
     // shown, as its × does (asking first: an agent and its branch, or the Swarm Manager, go); elsewhere (or on a tab with
-    // no ×, Past Reviews') a page goes back, as its Back does.
+    // no ×) a page goes back, as its Back does.
     "close-tab": (inBrowser) => {
       const front = s.panes.side.find((t) => t.key === s.panes.shown);
       if ((inBrowser || lastArea === "side") && s.sideShown && front) {

@@ -1,5 +1,5 @@
-import { isToolUIPart, type FileUIPart } from "ai";
-import type { AgentKind, AgentThread, Message } from "../shared/types";
+import { isToolUIPart } from "ai";
+import type { AgentKind, AgentThread, Attachment, Message } from "../shared/types";
 import { textDataUrl } from "./attachments";
 import { describeCall, failedCall } from "./ToolCall";
 
@@ -13,9 +13,9 @@ function ending(part: Parameters<typeof failedCall>[0]): string {
 
 /**
  * Another agent's chat as a Markdown file, to go on with in a chat here: its messages under who sent them, with a line for each
- * tool call (not their results); paths in the worktree, relative to it.
+ * tool call (not their results); paths in the worktree, relative to it. It came from that agent's chat ("Claude Code chat").
  */
-export function chatFile(thread: AgentThread, messages: Message[]): FileUIPart {
+export function chatFile(thread: AgentThread, messages: Message[]): Attachment {
   const agent = AGENTS[thread.agent];
   const blocks = [`# ${thread.title}`, `A chat with ${agent} in \`${thread.worktreePath}\`.`];
   for (const m of messages) {
@@ -41,5 +41,5 @@ export function chatFile(thread: AgentThread, messages: Message[]): FileUIPart {
     end();
   }
   const filename = `${thread.title.replace(/[\\/:*?"<>|]+/g, "-").trim().slice(0, 80) || "Chat"}.md`;
-  return { type: "file", mediaType: "text/markdown", filename, url: textDataUrl(`${blocks.join("\n\n")}\n`, "text/markdown") };
+  return { type: "file", mediaType: "text/markdown", filename, url: textDataUrl(`${blocks.join("\n\n")}\n`, "text/markdown"), from: `${agent} chat` };
 }

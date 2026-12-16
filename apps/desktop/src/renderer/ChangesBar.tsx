@@ -69,7 +69,7 @@ export function ChangesBar(props: BarProps) {
   const shown = scopeName(scope, commits);
   const listed = files ?? [];
   const fileMenu: MenuEntry[] = listed.length
-    ? listed.map((f) => ({ id: f.key, label: f.name, icon: <FileIcon name={f.name} size={14} />, detail: <>{f.folder && <span className="review-bar-folder">{f.folder}</span>}{counts(f.added, f.removed)}</>, run: () => onGoTo(f.key) }))
+    ? listed.map((f) => ({ id: f.key, label: f.name, icon: <FileIcon name={f.name} size={14} />, detail: <>{f.folder && <span className="review-bar-folder"><bdi>{f.folder}</bdi></span>}<span className="review-bar-lines">{counts(f.added, f.removed)}</span></>, run: () => onGoTo(f.key) }))
     : [{ empty: "No changed files" }];
   const added = listed.reduce((n, f) => n + f.added, 0);
   const removed = listed.reduce((n, f) => n + f.removed, 0);

@@ -443,6 +443,47 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   );
   const files = await menuOf("Files");
   check(same(files.map((f) => f.replace(/ · .*$/, "")), await listed()) && same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "its files' picker lists the files changed, as below, each with its folder and lines", files);
+  // A file deep in folders: the picker never wider than it (never scrolled sideways); its folder cut short first, at its
+  // start (the folder it's in shows), its name and its lines whole (docs/design.md, Menu).
+  const DEEP = path.join(FEATURE, "deep", "AppStore", "screenshots", "iphone-duo-inner", "landscape", "dark-mode", "full-size");
+  fs.mkdirSync(DEEP, { recursive: true });
+  fs.writeFileSync(path.join(DEEP, "shot-01.txt"), "deep\n");
+  await until(async () => (await listed()).includes("shot-01.txt"), 8000);
+  await page.locator('.side .review-bar button[aria-label="Files"]').click();
+  await page.locator(".menu").waitFor();
+  const deepEntry = await page.locator(".menu").evaluate((m) => {
+    const row = [...m.querySelectorAll(".menu-item")].find((el) => el.querySelector(".label")?.textContent === "shot-01.txt");
+    const at = (el) => el.getBoundingClientRect();
+    const [label, folder, lines] = [row.querySelector(".label"), row.querySelector(".review-bar-folder"), row.querySelector(".review-bar-lines")];
+    const text = folder.querySelector("bdi").firstChild;
+    const range = document.createRange();
+    range.setStart(text, text.length - 1);
+    range.setEnd(text, text.length);
+    const last = range.getBoundingClientRect();
+    return {
+      sideways: m.scrollWidth - m.clientWidth,
+      wider: [...m.querySelectorAll(".menu-item")].filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+      // Its words' own width, not its box's rounded: cut by a hair, an ellipsis shows.
+      name: (() => {
+        const words = document.createRange();
+        words.selectNodeContents(label);
+        return words.getBoundingClientRect().width <= at(label).width + 0.01;
+      })(),
+      folderCut: folder.scrollWidth > folder.clientWidth,
+      folderEnd: last.right <= at(folder).right + 0.5 && last.left >= at(folder).left - 0.5,
+      lines: at(lines).right <= at(row).right + 0.5 && lines.textContent.replace(/\s+/g, " ") === "+1 −0",
+    };
+  });
+  await shot("files-deep");
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
+  fs.rmSync(path.join(FEATURE, "deep"), { recursive: true, force: true });
+  await until(async () => !(await listed()).includes("shot-01.txt"), 8000);
+  check(
+    same(deepEntry, { sideways: 0, wider: 0, name: true, folderCut: true, folderEnd: true, lines: true }),
+    "a file deep in folders: the files' picker never scrolls sideways, nothing in it wider than it; its folder cut short at its start (the folder it's in shows), its name and lines whole",
+    deepEntry,
+  );
   check(same(await scopes(), ["All changes *", "Uncommitted"]), "which changes show: all of them at first, or those not committed; no commits yet", await scopes());
   // Picking a file goes to its lines, opening them (the last can only go as far as the end).
   const bigRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^big\.txt$/ }) });

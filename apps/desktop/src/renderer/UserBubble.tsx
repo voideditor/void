@@ -58,8 +58,8 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 }
 
 /**
- * Its pencil under it at its left, Copy after it, shown as it's pointed at; the pencil makes it its edit box in place, its
- * files in it, Cancel and its action under it; after an edit, Undo edit under it.
+ * Copy under it at its right, its pencil after it, shown as it's pointed at; the pencil makes it its edit box in place, its
+ * files in it, its action and Cancel under it; after an edit, Undo edit under it.
  */
 function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -123,15 +123,18 @@ function sendable(draft: string | null, files: FileUIPart[], busy: boolean): dra
   return draft !== null && !busy && (draft.trim() !== "" || files.length > 0);
 }
 
-/** In its row under the edit box, at its right, small (as its pencil and Copy are, so nothing under it moves): Cancel, and its action (primary), off till it can be sent. */
+/**
+ * In its row under the edit box, at its left, small (as its pencil and Copy are, so nothing under it moves): its action
+ * (primary), off till it can be sent, then Cancel, the main one first.
+ */
 function EditButtons({ action, ready, onCancel, onSend }: { action: string; ready: boolean; onCancel: () => void; onSend: () => void }) {
   return (
     <div className="message-edit-buttons">
-      <button type="button" className="button small" onClick={onCancel}>
-        Cancel
-      </button>
       <button type="button" className="button primary small" disabled={!ready} onClick={onSend}>
         {action}
+      </button>
+      <button type="button" className="button small" onClick={onCancel}>
+        Cancel
       </button>
     </div>
   );

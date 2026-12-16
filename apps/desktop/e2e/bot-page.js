@@ -6,7 +6,7 @@
 // projects too), ⌘→ forward to it again; the sidebar keeps its project picked out. A bot made in the box opens its page;
 // removed in its project's settings while it shows, its board shows. Bots and runs are seeded (review-runs.json); its
 // tasks have no commits of their own, so nothing's reviewed meanwhile. Driven through the built app, hidden, --mock-ai.
-// Usage: node e2e/bot-page.js
+// Usage: node e2e/bot-page.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -15,6 +15,8 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "bot-page");
+const PREFIX = process.argv[2];
+const OUT = path.join(TMP, "shots");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
@@ -161,15 +163,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "each bot's row: its robot where a task's status icon is, in --muted as every icon is, its name where a task's title is",
     robots,
   );
-  // Where it runs, where a task's priority is: pointed at, its tooltip says what it does, never a command (Run locally).
-  const whereIcon = botRow("Tests").locator(".bot-where");
-  await whereIcon.hover();
-  const whereTip = await until(async () => {
-    const tips = await page.locator(".tooltip").allInnerTexts();
-    return tips.length === 1 && tips[0];
-  }, 3000);
-  check(whereTip === "Runs locally" && (await whereIcon.getAttribute("aria-label")) === "Runs locally", "where a bot runs, pointed at, says what it does: Runs locally", whereTip);
-  await page.locator(".kanban .board-title").hover();
+  // Nothing on it says where it runs (it always runs here): where a task's priority is, nothing till it has one.
+  check((await botRow("Tests").locator(".task-priority > *").count()) === 0, "nothing on a bot's row says where it runs: its priority's place empty till it has one");
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");
@@ -210,7 +205,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // ---- edited as any message is (Editing a message): its pencil under it, shown as it's pointed at; its edit box in place,
-  // as wide as the column, Cancel and Save in its row under it; Escape cancels; ↩ saves what's typed, as typed, and the message shows it
+  // as wide as the column, Save and Cancel in its row under it; Escape cancels; ↩ saves what's typed, as typed, and the message shows it
   const pencil = page.locator(".bot-page .message-edit");
   const unpointed = await pencil.evaluate((el) => getComputedStyle(el).opacity);
   await page.locator(".bot-page .message").hover();
@@ -235,8 +230,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await until(async () => (await box.count()) === 0, 3000);
   const afterEdit = await chatOf();
   check(
-    unpointed === "0" && pointed && same(cancelled, { editing: 0, message: TESTS, saved: TESTS }) && same(editing, { text: TESTS, focused: true, width: 720, buttons: ["Cancel", "Save"] }) && saved && afterEdit?.message === `${TESTS}\nLint it too` && (await page.locator(".bot-page .undo-edit").count()) === 0,
-    "edited as a message is: its pencil shown as it's pointed at; its edit box in place (720), focused, Cancel and Save under it; Escape cancels; ↩ saves what's typed as typed, the message shows it, no Undo edit",
+    unpointed === "0" && pointed && same(cancelled, { editing: 0, message: TESTS, saved: TESTS }) && same(editing, { text: TESTS, focused: true, width: 720, buttons: ["Save", "Cancel"] }) && saved && afterEdit?.message === `${TESTS}\nLint it too` && (await page.locator(".bot-page .undo-edit").count()) === 0,
+    "edited as a message is: its pencil shown as it's pointed at; its edit box in place (720), focused, Save and Cancel under it; Escape cancels; ↩ saves what's typed as typed, the message shows it, no Undo edit",
     { unpointed, pointed, cancelled, editing, saved, afterEdit },
   );
 
@@ -427,6 +422,67 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   const afterRemoved = await boardShown("demo");
   check(!!removed && !!afterRemoved && (await page.locator(".bot-page").count()) === 0 && (await botRow("Check the copy reads well").count()) === 0, "removed in its project's settings while its page shows: its board, without it", { removed, afterRemoved });
+
+  // ---- a bot's ⋯ where a task's is, its right-click the same: as a task's in no worktree, but for Status and Repeats
+  const botMenu = async (name, how) => {
+    const row = botRow(name);
+    if (how === "⋯") {
+      await row.hover();
+      await row.getByRole("button", { name: "More" }).click();
+    } else await row.click({ button: "right" });
+    const menu = page.getByRole("menu");
+    await menu.waitFor();
+    return menu.evaluate((m) => [...m.children].map((c) => (c.classList.contains("menu-separator") ? "—" : `${c.querySelector(".label")?.textContent}${c.querySelector("kbd") ? ` ${c.querySelector("kbd").textContent}` : ""}`)));
+  };
+  const byMore = await botMenu("Tests", "⋯");
+  if (PREFIX) {
+    fs.mkdirSync(OUT, { recursive: true });
+    for (const theme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await app.evaluate(({ nativeTheme }, theme) => (nativeTheme.themeSource = theme), theme);
+      await sleep(300);
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      fs.writeFileSync(path.join(OUT, `${PREFIX}-bot-menu-${theme}.png`), Buffer.from(png, "base64"));
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+    await app.evaluate(({ nativeTheme }) => (nativeTheme.themeSource = "light"));
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  const byRight = await botMenu("Tests", "right-click");
+  check(same(byMore, ["Priority", "—", "Rename R", "—", "Delete… D"]) && same(byRight, byMore), "a bot's ⋯ and its right-click: the same menu, Priority, Rename, Delete…, each with its key", { byMore, byRight });
+  // Its Priority, picked: shown where a task's is, saved.
+  await page.getByRole("menuitem", { name: "Priority" }).hover();
+  await page.getByRole("menuitem", { name: /^High/ }).click();
+  const prioritized = await until(async () => (await botRow("Tests").locator(".task-priority .row-button").getAttribute("aria-label", { timeout: 500 }).catch(() => null)) === "Priority: High" && reviewers().find((r) => r.name === "Tests")?.priority === "high", 5000);
+  check(!!prioritized, "its Priority picked: shown where a task's is, and saved", reviewers().find((r) => r.name === "Tests"));
+  // Rename: in its row, as a task's is; saved.
+  await botMenu("Tests", "⋯");
+  await page.getByRole("menuitem", { name: /^Rename/ }).click();
+  const nameField = page.locator(".kanban .bot-row .row-input");
+  await nameField.waitFor();
+  await nameField.fill("Unit tests");
+  await nameField.press("Enter");
+  const renamed = await until(async () => (await botRow("Unit tests").count()) === 1 && reviewers().some((r) => r.name === "Unit tests"), 5000);
+  check(!!renamed, "Rename: renamed in its row, as a task is, and saved");
+  // Delete…: asked first, as a task is; Cancel keeps it, Delete takes it off its board and its project.
+  const alert = () => page.evaluate(() => {
+    const el = document.querySelector(".alert");
+    return el && { title: el.querySelector(".alert-title")?.textContent, words: el.querySelector(".alert-description")?.textContent, buttons: [...el.querySelectorAll(".alert-buttons button")].map((b) => b.textContent) };
+  });
+  const deleting = async (answer) => {
+    await botMenu("Unit tests", "⋯");
+    await page.getByRole("menuitem", { name: /^Delete/ }).click();
+    const asked = await until(alert, 3000);
+    await page.locator(".alert-buttons button", { hasText: answer }).click();
+    await page.locator(".alert").waitFor({ state: "detached" });
+    return asked;
+  };
+  const asked = await deleting("Cancel");
+  check(same(asked, { title: "Delete “Unit tests”?", words: "Deletes the bot. Can’t be undone.", buttons: ["Cancel", "Delete"] }) && reviewers().some((r) => r.name === "Unit tests"), "Delete…: asked first, as a task is; Cancel keeps it", asked);
+  await deleting("Delete");
+  const deleted = await until(async () => !reviewers().some((r) => r.name === "Unit tests") && (await botRow("Unit tests").count()) === 0, 5000);
+  check(!!deleted, "Delete: it's off its board and its project");
 
   check(logs.length === 0, "no errors", logs);
   await app.close();

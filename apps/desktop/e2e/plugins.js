@@ -1,11 +1,11 @@
 // Plugins, driven through the built app, hidden, with --mock-ai, against a registry, MCP servers and authorization servers
 // faked on this computer (no real network): Plugins in the sidebar opens the page; the curated plugins are listed (here a
 // list of the checks' own, VOID_CURATED_PLUGINS), a logo bundled or read; searched, the registry's too (one with nothing
-// that runs here left out, none twice), paged as it's scrolled; Connect signs in with OAuth in the "browser"
+// that runs here left out, none twice), paged as it's scrolled; Add (each one's word) signs in with OAuth in the "browser"
 // (shell.openExternal, stubbed, its page fetched here), registering Void by its Client ID Metadata Document (the site's
 // file) or, where the authorization server takes none, by Dynamic Client Registration, with PKCE, back to the app's
 // loopback; cancelling a sign-in and signing in again; a server that needs a key asks for it with its description first,
-// and one that turns the app away with no sign-in that works asks for the key it takes; Install shows a package's command
+// and one that turns the app away with no sign-in that works asks for the key it takes; a package's Add shows its command
 // first and runs it (a stand-in npx); servers set up in other apps (fake Claude Code and Codex files) are brought over;
 // the agent uses the plugins' tools: a read-only one without asking, others after Allow or Always allow (then without
 // asking); tokens refresh when they run out; signed-in plugins stay so after a restart; Remove forgets the sign-in and keys.
@@ -387,8 +387,8 @@ async function browse(url) {
   );
   check((await row("io.test/notes").locator(".list-detail").textContent()) === "Your notes, to read and tidy", "a server shows its description");
   check(
-    same(await Promise.all(["io.test/notes", "io.test/files"].map((id) => row(id).locator("button").textContent())), ["Connect", "Install"]),
-    "one on the web has Connect; a package, Install",
+    same(await Promise.all(["io.test/notes", "io.test/files"].map((id) => row(id).locator("button").textContent())), ["Add", "Add"]),
+    "every one has Add, whether it's on the web or a package",
   );
   await until(() => row("io.test/notes").locator("img.logo").count(), "Notes' logo");
   check((await row("io.test/notes").locator("img.logo").getAttribute("src"))?.startsWith("data:image/svg+xml;base64,"), "its logo shows, read by the app (the page loads no images from the web)");
@@ -467,7 +467,7 @@ async function browse(url) {
   check(cleared.value === "" && cleared.focused && !cleared.clear, "Clear empties it, keeps it to type in, and goes", cleared);
 
   // ---- Connect: signs in in the browser, Void registered by its Client ID Metadata Document, with PKCE
-  await button("io.test/notes", "Connect").click();
+  await button("io.test/notes", "Add").click();
   const notesUrl = new URL(await until(opened, "the browser opened to sign in"));
   const asked = Object.fromEntries(notesUrl.searchParams);
   check(notesUrl.href.startsWith(`${base}/as/cimd/authorize`), "the authorization server's page opens in the browser", notesUrl.href);
@@ -495,7 +495,7 @@ async function browse(url) {
   await shot("tools");
 
   // ---- Tickets: its authorization server takes no document, so Void registers itself (DCR); cancelled, then signed in
-  await button("io.test/tickets", "Connect").click();
+  await button("io.test/tickets", "Add").click();
   const cancelled = new URL(await until(opened, "the browser opened for Tickets"));
   check(seen.register.length === 1 && cancelled.searchParams.get("client_id") === Object.keys(Object.fromEntries(registered))[0], "with no document taken, it registered (DCR) and signs in as that client", seen.register);
   check(seen.register[0]?.client_name === "Void" && same(seen.register[0]?.redirect_uris, CIMD.redirect_uris) && seen.register[0]?.token_endpoint_auth_method === "none", "registered as Void, a public client, with the document's redirects", seen.register[0]);
@@ -509,36 +509,36 @@ async function browse(url) {
   check((await detail("tickets")) === "1 tool" && seen.register.length === 1, "signed in, connected, registered once");
 
   // ---- Weather needs a key: asked for first, with its description
-  await button("io.test/weather", "Connect").click();
+  await button("io.test/weather", "Add").click();
   const dialog = page.locator(".alert");
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Connect Weather", "a server that needs a key asks for it first");
+  check((await dialog.locator(".alert-title").textContent()) === "Add Weather", "a server that needs a key asks for it first");
   check((await dialog.locator(".field-about").textContent()) === "Your Weather API key, from its dashboard" && (await dialog.locator('input[aria-label="X-Api-Key"]').getAttribute("type")) === "password", "the key's name, its description, in a password field");
-  check(await dialog.locator('button:has-text("Connect")').isDisabled(), "Connect waits for it");
+  check(await dialog.locator('button:has-text("Add")').isDisabled(), "Add waits for it");
   await shot("key");
   await dialog.locator('input[aria-label="X-Api-Key"]').fill("wx-key-123");
-  await dialog.locator('button:has-text("Connect")').click();
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await detail("weather")) === "1 tool", "Weather connected");
   check((await detail("weather")) === "1 tool", "with its key, it's connected");
   check(!fs.readFileSync(path.join(DATA, "plugin-secrets.json"), "utf8").includes("wx-key-123") && !JSON.stringify(plugins()).includes("wx-key-123"), "the key's kept encrypted, not in plain text");
 
   // ---- Gated turns the app away, with no sign-in that takes Void: the key it takes is asked for
-  await button("io.test/gated", "Connect").click();
+  await button("io.test/gated", "Add").click();
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Connect Gated" && (await dialog.locator(".alert-description").textContent()) === "Gated asks for a key to connect.", "turned away, the key its server takes is asked for", await dialog.locator(".alert-description").textContent());
+  check((await dialog.locator(".alert-title").textContent()) === "Add Gated" && (await dialog.locator(".alert-description").textContent()) === "Gated asks for a key to connect.", "turned away, the key its server takes is asked for", await dialog.locator(".alert-description").textContent());
   await dialog.locator('input[aria-label="Authorization"]').fill("Bearer gated-key");
-  await dialog.locator('button:has-text("Connect")').click();
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await detail("gated")) === "1 tool", "Gated connected");
   check((await detail("gated")) === "1 tool", "with the key, it's connected");
 
-  // ---- Install shows the package's command first, then runs it
-  await button("io.test/files", "Install").click();
+  // ---- a package's Add shows its command first, then runs it
+  await button("io.test/files", "Add").click();
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Install Files?" && (await dialog.locator(".code").textContent()) === "npx -y @test/files-mcp@1.0.0", "Install shows the exact command it runs first", await dialog.locator(".code").textContent());
+  check((await dialog.locator(".alert-title").textContent()) === "Add Files?" && (await dialog.locator(".code").textContent()) === "npx -y @test/files-mcp@1.0.0", "a package's Add shows the exact command it runs first", await dialog.locator(".code").textContent());
   check((await dialog.locator(".field-name").textContent()) === "FILES_ROOT (optional)", "with what it can be given");
   await shot("install");
   await dialog.locator('input[aria-label="FILES_ROOT"]').fill("/tmp/files-root");
-  await dialog.locator('button:has-text("Install")').click();
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await detail("files")) === "1 tool", "Files connected", 30000);
   check((await detail("files")) === "1 tool" && fs.readFileSync(CALLS, "utf8").includes("-y @test/files-mcp@1.0.0"), "installed: its command ran, and it's connected");
 
@@ -548,8 +548,8 @@ async function browse(url) {
   check((await detail("open-notes")) === "1 tool", "another app's server on the web is added, connected");
   await button("claude-code:scratch", "Add").click();
   await dialog.waitFor();
-  check((await dialog.locator(".alert-title").textContent()) === "Install scratch?" && (await dialog.locator(".code").textContent()) === "npx -y @test/scratch-mcp", "one that runs here shows its command first");
-  await dialog.locator('button:has-text("Install")').click();
+  check((await dialog.locator(".alert-title").textContent()) === "Add scratch?" && (await dialog.locator(".code").textContent()) === "npx -y @test/scratch-mcp", "one that runs here shows its command first");
+  await dialog.locator('button:has-text("Add")').click();
   await until(async () => (await row("scratch").count()) && (await detail("scratch")) === "1 tool", "scratch connected", 30000);
   check((await detail("scratch")) === "1 tool" && (await part("In your other apps").count()) === 0, "brought over, connected; nothing left to offer");
   await shot("added");
@@ -637,7 +637,7 @@ async function browse(url) {
   // Its refresh answered: what it brings would be saved by now.
   await sleep(1500);
   check(released > 0 && !plugins().some((p) => p.id === "notes") && !Object.keys(secrets()).some((k) => k.startsWith("notes:")), "removed, its sign-in and connection are forgotten, its token's refresh going as it was too", { released, secrets: Object.keys(secrets()) });
-  check((await button("io.test/notes", "Connect").count()) === 1, "and it's offered again");
+  check((await button("io.test/notes", "Add").count()) === 1, "and it's offered again");
 
   const shown = errors.filter((e) => !/Failed to load resource/.test(e));
   check(shown.length === 0, "no errors in the page", shown);

@@ -81,6 +81,8 @@ svg {
 /*
  * A scrolling area fades out at an edge with more past it, rather than cutting off hard; at an end
  * it's scrolled to, it's sharp. Each fade grows in over the first 24px scrolled away from its end.
+ * Its room at its ends is its own (padding, inside it), so a fade runs to its edge: nothing blank between
+ * a fade and what's past it (a search over it, a line under it, its menu's edge).
  * What's scrolled to (a section chosen, a row reached by the keyboard) stops 24px from its edges, its
  * scroll padding: clear of the fades, never under them.
  * The top's is the first 24px of a range far past any scroll, which it never comes to the end of:
@@ -415,9 +417,9 @@ svg {
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-.task-row:hover .row-buttons,
-.task-row[data-state="open"] .row-buttons,
-.task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
+:is(.task-row, .bot-row):hover .row-buttons,
+:is(.task-row, .bot-row)[data-state="open"] .row-buttons,
+:is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons,
 .task-row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-run,
 .task-run:focus-visible {
   visibility: visible;
@@ -890,8 +892,8 @@ svg {
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. */
-.task-row .row-button {
+   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike. */
+:is(.task-row, .bot-row) .row-button {
   cursor: pointer;
 }
 
@@ -1336,14 +1338,14 @@ svg {
 
 /*
  * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
- * down, at its right, its pencil, then Copy, 4 apart (a steer's ×, where the pencil is); while it's edited, there, Cancel
- * and its action instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes no
- * room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
+ * down, at its right, Copy, then its pencil, 4 apart (a steer's ×, where the pencil is); while it's edited, at its left, its
+ * action and Cancel instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes
+ * no room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
  * message). Spec view's has its state at its left and is as wide as the column (SpecView.css).
  */
 .message-row {
   display: grid;
-  grid-template: "message message message message" auto ". edit copy actions" var(--control-sm) / 1fr auto auto auto;
+  grid-template: "message message message message" auto "actions . copy edit" var(--control-sm) / auto 1fr auto auto;
   align-items: center;
   row-gap: 4px;
   width: fit-content;
@@ -1363,7 +1365,7 @@ svg {
   flex-direction: column;
 }
 
-/* Its pencil and Copy, their Pencil and Copy 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
+/* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
 .message-edit,
 .message-copy {
   opacity: 0;
@@ -1377,8 +1379,9 @@ svg {
   grid-area: copy;
 }
 
+/* Copy, then its pencil, 4 apart. */
 .message-edit ~ .message-copy {
-  margin-left: 4px;
+  margin-right: 4px;
 }
 
 .message-edit svg,
@@ -1426,7 +1429,7 @@ svg {
   field-sizing: content;
 }
 
-/* While it's edited, in its row at its right, where nothing else is then: Cancel and its action, small, 4 apart (UserBubble). */
+/* While it's edited, in its row at its left, where nothing else is then: its action and Cancel, small, 4 apart (UserBubble). */
 .message-edit-buttons {
   grid-area: actions;
   display: flex;

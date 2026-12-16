@@ -16,9 +16,13 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **A name as dark as what it names.** A heading over rows (a section's, a group's, a table's head) is never lighter than
   what's in them: rows in `--text`, their name in `--text`.
 - **No focus rings.**
-- **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled); what's
+- **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled), at both
+  ends alike, but for a list under a search (a searched list's top a hard edge, 4 under the search) and Changes' (its files'
+  rows stuck at its top): those fade at their end alone; what's
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
-  `scroll-padding-block`), never under it. Checks measure it.
+  `scroll-padding-block`), never under it. Its room at its ends is its own (padding, inside it), so a fade runs right to
+  its edge, nothing blank between it and what's past it (the line under a list, its menu's edge). Checks
+  measure it.
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
@@ -51,6 +55,7 @@ new, and GitHub's for pull requests.
 | `--input` | What floats over the page (menus, popovers) and fields |
 | `--raised` | Something raised on a card (the ship diagram's boxes): on a light page `--input`'s white, on a dark one a step lighter (dark surfaces lift by getting lighter) |
 | `--bubble` | Fills in the page: the user's messages, counts |
+| `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
 | `--border` | Every line and outline |
@@ -671,7 +676,10 @@ dropdown (Settings) says Default there instead, by the option the setting has at
 are), as Chrome's and macOS's lists mark theirs; its pill never does. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; taller than the room there is (Radix's available
-height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there). One from a button lines up with the button's edge
+height), it scrolls inside its border, never past the window's edge; never sideways, nothing in it wider than it: an
+entry's words cut short instead (its label, for what's at its right, which is whole, but never more than 60% of the entry;
+a file's name as wide as it is first, its folder in what's left, cut first, at its start, …/screenshots/iphone-6.3, its
+lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there; come to rest on one of them, it lights once that moment's over, opening its own submenu if it has one). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a row's ⋯ and priority, Projects' +, the board's ⋯ and
 filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes), the button's
 right edge, the menu opening leftward; at its left (the team picker, the box's worktree, project and Priority, a
@@ -990,8 +998,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   schedule's next time, not now (it's run); so one taken out of Recurring is put back the same way. Then Bots, its project's PR reviewers (every
   project's, on All projects, each with its project's name), only while there are any, as any group: its heading a group's (Bots' robot, State icon; one's
   made in the box, its Makes a PR tests); each bot a row as a task's is, nothing in its state's place (the robot is its heading's), in its columns (Task row), its name where a title is,
-  then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their Avatar), where a task's are (it
-  runs on this computer, so nothing says where); clicked, its page (A bot). No column names, no
+  its priority where a task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their Avatar), where a task's are (it
+  runs on this computer, so nothing says where); its ⋯ where a task's is, its right-click the same, as a task's in no
+  worktree but for Status and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
+  Can’t be undone."); clicked, its page (A bot). No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Start's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
@@ -1295,11 +1305,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   30 makers' own servers on the web, picked by hand (`main/plugins/curated.ts`), each its logo; searched, those that match,
   then the registry's (none twice; more as it's scrolled to its end). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Sign in needed", why it failed, in `--danger`; a listed one's description; another app's, which app and its
-  address or command), and at its right its one action as a small button (Connect, Install, Add, Sign in, Enter key,
-  Retry), a spinner while it's at it, and an added one's ⋯ (Remove…). An added one, connected, opens (its caret after its
+  address or command), and at its right its one action as a small button (Add, whatever it takes to add: on the web or a
+  package, or from another app; Sign in, Enter key, Retry), a spinner while it's at it, and an added one's ⋯ (Remove…). An added one, connected, opens (its caret after its
   name) to its tools, compact list items under its name, each with a picker at its right: Ask or Allow. Adding asks first,
-  in an alert, for what's needed (keys, as labeled fields) and, for a package, shows the command it will run (Code), its
-  button Install.
+  in an alert ("Add Weather"; a package's, "Add Files?"), for what's needed (keys, as labeled fields) and, for a package,
+  shows the command it will run (Code), its button Add.
 - **Connecting plugins, in the first run** (`ConnectStep`): in the column the flow gives it, its title ("Your tools") and
   words as the Welcome screen's other steps have theirs (the display face; `--text-2xl` in `--muted`, 16 under); then, 32
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
@@ -1313,7 +1323,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows its section as far down as what it points at, which is lit a moment (on `--selected` as it's shown, back to its
   own background over 1.6s): Invite people…'s New team, Team's New team; Add provider and Connect a
-  provider, Providers' Add provider (with none connected, its list's search). A skill is its name at
+  provider, Providers' Add a provider (with none connected, its list's search). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
@@ -1328,7 +1338,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   so far slower than git: Git, picked at first, and Slower copy.
   Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
   which asks first ("Remove OpenAI?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
-  the right under them, + (`Plus`, Add provider), which opens the list
+  the left under them, Add a provider (a button), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
   list's always there), then the one
@@ -1381,7 +1391,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
   Chat view (`.message`, its number not shown) but as wide as the column, not at its right, nothing beside it; under it,
-  4 down, at the column's left its state (`.spec-mark`, 12), at its right its pencil and Copy as a chat's message has them
+  4 down, at the column's left its state (`.spec-mark`, 12), at its right its Copy and pencil as a chat's message has them
   (Editing a message; while it's edited, its state hidden), their middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
   `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
@@ -1400,8 +1410,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
-  under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at its right (in Spec view too, its state at its
-  left), then Copy 4 from it, at the very right (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
+  under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at the very right (in Spec view too, its state at
+  its left), Copy 4 before it (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
   `--added` for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
@@ -1410,9 +1420,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column, its files atop
   it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in
-  a field that grows with them, focused at their end; in its row under it, at its right, Cancel and Send (primary) alone
-  (its pencil, Copy and, in Spec view, its state gone), small (24 tall, as its pencil and Copy are), 4 apart, so nothing
-  under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
+  a field that grows with them, focused at their end; in its row under it, at its left, Send (primary) and Cancel alone,
+  the main one first (its pencil, Copy and, in Spec view, its state gone: they're where its state was), small (24 tall, as
+  its pencil and Copy are), 4 apart, so nothing under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the
@@ -1431,13 +1441,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Attachments** (`FileCards`, `attachments.ts`): a file sent with a message, or to be, is a card (`.file-card`, 56 tall,
   `--radius-lg`, a `--border` line round it), the same in the input box (new task's and chat's), in an edit box and in the
   chat: an image is itself alone, cut to cover the card (56 to 120 wide, as it's shaped), nothing of its name or where it
-  came from; any other file, its icon (`FileText` 16, `--muted`), then its name (`--text-sm`, cut short) over what it is
-  (PDF, its extension, else Text; `--text-xs`, `--muted`), 160 wide, 10 in, on `--bubble` (inside a message's bubble, sent or edited,
-  on `--bg`). In a row, 8 apart: over the input
+  came from; any other file, its icon (`FileText` 16, `--muted`), then its name (`--text-sm`, cut short) over where it came
+  from (`--text-xs`, `--muted`, on one line, cut short at its start so the folder it's in shows: …/shelves/plans): a file
+  dropped, its folder, the home folder as ~ (`~/Desktop/notes`); a skill, `Settings › Skills`; another agent's chat, `Claude
+  Code chat`; where that isn't known (a file sent before it was kept, or dragged from a page, on no disk), `Local file`. 160 wide, 10 in, on `--bubble` (inside a message's bubble, sent or edited, on `--raised`, a step lighter than
+  the bubble); pointed at, `--hover` over that color, so it only shades, never turns a color of another kind. In a row, 8 apart: over the input
   box's words; in the chat, atop the message inside its bubble, 8 over its words, as in its edit box; a message of files
   alone, just the row, at the column's right as a message is (in Spec view, at its left). Where it can be taken off (the input box, an edit box), its × is a circle on
-  its top-right corner, 6 out over it (20, `--bg`, a `--border` line, `--shadow-sm`, `X` 12), shown as the card's pointed
-  at (Hover buttons); pointed at itself, `--hover` over its `--bg`, still a solid circle. Clicked, an image opens over the window (`ImageViewer`): the window dimmed as under a dialog
+  its top-right corner, 6 out over it (20, in its card's color, a `--border` line, `--shadow-sm`, `X` 12), shown as the card's pointed
+  at (Hover buttons); pointed at itself, `--hover` over that color, still a solid circle. Clicked, an image opens over the window (`ImageViewer`): the window dimmed as under a dialog
   (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
   `--shadow-lg`; it grows out of its card (240ms, eased: from the card's place, cropped as the card crops it, to itself
   whole), the card's own image hidden while it's open, so it moves rather than shows twice, and a click anywhere or
@@ -1448,7 +1460,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   else the first on the page, of those shown. Dropped, they're attached: text files, images and PDFs (any other turned away,
   the box saying so); a dropped folder isn't read. Text dragged is left alone, to drop into a field. A file's read as it's
   dropped and its bytes go with the message, saved in the chat (data URLs): the chat keeps its own copy, whatever becomes of
-  the file after.
+  the file after (where it came from kept only as words, for its card).
 - **Steering a reply** (`Steers`, `main/steering.ts`): in Chat view, what the user sends while its reply goes (typed, a
   recurring task's words, a review's round) is a steer, not yet a message: at the chat's very end (in it, never over the
   input box), each as the message it'll be, 12 apart as messages are, dimmed (`--dimmed`) with a dashed `--muted` outline

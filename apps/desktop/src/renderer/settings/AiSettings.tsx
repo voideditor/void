@@ -79,11 +79,9 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
         />
       ) : (
         <div className="connect-buttons">
-          <Tip label="Add provider">
-            <button type="button" className="icon-button connect-another" aria-label="Add provider" onClick={() => setConnecting(true)}>
-              <Plus size={14} />
-            </button>
-          </Tip>
+          <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
+            Add a provider
+          </button>
         </div>
       )}
     </>

@@ -1,9 +1,11 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from "electron";
 import type { Bridge } from "../shared/types";
 
 // Every call goes to the main process's handler of its name (main/ipc.ts); renderer/api.ts types them.
 const bridge: Bridge = {
   platform: process.platform,
+  home: (process.platform === "win32" ? process.env.USERPROFILE : process.env.HOME) ?? "",
+  pathOf: (file) => webUtils.getPathForFile(file),
   invoke: (method, args, page) => ipcRenderer.invoke(method, args, page),
   on: (event, listener) => {
     const handler = (_event: IpcRendererEvent, ...args: Parameters<typeof listener>) => listener(...args);

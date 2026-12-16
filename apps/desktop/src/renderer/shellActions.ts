@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
+import { isSideChat, SKILL_FROM, type AgentThread, type AppCommand, type Attachment, type BrowserState, type Project, type RepoReviewer, type SkillId, type Thread } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { showSaved } from "./chat";
@@ -127,6 +127,15 @@ function projectActions(s: Shell) {
     openRemote: (taskId: string) => s.setView({ kind: "remote", taskId }),
     /** A bot's row, clicked: its page (docs/design.md, A bot). */
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
+    /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
+    removeBot: (bot: RepoReviewer) =>
+      void (async () => {
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "Deletes the bot. Can’t be undone.", action: "Delete", danger: true }))) return;
+        await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
+      })().catch(report),
+    /** A bot renamed in its row on the board: at once, then saved. */
+    renameBot: (id: string, name: string) =>
+      void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
     // Settings › Providers, its Connect a provider lit (with none connected, its list's search).
@@ -158,7 +167,7 @@ const askWithSkill = (s: Shell, instructIn: (projectId: string, worktreePath: st
     if (!connected) return;
     ask.first?.();
     const skills = (s.skills ?? []).filter((k) => ask.skills.includes(k.id));
-    instructIn(projectId, worktreePath, ask.text, skills.map((k) => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown") })));
+    instructIn(projectId, worktreePath, ask.text, skills.map((k): Attachment => ({ type: "file", mediaType: "text/markdown", filename: `${k.id}.md`, url: textDataUrl(k.content, "text/markdown"), from: SKILL_FROM })));
   }, report);
 
 /**

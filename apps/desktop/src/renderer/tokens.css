@@ -7,7 +7,8 @@
   color-scheme: light dark;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
-     page and the sidebar; what floats over the page (--input) and blocks in it (--bubble); pointed at and chosen; lines;
+     page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
+     step lighter than it, so nothing in a block is a hole in it); pointed at and chosen; lines;
      text, secondary and hints; then the colors that mean something. */
   --bg: #ffffff;
   --sidebar: #f6f5f3;
@@ -23,6 +24,7 @@
   /* Something raised on a card (the ship diagram's boxes): on a light page the card's own white, lifted by its outline. */
   --raised: var(--input);
   --bubble: #f2f0ec;
+  --raised: #ffffff;
   --accent: #1b1a18;
   --on-accent: #ffffff;
   --danger: #b42318;
@@ -147,6 +149,8 @@
     /* On a dark page a step lighter than the card: dark surfaces lift by getting lighter. */
     --raised: color-mix(in srgb, var(--input), #fff 5%);
     --bubble: #2a2826;
+    /* --bubble with --hover over it. */
+    --raised: #353331;
     --accent: #efede9;
     --on-accent: #191817;
     --danger: #f97066;
@@ -290,6 +294,7 @@
   --sidebar: #ece8f7;
   --input: #fdfcff;
   --bubble: #e9e5f5;
+  --raised: #fdfcff;
   --border: #ddd7ee;
   --hover: rgb(70 50 140 / 0.06);
   --selected: rgb(70 50 140 / 0.11);
@@ -302,6 +307,7 @@
     --sidebar: #16141f;
     --input: #25212f;
     --bubble: #2c2839;
+    --raised: #353045;
     --border: #342e44;
     --hover: rgb(200 180 255 / 0.06);
     --selected: rgb(200 180 255 / 0.11);

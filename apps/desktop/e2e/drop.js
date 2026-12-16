@@ -169,13 +169,15 @@ const partsOf = (message) =>
   const cancelled = await drop(".thread .messages", [TS, DOT, BINARY]);
   check(cancelled.every(Boolean), "chat: a file drop is taken, so nothing else opens it", cancelled);
   check(same(await chips(".thread", 2), ["total.ts", "dot.png"]), "chat: text and images are attached, other files not", await chips(".thread", 2));
-  // An image is a card of itself alone, nothing of its name or where it's from; a text file's card, its name over what it is.
+  // An image is a card of itself alone, nothing of its name or where it's from; a text file's card, its name over Local file
+  // here: made in the page, as one dragged from a page is, it wasn't on disk, so where it came from isn't known
+  // (attachments.js checks files that were).
   const cards = await page.locator(".thread .composer-files .file-card").evaluateAll((els) =>
     els.map((el) => ({ name: el.dataset.name, image: el.classList.contains("image"), words: el.innerText.trim(), src: el.querySelector("img")?.getAttribute("src").slice(0, 22) ?? null, height: Math.round(el.getBoundingClientRect().height) })),
   );
   check(
-    same(cards, [{ name: "total.ts", image: false, words: "total.ts\nTS", src: null, height: 56 }, { name: "dot.png", image: true, words: "", src: "data:image/png;base64,", height: 56 }]),
-    "chat: an attached image is a card of itself alone; a text file's card has its name over what it is, both 56 tall",
+    same(cards, [{ name: "total.ts", image: false, words: "total.ts\nLocal file", src: null, height: 56 }, { name: "dot.png", image: true, words: "", src: "data:image/png;base64,", height: 56 }]),
+    "chat: an attached image is a card of itself alone; a text file's card has its name over Local file (on no disk), both 56 tall",
     cards,
   );
   check(same(await errorText(1), [TURNED_AWAY]), "chat: a popup says what can be attached", await errorText(1));

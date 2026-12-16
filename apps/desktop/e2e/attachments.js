@@ -1,11 +1,13 @@
 // Attachments (docs/design.md, Attachments): files dropped anywhere on the window go to the box they're for (the new task's,
 // a chat's reply box, a message's edit box: the one with the focus, else one being edited, else the one last typed in), the
 // box marked as they're dragged; each a card, the same in the box and in the chat (an image itself alone, nothing of its name
-// or where it came from; any other file its name over what it is); an image clicked opens over the window, grown from its
+// or where it came from; any other file its name over where it came from: its folder, the home folder as ~, cut short at its
+// start; Local file for one that wasn't on disk); an image clicked opens over the window, grown from its
 // card and shrunk back into it (at once, with less motion asked for); a message's files in its edit box, taken off and added
 // to there and sent with the edit; Spec view's items show theirs; text dragged is left alone; and a file sent is the chat's
-// own copy: its original deleted and the app started again, it's still there, saved whole, no path of it kept.
-// Drops are DragEvents carrying Files, as drop.js's. Usage: node e2e/attachments.js [shots-prefix]
+// own copy: its original deleted and the app started again, it's still there, saved whole, where it came from kept only as
+// words. Drops are DragEvents carrying Files, as drop.js's: files on disk (as Finder gives them, the app able to ask where
+// each is), or made in the page (as one dragged from a page is). Usage: node e2e/attachments.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -78,13 +80,22 @@ function png(width, height) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(pixels)), chunk("IEND", Buffer.alloc(0))]);
 }
 
-// The screenshot, as a file on disk, as one dragged from Finder is: its bytes dropped, the file itself deleted later.
+/** A file on disk, `text` in it: dropped, it's that file itself, as one dragged from Finder is (`disk`). */
+function onDisk(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+  return { name: path.basename(file), disk: file };
+}
+
+// The screenshot, a file on disk outside the home folder: its bytes dropped, the file itself deleted later.
 const SHOT_PATH = path.join(ORIGINALS, "shot.png");
-fs.writeFileSync(SHOT_PATH, png(320, 200));
-const SHOT = { name: "shot.png", type: "image/png", base64: fs.readFileSync(SHOT_PATH).toString("base64") };
+const SHOT = { ...onDisk(SHOT_PATH, png(320, 200)), base64: fs.readFileSync(SHOT_PATH).toString("base64") };
 const SHOT_URL = `data:image/png;base64,${SHOT.base64}`;
-const NOTES = { name: "notes.txt", type: "text/plain", text: "remember the shelves" };
-const MORE = { name: "more.md", type: "text/markdown", text: "# More\n" };
+// In the home folder: its card says ~/Desktop. And one deep in it, its folder too long for its card: cut short at its start.
+const NOTES = onDisk(path.join(HOME, "Desktop", "notes.txt"), "remember the shelves");
+const DEEP = "~/Documents/the-shop/shelves/plans/2027/north-wall";
+const MORE = onDisk(path.join(HOME, DEEP.slice(2), "more.md"), "# More\n");
+// Made in the page, as one dragged from a page is: on no disk, so its card says Local file.
 const PLAN = { name: "plan.md", type: "", text: "# Plan\n" };
 const BINARY = { name: "data.bin", type: "application/octet-stream", bytes: [0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe] };
 const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
@@ -118,13 +129,29 @@ function launch() {
     fs.writeFileSync(path.join(OUT, `${PREFIX}-${name}.png`), Buffer.from(png, "base64"));
   };
 
-  /** Drag events at what `selector` finds, carrying these files (none: some text), apart in time as a real drag's are; whether each was taken (cancelled). */
-  const drag = (selector, files, types) =>
-    page.evaluate(
+  /**
+   * Drag events at what `selector` finds, carrying these files (none: some text), apart in time as a real drag's are; whether
+   * each was taken (cancelled). A file on disk (`disk`) is that file itself, as Finder gives it, picked into a file input
+   * first; any other's made in the page.
+   */
+  const drag = async (selector, files, types) => {
+    const disk = files.filter((f) => f.disk).map((f) => f.disk);
+    if (disk.length > 0) {
+      await page.evaluate(() => document.body.append(Object.assign(document.createElement("input"), { id: "e2e-disk", type: "file", multiple: true, hidden: true })));
+      await page.setInputFiles("#e2e-disk", disk);
+    }
+    return page.evaluate(
       async ({ selector, files, types }) => {
         const transfer = new DataTransfer();
+        const input = document.querySelector("#e2e-disk");
+        const picked = [...(input?.files ?? [])];
+        input?.remove();
         for (const f of files) {
-          const bytes = f.base64 ? Uint8Array.from(atob(f.base64), (c) => c.charCodeAt(0)) : f.bytes ? new Uint8Array(f.bytes) : new TextEncoder().encode(f.text);
+          if (f.disk) {
+            transfer.items.add(picked.shift());
+            continue;
+          }
+          const bytes = f.bytes ? new Uint8Array(f.bytes) : new TextEncoder().encode(f.text);
           transfer.items.add(new File([bytes], f.name, { type: f.type }));
         }
         if (files.length === 0) transfer.setData("text/plain", "dragged words");
@@ -140,7 +167,50 @@ function launch() {
       },
       { selector, files, types },
     );
+  };
   const drop = (selector, files) => drag(selector, files, ["dragenter", "dragover", "drop"]);
+  /**
+   * A card's words; how far down it its name is; its where-from line's height, and (with words in it) whether they're cut
+   * short and whether their first and last letters show.
+   */
+  const words = (card) =>
+    page.locator(card).evaluate((el) => {
+      const line = el.querySelector(".file-card-from");
+      const text = line.querySelector("bdi").firstChild;
+      const box = line.getBoundingClientRect();
+      const nameAt = Math.round(el.querySelector(".file-card-name").getBoundingClientRect().top - el.querySelector(".file-card-open").getBoundingClientRect().top);
+      const letter = (i) => {
+        const range = document.createRange();
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        return range.getBoundingClientRect();
+      };
+      const shown = (r) => r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+      const from = text && { cut: line.scrollWidth > line.clientWidth, first: shown(letter(0)), last: shown(letter(text.length - 1)) };
+      return { words: el.innerText.trim(), nameAt, line: Math.round(box.height), from };
+    });
+  /**
+   * A card's color and what's over it, and the tokens' colors there to match: --bubble, --raised, --hover; and how much
+   * lighter --raised is than --bubble (their channels summed).
+   */
+  const paint = (card) =>
+    page.locator(card).evaluate((el) => {
+      const probe = (value) => {
+        const p = document.createElement("i");
+        p.style.background = value;
+        el.append(p);
+        const color = getComputedStyle(p).backgroundColor;
+        p.remove();
+        return color;
+      };
+      const sum = (color) => color.match(/[\d.]+/g).slice(0, 3).reduce((a, b) => a + Number(b), 0);
+      const s = getComputedStyle(el.querySelector(".file-card-open"));
+      const [bubble, raised, hover] = [probe("var(--bubble)"), probe("var(--raised)"), probe("var(--hover)")];
+      return { fill: s.backgroundColor, over: s.backgroundImage, bubble, raised, hover, lift: sum(raised) - sum(bubble) };
+    });
+  /** The files of the last message the user sent, as saved: each's name and where it came from. */
+  const savedFrom = () =>
+    (savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user")?.parts ?? []).filter((p) => p.type === "file").map((p) => [p.filename, p.from ?? null]);
   /** The cards in `row` (a selector), once there are `n`: their names (an image's card shows none: its own name's its data). */
   const cards = async (row, n) => {
     await page.waitForFunction(({ row, n }) => document.querySelectorAll(`${row} .file-card`).length === n, { row, n }, { timeout: 5000 }).catch(() => {});
@@ -170,6 +240,9 @@ function launch() {
   check(taken.every(Boolean), "new task: a file drop anywhere is taken, so the window never opens the file", taken);
   check(same(await cards(".new-chat .composer-files", 1), ["plan.md"]), "new task: a file dropped on the sidebar goes to the task box", await cards(".new-chat .composer-files", 1));
   check(same(await marked(), { boxes: [], edit: 0 }), "new task: the mark goes once it's dropped");
+  // Made in the page, it was on no disk: where it came from isn't known, so its card says Local file.
+  const alone = await words('.new-chat .composer-files .file-card[data-name="plan.md"]');
+  check(alone.words === "plan.md\nLocal file" && alone.line === 14 && same(alone.from, { cut: false, first: true, last: true }), "new task: a file on no disk (made in the page): Local file under its name", alone);
   await page.locator(".new-chat .composer textarea").fill("Plan the shelves");
   await page.locator(".new-chat .composer textarea").press("Enter");
   await page.locator(".thread .composer textarea").waitFor({ timeout: 15000 });
@@ -182,6 +255,19 @@ function launch() {
   await drop(".sidebar", [NOTES]);
   await drop(".main-header", [SHOT]);
   check(same(await cards(".thread .composer-files", 2), ["notes.txt", "shot.png"]), "chat: files dropped on the sidebar and on the chat's header go to its reply box", await cards(".thread .composer-files", 2));
+  const boxNotes = await words('.thread .composer-files .file-card[data-name="notes.txt"]');
+  check(boxNotes.words === "notes.txt\n~/Desktop" && same(boxNotes.from, { cut: false, first: true, last: true }), "chat: a file from the home folder's Desktop: its name over ~/Desktop, whole", boxNotes);
+  check(boxNotes.nameAt === alone.nameAt && boxNotes.line === alone.line, "chat: its name just where a Local file's is", { boxNotes, alone });
+  // Its color: in the reply box --bubble; pointed at, --hover over that: it only shades, never a color of another kind.
+  const boxCard = '.thread .composer-files .file-card[data-name="notes.txt"]';
+  const boxPaint = await paint(boxCard);
+  await page.locator(`${boxCard} .file-card-open`).hover();
+  const boxPointed = await paint(boxCard);
+  check(
+    boxPaint.fill === boxPaint.bubble && boxPaint.over === "none" && boxPointed.fill === boxPaint.bubble && boxPointed.over.includes(boxPaint.hover),
+    "chat: a card in the reply box is --bubble; pointed at, --hover over that, so it only shades",
+    { boxPaint, boxPointed },
+  );
   await shot("composer-cards");
 
   // An image's card opens it over the window too, before it's sent.
@@ -211,11 +297,24 @@ function launch() {
     return { notes: card("notes.txt"), shot: card("shot.png"), first: files.parentElement.firstElementChild === files, top: Math.round(at.top - bubble.top), left: Math.round(at.left - bubble.left), removes: files.querySelectorAll(".file-card-remove").length };
   }, sentRow);
   check(
-    same(looks.notes, { height: 56, words: "notes.txt\nTXT", image: false, src: null, radius: "12px" }) && same(looks.shot, { height: 56, words: "", image: true, src: "data:image/png;base64,", radius: "12px" }),
-    "chat: a sent image is itself alone, nothing of its name or where it's from; a text file, its name over what it is; cards as in the box (56, --radius-lg)",
+    same(looks.notes, { height: 56, words: "notes.txt\n~/Desktop", image: false, src: null, radius: "12px" }) && same(looks.shot, { height: 56, words: "", image: true, src: "data:image/png;base64,", radius: "12px" }),
+    "chat: a sent image is itself alone, nothing of its name or where it's from; a text file, its name over where it came from; cards as in the box (56, --radius-lg)",
     looks,
   );
+  check(same(savedFrom(), [["notes.txt", "~/Desktop"], ["shot.png", ORIGINALS]]), "chat: each file's saved with where it came from, its folder (the home folder as ~); an image's too, though its card shows none of it", savedFrom());
   check(looks.first && looks.top === 10 && looks.left === 14 && looks.removes === 0, "chat: atop the message, inside its bubble, in from its edges as its words are, with no ×", looks);
+  // In the message's bubble: --raised, a step lighter than the bubble, never a hole in it; pointed at, --hover over that.
+  const sentCard = `${sentRow} .file-card[data-name="notes.txt"]`;
+  const sentPaint = await paint(sentCard);
+  await page.locator(`${sentCard} .file-card-open`).hover();
+  const sentPointed = await paint(sentCard);
+  await shot("sent-pointed");
+  check(
+    sentPaint.fill === sentPaint.raised && sentPaint.lift > 0 && sentPaint.over === "none" && sentPointed.fill === sentPaint.raised && sentPointed.over.includes(sentPaint.hover),
+    "chat: in a message's bubble a card is --raised, a step lighter than the bubble; pointed at, --hover over that, so it only shades",
+    { sentPaint, sentPointed },
+  );
+  await page.mouse.move(0, 0);
   await shot("sent-cards");
 
   // ---- the image opened: grown from its card, as big as it fits, and shrunk back into it
@@ -296,13 +395,14 @@ function launch() {
   check(same(await cards(editRow, 2), ["notes.txt", "shot.png"]), "edit: its files are in its edit box", await cards(editRow, 2));
   check((await sentMessage.locator(".message-attachments").count()) === 0, "edit: not in a bubble as well, while it's edited");
   check((await page.locator(`${editRow} .file-card-remove`).count()) === 2, "edit: each with its ×");
-  // Its ×, on its top-right corner, shown as the card's pointed at; pointed at itself, still a solid circle (--hover over its --bg).
+  // Its ×, on its top-right corner, shown as the card's pointed at, in its card's color; pointed at itself, still a solid circle (--hover over that).
   const cross = page.locator(`${editRow} .file-card[data-name="notes.txt"] .file-card-remove`);
   const crossLooks = () =>
     cross.evaluate((el) => {
       const s = getComputedStyle(el);
       const [card, box] = [el.closest(".file-card").getBoundingClientRect(), el.getBoundingClientRect()];
-      return { opacity: s.opacity, solid: !/rgba\([^)]*,\s*0(\.\d+)?\)/.test(s.backgroundColor) && s.backgroundColor !== "transparent", over: s.backgroundImage.includes("gradient"), corner: [Math.round(box.right - card.right), Math.round(box.top - card.top)] };
+      const own = getComputedStyle(el.closest(".file-card").querySelector(".file-card-open")).backgroundColor;
+      return { opacity: s.opacity, solid: !/rgba\([^)]*,\s*0(\.\d+)?\)/.test(s.backgroundColor) && s.backgroundColor !== "transparent", cards: s.backgroundColor === own, over: s.backgroundImage.includes("gradient"), corner: [Math.round(box.right - card.right), Math.round(box.top - card.top)] };
     });
   const unpointed = await crossLooks();
   await page.locator(`${editRow} .file-card[data-name="notes.txt"]`).hover();
@@ -310,8 +410,8 @@ function launch() {
   await cross.hover();
   const crossPointed = await crossLooks();
   check(
-    unpointed.opacity === "0" && cardPointed.opacity === "1" && same(cardPointed.corner, [6, -6]) && cardPointed.solid && crossPointed.opacity === "1" && crossPointed.solid && crossPointed.over,
-    "edit: a card's × shows on its top-right corner as it's pointed at, and stays a solid circle pointed at itself",
+    unpointed.opacity === "0" && cardPointed.opacity === "1" && same(cardPointed.corner, [6, -6]) && cardPointed.solid && cardPointed.cards && crossPointed.opacity === "1" && crossPointed.solid && crossPointed.over,
+    "edit: a card's × shows on its top-right corner as it's pointed at, in its card's color, and stays a solid circle pointed at itself",
     { unpointed, cardPointed, crossPointed },
   );
   await shot("edit-remove");
@@ -321,6 +421,8 @@ function launch() {
   await drag(".sidebar", [MORE], ["dragleave"]);
   await drop(".sidebar", [MORE]);
   check(same(await cards(editRow, 3), ["notes.txt", "shot.png", "more.md"]), "edit: a file dropped on the sidebar goes to the edit box", await cards(editRow, 3));
+  const deep = await words(`${editRow} .file-card[data-name="more.md"]`);
+  check(deep.words === `more.md\n${DEEP}` && same(deep.from, { cut: true, first: false, last: true }), "edit: a file from deep in the home folder: its folder under its name, too long for it, cut short at its start, so the folder it's in shows", deep);
   check(same(await cards(".thread .composer-files", 0), []), "edit: and not to the reply box");
   // The reply box clicked into: it has the focus, so it takes them.
   await page.locator(".thread .composer textarea").click();
@@ -332,6 +434,8 @@ function launch() {
   await blur();
   await drop(".main-header", [PLAN]);
   check(same(await cards(editRow, 4), ["notes.txt", "shot.png", "more.md", "plan.md"]) && same(await cards(".thread .composer-files", 0), []), "edit: with neither focused, the message being edited takes them", await cards(editRow, 4));
+  const level = await Promise.all(["notes.txt", "more.md", "plan.md"].map((name) => words(`${editRow} .file-card[data-name="${name}"]`)));
+  check(new Set(level.map((w) => w.nameAt)).size === 1 && level.every((w) => w.line === 14), "edit: in a row, the cards' names level, over a folder or Local file", level);
   // What can't be sent is turned away, and the edit box says so.
   await drop(".sidebar", [BINARY]);
   check(same(await popups("Couldn’t attach", 1), [TURNED_AWAY]) && same(await cards(editRow, 4), ["notes.txt", "shot.png", "more.md", "plan.md"]), "edit: a file that can't be sent is turned away, a popup saying so", await popups("Couldn’t attach", 1));
@@ -349,6 +453,7 @@ function launch() {
     edited && edited.parts,
   );
   check(same(await cards(sentRow, 3), ["shot.png", "more.md", "plan.md"]), "edit: and the chat shows them over it", await cards(sentRow, 3));
+  check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["plan.md", null]]), "edit: each file kept where it came from through the edit (plan.md, on no disk, none: its card says Local file)", savedFrom());
 
   // ---- text dragged is left alone, to drop into a field as usual
   const [overText, dropText] = await drag(".thread .composer textarea", [], ["dragover", "drop"]);
@@ -374,11 +479,17 @@ function launch() {
   await page.locator(".select-menu .menu-item", { hasText: "Chat view" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
 
-  // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; no path of it kept
+  // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from
+  // kept only as words, its folder's
   fs.rmSync(SHOT_PATH);
   await app.close();
   const saved = fs.readFileSync(path.join(DATA, "threads", `${chatId()}.json`), "utf8");
-  check(saved.includes(SHOT.base64) && !saved.includes(ORIGINALS), "kept: the chat saves the image's bytes, and no path of it");
+  const shots = JSON.parse(saved).messages.flatMap((m) => m.parts ?? []).filter((p) => p.type === "file" && p.filename === "shot.png");
+  check(
+    saved.includes(SHOT.base64) && shots.length > 0 && shots.every((p) => p.from === ORIGINALS) && !saved.includes(SHOT_PATH),
+    "kept: the chat saves the image's bytes, and its folder as where it came from, no path to the file itself",
+    shots.map((p) => p.from),
+  );
   app = await launch();
   page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
@@ -388,6 +499,8 @@ function launch() {
   await page.locator(sentRow).waitFor({ timeout: 15000 });
   const kept = await page.locator(`${sentRow} .file-card[data-name="shot.png"] img`).evaluate((img) => ({ src: img.getAttribute("src"), loaded: img.complete && img.naturalWidth === 320 }));
   check(kept.src === SHOT_URL && kept.loaded, "kept: its original deleted and the app started again, the image's still in the chat, whole", { loaded: kept.loaded, same: kept.src === SHOT_URL });
+  const keptDeep = await words(`${sentRow} .file-card[data-name="more.md"]`);
+  check(keptDeep.words === `more.md\n${DEEP}`, "kept: the app started again, a file's card still says where it came from", keptDeep);
 
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

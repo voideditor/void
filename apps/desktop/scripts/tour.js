@@ -736,7 +736,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   }
 
   // Plugins, in Settings: the page (added, from other apps, the curated ones, their logos), a plugin's tools; searched, the
-  // registry's, Install's and a key's dialogs; then a plugin's tool asking in a chat.
+  // registry's, a package's Add and a key's dialogs; then a plugin's tool asking in a chat.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "Plugins", exact: true }).click();
   await page.locator('.plugin-row[data-plugin="app.linear/linear"]').waitFor();
@@ -750,11 +750,11 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator('.plugin-row[data-plugin="io.example/files"]').waitFor();
   await sleep(600);
   await shot("plugins-search");
-  await page.locator('.plugin-row[data-plugin="io.example/files"]').getByRole("button", { name: "Install" }).click();
+  await page.locator('.plugin-row[data-plugin="io.example/files"]').getByRole("button", { name: "Add" }).click();
   await page.locator(".alert").waitFor();
   await shot("plugins-install");
   await page.locator(".alert").getByRole("button", { name: "Cancel" }).click();
-  await page.locator('.plugin-row[data-plugin="io.example/weather"]').getByRole("button", { name: "Connect" }).click();
+  await page.locator('.plugin-row[data-plugin="io.example/weather"]').getByRole("button", { name: "Add" }).click();
   await page.locator(".alert").waitFor();
   await shot("plugins-key");
   await page.locator(".alert").getByRole("button", { name: "Cancel" }).click();
@@ -778,10 +778,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
-  // Providers' list of those to add (its +, Add provider; with none connected, it's there already): the coding agents
+  // Providers' list of those to add (its Add a provider; with none connected, it's there already): the coding agents
   // first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
   await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
-  const addProvider = page.locator('.settings button[aria-label="Add provider"]');
+  const addProvider = page.locator(".settings .connect-another");
   if (await addProvider.isVisible()) await addProvider.click();
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   await page.mouse.move(0, 0);

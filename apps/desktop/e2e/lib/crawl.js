@@ -204,6 +204,31 @@ function emptyLines(popup) {
   return wrong;
 }
 
+/**
+ * What in the last menu open is wider than its room (docs/design.md, Menu): the menu, or a list in it, that would scroll
+ * sideways (what's cut short by design, its words ending in an ellipsis, isn't one; nor words hidden but read out); an entry
+ * whose insides run past its edge. A small thing drawn past its own box on purpose (an icon at 150%) is neither. Each its
+ * words and by how much.
+ */
+function sideways() {
+  const root = [...document.querySelectorAll(".menu")].at(-1);
+  if (!root) return [];
+  const words = (el) => `"${el.textContent.replace(/\s+/g, " ").trim().slice(0, 40)}"`;
+  const wrong = [];
+  for (const el of [root, ...root.querySelectorAll("*")]) {
+    if (!(el instanceof HTMLElement) || el.clientWidth === 0) continue;
+    const s = getComputedStyle(el);
+    if (!["auto", "scroll", "hidden"].includes(s.overflowX) || s.textOverflow === "ellipsis" || s.clipPath !== "none") continue;
+    const over = el.scrollWidth - el.clientWidth;
+    if (over > 1) wrong.push(`${words(el)} (${el.className}): scrolls ${over}px sideways`);
+  }
+  for (const el of root.querySelectorAll("[role^=menuitem], [role=option], .menu-item, [cmdk-item]")) {
+    const over = el.scrollWidth - el.clientWidth;
+    if (el.clientWidth > 0 && over > 1) wrong.push(`${words(el)}: its insides ${over}px past its edge`);
+  }
+  return wrong;
+}
+
 /** Every popup closed (Escape, as many as there are), unwatched. */
 async function closePopups(page) {
   for (let i = 0; i < 4; i++) {
@@ -290,6 +315,7 @@ function itemsOf(sel) {
 async function popup(page, screen, c, label, how, result, path = []) {
   const items = await page.evaluate(itemsOf, ITEMS);
   const lines = await page.evaluate(emptyLines, true);
+  const wide = await page.evaluate(sideways);
   if (!path.length) await closeWatched(page, label, result);
   else await closePopups(page);
   // A menu gone through already (a row's right-click menu is its ⋯'s; rows alike have menus alike): its opening and closing
@@ -298,6 +324,7 @@ async function popup(page, screen, c, label, how, result, path = []) {
   if (screen.menus?.has(menu)) return;
   screen.menus?.add(menu);
   screen.check?.(!lines.length, `${label}: what it opens says there's nothing plainly, never as an entry`, lines.length ? lines : undefined);
+  screen.check?.(!wide.length, `${label}: what it opens is never wider than its room: it never scrolls sideways, its entries' words cut short instead`, wide.length ? wide : undefined);
   const deny = screen.deny ? new RegExp(screen.deny, "i") : null;
   // A menu's picked item (a dialog's switches aren't picked again: only its way out is pressed).
   const was = items.find((i) => i.picked && i.menu);

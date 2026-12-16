@@ -17,14 +17,14 @@
 
 /*
  * A message as a chat's (styles.css, .message-row) but as wide as the column, not at its right, nothing beside it; under it,
- * 4 down, at the column's left its state, at its right its pencil and Copy, 4 apart, their middles on one line; while it's
- * edited, Cancel and its action there alone, its state hidden (docs/design.md, A spec's messages; Editing a message). Placed
+ * 4 down, at the column's left its state, at its right Copy and its pencil, 4 apart, their middles on one line; while it's
+ * edited, its action and Cancel alone, at its left, where its state was (docs/design.md, A spec's messages; Editing a message). Placed
  * by area, whatever their order, with no gaps between them, so one that isn't there takes no room. Their row as tall as the
  * pencil whether it's there or not, so nothing under the message moves.
  */
 .spec-message {
   display: grid;
-  grid-template: "message message message message message" auto "mark . edit copy actions" var(--control-sm) / auto 1fr auto auto auto;
+  grid-template: "message message message message" auto "mark . copy edit" var(--control-sm) / auto 1fr auto auto;
   align-items: center;
   row-gap: 4px;
 }
@@ -34,9 +34,13 @@
   max-width: none;
 }
 
-/* While it's edited: Cancel and its action alone in its row (its state hidden, its room kept). */
+/* While it's edited: its action and Cancel alone in its row, at its left, over its state (hidden). */
 .spec-message:has(> .message.editing) > .spec-mark {
   visibility: hidden;
+}
+
+.spec-message > .message-edit-buttons {
+  grid-area: mark;
 }
 
 .spec-mark {

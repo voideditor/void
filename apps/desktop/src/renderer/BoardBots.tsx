@@ -1,18 +1,20 @@
-import { Cloud, Laptop } from "lucide-react";
 import type { RepoReviewer } from "../shared/types";
+import { NameInput } from "./NameInput";
+import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
+import { botPriorityMenu } from "./priorityMenu";
+import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { StateIcon } from "./stateIcons";
-import { Tip } from "./Tip";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { Caret } from "./ui/Caret";
 
 /**
  * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
- * task here (`Laptop`) or every pull request in the cloud (`Cloud`). Its heading as a group's, Bots' icon (StateIcon) on it
- * (one's made in the box, its Makes a PR reviewer); each bot's row its own robot, in its color, where a task's dot is. A
- * bot, clicked, its page (BotPage).
+ * task here. Its heading as a group's, Bots' icon (StateIcon) on it (one's made in the box, its Makes a PR reviewer); each
+ * bot's row its own robot, in its color, where a task's dot is, and its ⋯ (`menuOf`) where a task's is. A bot, clicked, its
+ * page (BotPage).
  */
-export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
+export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRenaming, actions }: {
   bots: RepoReviewer[];
   /** Who made them: each was made here, by whoever's signed in (as a task's row says of its tasks). */
   me: string | null;
@@ -20,8 +22,23 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   placeOf: (projectId: string) => string | null;
   folded: boolean;
   onFold: () => void;
-  onOpen: (bot: RepoReviewer) => void;
+  /** What's being renamed on the board (a task, or a bot), by its ID or key, if anything is. */
+  renaming: string | null;
+  setRenaming: (key: string | null) => void;
+  actions: { openBot: (bot: RepoReviewer) => void; removeBot: (bot: RepoReviewer) => void; renameBot: (id: string, name: string) => void };
 }) {
+  // A bot's ⋯ (and right-click), as a task's in no worktree, but for Status and Repeats, a task's alone.
+  const menuOf = (bot: RepoReviewer): MenuEntry[] => [
+    { label: "Priority", submenu: botPriorityMenu(bot) },
+    "separator",
+    { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
+    "separator",
+    { label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) },
+  ];
+  const renamed = (bot: RepoReviewer) => (name: string | null) => {
+    setRenaming(null);
+    if (name && name !== bot.name) actions.renameBot(bot.id, name);
+  };
   return (
     <section className="kanban-group" data-group="bots">
       <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
@@ -33,7 +50,7 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
       {!folded && (
         <div className="kanban-rows">
           {bots.map((bot) => (
-            <BotRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} me={me} onOpen={() => onOpen(bot)} />
+            <BotRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} me={me} menu={menuOf(bot)} renaming={renaming === bot.id} onRenamed={renamed(bot)} onOpen={() => actions.openBot(bot)} />
           ))}
         </div>
       )}
@@ -41,17 +58,20 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, onOpen }: {
   );
 }
 
-/** A bot, a row as a task's is (its robot where a task's status is, its name where its title is): where it runs where a task's priority is; then shared and who made it, where a task's are. */
-function BotRow({ bot, color, place, me, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; onOpen: () => void }) {
-  const local = bot.runs.kind === "local";
-  const where = local ? "Runs locally" : "Runs in cloud";
-  return (
+/**
+ * A bot, a row as a task's is (its robot where a task's status is, its name where its title is, renamed there as a task's
+ * is): its priority where a task's is, once it has one; then shared and who made it, where a task's are; its ⋯ where a
+ * task's is, its right-click the same. Anywhere on it but its buttons opens it.
+ */
+function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
+  const line = (
     <div
       className="list-item bot-row"
       role="button"
       tabIndex={0}
       data-bot={bot.name}
-      onClick={onOpen}
+      // React passes its menus' clicks up to it, though they're not in it: only a click on it, not on a button, opens it.
+      onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen()}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
@@ -62,21 +82,26 @@ function BotRow({ bot, color, place, me, onOpen }: { bot: RepoReviewer; color: s
         <BotIcon color={color} />
       </span>
       <span className="task-title">
-        <span className="label">{bot.name}</span>
+        {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <span className="label">{bot.name}</span>}
         {place && <span className="task-place">{place}</span>}
       </span>
       <span className="task-prs" />
       <span className="task-lines" />
       <span className="task-priority">
-        <Tip label={where}>
-          <span className="task-share-icon bot-where" role="img" aria-label={where}>
-            {local ? <Laptop size={14} /> : <Cloud size={14} />}
-          </span>
-        </Tip>
+        {bot.priority && (
+          <MoreMenu entries={botPriorityMenu(bot)} label={`Priority: ${PRIORITY_LABEL[bot.priority]}`} className="row-button">
+            <PriorityIcon priority={bot.priority} />
+          </MoreMenu>
+        )}
       </span>
       <RowPeople shared person={me} />
       <span className="task-time" />
-      <span className="task-actions" />
+      <span className="task-actions">
+        <span className="row-buttons">
+          <MoreMenu entries={menu} />
+        </span>
+      </span>
     </div>
   );
+  return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
 }

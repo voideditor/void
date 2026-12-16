@@ -40,6 +40,16 @@ export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequ
 /** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
 export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
 
+/**
+ * A file sent with a message, or to be (the AI SDK's), and where it came from, under its name on its card (docs/design.md,
+ * Attachments): a file dropped, its folder (the home folder as ~); a skill, SKILL_FROM; another agent's chat, "Claude Code chat".
+ * None for a file that wasn't on disk (dragged from a page, say), or one sent before this was kept: its card says Local file.
+ */
+export type Attachment = FileUIPart & { from?: string };
+
+/** Where a skill sent as a file comes from: where it's changed. */
+export const SKILL_FROM = "Settings › Skills";
+
 /** A skill as the app uses it: as built in, or as the user changed it in Settings. */
 export interface Skill {
   id: SkillId;
@@ -450,6 +460,8 @@ export interface RepoReviewer {
   when?: ReviewWhen;
   /** The task's reviewer it was saved from: taken off the project, that one stays its task's, whether it ever ran or not. */
   from?: string;
+  /** Its priority, as a task's (its row's ⋯, on the board); none, none. */
+  priority?: Priority;
 }
 
 /**

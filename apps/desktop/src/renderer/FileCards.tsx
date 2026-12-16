@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { FileText, X } from "lucide-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import type { Attachment } from "../shared/types";
 import { OpenAttachment } from "./attachmentFiles";
 import { attachmentsOf, TURNED_AWAY } from "./attachments";
 import "./FileCards.css";
@@ -15,19 +16,16 @@ import "./FileCards.css";
 
 const isImage = (file: FileUIPart) => file.mediaType.startsWith("image/");
 
-/** What a file is, under its name: PDF, or its extension (TS, MD), else Text. */
-function kindOf(file: FileUIPart): string {
-  if (file.mediaType === "application/pdf") return "PDF";
-  const extension = file.filename?.match(/\.([a-z0-9]{1,8})$/i)?.[1];
-  return extension ? extension.toUpperCase() : "Text";
-}
+/** Where a file came from, where that isn't known: sent before it was kept, or dragged from a page (on no disk). */
+const UNKNOWN_FROM = "Local file";
 
 /**
- * A file as a card, 56 tall: an image, itself alone, nothing about where it came from; any other file, its icon, its name and
- * what it is. Clicked, an image opens bigger over the window (ImageViewer); any other file, in the Files tab beside the chat.
- * With `onRemove`, its × on its top-right corner, shown as it's pointed at.
+ * A file as a card, 56 tall: an image, itself alone, nothing about where it came from; any other file, its icon, its name and,
+ * under it, where it came from (Attachment.from; where that isn't known, UNKNOWN_FROM).
+ * Clicked, an image opens bigger over the window (ImageViewer); any other file, in the Files tab beside the chat. With
+ * `onRemove`, its × on its top-right corner, shown as it's pointed at.
  */
-export function FileCard({ file, onRemove }: { file: FileUIPart; onRemove?: (() => void) | undefined }) {
+export function FileCard({ file, onRemove }: { file: Attachment; onRemove?: (() => void) | undefined }) {
   const open = useContext(OpenAttachment);
   const viewed = useViewed(file);
   const name = file.filename ?? (isImage(file) ? "Image" : "File");
@@ -39,7 +37,9 @@ export function FileCard({ file, onRemove }: { file: FileUIPart; onRemove?: (() 
       <FileText size={16} />
       <span className="file-card-words">
         <span className="file-card-name">{name}</span>
-        <span className="file-card-kind">{kindOf(file)}</span>
+        <span className="file-card-from">
+          <bdi>{file.from || UNKNOWN_FROM}</bdi>
+        </span>
       </span>
     </>
   );
@@ -68,7 +68,7 @@ function viewFrom(file: FileUIPart, card: HTMLElement) {
 }
 
 /** A row of them (`className` says where: the input box's, an edit box's, a message's); nothing, with none. */
-export function FileCards({ files, className, onRemove }: { files: FileUIPart[]; className: string; onRemove?: ((file: FileUIPart) => void) | undefined }) {
+export function FileCards({ files, className, onRemove }: { files: Attachment[]; className: string; onRemove?: ((file: FileUIPart) => void) | undefined }) {
   if (files.length === 0) return null;
   return (
     <div className={className}>

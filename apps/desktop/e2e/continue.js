@@ -179,6 +179,8 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   );
   check(((await page.textContent('.new-chat button[aria-label="Worktree"]')) ?? "").includes("work"), "in the chat's worktree");
   check(JSON.stringify(await chips()) === JSON.stringify(["Refactor the API.md"]), "the chat attached as a Markdown file, named after it", await chips());
+  const from = await page.locator(".composer .file-card-from").allTextContents();
+  check(JSON.stringify(from) === JSON.stringify(["Claude Code chat"]), "its card says where it came from: Claude Code chat", from);
   check(await send.isEnabled(), "it can go with no text: the file is the message");
   await shot("continue-composer");
   await page.locator('.composer .file-card button[aria-label="Remove"]').click();
@@ -223,9 +225,10 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
       file.mediaType === "text/markdown" &&
       file.filename === "Refactor the API.md" &&
       file.url.startsWith("data:text/markdown;base64,") &&
+      file.from === "Claude Code chat" &&
       message.parts[1].type === "text" &&
       message.parts[1].text === "[text 1] finish the refactor",
-    "saved with the chat: the file as a data URL, then the text, as the AI SDK sends them",
+    "saved with the chat: the file as a data URL (and where it came from), then the text, as the AI SDK sends them",
     message && { ...message, parts: message.parts?.map((p) => ({ ...p, url: p.url?.slice(0, 40) })) },
   );
   const markdown = file?.url ? dataText(file.url) : "";

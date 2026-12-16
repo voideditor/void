@@ -1,15 +1,22 @@
 /*
  * Attachments (docs/design.md, Attachments): a file as a card, 56 tall, --radius-lg, a --border line round it, the same in an
  * input box, in an edit box and in the chat. An image is itself, cut to cover the card (56 to 120 wide, as it's shaped),
- * nothing else; any other file its icon (FileText 16, --muted), then its name (--text-sm, cut short) over what it is
- * (--text-xs, --muted), 160 wide, 10 in, on --bubble (in a message's bubble, sent or edited, on --bg).
+ * nothing else; any other file its icon (FileText 16, --muted), then its name (--text-sm, cut short) over where it came from
+ * (--text-xs, --muted, cut short at its start; Local file where that's not known), 160 wide, 10 in. Its color (--card-fill), its ×'s
+ * too: --bubble; in a message's bubble (sent or edited), --raised, a step lighter than the bubble. Pointed at, --hover over
+ * that, so it only shades: never a color of another kind.
  */
 .file-card {
+  --card-fill: var(--bubble);
   position: relative;
   display: inline-flex;
   flex: none;
   max-width: 100%;
   height: 56px;
+}
+
+.message .file-card {
+  --card-fill: var(--raised);
 }
 
 .file-card-open {
@@ -20,9 +27,14 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bubble);
+  background: var(--card-fill);
   color: var(--text);
   text-align: left;
+}
+
+.file-card:not(.image) > .file-card-open:hover,
+.file-card-remove:hover {
+  background: linear-gradient(var(--hover), var(--hover)), var(--card-fill);
 }
 
 .file-card:not(.image) > .file-card-open {
@@ -60,13 +72,22 @@
   line-height: 16px;
 }
 
-.file-card-kind {
+/*
+ * Where it came from: on one line, cut short at its start, so the folder it's in shows (…/shelves/plans). Its words laid
+ * right to left, as words cut at their start are; the path itself, in its <bdi>, left to right still.
+ */
+.file-card-from {
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-xs);
   line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
 }
 
-/* Its ×, where it can be taken off: a circle on its top-right corner, 6 out over it, on the page's color; pointed at, --hover over that, so it stays solid. */
+/* Its ×, where it can be taken off: a circle on its top-right corner, 6 out over it, in its card's color; pointed at, --hover over that, so it stays solid. */
 .file-card-remove {
   position: absolute;
   top: -6px;
@@ -77,19 +98,14 @@
   height: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
-  background: var(--bg);
+  background: var(--card-fill);
   color: var(--text);
   box-shadow: var(--shadow-sm);
 }
 
-.file-card-remove:hover {
-  background: linear-gradient(var(--hover), var(--hover)), var(--bg);
-}
-
 /*
  * A message's: atop it, inside its bubble, over its words, 8 apart, 8 over them (`.message-attachments`); an edit box's just
- * the same, so nothing moves as it's edited (their ×s in the bubble's padding, over its edge). On the page's color, as the
- * bubble's is the cards' own.
+ * the same, so nothing moves as it's edited (their ×s in the bubble's padding, over its edge).
  */
 .message-attachments,
 .message-edit-files {
@@ -97,10 +113,6 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
-}
-
-.message .file-card-open {
-  background: var(--bg);
 }
 
 /*

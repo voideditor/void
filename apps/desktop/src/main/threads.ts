@@ -461,6 +461,8 @@ export const threadHandlers = {
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
+  renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
+  setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
   // A task's reviewer saved to its project, every task's there (named by what it checks), or taken off it again.
   saveReviewer: async (threadId, on) => {
     const thread = await store.need(threadId);

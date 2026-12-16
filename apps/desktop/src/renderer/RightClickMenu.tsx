@@ -64,12 +64,40 @@ function onTheWay(level: Way, e: PointerEvent): boolean {
   return false;
 }
 
+/** What's waiting for the way to a submenu to be over, by its entry: one each. */
+const settling = new WeakMap<HTMLElement, number>();
+
+/**
+ * An entry the pointer's crossing on its way to a submenu, once the way's over (HEADING_MS after it left the submenu's entry):
+ * still under the pointer, it's not crossing it but resting on it, so it gets its due: lit (Radix's highlight is the focus,
+ * which shuts the other submenu) and `then`, a submenu's entry's own opened. Else the pointer moved on, and nothing's done.
+ */
+function settle(level: Way, entry: HTMLElement, then?: () => void) {
+  const way = level.current;
+  if (!way) return;
+  window.clearTimeout(settling.get(entry));
+  const wait = Math.max(0, HEADING_MS - (performance.now() - way.at)) + 10;
+  settling.set(
+    entry,
+    window.setTimeout(() => {
+      settling.delete(entry);
+      if (!entry.isConnected || !entry.matches(":hover")) return;
+      level.current = null;
+      entry.focus({ preventScroll: true });
+      then?.();
+    }, wait),
+  );
+}
+
 /**
  * An entry's pointer moves, and its leaving: none taken while the pointer's on its way to a submenu (its entry stays lit, the
- * submenu open: left, Radix would give the menu the focus, which shuts the submenu).
+ * submenu open: left, Radix would give the menu the focus, which shuts the submenu); come to rest on it, it lights once the
+ * way's over (settle).
  */
-const steady = (level: Way) => (e: PointerEvent) => {
-  if (e.pointerType === "mouse" && onTheWay(level, e)) e.preventDefault();
+const steady = (level: Way) => (e: PointerEvent<HTMLElement>) => {
+  if (e.pointerType !== "mouse" || !onTheWay(level, e)) return;
+  e.preventDefault();
+  if (e.type === "pointermove") settle(level, e.currentTarget);
 };
 
 /**
@@ -87,9 +115,16 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
   const trigger = {
     onPointerMove(e: PointerEvent<HTMLElement>) {
       if (e.pointerType !== "mouse" || e.currentTarget.hasAttribute("data-disabled")) return;
-      e.preventDefault();
-      if (levelRef && onTheWay(levelRef, e)) return;
-      e.currentTarget.focus({ preventScroll: true });
+      if (levelRef) {
+        // Its menu's own way to a submenu: none of Radix's taken. Crossed on the way to another's, it opens if the pointer
+        // comes to rest on it (settle).
+        e.preventDefault();
+        if (onTheWay(levelRef, e)) return settle(levelRef, e.currentTarget, () => change(true));
+        e.currentTarget.focus({ preventScroll: true });
+      }
+      // With Radix's way, the move's Radix's too: it lights the entry, and its menu keeps track of which way the pointer's
+      // going, which its way to the submenu goes by once the pointer's left the entry. (Taken here, the menu would still have
+      // the way the pointer came in by, and shut the submenu whenever that wasn't toward it.)
       if (!open) change(true);
     },
     onPointerLeave(e: PointerEvent<HTMLElement>) {

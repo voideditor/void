@@ -66,6 +66,13 @@ const GIT = { median: 3000, worst: 8000 };
 const POINT = { median: 50, worst: 150 };
 /** How long the window's in the background before it's back: longer than anything that's polled waits to be read again. */
 const AWAY = 6000;
+/**
+ * The limits are for a computer as fast as the Mac they were set on (an M5 MacBook Pro, with others' checks running, as they
+ * were then): calibration()'s work takes it REFERENCE ms. Where it takes longer (CI's runner, a Mac with less to spare), each
+ * limit is as many times as long, so what fails is what the app does slowly, not a slower computer; where it's quicker, the
+ * limits stay as they are.
+ */
+const REFERENCE = 23;
 
 // ---- the data: 8 projects of 6 worktrees (and a branch), 3 or more chats in each, long chats, a big file and a big diff
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -283,6 +290,61 @@ function installTimer() {
 }
 
 /**
+ * In the page: how long this computer takes for a fixed piece of what an interaction does, timed as `timer` times one (its
+ * work, then the frame it's drawn in): 20000 records made, sorted, filtered and copied, then 1500 rows of their text laid out
+ * over the page and drawn. In a shadow root, fixed and contained, so the app's styles and layout have no part in it. Done
+ * `rounds` times, the page idle before each: the median.
+ */
+async function calibration(rounds) {
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+  const drawn = () =>
+    new Promise((r) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => r();
+      channel.port2.postMessage(null);
+    });
+  const idle = () => new Promise((r) => setTimeout(() => requestIdleCallback(r, { timeout: 1000 }), 50));
+  const WORDS = "the a of to and in is it that was for on are with as be at one have this from or had by word but what some we can out".split(" ");
+  const once = async () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    await frame();
+    const start = performance.now();
+    const records = Array.from({ length: 20000 }, (_, i) => ({ id: i, name: `${WORDS[Math.floor(random() * WORDS.length)]} ${Math.floor(random() * 1e6)}`, size: random() * 100, tags: [i % 7, i % 11] }));
+    records.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id));
+    const rows = JSON.parse(JSON.stringify(records.filter((r) => r.size > 25).map((r) => ({ ...r, label: `${r.name} · ${r.size.toFixed(1)}` }))));
+    const host = document.createElement("div");
+    host.style.cssText = "position: fixed; inset: 0; z-index: 2147483647; contain: strict";
+    const box = document.createElement("div");
+    box.style.cssText = "position: absolute; inset: 0; overflow: hidden; background: #fff; font: 13px/18px system-ui";
+    for (const record of rows.slice(0, 1500)) {
+      const row = document.createElement("div");
+      row.style.cssText = "display: flex; gap: 6px; padding: 2px 8px; border-bottom: 1px solid rgba(128, 128, 128, 0.2)";
+      const parts = [["span", record.label], ["b", record.tags.join(", ")], ["i", `#${record.id}`]];
+      row.append(...parts.map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text })));
+      box.append(row);
+    }
+    host.attachShadow({ mode: "open" }).append(box);
+    document.body.append(host);
+    box.getBoundingClientRect();
+    const laid = performance.now();
+    await frame();
+    const framed = performance.now();
+    await drawn();
+    const time = laid - start + (performance.now() - framed);
+    host.remove();
+    await frame();
+    return time;
+  };
+  const times = [];
+  for (let i = 0; i < rounds; i++) {
+    await idle();
+    times.push(await once());
+  }
+  return Math.round(times.sort((a, b) => a - b)[Math.floor(rounds / 2)] * 10) / 10;
+}
+
+/**
  * In the page: each frame once the pointer's moved, the last move it's had (when it was made: the test sends each with its
  * time) and whether the row or tab under it (one of `targets`) is drawn pointed at, its background there; that frame made,
  * the task after it.
@@ -395,13 +457,16 @@ function installPointer() {
     return times;
   };
   const results = [];
-  /** The interaction's times against its limits. */
+  /** How many times as long this computer takes as the Mac the limits are for (REFERENCE), at least 1: measured once the app's settled. */
+  let slower = 1;
+  /** The interaction's times against its limits, each as many times as long as this computer is slower. */
   const within = (what, times, limit) => {
     const sorted = [...times].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     const worst = sorted.at(-1);
+    const most = { median: Math.round(limit.median * slower), worst: Math.round(limit.worst * slower) };
     results.push({ what, median, worst });
-    check(median <= limit.median && worst <= limit.worst, `${what}: median ${median}ms (at most ${limit.median}), slowest ${worst}ms (at most ${limit.worst})`, times);
+    check(median <= most.median && worst <= most.worst, `${what}: median ${median}ms (at most ${most.median}), slowest ${worst}ms (at most ${most.worst})`, times);
   };
 
   /** A task's row on the Kanban shown, by its title (its first chat's): clicked, its page. */
@@ -481,6 +546,10 @@ function installPointer() {
   const quiet = () => page.waitForFunction(() => !document.querySelector('.composer button[aria-label="Stop"]'), null, { timeout: 30000 });
 
   await show(lightA);
+  await idle();
+  const calibrated = await page.evaluate(calibration, 33);
+  slower = Math.max(1, calibrated / REFERENCE);
+  console.log(`This computer's calibration: ${calibrated}ms (${REFERENCE}ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}`);
 
   // ---- a task's agents' tabs, a project's Kanban (its row in the sidebar, or Back) and a task's row on it: a chat in the same
   // task, short or long, another worktree's, another project's, a branch's…
@@ -1100,6 +1169,7 @@ function installPointer() {
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   console.log(`\n${results.map((r) => `${r.what.slice(0, 86).padEnd(88)} median ${String(r.median).padStart(5)}ms  slowest ${String(r.worst).padStart(5)}ms`).join("\n")}`);
+  console.log(`\nLimits × ${slower.toFixed(2)}: the calibration took ${calibrated}ms here, ${REFERENCE}ms on the Mac they're for.`);
   closing = true;
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

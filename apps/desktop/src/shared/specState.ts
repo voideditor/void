@@ -1,4 +1,4 @@
-import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
+import type { DynamicToolUIPart, FileUIPart, ToolUIPart, UIMessage } from "ai";
 import { forAgent, itemless, userCall, weave, type Action } from "./spec";
 import type { Question, Thread } from "./types";
 
@@ -33,7 +33,12 @@ export interface Item {
   followups: Followup[];
   /** What the agent asked them about it that waits for their answer, in order. */
   awaiting: Followup[];
+  /** Sent with its message: over it, as in Chat view (FileCards). */
+  files: FileUIPart[];
 }
+
+/** A message's files, as sent. */
+const filesOf = (m: UIMessage): FileUIPart[] => m.parts.filter((part): part is FileUIPart => part.type === "file");
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
 type Fields = Readonly<Record<string, unknown>>;
@@ -198,7 +203,7 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
         item.state = "done";
       }
       const resumed = text.startsWith(RESUMED) ? items.filter((i) => i.id === null && i.text === text.slice(RESUMED.length)).at(-1) : undefined;
-      const item: Item = resumed ?? { key: m.id, id: null, text: call.text, state: "stopped", followups: [], awaiting: [] };
+      const item: Item = resumed ?? { key: m.id, id: null, text: call.text, state: "stopped", followups: [], awaiting: [], files: filesOf(m) };
       item.state = "stopped";
       if (!resumed) items.push(item);
       unread.push((answering = unnumbered = item));
@@ -218,7 +223,7 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
       if (item) act(item, call.name, before);
     } else if (item) said(item, m.id, call.text);
     else {
-      const made: Item = { key: m.id, id: call.id, text: call.text, state: "queued", followups: [], awaiting: [] };
+      const made: Item = { key: m.id, id: call.id, text: call.text, state: "queued", followups: [], awaiting: [], files: filesOf(m) };
       items.push(made);
       byId.set(call.id, made);
     }

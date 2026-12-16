@@ -415,7 +415,7 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
     unattached,
   );
   await page.locator(".new-chat-agent", { hasText: "Add the feature flag" }).click();
-  await page.locator(".composer .file-chip").waitFor({ timeout: 10000 });
+  await page.locator(".composer .file-card").waitFor({ timeout: 10000 });
   const attached = await placed();
   check(
     attached.bottom === unattached.bottom && attached.top < unattached.top && attached.top - attached.listBottom === 8,
@@ -425,11 +425,11 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
   await page.locator(".new-chat-agent", { hasText: "Add the feature flag" }).click();
   await sleep(300);
   check(
-    JSON.stringify(await page.locator(".composer .file-chip-name").allTextContents()) === JSON.stringify(["Add the feature flag.md"]),
+    JSON.stringify(await page.locator(".composer .file-card-name").allTextContents()) === JSON.stringify(["Add the feature flag.md"]),
     "picking one attaches it to the new chat, once",
-    await page.locator(".composer .file-chip-name").allTextContents(),
+    await page.locator(".composer .file-card-name").allTextContents(),
   );
-  await page.locator('.composer .file-chip button[aria-label="Remove"]').click();
+  await page.locator('.composer .file-card button[aria-label="Remove"]').click();
 
   // (Past chats, where other agents' chats were opened to read, is gone: they're continued from a new chat's suggestions.)
 

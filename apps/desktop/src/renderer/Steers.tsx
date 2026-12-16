@@ -9,7 +9,7 @@ import { useMemo, type Dispatch, type ReactNode, type SetStateAction } from "rea
 import { savedLog } from "../shared/specState";
 import type { Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
-import { FileChip } from "./Composer";
+import { FileCards } from "./FileCards";
 import { MessageText } from "./MessageText";
 import { updateState } from "./queries";
 import { DRAG, dropClick } from "./sortableTabs";
@@ -114,12 +114,12 @@ function SteerRow({ steer, onTakeBack }: { steer: Steer; onTakeBack: () => void 
   const { setNodeRef, transform, transition, listeners, isDragging } = useSortable({ id: steer.id });
   return (
     <div ref={setNodeRef} className={clsx("steer", isDragging && "moving")} style={{ transform: CSS.Translate.toString(transform), transition }} {...listeners}>
-      {steer.files && <div className="message-files">{steer.files.map((file, i) => <FileChip key={i} file={file} />)}</div>}
+      {steer.files && !steer.text && <FileCards className="message-files" files={steer.files} />}
       <div className="message-row">
         <button type="button" className="icon-button small steer-remove" aria-label="Remove" onClick={onTakeBack}>
           <X size={14} />
         </button>
-        {steer.text && <MessageText title={null} text={steer.text} />}
+        {steer.text && <MessageText title={null} text={steer.text} files={steer.files} />}
       </div>
     </div>
   );

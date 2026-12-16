@@ -1,0 +1,314 @@
+import type { FileUIPart } from "ai";
+import clsx from "clsx";
+import { FileText, X } from "lucide-react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { OpenAttachment } from "./attachmentFiles";
+import { attachmentsOf, TURNED_AWAY } from "./attachments";
+import "./FileCards.css";
+
+/**
+ * Attachments (docs/design.md, Attachments): a file sent with a message, or to be, as a card, the same in the input box, in an
+ * edit box and in the chat; an image opened bigger over the window, from its card and back; and files dropped anywhere on the
+ * window, taken by the box they're for.
+ */
+
+const isImage = (file: FileUIPart) => file.mediaType.startsWith("image/");
+
+/** What a file is, under its name: PDF, or its extension (TS, MD), else Text. */
+function kindOf(file: FileUIPart): string {
+  if (file.mediaType === "application/pdf") return "PDF";
+  const extension = file.filename?.match(/\.([a-z0-9]{1,8})$/i)?.[1];
+  return extension ? extension.toUpperCase() : "Text";
+}
+
+/**
+ * A file as a card, 56 tall: an image, itself alone, nothing about where it came from; any other file, its icon, its name and
+ * what it is. Clicked, an image opens bigger over the window (ImageViewer); any other file, in the Files tab beside the chat.
+ * With `onRemove`, its × on its top-right corner, shown as it's pointed at.
+ */
+export function FileCard({ file, onRemove }: { file: FileUIPart; onRemove?: (() => void) | undefined }) {
+  const open = useContext(OpenAttachment);
+  const viewed = useViewed(file);
+  const name = file.filename ?? (isImage(file) ? "Image" : "File");
+  const onClick = isImage(file) ? (e: MouseEvent<HTMLElement>) => viewFrom(file, e.currentTarget) : open && (() => open(file));
+  const face = isImage(file) ? (
+    <img className={viewed ? "viewed" : undefined} src={file.url} alt="" draggable={false} />
+  ) : (
+    <>
+      <FileText size={16} />
+      <span className="file-card-words">
+        <span className="file-card-name">{name}</span>
+        <span className="file-card-kind">{kindOf(file)}</span>
+      </span>
+    </>
+  );
+  return (
+    <span className={clsx("file-card", isImage(file) && "image")} data-name={name}>
+      {onClick ? (
+        <button type="button" className="file-card-open" aria-label={name} onClick={onClick}>
+          {face}
+        </button>
+      ) : (
+        <span className="file-card-open">{face}</span>
+      )}
+      {onRemove && (
+        <button type="button" className="file-card-remove" aria-label="Remove" onClick={onRemove}>
+          <X size={12} />
+        </button>
+      )}
+    </span>
+  );
+}
+
+/** An image's card clicked: it opens over the window, grown from the card's image. */
+function viewFrom(file: FileUIPart, card: HTMLElement) {
+  const image = card.querySelector("img");
+  if (image) viewImage(file, image);
+}
+
+/** A row of them (`className` says where: the input box's, an edit box's, a message's); nothing, with none. */
+export function FileCards({ files, className, onRemove }: { files: FileUIPart[]; className: string; onRemove?: ((file: FileUIPart) => void) | undefined }) {
+  if (files.length === 0) return null;
+  return (
+    <div className={className}>
+      {files.map((file, i) => (
+        <FileCard key={i} file={file} onRemove={onRemove && (() => onRemove(file))} />
+      ))}
+    </div>
+  );
+}
+
+// ---- An image opened: over the window, as big as it fits (never bigger than it is), grown from its card and back into it.
+
+type Viewing = { file: FileUIPart; from: HTMLImageElement } | null;
+let viewing: Viewing = null;
+const watching = new Set<() => void>();
+const setViewing = (next: Viewing) => {
+  viewing = next;
+  for (const changed of watching) changed();
+};
+const watch = (changed: () => void) => {
+  watching.add(changed);
+  return () => void watching.delete(changed);
+};
+
+/** Whether `file`'s open over the window, till it's shrunk back: its card's image hidden meanwhile, so it moves, never two of it. */
+const useViewed = (file: FileUIPart) => useSyncExternalStore(watch, () => viewing?.file === file);
+
+/** Opens `file` over the window, grown from `from`, its card's image. */
+export const viewImage = (file: FileUIPart, from: HTMLImageElement) => setViewing({ file, from });
+
+/** Its room from the window's edges, at least. */
+const MARGIN = 48;
+const MS = 240;
+const EASE = "cubic-bezier(0.2, 0, 0, 1)";
+/** As a card's and a dialog's (--radius-lg). */
+const RADIUS = 12;
+
+/** Where it shows: as big as it fits in the window, MARGIN in, never bigger than it is; centered, on whole pixels. */
+function placed(natural: { width: number; height: number }) {
+  const scale = Math.min(1, (innerWidth - 2 * MARGIN) / natural.width, (innerHeight - 2 * MARGIN) / natural.height);
+  const width = Math.max(1, Math.round(natural.width * scale));
+  const height = Math.max(1, Math.round(natural.height * scale));
+  return { left: Math.round((innerWidth - width) / 2), top: Math.round((innerHeight - height) / 2), width, height };
+}
+
+/**
+ * The image shown as its card shows it, from where it shows: scaled evenly to cover the card, on its middle, cut to the card's
+ * rounded box, as the card crops it. Played to the image itself (none), it grows out of the card; back, it shrinks into it.
+ */
+function asCard(card: DOMRect, at: ReturnType<typeof placed>): Keyframe {
+  const scale = Math.max(card.width / at.width, card.height / at.height);
+  const dx = card.left + card.width / 2 - (at.left + at.width / 2);
+  const dy = card.top + card.height / 2 - (at.top + at.height / 2);
+  const inX = Math.max(0, (at.width - card.width / scale) / 2);
+  const inY = Math.max(0, (at.height - card.height / scale) / 2);
+  return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, clipPath: `inset(${inY}px ${inX}px round ${RADIUS / scale}px)` };
+}
+
+const AS_ITSELF: Keyframe = { transform: "none", clipPath: `inset(0px 0px round ${RADIUS}px)` };
+
+/** The image opened, if one is; mounted once, by the app. */
+export function ImageViewer() {
+  const shown = useSyncExternalStore(watch, () => viewing);
+  return shown ? createPortal(<Viewer key={shown.file.url} file={shown.file} from={shown.from} />, document.body) : null;
+}
+
+/**
+ * Over a dimmed window (`.overlay`), the image as big as it fits, grown from its card (MS, eased), its card's image hidden
+ * meanwhile, so it moves; a click anywhere, or Escape, shrinks it back into its card (or fades it, its card gone) and closes
+ * it, the card's image back, the focus back where it was. With less motion asked for, at once.
+ */
+function Viewer({ file, from }: { file: FileUIPart; from: HTMLImageElement }) {
+  const image = useRef<HTMLImageElement>(null);
+  const dim = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const closing = useRef(false);
+  const [at] = useState(() => placed({ width: from.naturalWidth || from.width, height: from.naturalHeight || from.height }));
+  const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
+  useLayoutEffect(() => {
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    frame.current?.focus();
+    if (from.isConnected) image.current?.animate([asCard(from.getBoundingClientRect(), at), AS_ITSELF], { duration: ms, easing: EASE });
+    dim.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: EASE });
+    return () => before?.focus({ preventScroll: true });
+  }, [from, at, ms]);
+  const close = () => {
+    const [img, backdrop] = [image.current, dim.current];
+    if (closing.current || !img || !backdrop) return;
+    closing.current = true;
+    const back = from.isConnected && from.checkVisibility() ? asCard(from.getBoundingClientRect(), at) : { ...AS_ITSELF, opacity: 0 };
+    const going = [img.animate([AS_ITSELF, back], { duration: ms, easing: EASE, fill: "forwards" }), backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: EASE, fill: "forwards" })];
+    void Promise.all(going.map((a) => a.finished)).finally(() => setViewing(null));
+  };
+  return (
+    <div
+      ref={frame}
+      className="image-viewer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={file.filename ?? "Image"}
+      tabIndex={-1}
+      onClick={close}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
+    >
+      <div ref={dim} className="overlay image-viewer-dim" />
+      <img ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? ""} draggable={false} style={at} />
+    </div>
+  );
+}
+
+// ---- Files dropped anywhere on the window, taken by the box they're for.
+
+/** A box that takes files: an input box, or a message's edit box (`edit`). */
+interface Target {
+  element: HTMLElement;
+  edit: boolean;
+  take: (files: FileUIPart[]) => void;
+  /** Why some weren't taken, or null, all were. */
+  turnedAway: (message: string | null) => void;
+  mark: (on: boolean) => void;
+  /** When it last had the keyboard's focus (0, never). */
+  focusedAt: number;
+}
+
+const targets = new Set<Target>();
+
+/**
+ * The box files dropped now go to, of those shown: the one with the keyboard's focus; else a message being edited; else the
+ * one last typed in; else the first on the page.
+ */
+function targetNow(): Target | null {
+  const shown = [...targets].filter((t) => t.element.isConnected && t.element.checkVisibility());
+  const focused = shown.find((t) => t.element.contains(document.activeElement));
+  if (focused) return focused;
+  const order = (a: Target, b: Target) => Number(b.edit) - Number(a.edit) || b.focusedAt - a.focusedAt || (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+  return shown.sort(order)[0] ?? null;
+}
+
+/**
+ * `ref`'s box takes files dropped on the window while it's the one they're for (targetNow): `take` gets those that can be sent,
+ * `turnedAway` says if some couldn't. Whether files are being dragged over the window for it now. With no `take`, it takes none.
+ */
+export function useFileTarget(ref: RefObject<HTMLElement | null>, edit: boolean, take: ((files: FileUIPart[]) => void) | null, turnedAway: (message: string | null) => void): boolean {
+  const [marked, mark] = useState(false);
+  // The newest of them, for a drop: its box's files then, whatever they were when it was first drawn.
+  const latest = useRef({ take, turnedAway });
+  useLayoutEffect(() => {
+    latest.current = { take, turnedAway };
+  });
+  const taking = take !== null;
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || !taking) return;
+    const target: Target = {
+      element,
+      edit,
+      take: (files) => latest.current.take?.(files),
+      turnedAway: (message) => latest.current.turnedAway(message),
+      mark,
+      focusedAt: element.contains(document.activeElement) ? performance.now() : 0,
+    };
+    const focused = () => void (target.focusedAt = performance.now());
+    element.addEventListener("focusin", focused);
+    targets.add(target);
+    return () => {
+      element.removeEventListener("focusin", focused);
+      targets.delete(target);
+      mark(false);
+    };
+  }, [ref, edit, taking]);
+  return marked;
+}
+
+/**
+ * Files dragged anywhere over the window: the box they're for marked; dropped, read (attachmentsOf) and given to it, none opened
+ * by the window. Text dragged is left alone, to drop into a field as usual. Mounted once, by the app.
+ */
+export function useWindowDrops() {
+  useEffect(() => {
+    let marked: Target | null = null;
+    const mark = (target: Target | null) => {
+      if (marked === target) return;
+      marked?.mark(false);
+      marked = target;
+      target?.mark(true);
+    };
+    // How deep in the window's elements the drag is: each one entered counts, each left uncounts (going from one to the next
+    // enters it before leaving the last); none, it's off the window. Chromium's leaves don't say where to.
+    let depth = 0;
+    const files = (e: DragEvent) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes("Files");
+    const over = (e: DragEvent) => {
+      if (!files(e)) return;
+      // Taken even with no box for them, so the window never opens a file dropped on it.
+      e.preventDefault();
+      const target = targetNow();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = target ? "copy" : "none";
+      mark(target);
+    };
+    const entered = (e: DragEvent) => {
+      if (!files(e)) return;
+      depth++;
+      over(e);
+    };
+    const left = (e: DragEvent) => {
+      if (!files(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) mark(null);
+    };
+    const ended = () => {
+      depth = 0;
+      mark(null);
+    };
+    const dropped = (e: DragEvent) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      depth = 0;
+      const target = targetNow();
+      mark(null);
+      if (!target || !e.dataTransfer) return;
+      void attachmentsOf(Array.from(e.dataTransfer.files)).then(({ attached, turnedAway }) => {
+        if (attached.length > 0) target.take(attached);
+        target.turnedAway(turnedAway ? TURNED_AWAY : null);
+      });
+    };
+    window.addEventListener("dragenter", entered);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", left);
+    window.addEventListener("dragend", ended);
+    window.addEventListener("drop", dropped);
+    return () => {
+      window.removeEventListener("dragenter", entered);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", left);
+      window.removeEventListener("dragend", ended);
+      window.removeEventListener("drop", dropped);
+    };
+  }, []);
+}

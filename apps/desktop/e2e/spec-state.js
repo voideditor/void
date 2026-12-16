@@ -104,6 +104,18 @@ expect("as an earlier version had them: [add to 1] and [response 1], more about 
   const [one, two] = specOf([user("[text 1] Add a page"), user("[text 2] b"), user("[text 1] With a dark mode")], false);
   check(one.text === "Add a page" && same(one.followups.map((f) => f.text), ["With a dark mode"]) && two.text === "b", "an item's words are its first text's; more about it is a followup", { one, two });
 }
+{
+  // Files sent with an item's message: its, shown over it (FileCards); none for one sent without; a message's from before numbers too.
+  const png = { type: "file", mediaType: "image/png", filename: "shot.png", url: "data:image/png;base64,AAAA" };
+  const notes = { type: "file", mediaType: "text/plain", filename: "notes.txt", url: "data:text/plain;base64,aGk=" };
+  const withFiles = (text, ...files) => ({ ...user(text), parts: [...files, { type: "text", text }] });
+  const [one, two, old] = specOf([withFiles("[text 1] Like this", png, notes), user("[text 2] b"), withFiles("Before numbers", png)], false);
+  check(
+    same(one.files.map((f) => f.filename), ["shot.png", "notes.txt"]) && one.files[0].url === png.url && same(two.files, []) && same(old.files.map((f) => f.filename), ["shot.png"]),
+    "an item's files are its message's, as sent; none for one sent with none",
+    { one: one.files, two: two.files, old: old.files },
+  );
+}
 
 // ---- [done n] (an earlier version's): the item done; what the agent asked still waits
 expect("a note marked done: done, the note past (its ⓘ as it was)", [user("[text 1] a"), reply(status(1, "in_progress"), tell(1, "Did it")), user("[done 1]")], ["1:done(note)"], ["1:done(note)"]);

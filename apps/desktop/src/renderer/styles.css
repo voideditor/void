@@ -971,9 +971,14 @@ svg {
   cursor: text;
 }
 
-/* Files dragged over the chat go here. */
+/* Files dragged over the window go here (FileCards, the box they're for): an input box, or a message's edit box (no border of its own: a line inside it). */
 .composer-box.dropping {
   border-color: var(--accent);
+}
+
+.message.editing.dropping {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
 }
 
 /* One line's lowercase letters' middle level with ↵'s. */
@@ -1438,15 +1443,25 @@ svg {
   grid-area: edit;
 }
 
-/* Files sent with a message: over it once sent, and over the text in the composer. */
+/*
+ * Files sent alone, with no words (FileCards.css, their cards; with words, they're atop the message, in its bubble): at the
+ * column's right as a message is, 8 apart; in Spec view, at the column's left. Over the text in the composer, room above them
+ * for their ×s.
+ */
 .message-files {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: flex-end;
   align-self: flex-end;
-  gap: 6px;
+  gap: 8px;
   max-width: 85%;
+}
+
+.spec-item .message-files {
+  justify-content: flex-start;
+  align-self: stretch;
+  max-width: none;
 }
 
 .composer-files {
@@ -1454,64 +1469,11 @@ svg {
   flex-basis: 100%;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px;
-  padding-top: 5px;
+  gap: 8px;
+  padding-top: 6px;
 }
 
-.file-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  height: var(--control-md);
-  padding: 0 10px;
-  border-radius: var(--radius-md);
-  background: var(--bubble);
-  font-size: var(--text-sm);
-  cursor: default;
-}
-
-/* Clicked, it opens in the Files tab. */
-.file-chip-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.file-attachment:has(.file-chip-open) > .file-preview {
-  cursor: pointer;
-}
-
-/* An image: a small preview over its chip. */
-.file-attachment {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.file-preview {
-  display: block;
-  max-width: 120px;
-  height: 56px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  object-fit: cover;
-}
-
-/* A pixel up: its lowercase letters' middle on its icon's and its ×'s, in the chip's middle. */
-.file-chip-name {
-  position: relative;
-  top: -1px;
-  min-width: 0;
-}
-
-/* A file chip's ×; Just me's, in the task box while it's on (Share it with your team: it turns it off). */
-.file-chip-remove,
+/* Just me's ×, in the task box while it's on (Share it with your team: it turns it off). */
 .pill-remove {
   display: grid;
   flex: none;

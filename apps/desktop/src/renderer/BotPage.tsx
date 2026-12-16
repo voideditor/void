@@ -102,6 +102,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
     undoable: null,
     undo: async () => {},
     action: "Save",
+    files: false,
   }), [bot.id]);
   return (
     <EditingContext.Provider value={editing}>

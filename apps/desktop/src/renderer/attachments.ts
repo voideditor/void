@@ -1,6 +1,4 @@
 import type { FileUIPart } from "ai";
-import type { DragEvent } from "react";
-import { useDropzone } from "react-dropzone";
 
 /** Kinds of file both providers take as they are. Any other file is sent as text, if it is text. */
 const SENT_AS_IS = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -32,26 +30,15 @@ async function attachment(file: File): Promise<FileUIPart | null> {
   }
 }
 
-/** Files dropped anywhere on what's given `dropProps` are attached; `dragging` while files are over it. Those that can't be sent aren't, and `onError` says so, or clears. */
-export function useFileDrop(onAttach: (files: FileUIPart[]) => void, onError: (message: string | null) => void) {
-  const { getRootProps, isDragActive } = useDropzone({
-    noClick: true,
-    noKeyboard: true,
-    noPaste: true,
-    // The window never opens a dropped file anyway, and stopping drops elsewhere would stop text being dragged into the fields there too.
-    preventDropOnDocument: false,
-    // Only what was dropped: a folder stays one file, which can't be read, so its files aren't all read.
-    getFilesFromEvent: async (event) => ("dataTransfer" in event && event.type === "drop" ? Array.from(event.dataTransfer?.files ?? []) : []),
-    onDrop: (dropped) =>
-      void Promise.all(dropped.map(attachment)).then((files) => {
-        const attached = files.filter((file) => file !== null);
-        if (attached.length > 0) onAttach(attached);
-        onError(attached.length < files.length ? "Only text files, images and PDFs can be attached." : null);
-      }),
-  });
-  // Text dragged into the reply box goes in as usual: only files are this zone's.
-  const unlessFiles = (event: DragEvent) => {
-    if (!Array.from(event.dataTransfer.items).some((item) => item.kind === "file")) event.stopPropagation();
-  };
-  return { dropProps: getRootProps({ onDragOver: unlessFiles, onDrop: unlessFiles }), dragging: isDragActive };
+/** Why some files dropped weren't taken. */
+export const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
+
+/**
+ * Files dropped, as they're sent (attachment), read at once: the message keeps its own copy of each, whatever becomes of the file
+ * after. A folder stays one file, which can't be read, so its files aren't all read. Whether any couldn't be sent.
+ */
+export async function attachmentsOf(dropped: File[]): Promise<{ attached: FileUIPart[]; turnedAway: boolean }> {
+  const read = await Promise.all(dropped.map(attachment));
+  const attached = read.filter((file) => file !== null);
+  return { attached, turnedAway: attached.length < read.length };
 }

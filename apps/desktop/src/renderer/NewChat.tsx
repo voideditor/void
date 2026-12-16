@@ -3,7 +3,6 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
-import { useFileDrop } from "./attachments";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
@@ -148,7 +147,6 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { dropProps, dragging } = useFileDrop((added) => actions.changeFiles((all) => [...all, ...added]), setError);
   const project = state.projects.find((p) => p.id === target.projectId);
   const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
   const justMe = useJustMe(justMeFor);
@@ -191,7 +189,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
     }
   };
   return (
-    <div className="new-chat" {...dropProps}>
+    <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
         <Composer
@@ -206,7 +204,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
-          dropping={dragging}
+          onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
+          onError={setError}
           suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <Choices fields={box.fields} onChange={box.change} schedule={schedule} onSchedule={setSchedule} me={state.cloud.me?.name} justMe={justMe.pill} />}

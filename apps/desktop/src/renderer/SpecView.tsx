@@ -96,7 +96,7 @@ function SpecItem({ item, replying, requests, calls, readOnly, onAnswer, onSend 
   return (
     // Its number and state as read from the chat, for checks: its number doesn't show, its state as its mark does.
     <div className="spec-item" data-item={item.id ?? undefined} data-state={item.state}>
-      <UserBubble id={item.key} title={null} text={item.text} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0)} />} />
+      <UserBubble id={item.key} title={null} text={item.text} files={item.files} row="spec-message" before={<Mark shown={shownState(item, replying, requests.length > 0)} />} />
       {followups.length > 0 && <Followups followups={followups} />}
       {asks.length > 0 && <Asks asks={asks} />}
     </div>

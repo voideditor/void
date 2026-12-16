@@ -1321,13 +1321,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
   message and its row are at the column's right, as wide as its words (to 85%); in Spec view, as wide as the column.
   Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column (its row under it
-  as it was, empty but its state, in Spec view), its words in
+  as it was, empty but its state, in Spec view), its files atop it, each with its × (Attachments: files dropped while it's
+  the box they're for are added; a bot's instructions have none), its words in
   a field that grows with them, focused at their end; under it, at its right, 8 under it, Cancel and Send (primary), 8
   apart. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the
-  next) and it's sent again as edited, with its files and its name, and its reply is asked for. As a reply to a message
+  next) and it's sent again as edited, with its files as its edit box left them and its name (neither words nor files, Send
+  is off), and its reply is asked for. As a reply to a message
   starts, the chat's worktree's files are kept, as Conductor keeps them, in a commit of their own on a private ref of the
   repository's (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the
   ignored ones; its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
@@ -1338,6 +1340,27 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
   if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
   arrows between versions, no versions kept but that one.
+- **Attachments** (`FileCards`, `attachments.ts`): a file sent with a message, or to be, is a card (`.file-card`, 56 tall,
+  `--radius-lg`, a `--border` line round it), the same in the input box (new task's and chat's), in an edit box and in the
+  chat: an image is itself alone, cut to cover the card (56 to 120 wide, as it's shaped), nothing of its name or where it
+  came from; any other file, its icon (`FileText` 16, `--muted`), then its name (`--text-sm`, cut short) over what it is
+  (PDF, its extension, else Text; `--text-xs`, `--muted`), 160 wide, 10 in, on `--bubble` (inside a message's bubble, sent or edited,
+  on `--bg`). In a row, 8 apart: over the input
+  box's words; in the chat, atop the message inside its bubble, 8 over its words, as in its edit box; a message of files
+  alone, just the row, at the column's right as a message is (in Spec view, at its left). Where it can be taken off (the input box, an edit box), its × is a circle on
+  its top-right corner, 6 out over it (20, `--bg`, a `--border` line, `--shadow-sm`, `X` 12), shown as the card's pointed
+  at (Hover buttons); pointed at itself, `--hover` over its `--bg`, still a solid circle. Clicked, an image opens over the window (`ImageViewer`): the window dimmed as under a dialog
+  (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
+  `--shadow-lg`; it grows out of its card (240ms, eased: from the card's place, cropped as the card crops it, to itself
+  whole), the card's own image hidden while it's open, so it moves rather than shows twice, and a click anywhere or
+  Escape shrinks it back into its card (its card gone, it fades), the focus back where it
+  was; with less motion asked for, at once. Any other file opens in the Files tab beside the chat, read-only. Files dragged
+  over the window go to the box they're for, marked as they're over it (an input box's border in `--accent`, an edit box a
+  line inside it in `--accent`): the one with the keyboard's focus; else a message being edited; else the one last typed in;
+  else the first on the page, of those shown. Dropped, they're attached: text files, images and PDFs (any other turned away,
+  the box saying so); a dropped folder isn't read. Text dragged is left alone, to drop into a field. A file's read as it's
+  dropped and its bytes go with the message, saved in the chat (data URLs): the chat keeps its own copy, whatever becomes of
+  the file after.
 - **Steering a reply** (`Steers`, `main/steering.ts`): in Chat view, what the user sends while its reply goes (typed, a
   recurring task's words, a review's round) is a steer, not yet a message: at the chat's very end (in it, never over the
   input box), each as the message it'll be, 12 apart as messages are, dimmed (`--dimmed`) with a dashed `--muted` outline

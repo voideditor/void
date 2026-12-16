@@ -301,6 +301,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
+  /** What a link lit (Lit), its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer. */
+  const holdLit = () => page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
     await page.locator(".side-body .side-new-option").first().waitFor();
@@ -845,6 +847,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".menu .menu-item", { hasText: "Add provider" }).click();
   await page.locator(".page.settings .connect-another[data-linked]").waitFor();
   await page.mouse.move(0, 0);
+  await holdLit();
   await shot("settings-linked");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
@@ -857,6 +860,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await signedOut.getByRole("button", { name: "Settings › Providers" }).click();
   await page.locator('.page.settings form[aria-label="Connect Claude Code"] [data-linked]').waitFor();
   await page.mouse.move(0, 0);
+  await holdLit();
   await shot("settings-linked-sign-in");
   await page.locator(".page-back").click();
   await page.locator(".page.settings").waitFor({ state: "detached" });

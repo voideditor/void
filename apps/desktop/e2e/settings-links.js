@@ -1,6 +1,6 @@
 // Links into Settings (docs/design.md, Lit), driven in the built app, hidden, with --mock-ai: each opens Settings with what it
-// points at in the middle of its page (as near as the page scrolls) and lights it, the button it asks to press, on --flash
-// for 5 s, then back to its own background over 1 s; a link while another's lit moves the light. Every link there is: the
+// points at in the middle of its page (as near as the page scrolls) and lights it, the button it asks to press: a ring round
+// it flashing three times, its background its own; a link while another's lit moves the light. Every link there is: the
 // model menu's + › Add provider, Providers' Add a provider; Invite people…'s New team, Team's New team; an error popup's
 // words that say where in Settings: a signed-out coding agent's "Settings › Providers", its Sign in (its form opened). With
 // no provider: the input box's Add provider, and a reply's popup's "in Settings", Providers' list's search. No frame on the
@@ -32,7 +32,7 @@ const SIGNED_OUT = "Claude Code isn't signed in. Sign in again in Settings › P
 
 /**
  * In the page: what's lit ([data-linked]): how many are; the one's words, its section, how far its middle is from Settings'
- * page's middle, how far the page's scrolled of as far as it goes, its background and the --flash it's to be on.
+ * page's middle, how far the page's scrolled of as far as it goes; its light's timing and what it changes (its keyframes').
  */
 function litNow() {
   const all = [...document.querySelectorAll("[data-linked]")];
@@ -41,11 +41,9 @@ function litNow() {
   if (!el || !view) return { count: all.length };
   const box = el.getBoundingClientRect();
   const port = view.getBoundingClientRect();
-  const probe = document.createElement("div");
-  probe.style.cssText = `position:fixed;width:0;height:0;background-color:${getComputedStyle(el).getPropertyValue("--flash")}`;
-  document.body.append(probe);
-  const flash = getComputedStyle(probe).backgroundColor;
-  probe.remove();
+  const anim = el.getAnimations().find((a) => a.animationName === "linked");
+  const timing = anim?.effect.getComputedTiming();
+  const frames = anim?.effect.getKeyframes() ?? [];
   return {
     count: all.length,
     text: (el.textContent || el.getAttribute("placeholder") || "").trim(),
@@ -53,8 +51,9 @@ function litNow() {
     off: Math.round((box.top + box.height / 2 - (port.top + port.height / 2)) * 10) / 10,
     scrolled: view.scrollTop,
     max: view.scrollHeight - view.clientHeight,
-    background: getComputedStyle(el).backgroundColor,
-    flash,
+    times: timing?.iterations,
+    each: timing?.duration,
+    changes: [...new Set(frames.flatMap((f) => Object.keys(f).filter((k) => !["offset", "computedOffset", "easing", "composite"].includes(k))))].sort(),
     chosen: document.querySelector(".settings-nav-item[aria-current]")?.textContent,
   };
 }
@@ -63,44 +62,52 @@ function litNow() {
 const centered = (at) => Math.abs(at.off) <= 2 || (at.off < 0 && at.scrolled <= 1) || (at.off > 0 && at.scrolled >= at.max - 1);
 
 /**
- * In the page: the light on what's lit, followed till it's out (12 s at most): ms from its being lit to its starting to fade
- * (its background no longer what it was lit on) and to its going out (no data-linked); its background then.
+ * In the page: the light on what's lit, followed each frame from its start (put back to it: by now it may be past its first
+ * flash) till it's out (8 s at most): how many times its ring came on (its outline's color from clear to not), ms to its going
+ * out (no data-linked), and every background it had.
  */
 function lightTimes() {
   return new Promise((resolve) => {
     const el = document.querySelector("[data-linked]");
     const anim = el?.getAnimations().find((a) => a.animationName === "linked");
     if (!el || !anim) return resolve(null);
-    const litAt = performance.now() - Number(anim.currentTime);
-    const lit = getComputedStyle(el).backgroundColor;
-    let fading = null;
+    anim.currentTime = 0;
+    const litAt = performance.now();
+    const solid = (color) => !/^rgba\(.*, 0\)$|transparent/.test(color);
+    let on = false;
+    let flashes = 0;
+    const backgrounds = new Set();
     const tick = () => {
       const now = Math.round(performance.now() - litAt);
-      if (!el.hasAttribute("data-linked")) return resolve({ lit, fading, out: now, after: getComputedStyle(el).backgroundColor });
-      if (fading === null && getComputedStyle(el).backgroundColor !== lit) fading = now;
-      if (now > 12000) return resolve({ lit, fading, out: null });
+      const style = getComputedStyle(el);
+      backgrounds.add(style.backgroundColor);
+      if (!el.hasAttribute("data-linked")) return resolve({ flashes, out: now, backgrounds: [...backgrounds] });
+      const ring = style.outlineStyle === "solid" && solid(style.outlineColor);
+      if (ring && !on) flashes++;
+      on = ring;
+      if (now > 8000) return resolve({ flashes, out: null, backgrounds: [...backgrounds] });
       requestAnimationFrame(tick);
     };
     tick();
   });
 }
 
-/** What's lit, `text`, in `section`, chosen as `chosen`: one thing alone, on --flash, in the page's middle. */
+/** What's lit, `text`, in `section`, chosen as `chosen`: one thing alone, its ring flashing three times, in the page's middle. */
 async function litAt(page, what, { text, section, chosen }) {
   await page.waitForFunction((t) => [...document.querySelectorAll("[data-linked]")].some((el) => (el.textContent || el.getAttribute("placeholder") || "").trim() === t), text, { timeout: 5000 }).catch(() => {});
   const at = await page.evaluate(litNow);
   check(at.count === 1 && at.text === text && at.section === section && at.chosen === chosen, `${what}: Settings on ${chosen}, its ${text} lit, nothing else`, at);
-  check(at.background === at.flash, `${what}: on --flash`, at);
+  check(at.times === 3 && at.each === 800 && at.changes.length > 0 && at.changes.every((k) => k.startsWith("outline")), `${what}: a ring, 0.8 s a flash, three times; nothing else of it changed (not its background)`, at);
   check(centered(at), `${what}: in the middle of the page, as near as it scrolls`, at);
   return at;
 }
 
-/** Lit 5 s, then back to its own background over 1 s, and out. */
+/** Its ring on three times, then out (2.4 s), its background its own throughout. */
 async function litFor(page, what) {
   // Off the page's controls, so what it goes back to is its own background, not a hover's.
   await page.mouse.move(1, 1);
   const times = await page.evaluate(lightTimes);
-  check(!!times && times.fading >= 4900 && times.fading <= 5800 && times.out >= 5900 && times.out <= 7000 && times.after !== times.lit, `${what}: lit 5 s, then fading back over 1 s, then out`, times);
+  check(!!times && times.flashes === 3 && times.out >= 2300 && times.out <= 3400 && times.backgrounds.length === 1, `${what}: its ring flashes three times, then it's out (2.4 s), its background its own throughout`, times);
 }
 
 const settingsShut = (page) => page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
@@ -172,6 +179,8 @@ async function connected(world, options) {
   await (await invite()).click();
   await litAt(page, "New team again", { text: "New team", section: "share", chosen: "Team" });
   const newTeam = page.locator('.settings-section[data-section="share"] .share-new .button');
+  // Held lit (its light's 2.4 s, maybe less than following the next link takes), so it's lit as that's followed.
+  await newTeam.evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
   let wasLit = null;
   await follow(page, "the popup's Settings › Providers, over Settings", popup.locator(".error-popup-message button.link"), async () => {
     wasLit = await newTeam.evaluate((el) => el.hasAttribute("data-linked"));

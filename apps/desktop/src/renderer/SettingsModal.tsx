@@ -208,8 +208,8 @@ const LINE = 36;
 let putOut: (() => void) | null = null;
 
 /**
- * Lights what a link into Settings points at (Lit: ui.css's `[data-linked]`, 5 s, then fading), from its start again if it's
- * lit already; what was lit before goes out at once. It goes out by itself once its light's faded. Then nothing's left to
+ * Lights what a link into Settings points at (Lit: ui.css's `[data-linked]`, its ring flashing three times), from its start
+ * again if it's lit already; what was lit before goes out at once. It goes out by itself once its third flash is over. Then nothing's left to
  * light (null).
  */
 function light(el: HTMLElement): null {

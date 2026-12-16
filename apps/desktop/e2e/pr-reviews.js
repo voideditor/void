@@ -117,6 +117,15 @@ const short = (sha) => sha.slice(0, 7);
     return got;
   };
   const state = () => page.evaluate(() => window.api.getState());
+  // Its project's reviewers review nothing unasked: a task's swarm asks them (run_reviewers, as its Review does), here the mock's own call.
+  const askReviews = async (worktree) => {
+    const id = await until(async () => (await state()).threads.find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun)?.id, 10000);
+    // Its last reply over first (run_reviewers waits on what it asked; a newer commit ends that), then a reply of its own,
+    // not waited for (as a chat's page asks one: its message saved, then replied to).
+    await until(async () => !(await state()).replying.includes(id), 30000);
+    await page.evaluate((threadId) => window.api.sendMessage(threadId, "/tool run_reviewers {}").then(() => void window.api.reply(threadId)), id);
+  };
+
   /** A project's reviewers, as the app has them: name, how it runs, and whether its instructions start as the defaults' do. */
   const reviewersOf = async (projectId) => (await state()).repoReviewers.filter((r) => r.projectId === projectId).map((r) => [r.name, r.runs.kind, r.instructions.startsWith(`# Instructions\n\n${START}`)]);
   const defaults = DEFAULTS.map((name) => [name, "local", true]);
@@ -160,6 +169,7 @@ const short = (sha) => sha.slice(0, 7);
       ]),
     { projectId, TASK, SOLO, IDLE },
   );
+  await askReviews(TASK);
   const beforeRuns = await reviewedAll(before, 3);
   check(
     !!beforeRuns && same(names(beforeRuns), [...DEFAULTS].sort()) && beforeRuns.every((r) => r.task === TASK && r.commit.subject === "Start the notes" && r.review.state === "passed"),
@@ -171,6 +181,7 @@ const short = (sha) => sha.slice(0, 7);
   // (each commit a second after the one before: they're timed in seconds)
   await sleep(1100);
   const first = commit(TASK, "notes.md", "Ready to read\n", "Add the notes");
+  await askReviews(TASK);
   const seen = new Map();
   /** A review's worktree as it's seen while it's there (it goes as the review's done, maybe between two looks). */
   const look = (where) => {
@@ -226,6 +237,7 @@ const short = (sha) => sha.slice(0, 7);
   // ---- a commit on solo, which has no pull request: reviewed all the same
   await sleep(1100);
   const lone = commit(SOLO, "tidy.md", "Tidied\n", "Tidy alone");
+  await askReviews(SOLO);
   const loneRuns = await reviewedAll(lone, 3);
   check(!!loneRuns && same(names(loneRuns), [...DEFAULTS].sort()) && loneRuns.every((r) => r.task === SOLO && r.review.state === "passed"), "a commit on a branch with no pull request: reviewed by each all the same", loneRuns);
 
@@ -247,6 +259,7 @@ const short = (sha) => sha.slice(0, 7);
   check(!!AGENT && AGENT !== TASK && fs.existsSync(AGENT), "the agent works in a worktree of its own", AGENT);
   await sleep(1100);
   const side = commit(AGENT, "side.md", "From the side\n", "Add a side note");
+  await askReviews(TASK);
   const sideRuns = await reviewedAll(side, 4);
   check(!!sideRuns && same(names(sideRuns), ALL) && sideRuns.every((r) => r.task === TASK && r.review.state === "passed"), "an agent's commit, on its own branch: reviewed by all four, each a run on its task", sideRuns);
   git(TASK, "merge", "-q", "--no-ff", "-m", "Merge the side note", git(AGENT, "rev-parse", "--abbrev-ref", "HEAD"));
@@ -258,6 +271,7 @@ const short = (sha) => sha.slice(0, 7);
   // ---- the next commit on feature, reviewed by all four; it says do not ship, so each fails it
   await sleep(1100);
   const held = commit(TASK, "notes.md", "do not ship yet\n", "Hold the notes");
+  await askReviews(TASK);
   const heldRuns = await reviewedAll(held, 4);
   check(!!heldRuns && same(names(heldRuns), ALL) && heldRuns.every((r) => r.review.state === "failed" && r.review.summary === "It says do not ship"), "the next commit: reviewed by all four, each failing it (what it found kept)", heldRuns);
 

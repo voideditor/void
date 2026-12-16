@@ -15,7 +15,8 @@ import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
 import { previewsOf } from "../previews";
 import { pendingRequests } from "../requests";
-import { makeReviewer, messageReviewer, reviewersOf, runReviewers } from "../reviewers";
+import { reviewTask } from "../prReviews";
+import { makeReviewer, messageReviewer, reviewersOf } from "../reviewers";
 import type { Store } from "../store";
 import { clip, runningSubagents } from "../tasks";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -217,10 +218,10 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
   return {
     start_reviewer: tool({
       description:
-        "Add a reviewer agent to this task: it only reads, and once the task's other agents (you too) have finished (or, with `when` pr, once the task's pull request is open, and on each new commit to it), it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs and save it to the project (every task's there). Gives its chat's link.",
+        "Add a reviewer agent to this task: it only reads, and in the task's Review (a round of all its reviewers, taken by the app once your turn's over, or by the user's click, as the green button's mode says; with `when` pr, only once the task's pull request is open) it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs and save it to the project (every task's there). Gives its chat's link.",
       inputSchema: z.object({
         instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"'),
-        when: z.enum(["done", "pr"]).optional().describe("When it reviews: once the task's other agents finish (done, the default), or once the task's pull request is open and on each new commit to it (pr)"),
+        when: z.enum(["done", "pr"]).optional().describe("When it reviews: in every Review round (done, the default), or only in those once the task's pull request is open (pr)"),
       }),
       execute: async ({ instructions, when }) => {
         const manager = (await chatsIn(task)).find((t) => !t.role);
@@ -237,12 +238,12 @@ function reviewerTools(ctx: ToolContext, task: string, chatsIn: (worktree: strin
     }),
     run_reviewers: tool({
       description:
-        "Have this task's reviewers that run here review the work now, as often as you like (not only once the agents finish): each is given the changes since the task's base branch, and you get each one's verdict once it's given (passed, or failed with what it found).",
+        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its own reviewer agents that run here, each given the changes since the task's base branch, and its project's reviewers (its settings' Reviewers), each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
       inputSchema: z.object({
         reviewers: z.array(z.string()).optional().describe("Only these, by name (Reviewer 1…); by default, all that run here"),
         timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),
       }),
-      execute: async ({ reviewers, timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await runReviewers(task, reviewers, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
+      execute: async ({ reviewers, timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await reviewTask(task, reviewers, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
     }),
     message_reviewer: tool({
       description: "Say something to one of this task's reviewers in its chat (to ask it something, or what to look at), which it answers there; its answer shows in list_reviewers.",

@@ -6,7 +6,8 @@ import { forAgent, userCall, weave } from "../shared/spec";
 import { logOf, open, savedLog, specOf } from "../shared/specState";
 import { hasSpec, type AiSettings, type ChatMode, type ChatRole, type ConnectMethod, type Effort, type Message, type ModelOption, type Thread } from "../shared/types";
 import { instructionsIn, NAMING, systemPrompt } from "./agent";
-import type { PromptContext, TaskLead, ToolContext } from "./agent/context";
+import { leadOf } from "./lead";
+import type { PromptContext, ToolContext } from "./agent/context";
 import { apiChunks, fileAsText, historyOf, MAX_STEPS, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { taskRepo, teamPrompt } from "./agent/team";
 import { modelOf, providerOf, track } from "./analytics";
@@ -15,7 +16,6 @@ import { agentAnswer, agentChunks, agentOnly } from "./cli-agents/reply";
 import { messageOf, type Levels } from "./cli-agents/types";
 import { compactNow } from "./compaction";
 import { EnvVars } from "./envVars";
-import { isRepository } from "./git";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { notifyWaiting } from "./notify";
@@ -373,16 +373,7 @@ async function promptContext(thread: Thread, mode: ChatMode, model: string): Pro
   const specFile = mode === "legacy" && hasSpec(thread) ? specPath(app().store.dir, thread.id) : null;
   const team = await teamPrompt(await taskRepo(thread, app().store));
   const branch = thread.role === "agent";
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(thread, model), branch, review: null, team };
-}
-
-/** The task a swarm manager leads: its chat has no role, in a project's repository's worktree that isn't a task's branch. */
-async function leadOf(thread: Thread, model: string): Promise<TaskLead | null> {
-  const { store } = app();
-  const { projectId, worktreePath: task } = thread;
-  if (thread.role || !projectId || !task || Object.hasOwn((await store.layout()).branches, task) || !(await isRepository(task))) return null;
-  const repo = (await store.projects()).find((p) => p.id === projectId)?.path;
-  return repo ? { repo, task, projectId, model, ...(thread.teamId && { teamId: thread.teamId }) } : null;
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions: cwd ? await instructionsIn(cwd) : null, spec: mode === "spec", specFile, lead: await leadOf(app().store, thread, model), branch, review: null, team };
 }
 
 /** Changes the chat as saved, in turn with every other write to it: false if it's gone. */

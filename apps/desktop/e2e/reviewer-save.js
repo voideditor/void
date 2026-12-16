@@ -2,7 +2,8 @@
 // when it reviews (When agents finish, or When a PR opens), where it runs (This computer, its tooltip warning the computer
 // must be on; Cloud, off for now), and Save to project. Saved, it's every task's in the project (the other task going on gets
 // a copy, reviewing as it does), listed in the project's reviewers, not on the board's Bots. Reviewing when a PR opens, it's
-// given the work once the task's pull request is open and its agents are done ("Pull request #4, round 1"), once a commit.
+// given the work in the task's Review once its pull request is open (Auto-PR: by itself, its agents done: "Round 1"), once
+// for that work.
 // Taken off the project, its copy that never ran goes. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/reviewer-save.js
 const { _electron: electron } = require("playwright-core");
@@ -43,6 +44,8 @@ git(REPO, "commit", "-qm", "init");
 git(REPO, "worktree", "add", "-qb", "task", TASK);
 git(REPO, "worktree", "add", "-qb", "other", TASK2);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// Its Review taken by itself once its pull request's open (Auto-PR).
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "auto-pr" }));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 const ROOT2 = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -159,22 +162,22 @@ const kept = () => {
   const listed = await page.evaluate(() => window.api.getState().then((s) => s.repoReviewers.filter((r) => r.projectId === "p-demo").map((r) => ({ name: r.name, when: r.when ?? null }))));
   check(JSON.stringify(listed) === JSON.stringify([{ name: "Check that nothing says do not ship.", when: "pr" }]), "the project's reviewers list it, with when it reviews", listed);
 
-  // ---- its pull request opens, the agents done: it's given the work, once a commit
+  // ---- its pull request opens, the agents done: its Review's round, by itself; it's given the work, once for that work
   fs.writeFileSync(path.join(TASK, "notes.md"), "The notes.\n");
   const pr = { number: 4, title: "Notes", url: "https://github.com/o/demo/pull/4", state: "OPEN", isDraft: false, author: { login: "t" }, headRefName: "task", createdAt: "2026-12-15T00:00:00Z", isCrossRepository: false };
   fs.writeFileSync(PRS, JSON.stringify([pr]));
   await tab("Swarm Manager").click();
   // A reply that ends has GitHub's pull requests read again.
   await send("Thanks");
-  const asked = await until(() => chat(reviewer.id)?.messages.find((m) => m.role === "user" && m.text.includes("Pull request #4, round 1")), 45000);
-  check(!!asked && asked.text.includes("notes.md") && asked.text.includes("End with finish_review."), "its pull request open, it's given the work: Pull request #4, round 1", asked?.text.slice(0, 200));
+  const asked = await until(() => chat(reviewer.id)?.messages.find((m) => m.role === "user" && m.text.includes("Round 1\n")), 45000);
+  check(!!asked && asked.text.includes("notes.md") && asked.text.includes("End with finish_review."), "its pull request open, its Review's round: it's given the work, Round 1", asked?.text.slice(0, 200));
   const passed = await until(() => chat(reviewer.id)?.review?.state === "passed" && chat(reviewer.id).review, 30000);
   check(!!passed, "it reviews it, and passes it", chat(reviewer.id)?.review);
   const otherAsked = (chat(copy?.id)?.messages ?? []).length;
   check(otherAsked === 1, "the other task's copy isn't asked: its branch has no pull request", chat(copy?.id)?.messages.map((m) => m.text.slice(0, 60)));
   await sleep(17000);
-  const rounds = chat(reviewer.id).messages.filter((m) => m.role === "user" && m.text.includes("Pull request #4")).length;
-  check(rounds === 1, "the same commit: not given it again", rounds);
+  const rounds = chat(reviewer.id).messages.filter((m) => m.role === "user" && /\bRound \d+\n/.test(m.text)).length;
+  check(rounds === 1, "the same work: not given it again", rounds);
 
   // ---- taken off the project: its copy that never ran goes; it stays the task's reviewer
   await tab("Reviewer 1").click();

@@ -2,9 +2,9 @@ import { STEP_NAMES, type ShipFlow, type ShipStep } from "../shared/ship";
 
 /**
  * A mode's diagram, laid out (docs/design.md, Ship button): its steps' boxes down one column, an arrow from each to the next,
- * each as long as the rest; "you click" at the right of a box that waits for your click, level with it; the fix loop,
- * rounded, forking from the middle of Review's bottom, round to the right and back up into Build, "fail" at its right, and
- * under the fork, at the arrow's right, "pass" (or "always"): so every setting's one part is on the same side. Every mode's
+ * each as long as the rest; "you click" at the right of a box that waits for your click, level with it; the fix loop
+ * (off at first), rounded, forking from the middle of Review's bottom, round to the left and back up into Build, "fail" at
+ * its left; and at the arrow's right, "pass" (or "still fails": Push anyway, Merge anyway), under the fork, or with no loop halfway down the arrow. Every mode's
  * is the same size, four steps filling it, three in its middle; a box two modes share slides, one a mode hasn't isn't shown.
  */
 export const DIAGRAM = { width: 216, height: 190, box: 96, row: 28, x: 100, out: 24, drop: 6 };
@@ -29,7 +29,7 @@ export interface DiagramArrow extends Drawn {
 }
 export interface DiagramWords extends Drawn {
   id: string;
-  /** At the arrow out of Review's right, under the fork; at a box's right, level with it; or at the loop's right. */
+  /** At the arrow out of Review's right, under the fork; at a box's right, level with it; or at the loop's left. */
   at: "arrow" | "box" | "loop";
   part: DiagramPart | null;
   y: number;
@@ -79,24 +79,25 @@ export function layout(flow: ShipFlow): { boxes: DiagramBox[]; arrows: DiagramAr
   });
   const arrows = into.map((a): DiagramArrow => ({ id: a.step, part: null, shown: a.shown, points: [[x, a.from + 3], [x, a.to - 4]] }));
   // The loop: out of the middle of Review's bottom, the point the arrow on to the last step leaves from (the two fork there),
-  // round to the right, up the column's right past whatever's between, and back into Build's (what fails is built again).
-  const right = x + box / 2;
+  // round to the left, up the column's left past whatever's between, and back into Build's (what fails is built again).
+  const left = x - box / 2;
   const below = ROWS.review[count] + row + 3;
   const turn = below + drop;
   const build = ROWS.build[count] + row / 2;
   const loop = { shown: flow.loop };
-  arrows.push({ id: "loop", part: "loop", ...loop, points: [[x, below], [x, turn], [right + out, turn], [right + out, build], [right + 4, build]] });
-  // Only the arrow out of Review (into Push or Merge) has words, under where the loop forks from it: "pass" or "always" before
+  arrows.push({ id: "loop", part: "loop", ...loop, points: [[x, below], [x, turn], [left - out, turn], [left - out, build], [left - 4, build]] });
+  // Only the arrow out of Review (into Push or Merge) has words, under where the loop forks from it: "pass" or "still fails" before
   // a last step taken by itself (Push anyway's, Merge anyway's); else "pass", there with the loop, its other way.
   const words = into.flatMap((a): DiagramWords[] => {
     if (FROM[a.step][count] !== "review") return [];
-    const y = (turn + a.to) / 2;
+    // Under where the loop forks; with no loop, halfway down the arrow.
+    const y = loop.shown ? (turn + a.to) / 2 : (a.from + a.to) / 2;
     if (!a.gated) return [{ id: a.step, at: "arrow", part: "loop", y, yours: false, text: "pass", shown: a.shown && loop.shown }];
-    return [{ id: a.step, at: "arrow", part: "gate", y, yours: false, shown: a.shown, text: flow.gate === "always" ? "always" : "pass" }];
+    return [{ id: a.step, at: "arrow", part: "gate", y, yours: false, shown: a.shown, text: flow.gate === "always" ? "still fails" : "pass" }];
   });
   // "you click" at the right of each box that waits for your click, level with it.
   for (const step of CLICKED) words.push({ id: `you-${step}`, at: "box", part: null, y: ROWS[step][count] + row / 2, yours: true, text: "you click", shown: flow.yours.includes(step) });
-  // "fail" at the loop's right, halfway up it.
+  // "fail" at the loop's left, halfway up it.
   words.push({ id: "loop", at: "loop", part: "loop", y: (turn + build) / 2, yours: false, text: "fail", ...loop });
   return { boxes, arrows, words };
 }

@@ -76,7 +76,6 @@ function BotRow({ bot, color, place, me, onOpen }: { bot: RepoReviewer; color: s
       </span>
       <RowPeople shared person={me} />
       <span className="task-time" />
-      <span className="task-actions" />
     </div>
   );
 }

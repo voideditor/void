@@ -12,7 +12,7 @@ declare module "react" {
 /**
  * A mode's diagram (docs/design.md, Ship button): square boxes with only a step's name in them, flowing down, every arrow as
  * long as the rest, "you click" at the right of a box that waits for your click, the fix loop forking from the middle of
- * Review's bottom, rounded, "fail" at its right and "pass" (or "always") under the fork. Another mode or setting, it changes
+ * Review's bottom, rounded, "fail" at its left and "pass" (or "still fails") under the fork, or halfway down the arrow with no loop. Another mode or setting, it changes
  * where it is: a box two share slides, one only one has fades, an arrow bends to where it now goes (a setting changes it
  * once it's clicked, never as it's pointed at).
  */

@@ -566,20 +566,20 @@ const savedThreads = () =>
   );
   check(await removeOn("No project"), "and its Remove… on, as any project's");
 
-  // ---- on the board, a task's ⋯ at its row's end
+  // ---- on the board, a task's ⋯ in its dot's place, its row's first column
   await openKanban("shop", { done: true });
   await longRow.waitFor();
   const rows = { project: shopRow, task: dbRow, long: longRow };
   // The board's column is wide (up to 1100): a long name's cut with an ellipsis once it doesn't fit.
   const cut = await longRow.locator(".label").evaluate((el) => ({ overflow: getComputedStyle(el).textOverflow, wrap: getComputedStyle(el).whiteSpace, hidden: getComputedStyle(el).overflowX }));
   check(cut.overflow === "ellipsis" && cut.wrap === "nowrap" && cut.hidden === "hidden", "a long task name is cut off with an ellipsis when it doesn't fit", cut);
-  const lastRight = {};
+  const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
-    lastRight[name] = Math.round((await box(row.locator(".row-buttons > button").last())).right);
+    const more = await box(row.locator(".task-state .row-buttons > button").last());
+    const state = await box(row.locator(".task-state"));
+    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round((state.left + state.right) / 2) };
   }
-  const taskRight = Math.round((await box(dbRow)).right);
-  // In from the row's right by its padding (10) and the buttons' margin (2), as in the sidebar.
-  check(new Set(Object.values(lastRight)).size === 1 && taskRight - lastRight.task <= 12, "a task's ⋯ is at its row's right end, lined up on every row", { lastRight, taskRight });
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.more === c.state), "a task's ⋯ is in its dot's place (its first column's middle), lined up on every row", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);

@@ -1,6 +1,6 @@
 import { ArrowUp, GitMerge, GitPullRequestArrow, Search } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type AnimationEvent } from "react";
-import { runs as actsAlone, SHIP, SHIP_ASKS, type ShipMode, type ShipState } from "../shared/ship";
+import { SHIP_ASKS, type ShipMode, type ShipState, type TakenStep } from "../shared/ship";
 import type { AppState, Worktree } from "../shared/types";
 import { api } from "./api";
 import { WHY } from "./ConnectGitHub";
@@ -51,26 +51,23 @@ const ICONS = { push: ArrowUp, pr: GitPullRequestArrow, merge: GitMerge, review:
 
 type Actions = Pick<ShellActions, "askWithSkill">;
 
-/** A click on the Swarm Manager's tab takes the step itself: one that opens the pull request in a mode that goes on by itself waits for it, then goes on; any other ends its run. */
-function after(ship: ShipState, projectId: string, tab: PrTab, action: ShipAction): (() => Promise<AppState>) | null {
-  if (action.do === "open" && actsAlone(ship.mode)) return () => api.startShipping(projectId, tab.worktree, true);
-  return ship.runs[tab.worktree] ? () => api.stopShipping(tab.worktree) : null;
-}
-
-/** What a click does: its step asked of the tab's agent (its skill attached); a mode that goes by itself, nothing. */
-function act(ship: ShipState, { projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction) {
-  // Manual push's Review: a run begun, what isn't committed committed and its commit reviewed, then Push.
-  if (action.do === "review") return void updateState(() => api.startShipping(projectId, tab.worktree, false));
-  if (action.do !== "push" && action.do !== "open" && action.do !== "merge") return;
+/**
+ * What a click does: Review, a round of the task's reviewers (main/ship.ts), now or once its agents are done; another step
+ * asked of the tab's agent, in its chat, as you'd ask it (its skill attached; GitHub connected first for a pull request's),
+ * on the Swarm Manager's tab kept as the step last asked, its turn going.
+ */
+function act({ projectId, tab, actions, base }: { projectId: string; tab: PrTab; actions: Actions; base: string | null }, action: ShipAction, open: number) {
+  if (action.do !== "step") return;
+  const { step } = action;
+  if (step === "review") return void updateState(() => api.shipAsked(tab.worktree, "review"));
   const own = tab.agent === null;
   const agents = own && tab.paths.length > 1;
-  const asks: Record<typeof action.do, Ask> = {
+  const asks: Record<Exclude<TakenStep, "review">, Ask> = {
     push: { text: SHIP_ASKS.push(agents), skills: ["push"] },
-    open: { why: WHY.createPr, text: SHIP_ASKS.open(agents, base), skills: ["create-pr"] },
-    merge: { why: WHY.mergePr, text: SHIP_ASKS.merge(action.do === "merge" ? action.number : 0), skills: ["merge-pr"] },
+    pr: { why: WHY.createPr, text: SHIP_ASKS.open(agents, base), skills: ["create-pr"] },
+    merge: { why: WHY.mergePr, text: SHIP_ASKS.merge(open), skills: ["merge-pr"] },
   };
-  const then = own ? after(ship, projectId, tab, action) : null;
-  actions.askWithSkill(projectId, tab.worktree, { ...asks[action.do], ...(then && { first: () => void updateState(then) }) });
+  actions.askWithSkill(projectId, tab.worktree, { ...asks[step], ...(own && { first: () => void updateState(() => api.shipAsked(tab.worktree, step)) }) });
 }
 
 /** Auto-push and Auto-merge, the modes that go by themselves to their end: picked, three shooting stars (docs/design.md, Ship button). */
@@ -86,12 +83,11 @@ interface Starfall {
 }
 
 /**
- * Where it sits: a mode that goes by itself, while nothing waits on your click, on the input box as its quiet tag, in the box's
- * own color; a step by hand (a mode you click, Auto-PR's Merge PR, a stopped run's step), the green button over it.
+ * Where it sits: while its agents work, or with nothing next, on the input box as its quiet tag, in the box's own color; its
+ * agents done and its next step yours to click, popped up, the green button over it.
  */
 const placed = (mode: ShipMode, view: ShipView | null) => {
-  // A mode that goes by itself, while nothing waits on your click; one you click, while its run's at it (Manual push's Review).
-  const attached = !!view && (SHIP[mode].auto ? !clickable(view.action) : view.action.do === "wait");
+  const attached = !!view && !view.popped;
   return { attached, starry: attached && STARRY.has(mode) };
 };
 
@@ -178,34 +174,43 @@ function ShootingStars({ landed }: { landed: () => void }) {
   );
 }
 
+/** Someone for Review to ask: its project's reviewers that review here, or the task's own reviewer agents. */
+function reviewersFor(state: AppState | undefined, projectId: string, worktree: string, pr: boolean): boolean {
+  if (!state) return false;
+  const bots = state.repoReviewers.some((r) => r.projectId === projectId && !r.when && r.runs.kind === "local");
+  return bots || state.threads.some((t) => t.role === "reviewer" && !t.cloudBot && !t.archivedAt && t.worktreePath === worktree && (pr || t.reviewWhen !== "pr"));
+}
+
 /**
- * Over the task's input box, centered (docs/design.md, Ship button): the round green button for the mode picked, its agent's
- * name after its words on an agent's tab ("Push (Agent 1)"), then its arrow, the modes' menu. None with nothing to ship. On the
- * Swarm Manager's tab, a mode that goes by itself is never clicked: it begins its run once it's shown idle with none (picked
- * since its work was done, or work made by hand), once for that work.
+ * Over the task's input box, centered (docs/design.md, Ship button): for the mode picked, while its agents work (or with
+ * nothing next) its quiet tag on the box; its agents done and its next step yours, the round green button, its words the
+ * step's (an agent's name after them on an agent's tab, "Push (Agent 1)"), Skip beside Review; then its arrow, the modes'
+ * menu. None with nothing to ship. On the Swarm Manager's tab, a step that's its own is asked by itself as its turn's over,
+ * or as it's shown idle with it (just picked, or as the app opens), once for that work.
  */
 export function ShipButton({ projectId, tab, ship, actions }: { projectId: string; tab: PrTab; ship: ShipState; actions: Actions }) {
   const statuses = useProjectStatus(projectId);
   const state = useAppState();
   // Where its pull request goes: its project's Merge into.
   const base = state?.projects.find((p) => p.id === projectId)?.defaultBranch ?? null;
-  // Its project's reviewers that review every commit here, for Manual push's Review.
-  const reviewers = !!state?.repoReviewers.some((r) => r.projectId === projectId && !r.when);
+  const reviewers = reviewersFor(state, projectId, tab.worktree, statuses?.[tab.worktree]?.merge === "pr-open");
   const own = tab.agent === null;
-  const view = viewOf(ship.mode, own ? ship.runs[tab.worktree] : undefined, workOf(statuses, tab.worktree, tab.paths, reviewers), own);
+  const shipWork = workOf(statuses, tab.worktree, tab.paths, reviewers);
+  const view = viewOf({ mode: ship.mode, settings: ship.settings[ship.mode], marks: own ? ship.marks[tab.worktree] : undefined, work: shipWork, own, idle: tab.idle });
   const begin = own && tab.idle && view?.action.do === "start";
-  const work = workKey(statuses, tab.paths);
+  // Its work as it is, in the mode and settings picked: any of them changed (a mode picked anywhere, Push anyway turned on), asked again.
+  const work = `${ship.mode} ${JSON.stringify(ship.settings[ship.mode])} ${workKey(statuses, tab.paths)}`;
   const motion = useShipMotion(ship.mode, placed(ship.mode, view));
   useEffect(() => {
     if (!begin || !beginsFor(tab.worktree, work)) return;
-    void updateState(() => api.startShipping(projectId, tab.worktree, false));
+    void updateState(() => api.shipIdle(projectId, tab.worktree));
   }, [begin, projectId, tab.worktree, work]);
   if (!view) return null;
   const Icon = ICONS[view.icon];
   const words = (label: string) => (tab.agent ? `${label} (${tab.agent})` : label);
   const off = !clickable(view.action);
   const main = (
-    <button type="button" className="ship-button-main" aria-disabled={off || undefined} data-none={view.action.do === "none" || undefined} onClick={() => act(ship, { projectId, tab, actions, base }, view.action)}>
+    <button type="button" className="ship-button-main" aria-disabled={off || undefined} onClick={() => act({ projectId, tab, actions, base }, view.action, shipWork.open?.number ?? 0)}>
       <span className="ship-button-face">
         <Icon size={14} />
         <span className="label">{words(view.label)}</span>
@@ -216,6 +221,11 @@ export function ShipButton({ projectId, tab, ship, actions }: { projectId: strin
     <span className="ship-button" data-mode={ship.mode} {...motion.look} onAnimationEnd={motion.ended}>
       {motion.fall.on && <ShootingStars key={motion.fall.run} landed={motion.landed} />}
       {view.tip ? <Tip label={view.tip}>{main}</Tip> : main}
+      {view.skip && (
+        <button type="button" className="ship-button-skip" onClick={() => void updateState(() => api.skipReview(tab.worktree))}>
+          Skip
+        </button>
+      )}
       <ShipMenu ship={ship} />
     </span>
   );

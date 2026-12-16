@@ -38,6 +38,15 @@ const isChats = (chats: Thread[]): chats is [Thread, ...Thread[]] => chats.lengt
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
  * agents'. Elsewhere, and for a chat without a folder (one in the backlog), each chat, with the agents linked to it.
  */
+/**
+ * When a task's chat last changed, as its row's time says: a reviewer's, its last review (its instructions, put there as it's
+ * made or saved to its project, and its link to the project's, aren't the task's work).
+ */
+function changedAt(t: Thread): number {
+  if (t.role !== "reviewer") return t.updatedAt;
+  return t.messages.length > 1 ? (t.messages.at(-1)?.createdAt ?? 0) : 0;
+}
+
 function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   const replying = new Set(state.replying);
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
@@ -61,7 +70,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
       worktreePath,
       group: taskStatus(chats, { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge }),
       // When it last changed, what its row says; when it was made or started, its place (byOrder).
-      at: Math.max(...chats.map((t) => t.updatedAt)),
+      at: Math.max(...chats.map(changedAt)),
       since: chat.startedAt ?? chat.createdAt,
       // Its agents finished since any of its chats was last shown: new to you (its row's blue dot).
       unread: Math.max(...chats.map((t) => t.finishedAt ?? 0)) > Math.max(...chats.map((t) => t.seenAt ?? 0)),

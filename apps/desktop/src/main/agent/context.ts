@@ -51,6 +51,8 @@ export interface TaskLead {
   task: string;
   projectId: string;
   model: string;
+  /** What it's told of the green button that ships the task's work: its mode, its steps and who takes each (main/ship.ts shipLines). */
+  ship: string[];
   /** The team the task was made in, which its branches' chats are in too. */
   teamId?: string;
 }

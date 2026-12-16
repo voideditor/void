@@ -11,6 +11,7 @@ import { startTask } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
+import { useNow } from "./clock";
 import { Tip } from "./Tip";
 import { NameIn } from "./ui/NameIn";
 
@@ -30,8 +31,8 @@ export type Row = { key: string; title: string; group: GroupId; status: Status; 
   | { kind: "remote"; task: RemoteTask }
 );
 
-export function since(at: number): string {
-  const seconds = Math.max(0, (Date.now() - at) / 1000);
+export function since(at: number, now = Date.now()): string {
+  const seconds = Math.max(0, (now - at) / 1000);
   const units: [string, number][] = [["y", 365 * 86400], ["w", 7 * 86400], ["d", 86400], ["h", 3600], ["m", 60]];
   for (const [unit, size] of units) if (seconds >= size) return `${Math.floor(seconds / size)}${unit}`;
   return "now";
@@ -59,9 +60,10 @@ interface TaskRowProps {
 }
 
 /**
- * As Linear's: its state's icon under its heading's (the same icon, In progress's dot saying what its agents are doing),
- * its title where its heading's name is, taking the room; then its pull requests, as far right as the rest lets them; its lines not committed,
- * its priority, who sees it and who made it, when it last changed, and its ⋯.
+ * As Linear's: its state's dot under its heading's icon (what its agents are doing), its ⋯ there in its place while it's
+ * pointed at; its title where its heading's name is, taking the room (over the cells after it with nothing in them), Run
+ * right after it on one not started; then its pull requests, as far right as the rest lets them; its lines not committed,
+ * its priority, who sees it and who made it, and when it last changed.
  */
 export function TaskRow({ row, menu, renaming, selected, current = false, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
@@ -87,9 +89,17 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
         onOpen();
       }}
     >
-      <RowState row={row} />
+      <span className="task-state">
+        <ActivityDot activity={activityOf(row)} />
+        {menu && (
+          <span className="row-buttons">
+            <MoreMenu entries={menu} />
+          </span>
+        )}
+      </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
+        {!renaming && <RunButton row={row} />}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
@@ -97,10 +107,7 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
       <span className="task-lines">{lines}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
-      <span className="task-time">{since(row.at)}</span>
-      <span className="task-actions">
-        <span className="row-buttons">{menu && <MoreMenu entries={menu} />}</span>
-      </span>
+      <RowTime at={row.at} />
     </div>
   );
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
@@ -113,26 +120,23 @@ function activityOf(row: Row): Activity | null {
   return row.unread ? "new" : null;
 }
 
-/**
- * Its dot, what its agents are doing (ActivityDot), and nothing more: its group's icon is its heading's alone. A task not
- * started (Backlog, Todo) has Run there on hover, which starts it.
- */
-function RowState({ row }: { row: Row }) {
-  const dot = <ActivityDot activity={activityOf(row)} />;
-  if (row.kind === "local" && (row.group === "backlog" || row.group === "todo")) {
-    const { chat } = row;
-    return (
-      <span className="task-state">
-        {dot}
-        <Tip label="Run">
-          <button type="button" className="row-button task-run" aria-label="Run" onClick={() => startTask(chat)}>
-            <Play size={14} />
-          </button>
-        </Tip>
-      </span>
-    );
-  }
-  return <span className="task-state">{dot}</span>;
+/** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */
+function RowTime({ at }: { at: number }) {
+  const now = useNow();
+  return <span className="task-time">{since(at, now)}</span>;
+}
+
+/** A task not started (Backlog, Todo): Run, right after its title while it's pointed at, which starts it. */
+function RunButton({ row }: { row: Row }) {
+  if (row.kind !== "local" || (row.group !== "backlog" && row.group !== "todo")) return null;
+  const { chat } = row;
+  return (
+    <Tip label="Run">
+      <button type="button" className="row-button task-run" aria-label="Run" onClick={() => startTask(chat)}>
+        <Play size={14} />
+      </button>
+    </Tip>
+  );
 }
 
 /** A push's icon (the green button's), or a pull request's in its state's color. */

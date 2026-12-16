@@ -1,16 +1,16 @@
-import { firstMode, firstShipSettings, settingValue, SHIP_MODES, type ShipMode, type ShipRun, type ShipSettings, type ShipState } from "../shared/ship";
+import { firstMode, firstShipSettings, settingValue, SHIP_MODES, type ShipMarks, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
 import { dataFile } from "./data";
 import { hasPullRequests } from "./github";
 import { emit } from "./ipc";
 
 /**
  * What a task's green button does, as kept (ship.json; docs/design.md, Ship button): the mode picked, if one's been; each
- * mode's settings where they've been changed; and the tasks' runs (main/ship.ts runs them), by their worktrees.
+ * mode's settings where they've been changed; and the tasks' marks (main/ship.ts: the step last asked, Review done or skipped), by their worktrees.
  */
 interface Saved {
   mode?: ShipMode;
   settings?: Partial<Record<ShipMode, Partial<ShipSettings>>>;
-  runs?: Record<string, ShipRun>;
+  marks?: Record<string, ShipMarks>;
   /** Its menu's been opened, ever (its arrow's dot gone). */
   opened?: true;
 }
@@ -49,29 +49,25 @@ export async function shipState(): Promise<ShipState> {
       if (known && kept !== null && kept !== undefined) Object.assign(settings[mode], { [known]: kept });
     }
   }
-  return { mode: saved.mode ?? suggested(), picked: saved.mode !== undefined, opened: saved.opened === true, settings, runs: saved.runs ?? {} };
+  return { mode: saved.mode ?? suggested(), picked: saved.mode !== undefined, opened: saved.opened === true, settings, marks: saved.marks ?? {} };
 }
 
 /** Its menu opened: kept, for good. */
 export const menuOpened = (): Promise<Saved> => file.change((saved) => ({ ...saved, opened: true }));
 
-/** A mode picked: kept. Every run's of the mode before it, so they go. */
-export const pickMode = (mode: ShipMode): Promise<Saved> => file.change((saved) => ({ ...saved, mode, runs: {} }));
+/** Each task's step asked last forgotten (a mode picked, a setting changed): what's next may be asked by itself again. */
+const unasked = (marks: Record<string, ShipMarks> = {}): Record<string, ShipMarks> => Object.fromEntries(Object.entries(marks).map(([worktree, { asked: _asked, ...kept }]) => [worktree, kept]));
+
+/** A mode picked: kept, each task's step asked last forgotten (its Review done or skipped kept: that's its work's). */
+export const pickMode = (mode: ShipMode): Promise<Saved> => file.change((saved) => ({ ...saved, mode, marks: unasked(saved.marks) }));
 
 export const setSetting = (mode: ShipMode, key: keyof ShipSettings, value: boolean | number): Promise<Saved> =>
-  file.change((saved) => ({ ...saved, settings: { ...saved.settings, [mode]: { ...saved.settings?.[mode], [key]: value } } }));
+  file.change((saved) => ({ ...saved, settings: { ...saved.settings, [mode]: { ...saved.settings?.[mode], [key]: value } }, marks: unasked(saved.marks) }));
 
-export const saveRun = (run: ShipRun): Promise<Saved> => file.change((saved) => ({ ...saved, runs: { ...saved.runs, [run.worktree]: run } }));
-
-/** A mode's settings changed: its runs that stopped look again, as if their work had moved on. */
-export const wakeRuns = (mode: ShipMode): Promise<Saved> =>
-  file.change((saved) => ({
-    ...saved,
-    runs: Object.fromEntries(Object.entries(saved.runs ?? {}).map(([worktree, { head: _head, ...run }]) => [worktree, run.mode === mode ? run : { ...run, ...(_head !== undefined && { head: _head }) }])),
-  }));
-
-export const dropRun = (worktree: string): Promise<Saved> =>
+/** A task's marks changed (main/ship.ts): kept; with none left, it's gone. */
+export const markTask = (worktree: string, change: (marks: ShipMarks) => ShipMarks): Promise<Saved> =>
   file.change((saved) => {
-    const { [worktree]: _gone, ...runs } = saved.runs ?? {};
-    return { ...saved, runs };
+    const { [worktree]: was, ...others } = saved.marks ?? {};
+    const now = change(was ?? {});
+    return { ...saved, marks: Object.keys(now).length > 0 ? { ...others, [worktree]: now } : others };
   });

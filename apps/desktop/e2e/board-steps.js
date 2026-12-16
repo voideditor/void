@@ -180,7 +180,7 @@ const reviewers = () => {
     probe.remove();
     return {
       centered: Math.abs(icon.left + icon.width / 2 - (dot.left + dot.width / 2)) <= 0.5,
-      alone: r.querySelectorAll(".task-state > *").length === 1 && !r.querySelector(".task-state svg"),
+      alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
       blue: getComputedStyle(mine).backgroundColor === blue,
@@ -192,24 +192,24 @@ const reviewers = () => {
     { states, under },
   );
 
-  // ---- a backlog task's Run, in that column, on hover (▶); its tooltip “Run”
-  const sendButton = row("Write the docs").locator('.task-state [aria-label="Run"]');
-  const sendHidden = await sendButton.evaluate((b) => getComputedStyle(b).visibility);
+  // ---- a backlog task's Run, right after its title, on hover (▶; no room kept for it else); its tooltip “Run”
+  const sendButton = row("Write the docs").locator('.task-title [aria-label="Run"]');
+  const sendHidden = await sendButton.evaluate((b) => getComputedStyle(b).display);
   await row("Write the docs").hover();
   const send = {
     hidden: sendHidden,
-    shown: await sendButton.evaluate((b) => getComputedStyle(b).visibility),
+    shown: await sendButton.evaluate((b) => getComputedStyle(b).display),
     // The pointing hand on it, the arrow on its row: a click on it isn't a click on the row.
     cursors: await sendButton.evaluate((b) => [getComputedStyle(b).cursor, getComputedStyle(b.closest(".task-row")).cursor]),
-    centered: await sendButton.evaluate((b) => {
-      const icon = b.closest(".kanban-group").querySelector(".kanban-heading .state-icon").getBoundingClientRect();
+    afterTitle: await sendButton.evaluate((b) => {
+      const label = b.closest(".task-title").querySelector(":scope > .label").getBoundingClientRect();
       const box = b.getBoundingClientRect();
-      return Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2)) <= 0.5;
+      return box.left > label.right && box.left - label.right <= 8.5;
     }),
     tip: await tipOf(sendButton),
     play: await sendButton.evaluate((b) => !!b.querySelector("svg.lucide-play")),
   };
-  check(same(send, { hidden: "hidden", shown: "visible", cursors: ["pointer", "default"], centered: true, tip: "Run", play: true }), "a backlog task's Run (▶): in its dot's column, under its heading's icon, shown on hover, the pointing hand on it (the row the arrow), its tooltip “Run”", send);
+  check(same(send, { hidden: "none", shown: "grid", cursors: ["pointer", "default"], afterTitle: true, tip: "Run", play: true }), "a backlog task's Run (▶): right after its title, shown on hover (no room kept for it else), the pointing hand on it (the row the arrow), its tooltip “Run”", send);
   await page.mouse.move(0, 0);
 
   // ---- its history: See history, its newest's icon (its branch's open pull request; a merged one's, on one whose newest is
@@ -365,7 +365,7 @@ const reviewers = () => {
     "its arrow: a toggle on the pull request's (PR and Merge picked), its three ways, keys 1 to 3; ← Push's three: Push, Auto-review, Auto-push",
     { menuOf, ways, pushWays },
   );
-  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Manual's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
+  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click", "you click"], switches: [] }), "beside them, Manual's card: Build, PR, Review, Merge down, you click at PR, at Review and at Merge; no switches (a mode you click has no fix loop)", before);
   check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click", "you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "← then 1 pressed: Manual push picked (no reviewers here: Push alone), the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();
@@ -472,7 +472,7 @@ const reviewers = () => {
   };
   await moveBy("Write the docs", "Todo");
   const inTodo = await until(async () => (await statusOf("Write the docs")).group === "todo" && thread("Write the docs")?.todo === true, 3000);
-  const todoSend = await row("Write the docs").locator('.task-state [aria-label="Run"]').count();
+  const todoSend = await row("Write the docs").locator('.task-title [aria-label="Run"]').count();
   await moveBy("Write the docs", "Backlog");
   const backAgain = await until(async () => (await statusOf("Write the docs")).group === "backlog" && !thread("Write the docs")?.todo, 3000);
   await moveBy("Tidy the logs", "Done");
@@ -605,7 +605,7 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "task-actions"], person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"], person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "sent: a local PR reviewer of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (shared, and who made it), GitHub not asked for",
     { made, itsPage, bot },
   );

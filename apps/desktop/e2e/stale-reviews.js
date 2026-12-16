@@ -102,6 +102,15 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
     fs.writeFileSync(path.join(SHOTS, `${name}.png`), Buffer.from(png, "base64"));
   };
+  const state = () => page.evaluate(() => window.api.getState());
+  // Its project's reviewers review nothing unasked: a task's swarm asks them (run_reviewers, as its Review does), here the mock's own call.
+  const askReviews = async () => {
+    const id = await until(async () => (await state()).threads.find((t) => t.worktreePath === TASK && !t.role && !t.reviewRun)?.id, 10000);
+    // Its last reply over first (run_reviewers waits on what it asked; a newer commit ends that), then a reply of its own,
+    // not waited for (as a chat's page asks one: its message saved, then replied to).
+    await until(async () => !(await state()).replying.includes(id), 30000);
+    await page.evaluate((threadId) => window.api.sendMessage(threadId, "/tool run_reviewers {}").then(() => void window.api.reply(threadId)), id);
+  };
   /** A commit's runs, once there are `count` and each is done. */
   const reviewedAll = (sha, count, ms = 40000) =>
     until(() => {
@@ -129,6 +138,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Cancel stale PR reviewers is on at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   await page.evaluate(({ projectId, TASK }) => window.api.createThread({ projectId, worktreePath: TASK, text: "Write the notes" }), { projectId, TASK });
+  await askReviews();
   const newest = await reviewedAll(planned[2], 3);
   await sleep(6000);
   check(
@@ -160,11 +170,12 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await toggle.getAttribute("aria-checked")) === "false", 5000);
   const turnedOff = { shown: await toggle.getAttribute("aria-checked"), saved: await page.evaluate(() => window.api.getCancelStaleReviews()), file: readJson(path.join(DATA, "pr-reviews.json"), {}), switches: await row.getByRole("switch").count() };
   check(turnedOff.shown === "false" && turnedOff.saved === false, "clicked, it's off, and saved so", turnedOff);
+  await askReviews();
   const older = await until(() => {
     const all = [...runsOf(planned[0]), ...runsOf(planned[1])];
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
   }, 40000);
-  check(!!older, "off: the older commits passed over are reviewed after all, by each reviewer", runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  check(!!older, "off, reviews asked again: the older commits passed over are reviewed after all, by each reviewer", runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]));
   await toggle.click();
   await until(() => readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale === true, 5000);
   await until(async () => (await toggle.getAttribute("aria-checked")) === "true", 5000);
@@ -177,6 +188,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   // the third never starts on it; the newer one's reviewed by all three
   await sleep(1100);
   const draft = commit("Draft: review slowly\n", "Draft the notes");
+  await askReviews();
   const drafting = await going(draft, 2);
   check(!!drafting && runsOf(draft).length === 2, "a commit being reviewed: two at once, the third waiting its turn", runsOf(draft).map((r) => [r.reviewer, r.review.state]));
   const draftChats = (drafting || []).map((r) => thread(r.chat));
@@ -184,6 +196,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await sleep(1100);
   const finished = commit("Finished\n", "Finish the notes");
   const madeAt = Date.now();
+  await askReviews();
   const canceled = await until(() => {
     const all = runsOf(draft);
     return all.length === 2 && all.every((r) => r.review.state === "canceled") && all;
@@ -206,10 +219,12 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   // ---- a commit two reviewers are at, amended: their reviews canceled; the amended one's reviewed instead
   await sleep(1100);
   const polish = commit("Polish: review slowly\n", "Polish the notes");
+  await askReviews();
   const polishing = await going(polish, 2);
   check(!!polishing, "another commit being reviewed, by two", runsOf(polish).map((r) => [r.reviewer, r.review.state]));
   await sleep(1100);
   const amended = commit("Polished\n", "Polish the notes well", { amend: true });
+  await askReviews();
   const rewritten = await until(() => {
     const all = runsOf(polish);
     return all.length === 2 && all.every((r) => r.review.state === "canceled") && all;

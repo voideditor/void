@@ -419,15 +419,23 @@ svg {
 .task-row:hover .row-buttons,
 .task-row[data-state="open"] .row-buttons,
 .task-row:has(.row-button[aria-expanded="true"]) .row-buttons,
-.task-row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-run,
-.task-run:focus-visible,
 .spec-line:hover .spec-buttons {
   visibility: visible;
 }
 
+/* Run, right after a title not started: there while its row's pointed at, no room kept for it else (its title's own). */
+.task-title > .task-run {
+  display: none;
+  flex: none;
+}
+
+.task-row:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-title > .task-run {
+  display: grid;
+}
+
 /* While a task's dragged, no Run shows: not on the rows it passes over, nor on the one held. */
-:is([data-dragging], .drag-stack) .task-row:hover .task-run {
-  visibility: hidden;
+:is([data-dragging], .drag-stack) .task-row:hover .task-title > .task-run {
+  display: none;
 }
 
 .row-button {
@@ -597,7 +605,8 @@ svg {
  * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
  * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
  * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
- * then its lines under 480.
+ * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's
+ * end is past it as past one with nothing in it.
  */
 .side-board {
   --kanban-inset: 12px;
@@ -606,21 +615,75 @@ svg {
 
 @container (max-width: 560px) {
   .side-board .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 56px 24px 14px 20px 32px 30px;
+    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
 
   .side-board .task-prs {
     display: none;
   }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
+    grid-column: title / priority;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
+    grid-column: title / share;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+    grid-column: title / person;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+    grid-column: title / time;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+    grid-column: title / end;
+  }
 }
 
 @container (max-width: 480px) {
   .side-board .list-item:is(.task-row, .bot-row) {
-    grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 24px 14px 20px 32px 30px;
+    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
 
   .side-board .task-lines {
     display: none;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
+    grid-column: title / share;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+    grid-column: title / person;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+    grid-column: title / time;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+    grid-column: title / end;
+  }
+}
+
+@container (max-width: 380px) {
+  .side-board .list-item:is(.task-row, .bot-row) {
+    grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share person] 20px [time end];
+  }
+
+  .side-board :is(.task-share, .task-time) {
+    display: none;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
+    grid-column: title / person;
+  }
+
+  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
+    grid-column: title / end;
   }
 }
 
@@ -855,7 +918,8 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-.task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.task-run) > .activity-dot {
+/* Pointed at (or its menu open), a row's ⋯ in its dot's place. */
+.task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.row-buttons) > .activity-dot {
   visibility: hidden;
 }
 
@@ -888,10 +952,6 @@ svg {
   .activity-dot[data-activity="running"] {
     animation: none;
   }
-}
-
-.task-run {
-  visibility: hidden;
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a

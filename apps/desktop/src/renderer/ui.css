@@ -587,22 +587,88 @@
 
 /*
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading; every row the same
- * columns (a bot's too, empty where it has nothing). Its state (32): a box as wide as a row button under its heading's
- * icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot or Send in it. Its title where
- * its heading's name is (--title-in), taking the room. Then, as far right as the rest lets them: its history (92, See
- * history from its left edge, its newest's icon), its lines (56, +N −M at its right end), its priority (24), who
- * sees it (14: the team, or just them), who made it (20, their face), when it last changed (32), and its ⋯ (30), on hover,
- * as far in from its end as from its background's top and bottom (5).
+ * columns (a bot's too, empty where it has nothing), each cell in its own, on the one line. Its state (32): a box as wide as
+ * a row button under its heading's icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot
+ * in it, and its ⋯ in the dot's place while it's pointed at. Its title where its heading's name is (--title-in), taking the
+ * room, and the room of every cell after it with nothing in it, up to the first with something (only what shows cuts it
+ * short). Then, as far right as the rest lets them: its history (92, See history from its left edge, its newest's icon), its
+ * lines (56, +N −M at its right end), its priority (24), who sees it (14: the team, or just them), who made it (20, their
+ * face), and when it last changed (32), 12 in from the row's end.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
-  grid-template-columns: calc(var(--title-in, 50px) - var(--inset-row) - 10px) minmax(0, 1fr) 92px 56px 24px 14px 20px 32px 30px;
+  grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs] 92px [lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   gap: 10px;
   height: auto;
   min-height: 36px;
-  padding: 0 0 0 var(--inset-row);
+  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
   border-radius: var(--radius-md);
+}
+
+.list-item:is(.task-row, .bot-row) > * {
+  grid-row: 1;
+}
+
+.task-state {
+  grid-column: state;
+}
+
+.task-title {
+  grid-column: title / prs;
+}
+
+.task-prs {
+  grid-column: prs;
+}
+
+.task-lines {
+  grid-column: lines;
+}
+
+.task-priority {
+  grid-column: priority;
+}
+
+.task-share {
+  grid-column: share;
+}
+
+.task-person {
+  grid-column: person;
+}
+
+.task-time {
+  grid-column: time;
+}
+
+.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty)) > .task-title {
+  grid-column: title / lines;
+}
+
+.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty)) > .task-title {
+  grid-column: title / priority;
+}
+
+.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
+  grid-column: title / share;
+}
+
+.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+  grid-column: title / person;
+}
+
+.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+  grid-column: title / time;
+}
+
+.list-item:is(.task-row, .bot-row):where(:has(> .task-prs:empty):has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+  grid-column: title / end;
+}
+
+/* On every project's board, a title with its project's name after it keeps to its own column: the names line up down the rows. */
+.list-item:is(.task-row, .bot-row) > .task-title:has(> .task-place) {
+  grid-column: title / prs;
 }
 
 .task-state {
@@ -612,6 +678,14 @@
   width: var(--control-sm);
   height: var(--control-sm);
   margin-right: -7px;
+}
+
+.task-state > * {
+  grid-area: 1 / 1;
+}
+
+.task-state > .row-buttons {
+  margin: 0;
 }
 
 .task-title {
@@ -695,8 +769,7 @@
   color: var(--muted);
 }
 
-.task-time,
-.task-actions {
+.task-time {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -706,10 +779,6 @@
   color: var(--faint);
   font-size: var(--text-sm);
   white-space: nowrap;
-}
-
-.task-actions {
-  gap: 4px;
 }
 
 /* A priority (Priority.tsx), as Linear draws it: its bars (none, its dashes) in --muted; urgent's in --busy. */
@@ -896,6 +965,10 @@
 
 [data-dragging] .task-row:hover .row-buttons {
   visibility: hidden;
+}
+
+[data-dragging] .task-row:hover .task-state > .activity-dot {
+  visibility: visible;
 }
 
 .list-detail {
@@ -1466,10 +1539,6 @@
   gap: 6px;
 }
 
-/* A mode with nothing to do (Push, everything pushed): its words, faded. */
-.ship-button-main[data-none] > .ship-button-face {
-  opacity: 0.6;
-}
 
 /* Its arrow, clearly a button of its own: a line of its words' color at half strength, a bolder chevron. */
 .ship-button-more {
@@ -1479,6 +1548,13 @@
   padding-right: 2px;
   border-left: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+
+/* Review's Skip, its next step taken as it is: a half of its own between its words and its arrow, as its arrow is. */
+.ship-button-skip {
+  padding: 0 10px;
+  border-left: 1px solid color-mix(in srgb, currentcolor 55%, transparent);
+  font: inherit;
 }
 
 /* Till its menu's first opened: a dot at its top right, --unread, ringed in the page's color so it stands off the green. */
@@ -1838,14 +1914,6 @@
   -webkit-app-region: no-drag;
 }
 
-.ship-menu[data-more] {
-  align-items: flex-start;
-}
-
-.ship-menu[data-more] > .ship-list {
-  box-sizing: border-box;
-  height: var(--ship-list);
-}
 
 /*
  * Its list: at its top a toggle (Segmented, with its words), which kind's three it shows, Push's or the pull request's, its
@@ -1903,10 +1971,6 @@
   place-items: center;
 }
 
-.ship-menu[data-more] .ship-head {
-  flex: none;
-  height: var(--ship-head);
-}
 
 .menu-choice > .menu-choice-icon {
   flex: none;
@@ -2136,8 +2200,10 @@
 }
 
 /* The loop's "fail": at its right, halfway up it. */
+/* "fail": at the loop's left (the loop 24 out from the boxes' left, at 28), its end 6 short of it. */
 .ship-words[data-at="loop"] {
-  left: 178px;
+  right: calc(216px - 28px + 6px);
+  left: auto;
 }
 
 .ship-diagram .off {

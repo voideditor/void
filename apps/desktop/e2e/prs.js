@@ -668,6 +668,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.press(".kanban .composer textarea", "Enter");
   const createPr = page.locator(".composer-suggestion .ship-button");
   await createPr.waitFor({ timeout: 10000 });
+  // Its agent's reply over (while it works, the button's its quiet tag), it pops up, its next step yours.
+  await until(async () => (await createPr.locator(".ship-button-main").innerText()).trim() === "Create PR", 20000);
   check((await createPr.locator(".ship-button-main").innerText()).trim() === "Create PR" && (await createPr.locator(".ship-button-main svg.lucide-git-pull-request-arrow").count()) === 1, "over its task's input box: Create PR, the pull request's icon before it", await createPr.innerText());
   await shot("light-create-pr");
   await createPr.locator(".ship-button-main").click();

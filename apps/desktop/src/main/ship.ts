@@ -1,94 +1,67 @@
 import type { FileUIPart } from "ai";
-import { gated, reviewsByClick, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
+import { gated, held, nextStep, roundsOf, roundsOut, SHIP, SHIP_ASKS, STEP_NAMES, STEPS, settingValue, yours, type ShipMarks, type ShipMode, type ShipSettings, type ShipWork, type TakenStep } from "../shared/ship";
 import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
-import { replyFailed, replyingThreads, specSent } from "./ai";
+import { replyingThreads, specSent } from "./ai";
 import { store } from "./data";
 import { git } from "./git";
-import { branchPullRequests, pullRequestChecks } from "./github";
+import { branchPullRequests } from "./github";
 import type { Handlers } from "./ipc";
 import { userMessage } from "./messages";
-import { headReviews, reviewClicked } from "./prReviews";
+import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
+import { roundOver, startRound } from "./reviewLoop";
 import { taskOf } from "./reviewers";
-import { dropRun, menuOpened, pickMode, saveRun, setSetting, shipState, wakeRuns } from "./shipStore";
+import { markTask, menuOpened, pickMode, setSetting, shipState } from "./shipStore";
 import { skillText } from "./skills";
 import { loadState, stateChanged } from "./state";
-import { branchRefs, defaultBranchOf, worktreeChanged } from "./status";
+import { branchRefs, defaultBranchOf, workSign, worktreeChanged } from "./status";
 import { runningSubagents } from "./tasks";
 
 /**
- * What ships a task's work by itself (docs/design.md, Ship button), on this computer: a run of the mode picked for each task
- * whose agents have just finished (or whose button was clicked), kept in ship.json. Each look, a run whose task is idle takes
- * its next step by asking the task's own agent in its chat, as the user would: commit what isn't, open the pull request,
- * push, fix what the project's reviewers here and the pull request's checks fail (Max loops times at most), then push or
- * merge once nothing fails (or anyway). One that can't go on stops, saying why, till its work moves on (a new commit), its
- * button's clicked, or its agent's written to again. Nothing's asked twice of the same commit, and nothing on the default
- * branch.
+ * The green button's steps taken by themselves (docs/design.md, Ship button): in a mode that goes by itself, once a task's
+ * turn's over (its agents all done), its next step that isn't yours to click is taken. Review is a round of all its reviewers
+ * (reviewLoop.ts), what fails sent back to its swarm, and again once its turn's over, as Fix failures and Max loops say; your
+ * click on Review takes one too. Push, Create PR and Merge are asked of its Swarm Manager in its chat, in the words your
+ * click says, a last step taken by itself only once its reviews pass (or anyway). Kept: the step last asked (one asked by
+ * itself never twice at one commit) and whether its turn's over, its last round, and the work its Review was done or
+ * skipped for.
  */
-const EVERY = Number(process.env.VOID_SHIP_EVERY) || 5000;
-/** A pull request just opened or pushed to has no checks for a moment: none listed isn't none coming till this long after. */
-const GRACE = EVERY * 6;
-/** A branch's pull requests and checks, asked GitHub for again only this long after. */
-const ASK_GITHUB_EVERY = EVERY * 2;
 
-type Ask = "commit" | "open" | "push" | "fix" | "ship";
-type Checks = Awaited<ReturnType<typeof pullRequestChecks>>;
-/** What each run's asked at its commit as it is: none asked twice of one commit. */
-const memos = new Map<string, { head: string; asks: Ask[] }>();
-/** The tasks asked something whose agent hasn't answered yet: that reply ending is the run's own, not new work. */
-const asked = new Set<string>();
-/**
- * The tasks whose agents have just finished (or whose button was just clicked): only then is what isn't committed theirs
- * to commit. Lines changed later, while the run waits, are the user's at work: left as they are, out of what's shipped.
- */
-const fresh = new Set<string>();
-/** When each task's commit was first seen as it is; its branch's pull requests and its checks as GitHub last said. */
-const seen = new Map<string, { head: string; at: number }>();
+/** A branch's pull requests, asked of GitHub again only this long after (or once a reply's ended: it may have opened one). */
+const ASK_GITHUB_EVERY = 10_000;
 const prsOf = new Map<string, { at: number; prs: PullRequestSummary[] }>();
-const checked = new Map<string, { at: number; checks: Checks }>();
 
-/** Where a run's task stands. */
-interface Place {
-  repo: string;
-  root: Thread;
-  head: string;
-  /** Lines not committed. */
-  dirty: boolean;
-  /** Commits of its own, not in the default branch. */
-  ahead: boolean;
-  /** Commits on its agents' branches not merged into it yet. */
-  agentsWork: boolean;
-  /** Origin has its branch as it is here. */
-  pushed: boolean;
-  /** Its branch's pull request, open or merged. */
-  pr: PullRequestSummary | undefined;
-  /** Its agents at work, or waiting on the user. */
-  busy: boolean;
-  /** The branch its pull request goes into (its project's Merge into). */
-  base: string;
+/**
+ * What changes a task's marks, one at a time in the order it came: the page's asks (a mode picked, a step clicked, a task shown
+ * idle) and a turn over, so a step's never asked twice at one commit by two at once.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+function inOrder<T>(work: () => Promise<T>): Promise<T> {
+  const done = queue.then(work, work);
+  queue = done.catch(() => {});
+  return done;
 }
 
-type Next = { do: "done" } | { do: "wait"; stage: ShipStage } | { do: "stop"; why: string } | { do: "ask"; ask: Ask; stage: ShipStage; text: string; skills: SkillId[] };
-const DONE: Next = { do: "done" };
-const stop = (why: string): Next => ({ do: "stop", why });
+type Task = { repo: string; root: Thread; chats: Thread[]; branch: string; base: string; projectId: string; origin: boolean };
 
-/** The run's task as it is now: its repository, chats and Swarm Manager, its branch and the default one; null if it's gone, on the default branch, or has no origin. */
-async function taskAt(run: ShipRun) {
-  const project = (await store.projects()).find((p) => p.id === run.projectId && !p.removedAt);
-  const chat = (await store.threads()).find((t) => t.worktreePath === run.worktree && !t.role && !t.archivedAt && !t.reviewRun && !isSideChat(t));
+/** The task at a worktree as it is now: its repository, chats and Swarm Manager, its branch and the default one, and whether it has an origin; null if it's gone or on the default branch. */
+async function taskAt(worktree: string, projectId: string): Promise<Task | null> {
+  const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
+  const chat = (await store.threads()).find((t) => t.worktreePath === worktree && !t.role && !t.archivedAt && !t.reviewRun && !isSideChat(t));
   const found = chat && (await taskOf(chat));
-  if (!project?.path || !found?.root || found.task !== run.worktree) return null;
+  if (!project?.path || !found?.root || found.task !== worktree) return null;
   const repo = project.path;
   const [branch, base, origin] = await Promise.all([
-    git(run.worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => ""),
+    git(worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => ""),
     defaultBranchOf(repo),
     git(repo, "remote", "get-url", "origin").then((out) => out.trim(), () => ""),
   ]);
   // Never the default branch: nothing's committed or pushed there unasked.
-  if (!branch || !base || branch === base || !origin) return null;
-  return { repo, root: found.root, chats: found.chats, branch, base };
+  if (!branch || !base || branch === base) return null;
+  return { repo, root: found.root, chats: found.chats, branch, base, projectId, origin: origin !== "" };
 }
 
+/** Any of its chats replying, waiting on the user, or with a subagent going: its turn's not over. */
 function busyIn(chats: Thread[]): boolean {
   const going = new Set(replyingThreads());
   const waiting = new Set(pendingRequests().map((r) => r.threadId));
@@ -96,14 +69,6 @@ function busyIn(chats: Thread[]): boolean {
   return chats.some((c) => going.has(c.id) || waiting.has(c.id) || (subagents[c.id] ?? 0) > 0);
 }
 
-/** Whether it has commits of its own (the default branch, here or on origin, hasn't them), and whether its agents' branches have commits it hasn't. */
-async function workOf({ repo, worktree, head, bases, agents }: { repo: string; worktree: string; head: string; bases: string[]; agents: string[] }) {
-  const ahead = await git(worktree, "rev-list", "--count", head, "--not", ...bases, "--").then((out) => Number(out.trim()) > 0, () => false);
-  const unmerged = await Promise.all(agents.map((dir) => git(dir, "rev-parse", "HEAD").then((sha) => git(repo, "merge-base", "--is-ancestor", sha.trim(), head).then(() => false, () => true), () => false)));
-  return { ahead, agentsWork: unmerged.includes(true) };
-}
-
-/** A branch's pull requests, asked of GitHub again once they're old (or a reply's ended since: it may have opened one). */
 async function pullRequestsOf(worktree: string, repo: string, branch: string): Promise<PullRequestSummary[]> {
   const kept = prsOf.get(worktree);
   if (kept && Date.now() - kept.at < ASK_GITHUB_EVERY) return kept.prs;
@@ -112,130 +77,41 @@ async function pullRequestsOf(worktree: string, repo: string, branch: string): P
   return prs;
 }
 
-async function placeOf(run: ShipRun): Promise<Place | null> {
-  const task = await taskAt(run);
-  if (!task) return null;
-  const { repo, branch, base, chats } = task;
-  const pr = SHIP[run.mode].kind === "pr";
-  const [refs, status, prs] = await Promise.all([branchRefs(repo), git(run.worktree, "status", "--porcelain").catch(() => ""), pr ? pullRequestsOf(run.worktree, repo, branch) : []]);
-  const head = refs.get(`refs/heads/${branch}`);
-  if (!head) return null;
-  const bases = [`refs/heads/${base}`, `refs/remotes/origin/${base}`].filter((ref) => refs.has(ref));
-  const agents = [...new Set(chats.flatMap((c) => (c.worktreePath && c.worktreePath !== run.worktree ? [c.worktreePath] : [])))];
-  const work = await workOf({ repo, worktree: run.worktree, head, bases, agents });
-  return { repo, root: task.root, head, dirty: status.trim() !== "", ...work, pushed: refs.get(`refs/remotes/origin/${branch}`) === head, pr: prs.find((p) => p.state !== "CLOSED"), busy: busyIn(chats), base };
+/** Whether its agents' branches have commits it hasn't: they're merged in as it's pushed or made a pull request of. */
+async function agentsWorkIn(worktree: string, { repo, chats }: Task, head: string): Promise<boolean> {
+  const dirs = [...new Set(chats.flatMap((c) => (c.worktreePath && c.worktreePath !== worktree ? [c.worktreePath] : [])))];
+  const unmerged = await Promise.all(dirs.map((dir) => git(dir, "rev-parse", "HEAD").then((sha) => git(repo, "merge-base", "--is-ancestor", sha.trim(), head).then(() => false, () => true), () => false)));
+  return unmerged.includes(true);
 }
 
-/** Its pull request's checks: asked of GitHub again once they're old, or it has a new commit. */
-async function checksOf(worktree: string, repo: string, number: number, head: string): Promise<Checks> {
-  const kept = checked.get(worktree);
-  if (kept && seen.get(worktree)?.head === head && Date.now() - kept.at < ASK_GITHUB_EVERY) return kept.checks;
-  const checks = await pullRequestChecks(repo, number);
-  checked.set(worktree, { at: Date.now(), checks });
-  return checks;
+/** The task's work, as its next step's read from it (the page reads it from the task's status the same way), and its agents' work. */
+async function workAt(worktree: string, at: Task): Promise<ShipWork & { agents: boolean }> {
+  const [refs, status, prs, bots, sign] = await Promise.all([branchRefs(at.repo), git(worktree, "status", "--porcelain").catch(() => ""), pullRequestsOf(worktree, at.repo, at.branch), repoReviewers.localOf(at.projectId), workSign(worktree)]);
+  const head = refs.get(`refs/heads/${at.branch}`) ?? null;
+  const bases = [`refs/heads/${at.base}`, `refs/remotes/origin/${at.base}`].filter((ref) => refs.has(ref));
+  const ahead = head !== null && (await git(worktree, "rev-list", "--count", head, "--not", ...bases, "--").then((out) => Number(out.trim()) > 0, () => false));
+  const agents = head !== null && (await agentsWorkIn(worktree, at, head));
+  const pr = prs.find((p) => p.headRefName === at.branch && p.state !== "CLOSED");
+  const dirty = status.trim() !== "";
+  return {
+    dirty,
+    unpushed: ahead && refs.get(`refs/remotes/origin/${at.branch}`) !== head,
+    changed: dirty || ahead || agents,
+    open: pr?.state === "OPEN" ? { number: pr.number } : null,
+    merged: pr?.state === "MERGED",
+    // Someone a round asks: its project's reviewers, its reviewer agents (those of its pull request once it's open).
+    reviewers: bots.length > 0 || at.chats.some((c) => c.role === "reviewer" && !c.cloudBot && (c.reviewWhen !== "pr" || pr?.state === "OPEN")),
+    head,
+    sign: head === null ? null : sign,
+    agents,
+  };
 }
 
-/** What fails now: what the project's reviewers here found in its newest commit and, with a pull request, its checks that failed. */
-interface Failures {
-  going: boolean;
-  /** Whether the project has reviewers here that review its newest commit (none: nothing's reviewed). */
-  reviewed: boolean;
-  /** Each failed review: its reviewer, what it found. */
-  reviews: string[];
-  /** The checks that failed, by name. */
-  checks: string[];
-}
-
-async function failuresOf(run: ShipRun, at: Place): Promise<Failures> {
-  const local = await headReviews(run.projectId, run.worktree);
-  const reviews = local.failed.map((r) => `${r.reviewer}: ${r.summary}${r.critique ? `\n\n${r.critique}` : ""}`);
-  const reviewed = local.commit !== null;
-  if (SHIP[run.mode].kind !== "pr" || !at.pr) return { going: local.going, reviewed, reviews, checks: [] };
-  const checks = await checksOf(run.worktree, at.repo, at.pr.number, at.head);
-  if (seen.get(run.worktree)?.head !== at.head) seen.set(run.worktree, { head: at.head, at: Date.now() });
-  const fresh = Date.now() - (seen.get(run.worktree)?.at ?? 0) < GRACE;
-  if (!checks) return { going: local.going, reviewed, reviews, checks: [] };
-  return { going: local.going || checks.going || (checks.count === 0 && fresh), reviewed, reviews, checks: checks.failed };
-}
-
-/** How its reviews (and a pull request's checks) went, as its button's tooltip says it once they're done and its last step's yours. */
-function reviewsWent({ reviews, checks, reviewed }: Failures): string {
-  if (reviews.length + checks.length > 0) return stillFails(reviews.length, checks.length);
-  return reviewed ? "Reviews passed" : "No reviewers";
-}
-
-/** Why it stopped, what still fails. */
-function stillFails(reviews: number, checks: number): string {
-  if (checks === 0) return reviews === 1 ? "A review still fails" : "Reviews still fail";
-  if (reviews === 0) return checks === 1 ? "A check still fails" : "Checks still fail";
-  return "Reviews and checks still fail";
-}
-
-/** The pull request there and its branch pushed, for a mode that makes one: what's next till they are, else null. */
-function opened(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next | null {
-  if (SHIP[run.mode].kind !== "pr") return null;
-  if (!at.pr) {
-    // Create PR's is asked by its button's click: a run begun by it waits for that one, any other is done.
-    if (run.mode === "pr") return again("open") ? stop("The pull request was not opened") : DONE;
-    return again("open") ? stop("The pull request was not opened") : { do: "ask", ask: "open", stage: "opening", text: SHIP_ASKS.open(at.agentsWork, at.base), skills: ["create-pr"] };
-  }
-  if (at.pushed && !at.agentsWork) return null;
-  const text = at.agentsWork ? SHIP_ASKS.push(true) : "Push this branch, so its pull request has its commits.";
-  return again("push") ? stop("Commits not pushed") : { do: "ask", ask: "push", stage: "pushing", text, skills: ["push"] };
-}
-
-/** What fails, fixed (once a commit, Max loops times at most); else, where its last step waits for everything to pass, it stops. */
-function fixed(run: ShipRun, { reviews, checks }: Failures, settings: ShipSettings, again: (ask: Ask) => boolean): Next | null {
-  if (reviews.length + checks.length === 0) return null;
-  if (settings.fix && run.rounds < settings.loops && !again("fix")) {
-    const found = [...reviews, ...(checks.length > 0 ? [`These checks failed on the pull request: ${checks.join(", ")}. Read what they said with gh.`] : [])];
-    const then = SHIP[run.mode].kind === "pr" ? "commit and push" : "commit";
-    const text = `Reviews found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
-    return { do: "ask", ask: "fix", stage: "fixing", text, skills: [] };
-  }
-  if (gated(run.mode) && !settings.anyway) return stop(stillFails(reviews.length, checks.length));
-  return null;
-}
-
-/** Its last step, taken by itself: pushed, or its pull request merged. */
-function shipped(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next {
-  if (SHIP[run.mode].kind === "push") return again("ship") ? stop("Not pushed") : { do: "ask", ask: "ship", stage: "shipping", text: SHIP_ASKS.push(at.agentsWork), skills: ["push"] };
-  return again("ship") ? stop("Not merged") : { do: "ask", ask: "ship", stage: "shipping", text: SHIP_ASKS.merge(at.pr?.number ?? 0), skills: ["merge-pr"] };
-}
-
-/** Its reviews (and checks) waited on; what fails, fixed; then its last step, where the mode takes it. */
-async function reviewed(run: ShipRun, at: Place, settings: ShipSettings, again: (ask: Ask) => boolean): Promise<Next> {
-  // Manual push: its commit's reviewed only as your click asks (that click began this run).
-  if (reviewsByClick(run.mode)) reviewClicked(at.head);
-  const found = await failuresOf(run, at);
-  if (found.going) return { do: "wait", stage: "reviewing" };
-  const fixing = fixed(run, found, settings, again);
-  if (fixing) return fixing;
-  if (gated(run.mode)) return shipped(run, at, again);
-  // Auto-review's push and Auto-PR's merge are yours: it waits for your click (its button the step by hand again), saying
-  // how its reviews (and checks) went; till then, its tag.
-  return stop(reviewsWent(found));
-}
-
-/** Nothing left to ship: its pull request merged, or nothing it has isn't where it goes. */
-function shipless(run: ShipRun, at: Place): boolean {
-  const { kind } = SHIP[run.mode];
-  if (kind === "pr" && at.pr?.state === "MERGED") return true;
-  if (at.dirty || at.agentsWork) return false;
-  return !at.ahead || (kind === "push" && at.pushed);
-}
-
-async function decide(run: ShipRun, at: Place, settings: ShipSettings): Promise<Next> {
-  const { auto } = SHIP[run.mode];
-  const memo = memos.get(run.worktree);
-  const again = (ask: Ask) => memo?.head === at.head && memo.asks.includes(ask);
-  if (shipless(run, at)) return DONE;
-  if (replyFailed(at.root.id)) return stop("The reply failed");
-  // A run your click began (Manual push's Review) goes once: stopped, new work (a newer commit) waits for your click again.
-  if (!auto && run.stage === "stopped" && run.head !== at.head) return DONE;
-  // What isn't committed is no reviewer's to review: a run (begun by itself, or by your click) has it committed first.
-  if (at.dirty) return again("commit") ? stop("Changes not committed") : { do: "ask", ask: "commit", stage: "committing", text: SHIP_ASKS.commit, skills: [] };
-  return opened(run, at, again) ?? reviewed(run, at, settings, again);
+/** What a step asked by itself says, and the skills it follows: the words of your click on it (ShipButton's act). */
+function askOf(step: Exclude<TakenStep, "review">, work: ShipWork & { agents: boolean }, base: string): { text: string; skills: SkillId[] } {
+  if (step === "push") return { text: SHIP_ASKS.push(work.agents), skills: ["push"] };
+  if (step === "pr") return { text: SHIP_ASKS.open(work.agents, base), skills: ["create-pr"] };
+  return { text: SHIP_ASKS.merge(work.open?.number ?? 0), skills: ["merge-pr"] };
 }
 
 /** Says `text` in the chat as the user, the skills it follows attached as files (as its button attaches them), and has it replied to. */
@@ -253,109 +129,143 @@ async function ask(threadId: string, text: string, skills: SkillId[]): Promise<v
   specSent(threadId, sent);
 }
 
-/** A run moved: the page's told, and reads its task's status again (its button follows it, in a window not shown too). */
+/** A task's marks changed: the page's told, and reads its task's status again (its button follows it, in a window not shown too). */
 function changed(worktree: string): void {
   stateChanged();
   worktreeChanged(worktree);
 }
 
-const forget = (worktree: string) => {
-  for (const kept of [memos, seen, checked, prsOf]) kept.delete(worktree);
-  asked.delete(worktree);
-  fresh.delete(worktree);
-};
-
-async function drop(worktree: string): Promise<void> {
-  forget(worktree);
-  await dropRun(worktree);
+/**
+ * The task's turn over (its agents all done, no round going): its next step taken, as the mode says. Review: a round, by
+ * itself in a mode that goes by itself (till it's had its rounds: then it's yours), or as your click asked it. Another step:
+ * asked of its Swarm Manager by itself, unless it's yours to click, held (its reviews failed, Push anyway off), or asked at
+ * this commit already, by itself or by your click (its swarm didn't take it: then it's the button's, yours).
+ */
+async function goOn(worktree: string, projectId: string): Promise<void> {
+  const { mode, settings, marks } = await shipState();
+  const at = await taskAt(worktree, projectId);
+  const mark = marks[worktree];
+  if (!at || busyIn(at.chats) || mark?.round?.going) return;
+  const work = await workAt(worktree, at);
+  const step = nextStep(mode, work, mark);
+  const seen = { mode, settings: settings[mode], mark, work };
+  if (step === "review") return review(worktree, projectId, seen);
+  if (!step || !at.origin || !byItself(step, seen)) return;
+  const said = askOf(step, work, at.base);
+  await markTask(worktree, (m) => ({ ...m, asked: { step, head: work.head ?? "", by: "itself" } }));
+  await ask(at.root.id, said.text, said.skills);
   changed(worktree);
 }
 
-/** As it goes on: no reason it stopped, nor the commit it stopped at. */
-const going = ({ why: _why, head: _head, ...run }: ShipRun, stage: ShipStage, rounds: number): ShipRun => ({ ...run, stage, rounds });
+type Seen = { mode: ShipMode; settings: ShipSettings; mark: ShipMarks | undefined; work: ShipWork };
 
-/** A run's next step, if its task is idle: taken, or waited for; done, it's gone. Stopped, it waits for you till its work moves on. */
-async function step(run: ShipRun): Promise<void> {
-  const place = await placeOf(run);
-  if (!place) return drop(run.worktree);
-  if (place.busy) return;
-  const justDone = fresh.delete(run.worktree);
-  const at = { ...place, dirty: place.dirty && justDone };
-  const next = await decide(run, at, (await shipState()).settings[run.mode]);
-  if (next.do === "done") return drop(run.worktree);
-  if (run.stage === "stopped" && run.head === at.head) return;
-  if (next.do === "wait" && next.stage === run.stage) return;
-  if (next.do !== "ask") {
-    await saveRun(next.do === "stop" ? { ...going(run, "stopped", run.rounds), why: next.why, head: at.head } : going(run, next.stage, run.rounds));
-    return changed(run.worktree);
-  }
-  const memo = memos.get(run.worktree);
-  memos.set(run.worktree, { head: at.head, asks: [...(memo?.head === at.head ? memo.asks : []), next.ask] });
-  asked.add(run.worktree);
-  await saveRun(going(run, next.stage, run.rounds + (next.ask === "fix" ? 1 : 0)));
-  await ask(at.root.id, next.text, next.skills);
-  changed(run.worktree);
+/** Review: its round, by itself in a mode that goes by itself (till it's had its rounds: then it's yours), or as your click asked it. */
+async function review(worktree: string, projectId: string, { mode, settings, mark, work }: Seen): Promise<void> {
+  const clicked = mark?.asked?.step === "review" && !mark.asked.over;
+  if (!clicked && (yours(mode, "review") || roundsOut(mode, settings, mark))) return;
+  if (clicked) await markTask(worktree, (m) => ({ ...m, ...(m.asked && { asked: { ...m.asked, over: true as const } }) }));
+  // Your click's round says what fails; one taken by itself, as its mode's Fix failures says.
+  if (await startRound(worktree, projectId, { settings: clicked ? null : settings, pr: work.open !== null })) changed(worktree);
 }
 
-/** Looks asked for, and whether one's going. */
-let looks = 0;
-let looking = false;
-/** Every run, a step each, one after another; asked for meanwhile, once more after. */
-async function look(): Promise<void> {
-  looks++;
-  if (looking) return;
-  looking = true;
-  try {
-    for (let done = 0; done < looks; ) {
-      done = looks;
-      for (const run of Object.values((await shipState()).runs)) await step(run).catch((err: unknown) => console.error(`couldn't ship ${run.worktree}:`, err));
-    }
-  } finally {
-    looking = false;
-  }
+/** Push, Create PR or Merge taken by itself now: a mode that goes by itself, not yours, not held, not asked at this commit already. */
+function byItself(step: Exclude<TakenStep, "review">, { mode, settings, mark, work }: Seen): boolean {
+  const last = mark?.asked;
+  return SHIP[mode].auto && !yours(mode, step) && !held(mode, settings, work, mark) && !(last?.step === step && last.head === (work.head ?? ""));
 }
 
-/** From now on, the runs left from before too. */
-export function watchShipping(): void {
-  setInterval(() => void look(), EVERY);
+/** The project a task's in, by its Swarm Manager. */
+const projectOf = async (worktree: string): Promise<string | null> => (await store.threads()).find((t) => t.worktreePath === worktree && !t.role && !t.reviewRun && !isSideChat(t))?.projectId ?? null;
+
+/** How often rounds going are looked at: one the app quit during (its reviewers' replies gone), or waiting on its project's reviewers too long. */
+const ROUNDS_EVERY = 60_000;
+
+/** From now on (and now): each task's round going looked at every so often, over once its reviewers are all done or it's waited too long. */
+export function watchRounds(): void {
+  const look = async () => {
+    for (const [task, mark] of Object.entries((await shipState()).marks)) if (mark.round?.going) await reviewEnded(task);
+  };
+  void look().catch((err: unknown) => console.error("couldn't look at review rounds:", err));
+  setInterval(() => void look().catch((err: unknown) => console.error("couldn't look at review rounds:", err)), ROUNDS_EVERY);
 }
 
-async function begin(run: ShipRun): Promise<void> {
-  await saveRun(run);
-  changed(run.worktree);
-  void look();
+/** A reviewer's reply ended, or a project reviewer's verdict came: the task's round may be over, and then its next step's taken. */
+export function reviewEnded(task: string): Promise<void> {
+  return inOrder(async () => {
+    const projectId = await projectOf(task);
+    if (!projectId || !(await roundOver(task, projectId))) return;
+    changed(task);
+    await goOn(task, projectId);
+  });
 }
+
+/** The commit a task's branch is at. */
+const headOf = (worktree: string): Promise<string> => git(worktree, "rev-parse", "HEAD").then((out) => out.trim(), () => "");
 
 /**
- * A chat's reply ended. One the run asked for is the run's own: it goes on at once. Any other is new work: in a mode that
- * does something by itself, the task's run starts (or starts over, its rounds too).
+ * A chat's reply ended. A reviewer agent's: its task's round may be over. Another of the task's, the last of its agents at
+ * work: its turn's over, so the step it was asked is done (a Review's, once its round's begun), and its next's taken, as the
+ * mode says.
  */
 export async function replyEnded(threadId: string): Promise<void> {
   const thread = await store.thread(threadId);
-  const found = thread && !thread.reviewRun && thread.role !== "reviewer" ? await taskOf(thread) : null;
+  const found = thread && !thread.reviewRun ? await taskOf(thread) : null;
   if (!thread?.projectId || !found?.root) return;
   const { task } = found;
+  if (thread.role === "reviewer") return reviewEnded(task);
+  const { projectId } = thread;
   // It may have opened a pull request.
   prsOf.delete(task);
-  if (asked.has(task)) {
-    if (thread.id === found.root.id) asked.delete(task);
-    fresh.add(task);
-    return void look();
-  }
-  const { mode, runs } = await shipState();
-  const run: ShipRun = { worktree: task, projectId: thread.projectId, mode, stage: "reviewing", rounds: 0 };
-  if (!actsAlone(mode) || !(await placeOf(run))) return runs[task] ? drop(task) : undefined;
-  forget(task);
-  fresh.add(task);
-  await begin(run);
+  await inOrder(async () => {
+    const at = await taskAt(task, projectId);
+    if (!at || busyIn(at.chats)) return;
+    const asked = (await shipState()).marks[task]?.asked;
+    if (asked && !asked.over && asked.step !== "review") {
+      await markTask(task, (m) => ({ ...m, ...(m.asked && { asked: { ...m.asked, over: true as const } }) }));
+      changed(task);
+    }
+    // A round whose reviewers all ended as its swarm worked: over now.
+    if (await roundOver(task, projectId)) changed(task);
+    await goOn(task, projectId);
+  });
 }
 
-/** The page's asks, one at a time in the order they came: a mode picked, then its run begun, never the other way round. */
-let queue: Promise<unknown> = Promise.resolve();
-function inOrder<T>(work: () => Promise<T>): Promise<T> {
-  const done = queue.then(work, work);
-  queue = done.catch(() => {});
-  return done;
+/** What the Swarm Manager's told of the button (agent/index.ts): its mode, its steps and who takes each, its settings, its last round, a Review skipped. */
+export async function shipLines(worktree: string | null): Promise<string[]> {
+  if (!worktree) return [];
+  const { mode, settings, marks } = await shipState();
+  const steps = STEPS[SHIP[mode].kind];
+  const names = (list: TakenStep[]) => list.map((s) => STEP_NAMES[s]).join(", then ");
+  const byItself = steps.filter((s) => !yours(mode, s));
+  const set = settings[mode];
+  const mark = marks[worktree];
+  const sign = await workSign(worktree);
+  return [
+    `This task's work is shipped with the green button over the user's input box, in the mode they picked, ${SHIP[mode].name} (${SHIP[mode].description}): after your work, ${names(steps)}.`,
+    byItself.length > 0 ? `${names(byItself)}: taken by the app as soon as your turn's over (your agents all done); the rest the user clicks.` : "The user clicks each step.",
+    "Review is the app's: a round of all your reviewers (your reviewer agents, given your work, and the project's reviewers, given your newest commit); what fails comes to you as a message. Commit your work before your turn ends: the project's reviewers review commits.",
+    SHIP[mode].auto && set.fix
+      ? `Fix failures is on: fix what a round finds, and commit; once your turn's over it's reviewed again, ${roundsOf(set)} rounds at most.`
+      : "What a round finds, say; don't fix it unless the user asks.",
+    ...gateLines(mode, set),
+    ...roundLines(mark, sign),
+    "Push, Create PR and Merge come to you as the user's words (the button's). You can run your reviewers yourself too (run_reviewers), whenever you want them.",
+  ];
+}
+
+/** Its last step's wait, in the two that take it themselves: for the reviews to pass, or none (anyway). */
+function gateLines(mode: ShipMode, settings: ShipSettings): string[] {
+  if (!gated(mode)) return [];
+  const last = STEP_NAMES[STEPS[SHIP[mode].kind].at(-1) ?? "push"];
+  return [settings.anyway ? `${last} is asked of you whatever the reviews say (anyway is on).` : `${last} is asked of you only once the reviews pass.`];
+}
+
+/** Its last round, for its work as it is now (passed, or who failed it); its Review skipped for it. */
+function roundLines(mark: ShipMarks | undefined, sign: string): string[] {
+  const round = mark?.round && !mark.round.going && mark.reviewed === sign ? mark.round : null;
+  const failed = round?.failed ?? [];
+  const said = round ? [failed.length > 0 ? `The last round (${round.n}) failed your work as it is now: ${failed.join(", ")}.` : "The last round passed your work as it is now."] : [];
+  return [...said, ...(mark?.skipped === sign ? ["The user skipped Review for your work as it is now."] : [])];
 }
 
 export const shipHandlers = {
@@ -365,7 +275,6 @@ export const shipHandlers = {
   },
   setShipMode: (mode) =>
     inOrder(async () => {
-      for (const worktree of Object.keys((await shipState()).runs)) forget(worktree);
       await pickMode(mode);
       return loadState();
     }),
@@ -374,27 +283,37 @@ export const shipHandlers = {
       const kept = settingValue(key, value);
       if (kept === null) throw new Error(`${key} can't be ${String(value)}.`);
       await setSetting(mode, key, kept);
-      await wakeRuns(mode);
-      void look();
       return loadState();
     }),
-  // Its button clicked in a mode that goes by itself (or shown idle with no run): its run starts now, what isn't committed its
-  // agent's. `opening`: the click just asked for its pull request (Create PR), so the run waits for that reply rather than
-  // ask again.
-  startShipping: (projectId, worktree, opening) =>
+  // Its button clicked: kept as the step last asked, its turn going. Review: its round, now, or once its swarm's turn's over;
+  // another step, the page asked it of the task's Swarm Manager (as you'd ask it, GitHub connected first for a pull request's).
+  shipAsked: (worktree, step) =>
     inOrder(async () => {
-      forget(worktree);
-      if (opening) asked.add(worktree);
-      else fresh.add(worktree);
-      const { mode } = await shipState();
-      if (opening) memos.set(worktree, { head: (await git(worktree, "rev-parse", "HEAD").catch(() => "")).trim(), asks: ["open"] });
-      await begin({ worktree, projectId, mode, stage: opening ? "opening" : "reviewing", rounds: 0 });
+      const head = await headOf(worktree);
+      await markTask(worktree, (m) => ({ ...m, asked: { step, head, by: "you" } }));
+      const projectId = step === "review" ? await projectOf(worktree) : null;
+      if (projectId) await goOn(worktree, projectId);
+      changed(worktree);
       return loadState();
     }),
-  // Its button clicked where the click itself takes the step (Push, Merge PR, or one a stopped run would have): its run's done.
-  stopShipping: (worktree) =>
+  // Review skipped (its Skip), for the work as it is: its next step, the one after (taken by itself, as the mode says).
+  skipReview: (worktree) =>
     inOrder(async () => {
-      await drop(worktree);
+      const sign = await workSign(worktree);
+      await markTask(worktree, (m) => ({ ...m, skipped: sign }));
+      const projectId = await projectOf(worktree);
+      if (projectId) await goOn(worktree, projectId);
+      changed(worktree);
+      return loadState();
+    }),
+  // Shown idle with work, in a mode that goes by itself (just picked, or as the app opens): its next step asked by itself, as
+  // its turn's over; its status read again, either way.
+  shipIdle: (projectId, worktree) =>
+    inOrder(async () => {
+      // Its pull requests asked of GitHub again too: one opened meanwhile, by hand.
+      prsOf.delete(worktree);
+      await goOn(worktree, projectId);
+      changed(worktree);
       return loadState();
     }),
 } satisfies Partial<Handlers>;

@@ -106,8 +106,11 @@
   animation: pv-star-turn 50s linear infinite;
 }
 
+/* Coarser by its cells' size, never by being bigger than the star: Safari cuts what blends and turns on a layer of its own
+   to the star's box, not its circle, so a layer past the star showed as a square round it. Inside it, its own corners cut
+   it round; the star itself isn't cut, which would cut its corona too. */
 .pv-star > i.two {
-  scale: 1.4;
+  background-size: 140%;
   mix-blend-mode: multiply;
   opacity: 0.55;
   animation-duration: 70s;

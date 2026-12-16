@@ -287,7 +287,7 @@ its pull request open; a mode you click with nothing to do then says its name, f
 push", "Nothing to merge"), clicked nothing; one that goes by itself stays as it always is, not faded, its tooltip what it
 does ("Pushes if tests pass"), waiting for work: it never goes as modes are picked.
 
-Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, Create PR for someone whose GitHub account has
+Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, Manual PR for someone whose GitHub account has
 ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push, Push too where that
 can't be told.
 
@@ -295,7 +295,7 @@ can't be told.
 | --- | --- | --- | --- |
 | Push | Pushes when you click | Build, Test, Push | Push |
 | Auto-push | Pushes if tests pass | Build, Test, Push | none |
-| Create PR | Opens a PR and merges when you click | Build, PR, Test, Merge | PR, then Merge |
+| Manual PR | Opens a PR and merges when you click | Build, PR, Test, Merge | PR, then Merge |
 | Auto-PR | Opens a PR by itself | Build, PR, Test, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if tests pass | Build, PR, Test, Merge | none |
 
@@ -346,10 +346,10 @@ whole row its label, `--hover` pointed at): on the three that go by themselves, 
 then, on the two that take their last step themselves, Push anyway (Merge anyway), the last arrow's words; and last, there
 only while Fix failures is on (the loop it counts), Max loops (how many rounds of fixes at most, 3 at first, 1 to 9: its
 number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit pointed at as a switch's is;
-kept while it's away; never off: at either end a click leaves it there). A mode you click (Push, Create PR) has none: a fix loop is for a run that goes on by
+kept while it's away; never off: at either end a click leaves it there). A mode you click (Push, Manual PR) has none: a fix loop is for a run that goes on by
 itself. Settings is there on every mode and opens and shuts on every one (nothing in it is ever off, dimmed or shown a
 not-allowed cursor); a row a mode can never use isn't there (Push's
-and Create PR's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
+and Manual PR's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
 diagram, and changes nothing else: pointed at, nothing in the diagram changes; clicked, it's kept at once and its part
 changes there (Fix failures, the loop and its "fail" coming or going; Push anyway, the words the other way, "always" or
 "pass"). A row whose setting isn't as it first was has its own reset, there only then: a small icon button as every one is
@@ -988,7 +988,7 @@ last change, as it's left, and as it closes; no Save button.
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **Shipping** (`main/ship.ts`; Ship button): all on this computer, no bot: a task's own agent pushes, opens and merges, with
   git and the GitHub CLI, as the user, asked in its chat as the user would ask it, and the project's PR reviewers review
-  here. In a mode that does something by itself (Auto-push, Auto-PR, Auto-merge, or Push or Create PR with Fix failures
+  here. In a mode that does something by itself (Auto-push, Auto-PR, Auto-merge, or Push or Manual PR with Fix failures
   on), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
   its button's shown idle with none, or clicked. Every look (5s), a run whose task is idle (none of its chats replying,
   waiting on you, or with a subagent going) takes its next step: what isn't committed, committed first (one that goes by

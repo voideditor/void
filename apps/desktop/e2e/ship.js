@@ -212,8 +212,8 @@ const until = async (fn, ms = 30000) => {
     [...m.querySelectorAll(".ship-list .menu-item")].map((i) => ({ name: i.querySelector(".label").textContent, filled: getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)", check: !!i.querySelector("svg.lucide-check") })),
   );
   check(
-    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["Create PR"]),
-    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (Create PR) a check in its key's place",
+    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["Manual PR"]),
+    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (Manual PR) a check in its key's place",
     looks,
   );
   const autoPush = await card();

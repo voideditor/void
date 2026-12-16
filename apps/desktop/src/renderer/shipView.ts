@@ -68,7 +68,7 @@ function byHand(mode: ShipMode, work: ShipWork): ShipView {
 
 /**
  * The green button over a task's input box (docs/design.md, Ship button), for the mode picked: none with nothing to ship in
- * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (Push, Create PR) says
+ * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (Push, Manual PR) says
  * its step; one that goes by itself says its name and is never clicked, its tooltip what it's doing, or before it's begun what
  * it does ("Pushes if tests pass"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-PR leaves the merge to you: Merge PR once it's open. A mode
  * you click with nothing to do (Push with everything pushed, say) says its name, off, its tooltip why; one that goes by itself

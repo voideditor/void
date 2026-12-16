@@ -21,7 +21,7 @@ let has: boolean | null = null;
 let asking = false;
 
 /**
- * The mode till one's picked: Create PR for someone who's opened a pull request on GitHub, else Push (if it can't be told
+ * The mode till one's picked: Manual PR for someone who's opened a pull request on GitHub, else Push (if it can't be told
  * too). Push till GitHub's answered; the page is told once it has, if the answer changes it.
  */
 function suggested(): ShipMode {

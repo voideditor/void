@@ -14,7 +14,7 @@ export const isShipMode = (value: unknown): value is ShipMode => typeof value ==
 export const SHIP: Record<ShipMode, { name: string; description: string; kind: "push" | "pr"; auto: boolean }> = {
   push: { name: "Push", description: "Pushes when you click", kind: "push", auto: false },
   "auto-push": { name: "Auto-push", description: "Pushes if tests pass", kind: "push", auto: true },
-  pr: { name: "Create PR", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
+  pr: { name: "Manual PR", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
   "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself", kind: "pr", auto: true },
   "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if tests pass", kind: "pr", auto: true },
 };
@@ -126,5 +126,5 @@ export const SHIP_ASKS = {
   commit: "Commit your changes.",
 };
 
-/** The mode before any's picked: Create PR for someone whose GitHub has a pull request of theirs, Push for anyone else (or if that can't be told). */
+/** The mode before any's picked: Manual PR for someone whose GitHub has a pull request of theirs, Push for anyone else (or if that can't be told). */
 export const firstMode = (hasPullRequests: boolean): ShipMode => (hasPullRequests ? "pr" : "push");

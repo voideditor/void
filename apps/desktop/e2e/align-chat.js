@@ -282,9 +282,9 @@ const HELPERS = () => {
   });
   await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- a spec, as a chat: each message a bubble as wide as the column (an answer's no bubble: it's a followup), its state
-  // and pencil under it; what's under it (its followups' line, a card of what it asks) at its left; its followups opened,
-  // each line's icon on its words, under the line's words, along a rule under its icon
+  // ---- a spec, as a chat: each message a bubble as wide as the column (an answer's no bubble: it's a followup), its state,
+  // pencil and Copy under it; what's under it (its followups' line, a card of what it asks) at its left; its followups
+  // opened, each line's icon on its words, under the line's words, along a rule under its icon
   await open("Spec");
   await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
   for (const head of await page.locator(".messages:not([hidden]) .spec-followups > .tool-call-head").all()) await head.click();
@@ -298,10 +298,11 @@ const HELPERS = () => {
         for (const bubble of item.querySelectorAll(".message")) out.right.push(a.round(a.box(bubble).right - column.right));
         // As wide as the column: its bubble from the column's left. Under it, 4 down, at the column's left, its state; then
         // its pencil, 4 from it, their middles on one line.
-        const [mark, own, pencil] = [".spec-mark", ".message", ".message-edit"].map((s) => q(`.spec-message > ${s}`, item));
+        const [mark, own, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => q(`.spec-message > ${s}`, item));
         out.full.push(a.round(a.box(own).left - column.left));
-        out.marks.push(a.round(a.box(mark).left - column.left), a.round(Math.min(a.box(mark).top, pencil ? a.box(pencil).top : Infinity) - a.box(own).bottom - 4));
+        out.marks.push(a.round(a.box(mark).left - column.left), a.round(Math.min(a.box(mark).top, a.box(copy).top) - a.box(own).bottom - 4));
         if (pencil) out.pencils.push(a.round(a.box(pencil).left - a.box(mark).right - 4), a.round(a.box(pencil).mid - a.box(mark).mid));
+        out.pencils.push(a.round(a.box(copy).left - a.box(pencil ?? mark).right - 4), a.round(a.box(copy).mid - a.box(mark).mid));
         for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
         const followups = q(":scope > .spec-followups", item);
         if (!followups) continue;
@@ -323,7 +324,7 @@ const HELPERS = () => {
     check(got.lines.length === 3 && near(got.lines), `${theme}: each followup's icon on its words' lowercase letters' middle (a note, a question, an answer)`, got.lines);
     check(near(got.under) && near(got.rules), `${theme}: the followups under their line's words, along a rule under its icon`, { under: got.under, rules: got.rules });
     check(got.marks.length === 22 && near(got.marks), `${theme}: each message's state under it, 4 down, at the column's left`, got.marks);
-    check(got.pencils.length === 0 || near(got.pencils), `${theme}: each message's pencil 4 from its state, their middles on one line`, got.pencils);
+    check(got.pencils.length >= 22 && near(got.pencils), `${theme}: each message's pencil 4 from its state, then Copy 4 from that, their middles on one line`, got.pencils);
   });
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row

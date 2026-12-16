@@ -1295,8 +1295,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
   Chat view (`.message`, its number not shown) but as wide as the column, not at its right, nothing beside it; under it,
-  4 down, at the column's left, its state (`.spec-mark`, 12), then its pencil 4 from it (Editing a message), their
-  middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
+  4 down, at the column's left, its state (`.spec-mark`, 12), then its pencil and Copy as a chat's message has them, 4
+  apart (Editing a message), their middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
   `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
   `CircleStop` in `--faint`. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
@@ -1313,10 +1313,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   nothing marks one done, drops or replies to it (the agent marks it done, item_status). A note or a visual waits on no
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
-  answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil at its left (`Pencil`
-  14, a small icon button, `.message-edit`), 4 from it, its middle on its first line's lowercase letters' middle (in Spec
-  view, under it, 4 from its state, their middles on one line, its `Pencil` 12 as the state is): shown while the message is pointed at, its space kept while hidden (Hover buttons), no tooltip. Clicked, the
-  message is its edit box in place: the bubble as it was, as wide as the column (its state still under it, in Spec view), its words in
+  answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
+  under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at its left (in Spec view, after its state, 4
+  from it), then Copy 4 from it (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
+  `--added` for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
+  their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
+  too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
+  message and its row are at the column's right, as wide as its words (to 85%); in Spec view, as wide as the column.
+  Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column (its row under it
+  as it was, empty but its state, in Spec view), its words in
   a field that grows with them, focused at their end; under it, at its right, 8 under it, Cancel and Send (primary), 8
   apart. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
@@ -1336,7 +1341,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Steering a reply** (`Steers`, `main/steering.ts`): in Chat view, what the user sends while its reply goes (typed, a
   recurring task's words, a review's round) is a steer, not yet a message: at the chat's very end (in it, never over the
   input box), each as the message it'll be, 12 apart as messages are, dimmed (`--dimmed`) with a dashed `--muted` outline
-  (1, inside the bubble), and its × at its left where a sent message's pencil is (always shown; `X` 14, a small icon
+  (1, inside the bubble), and its × under it where a sent message's pencil is (always shown; `X` 12, a small icon
   button, Remove). × takes it back: it goes atop what's in the input box (a line between; nothing there lost), its files
   first among the box's. Each is dragged by itself to another place among them, lifted (`--shadow-sm`) as it goes. The
   reply takes them all in, in their order, as its next tool call ends: Claude Code with that call's result (as Claude Code

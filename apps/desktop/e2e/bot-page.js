@@ -209,7 +209,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     shownChat,
   );
 
-  // ---- edited as any message is (Editing a message): its pencil at its left, shown as it's pointed at; its edit box in place,
+  // ---- edited as any message is (Editing a message): its pencil under it, shown as it's pointed at; its edit box in place,
   // as wide as the column, Cancel and Save under it; Escape cancels; ↩ saves what's typed, as typed, and the message shows it
   const pencil = page.locator(".bot-page .message-edit");
   const unpointed = await pencil.evaluate((el) => getComputedStyle(el).opacity);

@@ -83,22 +83,24 @@ function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraP
   );
 }
 
-/** Copies a block's words: a check in --added for 1.5s once it has, "Copied" its tooltip, as CopyField's. */
-function CopyButton({ text }: { text: string }) {
+/**
+ * Copies its words: a check in --added for 1.5s once it has, "Copied" its tooltip, as CopyField's. A code block's; and, with
+ * no tooltip (as its pencil has none), a user's message's (UserBubble), `what` naming it if it can't.
+ */
+export function CopyButton({ text, className, what = "the code", tip = true }: { text: string; className?: string; what?: string; tip?: boolean }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
     const done = setTimeout(() => setCopied(false), 1500);
     return () => clearTimeout(done);
   }, [copied]);
-  const copy = () => navigator.clipboard.writeText(text).then(() => setCopied(true), (err: unknown) => showError("Couldn’t copy the code", err));
-  return (
-    <Tip label={copied ? "Copied" : "Copy"}>
-      <button type="button" className={clsx("icon-button small", copied && "done")} aria-label={copied ? "Copied" : "Copy"} onClick={() => void copy()}>
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-      </button>
-    </Tip>
+  const copy = () => navigator.clipboard.writeText(text).then(() => setCopied(true), (err: unknown) => showError(`Couldn’t copy ${what}`, err));
+  const button = (
+    <button type="button" className={clsx("icon-button small", className, copied && "done")} aria-label={copied ? "Copied" : "Copy"} onClick={() => void copy()}>
+      {copied ? <Check size={14} /> : <Copy size={14} />}
+    </button>
   );
+  return tip ? <Tip label={copied ? "Copied" : "Copy"}>{button}</Tip> : button;
 }
 
 function Code({ children, node: _node, ...props }: ComponentProps<"code"> & ExtraProps) {

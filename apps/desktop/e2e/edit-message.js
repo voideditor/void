@@ -132,22 +132,26 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   );
   check(git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "M README.md\n?? a.txt\n?? b.txt", "the branch and what's staged as they were", git("status", "--porcelain"));
 
-  // ---- its pencil: at its left, 4 from it, its middle on its first line's, 24 square; shown only as it's pointed at
+  // ---- its pencil: under it, 4 down, at its left, 24 square, then Copy 4 from it, their middles on one line; shown only as
+  // it's pointed at
   await away();
   const unpointed = await bubble("Second").locator(".message-edit").evaluate((el) => getComputedStyle(el).opacity);
   await bubble("Second").locator(".message").hover();
   const pointed = await until(() => bubble("Second").locator(".message-edit").evaluate((el) => getComputedStyle(el).opacity === "1"), 2000);
   const placed = await bubble("Second").evaluate((el) => {
-    const pencil = el.querySelector(".message-edit").getBoundingClientRect();
-    const message = el.querySelector(".message").getBoundingClientRect();
-    // As a spec's state's is (its middle 22 under the bubble's top: on the lowercase letters' middle, align-chat.js).
-    return { gap: Math.round(message.left - pencil.right), middle: Math.round(pencil.top + pencil.height / 2 - message.top), size: [pencil.width, pencil.height] };
+    const [pencil, copy, message] = [".message-edit", ".message-copy", ".message"].map((s) => el.querySelector(s).getBoundingClientRect());
+    return { under: Math.round(pencil.top - message.bottom), left: Math.round(pencil.left - message.left), copy: Math.round(copy.left - pencil.right), middles: Math.round(copy.top + copy.height / 2 - (pencil.top + pencil.height / 2)), size: [pencil.width, pencil.height] };
   });
   const pencils = await shown().locator(".message-edit").count();
-  check(unpointed === "0" && pointed && same(placed, { gap: 4, middle: 22, size: [24, 24] }) && pencils === 3, "a pencil at each message's left, 4 from it, its middle as a spec's state's is, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
+  check(unpointed === "0" && pointed && same(placed, { under: 4, left: 0, copy: 4, middles: 0, size: [24, 24] }) && pencils === 3, "a pencil under each message, 4 down, at its left, then Copy 4 from it, their middles on one line, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
+  // What's under it, from the bubble's foot to its row's: as it was while it's edited (nothing under it moves).
+  const below = (where) => where.evaluate((el) => Math.round(el.querySelector(".message-row").getBoundingClientRect().bottom - el.querySelector(".message-row > .message").getBoundingClientRect().bottom));
+  const belowShown = await below(bubble("Second"));
 
   // ---- clicked: its edit box in place, as wide as the column, focused at its words' end; Cancel and Send under it; Escape cancels
   await bubble("Second").locator(".message-edit").click();
+  const belowEditing = await below(shown().locator(".user-message", { has: page.locator(".message.editing") }));
+  check(belowShown === 28 && belowEditing === belowShown, "while it's edited, its row under it as it was, its pencil and Copy gone: nothing under it moves", { belowShown, belowEditing });
   const box = await page.evaluate(() => {
     const field = document.querySelector(".messages:not([hidden]) .message.editing textarea");
     const column = document.querySelector(".messages:not([hidden]) .messages-inner").getBoundingClientRect();
@@ -267,8 +271,12 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     return getComputedStyle(pencil).opacity === "1" && !!mark && { under: Math.round(box.top - bubble.bottom), gap: Math.round(box.left - mark.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
   }), 15000);
   check(same(specPlaced, { under: 4, gap: 4, middles: 0 }), "in Spec view, its pencil under the message, 4 down, after its state, 4 from it, their middles on one line, shown as it's pointed at", specPlaced);
+  const specBelow = (where) => where.evaluate((el) => Math.round(el.querySelector(".spec-message").getBoundingClientRect().bottom - el.querySelector(".spec-message > .message").getBoundingClientRect().bottom));
+  const specBelowShown = await specBelow(item("Hello"));
   await item("Hello").locator(".message-edit").click();
   await shown().locator(".spec-message .message.editing textarea").waitFor({ timeout: 3000 });
+  const specBelowEditing = await specBelow(shown().locator(".spec-item", { has: page.locator(".message.editing") }));
+  check(specBelowShown === 28 && specBelowEditing === specBelowShown, "in Spec view, while it's edited, its row under it as it was, its state where it was: nothing under it moves", { specBelowShown, specBelowEditing });
   const specBox = await item("Hello").evaluate((el) => ({ mark: !!el.querySelector(".spec-message > .spec-mark"), text: el.querySelector("textarea")?.value }));
   await page.keyboard.press("Meta+A");
   await page.keyboard.type("Hello again (quiet)");

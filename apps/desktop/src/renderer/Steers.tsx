@@ -109,7 +109,7 @@ function Steers({ steers, onTakeBack, onMove }: SteersProps) {
   );
 }
 
-/** A steer as the message it'll be, dimmed, its × at its left where a sent one's pencil is; dragged by itself. */
+/** A steer as the message it'll be, dimmed, its × under it where a sent one's pencil is; dragged by itself. */
 function SteerRow({ steer, onTakeBack }: { steer: Steer; onTakeBack: () => void }) {
   const { setNodeRef, transform, transition, listeners, isDragging } = useSortable({ id: steer.id });
   return (

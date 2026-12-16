@@ -1293,12 +1293,25 @@ svg {
   user-select: none;
 }
 
-/* The user's message at the column's right, its pencil at its left (docs/design.md, Editing a message). */
+/*
+ * The user's message at the column's right, as wide as its words (to 85% of the column); under it, 4 down, at its left, its
+ * pencil, then Copy, 4 apart (a steer's ×, where the pencil is). Placed by area, whatever their order; their row as tall as
+ * they are whether they're there or not (while it's edited, or with nothing to edit), so nothing under it moves
+ * (docs/design.md, Editing a message). Spec view's has its state first and is as wide as the column (SpecView.css).
+ */
 .message-row {
-  display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
+  display: grid;
+  grid-template: "message message message" auto "edit copy ." var(--control-sm) / auto auto 1fr;
+  align-items: center;
   gap: 4px;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+}
+
+.message-row > .message {
+  grid-area: message;
+  max-width: none;
 }
 
 /* One that can be edited: its row, then its edit box's buttons or Undo edit under it. */
@@ -1307,33 +1320,46 @@ svg {
   flex-direction: column;
 }
 
-/* Its middle on the message's first line's lowercase letters' middle (22 down): shown as the message is pointed at, its space kept. */
-.message-edit {
-  flex: none;
-  margin-top: 10px;
+/* Its pencil and Copy, their Pencil and Copy 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, pointed at or not. */
+.message-edit,
+.message-copy {
   opacity: 0;
 }
 
-.message-row:hover > .message-edit,
-.spec-message:hover > .message-edit,
-.message-edit:focus-visible {
+.message-edit {
+  grid-area: edit;
+}
+
+.message-copy {
+  grid-area: copy;
+}
+
+.message-edit svg,
+.message-copy svg,
+.steer-remove svg {
+  width: 12px;
+  height: 12px;
+}
+
+.message-row:hover > :is(.message-edit, .message-copy),
+.spec-message:hover > :is(.message-edit, .message-copy),
+:is(.message-edit, .message-copy):focus-visible,
+.message-copy.done {
   opacity: 1;
 }
 
-/* In Spec view, under the message, 4 from its state, their middles on one line (SpecView.css), its Pencil 12 as the state is. */
-.spec-message > .message-edit {
-  grid-area: edit;
-  margin: 0;
-}
-
-.spec-message > .message-edit svg {
-  width: 12px;
-  height: 12px;
+.message-copy.done {
+  color: var(--added);
 }
 
 /* Its edit box: the bubble as it was, as wide as the column, its words in a field that grows with them. */
 .message.editing {
   flex: 1;
+  max-width: none;
+}
+
+.message-row:has(> .message.editing) {
+  width: auto;
   max-width: none;
 }
 
@@ -1408,8 +1434,7 @@ svg {
 }
 
 .steer-remove {
-  flex: none;
-  margin-top: 10px;
+  grid-area: edit;
 }
 
 /* Files sent with a message: over it once sent, and over the text in the composer. */

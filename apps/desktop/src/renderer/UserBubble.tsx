@@ -1,5 +1,6 @@
 import { Pencil } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
 import { showError } from "./ui/ErrorPopups";
 
@@ -23,12 +24,12 @@ interface UserBubbleProps {
   id: string;
   title: string | null;
   text: string;
-  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it with its pencil). */
+  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it before its pencil). */
   row?: string;
   before?: ReactNode;
 }
 
-/** The user's message (MessageText); where it can be edited (Editing), as EditableBubble. */
+/** The user's message (MessageText), Copy under it; where it can be edited (Editing), as EditableBubble. */
 export function UserBubble({ id, title, text, row = "message-row", before }: UserBubbleProps) {
   const editing = useContext(EditingContext);
   if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} row={row} before={before} />;
@@ -36,12 +37,18 @@ export function UserBubble({ id, title, text, row = "message-row", before }: Use
     <div className={row}>
       {before}
       <MessageText title={title} text={text} />
+      <MessageCopy title={title} text={text} />
     </div>
   );
 }
 
+/** A message's Copy (docs/design.md, Editing a message): its words as typed, its name their first line if it has one. */
+function MessageCopy({ title, text }: { title: string | null; text: string }) {
+  return <CopyButton className="message-copy" text={[title, text].filter(Boolean).join("\n")} what="the message" tip={false} />;
+}
+
 /**
- * Its pencil at its left (in Spec view, under it), shown as it's pointed at, which makes it its edit box in place, Cancel and its action under it;
+ * Its pencil under it at its left, Copy after it, shown as it's pointed at; the pencil makes it its edit box in place, Cancel and its action under it;
  * after an edit, Undo edit under it.
  */
 function EditableBubble({ editing, id, title, text, row, before }: UserBubbleProps & { editing: Editing; row: string }) {
@@ -79,6 +86,7 @@ function EditableBubble({ editing, id, title, text, row, before }: UserBubblePro
         )}
         {before}
         {draft === null ? <MessageText title={title} text={shown} /> : <EditBox value={draft} title={title} busy={busy} onChange={setDraft} onCancel={() => setDraft(null)} onSend={send} />}
+        {draft === null && <MessageCopy title={title} text={shown} />}
       </div>
       {draft !== null && (
         <div className="message-edit-buttons">

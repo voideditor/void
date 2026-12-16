@@ -16,13 +16,14 @@
 }
 
 /*
- * A message as wide as the column, not at its right as a chat's, nothing beside it; under it, 4 down, at the column's left,
- * its state, then its pencil 4 from it (styles.css), their middles on one line (docs/design.md, A spec's messages; Editing a
- * message). Placed by area, whatever their order.
+ * A message as a chat's (styles.css, .message-row) but as wide as the column, not at its right, nothing beside it; under it,
+ * 4 down, at the column's left, its state, then its pencil and Copy, 4 apart, their middles on one line (docs/design.md, A
+ * spec's messages; Editing a message). Placed by area, whatever their order. Their row as tall as the pencil whether it's
+ * there or not (while the message is edited, or with nothing to edit), so nothing under the message moves.
  */
 .spec-message {
   display: grid;
-  grid-template: "message message message" auto "mark edit ." auto / auto auto 1fr;
+  grid-template: "message message message message" auto "mark edit copy ." var(--control-sm) / auto auto auto 1fr;
   align-items: center;
   gap: 4px;
 }

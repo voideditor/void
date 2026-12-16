@@ -242,8 +242,7 @@ function List({ title, rows }: { title: string; rows: ReactNode[] }) {
   );
 }
 
-function AllPlugins({ search, plugins, adding }: { search: string; plugins: PluginInfo[] | undefined; adding: Adding }) {
-  const registry = useRegistry(search);
+function AllPlugins({ registry, plugins, adding }: { registry: ReturnType<typeof useRegistry>; plugins: PluginInfo[] | undefined; adding: Adding }) {
   useErrorPopup(registry.error, "Couldn’t load the plugins", () => void registry.refetch());
   const servers = registry.data?.pages.flatMap((page) => page.servers) ?? [];
   const end = useRef<HTMLDivElement>(null);
@@ -279,6 +278,7 @@ export function PluginsPage() {
   const found = useImportable();
   const [typed, setTyped] = useState("");
   const [search, setSearch] = useState("");
+  const registry = useRegistry(search);
   const searchField = useRef<HTMLInputElement>(null);
   /** Clear: nothing typed, the search still there to type in. */
   const clear = () => {
@@ -299,14 +299,17 @@ export function PluginsPage() {
         <SearchField close={typed ? { label: "Clear", onClick: clear } : null}>
           <input ref={searchField} className="command-input" placeholder="Search plugins" aria-label="Search plugins" spellCheck={false} value={typed} onChange={(event) => setTyped(event.target.value)} />
         </SearchField>
-        <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
-        <List
-          title="In your other apps"
-          rows={offered.map((server) => (
-            <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
-          ))}
-        />
-        <AllPlugins search={search} plugins={plugins} adding={adding} />
+        {/* Busy till what's typed is answered (its wait, then the registry's reply): the sweeps wait on it (e2e/lib/frames.js). */}
+        <div aria-busy={typed.trim() !== search || registry.isPending || registry.isPlaceholderData}>
+          <List title="Added" rows={added.map((plugin) => <AddedRow key={plugin.id} plugin={plugin} adding={adding} />)} />
+          <List
+            title="In your other apps"
+            rows={offered.map((server) => (
+              <Row key={server.key} id={server.key} name={server.name} icon={null} detail={foundIn(server)} busy={adding.busy.includes(server.key)} end={button("Add", () => adding.bringOver(server))} />
+            ))}
+          />
+          <AllPlugins registry={registry} plugins={plugins} adding={adding} />
+        </div>
       </div>
       {adding.dialog}
     </div>

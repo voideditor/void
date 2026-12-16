@@ -134,7 +134,7 @@ const byId = (id) => saved().find((t) => t.id === id);
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
       // A task's state is its row's dot (or none), never an icon by its title; its group's heading has its icon.
-      onRows: document.querySelectorAll(".kanban .task-row .task-title svg").length,
+      onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-run")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !!h.querySelector(".state-icon")),
@@ -502,11 +502,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   const startLook = await start.evaluate((b) => {
     const icon = b.closest(".kanban-group").querySelector(".kanban-heading .state-icon").getBoundingClientRect();
     const box = b.getBoundingClientRect();
-    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, column: !!b.closest(".task-state"), centered: Math.abs(icon.left + icon.width / 2 - (box.left + box.width / 2)) <= 0.5 };
+    const label = b.closest(".task-title")?.querySelector(":scope > .label")?.getBoundingClientRect();
+    return { words: b.textContent.trim(), icon: b.querySelector("svg")?.getAttribute("class") ?? null, afterTitle: !!label && box.left > label.right && box.left - label.right <= 8.5, heading: Math.round(icon.left) };
   });
   check(
-    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Run" && startLook.column && startLook.centered,
-    "14. A backlog row's Run: ▶, in its dot's column, under its heading's icon, its tooltip only “Run”",
+    startLook.words === "" && /lucide-play/.test(startLook.icon ?? "") && startTip === "Run" && startLook.afterTitle,
+    "14. A backlog row's Run: ▶, right after its title, its tooltip only “Run”",
     { ...startLook, tip: startTip },
   );
   await start.click();

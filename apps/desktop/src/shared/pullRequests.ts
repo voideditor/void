@@ -27,6 +27,10 @@ export interface WorktreeStatus {
   prs: PullRequestSummary[];
   /** When it last saw work, in ms: its latest commit, or when it was made if that's later. */
   activeAt: number;
+  /** Its branch's newest commit (none on the default branch, or a detached HEAD): what a Review was done at (shared/ship.ts). */
+  head: string | null;
+  /** When its lines not committed last changed (its newest such file's, ms), 0 with none: its work's sign with `head` (shared/ship.ts signOf). */
+  changedAt: number;
 }
 
 export type PullRequestState = "OPEN" | "CLOSED" | "MERGED";

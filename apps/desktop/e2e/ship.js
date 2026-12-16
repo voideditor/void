@@ -1,10 +1,10 @@
 // The green button over a task's input box (docs/design.md, Ship button; main/ship.ts): its mode before one's picked (Create
 // PR for someone whose GitHub has a pull request of theirs, else Push), its menu (the five ways; beside them the card of the
 // one pointed at, its diagram and its switches, each switch changing its part of the diagram once it's clicked, Reset to
-// default once one isn't its first, nothing dimmed), and the modes that go by
-// themselves: once the task's agents are done, its reviews here waited for, what fails sent to its agent to fix (once a
-// commit), then its push or merge asked for once everything passes (or anyway), stopping with why when it can't go on, and
-// going on once its work moves on. The mock agent does nothing it's asked, so this check does it by hand: a commit, a push,
+// default once one isn't its first, nothing dimmed), and its steps: Review a round of its reviewers (by itself once the
+// task's agents are done, or clicked), what fails sent back to its swarm (to fix, Fix failures on: then another round once
+// it's fixed), then its push or merge asked once everything passes (or anyway), stopping with who failed it when it can't
+// go on, and going on once its work moves on; Skip. The mock agent does nothing it's asked, so this check does it by hand: a commit, a push,
 // the pull request merged. A fake gh answers from files here; nothing reaches GitHub. Driven through the built app, hidden,
 // with --mock-ai.
 // Usage: node e2e/ship.js
@@ -114,7 +114,8 @@ const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileS
 const chat = () => readJson(path.join(DATA, "threads", `${CHAT}.json`), null);
 /** What the run's asked its agent, in order: each user message after the first, its words and its files' names. */
 const asks = () => (chat()?.messages ?? []).filter((m) => m.role === "user").slice(1).map((m) => ({ text: m.text.replace(/^\[text \d+\] /, ""), files: (m.parts ?? []).filter((p) => p.type === "file").map((p) => p.filename) }));
-const runOf = () => readJson(path.join(DATA, "ship.json"), {}).runs?.[TASK] ?? null;
+const marksOf = () => readJson(path.join(DATA, "ship.json"), {}).marks?.[TASK] ?? null;
+const headOf = () => git(TASK, "rev-parse", "HEAD");
 const verdicts = (sha) => readJson(path.join(DATA, "review-runs.json"), []).filter((r) => r.commit.sha === sha).map((r) => r.review.state);
 
 const launch = async (data) => {
@@ -185,7 +186,7 @@ const until = async (fn, ms = 30000) => {
 
   // ---- its menu: Auto-push pointed at, its card (Build, Review, Push; "pass", "fail" by the loop; Settings opened: Fix failures on, Push anyway off); a
   // switch pointed at shows its one part as a click would make it, faded, and nothing else: Fix failures, the loop; Push
-  // anyway, the last arrow's words ("always"); clicked, it's so, nothing faded
+  // anyway, the last arrow's words ("still fails"); clicked, it's so, nothing faded
   await button.locator(".ship-button-more").click();
   const menu = page.locator(".ship-menu");
   await menu.waitFor();
@@ -246,8 +247,9 @@ const until = async (fn, ms = 30000) => {
   await menu.locator('.ship-kinds [aria-label="Push"]').click();
   await menu.locator(".menu-item", { hasText: "Auto-push" }).hover();
   await until(async () => (await card()).boxes.length === 3, 3000);
-  await menu.locator(".ship-more-toggle").click();
-  await until(async () => (await card()).switches.length === 3, 3000);
+  // Settings open at first (each time the menu opens): Fix failures off, so no loop and no Max loops; Push anyway off
+  const settingsOpen = await menu.locator(".ship-more-toggle").getAttribute("data-state");
+  await until(async () => (await card()).switches.length === 2, 3000);
   // One background in the list, on the mode the card shows, the pointer gone on to the card; a check for the one picked
   const looks = await menu.evaluate((m) =>
     [...m.querySelectorAll(".ship-list .menu-item")].map((i) => ({ name: i.querySelector(".label").textContent, filled: getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)", check: !!i.querySelector("svg.lucide-check") })),
@@ -259,53 +261,60 @@ const until = async (fn, ms = 30000) => {
   );
   const autoPush = await card();
   const settingsOn = await menu.locator(".ship-more-toggle").evaluate((t) => ({ disabled: t.disabled, color: getComputedStyle(t).color }));
-  // Pointed at, a switch changes nothing in the diagram (a click does); Max loops' row lit as a switch's is, the pointing hand
-  // over its − and +; no Reset to default while every setting's its first
+  // Pointed at, a switch changes nothing in the diagram (a click does); no Reset to default while every setting's its first
   await menu.locator(".ship-setting", { hasText: "Fix failures" }).hover();
   await sleep(300);
   const fixPointed = await card();
   await menu.locator(".ship-setting", { hasText: "Push anyway" }).hover();
   await sleep(300);
   const anywayPointed = await card();
-  await menu.locator(".ship-loops").hover();
-  const loopsRow = await menu.locator(".ship-loops").evaluate((r) => ({ lit: getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)", hand: getComputedStyle(r.querySelector(".icon-button")).cursor }));
   const resetFirst = await menu.locator(".ship-reset").count();
   const settingSwitch = (name) => menu.locator(".ship-setting", { hasText: name }).locator(".switch");
   await settingSwitch("Push anyway").click();
-  const anyway = { ...(await until(async () => ((c) => c.words[0] === "always" && c)(await card()), 3000)), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000), reset: await menu.locator(".ship-reset").count() };
+  const anyway = { ...(await until(async () => ((c) => c.words[0] === "still fails" && c)(await card()), 3000)), kept: await until(() => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"], 3000), reset: await menu.locator(".ship-reset").count() };
   // Reset to default: Push anyway off again, the button gone
   await menu.locator(".ship-reset").click();
   const reset = await until(async () => (await menu.locator(".ship-reset").count()) === 0 && readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.anyway === false && card(), 3000);
-  // Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again
+  // Fix failures on: the loop, on the diagram's left (out of Review's bottom, back up into Build's left side), "fail" at its
+  // left; Max loops right under Fix failures, its row lit as a switch's, the pointing hand over its − and +
+  await settingSwitch("Fix failures").click();
+  await until(async () => (await card()).arrows === 3, 3000);
+  const fixed = { ...(await card()), left: await menu.evaluate((m) => {
+    const loop = m.querySelector('.ship-diagram g[data-part="loop"]:not(.off) path').getBoundingClientRect();
+    const box = m.querySelector(".ship-box:not(.off)").getBoundingClientRect();
+    const fail = m.querySelector('.ship-words[data-at="loop"]:not(.off)').getBoundingClientRect();
+    return loop.left < box.left && loop.right <= box.left + box.width / 2 + 2 && fail.right <= loop.left;
+  }) };
+  await menu.locator(".ship-loops").hover();
+  const loopsRow = await menu.locator(".ship-loops").evaluate((r) => ({ lit: getComputedStyle(r).backgroundColor !== "rgba(0, 0, 0, 0)", hand: getComputedStyle(r.querySelector(".icon-button")).cursor }));
+  // Max loops: + makes it 4, kept, its row's reset there; reset, 3 again
   const loopsKept = () => readJson(path.join(DATA, "ship.json"), {}).settings?.["auto-push"]?.loops;
   await menu.locator('.ship-loops button[aria-label="More loops"]').click();
   const loops = { more: await until(() => loopsKept() === 4, 3000), reset: await menu.locator(".ship-loops .ship-reset").count() };
   await menu.locator(".ship-loops .ship-reset").click();
   loops.back = await until(() => loopsKept() === 3, 3000);
-  // Fix failures off: no loop, so no Max loops (kept for when it's back); on again, Max loops back, last
+  // Fix failures off again: no loop, so no Max loops (kept for when it's back)
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 2, 3000);
   const unfixed = await card();
-  await settingSwitch("Fix failures").click();
-  await until(async () => (await card()).arrows === 3, 3000);
-  const refixed = await card();
-  const base = { boxes: ["Build", "Review", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Push anyway", "false"], ["Max loops", "3"]] };
-  check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Push anyway off, Max loops 3", autoPush);
+  const base = { boxes: ["Build", "Review", "Push"], words: ["pass"], arrows: 2, faded: [], switches: [["Fix failures", "false"], ["Push anyway", "false"]] };
+  check(settingsOpen === "open" && same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, pass before Push; Settings open at first, Fix failures off (no loop, no Max loops), Push anyway off", { settingsOpen, autoPush });
   check(
     !settingsOff.disabled && settingsOff.opacity === "1" && settingsOff.cursor !== "not-allowed" && !settingsOn.disabled && settingsOn.color === settingsOff.color,
     "Settings under a mode you click: as Auto-push's, never off or dimmed, no not-allowed cursor",
     { settingsOff, settingsOn },
   );
-  check(same(fixPointed, base) && same(anywayPointed, base), "a switch pointed at: nothing in the diagram changes (only a click changes it)", { fixPointed, anywayPointed });
-  check(loopsRow.lit && loopsRow.hand === "pointer" && resetFirst === 0, "Max loops pointed at: lit as a switch's row, the pointing hand over its − and +; no Reset to default while every setting's its first", { loopsRow, resetFirst });
-  check(anyway.words[0] === "always" && anyway.kept?.anyway === true && anyway.reset === 1, "Push anyway clicked: always; kept; Reset to default there", anyway);
+  check(same(fixPointed, base) && same(anywayPointed, base) && resetFirst === 0, "a switch pointed at: nothing in the diagram changes (only a click changes it); no Reset to default while every setting's its first", { fixPointed, anywayPointed, resetFirst });
+  check(anyway.words[0] === "still fails" && anyway.kept?.anyway === true && anyway.reset === 1, "Push anyway clicked: still fails on its arrow; kept; Reset to default there", anyway);
   check(!!reset && reset.words[0] === "pass", "Reset to default clicked: Push anyway off again (pass), the button gone", reset);
-  check(unfixed.arrows === 2 && unfixed.words[0] === "pass" && same(unfixed.faded, []) && same(unfixed.switches, [["Fix failures", "false"], ["Push anyway", "false"]]), "Fix failures off: no loop, and no Max loops", unfixed);
-  check(!!loops.more && loops.reset === 1 && !!loops.back && same(refixed.switches, base.switches), "Max loops, last: + makes it 4, kept, its row's reset there; reset, 3 again; Fix failures on again, it's back, last", { loops, refixed: refixed.switches });
+  check(
+    fixed.arrows === 3 && same(fixed.words, ["pass", "fail"]) && same(fixed.switches, [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]]) && fixed.left && loopsRow.lit && loopsRow.hand === "pointer",
+    "Fix failures on: the loop on the diagram's left, fail at its left; Max loops right under it, lit as a switch's row, the pointing hand over its − and +",
+    { fixed, loopsRow },
+  );
+  check(!!loops.more && loops.reset === 1 && !!loops.back && same(unfixed, base), "Max loops: + makes it 4, kept, its row's reset there; reset, 3 again; Fix failures off again: no loop, no Max loops", { loops, unfixed });
 
-  // ---- 3 pressed (Push's three shown): Auto-push picked, kept; shown idle with nothing going, its run begins: its review
-  // waited for, then its push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's
-  // Push then, saying why
+  // ---- 3 pressed (Push's three shown): Auto-push picked: it drops onto the input box as its tag, its shooting stars once
   const lookBefore = await button.evaluate((b) => b.dataset.look ?? null);
   await page.keyboard.press("3");
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
@@ -332,205 +341,152 @@ const until = async (fn, ms = 30000) => {
     { lookBefore, sky, moving: [...new Set(moving)], stillAfter, rest },
   );
   const picked = readJson(path.join(DATA, "ship.json"), {});
-  check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
-  const pushAsked = await until(() => asks().length === 1 && asks()[0], 40000);
-  check(same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && same(verdicts(first), ["passed"]), "its review passed: its push asked for, the Push skill attached", { pushAsked, verdicts: verdicts(first) });
-  const stopped = await until(() => runOf()?.stage === "stopped" && runOf(), 15000);
-  await until(async () => (await main.textContent()) === "Push", 5000);
-  check(stopped?.why === "Not pushed" && (await main.textContent()) === "Push" && (await tipOf(main)) === "Not pushed", "the agent doesn't push: it stops, the button Push, saying why", stopped);
+  check(picked.mode === "auto-push", "3 pressed: Auto-push picked, kept", picked.mode);
+  const attached = () => button.evaluate((b) => b.hasAttribute("data-attached"));
+  // A commit by hand: the page shown it (a hidden window reads no status by itself), as its task's shown idle again.
+  const nudge = () => page.evaluate(([projectId, worktree]) => window.api.shipIdle(projectId, worktree), ["p-demo", TASK]);
+  /** Its last round, once one of the commit `sha` is over. */
+  const roundAt = (sha) => until(() => ((m) => m?.round && !m.round.going && m.round.head === sha && m.round)(marksOf()), 60000);
+  const FOUND = "Reviewers found problems (round ";
 
-  // ---- pushed by hand: its run's done; with nothing to push (but a pull request still to open: Create PR's work), the button
-  // stays, Auto-push as it always is (not faded, saying what it does), so another mode can still be picked from it
-  push();
-  const done = await until(() => runOf() === null, 10000);
-  const resting = await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Auto-push" && (await main.getAttribute("data-none")) === null, 15000);
-  const idle = { label: await main.textContent(), tip: await tipOf(main) };
-  check(done && resting && same(idle, { label: "Auto-push", tip: "Pushes if reviews pass" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push as always, saying what it does", { run: runOf(), buttons: await button.count(), idle });
-  // Its history has the push (its remote branch's log), for its row's See history
-  const pushes = await until(async () => {
-    const at = (await page.evaluate(async (task) => (await window.api.getStatus("p-demo"))[task]?.pushes ?? [], TASK))[0];
-    return at && at > Date.now() - 600_000 && at;
-  }, 15000);
-  check(!!pushes, "pushed: its task's history has the push, from its remote branch's log", pushes);
-  // Its row on the board: See history, its push the newest, so a clock's icon (History), not the green button's arrow,
-  // which would read as a button that pushes; then back to the task
-  await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  const history = page.locator(`.kanban .task-row[data-title="${TITLE}"] .row-pr`);
-  const rowIcon = await until(async () => (await history.count()) === 1 && (await history.evaluate((b) => ({ label: b.querySelector(".label")?.textContent ?? null, clock: !!b.querySelector(".history-icon"), arrow: !!b.querySelector(".push-icon") }))), 15000);
-  check(same(rowIcon, { label: "See history", clock: true, arrow: false }), "its row: See history, a clock's icon (its push the newest), not the push arrow", rowIcon);
-  await page.locator(`.kanban .task-row[data-title="${TITLE}"]`).click();
-  await button.waitFor({ timeout: 15000 });
-
-  // ---- new work (its reply's ended): its run begins, waiting for its review (a slow one), the button Auto-push, not clicked,
-  // saying so
-  commit("slow.md", "review slowly\n", "Take it slow");
-  await say(page, "Take it slow");
-  await until(async () => runOf()?.stage === "reviewing" && (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true", 20000);
-  const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
-  check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for reviews" }), "new work: its run begins, Auto-push not clicked, Waiting for reviews", waiting);
-  // A mode that goes by itself is never clicked: a click asks nothing, no pointing hand over it
-  const asksNow = asks().length;
-  // (Playwright won't click what's marked disabled: forced, as a person's click would land.)
-  await main.click({ force: true });
-  await sleep(800);
-  const clicked = { asked: asks().length - asksNow, cursor: await main.evaluate((b) => getComputedStyle(b).cursor) };
-  check(same(clicked, { asked: 0, cursor: "default" }), "Auto-push clicked: nothing asked, no pointing hand (it goes by itself)", clicked);
-
-  // ---- newer work, that a review fails (the slow review stale, canceled): its agent asked to fix it, once (round 1 of 3, what
-  // it found); it doesn't, so it stops, saying why
-  const marked = commit("notes.md", "Ready to read\ndo not ship\n", "Mark it");
-  const fixAsked = await until(() => asks().find((a) => a.text.startsWith("Reviews found problems")), 40000);
+  // ---- its agents done (shown idle with work): Review taken by itself, a round of its reviewers (its project's, on its
+  // newest commit), nothing asked of its swarm for it; passed, nothing said; Push asked by itself, the Push skill attached
+  const firstRound = await roundAt(first);
+  const pushAsked = await until(() => asks().length >= 1 && asks()[0], 40000);
   check(
-    !!fixAsked &&
-      fixAsked.text === "Reviews found problems (round 1 of 3)\n\nCode quality: It says do not ship\n\nTake out what says do not ship.\n\nFix them, then commit." &&
-      fixAsked.files.length === 0 &&
-      same(verdicts(marked), ["failed"]),
-    "its reply's ended, new work: what the review failed sent to its agent to fix (round 1 of 3), nothing attached",
-    fixAsked,
+    !!firstRound && firstRound.n === 1 && !firstRound.failed && same(verdicts(first), ["passed"]) && same(pushAsked, { text: "Push this branch", files: ["push.md"] }) && !!marksOf()?.reviewed,
+    "its agents done: Review by itself, a round of its project's reviewers on its newest commit (no message for it); passed, Push asked by itself, the Push skill attached",
+    { firstRound, verdicts: verdicts(first), pushAsked, asks: asks().map((a) => a.text.slice(0, 40)) },
   );
-  const stillFails = await until(() => runOf()?.why === "A review still fails" && runOf(), 15000);
-  await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Push", 15000);
-  check(!!stillFails && (await tipOf(main)) === "A review still fails", "the agent doesn't fix it: it stops, saying why, not asking again", { run: runOf(), asks: asks().length });
-
-  // ---- Push anyway turned on: the run goes on, its push asked for though the review fails; off again, it asks nothing more
-  const before = asks().length;
-  await button.locator(".ship-button-more").click();
-  await menu.waitFor();
-  // Settings shut each time the menu opens: opened again
-  await menu.locator(".ship-more-toggle").click();
-  await settingSwitch("Push anyway").click();
-  const pushedAnyway = await until(() => asks().length === before + 1 && asks().at(-1), 15000);
-  check(same(pushedAnyway, { text: "Push this branch", files: ["push.md"] }), "Push anyway on: its push asked for, though the review still fails", pushedAnyway);
-  await until(() => runOf()?.why === "Not pushed", 15000);
-  await settingSwitch("Push anyway").click();
-  await page.keyboard.press("Escape");
-  await sleep(2000);
-  check(asks().length === before + 1 && runOf()?.stage === "stopped", "off again: nothing more asked of the same commit", { asks: asks().length, run: runOf() });
-
-  // ---- its work moves on (a commit by hand): the run goes on by itself, its new commit reviewed, then its push asked for;
-  // pushed by hand, done
-  const checked = commit("checked.md", "Checked\n", "Check the notes");
-  const resumed = await until(() => asks().length === before + 2 && asks().at(-1), 40000);
-  check(same(resumed, { text: "Push this branch", files: ["push.md"] }) && same(verdicts(checked), ["passed"]), "a new commit: the run goes on, its review passed, its push asked for", { resumed, verdicts: verdicts(checked) });
-  await until(() => runOf()?.why === "Not pushed", 15000);
-  push();
-  check(!!(await until(() => runOf() === null, 10000)), "pushed by hand: done");
-
-  // ---- Auto-review (← then 2): new work reviewed by itself, its review passed, nothing pushed by itself: it stops, the button
-  // Push again (a step by hand, floating), saying its reviews passed; clicked, its push asked for, the Push skill attached;
-  // pushed, done
-  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-push", 15000);
-  await button.locator(".ship-button-more").click();
-  await menu.waitFor();
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("2");
-  const testPicked = await until(() => readJson(path.join(DATA, "ship.json"), {}).mode === "auto-review", 3000);
-  const tested = commit("tested.md", "Tested\n", "Test it");
-  await say(page, "Test it");
-  const asksTested = asks().length;
-  const ready = await until(async () => runOf()?.why === "Reviews passed" && (await main.textContent()) === "Push" && runOf(), 40000);
-  const readyView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksTested) };
-  check(
-    !!testPicked && !!ready && same(readyView, { label: "Push", tip: "Reviews passed", attached: false, asked: [] }) && same(verdicts(tested), ["passed"]),
-    "Auto-review: new work reviewed by itself, its review passed, nothing pushed by itself: it stops, the button Push (floating), saying its reviews passed",
-    { ready, readyView, verdicts: verdicts(tested) },
-  );
+  // ---- its swarm didn't push (that turn over, its work as it was): the step's yours: the green button pops up, Push, never
+  // asked by itself twice at one commit
+  const popped = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 20000);
+  await sleep(1500);
+  check(!!popped && asks().length === 1, "its swarm didn't push: the green button pops up off the box, Push, yours (never asked by itself twice at one commit)", { asks: asks().map((a) => a.text) });
   await main.click();
-  const pushClicked = await until(() => asks().length === asksTested + 1 && asks().at(-1), 15000);
-  check(same(pushClicked, { text: "Push this branch", files: ["push.md"] }), "Auto-review's Push clicked: its push asked for, the Push skill attached", pushClicked);
+  const clickedPush = await until(() => asks().length === 2 && asks()[1], 15000);
+  check(same(clickedPush, { text: "Push this branch", files: ["push.md"] }), "Push clicked: its push asked, as a click says it, the Push skill attached", clickedPush);
+  // ---- pushed: nothing next: its tag on the box again, Auto-push, saying what it does
   push();
-  check(!!(await until(() => runOf() === null, 10000)), "Auto-review pushed by hand: done");
+  const resting = await until(async () => (await main.textContent()) === "Auto-push" && (await attached()) && !!marksOf()?.asked?.over, 20000);
+  check(!!resting && (await tipOf(main)) === "Pushes if reviews pass", "pushed: nothing next: its tag on the box again, Auto-push, saying what it does", { label: await main.textContent() });
 
-  // ---- Manual push (← then 1): new work isn't reviewed by itself; the button Review (green, floating); clicked, its commit
-  // reviewed (its tag meanwhile), then it stops, nothing pushed by itself: the button Push, saying the reviews passed;
-  // clicked, its push asked for; pushed, done
-  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-review", 15000);
+  // ---- Fix failures on, work its reviewer fails: the round's failure goes back to its swarm, to fix; it doesn't, so Push
+  // waits (Push anyway off): the green button pops up, Push, its tooltip who failed it; fixed (a commit), its turn over: a
+  // second round, by itself; passed: Push asked by itself
+  const setting = async (name, on) => {
+    await button.locator(".ship-button-more").click();
+    await menu.waitFor();
+    const sw = menu.locator(".ship-setting", { hasText: name }).locator(".switch");
+    if ((await sw.getAttribute("aria-checked")) !== String(on)) await sw.click();
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+  };
+  await setting("Fix failures", true);
+  const before = asks().length;
+  const failing = commit("more.md", "do not ship\n", "Add more");
+  await nudge();
+  const failedRound = await roundAt(failing);
+  const told = await until(() => asks().slice(before).find((a) => a.text.startsWith(FOUND)), 30000);
+  const heldPush = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 30000);
+  const heldTip = await tipOf(main);
+  check(
+    !!failedRound && same(failedRound.failed, ["Code quality"]) && !!told && told.text.startsWith(`${FOUND}1)\n\nCode quality: `) && told.text.endsWith("Fix them and commit: once your turn's over, they review it again.") && !!heldPush && heldTip === "Still fails: Code quality" && !asks().slice(before).some((a) => a.text.startsWith("Push")),
+    "Fix failures on, its reviewer fails the work: what it found goes back to the swarm, to fix; not fixed, Push waits for the reviews (anyway off): popped, its tooltip who failed it",
+    { failedRound, told: told?.text, heldTip, asks: asks().slice(before).map((a) => a.text.slice(0, 40)) },
+  );
+  const beforeFix = asks().length;
+  // Its fix, as the mock reviewer reads it: a commit whose changes don't say it.
+  const fixCommit = commit("fixed.md", "Fixed\n", "Fix the review");
+  await nudge();
+  const fixedRound = await roundAt(fixCommit);
+  const pushFixed = await until(() => asks().slice(beforeFix).find((a) => a.text === "Push this branch"), 40000);
+  check(!!fixedRound && fixedRound.n === 2 && !fixedRound.failed && !!pushFixed, "fixed, its turn over: a second round by itself (the loop), passed: Push asked by itself", { fixedRound, asks: asks().slice(beforeFix).map((a) => a.text.slice(0, 40)) });
+  push();
+  await setting("Push anyway", true);
+  const beforeAnyway = asks().length;
+  commit("anyway.md", "do not ship\n", "Ship anyway");
+  await nudge();
+  const anywayPush = await until(() => asks().slice(beforeAnyway).find((a) => a.text === "Push this branch"), 60000);
+  check(!!anywayPush && (marksOf()?.round?.failed ?? []).includes("Code quality"), "Push anyway on: its reviews failed, Push asked by itself all the same", { round: marksOf()?.round, asks: asks().slice(beforeAnyway).map((a) => a.text.slice(0, 40)) });
+  await setting("Fix failures", false);
+  await setting("Push anyway", false);
+  push();
+  await until(async () => (await main.textContent()) === "Auto-push" && (await attached()), 20000);
+
+  // ---- Push's Manual (← then 1): new work: the green button pops up, Review, Skip beside it; Skip: Push (its Review skipped
+  // for its work as it is); Push clicked: its push asked
   await button.locator(".ship-button-more").click();
   await menu.waitFor();
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("1");
   const manualPicked = await until(() => readJson(path.join(DATA, "ship.json"), {}).mode === "push", 3000);
-  const byHand = commit("by-hand.md", "By hand\n", "Do it by hand");
-  await until(async () => (await main.textContent()) === "Review", 15000);
-  // Two of the reviews' looks (5s each) pass: none by itself
-  await sleep(11000);
-  const unasked = { label: await main.textContent(), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), verdicts: verdicts(byHand) };
-  check(!!manualPicked && same(unasked, { label: "Review", attached: false, verdicts: [] }), "Manual push: new work isn't reviewed by itself; the button Review, green, floating", unasked);
-  const asksManual = asks().length;
+  const skipped = commit("skip.md", "Skip it\n", "Skip the review");
+  await nudge();
+  const reviewFirst = await until(async () => (await main.textContent()) === "Review" && !(await attached()) && (await button.locator(".ship-button-skip").count()) === 1, 20000);
+  check(!!manualPicked && !!reviewFirst && same(verdicts(skipped), []), "Push's Manual, new work: the green button pops up, Review, Skip beside it; nothing reviewed by itself", { label: await main.textContent(), verdicts: verdicts(skipped) });
+  await button.locator(".ship-button-skip").click();
+  const pushNext = await until(async () => (await main.textContent()) === "Push" && (await button.locator(".ship-button-skip").count()) === 0, 10000);
+  check(!!pushNext && marksOf()?.skipped?.startsWith(skipped), "Skip clicked: its Review skipped for its work as it is: Push", { marks: marksOf() });
+  const beforeManual = asks().length;
   await main.click();
-  const manualStopped = await until(async () => runOf()?.why === "Reviews passed" && (await main.textContent()) === "Push" && runOf(), 40000);
-  const manualView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksManual).map((x) => x.text) };
-  check(
-    !!manualStopped && same(manualView, { label: "Push", tip: "Reviews passed", attached: false, asked: [] }) && same(verdicts(byHand), ["passed"]),
-    "Review clicked: its commit reviewed, then it stops, nothing pushed by itself: the button Push, saying the reviews passed",
-    { manualStopped, manualView, verdicts: verdicts(byHand) },
-  );
-  await main.click();
-  const manualPush = await until(() => asks().length === asksManual + 1 && asks().at(-1), 15000);
-  check(same(manualPush, { text: "Push this branch", files: ["push.md"] }), "Manual push's Push clicked: its push asked for, the Push skill attached", { manualPush, run: runOf(), label: await main.textContent(), asks: asks().slice(asksManual) });
+  const manualPush = await until(() => asks().length === beforeManual + 1 && asks().at(-1), 15000);
+  check(same(manualPush, { text: "Push this branch", files: ["push.md"] }), "Push clicked: its push asked, the Push skill attached", manualPush);
   push();
-  check(!!(await until(() => runOf() === null, 10000)), "Manual push pushed by hand: done");
 
-  // ---- Auto-PR, its pull request open and pushed (its checks passing): new work (a review that's slow) reviewed by itself;
-  // while its run's at it, its tag, no Merge PR to click yet; newer work, its review passed: it stops, nothing merged by
-  // itself, the button Merge PR (floating), saying its reviews passed
-  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Manual", 15000);
+  // ---- new work again: Review; clicked, a round of its reviewers (nothing asked of its swarm); passed: Push
+  const reviewed = commit("review.md", "Review it\n", "Review this");
+  await nudge();
+  await until(async () => (await main.textContent()) === "Review", 20000);
+  const beforeReview = asks().length;
+  await main.click();
+  const clickedRound = await roundAt(reviewed);
+  const afterReview = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 30000);
+  check(!!clickedRound && !clickedRound.failed && same(verdicts(reviewed), ["passed"]) && !!afterReview && asks().length === beforeReview, "Review clicked: a round of its reviewers, nothing asked of its swarm; passed: Push", { clickedRound, verdicts: verdicts(reviewed), asks: asks().slice(beforeReview).map((a) => a.text) });
+
+  // ---- run_reviewers, its swarm's own ask: its project's reviewers asked of its newest commit, each verdict given back
+  const ownAsk = commit("own.md", "Own review\n", "Ask them yourself");
+  await say(page, "/tool run_reviewers {}");
+  const ran = await until(() => same(verdicts(ownAsk), ["passed"]) && verdicts(ownAsk), 60000);
+  check(!!ran, "run_reviewers: its project's reviewers review its newest commit, asked, their verdicts given back", verdicts(ownAsk));
+  push();
+
+  // ---- Auto-review (← then 2): new work: Review by itself, a round; passed: Push, yours, popped
+  await button.locator(".ship-button-more").click();
+  await menu.waitFor();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("2");
+  await until(() => readJson(path.join(DATA, "ship.json"), {}).mode === "auto-review", 3000);
+  const beforeAutoReview = asks().length;
+  const autoWork = commit("auto-review.md", "Reviewed\n", "Review by itself");
+  await nudge();
+  const pushYours = await until(async () => same(verdicts(autoWork), ["passed"]) && (await main.textContent()) === "Push" && !(await attached()), 40000);
+  check(!!pushYours && asks().length === beforeAutoReview, "Auto-review: Review by itself, a round; passed: Push, yours, popped (nothing asked of its swarm)", { verdicts: verdicts(autoWork), asks: asks().slice(beforeAutoReview).map((a) => a.text) });
+  push();
+
+  // ---- Auto-PR, its pull request open: new work: Review by itself, a round; passed: Merge PR, yours, popped
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("SUCCESS");
   await page.evaluate(() => window.api.setShipMode("auto-pr"));
-  commit("slow-pr.md", "review slowly\n", "Ready the PR");
+  const beforePr = asks().length;
+  const prWork = commit("pr.md", "For the PR\n", "Ready the PR");
   push();
-  await say(page, "Ready the PR");
-  const prWaiting = await until(
-    async () => runOf()?.stage === "reviewing" && (await main.textContent()) === "Auto-PR" && { label: await main.textContent(), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), tip: await tipOf(main) },
-    30000,
-  );
-  check(same(prWaiting, { label: "Auto-PR", attached: true, tip: "Waiting for reviews" }), "Auto-PR, its pull request open, new work: while its reviews run, its tag, no Merge PR to click yet", prWaiting);
-  const asksPr = asks().length;
-  const prReady = commit("pr-ready.md", "Ready\n", "Finish the PR");
-  push();
-  const prStopped = await until(async () => runOf()?.why === "Reviews passed" && (await main.textContent()) === "Merge PR" && runOf(), 40000);
-  // (Its branch pushed to its pull request it may ask for, its commit there before the test's own push: no merge, though.)
-  const prView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksPr).map((x) => x.text).filter((t) => t.startsWith("Merge")) };
-  check(
-    !!prStopped && same(prView, { label: "Merge PR", tip: "Reviews passed", attached: false, asked: [] }) && same(verdicts(prReady), ["passed"]),
-    "its reviews and checks passed: it stops, nothing merged by itself, the button Merge PR (floating), saying its reviews passed",
-    { prStopped, prView, verdicts: verdicts(prReady) },
-  );
+  await nudge();
+  const mergeYours = await until(async () => same(verdicts(prWork), ["passed"]) && (await main.textContent()) === "Merge PR" && !(await attached()), 40000);
+  check(!!mergeYours && asks().slice(beforePr).every((a) => !a.text.startsWith("Merge")), "Auto-PR: Review by itself, a round; passed: Merge PR, yours, popped; nothing merged by itself", { verdicts: verdicts(prWork), asks: asks().slice(beforePr).map((a) => a.text) });
 
-  // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
-  // stops, the button Merge PR, saying why
-  fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
-  checksSay("FAILURE");
+  // ---- Auto-merge: its work reviewed (Auto-PR's round): Merge asked by itself, the Merge PR skill attached; merged on
+  // GitHub: the button gone
+  const beforeMerge = asks().length;
   await page.evaluate(() => window.api.setShipMode("auto-merge"));
-  const more = commit("more.md", "More\n", "Add more notes");
-  push();
-  const asksBefore = asks().length;
-  await say(page, "Add more notes");
-  const checkFix = await until(() => asks().slice(asksBefore).find((a) => a.text.startsWith("Reviews found problems")), 40000);
-  check(
-    !!checkFix && checkFix.text.includes("These checks failed on the pull request: build.") && checkFix.text.endsWith("Fix them, then commit and push.") && same(verdicts(more), ["passed"]),
-    "a check fails on its pull request: its agent's asked to fix it, then commit and push",
-    checkFix,
-  );
-  await until(() => runOf()?.why === "A check still fails", 15000);
-  const merge = await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Merge PR" && (await main.textContent()), 15000);
-  check(merge === "Merge PR" && (await tipOf(main)) === "A check still fails", "it stops: the button Merge PR, saying why", { merge, run: runOf() });
-
-  // ---- the check fixed (a commit by hand, pushed): reviewed, its checks pass, its merge asked for, the Merge PR skill attached;
-  // merged (on GitHub), its run's done and the button gone
-  checksSay("SUCCESS");
-  const fixed = commit("build.md", "Fixed\n", "Fix the build");
-  push();
-  const mergeAsked = await until(() => asks().at(-1)?.text === "Merge PR #7" && asks().at(-1), 40000);
-  check(same(mergeAsked, { text: "Merge PR #7", files: ["merge-pr.md"] }) && same(verdicts(fixed), ["passed"]), "everything passes: its merge asked for, the Merge PR skill attached", { mergeAsked, verdicts: verdicts(fixed) });
+  await nudge();
+  const mergeAsked = await until(() => asks().length >= beforeMerge + 1 && asks()[beforeMerge], 40000);
+  check(same(mergeAsked, { text: "Merge PR #7", files: ["merge-pr.md"] }), "Auto-merge: its reviews passed: Merge asked by itself, the Merge PR skill attached", mergeAsked);
   const skillFrom = (chat()?.messages ?? []).findLast((m) => m.role === "user")?.parts?.filter((p) => p.type === "file").map((p) => p.from);
   check(same(skillFrom, ["Settings › Skills"]), "the skill's file says where it came from, as its button's does: Settings › Skills", skillFrom);
-  await until(() => runOf()?.why === "Not merged", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("MERGED")));
-  const merged = await until(() => runOf() === null, 10000);
-  const hidden = await until(async () => (await button.count()) === 0, 20000);
-  check(merged && hidden, "merged on GitHub: its run's done, the button gone", { run: runOf(), buttons: await button.count() });
+  const hidden = await until(async () => (await button.count()) === 0, 30000);
+  check(!!hidden, "merged on GitHub: the button gone", { buttons: await button.count() });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

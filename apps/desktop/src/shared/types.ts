@@ -9,7 +9,7 @@ import type { WorkItem } from "./work";
 export type { Api, Bridge, Events } from "./api";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
-export type { ShipFlow, ShipMode, ShipRun, ShipSettings, ShipStage, ShipState, ShipStep } from "./ship";
+export type { ShipFlow, ShipMarks, ShipMode, ShipSettings, ShipState, ShipStep, ShipWork } from "./ship";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */

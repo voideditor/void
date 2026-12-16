@@ -59,9 +59,9 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRena
 }
 
 /**
- * A bot, a row as a task's is (its robot where a task's status is, its name where its title is, renamed there as a task's
- * is): its priority where a task's is, once it has one; then shared and who made it, where a task's are; its ⋯ where a
- * task's is, its right-click the same. Anywhere on it but its buttons opens it.
+ * A bot, a row as a task's is (its robot where a task's dot is, its name where its title is, renamed there as a task's is):
+ * its priority where a task's is, once it has one; then shared and who made it, where a task's are; its ⋯ in its robot's
+ * place while it's pointed at, as a task's is in its dot's, its right-click the same. Anywhere on it but its buttons opens it.
  */
 function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
@@ -80,6 +80,9 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
     >
       <span className="task-state">
         <BotIcon color={color} />
+        <span className="row-buttons">
+          <MoreMenu entries={menu} />
+        </span>
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <span className="label">{bot.name}</span>}
@@ -96,11 +99,6 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
       </span>
       <RowPeople shared person={me} />
       <span className="task-time" />
-      <span className="task-actions">
-        <span className="row-buttons">
-          <MoreMenu entries={menu} />
-        </span>
-      </span>
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;

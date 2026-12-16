@@ -1,6 +1,6 @@
 import { ArrowUp, Check, ChevronDown, GitPullRequestArrow, Minus, Plus, RotateCcw, Settings, type LucideIcon } from "lucide-react";
 import { Collapsible, DropdownMenu, Switch } from "radix-ui";
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { firstSettings, flowOf, gated, isShipMode, LOOPS, mateIn, SHIP, SHIP_KINDS, type ShipKind, type ShipMode, type ShipSettings, type ShipState } from "../shared/ship";
 import { api } from "./api";
 import { usePopupBounds } from "./popups";
@@ -142,8 +142,8 @@ function ShipCard({ mode, settings, more, onMore }: { mode: ShipMode; settings: 
         </Collapsible.Trigger>
         <Collapsible.Content className="ship-settings">
           {row("fix", "Fix failures", auto)}
-          {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, gated(mode))}
           <Loops mode={mode} settings={settings} shown={auto && settings.fix} />
+          {row("anyway", `${kind === "push" ? "Push" : "Merge"} anyway`, gated(mode))}
         </Collapsible.Content>
       </Collapsible.Root>
     </div>
@@ -160,26 +160,28 @@ const pick = (mode: ShipMode) => {
 const GAP = 6;
 
 /**
- * Settings shut, the menu's height (and its list's) kept; open, how far it reaches down past where it sat: as much as it
- * grew, for the mode shown (its rows), so its top, its list and the diagram stay where they are.
+ * How far its menu reaches down past its list's foot, over the button: its card's Settings, under the diagram's part (as tall
+ * as the list). The list sits where the menu would without them, 6 over the button; Settings open or shut, or another mode's
+ * card with other rows, only how far it reaches changes: the list, the diagram and the menu's top stay where they are.
  */
 function useDrop(more: boolean, rows: string) {
-  const content = useRef<HTMLDivElement>(null);
-  const shut = useRef(0);
+  const content = useRef<HTMLDivElement | null>(null);
   const [drop, setDrop] = useState(0);
-  // Settings about to open: the menu's height as it is, and its list's and its diagram's room (kept as they are, Settings open).
-  const mark = () => {
-    const menu = content.current;
-    if (!menu) return;
-    shut.current = menu.offsetHeight;
-    menu.style.setProperty("--ship-list", `${menu.querySelector<HTMLElement>(".ship-list")?.offsetHeight ?? 0}px`);
-    menu.style.setProperty("--ship-head", `${menu.querySelector<HTMLElement>(".ship-head")?.offsetHeight ?? 0}px`);
-  };
-  useLayoutEffect(() => {
-    const height = content.current?.offsetHeight ?? 0;
-    setDrop(more ? Math.max(0, height - shut.current) : 0);
-  }, [more, rows]);
-  return { content, drop, mark };
+  const measure = useCallback(() => {
+    const node = content.current;
+    const list = node?.querySelector<HTMLElement>(".ship-list");
+    setDrop(node && list ? Math.max(0, node.offsetHeight - list.offsetHeight) : 0);
+  }, []);
+  // As it's put on the page (a commit after it opens: Radix's Portal), and as what's under its list changes.
+  const ref = useCallback(
+    (node: HTMLDivElement | null) => {
+      content.current = node;
+      if (node) measure();
+    },
+    [measure],
+  );
+  useLayoutEffect(measure, [more, rows, measure]);
+  return { ref, drop };
 }
 
 /**
@@ -216,12 +218,12 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
   const [open, setOpen] = useState(false);
   const [pointed, setPointed] = useState<ShipMode | null>(null);
   const [kind, setKind] = useState<ShipKind>(SHIP[ship.mode].kind);
-  // Settings open or shut: the same for every mode, till it's clicked again (shut each time the menu opens).
-  const [more, setMore] = useState(false);
+  // Settings open or shut: the same for every mode, till it's clicked again (open each time the menu opens).
+  const [more, setMore] = useState(true);
   // The one pointed at last stays shown while the pointer crosses to its card; out of the menu, the one picked again, at once
   // (the other kind shown: its mode at the picked one's place).
   const shown = pointed ?? mateIn(kind, ship.mode);
-  const { content, drop, mark } = useDrop(more, `${shown} ${ship.settings[shown].fix}`);
+  const { ref, drop } = useDrop(more, `${shown} ${ship.settings[shown].fix}`);
   const { arrow, moved } = useStill(open, ship);
   const toggle = (next: boolean) => {
     if (next && !ship.opened) opened();
@@ -229,7 +231,7 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
     setOpen(next);
     if (next) return;
     setPointed(null);
-    setMore(false);
+    setMore(true);
   };
   const showKind = (next: ShipKind) => {
     setKind(next);
@@ -257,7 +259,7 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          ref={content}
+          ref={ref}
           className="ship-menu"
           side="top"
           align="start"
@@ -269,7 +271,7 @@ export function ShipMenu({ ship }: { ship: ShipState }) {
           onPointerLeave={() => setPointed(null)}
         >
           <ShipModes ship={ship} kind={kind} onKind={showKind} shown={shown} point={setPointed} />
-          <ShipCard mode={shown} settings={ship.settings[shown]} more={more} onMore={(next) => (next && mark(), setMore(next))} />
+          <ShipCard mode={shown} settings={ship.settings[shown]} more={more} onMore={setMore} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

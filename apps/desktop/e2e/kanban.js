@@ -217,18 +217,18 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       avatar: r.querySelector(".task-person .avatar")?.textContent ?? null,
       height: Math.round(r.getBoundingClientRect().height),
       buttons: getComputedStyle(r.querySelector(".row-buttons")).visibility,
-      step: getComputedStyle(r.querySelector(".task-state .task-run")).visibility,
+      step: getComputedStyle(r.querySelector(".task-title .task-run")).display,
       heading: group.querySelector(".kanban-heading .label").textContent,
       count: group.querySelector(".kanban-count").textContent,
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "task-actions"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
-      rowLook.step === "hidden" &&
+      rowLook.step === "none" &&
       rowLook.heading === "Backlog" &&
       rowLook.count === "2",
     "a row: its state (Start), its title where its group's name is, its pull requests, its lines, its priority, who sees it, who made it (their face), when; Start and ⋯ only on hover; under Backlog, with its count",
@@ -256,7 +256,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     // Mid-drag (its card over the board, drawn with the board's drag): no Start shows, on the row passed over nor on the one
     // held (its card, under the pointer).
     await page.locator(".drag-stack").waitFor({ timeout: 5000 }).catch(() => {});
-    runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).visibility === "visible").length));
+    runs.push(await page.evaluate(() => [...document.querySelectorAll(".kanban .task-run, .drag-stack .task-run")].filter((b) => getComputedStyle(b).display !== "none").length));
     await page.mouse.up();
     // Let go: dnd-kit takes every click for 50 ms after a drag (a listener it drops on a timer of its own), and the drop's saved.
     await sleep(300);

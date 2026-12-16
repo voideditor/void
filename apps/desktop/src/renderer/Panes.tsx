@@ -90,14 +90,15 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
     <>
       <SideTabs panes={panes} place={place} chats={chats} actions={props.at.actions} toggles={toggles} />
       <div className="side-body" data-place={place}>
-        {tab && <SideBody tab={tab} {...props} />}
+        {/* Its Board once: none to choose in a new tab while one's open (in either half). */}
+        {tab && <SideBody tab={tab} canBoard={props.board !== null && ![panes, panes.low].some((h) => h?.side.some((t) => t.kind === "board"))} {...props} />}
         {panes.low ? <DropZone place={place} /> : <DropZone place="low" below />}
       </div>
     </>
   );
 }
 
-function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible, canChat, chat, kept, board }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
+function SideBody({ tab, canBoard, at: { cwd, projectId, actions, owner }, browserVisible, canChat, chat, kept, board }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab; canBoard: boolean }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
     case "board":
@@ -109,7 +110,7 @@ function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible,
     case "chat":
       return chat(tab.id);
     case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} canBoard={board !== null} actions={actions} />;
+      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} canBoard={canBoard} actions={actions} />;
   }
 }
 
@@ -180,7 +181,7 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
- * and Background (beside a chat; one open already goes to its tab); then its project's Board (with one); then in pairs
+ * and Background (beside a chat; one open already goes to its tab); then its project's Board (with one, and none open); then in pairs
  * Changes and Files, Terminal and Browser, PR and CI (with no folder, Browser and PR alone).
  */
 function NewTab({ tabKey, cwd, projectId, canRun, canChat, canBoard, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; canBoard: boolean; actions: SideActions }) {

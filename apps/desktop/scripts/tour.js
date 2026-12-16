@@ -314,7 +314,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
-  // A task's row pointed at: Start and ⋯ at its end; then two picked (⌘-clicked), to drag together.
+  // A task's row pointed at: its ⋯ in its dot's place, Run after a title not started; then two picked (⌘-clicked), to drag together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
@@ -506,18 +506,24 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
     await sleep(500);
     await shot("ship-auto-merge");
-    // Settings opened (shut at first): Fix failures, Merge anyway and Max loops under the diagram.
-    await page.locator(".ship-menu .ship-more-toggle").click();
+    // Settings, open at first: Fix failures (off at first, so no loop) and Merge anyway under the diagram.
     await sleep(400);
     await shot("ship-settings");
-    // Fix failures pointed at (on, on Auto-merge; a mode you click has none): its loop, faded, as a click would make it; nothing else.
+    // Fix failures pointed at: nothing in the diagram changes (a click does).
     await page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).hover();
     await sleep(400);
     await shot("ship-fix-pointed");
-    // Merge anyway pointed at: the last arrow's words, faded, as a click would make them (always).
+    // Merge anyway pointed at: the same.
     await page.locator(".ship-menu .ship-setting", { hasText: "Merge anyway" }).hover();
     await sleep(400);
     await shot("ship-anyway-pointed");
+    // Fix failures on: its loop on the diagram's left, "fail" at its left, Max loops under; then off again, as at first.
+    const fixSwitch = page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).locator(".switch");
+    await fixSwitch.click();
+    await sleep(500);
+    await shot("ship-loop");
+    await fixSwitch.click();
+    await sleep(300);
     // Push's three (the toggle's push): Auto-push, Auto-review (its reviews by itself, you click at Push), Push (you click at Push).
     await page.click('.ship-menu .ship-kinds [aria-label="Push"]');
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-push" }).hover();

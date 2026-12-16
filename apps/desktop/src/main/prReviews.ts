@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { reviewsByClick } from "../shared/ship";
+import { setTimeout as delay } from "node:timers/promises";
 import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
 import { reply } from "./ai";
 import { dataFile, store } from "./data";
@@ -8,7 +8,7 @@ import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
-import { shipState } from "./shipStore";
+import { runReviewers } from "./reviewers";
 import { shownWorktrees, stopChat } from "./state";
 import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
@@ -16,16 +16,17 @@ import type { StoredProject } from "./store";
 const checks = process.argv.includes("--mock-ai");
 
 /**
- * PR reviews here (docs/design.md, PR reviewers): every commit in a task (not an archived one) is reviewed by each of its
- * project's reviewers that run here, once (reviewRuns.reviewed), a pull request or not, whenever the reviewer was made. A
- * task's commits are its chats': those on each one's worktree's branch, merges aside, that the branch it came from hasn't
- * (an agent's branch, its task's; else the default one), nor the default one (here or on origin). Every few seconds, and as
- * each review ends, those not reviewed yet are looked for: one queue for the app, newest commits first, two at a time. A
- * review: in a worktree of its own checked out at the commit, a review chat there, told the commit and the files it
- * changed (it reads the changes itself: commit_diff), the app's own reply (no window need show it), its verdict its run's
- * (reviewRuns.ts); its worktree goes once it's done. With Interrupt PR reviewers at Cancel (Settings › Toggles; so at first),
- * only a branch's newest commit is reviewed: those under it are canceled, never started, and one going whose branch has a
- * newer commit since is stopped, canceled.
+ * PR reviews here (docs/design.md, PR reviewers): every commit in a task (not an archived one) asked to be reviewed (its
+ * Review's round, its swarm's run_reviewers: none is unasked) is reviewed by each of its project's reviewers that run
+ * here, once (reviewRuns.reviewed), a pull request or not, whenever the reviewer was made. A task's commits are its chats':
+ * those on each one's worktree's branch, merges aside, that the branch it came from hasn't (an agent's branch, its task's;
+ * else the default one), nor the default one (here or on origin). Every few seconds, and as each review ends, those not
+ * reviewed yet are looked for: one queue for the app, newest commits first, two at a time. A review: in a worktree of its
+ * own checked out at the commit, a review chat there, told the commit and the files it changed (it reads the changes
+ * itself: commit_diff), the app's own reply (no window need show it), its verdict its run's (reviewRuns.ts); its worktree
+ * goes once it's done. With Interrupt PR reviewers at Cancel (Settings › Toggles; so at first), only a branch's newest
+ * commit is reviewed: those under it are canceled, never started, and one going whose branch has a newer commit since is
+ * stopped, canceled.
  */
 const EVERY = (checks && Number(process.env.VOID_REVIEW_EVERY_MS)) || 5000;
 /** At most this many review at once, across the app; the rest wait their turn, the newest commits' first. */
@@ -39,15 +40,43 @@ type Due = { projectId: string; repo: string; task: string; worktree: string; re
 
 /** Looks asked for, and whether one's going. */
 let asked = 0;
-/** The commits a click asked to be reviewed (Manual push's Review), by sha: in that mode, the only ones reviewed. */
-const clicked = new Set<string>();
+/** The commits a task's swarm asked to be reviewed (its run_reviewers, as Review asks), by sha: the only ones reviewed. */
+const wanted = new Set<string>();
 
-/** A commit's review asked for by your click (main/ship.ts, Manual push's Review): looked for at once. */
-export function reviewClicked(sha: string): void {
-  if (clicked.has(sha)) return;
-  clicked.add(sha);
+/**
+ * A task's commits asked to be reviewed: every one on each of its chats' branches (an agent's, its own), the queue taking
+ * them as it would have them due (with stale reviews canceled, cancelsStale, each's newest alone: those under it passed
+ * over, canceled). Looked for at once.
+ */
+async function askTask(project: StoredProject, task: string): Promise<void> {
+  if (!project.path) return;
+  const refs = await branchRefs(project.path);
+  for (const place of (await placesOf(project, project.path)).filter((p) => p.task === task)) {
+    for (const commit of await commitsOf(project.path, place, refs)) wanted.add(commit.sha);
+  }
   void look();
 }
+/** A task's commits asked of its project's reviewers (as askTask), for its Review's round (reviewLoop.ts). */
+export async function askBots(projectId: string, task: string): Promise<void> {
+  const project = (await store.projects()).find((p) => p.id === projectId && !p.removedAt);
+  if (project) await askTask(project, task);
+}
+
+/**
+ * Its project's reviewers named, on a commit: whether any's yet to give its verdict (asked of them, and not given, canceled
+ * or gone yet), and each verdict given.
+ */
+export async function botVerdicts(projectId: string, sha: string, names: string[]): Promise<{ going: boolean; verdicts: { name: string; review: Review }[] }> {
+  const reviewers = (await repoReviewers.localOf(projectId)).filter((r) => names.includes(r.name));
+  const runs = await reviewRuns.list();
+  const all = reviewers.map((r) => ({ name: r.name, review: runs.find((run) => run.reviewerId === r.id && run.commit.sha === sha)?.review ?? null }));
+  return { going: wanted.has(sha) && all.some((v) => !v.review || v.review.state === "running"), verdicts: all.flatMap((v) => (v.review ? [{ name: v.name, review: v.review }] : [])) };
+}
+
+/** What's told of each review done (its task's worktree): its Review's round may be over (ship.ts). */
+const verdictListeners: ((task: string) => void)[] = [];
+export const onVerdict = (listener: (task: string) => void): void => void verdictListeners.push(listener);
+
 let looking = false;
 // For the checks (--mock-ai): how often it looks (VOID_REVIEW_EVERY_MS), and the looks done so far, so one can wait for a
 // whole look after what it changed (nothing else says a look that found nothing due is done).
@@ -109,8 +138,6 @@ const keyOf = (due: Due) => reviewRuns.keyOf(due.reviewer.id, due.commit.sha);
  */
 async function lookOnce(): Promise<void> {
   const newestOnly = await cancelsStale();
-  // Manual push picked: none reviewed by itself, only those a click asked for.
-  const byClick = reviewsByClick((await shipState()).mode);
   tick++;
   const reviewed = await reviewRuns.reviewed(await reviewRuns.list());
   // One project that can't be looked at holds up no other's.
@@ -121,13 +148,13 @@ async function lookOnce(): Promise<void> {
     });
   const found = await Promise.all((await store.projects()).map(lookIn));
   // The sort's stable: a commit's reviewers in their order.
-  const due = found.flatMap((f) => f.due).filter((d) => !reviewed.has(keyOf(d)) && (!byClick || clicked.has(d.commit.sha))).sort((a, b) => b.commit.at - a.commit.at);
+  const due = found.flatMap((f) => f.due).filter((d) => !reviewed.has(keyOf(d)) && wanted.has(d.commit.sha)).sort((a, b) => b.commit.at - a.commit.at);
   // Those of worktrees gone (or no chat's now) forgotten.
   for (const [worktree, kept] of listed) if (kept.tick !== tick) listed.delete(worktree);
   const going = () => reviewRuns.list().then((runs) => runs.filter((r) => r.review.state === "running"));
   if (newestOnly) {
     await Promise.all((await going()).filter(isStale).map((run) => stop(run, { state: "canceled" })));
-    await passOver(found.flatMap((f) => f.under), due, reviewed);
+    await passOver(found.flatMap((f) => f.under).filter((d) => wanted.has(d.commit.sha)), due, reviewed);
   }
   let room = AT_ONCE - (await going()).length;
   for (const d of due) {
@@ -143,6 +170,7 @@ async function lookOnce(): Promise<void> {
 /**
  * Reviews that won't start, of commits under a newer one on their branch: each a run, canceled, with no chat. Made oldest
  * first, so its task's Background tab lists them under the newer one's; not one due as another branch's newest, nor one reviewed.
+ * Each's task told, as of a review done (its Review's round may have been waiting on it).
  */
 async function passOver(under: Due[], due: Due[], reviewed: Set<string>): Promise<void> {
   const newest = new Set(due.map(keyOf));
@@ -155,6 +183,7 @@ async function passOver(under: Due[], due: Due[], reviewed: Set<string>): Promis
   if (runs.length === 0) return;
   await reviewRuns.add(...runs);
   emit("state:changed");
+  for (const task of new Set(runs.map((r) => r.task))) for (const listener of verdictListeners) listener(task);
 }
 
 /** A project's chats' commits, each with each of its reviewers that run here: those due a review, and those under them. */
@@ -284,6 +313,7 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
   const verdict: Review = given && given.state !== "running" ? given : (stopped ?? { state: "none" });
   await reviewRuns.judge(run.id, () => verdict);
   emit("state:changed");
+  for (const listener of verdictListeners) listener(run.task);
   return verdict;
 }
 
@@ -336,6 +366,43 @@ export async function headReviews(projectId: string, worktree: string): Promise<
     going: verdicts.some((v) => !v.taken || v.review?.state === "running"),
     failed: verdicts.flatMap((v) => (v.review?.state === "failed" ? [{ reviewer: v.reviewer, summary: v.review.summary, ...(v.review.critique ? { critique: v.review.critique } : {}) }] : [])),
   };
+}
+
+/** Each of a project's reviewers' verdict on a commit (their runs of it), as run_reviewers gives it. */
+async function verdictsOn(sha: string): Promise<{ name: string; verdict: Review }[]> {
+  return (await reviewRuns.list()).filter((run) => run.commit.sha === sha).map((run) => ({ name: run.reviewer, verdict: run.review }));
+}
+
+/** A task's project's reviewers that review here, and the commit its branch is at: what Review asks of them (its commits asked). */
+async function botsOf(task: string): Promise<{ bots: RepoReviewer[]; head: string }> {
+  const chat = (await store.threads()).find((t) => t.worktreePath === task && !t.role && !t.reviewRun && !t.archivedAt);
+  const project = chat?.projectId ? (await store.projects()).find((p) => p.id === chat.projectId && !p.removedAt) : undefined;
+  const bots = project?.path ? await repoReviewers.localOf(project.id) : [];
+  const head = bots.length > 0 ? (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() : "";
+  if (project && head) await askTask(project, task);
+  return { bots: head ? bots : [], head };
+}
+
+/**
+ * A task's reviewers, all those that review here (run_reviewers, as its Review asks): its own reviewer agents (reviewers.ts),
+ * given its changes since its base branch, and its project's, asked of its newest commit (none of theirs is reviewed unasked);
+ * each one's verdict once it's given, or as it is at the time limit.
+ */
+export async function reviewTask(task: string, names: string[] | undefined, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
+  const { bots, head } = names?.length ? { bots: [], head: "" } : await botsOf(task);
+  const own = await runReviewers(task, names, signal, timeoutMs).catch((err: unknown) => {
+    if (bots.length > 0 && err instanceof Error && err.message.startsWith("No reviewer")) return [];
+    throw err;
+  });
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const given = head ? await verdictsOn(head) : [];
+    const theirs = bots.map((b) => given.find((v) => v.name === b.name) ?? { name: b.name, verdict: { state: "none" as const } });
+    // Its branch gone on past the commit asked (stale: its reviews canceled, or never begun): as they are.
+    const moved = head !== "" && (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() !== head;
+    if (theirs.every((v) => v.verdict.state !== "running" && v.verdict.state !== "none") || moved || Date.now() > end || signal.aborted) return [...own, ...theirs];
+    await delay(1000);
+  }
 }
 
 /** A task deleted: its reviews go with it, those going stopped and their worktrees removed first (the next ones' turn). */

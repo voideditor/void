@@ -1,21 +1,10 @@
-import { reviewsByClick, SHIP, type ShipMode, type ShipRun, type ShipStage } from "../shared/ship";
+import { failedNow, held, nextStep, roundsOut, SHIP, signOf, yours, type ShipMarks, type ShipMode, type ShipSettings, type ShipWork, type TakenStep } from "../shared/ship";
 import type { WorktreeStatus } from "../shared/types";
 
-/** What the tab shown has to ship, as its worktrees' statuses say (on the Swarm Manager's tab, its agents' branches' too). */
-export interface ShipWork {
-  /** Lines not committed. */
-  dirty: boolean;
-  /** Commits of its own that origin hasn't. */
-  unpushed: boolean;
-  /** Lines not committed, or commits of its own. */
-  changed: boolean;
-  /** Its own pull request, open. */
-  open: { number: number } | null;
-  merged: boolean;
-  /** Its project has reviewers that review its commits here: Manual push's Review has someone to ask. */
-  reviewers: boolean;
-}
-
+/**
+ * What the tab shown has to ship, as its worktrees' statuses say (on the Swarm Manager's tab, its agents' branches' too), and
+ * whether it has reviewers that review here (its project's, or its own reviewer agents).
+ */
 export function workOf(statuses: Record<string, WorktreeStatus> | undefined, worktree: string, paths: string[], reviewers: boolean): ShipWork {
   const all = paths.flatMap((path) => statuses?.[path] ?? []);
   const own = statuses?.[worktree];
@@ -27,100 +16,130 @@ export function workOf(statuses: Record<string, WorktreeStatus> | undefined, wor
     open: (own?.merge === "pr-open" && own.pr) || null,
     merged: own?.merge === "merged",
     reviewers,
+    head: own?.head ?? null,
+    sign: own?.head ? signOf(own.head, own.added, own.removed, own.changedAt) : null,
   };
 }
 
 /**
- * What it does: a step a click asks of its agent, or Manual push's Review (a run begun, its commit reviewed); or no click at
- * all (`start`, its run's to begin by itself; `wait`, its run's at it; `none`, its mode has nothing to do).
+ * What it does: a step a click asks of its Swarm Manager; or no click (`start`, its next step's to be asked by itself, its turn
+ * being over; `wait`, its agents at work, or nothing to do).
  */
-export type ShipAction = { do: "push" } | { do: "open" } | { do: "merge"; number: number } | { do: "review" } | { do: "start" } | { do: "wait" } | { do: "none" };
+export type ShipAction = { do: "step"; step: TakenStep } | { do: "start" } | { do: "wait" };
 
-/** Whether a click on it does something: a step by hand. A mode that goes by itself is never clicked. */
-export const clickable = (action: ShipAction): boolean => action.do === "push" || action.do === "open" || action.do === "merge" || action.do === "review";
+/** Whether a click on it does something: a step it takes. */
+export const clickable = (action: ShipAction): boolean => action.do === "step";
 
 export interface ShipView {
   label: string;
-  icon: "push" | "pr" | "merge" | "review";
+  icon: TakenStep;
   action: ShipAction;
-  /** Its tooltip: what its run's doing, or why it stopped; none for a button that says what it does. */
+  /** Its tooltip: what its agents are doing at a step it was asked, or what the mode does; none for a step it says. */
   tip: string | null;
+  /** Popped up off the input box, the green button: its agents done, and its next step yours to click. */
+  popped: boolean;
+  /** Review's Skip beside it: Review's next, and yours. */
+  skip: boolean;
 }
 
-/** What a run's doing, as its button's tooltip says it. */
-const DOING: Record<Exclude<ShipStage, "stopped" | "shipping">, string> = {
-  committing: "Committing",
-  opening: "Opening the pull request",
-  pushing: "Pushing",
-  reviewing: "Waiting for reviews",
-  fixing: "Fixing what failed",
-};
+/** Each step's words on the button. */
+const LABELS: Record<TakenStep, string> = { review: "Review", push: "Push", pr: "Create PR", merge: "Merge PR" };
 
-function doingOf(stage: Exclude<ShipStage, "stopped">, mode: ShipMode): string {
-  if (stage !== "shipping") return DOING[stage];
-  return SHIP[mode].kind === "push" ? "Pushing" : "Merging";
+/** What its agents are doing at a step asked of them, as its tag's tooltip says it (Review: a round of its reviewers going). */
+const DOING: Record<TakenStep, string> = { review: "Reviewing", push: "Pushing", pr: "Opening the pull request", merge: "Merging" };
+
+/** Review clicked while its agents work: its round's once they're done. */
+const REVIEW_NEXT = "Reviews once its agents are done";
+
+/** The task's button as it reads it: the mode and its settings, its marks, its work, and whether it's the task's own tab, its agents all done. */
+export interface ShipSeen {
+  mode: ShipMode;
+  settings: ShipSettings;
+  marks: ShipMarks | undefined;
+  work: ShipWork;
+  own: boolean;
+  idle: boolean;
 }
 
-/** The step a click takes by hand: Push; Create PR, then Merge PR once it's open. Nothing for it to do: its words, off, its tooltip why. */
-function byHand(mode: ShipMode, work: ShipWork): ShipView {
-  if (SHIP[mode].kind === "push") {
-    const can = work.dirty || work.unpushed;
-    return { label: "Push", icon: "push", action: can ? { do: "push" } : { do: "none" }, tip: can ? null : "Nothing to push" };
-  }
-  if (work.open) return { label: "Merge PR", icon: "merge", action: { do: "merge", number: work.open.number }, tip: null };
-  const can = work.changed && !work.merged;
-  return { label: "Create PR", icon: "pr", action: can ? { do: "open" } : { do: "none" }, tip: can ? null : "Nothing to merge" };
+/** On the input box as its quiet tag: the mode's name, its tooltip what's being done, or what the mode does. */
+function quiet(mode: ShipMode, icon: TakenStep, tip: string | null, action: ShipAction): ShipView {
+  return { label: SHIP[mode].name, icon, action, tip: tip ?? SHIP[mode].description, popped: false, skip: false };
+}
+
+/** Popped up, the green button: the step yours to click, its words the step's; its tooltip who failed its work, if a round did. */
+const popped = (step: TakenStep, skip: boolean, failed: string[] = []): ShipView => ({ label: LABELS[step], icon: step, action: { do: "step", step }, tip: failed.length > 0 ? `Still fails: ${failed.join(", ")}` : null, popped: true, skip });
+
+/** An agent's branch's step by hand: Push; or Create PR, then Merge PR once it's open. */
+function branchStep(mode: ShipMode, work: ShipWork): TakenStep | null {
+  if (SHIP[mode].kind === "push") return work.dirty || work.unpushed ? "push" : null;
+  if (work.open) return "merge";
+  return work.changed && !work.merged ? "pr" : null;
+}
+
+/** On an agent's tab: the step by hand for its branch, once its agent's done (its tag while it works). */
+function agentsStep({ mode, work, idle }: ShipSeen): ShipView | null {
+  const step = branchStep(mode, work);
+  if (!step) return null;
+  return idle ? popped(step, false) : quiet(mode, step, null, { do: "wait" });
 }
 
 /**
- * The green button over a task's input box (docs/design.md, Ship button), for the mode picked: none with nothing to ship in
- * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (each kind's Manual) says
- * its step; one that goes by itself says its name and is never clicked, its tooltip what it's doing, or before it's begun what
- * it does ("Pushes if reviews pass"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-review leaves the push to you, Auto-PR the merge: its run
- * stops once its reviews (and checks) are done, saying how they went, so it's Push, or Merge PR, then. A mode
- * you click with nothing to do (Push with everything pushed, say) says its name, off, its tooltip why; one that goes by itself
- * stays as it always is (its name, what it does), waiting for work: the button stays as it was.
+ * The green button over a task's input box (docs/design.md, Ship button), for the mode picked: none with nothing to ship at all.
+ * While its agents work, a round of its reviewers goes, or with nothing next, it's on the input box as its quiet tag (its menu
+ * there all the same); its agents done, its next step yours to click, it pops up, the green button, its words the step's
+ * (Review, then Skip beside it). A step that's its own (a mode that goes by itself) is taken by itself as its turn's over:
+ * its tag meanwhile; yours then if its swarm didn't take it at this commit, its rounds were all had (Review), or its reviews
+ * failed and the mode waits for them to pass (Push, Merge).
  */
-export function viewOf(mode: ShipMode, run: ShipRun | undefined, work: ShipWork, own: boolean): ShipView | null {
+export function viewOf(seen: ShipSeen): ShipView | null {
+  const { work, own } = seen;
   if (!work.changed && !work.unpushed && !work.open) return null;
-  const step = byHand(mode, work);
-  if (!own) return step;
-  if (step.action.do === "none") return SHIP[mode].auto ? { ...byItself(mode, null), action: { do: "wait" } } : { ...step, label: SHIP[mode].name };
-  if (run?.stage === "stopped") return { ...step, tip: run.why ?? null };
-  const doing = run ? doingOf(run.stage, mode) : null;
-  if (!SHIP[mode].auto) return reviewFirst(mode, work, step, doing) ?? { ...step, tip: doing };
-  return byItself(mode, doing);
+  return own ? tasksView(seen) : agentsStep(seen);
+}
+
+/** Its tag's tooltip while its agents work: the step asked of them (Review, its round once they're done). */
+function doing(asked: ShipMarks["asked"]): string | null {
+  if (!asked || asked.over) return null;
+  return asked.step === "review" ? REVIEW_NEXT : DOING[asked.step];
 }
 
 /**
- * Manual push, its project having reviewers: Review first, by your click (its run then at it, never clicked, its tooltip
- * what it's doing), Push once they're done (its run stopped, saying how they went). With no reviewers, Push alone.
+ * Whether its next step's yours now: yours to click; asked at this commit already (by itself, or by your click) and not taken;
+ * or going no further by itself: its rounds had (Review), or its reviews failed and the mode waits for them to pass.
  */
-function reviewFirst(mode: ShipMode, work: ShipWork, step: ShipView, doing: string | null): ShipView | null {
-  if (!reviewsByClick(mode) || !work.reviewers || step.action.do !== "push") return null;
-  return { label: "Review", icon: "review", action: doing ? { do: "wait" } : { do: "review" }, tip: doing };
+function yoursNow({ mode, settings, marks, work }: ShipSeen, step: TakenStep): boolean {
+  if (yours(mode, step)) return true;
+  if (step === "review") return roundsOut(mode, settings, marks);
+  const asked = marks?.asked;
+  return (asked?.step === step && asked.head === (work.head ?? "")) || held(mode, settings, work, marks);
 }
 
-/** A mode that goes by itself, never clicked: its name, its tooltip what it's doing, or before it's begun, what it does ("Pushes if reviews pass"). */
-function byItself(mode: ShipMode, doing: string | null): ShipView {
-  const icon = SHIP[mode].kind === "push" ? "push" : "pr";
-  return { label: SHIP[mode].name, icon, action: doing ? { do: "wait" } : { do: "start" }, tip: doing ?? SHIP[mode].description };
+/** On the Swarm Manager's tab: its next step's, as its agents work, its reviewers review, or they're all done. */
+function tasksView(seen: ShipSeen): ShipView {
+  const { mode, marks, work, idle } = seen;
+  const step = nextStep(mode, work, marks);
+  const icon: TakenStep = step ?? (SHIP[mode].kind === "push" ? "push" : "pr");
+  if (!step) return quiet(mode, icon, null, { do: "wait" });
+  if (marks?.round?.going) return quiet(mode, "review", DOING.review, { do: "wait" });
+  if (!idle) return quiet(mode, icon, doing(marks?.asked), { do: "wait" });
+  if (yoursNow(seen, step)) return popped(step, step === "review", failedNow(work, marks));
+  return quiet(mode, icon, null, { do: "start" });
 }
 
-/** The tab's work as it is, for when its run's begun by itself: each worktree's last commit and its lines not committed. */
+/** The tab's work as it is, for when its next step's asked by itself: each worktree's last commit, its lines not committed and when they last changed. */
 export function workKey(statuses: Record<string, WorktreeStatus> | undefined, paths: string[]): string {
-  return paths.map((path) => ((s) => (s ? `${s.activeAt} ${s.added} ${s.removed} ${s.pushed}` : ""))(statuses?.[path])).join("|");
+  return paths.map((path) => ((s) => (s ? `${s.activeAt} ${s.added} ${s.removed} ${s.changedAt} ${s.pushed}` : ""))(statuses?.[path])).join("|");
 }
 
-/** Each worktree's work its run last began by itself for (one entry each, so it never grows past the tasks): none till a mode's picked. */
+/** Each worktree's work its next step was last asked by itself for, as it was shown idle (one entry each, so it never grows past the tasks). */
 const begun = new Map<string, string>();
 
-/** Whether its run begins by itself now: once for its work as it is, so new work (a commit by hand) begins it again, and a run that ends with the same work doesn't. */
+/** Whether it's asked now: once for its work as it is, so new work (a commit by hand) asks again, and the same work doesn't. */
 export function beginsFor(worktree: string, work: string): boolean {
   if (begun.get(worktree) === work) return false;
   begun.set(worktree, work);
   return true;
 }
 
-/** A mode picked: each task shown idle with work begins its run once more. */
+/** A mode picked: each task shown idle with work is asked once more. */
 export const modePicked = (): void => begun.clear();

@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
-import type { ShipMode, ShipSettings } from "./ship";
+import type { ShipMode, ShipSettings, TakenStep } from "./ship";
 import type { ReviewWhen } from "./types";
 import type { WorktreeMode } from "./worktreeMode";
 
@@ -234,10 +234,12 @@ export interface Api {
   shipMenuOpened: () => Promise<AppState>;
   setShipMode: (mode: ShipMode) => Promise<AppState>;
   setShipSetting: (mode: ShipMode, key: keyof ShipSettings, value: boolean | number) => Promise<AppState>;
-  /** A task's run of the mode picked, begun now (its button clicked); `opening`, its pull request was just asked for by the click. */
-  startShipping: (projectId: string, worktree: string, opening: boolean) => Promise<AppState>;
-  /** A task's run, gone. */
-  stopShipping: (worktree: string) => Promise<AppState>;
+  /** A task's button clicked: its step asked of its Swarm Manager by the page, kept as the step last asked (its turn going). */
+  shipAsked: (worktree: string, step: TakenStep) => Promise<AppState>;
+  /** A task's Review skipped, for its work as it is: its next step, the one after. */
+  skipReview: (worktree: string) => Promise<AppState>;
+  /** A task shown idle with work, in a mode that goes by itself: its next step asked by itself, as its turn's over. */
+  shipIdle: (projectId: string, worktree: string) => Promise<AppState>;
   skills: () => Promise<Skill[]>;
   saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
   resetSkill: (id: SkillId) => Promise<Skill[]>;

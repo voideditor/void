@@ -100,7 +100,7 @@ function workLines(ctx: PromptContext): string[] {
   const lead = ctx.lead !== null;
   return [
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
-    ...(lead ? LEAD_LINES : []),
+    ...(lead ? [...LEAD_LINES, ...(ctx.lead?.ship ?? [])] : []),
     ...(ctx.branch ? [BRANCH_LINE, ...CHILD_LINES] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
     lead

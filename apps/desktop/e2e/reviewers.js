@@ -1,9 +1,9 @@
 // A task's reviewers (docs/design.md, A task; main/reviewers.ts): an agent stays an agent (its tab has no menu, its chat no
 // line to make it a reviewer); the Swarm Manager adds a reviewer (start_reviewer): its tab is Reviewer 1 with a magnifier, its
-// chat has its bar (when it reviews, where, Save to project), its instructions its first message. Once the task's other chats have all finished and its
-// work's changed, it's given the work ("Round 1", its diff), reads it and gives its verdict (the mock fails work that says
-// "do not ship"); what fails goes to the Swarm Manager. The user writing in the task gives the reviews their rounds again;
-// fixed, it passes. A reviewer's tab has no menu either (its bar saves it; reviewer-save.js). Driven through
+// chat has its bar (when it reviews, where, Save to project), its instructions its first message. In Auto-review (Fix
+// failures on), once the task's other chats have all finished and its work's changed, its Review's round: it's given the
+// work ("Round 1", its diff), reads it and gives its verdict (the mock fails work that says "do not ship"); what fails goes
+// to the Swarm Manager. The user writing in the task gives the reviews their rounds again; fixed, it passes. A reviewer's tab has no menu either (its bar saves it; reviewer-save.js). Driven through
 // the built app, hidden, with --mock-ai.
 // Usage: node e2e/reviewers.js
 const { _electron: electron } = require("playwright-core");
@@ -39,6 +39,8 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 git(REPO, "worktree", "add", "-qb", "task", TASK);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// Reviews taken by themselves (Auto-review), what fails sent back to be fixed (Fix failures on): its rounds a loop.
+fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "auto-review", settings: { "auto-review": { fix: true } } }));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 fs.writeFileSync(

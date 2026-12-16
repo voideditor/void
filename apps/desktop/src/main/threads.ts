@@ -329,6 +329,8 @@ export const threadHandlers = {
     void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
+    // The user wrote in a task (a button's ask too, as their click says it): its reviews have their rounds again.
+    await userWrote(threadId).catch(() => {});
     const spec = (mode ?? (await defaultChatMode())) === "spec";
     track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
     return loadState();

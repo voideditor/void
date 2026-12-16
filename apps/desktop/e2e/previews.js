@@ -261,8 +261,10 @@ const saved = (id) => threads().find((t) => t.id === id);
   const slowLink = (await call("list_agents", {})).out?.agents?.[0]?.previews?.find((p) => p.title === "Slow page")?.link;
   await ask(`The slow one: ${slowLink}`);
   await ask(tool("message_agent", { agent: listed?.branch, message: "/system" }));
-  // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, then the reply stopped.
+  // Its report quotes its system prompt, which the mock would quote back word by word for minutes: in, its reply to it going
+  // (not just asked of the page: a stop then is no stop), then stopped.
   await until(() => reportsIn() > reports, "its report on its system prompt");
+  await until(() => page.evaluate((id) => window.api.getState().then((s) => s.replyingSince[id] !== undefined), threadId), "the Swarm Manager's reply to it going");
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Swarm Manager's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";

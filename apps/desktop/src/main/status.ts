@@ -1,5 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
+import { signOf } from "../shared/ship";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { ExecError } from "./children";
@@ -37,8 +38,9 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
       // Its branch's base: its task's branch, for an agent's; else the default one.
       const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
-      const [lines, total, merge, committedAt, pushes] = await Promise.all([
+      const [lines, changedAt, total, merge, committedAt, pushes] = await Promise.all([
         uncommittedLines(w.path),
+        uncommittedAt(w.path),
         baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
         mergeState(repo, branch, own[0], [...taskBranches, ...reviewing]),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
@@ -46,7 +48,7 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       ]);
       const here = branch ? refs.get(`refs/heads/${branch}`) : undefined;
       const pushed = here !== undefined && refs.get(`refs/remotes/origin/${branch}`) === here;
-      return [[w.path, { ...lines, total, ...merge, pushed, pushes, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
+      return [[w.path, { ...lines, total, ...merge, pushed, pushes, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since), head: here ?? null, changedAt }]];
     }),
   );
   return Object.fromEntries(statuses.flat());
@@ -91,6 +93,19 @@ async function linesSince(dir: string, since: string): Promise<{ added: number; 
 }
 
 const uncommittedLines = (dir: string) => linesSince(dir, "HEAD");
+
+/** When its lines not committed last changed: its newest such file's (changed, staged or not tracked), the first 500; 0 with none. */
+async function uncommittedAt(dir: string): Promise<number> {
+  const [tracked, loose] = await Promise.all([git(dir, "diff", "--name-only", "-z", "HEAD").then((out) => out.split("\0").filter(Boolean), () => []), untracked(dir)]);
+  const times = await Promise.all([...tracked, ...loose].slice(0, 500).map((file) => stat(path.join(dir, file)).then((s) => s.mtimeMs, () => 0)));
+  return Math.round(Math.max(0, ...times));
+}
+
+/** A worktree's work as a review round sees it (shared/ship.ts signOf): its commit, its lines not committed and when they last changed, as its status has them. */
+export async function workSign(dir: string): Promise<string> {
+  const [head, lines, changedAt] = await Promise.all([git(dir, "rev-parse", "HEAD").then((out) => out.trim(), () => ""), uncommittedLines(dir), uncommittedAt(dir)]);
+  return signOf(head, lines.added, lines.removed, changedAt);
+}
 
 /** A unified diff, plain whatever the user's git config says (colors, external diff tools, prefixes), its paths as they are. */
 const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>

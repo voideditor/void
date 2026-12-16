@@ -13,7 +13,7 @@
 <canvas id="c" aria-label="The Void cube filled with stars and a soft band of light, dissolving into a galaxy and back"></canvas>
 <script type="module">
 import { createGL, program, FULLSCREEN_VS, quat, ISO, LIGHT, EDGE_PROJ, run, autosize, params, reducedMotion, clamp, ease, halton } from './gl.js';
-import { FACES3D, FACES2D, rng, interiorStars, distToThrough, BAND } from '../lib/void-core.js';
+import { FACES3D, FACES2D, rng, interiorStars, distToThrough, BAND, ASTEROID } from '../lib/void-core.js';
 import { ROCK } from './through.js';
 
 const canvas = document.getElementById('c');
@@ -27,6 +27,10 @@ const count = +(params.get('n') || 360000);
 // ?edges=inner: as the icon's picture has it, no outline: an edge lit only between two faces we see (the front corner's
 // three, at rest), the others dark till their stars are on their way into the galaxy's bulge
 const EDGES = params.get('edges') === 'inner' ? 0 : 1;
+// ?rock=icon: the comet at rest as the icon's picture has it (its soft smear and brighter head on the right face, just inside
+// the glass), not a streak deep inside; it leaves for the galaxy as the other does. ?rockgain scales its light.
+const ROCK_ICON = params.get('rock') === 'icon';
+const ROCK_GAIN = +(params.get('rockgain') || 1);
 
 // ---- the loop (8 s): rest as the icon · dissolve into a galaxy while turning · the galaxy wheels · fold back ----
 const PERIOD = 8;
@@ -204,7 +208,31 @@ function build() {
   // Galaxy height stores distance back along the trail; the shader turns it to follow the direction of the orbit.
   const TRAIL = 0.2;
   const phi = phiOf(ROCK.p);
-  for (let k = 0; k < nAst; k++) {
+  if (ROCK_ICON) {
+    // the icon's asteroid (lib/void-core.js): two soft ellipses along its 33.6°, the body and the head ahead of it, sampled
+    // in the icon's drawing and set on the right face, then a little in from it along the line of sight (so it's seen just
+    // where the icon has it); a star's place back from the head its place along the trail
+    const ct = Math.cos(ASTEROID.angle);
+    const st = Math.sin(ASTEROID.angle);
+    const { O, U, V } = FACES2D.right;
+    const F = FACES3D.right;
+    const span = Math.hypot(ASTEROID.head.c[0] - ASTEROID.body.c[0], ASTEROID.head.c[1] - ASTEROID.body.c[1]) + 2 * ASTEROID.body.sa;
+    for (let k = 0; k < nAst; k++) {
+      const head = rand() < 0.32;
+      const part = head ? ASTEROID.head : ASTEROID.body;
+      const a = gauss() * part.sa;
+      const c = gauss() * part.sb;
+      const x = part.c[0] + a * ct - c * st;
+      const y = part.c[1] + a * st + c * ct;
+      const u = (x - O[0]) / U[0];
+      const v = y - O[1] - u * U[1];
+      const depth = (0.012 + 0.03 * rand()) / Math.sqrt(3);
+      const p = [0, 1, 2].map((j) => F.O[j] + 2 * (u * F.U[j] + v * F.V[j]) - depth);
+      const back = clamp(((ASTEROID.head.c[0] - x) * ct + (ASTEROID.head.c[1] - y) * st) / span);
+      push(p, Math.exp(0.3 * gauss()) * 0.17 * ROCK_GAIN, 0.2, -1, 2, 1.5 + gauss() * 0.004, phi + gauss() * 0.003, back * 0.16);
+    }
+  }
+  for (let k = 0; k < (ROCK_ICON ? 0 : nAst); k++) {
     const head = rand() < 0.4;
     const u = head ? 0 : Math.pow(rand(), 1.25); // 0 at the point, 1 at the trail's end
     const w = head ? 0.006 : 0.003 + 0.007 * u;

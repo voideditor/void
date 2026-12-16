@@ -14,9 +14,9 @@ export const WHEN: Record<ReviewWhen, { label: string; icon: ReactNode }> = {
   pr: { label: "When a PR opens", icon: <GitPullRequestArrow size={14} /> },
 };
 
-/** Where it runs: this computer, which must be on for it to (its tooltip says so); the cloud's off for now. */
+/** Where reviews run: this computer, which must be on for them (its tooltip says so); the cloud's off for now. */
 const WHERE: Segment<"local" | "cloud">[] = [
-  { value: "local", label: "This computer", tip: "Your computer must be on for it to run", icon: <Laptop size={14} /> },
+  { value: "local", label: "This computer", tip: "Runs only while your computer is on", icon: <Laptop size={14} /> },
   { value: "cloud", label: "Cloud", tip: "Cloud coming soon", icon: <Cloud size={14} />, disabled: true },
 ];
 
@@ -35,14 +35,15 @@ export function ReviewerBar({ thread }: { thread: Thread }) {
   const when: ReviewWhen = thread.reviewWhen ?? "done";
   const pick = (next: ReviewWhen) => () =>
     void updateState(() => api.setReviewerWhen(thread.id, next), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === thread.id ? withWhen(t, next) : t)) })).catch((err: unknown) =>
-      showError("Couldn’t change when it reviews", err),
+      showError("Couldn’t change when reviews run", err),
     );
-  const save = (on: boolean) => void updateState(() => api.saveReviewer(thread.id, on)).catch((err: unknown) => showError(on ? "Couldn’t save it to the project" : "Couldn’t take it off the project", err));
-  const entries: MenuEntry[] = (["done", "pr"] as const).map((w) => ({ label: WHEN[w].label, icon: WHEN[w].icon, checked: w === when, run: pick(w) }));
+  const save = (on: boolean) => void updateState(() => api.saveReviewer(thread.id, on)).catch((err: unknown) => showError(on ? "Couldn’t save the reviewer to the project" : "Couldn’t remove the reviewer from the project", err));
+  // Its two, each its key (1, 2) as well as a click.
+  const entries: MenuEntry[] = (["done", "pr"] as const).map((w, i) => ({ label: WHEN[w].label, icon: WHEN[w].icon, key: String(i + 1), checked: w === when, run: pick(w) }));
   return (
     <div className="reviewer-bar">
-      <PillMenu label="When it reviews" icon={WHEN[when].icon} text={WHEN[when].label} entries={entries} />
-      <Segmented label="Where it runs" value="local" segments={WHERE} onChange={() => {}} />
+      <PillMenu label="When reviews run" icon={WHEN[when].icon} text={WHEN[when].label} entries={entries} />
+      <Segmented label="Where reviews run" value="local" segments={WHERE} onChange={() => {}} />
       <label className="reviewer-save">
         <span className="label">Save to project</span>
         <Switch.Root className="switch" checked={!!thread.repoReviewer} onCheckedChange={save}>

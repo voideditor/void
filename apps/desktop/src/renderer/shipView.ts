@@ -1,5 +1,5 @@
 import { failedNow, held, nextStep, roundsOut, SHIP, signOf, yours, type ShipMarks, type ShipMode, type ShipSettings, type ShipWork, type TakenStep } from "../shared/ship";
-import type { WorktreeStatus } from "../shared/types";
+import type { AppState, WorktreeStatus } from "../shared/types";
 
 /**
  * What the tab shown has to ship, as its worktrees' statuses say (on the Swarm Manager's tab, its agents' branches' too), and
@@ -46,10 +46,10 @@ export interface ShipView {
 const LABELS: Record<TakenStep, string> = { review: "Review", push: "Push", pr: "Create PR", merge: "Merge PR" };
 
 /** What its agents are doing at a step asked of them, as its tag's tooltip says it (Review: a round of its reviewers going). */
-const DOING: Record<TakenStep, string> = { review: "Reviewing", push: "Pushing", pr: "Opening the pull request", merge: "Merging" };
+const DOING: Record<TakenStep, string> = { review: "Reviewing", push: "Pushing", pr: "Opening a PR", merge: "Merging" };
 
 /** Review clicked while its agents work: its round's once they're done. */
-const REVIEW_NEXT = "Reviews once its agents are done";
+const REVIEW_NEXT = "Reviews when agents finish";
 
 /** The task's button as it reads it: the mode and its settings, its marks, its work, and whether it's the task's own tab, its agents all done. */
 export interface ShipSeen {
@@ -66,8 +66,17 @@ function quiet(mode: ShipMode, icon: TakenStep, tip: string | null, action: Ship
   return { label: SHIP[mode].name, icon, action, tip: tip ?? SHIP[mode].description, popped: false, skip: false };
 }
 
+/**
+ * Who failed its work, as its tooltip says it, with no colon or comma: one or two by name ("Code quality and Reviewer 2
+ * failed"), more by how many ("3 reviewers failed").
+ */
+export function failedTip(failed: string[]): string | null {
+  if (failed.length === 0) return null;
+  return `${failed.length > 2 ? `${failed.length} reviewers` : failed.join(" and ")} failed`;
+}
+
 /** Popped up, the green button: the step yours to click, its words the step's; its tooltip who failed its work, if a round did. */
-const popped = (step: TakenStep, skip: boolean, failed: string[] = []): ShipView => ({ label: LABELS[step], icon: step, action: { do: "step", step }, tip: failed.length > 0 ? `Still fails: ${failed.join(", ")}` : null, popped: true, skip });
+const popped = (step: TakenStep, skip: boolean, failed: string[] = []): ShipView => ({ label: LABELS[step], icon: step, action: { do: "step", step }, tip: failedTip(failed), popped: true, skip });
 
 /** An agent's branch's step by hand: Push; or Create PR, then Merge PR once it's open. */
 function branchStep(mode: ShipMode, work: ShipWork): TakenStep | null {
@@ -140,6 +149,22 @@ export function beginsFor(worktree: string, work: string): boolean {
   begun.set(worktree, work);
   return true;
 }
+
+/** A task's marks changed in the app's state, the page first (its own state follows). */
+export const withMarks = (state: AppState, worktree: string, change: (marks: ShipMarks | undefined) => ShipMarks): AppState => ({
+  ...state,
+  ship: { ...state.ship, marks: { ...state.ship.marks, [worktree]: change(state.ship.marks[worktree]) } },
+});
+
+/** Review clicked, drawn at once: asked by you, its round going (its tag, Reviewing), till the app says how it went. */
+export const reviewing = (marks: ShipMarks | undefined, work: ShipWork): ShipMarks => ({
+  ...marks,
+  asked: { step: "review", head: work.head ?? "", by: "you" },
+  round: { n: 0, sign: work.sign ?? "", head: work.head ?? "", at: Date.now(), agents: [], bots: [], fix: false, ...marks?.round, going: true },
+});
+
+/** Review's Skip clicked, drawn at once: the work as it is skipped, so its next step shows. */
+export const skipping = (marks: ShipMarks | undefined, work: ShipWork): ShipMarks => ({ ...marks, ...(work.sign !== null && { skipped: work.sign }) });
 
 /** A mode picked: each task shown idle with work is asked once more. */
 export const modePicked = (): void => begun.clear();

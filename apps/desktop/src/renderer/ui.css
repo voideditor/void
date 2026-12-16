@@ -1319,12 +1319,19 @@
   width: 96px;
 }
 
+/* Its words at its left, its key at its right (a menu entry's, --faint). */
 .schedule-option {
+  display: flex;
+  align-items: center;
   height: var(--control-md);
   padding: 0 8px;
   border-radius: var(--radius-sm);
   color: var(--text);
   text-align: left;
+}
+
+.schedule-option > .menu-key {
+  padding-left: 8px;
 }
 
 .schedule-fields {
@@ -1937,24 +1944,30 @@
 }
 
 /*
- * A row's words: its mode's, and its mate's unseen in the same place (ShipMenu's Face), so the row's as big either way; each
- * on one line, however long (the list as wide as its longest), so no row's ever taller than another.
+ * A row's words (ShipMenu's Face), each on one line, so no row's ever taller than another; the list one width for both kinds
+ * (as wide as the longest of their six, Auto-PR's), so switching kinds moves nothing: nothing unseen holds it open.
  */
+.menu.ship-list {
+  width: 380px;
+  max-width: none;
+}
+
 .ship-modes .menu-choice-words {
-  display: grid;
+  flex: 1;
+  min-width: 0;
   max-width: none;
   white-space: nowrap;
 }
 
 .ship-face {
   display: flex;
-  grid-area: 1 / 1;
   flex-direction: column;
   gap: 1px;
 }
 
-.ship-face[data-mate] {
-  visibility: hidden;
+.ship-face > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Its key, or the picked one's check, in the same room (14 across, at its right), so neither moves the row's end. */
@@ -2037,10 +2050,6 @@
 
 .ship-more-toggle:hover {
   background: var(--hover);
-}
-
-.ship-more-toggle > svg {
-  color: var(--faint);
 }
 
 /* Its word after the app's Settings gear (`Settings`, 14), in its color. */

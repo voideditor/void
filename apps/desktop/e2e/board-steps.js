@@ -318,7 +318,7 @@ const reviewers = () => {
   const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
   const menuOf = {
     lines: await menu.locator(".ship-list .menu-separator").count(),
-    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face:not([data-mate]) .label').textContent(),
+    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face .label').textContent(),
     kind: await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label"),
   };
   const diagram = () =>
@@ -354,12 +354,12 @@ const reviewers = () => {
       menuOf.kind === "Pull Request" &&
       same(ways, [
         ["Manual", "", "Opens a PR and merges when you click"],
-        ["Auto-PR", "2", "Opens a PR by itself, merges when you click"],
+        ["Auto-PR", "2", "Opens a PR by itself and merges when you click"],
         ["Auto-merge", "3", "Opens a PR and merges it if reviews pass"],
       ]) &&
       same(pushWays, [
         ["Manual", "1", "Reviews and pushes when you click"],
-        ["Auto-review", "2", "Reviews by itself, pushes when you click"],
+        ["Auto-review", "2", "Reviews by itself and pushes when you click"],
         ["Auto-push", "3", "Pushes if reviews pass"],
       ]),
     "its arrow: a toggle on the pull request's (PR and Merge picked), its three ways, keys 1 to 3; ← Push's three: Push, Auto-review, Auto-push",

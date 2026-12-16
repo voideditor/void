@@ -223,7 +223,8 @@ which reads as a time with its hour cut off), "Every 2 hours at 15 minutes past"
 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM", "Every Monday at 9:15 AM", "Every 2 weeks on Mon, Wed at 9:15 AM",
 "Every month on the 1st at 9:15 AM"), 384 wide, its kinds as tabs down its left as Settings has them: Never (in Repeats
 only), Minutes, Hourly, Daily, Weekly, Monthly, each a row 96 wide (`--control-md` tall, its words at its left, `--text`;
-pointed at `--hover`, picked `--selected`). Past a line at their right, the picked one's fields, a line each, its word in
+pointed at `--hover`, picked `--selected`), its key at its right as a menu entry's (`--faint`, Keys: Never 0, then 1 to 5),
+which picks it, pressed anywhere in it but a field, or in the menu it's in with its entry focused. Past a line at their right, the picked one's fields, a line each, its word in
 a column of its own so the fields line up: Every [2] hours (a number's field 40 wide: typed, or ↑ ↓ one on, held at its
 ends; minutes 1 to 59, 15 at first; hours to 23; days to 31; weeks to 52; months to 12; 1 at first, a kind picked again
 starting there, as every 2 hours isn't every 2 days); hourly, At [23] minutes past (↑ ↓ round the hour); weekly, On and the
@@ -290,17 +291,17 @@ Manual, that too where it can't be told. Each kind's first is called Manual: all
 | Mode | Its menu says | Steps | Yours |
 | --- | --- | --- | --- |
 | Manual (push) | Reviews and pushes when you click | Build, Review, Push | Review, then Push |
-| Auto-review | Reviews by itself, pushes when you click | Build, Review, Push | Push |
+| Auto-review | Reviews by itself and pushes when you click | Build, Review, Push | Push |
 | Auto-push | Pushes if reviews pass | Build, Review, Push | none |
 | Manual (pull request) | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, Review, then Merge |
-| Auto-PR | Opens a PR by itself, merges when you click | Build, PR, Review, Merge | Merge |
+| Auto-PR | Opens a PR by itself and merges when you click | Build, PR, Review, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if reviews pass | Build, PR, Review, Merge | none |
 
 Its words: popped up, its next step's, which it takes clicked (Review, its `Search` icon, Skip beside it; Push; Create PR;
 Merge PR); on the box, the mode's name, never clicked (no pointing hand, a click does nothing), its tooltip what its agents
-are doing at a step asked ("Reviewing" while a round of its reviewers goes, "Reviews once its agents are done" for a Review
-clicked as they work, "Pushing", "Opening the pull request", "Merging"), else what the mode does ("Reviews and pushes when you
-click", "Pushes if reviews pass"…). Its next step, from its work (shared/ship.ts `nextStep`): pushing, Review, then Push,
+are doing at a step asked ("Reviewing" while a round of its reviewers goes, "Reviews when agents finish" for a Review
+clicked as they work, "Pushing", "Opening a PR", "Merging"), else what the mode does ("Reviews and pushes when you
+click", "Pushes if reviews pass"…), as every tooltip, with no comma, colon or apostrophe. Its next step, from its work (shared/ship.ts `nextStep`): pushing, Review, then Push,
 with lines not committed or commits not pushed; a pull request, Create PR with none open, then Review, then Merge PR once
 it's open; Review where it's not been done (a round over) or skipped for its work as it is (its commit and its lines not
 committed), and where there's someone to ask (its project's reviewers that review here, or its own reviewer agents; those of
@@ -311,7 +312,8 @@ clicked or by itself; Push, Create PR and Merge are asked of its Swarm Manager a
 by itself or by your click, and not taken (its swarm didn't) is yours then: it pops up, and nothing's asked again at that
 commit. So too a step that goes no further by itself: Review once its mode has had its rounds (it pops up, Review; clicked,
 one more round), and Push or Merge where its reviews failed and the mode waits for them to pass (Push anyway, Merge anyway
-off): it pops up, its tooltip who failed it ("Still fails: Reviewer 2, Code quality"), as a popped Push or Merge's is
+off): it pops up, its tooltip who failed it (one or two by name, "Code quality and Reviewer 2 failed"; more, "3 reviewers
+failed"), as a popped Push or Merge's is
 wherever the last round failed the work as it is. Skip, beside Review: Review skipped for the work as it is (its next step,
 the one after, taken by itself where the mode takes it: new work has its Review again), and the Swarm Manager told so.
 On an agent's tab, the step by hand for its branch, the agent's name after
@@ -322,19 +324,19 @@ the branch its project's Merge into says), Merge PR #7
 agents' branches into this branch, then push it"); GitHub connected first for a pull request's (Connect GitHub).
 
 Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
-the eye stays where the button is: two boxes, each a menu's, 6 apart, their tops level: the list as tall as the card's
+the eye stays where the button is (the user's call: left aligned with its arrow, not its right edge): two boxes, each a menu's, 6 apart, their tops level: the list as tall as the card's
 diagram part (its foot on the card's Settings line, its toggle level with the diagram's first box, the card's room over its
 diagram the list's own 4), Settings below it (open, the card reaches down further, over the button, as far as its rows,
 its top staying where it is). At the list's top, a toggle
 (Segmented, with its words): Push (`ArrowUp`) or Pull Request (`GitPullRequestArrow`), its first icon over the rows', on
 the picked mode's kind as it opens (← and → too); under it that kind's three modes, no heading over them, each from by
 your click to all by itself (Manual, Auto-review, Auto-push; Manual, Auto-PR, Auto-merge), each its icon, its name and
-under it what it does on one line (the list as wide as its longest), in `--muted`, its key at its right (1 to 3, Keys),
+under it what it does on one line, in `--muted`, its key at its right (1 to 3, Keys),
 right under the toggle (13 under it, so the list's foot meets Settings' line), one under another with nothing between them;
 the one
 picked with a check (`Check`, `--muted`) in its key's place (none, the other kind shown), a key and a check the same room.
-Each row holds its mate's words too (the other kind's mode at its place), unseen, so it's as big whichever kind's shown:
-switching kinds moves nothing, not the list, not the card beside it. The card, out of the menu, shows the picked mode's, or with the other kind shown, the
+The list is one width for both kinds (380, as wide as the longest of their six, Auto-PR's), nothing unseen holding it
+open: switching kinds moves nothing, not the list, not the card beside it. The card, out of the menu, shows the picked mode's, or with the other kind shown, the
 mode at its place there (Auto-push's is Auto-merge). One
 background in the list, on the mode the card shows (pointed at, or else the one picked), kept as the pointer goes on to the
 card. Clicked, or its key pressed (the card's
@@ -354,8 +356,8 @@ where there's one: what fails is built again), "fail" at its left. No dashed lin
 pointed at, or a setting changed, it changes in place, in 0.3s: a box two modes share slides, one only one has fades, an
 arrow bends where it now goes. Under it, past a line the card's width, at the card's bottom, its words level with the last
 mode's description beside them (the same size and shade), Settings (`--muted`, after the app's gear, `Settings` 14, as
-the sidebar's Settings has it; a row as a menu's item, `--hover` pointed at, `ChevronDown` at its right, turned up while
-open): open each time the menu opens, its switches under it, the card reaching down past the list's foot (over the button,
+the sidebar's Settings has it; a row as a menu's item, `--hover` pointed at, `ChevronDown` at its right in `--muted` as
+its words and every chevron are, turned up while open): open each time the menu opens, its switches under it, the card reaching down past the list's foot (over the button,
 the list sat 6 over it as if there were no Settings) as far as the mode's rows; clicked, shut (or open again) at once, the
 menu's top, the list and the diagram staying where they are, only how far the card reaches changing, and it stays open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
 eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
@@ -548,10 +550,11 @@ group, `--selected` behind them; dragging one of them takes them all, as one: th
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
-icon's), Status (Backlog or Todo, a task not started; In progress or Done, a started one), Stop repeating (a recurring
-one's), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
+icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Archived; no Archived on
+one that can't be archived, a chat on its project's own folder, rather than one there and dimmed), Repeats (its schedule,
+Schedule), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
 never the system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a
-chat's with no worktree: Priority, Status, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
+chat's with no worktree: Priority, Status, Repeats, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
@@ -664,10 +667,10 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; taller than the room there is (Radix's available
 height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there). One from a button lines up with the button's edge
-on the side of what it's in the button is at: at its right (a row's ⋯ and priority, Projects' +, the board's ⋯ and
-filter, a task's title bar's priority, the task box's model, permissions, schedule and what it makes), the button's
-right edge, the menu opening leftward; at its left (the team picker, the box's worktree, project and Priority, a
-setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+on the side of what it's in the button is at: at its right (a sidebar row's ⋯, a task row's priority and See history,
+Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what
+it makes), the button's right edge, the menu opening leftward; at its left (a task row's ⋯, in its dot's place; the team
+picker, the box's worktree, project and Priority, a setting's picker, a reviewer's When), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is. An item whose name doesn't say what it does has a tooltip
@@ -981,7 +984,8 @@ last change, as it's left, and as it closes; no Save button.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Merge into (a git project's: the branch its pull
   requests go into, so where its tasks' work is merged, and what its tasks' lines are counted from; a pill with its name
-  and `GitBranch`, its menu the repository's branches here and on origin, read as it opens, its default first, "Default"
+  and `GitBranch`, its menu the repository's branches here and on origin, read as the settings open (so it opens whole,
+never "Loading…"; read again as it opens, a branch made since joining in place), its default first, "Default"
   at its right, none of its worktrees' own; picked, every Create PR, merge, Merge branches and status after goes by it;
   the default picked, it follows the repository's again; a branch that's gone, the default till it's back), Env variables (while its agents have asked for some),
   Reviewers (its PR reviewers: a magnifier, its name, ×; none, "No reviewers"), Recurring (each: its title, its
@@ -1066,8 +1070,8 @@ last change, as it's left, and as it closes; no Save button.
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
   cloud was off, to review every PR there. Atop its chat, its bar (`ReviewerBar`, `.reviewer-bar`, one row, wrapping
   when the column's narrow): when it reviews, a pill (When agents finish, `Users`; When a PR opens,
-  `GitPullRequestArrow`; its menu the two, the one picked checked); where it runs, a Segmented (This computer, `Laptop`,
-  its tooltip the warning "Your computer must be on for it to run"; Cloud, `Cloud`, off, "Cloud coming soon": the app has
+  `GitPullRequestArrow`; its menu the two, the one picked checked, their keys 1 and 2); where it runs, a Segmented (This
+  computer, `Laptop`, its tooltip the warning "Runs only while your computer is on"; Cloud, `Cloud`, off, "Cloud coming soon": the app has
   no cloud to run it in for now); then, at the right, Save to project (`--muted`, `--text-sm`) and its switch. Then its
   instructions, its first message (what's typed to it later, more of them). Saved, it's every task's in the project: a
   `RepoReviewer` (`when` its when; named by its instructions' first line; in the project's settings' Reviewers, its when

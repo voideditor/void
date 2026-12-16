@@ -137,7 +137,7 @@ const kept = () => {
     look,
   );
   const localTip = await tipOf(bar.locator('.segmented-item[aria-label="This computer"]'));
-  check(localTip === "Your computer must be on for it to run", "pointed at, This computer warns that the computer must be on for it to run", localTip);
+  check(localTip === "Runs only while your computer is on", "pointed at, This computer warns that reviews run only while the computer is on", localTip);
   const cloudTip = await tipOf(bar.locator(".segmented-hold").nth(1));
   check(cloudTip === "Cloud coming soon", "and Cloud says it's to come", cloudTip);
   await page.mouse.move(0, 0);

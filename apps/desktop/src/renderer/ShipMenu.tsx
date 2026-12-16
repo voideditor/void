@@ -27,13 +27,10 @@ const KINDS: Segment<ShipKind>[] = [
   { value: "pr", label: "Pull Request", icon: <GitPullRequestArrow size={14} /> },
 ];
 
-/**
- * A row's words, its mode's name and what it does; and its mate's (the other kind's mode at its place) unseen in the same
- * place, so the row's as big whichever kind's shown: switching kinds moves nothing.
- */
-function Face({ mode, mate = false }: { mode: ShipMode; mate?: boolean }) {
+/** A row's words: its mode's name and what it does, on a line each (the list as wide for either kind: switching moves nothing). */
+function Face({ mode }: { mode: ShipMode }) {
   return (
-    <span className="ship-face" data-mate={mate || undefined} aria-hidden={mate || undefined}>
+    <span className="ship-face">
       <span className="label">{SHIP[mode].name}</span>
       <span className="menu-description">{SHIP[mode].description}</span>
     </span>
@@ -297,7 +294,6 @@ function ShipModes({ ship, kind, onKind, shown, point }: { ship: ShipState; kind
               <Icon size={14} className="menu-choice-icon" />
               <span className="menu-choice-words">
                 <Face mode={mode} />
-                <Face mode={SHIP_KINDS[kind === "push" ? "pr" : "push"][i] ?? mode} mate />
               </span>
               {mode === ship.mode ? <Check size={14} className="menu-key ship-check" aria-hidden /> : <Keys keys={String(i + 1)} className="menu-key" />}
             </DropdownMenu.RadioItem>

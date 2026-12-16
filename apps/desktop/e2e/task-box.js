@@ -311,7 +311,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   /** The schedule's fields, as shown: which period's picked, the week's days on, and its time. */
   const fieldsOf = () =>
     panel.evaluate((p) => ({
-      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "active")?.textContent ?? null,
+      every: [...p.querySelectorAll(".schedule-option")].find((o) => o.dataset.state === "active")?.querySelector(".label")?.textContent ?? null,
       days: [...p.querySelectorAll(".schedule-day")].filter((d) => d.dataset.state === "on").map((d) => d.getAttribute("aria-label")),
       at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
     }));
@@ -415,7 +415,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.getByRole("menuitem", { name: "Repeats" }).hover();
   await panel.waitFor();
   const daily = await fieldsOf();
-  const options = await panel.locator(".schedule-option").allInnerTexts();
+  const options = await panel.locator(".schedule-option .label").allInnerTexts();
   const nextLine = await panel.locator(".schedule-next").innerText();
   // Nothing changed yet: no Save
   const saveFirst = await page.locator(".menu .menu-button", { hasText: "Save" }).count();

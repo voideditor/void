@@ -391,7 +391,7 @@ const until = async (fn, ms = 30000) => {
   const heldPush = await until(async () => (await main.textContent()) === "Push" && !(await attached()), 30000);
   const heldTip = await tipOf(main);
   check(
-    !!failedRound && same(failedRound.failed, ["Code quality"]) && !!told && told.text.startsWith(`${FOUND}1)\n\nCode quality: `) && told.text.endsWith("Fix them and commit: once your turn's over, they review it again.") && !!heldPush && heldTip === "Still fails: Code quality" && !asks().slice(before).some((a) => a.text.startsWith("Push")),
+    !!failedRound && same(failedRound.failed, ["Code quality"]) && !!told && told.text.startsWith(`${FOUND}1)\n\nCode quality: `) && told.text.endsWith("Fix them and commit: once your turn's over, they review it again.") && !!heldPush && heldTip === "Code quality failed" && !asks().slice(before).some((a) => a.text.startsWith("Push")),
     "Fix failures on, its reviewer fails the work: what it found goes back to the swarm, to fix; not fixed, Push waits for the reviews (anyway off): popped, its tooltip who failed it",
     { failedRound, told: told?.text, heldTip, asks: asks().slice(before).map((a) => a.text.slice(0, 40)) },
   );
@@ -427,7 +427,9 @@ const until = async (fn, ms = 30000) => {
   check(!!manualPicked && !!reviewFirst && same(verdicts(skipped), []), "Push's Manual, new work: the green button pops up, Review, Skip beside it; nothing reviewed by itself", { label: await main.textContent(), verdicts: verdicts(skipped) });
   await button.locator(".ship-button-skip").click();
   const pushNext = await until(async () => (await main.textContent()) === "Push" && (await button.locator(".ship-button-skip").count()) === 0, 10000);
-  check(!!pushNext && marksOf()?.skipped?.startsWith(skipped), "Skip clicked: its Review skipped for its work as it is: Push", { marks: marksOf() });
+  // Push shows at once (the page first); the skip's saved a moment after.
+  const skipSaved = await until(() => marksOf()?.skipped?.startsWith(skipped), 10000);
+  check(!!pushNext && !!skipSaved, "Skip clicked: its Review skipped for its work as it is: Push", { marks: marksOf() });
   const beforeManual = asks().length;
   await main.click();
   const manualPush = await until(() => asks().length === beforeManual + 1 && asks().at(-1), 15000);

@@ -372,7 +372,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a project's ⋯": "end",
       "the board's ⋯": "end",
       "the board's filter": "end",
-      "a task's ⋯": "end",
+      // In its dot's place, at the row's left.
+      "a task's ⋯": "start",
       "a task's priority on its row": "end",
       "the box's worktree": "start",
       "the box's Priority, opened out": "start",

@@ -9,6 +9,15 @@
   pointer-events: none;
 }
 
+/* What's drawn in front of a world (Rings' near side, over its planet): a canvas over the whole page, as its own is */
+.pv-sim-front {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /*
  * A world: a round window on its surface (--surface), which runs twice round a strip four times its width, sliding left a
  * turn each --day, on a loop; over it, its shade, turned (rotate, each frame) so its lit side faces its light: its night

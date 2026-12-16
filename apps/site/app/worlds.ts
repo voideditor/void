@@ -148,6 +148,32 @@ export const JUPITER: World = {
   air: "rgb(255 214 168 / 0.5)",
 };
 
+/** Rings' planet: Saturn's colors, pale gold zones and tan belts, bluish gray at its poles. */
+export const SATURN: World = {
+  surface: giant(
+    [
+      [0, "#7f8790"],
+      [0.1, "#a8a491"],
+      [0.22, "#d9c9a0"],
+      [0.31, "#c7ad7e"],
+      [0.39, "#e7d6ad"],
+      [0.46, "#d2b886"],
+      [0.5, "#f0e2bd"],
+      [0.56, "#ddc496"],
+      [0.63, "#ead9b2"],
+      [0.71, "#c9ae80"],
+      [0.8, "#d8c7a0"],
+      [0.9, "#a49f8e"],
+      [1, "#7d848c"],
+    ],
+    83,
+    6,
+    [],
+  ),
+  day: 34,
+  air: "rgb(255 238 205 / 0.45)",
+};
+
 /** Orbits' planets, nearest the star first (rock, seas, the orange giant, rose dunes), and the giant's moon. */
 export const PLANETS: World[] = [
   {

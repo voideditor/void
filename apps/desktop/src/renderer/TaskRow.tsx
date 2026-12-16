@@ -8,7 +8,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { startTask } from "./queries";
+import { readPr, startTask } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
@@ -94,7 +94,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <RowHistory history={row.history} onOpen={onOpenPr} onChanges={onOpenChanges} />
+      <RowHistory history={row.history} projectId={row.kind === "local" ? row.chat.projectId : null} onOpen={onOpenPr} onChanges={onOpenChanges} />
       <span className="task-lines">{lines}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
@@ -141,15 +141,16 @@ const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <
 
 /**
  * Its history, once it has one: See history, with its newest's icon, a menu of its pushes ("Pushed", opening its Changes)
- * and its pull requests (`#N` and its title, each opening it), newest first, how long ago at their right.
+ * and its pull requests (`#N` and its title, each opening it, read as it's reached so it opens whole), newest first, how long
+ * ago at their right.
  */
-function RowHistory({ history, onOpen, onChanges }: { history: RowEvent[]; onOpen: (url: string) => void; onChanges: () => void }) {
+function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEvent[]; projectId: string | null; onOpen: (url: string) => void; onChanges: () => void }) {
   const [newest] = history;
   if (!newest) return <span className="task-prs" />;
   const entries: MenuEntry[] = history.map((event) =>
     event.kind === "push"
       ? { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges }
-      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), run: () => onOpen(event.pr.url) },
+      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), read: () => readPr(event.pr.url, projectId), run: () => onOpen(event.pr.url) },
   );
   const button = (
     <button type="button" className="row-button row-pr">

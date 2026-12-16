@@ -261,7 +261,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Stale PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "Swarm Manager default", "Agent default", "Reviewer default", "Stale PR reviewers", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
       same([setTo.Permissions, setTo["Stale PR reviewers"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
     "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Stale PR reviewers Cancel, While agents are running Caffeinate, Analytics Share",
     { switches, pickers },

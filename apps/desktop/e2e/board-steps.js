@@ -375,23 +375,27 @@ const reviewers = () => {
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
   await page.mouse.move(0, 0);
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
-    tabs.map((t) => {
-      const added = t.querySelector(".main-tab-lines .added");
-      const removed = t.querySelector(".main-tab-lines .removed");
-      const [a, r] = [added?.getBoundingClientRect(), removed?.getBoundingClientRect()];
-      return [t.querySelector(".label")?.textContent, added?.textContent ?? null, removed?.textContent ?? null, a && r ? Math.round(a.top) === Math.round(r.top) && r.left >= a.right : null];
+    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null, Math.round(t.querySelector(".main-tab-end")?.getBoundingClientRect().width ?? 0)]),
+  );
+  // On one line, side by side, no zero said (−0 nowhere), 4 clear of its words at least and inside the tab.
+  const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
+    all.every((lines) => {
+      const said = [...lines.children].map((el) => ({ text: el.textContent, top: el.getBoundingClientRect().top }));
+      const tab = lines.closest(".main-tab-item");
+      const [box, words, edge] = [lines.getBoundingClientRect(), tab.querySelector(".label").getBoundingClientRect(), tab.getBoundingClientRect()];
+      return said.every((s) => s.text !== "+0" && s.text !== "−0" && Math.abs(s.top - said[0].top) < 1) && box.left - words.right >= 3.9 && edge.right - box.right >= 2.9;
     }),
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
   await sleep(250);
-  const hovered = await agentTab.evaluate((t) => ({ lines: getComputedStyle(t.querySelector(".main-tab-lines")).opacity, fade: getComputedStyle(t.querySelector(".main-tab-lines")).maskImage.includes("gradient"), close: getComputedStyle(t.querySelector(".main-tab-close")).opacity }));
+  const hovered = await agentTab.evaluate((t) => ({ lines: getComputedStyle(t.querySelector(".main-tab-lines")).opacity, close: getComputedStyle(t.querySelector(".main-tab-close")).opacity }));
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", "−0", true], ["Agent 1", "+2", "−0", true]]) && same(hovered, { lines: "1", fade: true, close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines at its end, on one line, removed after added (+4 −0, +2 −0); pointed at, they stay, its × over their end on a fade, the tab as wide",
-    { tabLines, hovered, restWidth, hoverWidth },
+    same(tabLines, [["Swarm Manager", "+4", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's branch's lines at its end, on one line, no zero said (+4, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
+    { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.
   await agentTab.locator(".main-tab").click();

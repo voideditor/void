@@ -11,7 +11,7 @@ export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQuery
 const isRead = (cwd: string) => [diffQuery(cwd, "all").queryKey, commitsQuery(cwd).queryKey].every((key) => queryClient.getQueryData(key) !== undefined);
 
 type Lines = { added: number; removed: number };
-/** New agents' (a task's +) lines as they're made with them, by chat: their task's, copied (App.tsx agentLines). */
+/** New agents' (a task's +) lines as they're made with them, by chat: their task's, copied (shell.ts addAgent). */
 const bornWith = new Map<string, Lines>();
 /** A new agent's lines as it's made: they don't open its column (it shows first without it); what it changes after does. */
 export const madeWith = (chatId: string, lines: Lines): void => void bornWith.set(chatId, lines);

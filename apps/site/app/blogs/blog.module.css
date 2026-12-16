@@ -38,10 +38,9 @@
 
 .posts li {
   padding: var(--blog-space) 0;
-  border-top: 1px solid var(--line);
 }
 
-/* As far in as its gray reaches out, so its words line up with the page's; its gray a little in from the lines. */
+/* As far in as its gray reaches out, so its words line up with the page's; posts a little apart, no line between. */
 .postLink {
   display: block;
   margin: 0 calc(var(--blog-space) * -3);

@@ -55,7 +55,7 @@ const ROWS: Record<ShipStep, { three: number; four: number }> = {
   merge: { three: TOP + STEP * 2, four: STEP * 3 },
 };
 /** The steps that can wait for your click. */
-const CLICKED = ["pr", "push", "merge"] as const;
+const CLICKED = ["review", "pr", "push", "merge"] as const;
 
 /** Each arrow down the column, by where it goes, and the step it comes from: with three steps, and with four. */
 const FROM: Record<Exclude<ShipStep, "build">, { three: ShipStep; four: ShipStep }> = {

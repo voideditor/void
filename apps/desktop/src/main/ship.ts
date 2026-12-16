@@ -1,5 +1,5 @@
 import type { FileUIPart } from "ai";
-import { gated, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
+import { gated, reviewsByClick, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
 import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
 import { replyFailed, replyingThreads, specSent } from "./ai";
 import { store } from "./data";
@@ -7,7 +7,7 @@ import { git } from "./git";
 import { branchPullRequests, pullRequestChecks } from "./github";
 import type { Handlers } from "./ipc";
 import { userMessage } from "./messages";
-import { headReviews } from "./prReviews";
+import { headReviews, reviewClicked } from "./prReviews";
 import { pendingRequests } from "./requests";
 import { taskOf } from "./reviewers";
 import { dropRun, menuOpened, pickMode, saveRun, setSetting, shipState, wakeRuns } from "./shipStore";
@@ -205,6 +205,8 @@ function shipped(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next {
 
 /** Its reviews (and checks) waited on; what fails, fixed; then its last step, where the mode takes it. */
 async function reviewed(run: ShipRun, at: Place, settings: ShipSettings, again: (ask: Ask) => boolean): Promise<Next> {
+  // Manual push: its commit's reviewed only as your click asks (that click began this run).
+  if (reviewsByClick(run.mode)) reviewClicked(at.head);
   const found = await failuresOf(run, at);
   if (found.going) return { do: "wait", stage: "reviewing" };
   const fixing = fixed(run, found, settings, again);
@@ -229,8 +231,10 @@ async function decide(run: ShipRun, at: Place, settings: ShipSettings): Promise<
   const again = (ask: Ask) => memo?.head === at.head && memo.asks.includes(ask);
   if (shipless(run, at)) return DONE;
   if (replyFailed(at.root.id)) return stop("The reply failed");
-  // What isn't committed is no reviewer's to review: one that starts by itself has it committed first.
-  if (auto && at.dirty) return again("commit") ? stop("Changes not committed") : { do: "ask", ask: "commit", stage: "committing", text: SHIP_ASKS.commit, skills: [] };
+  // A run your click began (Manual push's Review) goes once: stopped, new work (a newer commit) waits for your click again.
+  if (!auto && run.stage === "stopped" && run.head !== at.head) return DONE;
+  // What isn't committed is no reviewer's to review: a run (begun by itself, or by your click) has it committed first.
+  if (at.dirty) return again("commit") ? stop("Changes not committed") : { do: "ask", ask: "commit", stage: "committing", text: SHIP_ASKS.commit, skills: [] };
   return opened(run, at, again) ?? reviewed(run, at, settings, again);
 }
 

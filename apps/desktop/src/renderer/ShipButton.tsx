@@ -18,6 +18,9 @@ declare module "react" {
     "--rot"?: string;
     "--tx"?: string;
     "--ty"?: string;
+    "--x"?: string;
+    "--s"?: string;
+    "--p"?: string;
   }
 }
 
@@ -122,8 +125,22 @@ const METEORS = [
 const px = (n: number) => `${Number(n.toFixed(2))}px`;
 
 /**
- * Its shooting stars, just picked: three cross its tag behind its words (ui.css, .ship-starfall). Once all have ended, gone
- * (`landed`): nothing left running.
+ * Its still stars, as the shooting stars cross: round points, each fading in and out once at its own moment, clear of its
+ * words' middle: [how far along, in %; how far down; how wide; when it starts; how long it lasts].
+ */
+const TWINKLES = [
+  [7, 5, 3, 0.05, 0.9],
+  [20, 15, 2.5, 0.3, 0.8],
+  [34, 4, 3.5, 0.15, 1],
+  [52, 16, 2.5, 0.45, 0.8],
+  [66, 4, 3, 0.25, 0.9],
+  [81, 15, 3.5, 0.55, 0.9],
+  [93, 5, 2.5, 0.4, 0.8],
+] as const;
+
+/**
+ * Its shooting stars, just picked: three cross its tag behind its words as still stars fade in and out (ui.css,
+ * .ship-starfall). Once all have ended, gone (`landed`): nothing left running.
  */
 function ShootingStars({ landed }: { landed: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -149,6 +166,7 @@ function ShootingStars({ landed }: { landed: () => void }) {
           const a = (deg * Math.PI) / 180;
           return <i key={delay} className="ship-meteor" style={{ left: px(-4 - tail), top: px(y), "--tail": px(tail), "--rot": `${deg}deg`, "--tx": px(Math.cos(a) * path), "--ty": px(Math.sin(a) * path), "--dl": `${delay}s` }} />;
         })}
+      {width > 0 && TWINKLES.map(([x, y, size, delay, time]) => <i key={x} className="ship-twinkle" style={{ "--x": `${x}%`, "--y": px(y), "--s": px(size), "--dl": `${delay}s`, "--p": `${time}s` }} />)}
     </span>
   );
 }

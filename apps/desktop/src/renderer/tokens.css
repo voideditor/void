@@ -44,8 +44,8 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* Auto-push's and Auto-merge's three shooting stars (ShipButton), on the box-colored tag: a violet that shows on white. */
-  --auto-meteor: #7c3aed;
+  /* Auto-push's and Auto-merge's three shooting stars (ShipButton), on the box-colored tag: the words' color, black on a light page, white on a dark one. */
+  --auto-meteor: var(--text);
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;
@@ -130,8 +130,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* On a dark box, a lighter violet. */
-    --auto-meteor: #a78bfa;
     --bg: #191817;
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);

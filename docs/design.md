@@ -262,9 +262,11 @@ mode you click and one of these, once (never as it's first shown; none with redu
 onto the box and squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches
 up, the flares drawn back in, and springs off to float (0.58s), its size, words, corners, colors and shadow easing between
 button and tag (0.3s). Only those repaint as it moves; the rest is the compositor's. Auto-push or Auto-merge picked, once,
-three shooting stars cross its tag behind its words (each a line of light with a bright head, `--auto-meteor`: a deep violet
-on a light page, a lighter one on a dark), a third of a second apart at their own heights and slants, each across it all,
-quickening as a real one does (0.8s); then they're gone, nothing left running. Else nothing moves, all
+three shooting stars cross its tag behind its words (each a line with a bright head, `--auto-meteor`, the words' color: black
+on a light page, white on a dark one), a third of a second apart at their own heights and slants, each across it all,
+quickening as a real one does (0.8s), as seven still stars (round points 2.5 to 3.5 across in the same color, a soft glow
+around each, clear of its words' middle) each fade in and out once at its own moment (0.8 to 1s); then they're all gone,
+nothing left running. Else nothing moves, all
 CSS (no canvas, no timer): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide

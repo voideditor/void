@@ -272,12 +272,12 @@ const until = async (fn, ms = 30000) => {
   // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, it drops onto the input box as
   // its tab, and a shooting star lights its stars (drawn one by one meanwhile), once; then still, sat on the box
   const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, attached: b.hasAttribute("data-attached"), morph: b.dataset.morph ?? null, layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, meteor: !!b.querySelector(".ship-meteor"), stars: b.querySelectorAll(".ship-star").length }));
-  // While it moves, only places, sizes and opacities, its bottom corners' rounding and its shadow (the compositor's, but for
-  // those small repaints: the page's own work never stalls it)
+  // While it moves, only places, sizes and opacities, its size, words, corners and shadow easing to the tag's (the
+  // compositor's, but for those small repaints: the page's own work never stalls it)
   const moving = await button.evaluate((b) => b.getAnimations({ subtree: true }).flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((key) => !["offset", "computedOffset", "easing", "composite"].includes(key)))));
   const stillAfter = await until(async () => button.evaluate((b) => !b.hasAttribute("data-morph") && !b.hasAttribute("data-starfall") && b.getAnimations({ subtree: true }).length === 0), 4000);
   const rest = await button.evaluate((b) => ({ left: b.querySelectorAll(".ship-meteor, .ship-star, .ship-star-glow").length, down: new DOMMatrix(getComputedStyle(b).transform).m42, corners: getComputedStyle(b).borderBottomLeftRadius }));
-  const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "boxShadow"]);
+  const allowed = new Set(["transform", "opacity", "scale", "translate", "borderBottomLeftRadius", "borderBottomRightRadius", "borderTopLeftRadius", "borderTopRightRadius", "boxShadow", "height", "width", "fontSize", "paddingLeft", "paddingRight"]);
   check(
     lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.attached && sky.morph === "attach" && sky.meteor && sky.stars > 20 && !!stillAfter && rest.left === 0 && rest.down === 9 && rest.corners === "0px" && moving.length > 0 && moving.every((key) => allowed.has(key)),
     "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline); it drops onto the input box as its tab while a shooting star lights its stars, only places, sizes, opacities, its bottom corners and its shadow moving; then still, sat on the box (9 down, square bottom corners), nothing left running",
@@ -292,12 +292,12 @@ const until = async (fn, ms = 30000) => {
   check(stopped?.why === "Not pushed" && (await main.textContent()) === "Push" && (await tipOf(main)) === "Not pushed", "the agent doesn't push: it stops, the button Push, saying why", stopped);
 
   // ---- pushed by hand: its run's done; with nothing to push (but a pull request still to open: Create PR's work), the button
-  // stays, Auto-push faded, saying why, so another mode can still be picked from it
+  // stays, Auto-push as it always is (not faded, saying what it does), so another mode can still be picked from it
   push();
   const done = await until(() => runOf() === null, 10000);
-  const faded = await until(async () => (await button.count()) === 1 && (await main.getAttribute("data-none")) !== null, 15000);
+  const resting = await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Auto-push" && (await main.getAttribute("data-none")) === null, 15000);
   const idle = { label: await main.textContent(), tip: await tipOf(main) };
-  check(done && faded && same(idle, { label: "Auto-push", tip: "Nothing to push" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push faded, saying so", { run: runOf(), buttons: await button.count(), idle });
+  check(done && resting && same(idle, { label: "Auto-push", tip: "Pushes if tests pass" }), "pushed by hand: its run's done; nothing to push, the button stays, Auto-push as always, saying what it does", { run: runOf(), buttons: await button.count(), idle });
   // Its history has the push (its remote branch's log), for its row's See history
   const pushes = await until(async () => {
     const at = (await page.evaluate(async (task) => (await window.api.getStatus("p-demo"))[task]?.pushes ?? [], TASK))[0];
@@ -317,7 +317,7 @@ const until = async (fn, ms = 30000) => {
   // saying so
   commit("slow.md", "review slowly\n", "Take it slow");
   await say(page, "Take it slow");
-  await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true" && (await main.getAttribute("data-none")) === null, 20000);
+  await until(async () => runOf()?.stage === "reviewing" && (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true", 20000);
   const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
   check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for tests" }), "new work: its run begins, Auto-push not clicked, Waiting for tests", waiting);
   // A mode that goes by itself is never clicked: a click asks nothing, no pointing hand over it
@@ -370,7 +370,7 @@ const until = async (fn, ms = 30000) => {
 
   // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
   // stops, the button Merge PR, saying why
-  await until(async () => (await main.getAttribute("data-none").catch(() => null)) !== null, 15000);
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-push", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("FAILURE");
   await page.evaluate(() => window.api.setShipMode("auto-merge"));

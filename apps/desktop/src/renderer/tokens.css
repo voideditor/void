@@ -42,18 +42,20 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* Auto-push's and Auto-merge's button (design 289): the void's black, white on it, its stars blue to violet, 291's rainbow. */
-  --auto-ink: #000000;
-  --on-auto: #ffffff;
-  --auto-star-a: #60a5fa;
-  --auto-star-b: #c084fc;
-  --auto-meteor: #ffffff;
-  /* The core of the sheen crossing it once it's picked: white on the black button. */
-  --rainbow-1: #ff5f6d;
-  --rainbow-2: #ffc371;
-  --rainbow-3: #4ade80;
-  --rainbow-4: #60a5fa;
-  --rainbow-5: #c084fc;
+  /*
+   * Auto-push's and Auto-merge's tag (design 289), quiet against the page: on a light one whitish, its words and static near
+   * black, its stars and shooting stars blue to violet, 291's rainbow deep.
+   */
+  --auto-ink: #efeff2;
+  --on-auto: #0c0c10;
+  --auto-star-a: #2563eb;
+  --auto-star-b: #9333ea;
+  --auto-meteor: #9333ea;
+  --rainbow-1: #e11d48;
+  --rainbow-2: #d97706;
+  --rainbow-3: #16a34a;
+  --rainbow-4: #2563eb;
+  --rainbow-5: #9333ea;
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;
@@ -113,6 +115,7 @@
   /* The bar with a page's title, over its tabs: taller than the others (its words level with the window's buttons), its title bigger. */
   --title-bar: 40px;
   --tab-bar: 28px;
+  --control-xs: 20px;
   --control-sm: 24px;
   --control-md: 28px;
   --control-lg: 32px;
@@ -137,18 +140,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Auto-merge the other way round from the page, so it never blends in: whitish, its words and static near black. */
-    --auto-ink: #efeff2;
-    --on-auto: #0c0c10;
-    --auto-star-a: #2563eb;
-    --auto-star-b: #9333ea;
-    --auto-meteor: #9333ea;
-    /* On the whitish button, its sheen's core in its stars' violet. */
-    --rainbow-1: #e11d48;
-    --rainbow-2: #d97706;
-    --rainbow-3: #16a34a;
-    --rainbow-4: #2563eb;
-    --rainbow-5: #9333ea;
+    /* On a dark page the void's black, white on it, its stars light blue to violet, its shooting stars white. */
+    --auto-ink: #000000;
+    --on-auto: #ffffff;
+    --auto-star-a: #60a5fa;
+    --auto-star-b: #c084fc;
+    --auto-meteor: #ffffff;
+    --rainbow-1: #ff5f6d;
+    --rainbow-2: #ffc371;
+    --rainbow-3: #4ade80;
+    --rainbow-4: #60a5fa;
+    --rainbow-5: #c084fc;
     --bg: #191817;
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);

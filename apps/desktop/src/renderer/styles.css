@@ -594,18 +594,14 @@ svg {
 }
 
 /*
- * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): the same board, 12 in from its sides, its header a pane's bar (the page's is
- * the task's), not moving the window (it's mid-window). As it narrows its columns go, least needed first, keeping what Linear's list keeps (its state, title,
- * priority, people and when): See history under 560 wide, then its lines under 480.
+ * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
+ * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
+ * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
+ * then its lines under 480.
  */
 .side-board {
   --kanban-inset: 12px;
   container-type: inline-size;
-}
-
-.side-board .board-bar {
-  padding-left: var(--kanban-inset);
-  -webkit-app-region: no-drag;
 }
 
 @container (max-width: 560px) {

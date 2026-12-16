@@ -313,7 +313,7 @@ function SideBoard({ shell, actions }: { shell: ShellModel; actions: ShellAction
   // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
   const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
   const scope = useMemo((): Scope | null => (project ? { kind: "project", project } : null), [project]);
-  return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed />;
+  return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />;
 }
 
 function SideColumn({ shell, toggles, actions, kept, boardActions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; boardActions: ShellActions }) {

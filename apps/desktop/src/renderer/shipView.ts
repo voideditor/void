@@ -71,13 +71,14 @@ function byHand(mode: ShipMode, work: ShipWork): ShipView {
  * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (Push, Create PR) says
  * its step; one that goes by itself says its name and is never clicked, its tooltip what it's doing, or before it's begun what
  * it does ("Pushes if tests pass"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-PR leaves the merge to you: Merge PR once it's open. A mode
- * with nothing to do (Push with everything pushed, say) says its name, off, its tooltip why: the button stays as it was.
+ * you click with nothing to do (Push with everything pushed, say) says its name, off, its tooltip why; one that goes by itself
+ * stays as it always is (its name, what it does), waiting for work: the button stays as it was.
  */
 export function viewOf(mode: ShipMode, run: ShipRun | undefined, work: ShipWork, own: boolean): ShipView | null {
   if (!work.changed && !work.unpushed && !work.open) return null;
   const step = byHand(mode, work);
   if (!own) return step;
-  if (step.action.do === "none") return { ...step, label: SHIP[mode].name };
+  if (step.action.do === "none") return SHIP[mode].auto ? { ...byItself(mode, null), action: { do: "wait" } } : { ...step, label: SHIP[mode].name };
   if (run?.stage === "stopped") return { ...step, tip: run.why ?? null };
   const doing = run ? doingOf(run.stage, mode) : null;
   if (!SHIP[mode].auto || (mode === "auto-pr" && step.action.do === "merge")) return { ...step, tip: doing };

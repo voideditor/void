@@ -99,6 +99,7 @@ for a bar's title, a primary or danger button; `--weight-bold`
 | `--control-lg` | 32 | A dialog's buttons, Send, the New tab's choices, Settings' list items |
 | `--control-md` | 28 | Buttons, fields, pills, icon buttons, list items, menu items |
 | `--control-sm` | 24 | Small buttons and icon buttons: in a row, in a note, a pane's actions beside a list |
+| `--control-xs` | 20 | A tag: the Auto modes' tab on the input box |
 
 Icons are lucide's, their lines 1.75 wide (`LucideProvider`, in `main.tsx`): 16 in bars and icon buttons, 14 in rows,
 menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
@@ -250,24 +251,26 @@ What's done with a task's work, centered over its input box, floating 8 over the
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it; Auto-push and Auto-merge, the modes
-that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`: black on a light page,
-whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
+that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`, quiet against the page:
+whitish on a light one, black on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
 still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks), and
 along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away).
 The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, don't float: the button sits on what's
-under it (the input box, or what's over the box) as its tab, as an editor's tab sits on its page: dropped the 8 onto its
+under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
+its words `--text-sm`, its icon and arrow 12, its arrow 24 wide), as an editor's tab sits on its page: dropped the 8 onto its
 top edge and 1 over its line, its bottom corners square, flaring out into the edge on both sides (a concave quarter
-circle each, 9 across, in the button's own color: `--banner-create`, or `--auto-ink`), its shadow a hair, upward; its
+circle each, 7 across, in the button's own color: `--banner-create`, or `--auto-ink`, the sky's violet cloud carried on into
+its right one from where it lies, 31 in from the button's right, so there's no seam), its shadow a hair, upward; its
 color and all in it as they were. Between a mode you click and one of these, once (never as it's first shown; none with
 reduced motion), it moves like jelly: it falls onto the box and squashes flat as it lands, the flares spilling out past
-their size and settling (0.62s); or it stretches up, the flares drawn back in, and springs off to float (0.58s), its shadow
-easing between the two (0.3s). Only its bottom corners' rounding and its shadow repaint as it moves; the rest is the
-compositor's. Auto-push or Auto-merge picked, once, a
-shooting star crosses its sky (a line of light with a bright head, `--auto-meteor`: white on the black ink, violet on the
-whitish one), 7° down at an even pace (0.9s, 0.1s after the pick), and each star lights as it's reached, from twice its
-size, the brighter ones with a glow: meanwhile its stars are drawn one by one from the sky's own images at their own
-places (`shipStars.ts`), so as the last lights they're the sky's own, pixel for pixel, and then all of it's gone, nothing
-left running. Its star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all
+their size and settling (0.62s); or it stretches up, the flares drawn back in, and springs off to float (0.58s), its
+size, words, corners and shadow easing between button and tag (0.3s). Only those repaint as it moves; the rest is the
+compositor's. Auto-push or Auto-merge picked, once, three
+shooting stars cross its sky (each a line of light with a bright head, `--auto-meteor`: white on the black ink, violet on
+the whitish one), a quarter second apart at their own heights and slants, each across it all, quickening as a real one does
+(0.55s), as its stars come up (0.5s) and each twinkles once at its own pace: meanwhile its stars are drawn one by one from
+the sky's own images at their own places (`shipStars.ts`), so as it ends they're the sky's own, pixel for pixel, and then
+all of it's gone, nothing left running. Its star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all
 CSS (no canvas, no timer): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
@@ -276,8 +279,9 @@ moving under it). Till
 its menu's first opened (ever: kept in `ship.json`), a dot at the arrow's top right (`--dot`, `--unread`, ringed 2 in
 `--bg`). Its icon: a push (`ArrowUp`, a plain up arrow) for Push's, a pull request (`GitPullRequestArrow`) for one's, the merge
 (`GitMerge`) on Merge PR. It's there only with something to ship in some mode: lines not committed, commits of its own, or
-its pull request open; a mode with nothing to do then says its name, faded (60%), its tooltip why ("Nothing to push",
-"Nothing to merge"), clicked nothing: it never goes as modes are picked.
+its pull request open; a mode you click with nothing to do then says its name, faded (60%), its tooltip why ("Nothing to
+push", "Nothing to merge"), clicked nothing; one that goes by itself stays as it always is, not faded, its tooltip what it
+does ("Pushes if tests pass"), waiting for work: it never goes as modes are picked.
 
 Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, Create PR for someone whose GitHub account has
 ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push, Push too where that
@@ -315,15 +319,11 @@ background in the list, on the mode the card shows (pointed at, or else the one 
 card. Clicked, or its key pressed (the card's
 switch focused too), it's picked and the menu shuts. Beside them, the card of
 the one pointed at (the last one, as the pointer crosses to it; out of the menu, the one picked's): its diagram, and under it
-Settings. The diagram (216 by 190, every mode's the same size), on a canvas as a flow editor's is (React Flow's, n8n's): a
-hair lighter than the card (its color with 6% white), never darker, so on a white card it's the card's own white, 4 in from
-the card's edges, top and bottom alike (to the line over Settings), rounded to match, dotted every 12 (dots of `--text` at
-15%), 10 more of it at each side than the diagram, its boxes in its middle: square
-boxes (96 by 28, `--radius-sm`, in the card's color outlined in a line darker than `--border`, a hair of shadow under them,
-their names 500) with only a step's name in them, down a column, an arrow from each to the next (`--text` at 34%), every arrow
+Settings. The diagram (216 by 190, every mode's the same size): square boxes (96 by 28, `--radius-xs`, outlined in a line
+darker than `--border`) with only a step's name in them, down a column, an arrow from each to the next (`--faint`), every arrow
 as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Test, 6 under it,
-with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. Its
-words on the canvas's color, so no dot runs through them. In `--text-sm`: "you click", in `--added` (500), its words alone as "pass" and "fail" are, at the
+with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. In
+`--text-sm`: "you click", in `--added` (500), its words alone as "pass" and "fail" are, at the
 right of each box that waits for your click, level with it, so it's the same to every box; under where the loop forks, at
 the arrow's right, "pass", or "always", before a last step taken by itself (Auto-PR's "pass" comes and goes with its loop). With Fix
 failures on, a small loop, its corners rounded: out of the middle of Test's bottom, the point the arrow on to the last step
@@ -1076,8 +1076,10 @@ last change, as it's left, and as it closes; no Save button.
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's. A task's chat in a
   project (its own, each agent's, a tab made with +, one a box just started) starts with its column shown, split: its project's
-  board above (Board: the board as its page has it, its name, filter and ⋯, its groups and rows, condensed: 12 in from its
-  sides, its header not moving the window, and as it narrows its columns go, least needed first, keeping what Linear's list
+  board above (Board: the board's groups and rows as its page has them, no header, neither its name nor its filter and ⋯
+  (the task's bar says where it is), condensed: 12 in from its sides; the task it's beside marked (`--selected`, as a row
+  shown is) and in view as it comes (as little scrolled as brings it in, its group opened if it was folded); and as it
+  narrows its columns go, least needed first, keeping what Linear's list
   keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480; no box under it,
   the task's own input box being beside it; a row clicked opens its task), a new tab under it; once its branch has changes
   (its lines since it left its base, as its tab counts them), Changes in that new tab's place, as it's shown or as they

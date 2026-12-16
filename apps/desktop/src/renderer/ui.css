@@ -57,7 +57,7 @@
  */
 .icon-button:is(.on, [aria-expanded="true"]),
 .tab:is([data-state="active"], [aria-selected="true"], .selected),
-.list-item.task-row[data-selected]::before,
+.list-item.task-row:is([data-selected], [data-current])::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
@@ -1427,7 +1427,14 @@
   white-space: nowrap;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
   transform-origin: 50% 100%;
-  transition: box-shadow 0.3s ease;
+  /* To and from the input box's tag (below): its size, its words and its top corners ease, as its shadow does. */
+  transition:
+    box-shadow 0.3s ease,
+    height 0.3s var(--ship-size-ease),
+    font-size 0.3s var(--ship-size-ease),
+    border-top-left-radius 0.3s var(--ship-size-ease),
+    border-top-right-radius 0.3s var(--ship-size-ease);
+  --ship-size-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
   -webkit-app-region: no-drag;
 }
 
@@ -1500,13 +1507,13 @@
  * and whitish on a dark one, its words the other way; a blue cloud at its top left, a violet one at its bottom right; over
  * them, still, small white stars and larger blue to violet ones (two tiles, as masks); along its bottom, 14 in from either
  * end, half a pixel of the rainbow at 70% (291). Its line and arrow as the green's, a touch stronger than the design's.
- * Picked, once: a shooting star lights its stars (.ship-starfall); else nothing moves.
+ * Picked, once: three shooting stars cross it as its stars come up (.ship-starfall); else nothing moves.
  */
 .ship-button[data-look="sky"] {
   --ship-fill: var(--auto-ink);
   background:
     radial-gradient(70px 20px at 22% -10%, rgb(96 165 250 / 0.75), transparent 100%),
-    radial-gradient(70px 20px at 78% 110%, rgb(192 132 252 / 0.75), transparent 100%),
+    radial-gradient(70px 20px at calc(100% - 31px) 110%, rgb(192 132 252 / 0.75), transparent 100%),
     var(--auto-ink);
   color: var(--on-auto);
 }
@@ -1561,26 +1568,55 @@
 
 /*
  * The modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat: not floating over its input box but sat on
- * it as its tab, as an editor's tab sits on its page: dropped the 8 onto the box's top edge (and 1 over its line), its bottom
- * corners square, flaring out into the edge on both sides (::before and ::after: a concave quarter circle each, 9 across,
- * its own color), its shadow a hair, upward. Its color and all in it as they were; a mode you click floats again. Between
+ * it as its tab, quiet, a tag rather than a button: 20 high (--control-xs), its words --text-sm, its icon and arrow 12, its
+ * arrow 24 wide; dropped the 8 onto the box's top edge (and 1 over its line), its bottom corners square, flaring out into the
+ * edge on both sides (::before and ::after: a concave quarter circle each, 7 across, its own color), its shadow a hair,
+ * upward. Its color and all in it as they were; a mode you click floats again. Between
  * the two, once (never as it's first shown; none where motion's reduced), it moves like jelly: it falls onto the box and
  * squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches up, the flares
- * drawn back in, and springs off to float (0.58s), its shadow easing between the two (0.3s). Only its bottom corners'
- * rounding and its shadow repaint as it moves (a button 28 high, for under a second); the rest is the compositor's.
+ * drawn back in, and springs off to float (0.58s), its size, words, corners and shadow easing between the two (0.3s). Only
+ * those repaint as it moves (a small button, for under a second); the rest is the compositor's.
  */
 .thread-suggestion .ship-button[data-attached] {
+  --ship-r: calc(var(--control-xs) / 2);
+  height: var(--control-xs);
   border-radius: var(--ship-r) var(--ship-r) 0 0;
   box-shadow: 0 -1px 4px rgb(0 0 0 / 0.08);
+  font-size: var(--text-sm);
   transform: translateY(9px);
 }
 
+.thread-suggestion .ship-button > .ship-button-main {
+  transition: padding 0.3s var(--ship-size-ease);
+}
+
 .thread-suggestion .ship-button[data-attached] > .ship-button-main {
+  padding: 0 8px 0 9px;
   border-radius: var(--ship-r) 0 0;
 }
 
+.thread-suggestion .ship-button > .ship-button-more {
+  transition: width 0.3s var(--ship-size-ease);
+}
+
 .thread-suggestion .ship-button[data-attached] > .ship-button-more {
+  width: 24px;
   border-radius: 0 var(--ship-r) 0 0;
+}
+
+.thread-suggestion .ship-button :is(.ship-button-face, .ship-button-more) > svg {
+  transition:
+    width 0.3s var(--ship-size-ease),
+    height 0.3s var(--ship-size-ease);
+}
+
+.thread-suggestion .ship-button[data-attached] .ship-button-face {
+  gap: 5px;
+}
+
+.thread-suggestion .ship-button[data-attached] :is(.ship-button-face, .ship-button-more) > svg {
+  width: 12px;
+  height: 12px;
 }
 
 .thread-suggestion .ship-button::before,
@@ -1588,22 +1624,32 @@
   content: "";
   position: absolute;
   bottom: 0;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
+  background: var(--ship-fill);
   pointer-events: none;
   scale: 0;
 }
 
 .thread-suggestion .ship-button::before {
   right: 100%;
-  background: radial-gradient(circle at 0 0, transparent 8.5px, var(--ship-fill) 9px);
+  -webkit-mask: radial-gradient(circle at 0 0, transparent 6.5px, #000 7px);
+  mask: radial-gradient(circle at 0 0, transparent 6.5px, #000 7px);
   transform-origin: 100% 100%;
 }
 
 .thread-suggestion .ship-button::after {
   left: 100%;
-  background: radial-gradient(circle at 100% 0, transparent 8.5px, var(--ship-fill) 9px);
+  -webkit-mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
+  mask: radial-gradient(circle at 100% 0, transparent 6.5px, #000 7px);
   transform-origin: 0 100%;
+}
+
+/* The sky's violet cloud reaches its bottom right: its right flare carries it on from where it lies (31 in from the right, a tenth of its height under it), so there's no seam. */
+.thread-suggestion .ship-button[data-look="sky"]::after {
+  background:
+    radial-gradient(70px 20px at -31px calc(var(--control-xs) * 0.1 + 7px), rgb(192 132 252 / 0.75), transparent 100%),
+    var(--ship-fill);
 }
 
 .thread-suggestion .ship-button[data-attached]::before,
@@ -1733,12 +1779,12 @@
 }
 
 /*
- * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): its shooting star (ShipButton),
- * a line of light with a bright head crossing its sky 7° down at an even pace (0.9s, 0.1s after the pick), white on the
- * ink and violet on the light one; each star lights as it's reached, from twice its size, the brighter ones with a glow.
- * Meanwhile the sky's two images give way to its stars drawn one by one from them, each at its own place (shipStars.ts), so
- * as the last lights they're the sky's own, pixel for pixel; then all of it's gone, the images back. Only places, sizes and
- * opacities move (the compositor's).
+ * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): three shooting stars (ShipButton),
+ * each a line of light with a bright head, white on the ink and violet on the light one, a quarter second apart at their own
+ * heights and slants, each across it all, quickening as a real one does (0.55s); meanwhile its stars come up (0.5s) and each
+ * twinkles once at its own pace, drawn one by one from the sky's own images at their own places (shipStars.ts), so as it ends
+ * they're the sky's, pixel for pixel; then all of it's gone, the images back. Only places, sizes and opacities move (the
+ * compositor's).
  */
 .ship-button[data-starfall] .ship-sky::before,
 .ship-button[data-starfall] .ship-sky::after {
@@ -1753,7 +1799,9 @@
 .ship-star {
   position: absolute;
   transform-origin: var(--ox) var(--oy);
-  animation: ship-star-lit 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) var(--dl) both;
+  animation:
+    ship-star-in 0.5s ease-out 0.1s both,
+    ship-star-twinkle var(--p) ease-in-out var(--dl) both;
 }
 
 .ship-star[data-layer="w"] {
@@ -1768,53 +1816,20 @@
   mask: url("./assets/ship/stars-color.png") var(--mx) var(--my) / 288px 96px;
 }
 
-@keyframes ship-star-lit {
-  0% {
+@keyframes ship-star-in {
+  from {
     opacity: 0;
-    scale: 2.4;
-  }
-
-  35% {
-    opacity: 1;
-    scale: 0.9;
-  }
-
-  100% {
-    opacity: 1;
-    scale: 1;
   }
 }
 
-.ship-star-glow {
-  position: absolute;
-  top: calc(var(--cy) - var(--gs) / 2);
-  left: calc(var(--cx) - var(--gs) / 2);
-  width: var(--gs);
-  height: var(--gs);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--glow), color-mix(in srgb, var(--glow) 28%, transparent) 50%, transparent);
-  opacity: 0;
-  animation: ship-star-glow 0.55s ease-out var(--dl) both;
-}
-
-.ship-star-glow[data-layer="w"] {
-  --glow: #fff;
-}
-
-.ship-star-glow[data-layer="c"] {
-  --glow: color-mix(in srgb, var(--auto-star-a), var(--auto-star-b) var(--t));
-}
-
-@keyframes ship-star-glow {
+@keyframes ship-star-twinkle {
   0%,
   100% {
-    opacity: 0;
-    scale: 0.4;
+    scale: 1;
   }
 
   40% {
-    opacity: 0.8;
-    scale: 1;
+    scale: var(--ps);
   }
 }
 
@@ -1827,7 +1842,7 @@
   opacity: 0;
   transform-origin: 100% 50%;
   rotate: var(--rot);
-  animation: ship-meteor var(--time) linear var(--dl) both;
+  animation: ship-meteor 0.55s cubic-bezier(0.45, 0, 0.85, 0.55) var(--dl) both;
 }
 
 .ship-meteor::after {
@@ -1870,10 +1885,6 @@
  */
 .ship-menu {
   --ship-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* The diagram's canvas (.ship-head): a hair lighter than the card (never darker), its dots, and its arrows over them. */
-  --ship-canvas: color-mix(in srgb, var(--input), #fff 6%);
-  --ship-dot: color-mix(in srgb, var(--text) 15%, transparent);
-  --ship-arrow: color-mix(in srgb, var(--text) 34%, var(--ship-canvas));
   z-index: 50;
   display: flex;
   align-items: stretch;
@@ -1890,23 +1901,11 @@
   height: var(--ship-list);
 }
 
-/*
- * Its diagram's room: all the card has over Settings, the diagram in its middle; Settings open, as tall as it was. A canvas,
- * as a flow editor's is (React Flow's, n8n's, Figma's): a hair lighter than the card, never darker (on a white card, the
- * card's own white), 4 in from the card's edges, top and bottom alike (to the line over Settings), rounded to match, dotted
- * every 12 (dots of --text at 15%), so the boxes sit on it, as much of it over them as under them; 10 more of it at each side
- * than the diagram, clear of its words.
- */
+/* Its diagram's room: all the card has over Settings, the diagram in its middle; Settings open, as tall as it was. */
 .ship-head {
   display: grid;
   flex: 1;
   place-items: center;
-  margin: -6px -8px -6px;
-  padding: 0 10px;
-  border-radius: calc(var(--radius-md) - 4px);
-  background:
-    radial-gradient(circle, var(--ship-dot) 0.9px, transparent 1.2px) center / 12px 12px,
-    var(--ship-canvas);
 }
 
 .ship-menu[data-more] .ship-head {
@@ -2063,12 +2062,11 @@
 }
 
 /*
- * A mode's diagram (ShipDiagram), on its dotted canvas: square boxes with only a step's name in them (500), down a column, in
- * the card's color outlined in a line darker than --border, rounded (--radius-sm), a hair of shadow under them, so they sit on
- * the canvas; arrows and the fix loop (forking from the arrow out of the middle of Test's bottom, its corners rounded, up the
- * column's right into Build, "fail" at its right) in --text at 34% on the canvas, the words under the fork at the arrow's
- * right in --muted, "you click" at a box's right in --added. Another mode or setting: a box slides or fades, an arrow
- * bends, in 0.3s.
+ * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
+ * --border, so they read as boxes on the menu's own background; arrows and the fix loop (forking from the arrow out of the
+ * middle of Test's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words
+ * under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a box
+ * slides or fades, an arrow bends, in 0.3s.
  */
 .ship-diagram {
   --ship-line: color-mix(in srgb, var(--text) 22%, var(--input));
@@ -2085,7 +2083,7 @@
 
 .ship-diagram path {
   fill: none;
-  stroke: var(--ship-arrow);
+  stroke: var(--faint);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -2108,25 +2106,19 @@
   width: 96px;
   height: 28px;
   border: 1px solid var(--ship-line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: var(--input);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
   color: var(--text);
-  font-weight: var(--weight-medium);
   transition:
     top 0.3s var(--ship-ease),
     opacity 0.18s,
     border-color 0.2s;
 }
 
-/* Its words, each on the canvas's color, so no dot runs through them (3 either side, where they'd start without). */
 .ship-words {
   position: absolute;
   top: var(--y);
-  left: 106px;
-  padding: 0 3px;
-  border-radius: var(--radius-xs);
-  background: var(--ship-canvas);
+  left: 109px;
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -2138,19 +2130,19 @@
     color 0.2s;
 }
 
-/* "you click": its words as "pass" and "fail" are (no chip of its own), in --added (500), at the right of the box that waits for your click, level with it. */
 .ship-words.yours {
   color: var(--added);
   font-weight: var(--weight-medium);
 }
 
+/* "you click": at the right of the box that waits for your click, level with it. */
 .ship-words[data-at="box"] {
-  left: 152px;
+  left: 156px;
 }
 
 /* The loop's "fail": at its right, halfway up it. */
 .ship-words[data-at="loop"] {
-  left: 175px;
+  left: 178px;
 }
 
 .ship-diagram .off {

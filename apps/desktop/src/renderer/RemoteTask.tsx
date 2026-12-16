@@ -4,12 +4,13 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, on } from "./api";
 import { agentTabValue, MainTabs } from "./ChatTabs";
+import { useChatScroll } from "./chatScroll";
 import { queryClient } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { RightClickMenus } from "./RightClickMenu";
 import { SpecView } from "./SpecView";
-import { MessageList, useChatScroll } from "./ThreadView";
+import { MessageList } from "./ThreadView";
 import { Remote } from "./Widget";
 
 const noop = () => {};

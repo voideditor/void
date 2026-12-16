@@ -1,8 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive, LoaderCircle } from "lucide-react";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useStickToBottom } from "use-stick-to-bottom";
+import { memo, startTransition, useEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown } from "../shared/compacting";
 import { callText, sentText, userCall } from "../shared/spec";
 import { logOf, specOf, toldText } from "../shared/specState";
@@ -11,6 +10,7 @@ import { api, errorMessage } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
 import { chatFor, retryReply, sentAsSaved, useReplying } from "./chat";
+import { useChatScroll } from "./chatScroll";
 import { useChatEditing } from "./chatEditing";
 import { FileCards } from "./FileCards";
 import { Composer } from "./Composer";
@@ -25,7 +25,6 @@ import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { ReviewerBar } from "./ReviewerBar";
-import { scrollQuietly } from "./scroll";
 import { SpecView, Working } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
 import { inputOf, isRecord, isTodo, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
@@ -277,88 +276,6 @@ export function ChatPane({ scroll, chat = null, worktree, onOpenFile, hidden, ch
   );
 }
 
-/**
- * A chat's scrolling: at its bottom as it grows, unless the user scrolls up; there before it's first drawn, once `ready`. The
- * library's first scroll, and its keeping up as the chat grows, come a frame late and wait while a mouse button is down (as it
- * is while a tab is pressed): this keeps up in the frame the chat changes, before the library's observer (made after this one)
- * looks. What the user opens or closes stays where it is: the chat keeps to its bottom only if it was there. While `hidden`,
- * neither looks: shown again, it's where it was, or at its bottom.
- */
-export function useChatScroll(ready: boolean, hidden = false) {
-  const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = useStickToBottom({ initial: "instant", resize: "instant" });
-  const opened = useRef(false);
-  /** The user opened or closed something in the chat, this frame or the last. */
-  const toggled = useRef(false);
-  const follow = useRef<ResizeObserver | null>(null);
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    const toggle = (event: MouseEvent) => {
-      // What opens and closes in the chat, not a menu's button.
-      if (!(event.target instanceof Element) || !event.target.closest("[aria-expanded]:not([aria-haspopup])")) return;
-      toggled.current = true;
-      requestAnimationFrame(() => requestAnimationFrame(() => (toggled.current = false)));
-    };
-    scroll?.addEventListener("click", toggle);
-    return () => scroll?.removeEventListener("click", toggle);
-  }, [scrollRef, hidden]); // `hidden`: a view's box is only there once it's first shown.
-  const content = useRef<HTMLElement | null>(null);
-  const hiddenNow = useRef(hidden);
-  const follows = useCallback(() => {
-    follow.current ??= new ResizeObserver(() => {
-      const scroll = scrollRef.current;
-      if (!scroll || selecting(scroll)) return;
-      if (toggled.current && state.targetScrollTop - scroll.scrollTop > 1) return stopScroll();
-      if (toggled.current && !state.isAtBottom) void scrollToBottom("instant");
-      // At its bottom, or past where the library keeps it (a pixel short of the end), which it would scroll back to.
-      if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state.calculatedTargetScrollTop);
-    });
-    const shown = hiddenNow.current ? null : content.current;
-    follow.current.disconnect();
-    if (shown) follow.current.observe(shown);
-    stickTo(shown);
-  }, [scrollRef, state, stopScroll, scrollToBottom, stickTo]);
-  const contentRef = useCallback(
-    (element: HTMLElement | null) => {
-      content.current = element;
-      follows();
-    },
-    [follows],
-  );
-  useLayoutEffect(() => {
-    if (hiddenNow.current === hidden) return;
-    hiddenNow.current = hidden;
-    follows();
-  }, [hidden, follows]);
-  // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
-  useLayoutEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll || hidden) return;
-    const resized = new ResizeObserver(() => {
-      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state.calculatedTargetScrollTop);
-    });
-    resized.observe(scroll);
-    return () => resized.disconnect();
-  }, [scrollRef, hidden, state]);
-  useLayoutEffect(() => {
-    const scroll = scrollRef.current;
-    if (!ready || opened.current || !scroll) return;
-    opened.current = true;
-    scrollQuietly(scroll, state.calculatedTargetScrollTop);
-  }, [ready, scrollRef, state, hidden]);
-  return { scrollRef, contentRef, scrollToBottom };
-}
-
-/** A mouse button is down over a selection the chat moving would change (as the library sees it). */
-let mouseDown = false;
-document.addEventListener("mousedown", () => (mouseDown = true));
-document.addEventListener("mouseup", () => (mouseDown = false));
-document.addEventListener("click", () => (mouseDown = false));
-function selecting(scroll: HTMLElement): boolean {
-  const selection = mouseDown ? getSelection() : null;
-  const within = selection?.rangeCount ? selection.getRangeAt(0).commonAncestorContainer : null;
-  return !!within && (within.contains(scroll) || scroll.contains(within));
-}
-
 const withTodos = new WeakMap<UIMessage, boolean>();
 /** Read once a message: a chat's messages stay the same objects as it grows. */
 function hasTodo(m: UIMessage): boolean {
@@ -392,12 +309,35 @@ interface ItemProps {
   openCalls?: boolean | undefined;
   /** Its reply still going: only then does a compaction being written show (Compacting); stopped, it's nothing. */
   going?: boolean | undefined;
+  /** A reply drawn a moment later (useDrawnFrom): till then, its box alone. */
+  later?: boolean | undefined;
+}
+
+/**
+ * How many of a chat's last messages are drawn whole as it's first put on the page: more than its view and all that's laid out
+ * round it take, however short they are (styles.css, .messages-inner's content-visibility).
+ */
+const FIRST_DRAWN = 60;
+
+/**
+ * Where a chat's replies drawn whole so far start: as it's first put on the page (once it has any), at its last FIRST_DRAWN
+ * messages, so a long chat shows at once; those before, far up out of sight, their boxes alone, drawn just after in the
+ * background (a transition: between frames, giving way to what the user does). Each stays drawn from then on.
+ */
+function useDrawnFrom(count: number): number {
+  const [from, setFrom] = useState<number | null>(null);
+  if (from === null && count > 0) setFrom(Math.max(0, count - FIRST_DRAWN));
+  useEffect(() => {
+    if (from) startTransition(() => setFrom(0));
+  }, [from]);
+  return from ?? 0;
 }
 
 export function MessageList({ messages, pinned = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[] }) {
   const shown = messages.flatMap(steered);
+  const from = useDrawnFrom(shown.length);
   // Only messages with a checklist are told which is pinned, and only the last whether it's going: the others aren't drawn again when they change.
-  return shown.map((m, i) => <MessageItem key={m.id} message={m} pinned={hasTodo(m) ? pinned : null} going={going && i === shown.length - 1} {...props} />);
+  return shown.map((m, i) => <MessageItem key={m.id} message={m} pinned={hasTodo(m) ? pinned : null} going={going && i === shown.length - 1} later={i < from} {...props} />);
 }
 
 /** A reply as the turns it was: messages the user added while it ran (spec mode's) where it took them in, between its steps. */
@@ -452,7 +392,7 @@ function partShown(part: UIMessage["parts"][number], i: number, pinned: string |
   return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
 }
 
-const MessageItem = memo(function MessageItem({ message: m, onRun, pinned, openCalls, going = false }: ItemProps) {
+const MessageItem = memo(function MessageItem({ message: m, onRun, pinned, openCalls, going = false, later = false }: ItemProps) {
   if (m.role === "user") return <UserMessage message={m} />;
   const shown: ReactNode[] = [];
   let calls: Part[] = [];
@@ -468,6 +408,7 @@ const MessageItem = memo(function MessageItem({ message: m, onRun, pinned, openC
     else if (node !== IN_GROUP && node) show(node);
   }
   show();
-  // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it.
-  return shown.length > 0 ? <div className="reply">{shown}</div> : null;
+  // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
+  // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
+  return shown.length > 0 ? <div className="reply">{later ? null : shown}</div> : null;
 });

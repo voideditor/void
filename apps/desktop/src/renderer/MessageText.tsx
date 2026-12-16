@@ -17,8 +17,10 @@ export function MessageText({ title, text, files = [] }: { title: string | null;
     const el = words.current;
     if (!el || open) return;
     const long = () => el.scrollHeight > el.clientHeight + 1;
-    setLong(long());
-    // Shown later (a kept chat shown again) or resized: measured again before that frame's drawn, never a frame after.
+    // As it's put in the page; but not one a long chat lays out only once it's scrolled near (styles.css, .messages-inner's
+    // content-visibility): measuring each of hundreds of those would lay each out on its own. Those as they're laid out.
+    if (getComputedStyle(el.closest(".messages-inner > *, .spec-view > *") ?? el).contentVisibility === "visible") setLong(long());
+    // Laid out (shown later, a kept chat shown again, or resized): measured again before that frame's drawn, never a frame after.
     const observer = new ResizeObserver(() => flushSync(() => setLong(long())));
     observer.observe(el);
     return () => observer.disconnect();

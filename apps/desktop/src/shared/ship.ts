@@ -57,19 +57,13 @@ export const firstShipSettings = (): Record<ShipMode, ShipSettings> => ({
 /** Whether anything happens by itself in it: only in the modes that go by themselves (a mode you click: nothing, ever). */
 export const runs = (mode: ShipMode): boolean => SHIP[mode].auto;
 
-/**
- * Its steps, in order: Build (its agents' work committed, their branches merged in), Test (the project's tests here, on its
- * newest commit), then Push; or, for a pull request, PR (opened, its branch pushed to it), Checks (GitHub's, on it), Merge.
- * Nothing leaves this computer till its tests here pass.
- */
-export type ShipStep = "build" | "review" | "push" | "pr" | "checks" | "merge";
+export type ShipStep = "build" | "review" | "push" | "pr" | "merge";
 
-export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Test", push: "Push", pr: "PR", checks: "Checks", merge: "Merge" };
+export const STEP_NAMES: Record<ShipStep, string> = { build: "Build", review: "Test", push: "Push", pr: "PR", merge: "Merge" };
 
 /**
- * A mode as its diagram draws it: its steps, top to bottom; the ones a click of yours takes; whether what Test and Checks
- * fail goes back up to Build (it's fixed); and what a step taken by itself after them waits for, in the two with Push anyway
- * or Merge anyway (all passing, or nothing).
+ * A mode as its diagram draws it: its steps, top to bottom; the ones a click of yours takes; whether Review goes back up to
+ * Build (what fails is fixed); and what its last step waits for where it's taken by itself (all passing, or nothing).
  */
 export interface ShipFlow {
   steps: ShipStep[];
@@ -81,17 +75,14 @@ export interface ShipFlow {
 /** The steps a click of yours takes, in each mode. */
 const YOURS: Record<ShipMode, ShipStep[]> = { push: ["push"], "auto-push": [], pr: ["pr", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
 
-/** Whether a step's taken by itself: in a mode that goes by itself, every one a click of yours doesn't take. */
-export const alone = (mode: ShipMode, step: ShipStep): boolean => SHIP[mode].auto && !YOURS[mode].includes(step);
-
 export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
-  const steps: ShipStep[] = SHIP[mode].kind === "push" ? ["build", "review", "push"] : ["build", "review", "pr", "checks", "merge"];
+  const steps: ShipStep[] = SHIP[mode].kind === "push" ? ["build", "review", "push"] : ["build", "pr", "review", "merge"];
   const waits = settings.anyway ? "always" : "pass";
   return { steps, yours: YOURS[mode], loop: SHIP[mode].auto && settings.fix, gate: gated(mode) ? waits : null };
 }
 
 /** Where a task's run is: what it waits on, or that it's stopped till you step in. */
-export type ShipStage = "committing" | "gathering" | "reviewing" | "opening" | "pushing" | "checking" | "fixing" | "shipping" | "stopped";
+export type ShipStage = "committing" | "opening" | "pushing" | "reviewing" | "fixing" | "shipping" | "stopped";
 
 /**
  * A task's run of a mode (main/ship.ts): its work reviewed, what fails fixed, and its steps taken, as far as the mode goes by
@@ -125,8 +116,6 @@ const FROM_AGENTS = "Merge all the changes from the agents' branches into this b
 
 /** What an agent's asked for each step, in its chat: a task with agents' branches has them merged in first. */
 export const SHIP_ASKS = {
-  /** Build's, in a run: its agents' branches merged in, so what's tested is all of it. */
-  gather: "Merge all the changes from the agents' branches into this branch.",
   push: (agents: boolean): string => (agents ? `${FROM_AGENTS} push it` : "Push this branch"),
   /** Into `base`, the branch its project's pull requests go into (Merge into), when it's known. */
   open: (agents: boolean, base: string | null): string => `${agents ? `${FROM_AGENTS} create a PR` : "Create a PR"}${base ? ` into ${base}` : ""}`,

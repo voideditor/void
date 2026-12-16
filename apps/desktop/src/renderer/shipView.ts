@@ -44,11 +44,9 @@ export interface ShipView {
 /** What a run's doing, as its button's tooltip says it. */
 const DOING: Record<Exclude<ShipStage, "stopped" | "shipping">, string> = {
   committing: "Committing",
-  gathering: "Merging the agents' work",
-  reviewing: "Waiting for tests",
   opening: "Opening the pull request",
   pushing: "Pushing",
-  checking: "Waiting for checks",
+  reviewing: "Waiting for tests",
   fixing: "Fixing what failed",
 };
 
@@ -72,8 +70,7 @@ function byHand(mode: ShipMode, work: ShipWork): ShipView {
  * The green button over a task's input box (docs/design.md, Ship button), for the mode picked: none with nothing to ship in
  * any. On an agent's tab, the step by hand, for its branch. On the Swarm Manager's, a mode you click (Push, PR and Merge) says
  * its step; one that goes by itself says its name and is never clicked, its tooltip what it's doing, or before it's begun what
- * it does ("Pushes if tests pass"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-PR leaves the
- * merge to you: Merge PR once that step's come (its pull request open, its run done with its checks). A mode
+ * it does ("Pushes if tests pass"), as it begins by itself; stopped, the step by hand, its tooltip why. Auto-PR leaves the merge to you: Merge PR once it's open. A mode
  * you click with nothing to do (Push with everything pushed, say) says its name, off, its tooltip why; one that goes by itself
  * stays as it always is (its name, what it does), waiting for work: the button stays as it was.
  */
@@ -84,7 +81,7 @@ export function viewOf(mode: ShipMode, run: ShipRun | undefined, work: ShipWork,
   if (step.action.do === "none") return SHIP[mode].auto ? { ...byItself(mode, null), action: { do: "wait" } } : { ...step, label: SHIP[mode].name };
   if (run?.stage === "stopped") return { ...step, tip: run.why ?? null };
   const doing = run ? doingOf(run.stage, mode) : null;
-  if (!SHIP[mode].auto || (mode === "auto-pr" && step.action.do === "merge" && !run)) return { ...step, tip: doing };
+  if (!SHIP[mode].auto || (mode === "auto-pr" && step.action.do === "merge")) return { ...step, tip: doing };
   return byItself(mode, doing);
 }
 

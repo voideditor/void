@@ -1,5 +1,5 @@
 import type { FileUIPart } from "ai";
-import { alone, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
+import { gated, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
 import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
 import { replyFailed, replyingThreads, specSent } from "./ai";
 import { store } from "./data";
@@ -19,13 +19,11 @@ import { runningSubagents } from "./tasks";
 /**
  * What ships a task's work by itself (docs/design.md, Ship button), on this computer: a run of the mode picked for each task
  * whose agents have just finished (or whose button was clicked), kept in ship.json. Each look, a run whose task is idle takes
- * its next step by asking the task's own agent in its chat, as the user would, in order: Build (commit what isn't, merge in
- * its agents' branches), Test (the project's reviewers here, on its newest commit), then Push; or PR (open the pull request,
- * push to it), Checks (its checks on GitHub), Merge. Nothing leaves this computer till its tests here pass: what Test or
- * Checks fail is fixed and committed (Max loops times at most), then tested here again before it's pushed. A step taken by
- * itself waits for what's before it to pass (or not, with Push anyway or Merge anyway). One that can't go on stops, saying
- * why, till its work moves on (a new commit), its button's clicked, or its agent's written to again. Nothing's asked twice of
- * the same commit, and nothing on the default branch.
+ * its next step by asking the task's own agent in its chat, as the user would: commit what isn't, open the pull request,
+ * push, fix what the project's reviewers here and the pull request's checks fail (Max loops times at most), then push or
+ * merge once nothing fails (or anyway). One that can't go on stops, saying why, till its work moves on (a new commit), its
+ * button's clicked, or its agent's written to again. Nothing's asked twice of the same commit, and nothing on the default
+ * branch.
  */
 const EVERY = Number(process.env.VOID_SHIP_EVERY) || 5000;
 /** A pull request just opened or pushed to has no checks for a moment: none listed isn't none coming till this long after. */
@@ -33,7 +31,7 @@ const GRACE = EVERY * 6;
 /** A branch's pull requests and checks, asked GitHub for again only this long after. */
 const ASK_GITHUB_EVERY = EVERY * 2;
 
-type Ask = "commit" | "gather" | "open" | "push" | "fix" | "ship";
+type Ask = "commit" | "open" | "push" | "fix" | "ship";
 type Checks = Awaited<ReturnType<typeof pullRequestChecks>>;
 /** What each run's asked at its commit as it is: none asked twice of one commit. */
 const memos = new Map<string, { head: string; asks: Ask[] }>();
@@ -137,57 +135,38 @@ async function checksOf(worktree: string, repo: string, number: number, head: st
   return checks;
 }
 
-/** What a step found failing: what the project's reviewers here found in its newest commit (Test), or its checks that failed (Checks). */
-interface Failed {
-  what: "tests" | "checks";
-  count: number;
-  /** What its agent's told of them. */
-  found: string[];
-  /** The step after it is taken by itself: it waits for them to pass. */
-  gate: boolean;
+/** What fails now: what the project's reviewers here found in its newest commit and, with a pull request, its checks that failed. */
+interface Failures {
+  going: boolean;
+  /** Each failed review: its reviewer, what it found. */
+  reviews: string[];
+  /** The checks that failed, by name. */
+  checks: string[];
 }
 
-/** Why it stopped: what still fails. */
-function stillFails({ what, count }: Failed): string {
-  if (what === "tests") return count === 1 ? "A test still fails" : "Tests still fail";
-  return count === 1 ? "A check still fails" : "Checks still fail";
-}
-
-/**
- * What fails, sent to its agent to fix and commit (once a commit, Max loops times at most): tested here again before it goes
- * anywhere. Else, where the step after it is taken by itself (`gate`), it stops; with Push anyway (Merge anyway), it goes on.
- */
-function fixed(run: ShipRun, failed: Failed, settings: ShipSettings, again: (ask: Ask) => boolean): Next | null {
-  if (failed.count === 0) return null;
-  if (settings.fix && run.rounds < settings.loops && !again("fix")) {
-    const head = failed.what === "tests" ? "Tests found problems" : "Checks failed";
-    const text = `${head} (round ${run.rounds + 1} of ${settings.loops})\n\n${failed.found.join("\n\n")}\n\nFix them, then commit.`;
-    return { do: "ask", ask: "fix", stage: "fixing", text, skills: [] };
-  }
-  return failed.gate && !settings.anyway ? stop(stillFails(failed)) : null;
-}
-
-/** Build, in a mode that goes by itself (in one you click, your click's): what isn't committed, committed; its agents' branches merged in. */
-function built(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next | null {
-  if (!SHIP[run.mode].auto) return null;
-  if (at.dirty) return again("commit") ? stop("Changes not committed") : { do: "ask", ask: "commit", stage: "committing", text: SHIP_ASKS.commit, skills: [] };
-  if (at.agentsWork) return again("gather") ? stop("The agents' work not merged") : { do: "ask", ask: "gather", stage: "gathering", text: SHIP_ASKS.gather, skills: [] };
-  return null;
-}
-
-/** Test: its newest commit's reviews here waited for, and what they fail fixed, before anything leaves this computer. */
-async function tested(run: ShipRun, settings: ShipSettings, again: (ask: Ask) => boolean): Promise<Next | null> {
+async function failuresOf(run: ShipRun, at: Place): Promise<Failures> {
   const local = await headReviews(run.projectId, run.worktree);
-  if (local.going) return { do: "wait", stage: "reviewing" };
-  const found = local.failed.map((r) => `${r.reviewer}: ${r.summary}${r.critique ? `\n\n${r.critique}` : ""}`);
-  const gate = alone(run.mode, SHIP[run.mode].kind === "push" ? "push" : "pr");
-  return fixed(run, { what: "tests", count: found.length, found, gate }, settings, again);
+  const reviews = local.failed.map((r) => `${r.reviewer}: ${r.summary}${r.critique ? `\n\n${r.critique}` : ""}`);
+  if (SHIP[run.mode].kind !== "pr" || !at.pr) return { going: local.going, reviews, checks: [] };
+  const checks = await checksOf(run.worktree, at.repo, at.pr.number, at.head);
+  if (seen.get(run.worktree)?.head !== at.head) seen.set(run.worktree, { head: at.head, at: Date.now() });
+  const fresh = Date.now() - (seen.get(run.worktree)?.at ?? 0) < GRACE;
+  if (!checks) return { going: local.going, reviews, checks: [] };
+  return { going: local.going || checks.going || (checks.count === 0 && fresh), reviews, checks: checks.failed };
 }
 
-/** PR: the pull request there and its branch pushed to it: what's next till they are, else null. */
+/** Why it stopped, what still fails. */
+function stillFails(reviews: number, checks: number): string {
+  if (checks === 0) return reviews === 1 ? "A test still fails" : "Tests still fail";
+  if (reviews === 0) return checks === 1 ? "A check still fails" : "Checks still fail";
+  return "Tests and checks still fail";
+}
+
+/** The pull request there and its branch pushed, for a mode that makes one: what's next till they are, else null. */
 function opened(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next | null {
+  if (SHIP[run.mode].kind !== "pr") return null;
   if (!at.pr) {
-    // PR and Merge's is asked by its button's click: a run begun by it waits for that one, any other is done.
+    // Create PR's is asked by its button's click: a run begun by it waits for that one, any other is done.
     if (run.mode === "pr") return again("open") ? stop("The pull request was not opened") : DONE;
     return again("open") ? stop("The pull request was not opened") : { do: "ask", ask: "open", stage: "opening", text: SHIP_ASKS.open(at.agentsWork, at.base), skills: ["create-pr"] };
   }
@@ -196,22 +175,32 @@ function opened(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next | n
   return again("push") ? stop("Commits not pushed") : { do: "ask", ask: "push", stage: "pushing", text, skills: ["push"] };
 }
 
-/** Checks: its pull request's, on GitHub, waited for (none listed yet isn't none coming, a moment after a push), and what they fail fixed. */
-async function verified(run: ShipRun, at: Place, settings: ShipSettings, again: (ask: Ask) => boolean): Promise<Next | null> {
-  if (!at.pr) return null;
-  const checks = await checksOf(run.worktree, at.repo, at.pr.number, at.head);
-  if (seen.get(run.worktree)?.head !== at.head) seen.set(run.worktree, { head: at.head, at: Date.now() });
-  const fresh = Date.now() - (seen.get(run.worktree)?.at ?? 0) < GRACE;
-  if (!checks) return null;
-  if (checks.going || (checks.count === 0 && fresh)) return { do: "wait", stage: "checking" };
-  const found = checks.failed.length > 0 ? [`These checks failed on the pull request: ${checks.failed.join(", ")}. Read what they said with gh.`] : [];
-  return fixed(run, { what: "checks", count: checks.failed.length, found, gate: alone(run.mode, "merge") }, settings, again);
+/** What fails, fixed (once a commit, Max loops times at most); else, where its last step waits for everything to pass, it stops. */
+function fixed(run: ShipRun, { reviews, checks }: Failures, settings: ShipSettings, again: (ask: Ask) => boolean): Next | null {
+  if (reviews.length + checks.length === 0) return null;
+  if (settings.fix && run.rounds < settings.loops && !again("fix")) {
+    const found = [...reviews, ...(checks.length > 0 ? [`These checks failed on the pull request: ${checks.join(", ")}. Read what they said with gh.`] : [])];
+    const then = SHIP[run.mode].kind === "pr" ? "commit and push" : "commit";
+    const text = `Tests found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
+    return { do: "ask", ask: "fix", stage: "fixing", text, skills: [] };
+  }
+  if (gated(run.mode) && !settings.anyway) return stop(stillFails(reviews.length, checks.length));
+  return null;
 }
 
 /** Its last step, taken by itself: pushed, or its pull request merged. */
 function shipped(run: ShipRun, at: Place, again: (ask: Ask) => boolean): Next {
   if (SHIP[run.mode].kind === "push") return again("ship") ? stop("Not pushed") : { do: "ask", ask: "ship", stage: "shipping", text: SHIP_ASKS.push(at.agentsWork), skills: ["push"] };
   return again("ship") ? stop("Not merged") : { do: "ask", ask: "ship", stage: "shipping", text: SHIP_ASKS.merge(at.pr?.number ?? 0), skills: ["merge-pr"] };
+}
+
+/** Its reviews (and checks) waited on; what fails, fixed; then its last step, where the mode takes it. */
+async function reviewed(run: ShipRun, at: Place, settings: ShipSettings, again: (ask: Ask) => boolean): Promise<Next> {
+  const found = await failuresOf(run, at);
+  if (found.going) return { do: "wait", stage: "reviewing" };
+  const fixing = fixed(run, found, settings, again);
+  if (fixing) return fixing;
+  return gated(run.mode) ? shipped(run, at, again) : DONE;
 }
 
 /** Nothing left to ship: its pull request merged, or nothing it has isn't where it goes. */
@@ -222,18 +211,15 @@ function shipless(run: ShipRun, at: Place): boolean {
   return !at.ahead || (kind === "push" && at.pushed);
 }
 
-/** Its next step, in order: Build, Test, then Push; or PR, Checks, Merge. Its last step, where the mode takes it by itself. */
 async function decide(run: ShipRun, at: Place, settings: ShipSettings): Promise<Next> {
+  const { auto } = SHIP[run.mode];
   const memo = memos.get(run.worktree);
   const again = (ask: Ask) => memo?.head === at.head && memo.asks.includes(ask);
   if (shipless(run, at)) return DONE;
   if (replyFailed(at.root.id)) return stop("The reply failed");
-  const here = built(run, at, again) ?? (await tested(run, settings, again));
-  if (here) return here;
-  const pr = SHIP[run.mode].kind === "pr";
-  const there = pr ? (opened(run, at, again) ?? (await verified(run, at, settings, again))) : null;
-  if (there) return there;
-  return alone(run.mode, pr ? "merge" : "push") ? shipped(run, at, again) : DONE;
+  // What isn't committed is no reviewer's to review: one that starts by itself has it committed first.
+  if (auto && at.dirty) return again("commit") ? stop("Changes not committed") : { do: "ask", ask: "commit", stage: "committing", text: SHIP_ASKS.commit, skills: [] };
+  return opened(run, at, again) ?? reviewed(run, at, settings, again);
 }
 
 /** Says `text` in the chat as the user, the skills it follows attached as files (as its button attaches them), and has it replied to. */

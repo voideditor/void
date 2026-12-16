@@ -88,17 +88,25 @@ body > main {
 }
 
 /* The cube and Void, as voideditor.com has them: its cube picture (brand/cube.png, its logo_cube_noshadow.png) 24 by 27, Void
-   at 20, semibold */
+   at 20, semibold; a link the header's full height, less the line at its foot, from the window's edge (the cube where the
+   page's inset puts it) to a page's button's padding past Void, lit while hovered as a page's button is */
 .site-lockup {
   display: flex;
   align-items: center;
+  align-self: stretch;
   gap: 10px;
-  margin-right: auto;
+  margin: 0 auto 1px calc(-1 * var(--inset));
+  padding: 0 20px 0 var(--inset);
   color: var(--text);
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.03em;
   text-decoration: none;
+  transition: background 0.15s;
+}
+
+.site-lockup:hover {
+  background: #161618;
 }
 
 .site-lockup img {
@@ -129,19 +137,37 @@ body > main {
   background: #1d1d20;
 }
 
-/* Download: the site's primary button, a size smaller than the page's */
+/* Download: a link the header's full height (less the line at its foot), as wide as the button in it, the site's primary
+   button a size smaller than the page's, lit while the link's hovered */
+.site-header-download {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  margin: 0 0 1px 16px;
+  text-decoration: none;
+}
+
 .site-header .button {
   height: 36px;
-  margin-left: 16px;
   padding: 0 14px;
   border-radius: 8px;
   font-size: 15px;
+}
+
+.site-header-download:hover .button.primary {
+  background: #d8d8d4;
 }
 
 /* ---- The site's footer (site-footer.tsx), with no lines in it: the cube as stardust at the left, the links at the right, and
    the copyright very small at the bottom right. */
 .site-footer {
   margin-top: 128px;
+}
+
+/* Its column 64 in from the window's sides, as its links are from its top, while the window's narrower than the site's
+   column; wider, the column as the rest of the site has it */
+.site-footer .site-column {
+  --inset: 64px;
 }
 
 .site-footer-main {
@@ -152,7 +178,7 @@ body > main {
   padding: 64px 0;
 }
 
-/* The cube at rest is 70 across and 81 tall in the middle of its 100 square: its left edge at the column's, its top level
+/* The cube is 70 across and 81 tall in the middle of its 100 square: its left edge at the column's, its top level
    with the links' */
 .site-footer .mark {
   margin: -10px 0 -10px -15px;
@@ -204,17 +230,25 @@ body > main {
 /* A phone: the header without Download (a phone has no app); the footer's cube over its links, and all of the
    footer centered */
 @media (max-width: 600px) {
+  .site-lockup {
+    padding-right: 10px;
+  }
+
   .site-header-link {
     padding: 0 10px;
   }
 
-  .site-header .button {
+  .site-header-download {
     display: none;
   }
 
   .site-footer {
     margin-top: 96px;
     text-align: center;
+  }
+
+  .site-footer .site-column {
+    --inset: inherit;
   }
 
   .site-footer-main {
@@ -550,7 +584,8 @@ h1 {
 }
 
 .mark-film,
-.mark-canvas {
+.mark-canvas,
+.mark-cube {
   position: absolute;
   inset: 0;
   display: block;
@@ -560,4 +595,13 @@ h1 {
 
 .mark-film {
   opacity: 0;
+}
+
+/* The canvas only while the film plays; over it, the cube's picture, faded out and back in by the film's time (mark.tsx) */
+.mark-canvas {
+  visibility: hidden;
+}
+
+.mark[data-phase="playing"] .mark-canvas {
+  visibility: visible;
 }

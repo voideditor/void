@@ -196,7 +196,7 @@ async function launch(providerEnv) {
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "it opens Settings on Providers");
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   const listed = await page.locator(".connect-list [cmdk-group]").evaluateAll((groups) =>
-    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.textContent)]),
+    groups.map((g) => [g.querySelector("[cmdk-group-heading]")?.textContent ?? null, [...g.querySelectorAll("[cmdk-item]")].map((i) => i.querySelector(".label")?.textContent)]),
   );
   check(
     same(listed, [
@@ -208,6 +208,16 @@ async function launch(providerEnv) {
     "with none connected, straight to the list: the coding agents (no heading over them), then popular ones, then the rest by name, then any OpenAI-compatible API; not one that signs in only with its maker's app, nor one the app has no package for",
     listed,
   );
+  // Claude Code and Codex, and only they, Recommended: a Count right after the name (the row's gap, 8), in its row's middle as an
+  // icon is (the name beside it a pixel up, as words beside icons are).
+  const tags = await page.locator(".connect-list [cmdk-item]:has(.count)").evaluateAll((items) =>
+    items.map((i) => {
+      const [label, tag] = [i.querySelector(".label"), i.querySelector(".count")];
+      const [l, t, r] = [label.getBoundingClientRect(), tag.getBoundingClientRect(), i.getBoundingClientRect()];
+      return { name: label.textContent, tag: tag.textContent, after: Math.round(t.left - l.right), middle: Math.round(t.top + t.height / 2 - (r.top + r.height / 2)) };
+    }),
+  );
+  check(same(tags, ["Claude Code", "Codex"].map((name) => ({ name, tag: "Recommended", after: 8, middle: 0 }))), "Claude Code and Codex, and only they, Recommended: a Count right after the name, in its row's middle", tags);
   check(
     (await page.locator('.connect-list .command-search button[aria-label="Cancel"]').count()) === 0 && (await page.locator(".connect .button", { hasText: "Cancel" }).count()) === 0,
     "with none connected, nothing to go back to: no × in its search, nor a Cancel",

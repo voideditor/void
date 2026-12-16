@@ -101,6 +101,8 @@ export interface Agent {
   /** Its provider's ID: "claude-code", "codex", "gemini-cli", … */
   id: string;
   name: string;
+  /** Marked Recommended where it's offered (Settings › Providers' list): Claude Code and Codex. */
+  recommended?: true;
   /** How to sign in, for when it isn't found. */
   signIn: string;
   find: (env: Record<string, string>) => Promise<Found | null>;

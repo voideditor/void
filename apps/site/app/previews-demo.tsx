@@ -17,7 +17,7 @@ import {
   LuRotateCcw,
   LuRotateCw,
 } from "react-icons/lu";
-import { Composer, Pointer, Replay, Sidebar, Spinner, TitleBar, movePointer, pressPointer } from "./app-window";
+import { Composer, Pointer, Replay, Sidebar, Spinner, TabClose, TitleBar, movePointer, pressPointer } from "./app-window";
 import { runSim, type SimKind } from "./previews-sims";
 import { Script, ending, rise, useWalkthrough, within } from "./walkthrough";
 import "./previews-demo.css";
@@ -31,7 +31,7 @@ const ITEM = "Generate a few physics simulations to showcase the physics engine"
  */
 const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
   { title: "Orbits", line: "A star, five planets, a moon and a comet", sim: "orbits", port: 53187 },
-  { title: "Ink", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
+  { title: "Fluid Simulation", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
   { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
 ];
 
@@ -52,8 +52,10 @@ interface Frame {
   agents: number;
   /** How many have finished (FINISHED's order): the Swarm Manager's note under the item for each, a link to its preview. */
   notes: number;
-  /** The preview open beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
+  /** The preview shown beside the spec, in the Swarm Manager's column, by its design; none while it's closed. */
   preview: number | null;
+  /** The previews opened there, each in a tab of its own, by their designs. */
+  tabs: number[];
   /** The note whose link the pointer's on (its line in the text's color, as a link's is pointed at). */
   over: number | null;
   /** The preview's page, loading while its server starts: its tab blank, its reload a spinner. */
@@ -62,9 +64,9 @@ interface Frame {
   pointer: { to: Target; press: boolean } | "out" | null;
 }
 
-const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, over: null, loading: false, pointer: null };
+const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, loading: false, pointer: null };
 
-const copy = (frame: Frame): Frame => ({ ...frame, pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
+const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
 /**
  * The walkthrough, in milliseconds from its start (about 27s). The item's in the input box at once, whole, and is sent; the
@@ -98,6 +100,7 @@ function script() {
     at(ms + 1350, (f) => {
       f.over = null;
       f.preview = FINISHED[note] ?? 0;
+      if (!f.tabs.includes(f.preview)) f.tabs = [...f.tabs, f.preview];
       f.loading = true;
     });
     at(ms + 1350 + 1200, (f) => void (f.loading = false));
@@ -122,9 +125,9 @@ function find(win: HTMLElement, to: Target): Element | null {
 /**
  * Previews, as the app has them: a task's spec item, its Swarm Manager's agents (a tab each) each making a simulation and
  * starting a preview of it, finishing out of order; the Swarm Manager's note under the item for each, a link to its preview,
- * named by its agent's tab (Agent 2 › Ink); clicked, its page opens beside the spec, in the Swarm Manager's own column,
- * running at its own address, the user staying where they are. The visitor can click the links too, to switch between the
- * pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
+ * named by its agent's tab (Agent 2 › Fluid Simulation); clicked, its page opens beside the spec, in the Swarm Manager's own
+ * column, running at its own address, the user staying where they are. The visitor can click the links too, to switch
+ * between the pages: their pick shows at once, its server running already, till the walkthrough's pointer clicks another.
  */
 export default function PreviewsDemo() {
   const windowRef = useRef<HTMLDivElement>(null);
@@ -186,13 +189,19 @@ export default function PreviewsDemo() {
     // Each move once, as what it points at (`pointing`, which names it) changes.
   }, [pointing]);
 
-  // The visitor's pick, while the walkthrough's preview is the one it was picked over, or has come to it (not loaded again);
-  // its pointer's next click on another wins.
+  // The visitor's pick (a note's link, or a tab), while the walkthrough's preview is the one it was picked over, or has come
+  // to it (not loaded again); its pointer's next click on another wins. What the visitor opens gets a tab too; the tabs in
+  // the notes' order, whoever opened them.
   const [pick, setPick] = useState<{ design: number; over: number | null } | null>(null);
+  const [visited, setVisited] = useState<number[]>([]);
   const picked = pick && (pick.over === frame.preview || pick.design === frame.preview) ? pick.design : null;
   const shown = picked ?? frame.preview;
   const loading = picked === null && frame.loading;
-  const choose = (design: number) => setPick({ design, over: frame.preview });
+  const tabs = FINISHED.filter((design) => frame.tabs.includes(design) || visited.includes(design));
+  const choose = (design: number) => {
+    setPick({ design, over: frame.preview });
+    setVisited((was) => (was.includes(design) ? was : [...was, design]));
+  };
   return (
     <>
       <div
@@ -221,7 +230,7 @@ export default function PreviewsDemo() {
           <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
         </main>
 
-        <aside className="aw-side">{shown !== null && <Browser design={shown} loading={loading} play={live} />}</aside>
+        <aside className="aw-side">{shown !== null && <Browser tabs={tabs} shown={shown} loading={loading} play={live} onPick={choose} />}</aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
@@ -229,6 +238,7 @@ export default function PreviewsDemo() {
         shown={ended}
         onClick={() => {
           setPick(null);
+          setVisited([]);
           replay();
         }}
       />
@@ -284,18 +294,27 @@ function Crumb({ design, over, onClick }: { design: number; over: boolean; onCli
 }
 
 /**
- * The Swarm Manager's column: the browser tab a preview opened in, at its address, its page; `loading` (its server starting), the tab
- * named by its host as it has no title yet, its reload a spinner, its page blank. Its simulation runs while the walkthrough does
- * (`play`).
+ * The Swarm Manager's column: a browser, each preview opened in a tab of its own (`tabs`), the one `shown` at its address, its
+ * page; `loading` (its server starting), its tab named by its host as it has no title yet, its reload a spinner, its page
+ * blank. A tab clicked shows its page (`onPick`); the others' pages are kept as they are, their simulations stopped, till
+ * theirs is shown again. Each tab's × shows as the app's does, and closes nothing. The simulations run while the walkthrough
+ * does (`play`).
  */
-function Browser({ design, loading, play }: { design: number; loading: boolean; play: boolean }) {
-  const page = DESIGNS[design] ?? DESIGNS[0];
+function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown: number; loading: boolean; play: boolean; onPick: (design: number) => void }) {
+  const page = DESIGNS[shown] ?? DESIGNS[0];
   return (
     <div className="pv-panel">
       <div className="aw-tabs pv-tabs">
-        <span className="aw-tab selected">
-          <LuGlobe /> {loading ? `localhost:${page.port}` : page.title}
-        </span>
+        {tabs.map((design) => {
+          const tab = DESIGNS[design] ?? DESIGNS[0];
+          return (
+            <span key={design} className={`aw-tab aw-tab-new${design === shown ? " selected" : ""}`} onClick={() => onPick(design)}>
+              <LuGlobe />
+              <span className="pv-tab-label">{design === shown && loading ? `localhost:${tab.port}` : tab.title}</span>
+              <TabClose />
+            </span>
+          );
+        })}
         <LuPlus className="aw-tab-add" />
       </div>
       <div className="pv-bar">
@@ -304,7 +323,13 @@ function Browser({ design, loading, play }: { design: number; loading: boolean; 
         {loading ? <Spinner /> : <LuRotateCw />}
         <span className="pv-address">http://localhost:{page.port}/</span>
       </div>
-      <div className="pv-viewport">{!loading && <Page key={design} design={design} play={play} />}</div>
+      <div className="pv-viewport">
+        {tabs.map((design) => (
+          <div key={design} className="pv-tab-page" hidden={design !== shown}>
+            {!(design === shown && loading) && <Page design={design} play={play} />}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -348,7 +373,7 @@ function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObj
   return <canvas ref={ref} className="pv-sim-canvas" />;
 }
 
-/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Ink's two sliders, Slingshot's Launch. */
+/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Fluid Simulation's two sliders, Slingshot's Launch. */
 function Controls({ sim }: { sim: SimKind }) {
   if (sim === "ink")
     return (

@@ -382,7 +382,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     { keptFocus, ...openedEmpty, lineIn, stayedOut, keptByName, foldedEmpty, closedWords, openWords },
   );
   check(
-    makes === "Start" && arrow.makesClosed === 0 && same(kinds, [["Start", "↩"], ["Backlog", "⌘↩"], ["PR reviewer", null], ["Recurring", null]]),
+    makes === "Start" && arrow.makesClosed === 0 && same(kinds, [["Start", "↩"], ["Backlog", "⌘↩"], ["PR tests", null], ["Recurring", null]]),
     "13. What it makes, in the box opened out (not under it; Start till then): Start, Backlog, PR reviewer, Recurring, on every board; its menu shows their keys: ↩, ⌘↩",
     { makes, makesClosed: arrow.makesClosed, kinds },
   );
@@ -535,7 +535,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Reviewers", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    same(repo, ["Name", "Folder", "Merge into", "Tests", "Recurring"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
     "16. The project's ⋯ › Settings…: the repo's own, in a modal: where it merges, its reviewers, recurring tasks; no Coming soon rows; each pill's chevron in its middle",
     { repo, soon, chevrons },
   );
@@ -686,8 +686,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(crumb.fontSize === sizes.title.fontSize && crumb.borderTopLeftRadius !== "0px" && crumbHover !== "rgba(0, 0, 0, 0)", "20. Its project's name as big as on its board, a rounded background pointed at (Linear's breadcrumb)", { crumb, crumbHover });
   const inTask = { crumb: (await page.locator(".page-title .crumb").textContent())?.trim() ?? null, selected: await page.locator(".tree .row.selected .label").allTextContents() };
   check(!!inTask.crumb && same(inTask.selected, [inTask.crumb]), "21. In a task, its project's row picked out in the sidebar (the one its title says)", inTask);
-  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Reviewer 1"]), "22. Spec Manager is the Swarm Manager; its agents and reviewers as tabs", await tabs());
-  check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
+  check(same(await tabs(), ["Swarm Manager", "Agent 1", "Tests 1"]), "22. Spec Manager is the Swarm Manager; its agents and reviewers as tabs", await tabs());
+  // A tab of the tests' results, named Tests alone; the reviewers' tabs are Tests 1, 2…
+  check(!/Spec Manager|\bTests\b(?! \d)/.test(await page.locator(".main-header").innerText()), "23. No Tests tab (the reviewers' are Tests 1…)");
   const chatTop = await page.evaluate(() => ({
     prompt: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,
     note: document.querySelectorAll(".messages:not([hidden]) textarea.spec-note").length,
@@ -695,7 +696,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   }));
   check(chatTop.prompt === 0 && chatTop.note === 0 && chatTop.first === "user-message", "24. No system prompt in a chat (it's in Settings); chat mode has no spec: what it was asked is its first message, a message (the user's, to edit)", chatTop);
   // A reviewer's chat: no note either (its instructions are a message, as a task's are).
-  await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
+  await page.locator(".main-tab-item", { hasText: "Tests 1" }).click();
   await sleep(300);
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "25. No quote-like note anywhere: a reviewer's instructions are a message too");
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).click();
@@ -752,13 +753,13 @@ const byId = (id) => saved().find((t) => t.id === id);
   };
   const agentMenus = [await tabMenu("Agent 1"), await tabMenu("Agent 2")];
   check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
-  await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
+  await page.locator(".main-tab-item", { hasText: "Tests 1" }).click();
   const reviewer = await page.evaluate(() => ({
     icon: !!document.querySelector(".main-tab-item.selected .reviewer-icon"),
     when: document.querySelector(".messages:not([hidden]) .reviewer-bar .pill-label")?.textContent?.trim() ?? null,
   }));
   check(reviewer.icon && reviewer.when === "When agents finish", "33. Reviewer agents: a magnifier at their tab's left; over the chat, when it reviews (When agents finish)", reviewer);
-  const reviewerMenu = await tabMenu("Reviewer 1");
+  const reviewerMenu = await tabMenu("Tests 1");
   check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: its bar saves it to the project; nothing makes it an agent", reviewerMenu);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
   // branch's), as one is long before it's closed: its × goes with its branch at once (removeAgent), not after its making.

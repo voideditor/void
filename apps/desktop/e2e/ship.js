@@ -228,7 +228,7 @@ const until = async (fn, ms = 30000) => {
   const unfixed = await card();
   await settingSwitch("Fix failures").click();
   await until(async () => (await card()).arrows === 3, 3000);
-  const base = { boxes: ["Build", "Review", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
+  const base = { boxes: ["Build", "Test", "Push"], words: ["pass", "fail"], arrows: 3, faded: [], switches: [["Fix failures", "true"], ["Max loops", "3"], ["Push anyway", "false"]] };
   check(same(autoPush, base), "Auto-push pointed at: its card, Build, Review, Push down, the fix loop with fail at it, pass before Push; Fix failures on, Max loops 3, Push anyway off", autoPush);
   check(same(fixPointed, { ...base, faded: ["loop", "loop fail"] }), "Fix failures pointed at: the loop and its fail alone faded (a click would take it away), nothing else changed", fixPointed);
   check(same(anywayPointed, { ...base, words: ["always", "fail"], faded: ["gate always"] }), "Push anyway pointed at: the last arrow's words alone, faded, as a click would make them (always)", anywayPointed);
@@ -237,10 +237,15 @@ const until = async (fn, ms = 30000) => {
 
   // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
   // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
+  const lookBefore = await button.evaluate((b) => b.dataset.look ?? null);
   await page.keyboard.press("2");
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
   // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
+  // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, its flourish once, then still
+  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, flourish: b.hasAttribute("data-flourish"), layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, ink: getComputedStyle(b).backgroundColor }));
+  const stillAfter = await until(async () => !(await button.evaluate((b) => b.hasAttribute("data-flourish") || !!b.querySelector(".ship-gleam"))), 3000);
+  check(lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.flourish && !!stillAfter, "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline), its flourish once, then still; Create PR's the green", { lookBefore, sky, stillAfter });
   const picked = readJson(path.join(DATA, "ship.json"), {});
   check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
   const pushAsked = await until(() => asks().length === 1 && asks()[0], 40000);
@@ -262,6 +267,14 @@ const until = async (fn, ms = 30000) => {
     return at && at > Date.now() - 600_000 && at;
   }, 15000);
   check(!!pushes, "pushed: its task's history has the push, from its remote branch's log", pushes);
+  // Its row on the board: See history, its push the newest, so a clock's icon (History), not the green button's arrow,
+  // which would read as a button that pushes; then back to the task
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  const history = page.locator(`.kanban .task-row[data-title="${TITLE}"] .row-pr`);
+  const rowIcon = await until(async () => (await history.count()) === 1 && (await history.evaluate((b) => ({ label: b.querySelector(".label")?.textContent ?? null, clock: !!b.querySelector(".history-icon"), arrow: !!b.querySelector(".push-icon") }))), 15000);
+  check(same(rowIcon, { label: "See history", clock: true, arrow: false }), "its row: See history, a clock's icon (its push the newest), not the push arrow", rowIcon);
+  await page.locator(`.kanban .task-row[data-title="${TITLE}"]`).click();
+  await button.waitFor({ timeout: 15000 });
 
   // ---- new work (its reply's ended): its run begins, waiting for its review (a slow one), the button Auto-push, not clicked,
   // saying so
@@ -269,23 +282,23 @@ const until = async (fn, ms = 30000) => {
   await say(page, "Take it slow");
   await until(async () => (await button.count()) === 1 && (await main.getAttribute("aria-disabled")) === "true" && (await main.getAttribute("data-none")) === null, 20000);
   const waiting = { stage: runOf()?.stage, label: await main.textContent(), disabled: await main.getAttribute("aria-disabled"), tip: await tipOf(main) };
-  check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for reviews" }), "new work: its run begins, Auto-push not clicked, Waiting for reviews", waiting);
+  check(same(waiting, { stage: "reviewing", label: "Auto-push", disabled: "true", tip: "Waiting for tests" }), "new work: its run begins, Auto-push not clicked, Waiting for tests", waiting);
 
   // ---- newer work, that a review fails (the slow review stale, canceled): its agent asked to fix it, once (round 1 of 3, what
   // it found); it doesn't, so it stops, saying why
   const marked = commit("notes.md", "Ready to read\ndo not ship\n", "Mark it");
-  const fixAsked = await until(() => asks().find((a) => a.text.startsWith("Reviews found problems")), 40000);
+  const fixAsked = await until(() => asks().find((a) => a.text.startsWith("Tests found problems")), 40000);
   check(
     !!fixAsked &&
-      fixAsked.text === "Reviews found problems (round 1 of 3)\n\nCode quality: It says do not ship\n\nTake out what says do not ship.\n\nFix them, then commit." &&
+      fixAsked.text === "Tests found problems (round 1 of 3)\n\nCode quality: It says do not ship\n\nTake out what says do not ship.\n\nFix them, then commit." &&
       fixAsked.files.length === 0 &&
       same(verdicts(marked), ["failed"]),
     "its reply's ended, new work: what the review failed sent to its agent to fix (round 1 of 3), nothing attached",
     fixAsked,
   );
-  const stillFails = await until(() => runOf()?.why === "A review still fails" && runOf(), 15000);
+  const stillFails = await until(() => runOf()?.why === "A test still fails" && runOf(), 15000);
   await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Push", 15000);
-  check(!!stillFails && (await tipOf(main)) === "A review still fails", "the agent doesn't fix it: it stops, saying why, not asking again", { run: runOf(), asks: asks().length });
+  check(!!stillFails && (await tipOf(main)) === "A test still fails", "the agent doesn't fix it: it stops, saying why, not asking again", { run: runOf(), asks: asks().length });
 
   // ---- Push anyway turned on: the run goes on, its push asked for though the review fails; off again, it asks nothing more
   const before = asks().length;
@@ -321,7 +334,7 @@ const until = async (fn, ms = 30000) => {
   push();
   const asksBefore = asks().length;
   await say(page, "Add more notes");
-  const checkFix = await until(() => asks().slice(asksBefore).find((a) => a.text.startsWith("Reviews found problems")), 40000);
+  const checkFix = await until(() => asks().slice(asksBefore).find((a) => a.text.startsWith("Tests found problems")), 40000);
   check(
     !!checkFix && checkFix.text.includes("These checks failed on the pull request: build.") && checkFix.text.endsWith("Fix them, then commit and push.") && same(verdicts(more), ["passed"]),
     "a check fails on its pull request: its agent's asked to fix it, then commit and push",

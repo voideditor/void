@@ -1,4 +1,4 @@
-import { ArrowUp, Play } from "lucide-react";
+import { ArrowUp, History, Play } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { Priority, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
@@ -140,9 +140,9 @@ function RowState({ row }: { row: Row }) {
 const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /**
- * Its history, once it has one: See history, with its newest's icon, a menu of its pushes ("Pushed", opening its Changes)
- * and its pull requests (`#N` and its title, each opening it, read as it's reached so it opens whole), newest first, how long
- * ago at their right.
+ * Its history, once it has one: See history, with its newest's icon (a clock's, not the green button's, after a push), a
+ * menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N` and its title, each opening it, read as
+ * it's reached so it opens whole), newest first, how long ago at their right.
  */
 function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEvent[]; projectId: string | null; onOpen: (url: string) => void; onChanges: () => void }) {
   const [newest] = history;
@@ -154,7 +154,7 @@ function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEve
   );
   const button = (
     <button type="button" className="row-button row-pr">
-      <EventIcon event={newest} />
+      {newest.kind === "push" ? <History size={14} className="history-icon" /> : <EventIcon event={newest} />}
       <span className="label">See history</span>
     </button>
   );

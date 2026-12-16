@@ -257,7 +257,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   // Each pointed at: what it makes, in its tooltip at its right; Escape, with one showing, shuts the menu at once.
-  const TIPS = { Start: "Adds to In progress", Backlog: "Queues for later", "PR reviewer": "Reviews new PRs", Recurring: "Runs on a schedule" };
+  const TIPS = { Start: "Adds to In progress", Backlog: "Queues for later", "PR tests": "Tests new PRs", Recurring: "Runs on a schedule" };
   const kinds = await (async () => {
     await page.locator('.kanban .pill[aria-label="Makes"]').click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -280,10 +280,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Start", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Start, Backlog, PR reviewer, Recurring", kinds.got);
+  check(same(kinds.got, ["Start", "Backlog", "PR tests", "Recurring"]), "in it, what it makes: Start, Backlog, PR reviewer, Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
-    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Adds to In progress; Queues for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
+    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Adds to In progress; Queues for later; Tests new PRs; Runs on a schedule. Escape with one showing shuts the menu",
     kinds,
   );
   await pick("Makes", "Backlog");

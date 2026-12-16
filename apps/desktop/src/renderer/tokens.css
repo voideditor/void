@@ -42,9 +42,13 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* Create PR on Auto-merge: the void's black, white on it, and a rainbow round its edge. */
+  /* Auto-push's and Auto-merge's button (design 289): the void's black, white on it, its stars blue to violet, 291's rainbow. */
   --auto-ink: #000000;
   --on-auto: #ffffff;
+  --auto-star-a: #60a5fa;
+  --auto-star-b: #c084fc;
+  /* The core of the sheen crossing it once it's picked: white on the black button. */
+  --auto-gleam: rgb(255 255 255 / 0.7);
   --rainbow-1: #ff5f6d;
   --rainbow-2: #ffc371;
   --rainbow-3: #4ade80;
@@ -140,6 +144,15 @@
     /* Auto-merge the other way round from the page, so it never blends in: whitish, its words and static near black. */
     --auto-ink: #efeff2;
     --on-auto: #0c0c10;
+    --auto-star-a: #2563eb;
+    --auto-star-b: #9333ea;
+    /* On the whitish button, its sheen's core in its stars' violet. */
+    --auto-gleam: rgb(147 51 234 / 0.45);
+    --rainbow-1: #e11d48;
+    --rainbow-2: #d97706;
+    --rainbow-3: #16a34a;
+    --rainbow-4: #2563eb;
+    --rainbow-5: #9333ea;
     --bg: #191817;
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);

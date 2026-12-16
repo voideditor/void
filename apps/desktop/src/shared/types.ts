@@ -635,6 +635,8 @@ export interface ProviderChoice {
   popular?: boolean;
   /** A coding agent run as its own program, on the user's own plan (Claude Code, Codex, an ACP agent): listed with those. */
   agent?: true;
+  /** Recommended (Claude Code, Codex): its tag after its name in the list. */
+  recommended?: true;
   methods: [ConnectOption, ...ConnectOption[]];
 }
 

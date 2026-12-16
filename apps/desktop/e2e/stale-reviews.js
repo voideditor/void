@@ -1,4 +1,4 @@
-// Stale PR reviewers at Cancel (docs/design.md, PR reviewers; main/prReviews.ts), as the app starts: only a branch's newest
+// Interrupt PR bots at Cancel (docs/design.md, PR reviewers; main/prReviews.ts), as the app starts: only a branch's newest
 // commit is reviewed; each reviewer's run of one under it is canceled, never started (no chat); a review going whose branch
 // gets a newer commit (one on top of its own, or its own amended) is stopped and canceled, its worktree removed, what it
 // read kept; the newer one's reviewed instead. Its task's Background tab lists every canceled run (a slashed magnifier)
@@ -139,7 +139,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
 
   // ---- on as the app starts; three commits on feature, then a chat there: only the newest is reviewed, by each reviewer;
   // the two under it, each reviewer's run canceled, never started
-  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Stale PR reviewers at Cancel at first (nothing saved)");
+  check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Interrupt PR bots at Cancel at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
   // Its three PR reviewers, made as the box makes them (a new project has none).
   for (const name of ["Code quality", "UI quality", "Flash"]) await page.evaluate(({ projectId, name }) => window.api.addRepoReviewer({ projectId, name, instructions: `Check the ${name.toLowerCase()}.`, runs: "local" }), { projectId, name });
@@ -157,9 +157,9 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  const row = page.locator(".setting-choice", { hasText: "Stale PR reviewers" });
+  const row = page.locator(".setting-choice", { hasText: "Interrupt PR bots" });
   await row.waitFor();
-  const picker = row.locator('button.pill[aria-label="Stale PR reviewers"]');
+  const picker = row.locator('button.pill[aria-label="Interrupt PR bots"]');
   const shown = () => picker.locator(".pill-label").innerText();
   /** Its list opened, `name` picked. */
   const pick = async (name) => {
@@ -167,11 +167,11 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     await page.getByRole("option", { name, exact: true }).click();
   };
   await until(async () => (await shown()) === "Cancel", 5000);
-  check((await shown()) === "Cancel", "Settings › Toggles › Stale PR reviewers: a dropdown, at Cancel");
+  check((await shown()) === "Cancel", "Settings › Toggles › Interrupt PR bots: a dropdown, at Cancel");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Stale PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
+  check(labels.indexOf("Interrupt PR bots") === labels.indexOf("Tests default") + 1, "its row right after Tests default", labels);
   await page.mouse.move(4, 300);
-  await row.locator("span", { hasText: "Stale PR reviewers" }).first().hover();
+  await row.locator("span", { hasText: "Interrupt PR bots" }).first().hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
   await tip.waitFor({ timeout: 5000 }).catch(() => {});
   check((await tip.count()) > 0 && (await tip.first().textContent()) === TOOLTIP, `pointed at, its label's tooltip: "${TOOLTIP}"`);

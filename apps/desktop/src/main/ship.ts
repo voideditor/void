@@ -158,9 +158,9 @@ async function failuresOf(run: ShipRun, at: Place): Promise<Failures> {
 
 /** Why it stopped, what still fails. */
 function stillFails(reviews: number, checks: number): string {
-  if (checks === 0) return reviews === 1 ? "A review still fails" : "Reviews still fail";
+  if (checks === 0) return reviews === 1 ? "A test still fails" : "Tests still fail";
   if (reviews === 0) return checks === 1 ? "A check still fails" : "Checks still fail";
-  return "Reviews and checks still fail";
+  return "Tests and checks still fail";
 }
 
 /** The pull request there and its branch pushed, for a mode that makes one: what's next till they are, else null. */
@@ -182,7 +182,7 @@ function fixed(run: ShipRun, { reviews, checks }: Failures, settings: ShipSettin
   if (settings.fix && run.rounds < settings.loops && !again("fix")) {
     const found = [...reviews, ...(checks.length > 0 ? [`These checks failed on the pull request: ${checks.join(", ")}. Read what they said with gh.`] : [])];
     const then = SHIP[run.mode].kind === "pr" ? "commit and push" : "commit";
-    const text = `Reviews found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
+    const text = `Tests found problems (round ${run.rounds + 1} of ${settings.loops})\n\n${found.join("\n\n")}\n\nFix them, then ${then}.`;
     return { do: "ask", ask: "fix", stage: "fixing", text, skills: [] };
   }
   if (gated(run.mode) && !settings.anyway) return stop(stillFails(reviews.length, checks.length));

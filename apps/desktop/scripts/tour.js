@@ -346,8 +346,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(300);
     await shot("kanban-makes");
     // A PR reviewer picked; then Run again.
-    await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
+    await page.locator("[role=option]", { hasText: "PR tests" }).click();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR tests" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-reviewer");
@@ -493,6 +493,30 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("ship-push");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
+    // Auto-merge picked: its own look (design 289); its flourish once, caught mid-way in each theme (shot's own wait would
+    // miss it), then still; then Create PR again.
+    const pickMode = async (key) => {
+      await page.click(".composer-suggestion .ship-button-more");
+      await page.locator(".ship-menu").waitFor();
+      await page.keyboard.press(key);
+      await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
+    };
+    for (const mode of ["light", "dark"]) {
+      if (ONLY.length && !ONLY.includes("ship-sky-flourish")) break;
+      await theme(mode);
+      await sleep(350);
+      await pickMode("5");
+      await sleep(230);
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      fs.writeFileSync(path.join(OUT, `ship-sky-flourish-${mode}.png`), Buffer.from(png, "base64"));
+      await sleep(900);
+      await pickMode("3");
+    }
+    await theme("light");
+    await pickMode("5");
+    await sleep(1000);
+    await shot("ship-sky");
+    await pickMode("3");
   }
 
   // Its column: a task with changes opens with them beside it (Changes in front, their totals over everything); a new tab, +.
@@ -679,6 +703,16 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
+  // Providers' list of those to add (its +, Add provider; with none connected, it's there already): the coding agents
+  // first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
+  await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
+  const addProvider = page.locator('.settings button[aria-label="Add provider"]');
+  if (await addProvider.isVisible()) await addProvider.click();
+  await page.locator(".connect-list [cmdk-item]").first().waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-providers-add");
+  const backToProviders = page.locator('.connect-list .command-search button[aria-label="Cancel"]');
+  if (await backToProviders.isVisible()) await backToProviders.click();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await sleep(500);
   await shot("settings-config");

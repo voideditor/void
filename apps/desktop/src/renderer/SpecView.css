@@ -17,20 +17,26 @@
 
 /*
  * A message as a chat's (styles.css, .message-row) but as wide as the column, not at its right, nothing beside it; under it,
- * 4 down, at the column's left, its state, then its pencil and Copy, 4 apart, their middles on one line (docs/design.md, A
- * spec's messages; Editing a message). Placed by area, whatever their order. Their row as tall as the pencil whether it's
- * there or not (while the message is edited, or with nothing to edit), so nothing under the message moves.
+ * 4 down, at the column's left its state, at its right its pencil and Copy, 4 apart, their middles on one line; while it's
+ * edited, Cancel and its action there alone, its state hidden (docs/design.md, A spec's messages; Editing a message). Placed
+ * by area, whatever their order, with no gaps between them, so one that isn't there takes no room. Their row as tall as the
+ * pencil whether it's there or not, so nothing under the message moves.
  */
 .spec-message {
   display: grid;
-  grid-template: "message message message message message" auto "mark edit copy . actions" var(--control-sm) / auto auto auto 1fr auto;
+  grid-template: "message message message message message" auto "mark . edit copy actions" var(--control-sm) / auto 1fr auto auto auto;
   align-items: center;
-  gap: 4px;
+  row-gap: 4px;
 }
 
 .spec-message > .message {
   grid-area: message;
   max-width: none;
+}
+
+/* While it's edited: Cancel and its action alone in its row (its state hidden, its room kept). */
+.spec-message:has(> .message.editing) > .spec-mark {
+  visibility: hidden;
 }
 
 .spec-mark {

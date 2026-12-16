@@ -867,6 +867,12 @@
   border-radius: var(--radius-md);
 }
 
+/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
+   outline: it's no card (docs/design.md, Empty). */
+.list-item.card.empty {
+  border-color: transparent;
+}
+
 /*
  * A task being dragged (its copy goes with the pointer: .drag-stack): where it'll land, its room kept and nothing in it, so
  * only what's dragged shows; those picked with it out of the list till it's let go, when they land with it.
@@ -1044,8 +1050,9 @@
 
 /*
  * Nothing in a list inside a page: the line alone in its first row's place, as that row is (as tall, its words where that
- * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at. A whole line tall at least,
- * so what's under it stays on whole pixels.
+ * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at, nothing of the row's look (a
+ * card's outline, a disabled entry's fading): it's none of what it says there's none of. A menu's too (`.menu-item.empty`). A
+ * whole line tall at least, so what's under it stays on whole pixels.
  */
 .empty {
   margin: 0;
@@ -1435,6 +1442,125 @@
 .ship-button > .ship-button-main[aria-disabled="true"] {
   background: none;
   cursor: default;
+}
+
+/*
+ * Auto-push and Auto-merge (design 289), the modes that go by themselves to their end: the void's ink, black on a light page
+ * and whitish on a dark one, its words the other way; a blue cloud at its top left, a violet one at its bottom right; over
+ * them, still, small white stars and larger blue to violet ones (two tiles, as masks); along its bottom, 14 in from either
+ * end, half a pixel of the rainbow at 70% (291). Its line and arrow as the green's, a touch stronger than the design's.
+ * Picked, once: it swells a hair and glows, its stars come up and a sheen crosses it (0.8s); else nothing moves.
+ */
+.ship-button[data-look="sky"] {
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(70px 20px at 22% -10%, rgb(96 165 250 / 0.75), transparent 100%),
+    radial-gradient(70px 20px at 78% 110%, rgb(192 132 252 / 0.75), transparent 100%),
+    var(--auto-ink);
+  color: var(--on-auto);
+}
+
+.ship-button[data-look="sky"] > button:hover,
+.ship-button[data-look="sky"] > button[data-state="open"] {
+  background: color-mix(in srgb, var(--on-auto) 12%, transparent);
+}
+
+.ship-button[data-look="sky"] .ship-button-more {
+  border-left-color: color-mix(in srgb, var(--on-auto) 55%, transparent);
+}
+
+.ship-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ship-sky::before,
+.ship-sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.ship-sky::before {
+  background: #fff;
+  -webkit-mask: url("./assets/ship/stars-white.png") -264px -66px / 288px 96px;
+  mask: url("./assets/ship/stars-white.png") -264px -66px / 288px 96px;
+}
+
+.ship-sky::after {
+  background: linear-gradient(90deg, var(--auto-star-a), var(--auto-star-b));
+  -webkit-mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
+  mask: url("./assets/ship/stars-color.png") -194px -48px / 288px 96px;
+}
+
+/* 291's hairline. To lose it: this rule and its span in ShipButton. */
+.ship-hairline {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  left: 14px;
+  height: 0.5px;
+  background: linear-gradient(90deg, transparent, var(--rainbow-1) 15%, var(--rainbow-2) 32%, var(--rainbow-3) 50%, var(--rainbow-4) 68%, var(--rainbow-5) 85%, transparent);
+  opacity: 0.7;
+}
+
+/* Picked, once (0.8s): it swells a hair and glows in its stars' colors, its stars come up, a sheen crosses it; then still. */
+.ship-button[data-flourish] {
+  animation: ship-glow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.ship-button[data-flourish] .ship-sky::before,
+.ship-button[data-flourish] .ship-sky::after {
+  animation: ship-stars-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.ship-gleam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -55%;
+  width: 55%;
+  background: linear-gradient(100deg, transparent 8%, color-mix(in srgb, var(--auto-star-a) 60%, transparent) 36%, var(--auto-gleam) 50%, color-mix(in srgb, var(--auto-star-b) 60%, transparent) 64%, transparent 92%);
+  animation: ship-gleam 0.8s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+@keyframes ship-glow {
+  35% {
+    box-shadow:
+      0 2px 8px rgb(0 0 0 / 0.16),
+      0 0 18px 3px color-mix(in srgb, var(--auto-star-b) 55%, transparent);
+    transform: scale(1.035);
+  }
+}
+
+@keyframes ship-stars-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes ship-gleam {
+  to {
+    transform: translateX(285%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ship-button[data-flourish],
+  .ship-button[data-flourish] .ship-sky::before,
+  .ship-button[data-flourish] .ship-sky::after {
+    animation: none;
+  }
+
+  .ship-gleam {
+    display: none;
+  }
 }
 
 /*

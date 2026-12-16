@@ -209,6 +209,17 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.locator(`.side-body .running-card[data-running="work:${command}"] button[aria-label="Stop"]`).click();
   const none = await until(async () => (await strip.count()) === 0 && (await page.locator('.side-body .running-part[data-part="Running now"] .empty').innerText().catch(() => "")) === "Nothing running", 6000);
   const stopped = await page.evaluate((id) => window.api.getState().then((s) => s.work[id]?.map((w) => ({ id: w.id, ended: w.endedAt !== null, stopped: w.stopped }))), CHAT);
+  // Its line in a card's place (as tall, its words where a card's are: Past's first, its state's icon), but no card: no outline.
+  const nothing = await page.evaluate(() => {
+    const el = document.querySelector('.side-body .running-part[data-part="Running now"] .empty');
+    const card = document.querySelector('.side-body .running-part[data-part="Past"] .running-card');
+    if (!el || !card) return null;
+    const words = document.createRange();
+    words.selectNodeContents(el);
+    const s = getComputedStyle(el);
+    return { height: el.getBoundingClientRect().height, card: card.getBoundingClientRect().height, left: Math.round(words.getBoundingClientRect().left - card.firstElementChild.getBoundingClientRect().left), outline: s.borderTopColor, background: s.backgroundColor };
+  });
+  check(JSON.stringify(nothing) === JSON.stringify({ height: 36, card: 36, left: 0, outline: "rgba(0, 0, 0, 0)", background: "rgba(0, 0, 0, 0)" }), "Nothing running: in a card's place (as tall, its words where a card's are), but no card: no outline, no background", nothing);
   const pastNow = await cards("Past");
   check(!!none && stopped?.every((w) => w.ended && w.stopped) && pastNow.length === 2 && pastNow[0].key === `work:${command}`, "Stop on its card: the command ends; nothing's running (no line; Running now says so), both under Past (still open), the latest to end first", { stopped, pastNow });
   // Running now folded, then opened again; how it was left stays as a page is opened and Back comes.

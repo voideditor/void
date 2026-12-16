@@ -734,8 +734,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // Its branch has no pull request yet: Changes' picker says so, under Pull requests.
   await pastPrs();
   await until(async () => (await pastRows.count()) === 1);
-  const none = { rows: await pastRows.allInnerTexts(), off: await pastRows.first().getAttribute("data-disabled") };
-  check(same(none.rows, ["No pull requests"]) && none.off !== null && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so, under Pull requests", none);
+  const none = { rows: await pastRows.allInnerTexts(), line: await pastRows.first().evaluate((el) => ({ role: el.getAttribute("role"), disabled: el.hasAttribute("data-disabled"), empty: el.classList.contains("empty"), opacity: getComputedStyle(el).opacity })) };
+  check(same(none.rows, ["No pull requests"]) && same(none.line, { role: null, disabled: false, empty: true, opacity: "1" }) && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so under Pull requests, in an entry's place but no entry (Empty: not disabled, not faded)", none);
   await page.keyboard.press("Escape");
 
   // Reset in Settings: the built-in one again.

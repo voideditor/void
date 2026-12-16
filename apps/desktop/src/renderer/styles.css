@@ -1300,16 +1300,16 @@ svg {
 
 /*
  * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
- * down, at its left, its pencil, then Copy, 4 apart (a steer's ×, where the pencil is); while it's edited, at its right,
- * Cancel and its action. Placed by area, whatever their order; their row as tall as they are whether they're there or not
- * (while it's edited, or with nothing to edit), so nothing under it moves (docs/design.md, Editing a message). Spec view's
- * has its state first and is as wide as the column (SpecView.css).
+ * down, at its right, its pencil, then Copy, 4 apart (a steer's ×, where the pencil is); while it's edited, there, Cancel
+ * and its action instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes no
+ * room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
+ * message). Spec view's has its state at its left and is as wide as the column (SpecView.css).
  */
 .message-row {
   display: grid;
-  grid-template: "message message message message" auto "edit copy . actions" var(--control-sm) / auto auto 1fr auto;
+  grid-template: "message message message message" auto ". edit copy actions" var(--control-sm) / 1fr auto auto auto;
   align-items: center;
-  gap: 4px;
+  row-gap: 4px;
   width: fit-content;
   max-width: 85%;
   margin-left: auto;
@@ -1339,6 +1339,10 @@ svg {
 
 .message-copy {
   grid-area: copy;
+}
+
+.message-edit ~ .message-copy {
+  margin-left: 4px;
 }
 
 .message-edit svg,

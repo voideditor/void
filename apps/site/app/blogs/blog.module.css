@@ -107,8 +107,13 @@
   height: auto;
   margin: calc(var(--blog-space) * 8) auto;
   border-radius: var(--blog-radius);
-  background: var(--blog-diagram-bg);
 }
+
+/*
+ * A diagram, drawn on nothing: on white, as it was drawn. A picture's opaque, so nothing's behind it: a background there
+ * would show through its rounded corners' edge (the two are smoothed apart), a light line round a dark screenshot's.
+ */
+.image[src$=".svg"] { background: var(--blog-diagram-bg); }
 
 .image[class~="w-full"] { width: 100%; }
 .image[class~="max-w-[380px]"] { max-width: min(100%, 380px); }

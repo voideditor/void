@@ -87,8 +87,9 @@
 }
 
 /*
- * A message's: atop it, inside its bubble, over its words, 8 apart, 8 over them (`.message-attachments`); an edit box's the
- * same, room above them for their ×s. On the page's color, as the bubble's is the cards' own.
+ * A message's: atop it, inside its bubble, over its words, 8 apart, 8 over them (`.message-attachments`); an edit box's just
+ * the same, so nothing moves as it's edited (their ×s in the bubble's padding, over its edge). On the page's color, as the
+ * bubble's is the cards' own.
  */
 .message-attachments,
 .message-edit-files {
@@ -96,10 +97,6 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 8px;
-}
-
-.message-edit-files {
-  padding-top: 6px;
 }
 
 .message .file-card-open {

@@ -4,20 +4,30 @@ import { useEffect, useRef, useState } from "react";
 
 const FILM = "/marks/stardust.mp4";
 const STILL = "/marks/stardust.webp"; // its first frame
+const CUBE = "/marks/cube.webp"; // the cube's picture (brand/void-logo/master/png/void-mark-4096.png) in the film's frame, where its cube rests
 const BOX = 100; // px: the mark's square
 const SIZE = 88; // px: the film's square, its cube at rest 70 px across in the middle of the mark
 const REST = 1500; // ms after it has played before a click plays it again
+const IN = 0.36; // s: the film's first, its cube at rest till it's plainly moving: the picture fades out over them
+const OUT = 0.33; // s: its last, from as its cube settles: the picture fades back in over them
+
+/** The picture's opacity at the film's time `t` (of `end`): gone over its first IN s, back over its last OUT s. */
+const cover = (t: number, end: number) => Math.min(1, Math.max(0, 1 - t / IN, (t - end + OUT) / OUT));
 
 /**
- * The footer's mark: the Void cube as stardust (brand/void-logo/3d/particles-through.html), 100 px, its cube 0.70 of that
- * across. Clicked, it dissolves into a galaxy and gathers again, once: the brand's film, cut from rest back to rest. Its
- * ground is black: the still, and the film's frames as it plays, are drawn into a canvas and screened onto the page's
- * color there, so only their light shows, the film itself playing unseen under it. (Screened onto the page by CSS, its
- * black square could show in Safari on an iPhone.) Clicks while it plays and for 1.5 s after do nothing.
+ * The footer's mark: the Void cube's picture, 100 px, its cube 0.70 of that across. Pressed (as the mouse goes down on it,
+ * not when it's let go; a tap, or Enter or Space), the picture fades into the cube as stardust
+ * (brand/void-logo/3d/particles-through.html), which dissolves into a galaxy and gathers again, once: the brand's film, cut
+ * from rest back to rest; then the picture fades back in over it. Each fade is timed by the film's own clock, over its cube
+ * at rest, running a little into its motion either side, so the cube's never still between the fade and its turning. The film's ground is black: the still, and its frames as
+ * it plays, are drawn into a canvas and screened onto the page's color there, so only their light shows, the film itself
+ * playing unseen under it. (Screened onto the page by CSS, its black square could show in Safari on an iPhone.) Presses
+ * while it plays and for 1.5 s after do nothing.
  */
 export default function Stardust() {
   const [phase, setPhase] = useState<"still" | "playing" | "resting">("still");
   const canvas = useRef<HTMLCanvasElement>(null);
+  const cube = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const still = useRef<HTMLImageElement | null>(null);
   const ground = useRef("");
@@ -43,7 +53,11 @@ export default function Stardust() {
     frame.current = null;
   };
 
-  /** Each new frame of the film into the canvas, as it plays. */
+  const fade = (opacity: number) => {
+    if (cube.current) cube.current.style.opacity = String(opacity);
+  };
+
+  /** Each new frame of the film into the canvas as it plays, the picture over it as faded at that frame's time. */
   const frames = () => {
     const v = video.current;
     frame.current = null;
@@ -51,6 +65,7 @@ export default function Stardust() {
     if (v.readyState >= v.HAVE_CURRENT_DATA && !v.seeking && v.currentTime !== shown.current) {
       shown.current = v.currentTime;
       draw(v);
+      fade(cover(v.currentTime, Number.isFinite(v.duration) ? v.duration : Infinity));
     }
     frame.current = requestAnimationFrame(frames);
   };
@@ -88,13 +103,9 @@ export default function Stardust() {
     return () => clearTimeout(id);
   }, [phase]);
 
-  const rest = () => {
-    stopFrames();
-    if (still.current) draw(still.current);
-  };
-
   const reset = () => {
-    rest();
+    stopFrames();
+    fade(1);
     busy.current = false;
     setPhase("still");
   };
@@ -104,6 +115,7 @@ export default function Stardust() {
     if (busy.current || !v) return;
     busy.current = true;
     shown.current = -1;
+    if (still.current) draw(still.current);
     setPhase("playing");
     v.currentTime = 0;
     v.play().then(() => {
@@ -113,7 +125,7 @@ export default function Stardust() {
   };
 
   return (
-    <button type="button" className="mark" aria-label="The Void cube, as stardust: play it" aria-busy={phase !== "still"} onClick={play}>
+    <button type="button" className="mark" data-phase={phase} aria-label="The Void cube: play it as stardust" aria-busy={phase !== "still"} onMouseDown={play} onClick={play}>
       <span className="mark-media" style={{ width: SIZE, height: SIZE, left: (BOX - SIZE) / 2, top: (BOX - SIZE) / 2 }}>
         <video
           ref={video}
@@ -124,11 +136,13 @@ export default function Stardust() {
           preload="auto"
           onError={reset}
           onEnded={() => {
-            rest();
+            stopFrames();
+            fade(1);
             setPhase("resting");
           }}
         />
         <canvas ref={canvas} className="mark-canvas" aria-hidden="true" />
+        <img ref={cube} className="mark-cube" src={CUBE} alt="" draggable={false} />
       </span>
     </button>
   );

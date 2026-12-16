@@ -1260,7 +1260,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows its section as far down as what it points at, which is lit a moment (on `--selected` as it's shown, back to its
   own background over 1.6s): Invite people…'s New team, Team's New team; Add provider and Connect a
-  provider, Providers' Add provider (with none connected, its list's search). A skill is its name at
+  provider, Providers' Add a provider (with none connected, its list's search). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
@@ -1275,12 +1275,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   so far slower than git: Git, picked at first, and Slower copy.
   Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
   which asks first ("Remove OpenAI?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
-  the right under them, + (`Plus`, Add provider), which opens the list
+  the left under them, Add a provider (a button with its words, as the page's others are; gone while one's being added), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
   list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; Connect, a
-  button with its words as a plugin's is, alone, at the right: no + while one's being added, where it'd read as Add
+  button with its words as a plugin's is, alone, at the left under what it takes: no + while one's being added, where it'd read as Add
   provider). A coding agent's (Claude Code, Codex, an ACP agent) is Sign in in its place, no words over it: connected at
   once if it's signed in on this computer, else once its own sign-in's done, which the app runs as the user would (Claude
   Code's `claude auth login`, Codex's app-server sign-in, an ACP agent's `authenticate`), its page in the browser; meanwhile

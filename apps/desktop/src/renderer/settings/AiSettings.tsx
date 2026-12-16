@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ChevronLeft, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import type { ChatMode, ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
@@ -83,12 +83,11 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
           onEscapeChange={onEscapeChange}
         />
       ) : (
+        // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
         <div className="connect-buttons">
-          <Tip label="Add provider">
-            <button type="button" className="icon-button connect-another" aria-label="Add provider" onClick={() => setConnecting(true)}>
-              <Plus size={14} />
-            </button>
-          </Tip>
+          <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
+            Add a provider
+          </button>
         </div>
       )}
     </>
@@ -238,7 +237,7 @@ function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onE
           <FieldInput label={`${choice.name} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
         </div>
       ))}
-      {/* Its words, as a plugin's Connect: a + here, where Add provider's was, read as Add provider while one's being added. */}
+      {/* Its words, as a plugin's Connect: a + here read as Add provider while one's being added. */}
       {option.method !== "cli" && (
         <div className="connect-buttons">
           <button type="submit" className="button" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>

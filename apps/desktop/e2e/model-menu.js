@@ -347,8 +347,8 @@ const threads = () => savedChats(DATA);
   }, 2000);
   await shot("connect-provider-lit");
   check(
-    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add provider",
-    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add provider lit",
+    shown.left && shown.level && shown.items === 1 && waiting.menu === 1 && waiting.settings === 0 && !!toProviders && lit?.inView && lit.text === "Add a provider",
+    "+ clicked: Add provider, alone, at its left, level with it (centered), the model menu still open and Settings not; that clicked, the model menu shut and Settings open on Providers, its Add a provider lit",
     { shown, waiting, open: await menu.count(), active: await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null), lit },
   );
   await page.keyboard.press("Escape");

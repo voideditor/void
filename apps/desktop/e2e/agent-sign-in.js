@@ -183,7 +183,7 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   const waiting = (name) => form(name).locator(".waiting").textContent({ timeout: 100 }).catch(() => null);
   /** Picks an agent in the list (Add provider first, if some are connected). */
   const choose = async (name) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('.settings button[aria-label="Add provider"]');
+    if ((await page.locator(".connect-list").count()) === 0) await page.getByRole("button", { name: "Add a provider", exact: true }).click();
     await page.fill(".connect-list input[cmdk-input]", name);
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await form(name).waitFor();
@@ -197,8 +197,9 @@ ${acp("cursor", [{ type: "terminal", id: "login", name: "Log in", args: ["--logi
   // ---- Claude Code: Sign in, alone (no words over it, no +); its own sign-in opens the browser; approved, it's connected
   await choose("Claude Code");
   const claude = form("Claude Code");
-  const look = { words: (await claude.locator("p").allInnerTexts()).filter((t) => t.trim()), buttons: await claude.locator(".connect-buttons button").allInnerTexts(), plus: await claude.locator("svg.lucide-plus").count() };
-  check(same(look, { words: [], buttons: ["Sign in"], plus: 0 }), "an agent's form: Sign in alone, no words over it, no +", look);
+  const left = await claude.evaluate((form) => Math.round(form.querySelector(".connect-buttons button").getBoundingClientRect().left - form.getBoundingClientRect().left));
+  const look = { words: (await claude.locator("p").allInnerTexts()).filter((t) => t.trim()), buttons: await claude.locator(".connect-buttons button").allInnerTexts(), plus: await claude.locator("svg.lucide-plus").count(), left };
+  check(same(look, { words: [], buttons: ["Sign in"], plus: 0, left: 0 }), "an agent's form: Sign in alone, at its left, no words over it, no +", look);
   await shot("claude-form");
   await signIn("Claude Code");
   check((await until(() => waiting("Claude Code").then((w) => w === "Waiting for your browser"))) === true, "Sign in: its own sign-in run, Waiting for your browser, Cancel beside it", await waiting("Claude Code"));

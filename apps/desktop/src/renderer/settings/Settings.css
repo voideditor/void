@@ -177,9 +177,9 @@
   color: var(--faint);
 }
 
+/* Providers' buttons, at the left: Add a provider under those connected; a form's Connect, Sign in, or the wait and Cancel. */
 .connect-buttons {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
 }

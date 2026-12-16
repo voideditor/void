@@ -703,10 +703,10 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await page.locator(".page.settings").waitFor();
   await sleep(400);
   await shot("settings");
-  // Providers' list of those to add (its +, Add provider; with none connected, it's there already): the coding agents
+  // Providers' list of those to add (Add a provider's; with none connected, it's there already): the coding agents
   // first, Claude Code and Codex Recommended; then Popular and All providers. Its × back to those connected.
   await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
-  const addProvider = page.locator('.settings button[aria-label="Add provider"]');
+  const addProvider = page.getByRole("button", { name: "Add a provider", exact: true });
   if (await addProvider.isVisible()) await addProvider.click();
   await page.locator(".connect-list [cmdk-item]").first().waitFor();
   await page.mouse.move(0, 0);

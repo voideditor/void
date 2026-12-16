@@ -178,7 +178,7 @@ async function launch(providerEnv) {
   };
   /** Picks a provider in the list, searched for. */
   const choose = async (search, name) => {
-    if ((await page.locator(".connect-list").count()) === 0) await page.click('.settings button[aria-label="Add provider"]');
+    if ((await page.locator(".connect-list").count()) === 0) await page.getByRole("button", { name: "Add a provider", exact: true }).click();
     await page.fill('.connect-list input[cmdk-input]', search);
     await page.locator(".connect-list [cmdk-item]", { hasText: name }).first().click();
     await page.locator(`form[aria-label="Connect ${name}"]`).waitFor();
@@ -260,6 +260,13 @@ async function launch(providerEnv) {
   await form.locator(".connect-method", { hasText: "AWS profile" }).click();
   await connect("Amazon Bedrock");
   check(same(await connected(), [["Amazon Bedrock", "AWS profile work · us-east-1"]]), "connected, it shows how", await connected());
+  // Add a provider, under those connected: a button with its words, at the left, where the rows' names start (Team's New team's way).
+  const addAt = await page.evaluate(() => {
+    const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
+    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-label");
+    return add && name ? { button: add.classList.contains("button"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
+  });
+  check(same(addAt, { button: true, left: 0 }), "one connected: Add a provider under it, a button with its words, at the left with the names", addAt);
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",
@@ -310,14 +317,14 @@ async function launch(providerEnv) {
   await openSettings();
   await choose("openrouter", "OpenRouter");
   check((await page.locator('form[aria-label="Connect OpenRouter"] .connect-method').count()) === 0, "with one way to sign in, no choice of one");
-  // While one's being added, nothing in Providers reads as Add provider: its + is gone, and the form's Connect has words.
+  // While one's being added, Add a provider is gone, and nothing in Providers reads as it: the form's Connect has words.
   const openRouter = page.locator('form[aria-label="Connect OpenRouter"]');
   const adding = {
-    addProvider: await page.locator('.settings button[aria-label="Add provider"]').count(),
+    addProvider: await page.getByRole("button", { name: "Add a provider", exact: true }).count(),
     plus: await openRouter.locator("svg.lucide-plus").count(),
     connect: (await openRouter.locator('button[aria-label="Connect OpenRouter"]').innerText()).trim(),
   };
-  check(same(adding, { addProvider: 0, plus: 0, connect: "Connect" }), "while one's being added, no + in Providers: not Add provider, nor as its Connect, a button with its words", adding);
+  check(same(adding, { addProvider: 0, plus: 0, connect: "Connect" }), "while one's being added, no Add a provider, nor a + as its Connect, a button with its words", adding);
   await page.fill('input[aria-label="OpenRouter API key"]', "sk-or-e2e-ABCD");
   await connect("OpenRouter");
   check(same((await connected()).at(-1), ["OpenRouter", "API key ••••ABCD"]) && readJson("api-keys.json")?.openrouter?.hint === "ABCD", "a key: kept encrypted, shown by its last characters", await connected());

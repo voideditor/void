@@ -521,7 +521,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
     // Auto-merge picked: dropping onto the input box as its quiet tag as three shooting stars cross it, held still at a few
     // moments in each theme (around the button and the box's top: shot's own wait would miss it), then let go to end and shot
-    // at rest; then Manual PR again, pulling off the box, held still twice.
+    // at rest; then PR and Merge again, pulling off the box, held still twice.
     const pickMode = async (key) => {
       await page.click(".composer-suggestion .ship-button-more");
       await page.locator(".ship-menu").waitFor();

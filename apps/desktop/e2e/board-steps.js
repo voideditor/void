@@ -343,18 +343,18 @@ const reviewers = () => {
   check(look.words === "Create PR" && look.icon && look.green && look.round && look.header === 0, "a ready task: over its input box, Create PR, round and green, the pull request's icon before it; nothing in its header", look);
   check(
     menuOf.lines === 1 &&
-      menuOf.picked === "Manual PR" &&
+      menuOf.picked === "PR and Merge" &&
       same(ways, [
         ["Push", "1", "Pushes when you click"],
         ["Auto-push", "2", "Pushes if tests pass"],
-        ["Manual PR", "", "Opens a PR and merges when you click"],
-        ["Auto-PR", "4", "Opens a PR by itself"],
+        ["PR and Merge", "", "Opens a PR and merges when you click"],
+        ["Auto-PR", "4", "Opens a PR if tests pass"],
         ["Auto-merge", "5", "Opens a PR and merges it if tests pass"],
       ]),
     "its arrow: the five ways, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
     { menuOf, ways },
   );
-  check(same(before, { boxes: ["Build", "PR", "Test", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Manual PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
+  check(same(before, { boxes: ["Build", "PR", "Test", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, PR and Merge's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
   check(same(after, { boxes: ["Build", "Test", "Push"], words: ["you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked, the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();

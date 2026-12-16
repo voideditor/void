@@ -1721,11 +1721,12 @@
 
 /*
  * Auto-push or Auto-merge picked (never as it's first shown; none where motion's reduced): three shooting stars (ShipButton)
- * cross its tag behind its words, each a line with a bright head in --auto-meteor (the words' color: black on a light page,
- * white on a dark one), a third of a second apart at their own heights and slants, each across it all, quickening as a real one does
- * (0.8s); meanwhile seven still stars, round points 2.5 to 3.5 across in the same color with a soft glow, clear of its words'
- * middle, each fade in and out once at its own moment (0.8 to 1s). Then they're all gone, nothing left running. Only places,
- * sizes and opacities move (the compositor's).
+ * cross its tag behind its words, each a thin line with a small head in --auto-meteor (the words' color: black on a light
+ * page, white on a dark one), its own size (a head 1.5 to 2 across, its tail half that), at most 80% strong, a third of a
+ * second apart at their own heights and slants, each across it all, quickening as a real one does (0.8s); meanwhile seven
+ * still stars, small round points no two alike (1 to 2.25 across, each as bright as its own, 50 to 80%) in the same color
+ * with a faint glow, clear of its words' middle, each fade in and out once at its own moment (0.8 to 1s). Then they're all
+ * gone, nothing left running. Only places, sizes and opacities move (the compositor's).
  */
 .ship-starfall {
   position: absolute;
@@ -1740,7 +1741,7 @@
 .ship-meteor {
   position: absolute;
   width: var(--tail);
-  height: 1.5px;
+  height: calc(var(--h) / 2);
   border-radius: 2px;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--auto-meteor) 55%, transparent) 65%, var(--auto-meteor));
   opacity: 0;
@@ -1753,13 +1754,13 @@
   content: "";
   position: absolute;
   top: 50%;
-  right: -1.5px;
-  width: 3px;
-  height: 3px;
-  margin-top: -1.5px;
+  right: calc(var(--h) / -2);
+  width: var(--h);
+  height: var(--h);
+  margin-top: calc(var(--h) / -2);
   border-radius: 50%;
   background: var(--auto-meteor);
-  box-shadow: 0 0 5px 1.5px color-mix(in srgb, var(--auto-meteor) 70%, transparent);
+  box-shadow: 0 0 calc(var(--h) * 1.5) 0 color-mix(in srgb, var(--auto-meteor) 45%, transparent);
 }
 
 .ship-twinkle {
@@ -1771,7 +1772,7 @@
   margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
   border-radius: 50%;
   background: var(--auto-meteor);
-  box-shadow: 0 0 calc(var(--s) * 1.6) calc(var(--s) * 0.4) color-mix(in srgb, var(--auto-meteor) 55%, transparent);
+  box-shadow: 0 0 calc(var(--s) * 2) 0 color-mix(in srgb, var(--auto-meteor) 35%, transparent);
   opacity: 0;
   animation: ship-twinkle var(--p) ease-in-out var(--dl) both;
 }
@@ -1783,7 +1784,7 @@
   }
 
   40% {
-    opacity: 1;
+    opacity: var(--o);
     scale: 1;
   }
 
@@ -1800,11 +1801,11 @@
   }
 
   12% {
-    opacity: 1;
+    opacity: 0.8;
   }
 
   78% {
-    opacity: 1;
+    opacity: 0.8;
   }
 
   to {

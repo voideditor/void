@@ -296,11 +296,12 @@ mode you click and one of these, once (never as it's first shown; none with redu
 onto the box and squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches
 up, the flares drawn back in, and springs off to float (0.58s), its size, words, corners, colors and shadow easing between
 button and tag (0.3s), its outline too. Only those repaint as it moves; the rest is the compositor's. Auto-push or Auto-merge picked, once,
-three shooting stars cross its tag behind its words (each a line with a bright head, `--auto-meteor`, the words' color: black
-on a light page, white on a dark one), a third of a second apart at their own heights and slants, each across it all,
-quickening as a real one does (0.8s), as seven still stars (round points 2.5 to 3.5 across in the same color, a soft glow
-around each, clear of its words' middle) each fade in and out once at its own moment (0.8 to 1s); then they're all gone,
-nothing left running. Else nothing moves, all
+three shooting stars cross its tag behind its words (each a thin line with a small head, `--auto-meteor`, the words'
+color: black on a light page, white on a dark one; each its own size, a head 1.5 to 2 across, at most 80% strong), a third
+of a second apart at their own heights and slants, each across it all, quickening as a real one does (0.8s), as seven still
+stars (small round points no two alike, 1 to 2.25 across, each as bright as its own, 50 to 80%, in the same color, a faint
+glow round each, clear of its words' middle) each fade in and out once at its own moment (0.8 to 1s); then they're all
+gone, nothing left running. Else nothing moves, all
 CSS (no canvas, no timer): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
@@ -315,7 +316,7 @@ does ("Pushes if tests pass"), waiting for work: it never goes as modes are pick
 copied (what it's made with), from its tab's first moment till its own branch's status is read: never gone as its chat moves
 there.
 
-Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, Manual PR for someone whose GitHub account has
+Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, PR and Merge for someone whose GitHub account has
 ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push, Push too where that
 can't be told.
 
@@ -323,15 +324,15 @@ can't be told.
 | --- | --- | --- | --- |
 | Push | Pushes when you click | Build, Test, Push | Push |
 | Auto-push | Pushes if tests pass | Build, Test, Push | none |
-| Manual PR | Opens a PR and merges when you click | Build, PR, Test, Merge | PR, then Merge |
-| Auto-PR | Opens a PR by itself | Build, PR, Test, Merge | Merge |
+| PR and Merge | Opens a PR and merges when you click | Build, PR, Test, Merge | PR, then Merge |
+| Auto-PR | Opens a PR if tests pass | Build, PR, Test, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if tests pass | Build, PR, Test, Merge | none |
 
 Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push; Create PR, then Merge PR once
 its pull request is open); the mode's name on one that goes by itself (Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for tests",
 "Fixing what failed", "Pushing", "Merging", "Opening the pull request", "Committing"), when it isn't clicked (nothing
 pointed at lightens it): it's never clicked (no pointing hand, a click does nothing), and before its run's begun its
-tooltip says what it does ("Pushes if tests pass", "Opens a PR by itself", "Opens a PR and merges it if tests pass"), as it begins by
+tooltip says what it does ("Pushes if tests pass", "Opens a PR if tests pass", "Opens a PR and merges it if tests pass"), as it begins by
 itself once it's shown idle with work (once for that work: new work, a commit by hand say, begins it again, as does a mode
 picked). A run that stopped makes it the step by hand again,
 its tooltip why ("A test still fails", "A check still fails", "Not pushed", "Not merged", "The pull request was not
@@ -374,10 +375,10 @@ whole row its label, `--hover` pointed at): on the three that go by themselves, 
 then, on the two that take their last step themselves, Push anyway (Merge anyway), the last arrow's words; and last, there
 only while Fix failures is on (the loop it counts), Max loops (how many rounds of fixes at most, 3 at first, 1 to 9: its
 number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit pointed at as a switch's is;
-kept while it's away; never off: at either end a click leaves it there). A mode you click (Push, Manual PR) has none: a fix loop is for a run that goes on by
+kept while it's away; never off: at either end a click leaves it there). A mode you click (Push, PR and Merge) has none: a fix loop is for a run that goes on by
 itself. Settings is there on every mode and opens and shuts on every one (nothing in it is ever off, dimmed or shown a
 not-allowed cursor); a row a mode can never use isn't there (Push's
-and Manual PR's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
+and PR and Merge's, all; Auto-PR's Merge anyway), so Settings open is as tall as its rows. Each switch has one part of the
 diagram, and changes nothing else: pointed at, nothing in the diagram changes; clicked, it's kept at once and its part
 changes there (Fix failures, the loop and its "fail" coming or going; Push anyway, the words the other way, "always" or
 "pass"). A row whose setting isn't as it first was has its own reset, there only then: a small icon button as every one is
@@ -1060,7 +1061,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **Shipping** (`main/ship.ts`; Ship button): all on this computer, no bot: a task's own agent pushes, opens and merges, with
   git and the GitHub CLI, as the user, asked in its chat as the user would ask it, and the project's PR reviewers review
-  here. In a mode that goes by itself (Auto-push, Auto-PR, Auto-merge; a mode you click, Push or Manual PR, does nothing
+  here. In a mode that goes by itself (Auto-push, Auto-PR, Auto-merge; a mode you click, Push or PR and Merge, does nothing
   by itself), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
   its button's shown idle with none, or clicked. Every look (5s), a run whose task is idle (none of its chats replying,
   waiting on you, or with a subagent going) takes its next step: what isn't committed, committed first (one that goes by

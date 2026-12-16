@@ -691,10 +691,14 @@ height, and only that moves the window.
 The brand's Braille cube (`brand/void-logo/ascii`): the Void cube in Braille dots, turning as on a turntable (held as the
 icon a moment, then a full turn about the vertical, its top staying on top, never bowing toward you or rolling, which made
 it look to dive, and settling back, 3.2s a loop), drawn as round dots, each cell as bright as its gray, in the color
-around it, as far as its dots reach; still, as the icon, for reduced motion. Large, on the opening screen (Loading,
-below): six cells tall, its dots 3 apart, 72 by 78 (`assets/void-braille.json`). Small (`<VoidBraille small />`), where an
-agent's at work: two and a half, its dots 1.5 apart, 15 by 18 (`assets/void-braille-small.json`). Both made by
-`make-spinner.mjs` there (`--size 2.5`, the small one). Lucide's `LoaderCircle` spins everywhere else.
+around it, as far as its dots reach; still, as the icon, for reduced motion. It lands on the dots: at rest its middle is
+on a dot's middle and its top and bottom corners inside dots (3/4 and 1/4 down their rows), never on the lines between
+them, where the slightest turn rounded them the other way and its tips popped on as it landed; its faces have none of the
+icon's grain (8 specks to a dot, it only flickered as the cube turned); and its turn's last frames, under half a dot from
+rest, are rest. Large, on the opening screen (Loading, below): 5⅞ cells tall, its dots 3 apart, 63 by 75
+(`assets/void-braille.json`). Small (`<VoidBraille small />`), where an agent's at work: 2⅜, its dots 1.5 apart, 13.5 by
+16.5 (`assets/void-braille-small.json`). Both made by `make-spinner.mjs` there (`--size 2.5`, the small one; each drawn at
+the most under the size asked for that sits on the dots). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Working — `Working`
 

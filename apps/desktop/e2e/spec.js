@@ -343,8 +343,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { order, followups: await followupsOf(3) },
   );
 
-  // ---- under the spec while its agent works: the plan it keeps (nothing to open or close), then the Braille cube, small (15
-  // by 18, drawn, under the plan's icons), what it's doing (under the plan's words) and for how long; nothing once it's done
+  // ---- under the spec while its agent works: the plan it keeps (nothing to open or close), then the Braille cube, small (13.5
+  // by 16.5, drawn, under the plan's icons), what it's doing (under the plan's words) and for how long; nothing once it's done
   const underSpec = page.locator(".messages:not([hidden]) .working");
   await add(tools(["todo_write", { todos: [{ content: "Look", status: "completed" }, { content: "Change", status: "in_progress" }] }], ["bash", { command: "sleep 4" }]));
   await until(async () => (await underSpec.locator(".working-what").textContent({ timeout: 500 }).catch(() => null)) === "Running sleep", 10000);
@@ -352,7 +352,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => /^[1-9]\d*s$/.test((await underSpec.locator(".working-time").textContent({ timeout: 500 }).catch(() => null)) ?? ""), 5000);
   const atWork = await underSpec.evaluate((el) => ({
     steps: [...el.querySelectorAll(".todo-step")].map((s) => `${s.classList[1]}:${s.textContent}`),
-    loader: [...el.querySelectorAll(".working-line > canvas.void-braille")].map((c) => [c.offsetWidth, c.offsetHeight, c.width > 0 && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v) => v > 0)]),
+    loader: [...el.querySelectorAll(".working-line > canvas.void-braille")].map((c) => [c.getBoundingClientRect().width, c.getBoundingClientRect().height, c.width > 0 && c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((v) => v > 0)]),
     // the cube's middle less its icons', its words' start less the plan's: none
     aligned: [[".working-line > .void-braille", ".todo-step > svg", (r) => r.left + r.width / 2], [".working-what", ".todo-step > span", (r) => r.left]].map(([a, b, at]) => Math.round((at(el.querySelector(a).getBoundingClientRect()) - at(el.querySelector(b).getBoundingClientRect())) * 10) / 10),
     what: el.querySelector(".working-what")?.textContent,
@@ -362,8 +362,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(async () => !(await replying()), 15000);
   const gone = await until(async () => (await underSpec.count()) === 0, 3000);
   check(
-    same(atWork.steps, ["completed:Look", "in_progress:Change"]) && same(atWork.loader, [[15, 18, true]]) && same(atWork.aligned, [0, 0]) && atWork.what === "Running sleep" && /^[1-9]\d*s$/.test(atWork.time ?? "") && !atWork.opens && gone === true,
-    "while its agent works, under the spec: its plan's steps (nothing to open or close), the Braille cube (15 by 18, drawn, centered under the plan's icons), what it's doing (under the plan's words), and for how long; nothing once it's done",
+    same(atWork.steps, ["completed:Look", "in_progress:Change"]) && same(atWork.loader, [[13.5, 16.5, true]]) && same(atWork.aligned, [0, 0]) && atWork.what === "Running sleep" && /^[1-9]\d*s$/.test(atWork.time ?? "") && !atWork.opens && gone === true,
+    "while its agent works, under the spec: its plan's steps (nothing to open or close), the Braille cube (13.5 by 16.5, drawn, centered under the plan's icons), what it's doing (under the plan's words), and for how long; nothing once it's done",
     { atWork, gone },
   );
 

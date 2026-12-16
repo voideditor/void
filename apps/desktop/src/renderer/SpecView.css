@@ -128,9 +128,9 @@
   line-height: var(--leading-md);
 }
 
-/* The cube, 15 wide, centered in the 14 of the plan's icons over it, so the words start under the plan's. */
+/* The cube, 13.5 wide, centered in the 14 of the plan's icons over it, so the words start under the plan's. */
 .working-line > .void-braille {
-  margin: 0 -0.5px;
+  margin: 0 0.25px;
 }
 
 .working-what {

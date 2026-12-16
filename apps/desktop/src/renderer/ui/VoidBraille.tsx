@@ -30,7 +30,7 @@ function cube(text: string, pitch: number) {
   return { frames, fps: loop.fps, pitch, left, top, width: (right - left + 1) * pitch, height: (bottom - top + 1) * pitch };
 }
 
-// Large, on the opening screen: 72 by 78. Small, where an agent's at work: 15 by 18.
+// Large, on the opening screen: 63 by 75. Small, where an agent's at work: 13.5 by 16.5.
 const LARGE = cube(largeText, 3);
 const SMALL = cube(smallText, 1.5);
 

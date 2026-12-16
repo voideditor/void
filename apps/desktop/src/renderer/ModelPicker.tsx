@@ -8,6 +8,7 @@ import { MENU_INSET, usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
 import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
+import { useInstantSub } from "./RightClickMenu";
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
 
@@ -269,9 +270,11 @@ function EffortMenu({ model, effort, disabled }: { model: ModelOption; effort: E
     const end = bounds.collisionBoundary?.getBoundingClientRect().right ?? document.documentElement.clientWidth;
     setSideOffset(at.right + 2 + LEVELS_WIDTH + bounds.collisionPadding <= end ? 2 : 2 + at.left - menu.left - MENU_INSET);
   };
+  // Open the moment it's pointed at (Radix waits 100ms).
+  const sub = useInstantSub(null, onOpenChange);
   return (
-    <DropdownMenu.Sub onOpenChange={onOpenChange}>
-      <DropdownMenu.SubTrigger ref={row} className="menu-item" disabled={disabled}>
+    <DropdownMenu.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
+      <DropdownMenu.SubTrigger ref={row} className="menu-item" disabled={disabled} {...sub.trigger}>
         <span className="label">Effort</span>
         {!disabled && <span className="menu-value">{effort ? EFFORT_NAMES[effort] : "Default"}</span>}
         <ChevronRight size={12} className="menu-sub-chevron" />

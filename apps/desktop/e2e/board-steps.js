@@ -1,5 +1,5 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order; a task's state at its row's
-// left (a backlog one's Start, on hover; a started one's dot alone: blue till it's seen), its pull requests (See PR, See PRs: a
+// left (a backlog one's Start, on hover; a started one's dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; and Bots, its PR reviewers, one
 // made in the box (its Makes, PR reviewer), its page opened (bot-page.js has the rest of it), then a bot there, in a task's
@@ -155,7 +155,7 @@ const reviewers = () => {
   const statusOf = (title) =>
     row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title svg, .task-state .state-icon").length }));
   const prsOf = (title) => row(title).evaluate((r) => ({ label: r.querySelector(".row-pr .label")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
-  await until(async () => (await prsOf("Fix the totals")).label === "See PRs", 15000);
+  await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
   check(same(await headings(), ["In progress", "Backlog", "Bots"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog, then Bots", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
@@ -213,8 +213,8 @@ const reviewers = () => {
   check(same(send, { hidden: "hidden", shown: "visible", cursors: ["pointer", "default"], centered: true, tip: "Run", play: true }), "a backlog task's Run (▶): in its dot's column, under its heading's icon, shown on hover, the pointing hand on it (the row the arrow), its tooltip “Run”", send);
   await page.mouse.move(0, 0);
 
-  // ---- its pull requests: See PRs (its branch's open one, its earlier branch's merged one), the newest's icon; See PR
-  // (one); none on one with none; in line, as far right as the rest lets them, from the column's left edge
+  // ---- its history: See history, its newest's icon (its branch's open pull request; a merged one's, on one whose newest is
+  // that); none on one with none; in line, as far right as the rest lets them, from the column's left edge
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   const lined = await page.evaluate(() => {
     const lefts = [...document.querySelectorAll(".kanban .task-row .task-prs")].map((c) => Math.round(c.getBoundingClientRect().left));
@@ -224,41 +224,42 @@ const reviewers = () => {
     return { same: new Set(lefts).size === 1, fromLeft: Math.round(label.left - cell.left), beforeLines: Math.round(lines.left - cell.right) };
   });
   check(
-    prs.totals.label === "See PRs" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See PR" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer" && same(lined, { same: true, fromLeft: 0, beforeLines: 10 }),
-    "pull requests: See PRs with the newest's (open) icon, See PR with a merged one's, none on one with none, the pointing hand on them; each row's in line, from its column's left edge, left of its lines",
+    prs.totals.label === "See history" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See history" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer" && same(lined, { same: true, fromLeft: 0, beforeLines: 10 }),
+    "history: See history with its newest's icon (open; merged), none on one with none, the pointing hand on them; each row's in line, from its column's left edge, left of its lines",
     { prs, lined },
   );
   await row("Fix the totals").locator(".row-pr").click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["#7 In a PR", "#5 Totals, first go"]), "See PRs: a menu of them, newest first (its earlier branch's too)", listed);
+  check(same(listed, ["#7 In a PR", "#5 Totals, first go"]), "See history: a menu of its pull requests, newest first (its earlier branch's too)", listed);
   const inPrWork = await row("Fix the totals").evaluate((r) => {
     const [cell, counts] = [r.querySelector(".task-lines"), r.querySelector(".task-lines > .line-counts")];
     return { text: counts?.textContent ?? null, label: counts?.getAttribute("aria-label") ?? null, atEnd: counts ? Math.round(cell.getBoundingClientRect().right - counts.getBoundingClientRect().right) : null };
   });
   check(
-    inPrWork.text === "+5−0" && inPrWork.label === "Uncommitted changes: 5 lines added, 0 removed" && inPrWork.atEnd === 0,
-    "a task with lines not committed: its own and its agent's branch's added up, +5 −0, in its column, at its right end",
+    inPrWork.text === "+4−0" && inPrWork.label === "Changes: 4 lines added, 0 removed" && inPrWork.atEnd === 0,
+    "a task's lines: the Swarm Manager's branch (+4: its commit and its 3 not committed) or its agent's (+2), whichever's more, in its column, at its right end",
     inPrWork,
   );
   await row("Fix the totals").locator(".task-lines > .line-counts").hover();
   await sleep(900);
   const countsTip = await page.getByRole("tooltip").count();
   await page.mouse.move(0, 0);
-  check(countsTip === 0, "pointed at, +5 −0 has no tooltip (it says what it is)", countsTip);
+  check(countsTip === 0, "pointed at, +4 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"]:not(.task-run), .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start (a backlog row's ▶ alone), no next step's column anywhere");
 
-  // ---- See PR: its page opened, its pull request in a tab beside its chat
+  // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
+  await page.locator(".menu .menu-item", { hasText: "#3" }).click();
   const beside = await until(() => page.locator(".side-tab", { hasText: "PR 3" }).count(), 5000);
   const loginPage = await page.locator(".page-title .bar-title").textContent();
-  check(!!beside && loginPage === "Ship the login", "See PR: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
+  check(!!beside && loginPage === "Ship the login", "a pull request picked in See history: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
   const shownPr = await page.locator(".pr-title").textContent({ timeout: 5000 }).catch(() => null);
   check(shownPr?.includes("Ship the login") ?? false, "its pull request shown there, as GitHub has it", shownPr);
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
-  // one kept as its own, so its merged pull request's still its (See PR)
+  // one kept as its own, so its merged pull request's still its (See history)
   await page.fill(".thread-composer textarea", "Add a remember me box");
   await page.press(".thread-composer textarea", "Enter");
   const onward = await until(() => git(MERGED, "branch", "--show-current") === "merged-2", 10000);
@@ -267,7 +268,7 @@ const reviewers = () => {
   const base = git(REPO, "rev-parse", "main") === git(MERGED, "merge-base", "HEAD", "main");
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
-  const still = await until(async () => (await prsOf("Ship the login")).label === "See PR", 8000);
+  const still = await until(async () => (await prsOf("Ship the login")).label === "See history", 8000);
   const lastPrs = await prsOf("Ship the login").catch((err) => String(err));
   check(!!onward && same(kept, ["merged"]) && base && !!still, "written to once its pull request merged: on a new branch, merged-2, off main; its old one kept, its pull request still listed", { onward, kept, base, still, lastPrs });
 
@@ -285,11 +286,11 @@ const reviewers = () => {
   check(popups.length === 0, "no error said on the way", popups);
 
   // ---- a ready task: over its input box the round green button, Create PR (the way picked), the pull request's icon before
-  // its words, nothing in its header; its arrow the menu of what's done with the work, under When the work's done: Push and
+  // its words, nothing in its header; its arrow the menu of what's done with the work: Push and
   // Auto-push, a line, Create PR, Auto-PR and Auto-merge (keys 1 to 5), each with what it does under it, and beside them the
   // card of the one picked: its diagram, square boxes down (Build, PR, Review, Merge), "you click" at the arrows that wait for
-  // you, then its switch; 1 pressed picks Push, which the button then says (the menu still open), the card Push's (Build,
-  // Review, Push); kept; clicked, its agent's asked to push, the Push skill attached
+  // you, then its switch; 1 pressed picks Push, which the button then says, and shuts the menu; opened again, the card
+  // Push's (Build, Review, Push); kept; clicked, its agent's asked to push, the Push skill attached
   await row("Add the receipt").click();
   const ship = page.locator(".composer-suggestion .ship-button");
   await ship.waitFor({ timeout: 5000 });
@@ -316,7 +317,7 @@ const reviewers = () => {
   const menu = page.locator(".ship-menu");
   await menu.waitFor({ timeout: 3000 });
   const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
-  const menuOf = { heading: await menu.locator(".menu-label").textContent(), lines: await menu.locator(".ship-list .menu-separator").count(), picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .label').textContent() };
+  const menuOf = { lines: await menu.locator(".ship-list .menu-separator").count(), picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .label').textContent() };
   const diagram = () =>
     menu.evaluate((m) => ({
       boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
@@ -326,7 +327,10 @@ const reviewers = () => {
   const before = await diagram();
   await page.keyboard.press("1");
   await until(async () => (await ship.locator(".ship-button-main").textContent()) === "Push", 3000);
-  const after = { ...(await diagram()), open: await menu.count(), button: await ship.locator(".ship-button-main").textContent(), icon: await ship.locator(".ship-button-main svg.lucide-arrow-up-from-line").count() };
+  const shut = await menu.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
+  await ship.locator(".ship-button-more").click();
+  await menu.waitFor({ timeout: 3000 });
+  const after = { ...(await diagram()), shut, button: await ship.locator(".ship-button-main").textContent(), icon: await ship.locator(".ship-button-main svg.lucide-arrow-up").count() };
   const keptMode = await until(() => {
     try {
       return JSON.parse(fs.readFileSync(path.join(DATA, "ship.json"), "utf8")).mode === "push";
@@ -338,21 +342,20 @@ const reviewers = () => {
   await menu.waitFor({ state: "detached", timeout: 3000 });
   check(look.words === "Create PR" && look.icon && look.green && look.round && look.header === 0, "a ready task: over its input box, Create PR, round and green, the pull request's icon before it; nothing in its header", look);
   check(
-    menuOf.heading === "When the work’s done" &&
-      menuOf.lines === 1 &&
+    menuOf.lines === 1 &&
       menuOf.picked === "Create PR" &&
       same(ways, [
         ["Push", "1", "Pushes when you click"],
         ["Auto-push", "2", "Pushes by itself"],
-        ["Create PR", "3", "Opens a PR when you click"],
+        ["Create PR", "", "Opens a PR when you click"],
         ["Auto-PR", "4", "Opens a PR by itself"],
         ["Auto-merge", "5", "Opens a PR and merges it by itself"],
       ]),
-    "its arrow: the five ways under When the work’s done, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
+    "its arrow: the five ways, keys 1 to 5, a line between Push's two and the pull request's three, Create PR picked",
     { menuOf, ways },
   );
   check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Create PR's card: Build, PR, Review, Merge down, you click at PR and at Merge; no switches (a mode you click has no fix loop)", before);
-  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: [], open: 1, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked (the menu still open), the button says Push with its icon, the card Push's: Build, Review, Push; kept", { after, keptMode });
+  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "1 pressed: Push picked, the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   await ship.locator(".ship-button-main").click();
   const said = await until(() => {

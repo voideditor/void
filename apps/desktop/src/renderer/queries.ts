@@ -160,7 +160,7 @@ export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
  * uncommitted changes too (main/agent/branches.ts), so its lines are what the task hasn't committed, no commits of its own.
  */
 export const copiedStatus = (task: WorktreeStatus | undefined): WorktreeStatus | undefined =>
-  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, prs: [], activeAt: task.activeAt };
+  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, pushes: [], prs: [], activeAt: task.activeAt };
 
 export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
   return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;

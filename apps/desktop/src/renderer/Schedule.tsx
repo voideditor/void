@@ -37,9 +37,12 @@ function daysText(days: number[]): string {
 
 /** It in a few words: "Every hour at :15", "Every day at 9:15 AM", "Weekdays at 9:15 AM", "Mon, Wed at 9:15 AM". */
 export function scheduleText({ every, minute, hour, days }: Schedule): string {
-  if (every === "hour") return `Every hour at :${two(minute)}`;
+  if (every === "hour") return minute === 0 ? "Every hour on the hour" : `Every hour at ${pastText(minute)}`;
   return `${every === "day" ? "Every day" : daysText(days)} at ${timeOf(hour, minute)}`;
 }
+
+/** A minute past the hour in words: "1 minute past", "23 minutes past" (never ":23", which reads as a time with its hour cut off). */
+const pastText = (minute: number) => `${minute} ${minute === 1 ? "minute" : "minutes"} past`;
 
 /** When it's next asked, from now: "Today at 3:15 PM", "Tomorrow at 9:00 AM", "Wed at 9:00 AM". */
 function nextText(schedule: Schedule): string {
@@ -60,7 +63,7 @@ function MinuteField({ minute, onMinute }: { minute: number; onMinute: (minute: 
       className="input schedule-minute"
       aria-label="Minute past the hour"
       inputMode="numeric"
-      value={`:${typed ?? two(minute)}`}
+      value={typed ?? String(minute)}
       onChange={(e) => {
         const digits = e.target.value.replace(/\D/g, "").slice(-2);
         setTyped(digits);
@@ -77,14 +80,17 @@ function MinuteField({ minute, onMinute }: { minute: number; onMinute: (minute: 
   );
 }
 
-/** Its time: the minute past the hour, hourly; else a time of day (the system's field: typed, or ↑ ↓ on its hour, minute and AM/PM). */
+/** Its time: the minute past the hour, hourly (At 23 minutes past the hour); else a time of day (the system's field: typed, or ↑ ↓ on its hour, minute and AM/PM). */
 function AtField({ schedule, onChange }: { schedule: Schedule; onChange: (schedule: Schedule) => void }) {
   const { every, hour, minute } = schedule;
   return (
     <label className="schedule-at">
       <span className="schedule-at-word">At</span>
       {every === "hour" ? (
-        <MinuteField minute={minute} onMinute={(m) => onChange({ ...schedule, minute: m })} />
+        <>
+          <MinuteField minute={minute} onMinute={(m) => onChange({ ...schedule, minute: m })} />
+          <span className="schedule-at-word">{minute === 1 ? "minute" : "minutes"} past the hour</span>
+        </>
       ) : (
         <input
           type="time"
@@ -146,12 +152,15 @@ const keyOf = (s: Schedule | null) => (s ? `${s.every} ${s.hour}:${s.minute} ${s
  */
 export function ScheduleDraft({ schedule, onSave }: { schedule: Schedule | null; onSave: (schedule: Schedule | null) => void }) {
   const [draft, setDraft] = useState(schedule);
+  // Save, once there's something to save.
   return (
     <div className="schedule-draft">
       <ScheduleFields never next schedule={draft} onChange={setDraft} />
-      <div className="schedule-save">
-        <MenuButton label="Save" disabled={keyOf(draft) === keyOf(schedule)} onSelect={() => onSave(draft)} />
-      </div>
+      {keyOf(draft) !== keyOf(schedule) && (
+        <div className="schedule-save">
+          <MenuButton label="Save" onSelect={() => onSave(draft)} />
+        </div>
+      )}
     </div>
   );
 }

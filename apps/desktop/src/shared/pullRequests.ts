@@ -20,6 +20,8 @@ export interface WorktreeStatus {
   merge: MergeState;
   /** Its branch is on origin as it is here: nothing of its commits left to push. False for one never pushed, or with no origin. */
   pushed: boolean;
+  /** When its branch was pushed from this computer (its remote branch's log), newest first; its earlier branches' too. */
+  pushes: number[];
   pr?: { number: number; url: string };
   /** Pull requests from its branch, and its earlier ones (Worktree.past), since the worktree was made, newest first. */
   prs: PullRequestSummary[];
@@ -40,6 +42,8 @@ export interface PullRequestSummary {
   author: string;
   headRefName: string;
   createdAt: number;
+  /** When it was merged; 0, not merged (or not known). */
+  mergedAt: number;
 }
 
 /** A pull request as its page on GitHub shows it. */

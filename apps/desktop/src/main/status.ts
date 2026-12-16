@@ -35,18 +35,35 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
       // Its branch's base: its task's branch, for an agent's; else the default one.
       const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
-      const [lines, total, merge, committedAt] = await Promise.all([
+      const [lines, total, merge, committedAt, pushes] = await Promise.all([
         uncommittedLines(w.path),
         baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
         mergeState(repo, branch, own[0], [...taskBranches, ...reviewing]),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
+        pushesOf(w.path, [...mine].filter((b): b is string => !!b), since),
       ]);
       const here = branch ? refs.get(`refs/heads/${branch}`) : undefined;
       const pushed = here !== undefined && refs.get(`refs/remotes/origin/${branch}`) === here;
-      return [[w.path, { ...lines, total, ...merge, pushed, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
+      return [[w.path, { ...lines, total, ...merge, pushed, pushes, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
     }),
   );
   return Object.fromEntries(statuses.flat());
+}
+
+/**
+ * When its branches were pushed from this computer since `since`, newest first: each one's remote branch's log (origin's),
+ * its "update by push" entries; none for one never pushed.
+ */
+async function pushesOf(dir: string, branches: string[], since: number): Promise<number[]> {
+  const logs = await Promise.all(branches.map((branch) => git(dir, "reflog", "show", "--date=unix", "--format=%gd%x09%gs", `refs/remotes/origin/${branch}`).catch(() => "")));
+  const pushes = logs.flatMap((log) =>
+    log.split("\n").flatMap((line) => {
+      const [ref = "", subject = ""] = line.split("\t");
+      const at = Number(/@\{(\d+)\}$/.exec(ref)?.[1] ?? 0) * 1000;
+      return subject === "update by push" && at >= since ? [at] : [];
+    }),
+  );
+  return pushes.sort((a, b) => b - a);
 }
 
 const untracked = async (dir: string) => (await git(dir, "ls-files", "--others", "--exclude-standard", "-z").catch(() => "")).split("\0").filter(Boolean).slice(0, 500);

@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ChevronDown, ChevronRight, Ellipsis } from "lucide-react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode, type Ref } from "react";
+import { cloneElement, createContext, useCallback, useContext, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { useStableCallbacks } from "./queries";
 import { Keys } from "./ui/Keys";
@@ -31,12 +31,93 @@ const KitOf = createContext<Kit>(DropdownMenu);
  * In a menu's panel, a button that does what it says and closes the menu, as its entries do: one of them (pointed at,
  * --hover's film; Enter picks it too). Repeats' Save, say.
  */
-export function MenuButton({ label, disabled, onSelect }: { label: string; disabled: boolean; onSelect: () => void }) {
+export function MenuButton({ label, onSelect }: { label: string; onSelect: () => void }) {
   const kit = useContext(KitOf);
   return (
-    <kit.Item className="button primary small menu-button" disabled={disabled} onSelect={onSelect}>
+    <kit.Item className="button primary small menu-button" onSelect={onSelect}>
       {label}
     </kit.Item>
+  );
+}
+
+/** Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when. */
+export type Heading = { x: number; y: number; right: boolean; at: number };
+/** A menu's way to a submenu, while there is one. */
+type Way = { current: Heading | null };
+
+/** How long the pointer may take getting to a submenu it's heading for, the entries it crosses on the way staying dark. */
+const HEADING_MS = 300;
+
+/**
+ * A move over an entry with the pointer on its way to the submenu it left an entry for: more across, toward it, than up or
+ * down, and soon. Then the entry stays dark (the submenu open); else the way's forgotten and the entry lights at once.
+ */
+function onTheWay(level: Way, e: PointerEvent): boolean {
+  const way = level.current;
+  if (!way) return false;
+  const across = (e.clientX - way.x) * (way.right ? 1 : -1);
+  // Where it left (the next entry's first move is there too) counts as on its way; straight up or down, not.
+  if (across >= 0 && across * 2 >= Math.abs(e.clientY - way.y) && performance.now() - way.at < HEADING_MS) return true;
+  level.current = null;
+  return false;
+}
+
+/**
+ * An entry's pointer moves, and its leaving: none taken while the pointer's on its way to a submenu (its entry stays lit, the
+ * submenu open: left, Radix would give the menu the focus, which shuts the submenu).
+ */
+const steady = (level: Way) => (e: PointerEvent) => {
+  if (e.pointerType === "mouse" && onTheWay(level, e)) e.preventDefault();
+};
+
+/**
+ * A submenu open the moment its entry's pointed at (Radix waits 100ms), its entry lit; the pointer gone anywhere but its
+ * submenu, the entry it's over lights at once (of Radix's 300ms, in which the entries the pointer crosses stay dark, only a
+ * pointer heading across to the submenu keeps any: onTheWay). `level`, its menu's way to a submenu (none: Radix's own).
+ */
+export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolean) => void) {
+  const [open, setOpen] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  const change = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
+  const trigger = {
+    onPointerMove(e: PointerEvent<HTMLElement>) {
+      if (e.pointerType !== "mouse" || e.currentTarget.hasAttribute("data-disabled")) return;
+      e.preventDefault();
+      if (levelRef && onTheWay(levelRef, e)) return;
+      e.currentTarget.focus({ preventScroll: true });
+      if (!open) change(true);
+    },
+    onPointerLeave(e: PointerEvent<HTMLElement>) {
+      if (e.pointerType !== "mouse" || !levelRef) return;
+      e.preventDefault();
+      const sub = content.current?.getBoundingClientRect();
+      if (open && sub) levelRef.current = { x: e.clientX, y: e.clientY, right: sub.left >= e.currentTarget.getBoundingClientRect().left, at: performance.now() };
+    },
+  };
+  return { open, onOpenChange: change, trigger, content };
+}
+
+/** A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at. */
+function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
+  const bounds = usePopupBounds();
+  const [own] = useState<Way>(() => ({ current: null }));
+  const sub = useInstantSub(level);
+  return (
+    <kit.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
+      <kit.SubTrigger className="menu-item" {...sub.trigger}>
+        {entry.icon}
+        <span className="label">{entry.label}</span>
+        <ChevronRight size={12} className="menu-sub-chevron" />
+      </kit.SubTrigger>
+      <kit.Portal>
+        <kit.SubContent ref={sub.content} className="menu" sideOffset={2} alignOffset={-MENU_INSET} {...bounds}>
+          {entry.submenu.map(render(own))}
+        </kit.SubContent>
+      </kit.Portal>
+    </kit.Sub>
   );
 }
 
@@ -48,59 +129,51 @@ export function MenuButton({ label, disabled, onSelect }: { label: string; disab
 function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
   const bounds = usePopupBounds();
-  const item = (entry: MenuEntry, i: number): ReactNode => {
-    if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
-    if ("panel" in entry) {
+  const [top] = useState<Way>(() => ({ current: null }));
+  // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
+  const render = (level: Way) => {
+    const item = (entry: MenuEntry, i: number): ReactNode => {
+      if (entry === "separator") return <kit.Separator key={i} className="menu-separator" />;
+      if ("panel" in entry) {
+        return (
+          <KitOf.Provider key={entry.id} value={kit}>
+            <div>{entry.panel}</div>
+          </KitOf.Provider>
+        );
+      }
+      if ("heading" in entry) {
+        return (
+          <kit.Label key={`heading:${entry.heading}`} className="menu-label">
+            {entry.heading}
+          </kit.Label>
+        );
+      }
+      if ("submenu" in entry) return <SubEntry key={entry.label} entry={entry} kit={kit} level={level} render={render} />;
       return (
-        <KitOf.Provider key={entry.id} value={kit}>
-          <div>{entry.panel}</div>
-        </KitOf.Provider>
+        <kit.Item
+          key={entry.id ?? entry.label}
+          onPointerMove={steady(level)}
+        onPointerLeave={steady(level)}
+          className={clsx("menu-item", entry.danger && "danger")}
+          disabled={entry.disabled}
+          data-key={entry.key}
+          data-checked={entry.checked || undefined}
+          aria-keyshortcuts={entry.key?.toUpperCase()}
+          onFocus={entry.read}
+          onSelect={(event) => {
+            if (entry.keep) event.preventDefault();
+            else chosen.current = true;
+            entry.run();
+          }}
+        >
+          {entry.icon}
+          <span className="label">{entry.label}</span>
+          {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
+          {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
+        </kit.Item>
       );
-    }
-    if ("heading" in entry) {
-      return (
-        <kit.Label key={`heading:${entry.heading}`} className="menu-label">
-          {entry.heading}
-        </kit.Label>
-      );
-    }
-    if ("submenu" in entry) {
-      return (
-        <kit.Sub key={entry.label}>
-          <kit.SubTrigger className="menu-item">
-            {entry.icon}
-            <span className="label">{entry.label}</span>
-            <ChevronRight size={12} className="menu-sub-chevron" />
-          </kit.SubTrigger>
-          <kit.Portal>
-            <kit.SubContent className="menu" sideOffset={2} alignOffset={-MENU_INSET} {...bounds}>
-              {entry.submenu.map(item)}
-            </kit.SubContent>
-          </kit.Portal>
-        </kit.Sub>
-      );
-    }
-    return (
-      <kit.Item
-        key={entry.id ?? entry.label}
-        className={clsx("menu-item", entry.danger && "danger")}
-        disabled={entry.disabled}
-        data-key={entry.key}
-        data-checked={entry.checked || undefined}
-        aria-keyshortcuts={entry.key?.toUpperCase()}
-        onFocus={entry.read}
-        onSelect={(event) => {
-          if (entry.keep) event.preventDefault();
-          else chosen.current = true;
-          entry.run();
-        }}
-      >
-        {entry.icon}
-        <span className="label">{entry.label}</span>
-        {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
-        {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
-      </kit.Item>
-    );
+    };
+    return item;
   };
   const content = {
     className: "menu",
@@ -124,7 +197,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       if (!back) event.preventDefault();
     },
   };
-  return { items: entries.map(item), content };
+  return { items: entries.map(render(top)), content };
 }
 
 export function RightClickMenu({ entries, disabled, onOpenChange, children }: { entries: MenuEntry[]; disabled?: boolean; onOpenChange?: (open: boolean) => void; children: ReactNode }) {

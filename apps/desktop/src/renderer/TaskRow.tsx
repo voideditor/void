@@ -1,4 +1,4 @@
-import { Play } from "lucide-react";
+import { ArrowUp, Play } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
 import type { Priority, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
@@ -8,7 +8,7 @@ import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { readPr, startTask } from "./queries";
+import { startTask } from "./queries";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPeople } from "./RowPeople";
 import { ActivityDot, type Activity } from "./stateIcons";
@@ -18,12 +18,15 @@ import { NameIn } from "./ui/NameIn";
 /** A pull request a task made (its branch's, its earlier branches', its agents'), as its row lists it. */
 export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft">;
 
+/** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged since). */
+export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
+
 /**
  * A task of this computer's (its swarm manager's chat, which it opens), or one shared with the team from elsewhere (only to
  * read). `status`, its own; `group`, where it shows (groupOf; Archived, archived). `shared` null: a task never shared.
- * `unread`: its agents finished since it was last shown. `prs`: its pull requests, newest first.
+ * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
-export type Row = { key: string; title: string; group: GroupId; status: Status; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; prs: RowPr[] } & (
+export type Row = { key: string; title: string; group: GroupId; status: Status; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
   | { kind: "local"; chat: Thread; worktreePath: string | null }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -48,6 +51,8 @@ interface TaskRowProps {
   onOpen: (e?: MouseEvent) => void;
   /** One of its pull requests, opened beside its chat. */
   onOpenPr: (url: string) => void;
+  /** Its Changes, beside its chat: what a push in its history pushed. */
+  onOpenChanges: () => void;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
 }
@@ -57,7 +62,7 @@ interface TaskRowProps {
  * its title where its heading's name is, taking the room; then its pull requests, as far right as the rest lets them; its lines not committed,
  * its priority, who sees it and who made it, when it last changed, and its ⋯.
  */
-export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, lines }: TaskRowProps) {
+export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
     <div
       {...drag?.listeners}
@@ -89,7 +94,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <RowPrs prs={row.prs} projectId={row.kind === "local" ? row.chat.projectId : null} onOpen={onOpenPr} />
+      <RowHistory history={row.history} onOpen={onOpenPr} onChanges={onOpenChanges} />
       <span className="task-lines">{lines}</span>
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
@@ -131,21 +136,32 @@ function RowState({ row }: { row: Row }) {
   return <span className="task-state">{dot}</span>;
 }
 
-/** Its pull requests: one, See PR, which opens it; more, See PRs, a menu of them, newest first; either with the newest's icon. */
-function RowPrs({ prs, projectId, onOpen }: { prs: RowPr[]; projectId: string | null; onOpen: (url: string) => void }) {
-  const [newest] = prs;
+/** A push's icon (the green button's), or a pull request's in its state's color. */
+const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+
+/**
+ * Its history, once it has one: See history, with its newest's icon, a menu of its pushes ("Pushed", opening its Changes)
+ * and its pull requests (`#N` and its title, each opening it), newest first, how long ago at their right.
+ */
+function RowHistory({ history, onOpen, onChanges }: { history: RowEvent[]; onOpen: (url: string) => void; onChanges: () => void }) {
+  const [newest] = history;
   if (!newest) return <span className="task-prs" />;
-  const many = prs.length > 1;
-  // Each read as it's reached: opened, its tab shows it whole.
-  const read = (url: string) => () => readPr(url, projectId);
+  const entries: MenuEntry[] = history.map((event) =>
+    event.kind === "push"
+      ? { id: `push ${event.at}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges }
+      : { id: event.pr.url, label: `#${event.pr.number} ${event.pr.title}`, icon: <EventIcon event={event} />, detail: since(event.at), run: () => onOpen(event.pr.url) },
+  );
   const button = (
-    <button type="button" className="row-button row-pr" onPointerEnter={many ? undefined : read(newest.url)} onFocus={many ? undefined : read(newest.url)} onClick={many ? undefined : () => onOpen(newest.url)}>
-      <PullRequestIcon pr={newest} />
-      <span className="label">{many ? "See PRs" : "See PR"}</span>
+    <button type="button" className="row-button row-pr">
+      <EventIcon event={newest} />
+      <span className="label">See history</span>
     </button>
   );
-  const entries: MenuEntry[] = prs.map((pr) => ({ label: `#${pr.number} ${pr.title}`, icon: <PullRequestIcon pr={pr} />, read: read(pr.url), run: () => onOpen(pr.url) }));
-  return <span className="task-prs">{many ? <Dropdown entries={entries} trigger={button} align="end" /> : button}</span>;
+  return (
+    <span className="task-prs">
+      <Dropdown entries={entries} trigger={button} align="end" />
+    </span>
+  );
 }
 
 /** Its priority, once it has one: a button its menu opens from (none on a task shared from elsewhere: it's not its to set). */

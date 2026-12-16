@@ -10,7 +10,8 @@ import { archivedMenu, archivedOf, FOLDED, GROUPS, groupOf, STATUS, statusMenu, 
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
-import { LineCounts, linesOf } from "./LineCounts";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
@@ -21,7 +22,7 @@ import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { StateIcon } from "./stateIcons";
 import { chatsIn } from "./target";
-import { TaskRow, type Row, type RowPr } from "./TaskRow";
+import { TaskRow, type Row, type RowEvent } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 import { EmptyState } from "./ui/EmptyState";
@@ -80,29 +81,34 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
     const status = STATUS[group];
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    const prs = worktreePath ? prsOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, repeats, at, since, status, group: groupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, prs };
+    const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
+    return { kind: "local", chat, worktreePath, repeats, at, since, status, group: groupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, prs: remotePrs(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: groupOf(STATUS[task.status]), status: STATUS[task.status], repeats: null, at: task.updatedAt, since: task.createdAt, person: task.creatorName, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
   const archived = projects.flatMap((p) => archivedOf(state, p)).map(({ chat, worktreePath }): Row => {
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
-    return { kind: "local", chat, worktreePath, repeats: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread: false, prs: [] };
+    return { kind: "local", chat, worktreePath, repeats: null, at: chat.archivedAt ?? chat.updatedAt, since: chat.startedAt ?? chat.createdAt, status: "backlog", group: "archived", key: chat.id, title: chat.title, person: me ?? chat.creator?.name ?? null, shared, priority: chat.priority, rank: chat.rank ?? null, place: placeOf(chat.projectId), unread: false, history: [] };
   });
   return [...local, ...remote, ...archived].sort(byOrder);
 }
 
-/** A task's pull requests, newest first: its worktree's (its branch's, its earlier branches'), and its agents' branches'. */
-function prsOf(projects: Project[], statuses: Statuses, task: string): RowPr[] {
-  const branches = projects.flatMap((p) => p.worktrees).filter((w) => w.task === task);
-  const all = [task, ...branches.map((w) => w.path)].flatMap((path) => statuses[path]?.prs ?? []);
-  return all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).sort((a, b) => b.createdAt - a.createdAt);
+/**
+ * A task's history, newest first: its worktree's and its agents' branches' pushes (its earlier branches' too), and their pull
+ * requests, each once, when it was merged (else opened).
+ */
+function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
+  const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
+  const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
+  const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
+  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
+  return [...pushes, ...prs].sort((a, b) => b.at - a.at);
 }
 
-/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done. */
-const remotePrs = (task: RemoteTask): RowPr[] =>
-  task.prNumber && task.prUrl ? [{ number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false }] : [];
+/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
+const remoteHistory = (task: RemoteTask): RowEvent[] =>
+  task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
 
 /**
  * A task's facts at its title bar's right, as its row on the board has them: its priority (No priority till it has one, its
@@ -155,12 +161,22 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry, { s
   ];
 }
 
-/** A started task's lines not committed (+N −M), its agents' branches' too. */
+/**
+ * A started task's lines (+N −M), each worktree's as its tab counts them: the Swarm Manager's, or its agents' branches'
+ * added up, whichever's more (what an agent's merged into the task's branch is the Swarm Manager's too: never counted twice).
+ */
 function linesOfRow(row: Row, { projects, statuses }: MenuContext): ReactNode {
   if (row.kind !== "local" || !row.worktreePath || row.group === "archived") return null;
   const task = row.worktreePath;
-  const branches = projects.flatMap((p) => p.worktrees).filter((w) => w.task === task);
-  return <LineCounts lines={linesOf(statuses, [task, ...branches.map((w) => w.path)])} />;
+  const own = linesOf(statuses[task]);
+  const agents = projects
+    .flatMap((p) => p.worktrees)
+    .filter((w) => w.task === task)
+    .reduce((all, w) => {
+      const lines = linesOf(statuses[w.path]);
+      return { added: all.added + lines.added, removed: all.removed + lines.removed };
+    }, { added: 0, removed: 0 });
+  return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
 }
 
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */
@@ -172,6 +188,13 @@ function openPr(row: Row, url: string, actions: BoardActions) {
     actions.openChat(id);
     actions.openBesideChat(id, (panes) => openSide(panes, "pr", url));
   });
+}
+
+/** A push in its history: its Changes beside its chat (a teammate's task has none here). */
+function openChanges(row: Row, actions: BoardActions) {
+  if (row.kind === "remote") return;
+  actions.openChat(row.chat.id);
+  actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "changes"));
 }
 
 /**
@@ -279,6 +302,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
                     else actions.openChat(row.chat.id);
                   }}
                   onOpenPr={(url) => openPr(row, url, actions)}
+                  onOpenChanges={() => openChanges(row, actions)}
                   lines={linesOfRow(row, context)}
                 />
               )}

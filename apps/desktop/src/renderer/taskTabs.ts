@@ -7,8 +7,9 @@ import type { ShellActions } from "./shellActions";
 const NO_LINES = { added: 0, removed: 0 };
 
 /**
- * A tab's lines (docs/design.md, Tabs): its own worktree's alone, its branch's since it left its base; none till its status
- * is read (one being made has none); merged, only what's not committed since (its work's gone where it goes).
+ * A tab's lines (docs/design.md, Tabs), and each worktree's in its task's row: its own worktree's alone, its branch's since it
+ * left its base; none till its status is read (one being made has none); merged, only what's not committed since (its work's
+ * gone where it goes).
  */
 export function linesOf(status: WorktreeStatus | undefined): { added: number; removed: number } {
   if (!status) return NO_LINES;

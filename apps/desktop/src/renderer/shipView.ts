@@ -30,9 +30,6 @@ export function workOf(statuses: Record<string, WorktreeStatus> | undefined, wor
 /** What a click on it does: a step asked of its agent, its run begun, or nothing (its run's at it; or, `none`, its mode has nothing to do). */
 export type ShipAction = { do: "push" } | { do: "open" } | { do: "merge"; number: number } | { do: "start" } | { do: "wait" } | { do: "none" };
 
-/** Every word the button can say: it's as wide as the widest, whatever it says, so picking another mode moves nothing. */
-export const SHIP_WORDS = ["Push", "Auto-push", "Create PR", "Merge PR", "Auto-PR", "Auto-merge"];
-
 export interface ShipView {
   label: string;
   icon: "push" | "pr" | "merge";

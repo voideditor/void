@@ -391,7 +391,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
    * request's files shown beside it as they were.
    */
-  /** The task's row on the board: its pull request's button, See PR, the open one's icon (the next step's the pill's, in the task). */
+  /** The task's row on the board: See history, the open pull request's icon (the next step's the pill's, in the task). */
   const rowAction = async () => {
     await showKanban();
     await feature.locator(".row-pr").waitFor({ timeout: 10000 }).catch(() => {});
@@ -404,8 +404,8 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   };
   let next = await rowAction();
   check(
-    next === "See PR open",
-    "the task's row on the board shows its pull request: See PR, the open one's icon",
+    next === "See history open",
+    "the task's row on the board shows its history: See history, the open pull request's icon",
     next,
   );
 
@@ -508,7 +508,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check((await page.locator(".pr-comment.pending").count()) === 1 && (await page.locator(".pr-review-bar").innerText()).includes("1 pending comment"), "deleting one and cancelling another leaves one pending", await page.locator(".pr-review-bar").innerText());
   next = await rowAction();
   check(
-    next === "See PR open",
+    next === "See history open",
     "and still does, its review's comments pending in the task",
     next,
   );

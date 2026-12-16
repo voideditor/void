@@ -482,23 +482,39 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("ship-push");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
-    // Auto-merge picked: its own look (design 289); its flourish once, caught mid-way in each theme (shot's own wait would
-    // miss it), then still; then Create PR again.
+    // Auto-merge picked: its own look (design 289); its flourish once, held still at a few moments in each theme (around the
+    // button: shot's own wait would miss it), then let go to end; then Create PR again.
     const pickMode = async (key) => {
       await page.click(".composer-suggestion .ship-button-more");
       await page.locator(".ship-menu").waitFor();
       await page.keyboard.press(key);
       await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
     };
+    const flourishAt = (ms) =>
+      page.evaluate((t) => {
+        for (const a of document.querySelector(".composer-suggestion .ship-button").getAnimations({ subtree: true })) {
+          if (t === null) a.play();
+          else {
+            a.pause();
+            a.currentTime = t;
+          }
+        }
+      }, ms);
     for (const mode of ["light", "dark"]) {
       if (ONLY.length && !ONLY.includes("ship-sky-flourish")) break;
       await theme(mode);
       await sleep(350);
       await pickMode("5");
-      await sleep(230);
-      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
-      fs.writeFileSync(path.join(OUT, `ship-sky-flourish-${mode}.png`), Buffer.from(png, "base64"));
-      await sleep(900);
+      const box = await page.locator(".composer-suggestion .ship-button").boundingBox();
+      const rect = { x: Math.round(box.x - 40), y: Math.round(box.y - 16), width: Math.round(box.width + 80), height: Math.round(box.height + 32) };
+      for (const ms of [0, 120, 300, 600]) {
+        await flourishAt(ms);
+        await sleep(80);
+        const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), rect);
+        fs.writeFileSync(path.join(OUT, `ship-sky-flourish-${mode}-${ms}ms.png`), Buffer.from(png, "base64"));
+      }
+      await flourishAt(null);
+      await sleep(1100);
       await pickMode("3");
     }
     await theme("light");

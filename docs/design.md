@@ -254,8 +254,8 @@ that go by themselves to their end, in their own look (design 289): the void's i
 whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
 still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks), and
 along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away);
-picked, once, it comes in like a sticker (1s; none with reduced motion): a hair bigger (1.035) and back, its stars coming
-up, a stripe crossing it, neutral (white on the black ink, a soft grey on the whitish one: no color moves, no glow). Only
+picked, once, it comes in like a sticker pressed on (1s; none with reduced motion): big at first (1.1), settling to its
+size and never past it, its stars coming up, a stripe crossing it, neutral (white on the black ink, a soft grey on the whitish one: no color moves, no glow). Only
 sizes, opacities and the stripe's place move, which the compositor runs off the page's thread (nothing repainted, so the
 page's own work never stalls it); the stripe's there only while it runs, and once it's ended nothing's left running; its
 star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all CSS (no canvas, no

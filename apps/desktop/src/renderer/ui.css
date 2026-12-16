@@ -1555,8 +1555,8 @@
 }
 
 /*
- * Picked, once (1s; none where motion's reduced): it comes in like a sticker, a hair bigger (1.035) and back, as its stars
- * come up and a stripe crosses it, neutral (white on the ink, a soft grey on the light one: no color moves). Only sizes,
+ * Picked, once (1s; none where motion's reduced): it comes in like a sticker pressed on, big at first (1.1) and settling to
+ * its size, never past it, as its stars come up and a stripe crosses it, neutral (white on the ink, a soft grey on the light one: no color moves). Only sizes,
  * opacities and the stripe's place change, which the compositor runs off the page's thread (nothing repainted, so the
  * page's own work never stalls it); the stripe's there only while it runs, and once it's ended nothing's left running.
  */
@@ -1580,8 +1580,8 @@
 }
 
 @keyframes ship-pop {
-  35% {
-    transform: scale(1.035);
+  from {
+    transform: scale(1.1);
   }
 }
 

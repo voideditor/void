@@ -1,9 +1,9 @@
 import { powerSaveBlocker } from "electron";
 import { replyingThreads } from "./ai";
+import { runningSubagents } from "./backgroundChats";
 import { dataFile } from "./data";
 import type { Handlers } from "./ipc";
 import { pendingRequests } from "./requests";
-import { runningSubagents } from "./tasks";
 
 /**
  * Settings › Toggles' While agents are running, Caffeinate or Don’t caffeinate (caffeinate.json; Caffeinate unless it's set

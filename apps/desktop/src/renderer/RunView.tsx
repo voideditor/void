@@ -71,7 +71,10 @@ function settled(log: UIMessage, item: WorkItem): UIMessage {
   return { ...log, parts };
 }
 
-/** A background agent's or command's page: its steps and words as they come (read each second while it goes), or its terminal (read four times a second). */
+/**
+ * A background agent's or command's page: its chat (what it was asked, its turns, the one going as it's written), read each
+ * second while it goes; or its terminal (read four times a second).
+ */
 export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: string; cwd: string | null; onOpenFile: OpenFile }) {
   const { data } = useQuery({
     queryKey: ["task-log", chat, id],
@@ -95,9 +98,11 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
       </div>
     );
   }
+  // Its chat (agent/agents.ts), its last reply settled once it's ended; or, from before agents were chats, its one reply.
+  const turns = data?.chat?.map((m, i, all) => (i === all.length - 1 && m.role === "assistant" ? settled(m, data.item) : m));
   return (
     <RunView head={data && <WorkHead item={data.item} />} cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined}>
-      {data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
+      {turns ? <MessageList messages={turns} openCalls /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
     </RunView>
   );
 }

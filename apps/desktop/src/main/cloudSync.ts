@@ -1,11 +1,11 @@
 import type { UIMessage } from "ai";
 import { taskStatus } from "../shared/kanban";
-import { isSideChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
+import { isAside, type Team, type Thread, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
+import { runningSubagents } from "./backgroundChats";
 import { exec } from "./children";
 import { store } from "./data";
 import { pendingRequests } from "./requests";
-import { runningSubagents } from "./tasks";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
@@ -97,7 +97,7 @@ async function sharedTasks() {
   const [threads, { branches }, projects] = await Promise.all([store.threads(), store.layout(), gitHubProjects()]);
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat).
-    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isSideChat(t));
+    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isAside(t));
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.

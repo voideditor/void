@@ -1051,21 +1051,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. Only the Swarm Manager and reviewers have specs: an agent's chat has no Spec
   note, and its prompt no spec file. An agent the Swarm Manager starts (start_agent) is a plain chat too, on a branch of its
-  own, its worktree its own; both are told so (the manager, in start_agent's description and its prompt; the agent, in its
-  prompt). start_agent takes a model too, any the user has: its chat's. Each turn of its the Swarm Manager began (start_agent, message_agent) ends with its report in the Swarm Manager's
-  chat (`main/agent/branches.ts`, `main/agent/reports.ts`), the app's, not the user's: "[agent report] Add the page
-  finished", then the agent as list_agents has it (its chat's and previews' links, its branch, its commits and uncommitted
-  files, its last reply quoted). Reports are held till none of the turns the Swarm Manager began goes on, then come together,
-  starting one turn of its (as Claude's sessions' notes wake the one that started them), or, while it's replying, once it's
-  done, unless list_agents, wait_for_agents or stop_agent showed it the agent since (that reply stopped by the user, they wait
-  for its next); none for a turn the user began in the agent's tab, or stopped; a turn that leaves background agents at work
-  goes on till their reports (A chat's messages) have been taken in. The Swarm Manager waits for one alone (wait_for_agents,
-  by its name) when another's work waits on it. message_agent sent while the agent replies waits for its turn's end, not
-  into it (as a report would); stop_agent stops its turn (as its tab's Stop) and the background agents and commands it
-  started (not its previews), no report after. An agent messages its Swarm Manager as it works (message_manager): "[agent
-  report] Add the page says", its chat's link, then its message quoted, which starts the Swarm Manager's turn at once (or,
-  while it's replying, once it's done), not held with the reports. In Chat view, a line (`Fold`, `.agent-report`: `Sparkles`, a background
-  command's `SquareTerminal`; the agent named as its tab is, and how its turn ended, or that it says something: "Agent 1 finished", "Agent 1 says") that opens to the rest, in the box a compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
+  own, its worktree its own, which tells it and its manager so; how they talk, and its report, are Agents'. In Chat view, a
+  report or line of an agent's is a line (`Fold`, `.agent-report`: `Sparkles`, a background command's `SquareTerminal`; the
+  agent named as its tab is, a background agent "Background agent" and its title, then how its turn ended, or that it says
+  something: "Agent 1 finished", "Agent 1 says", "Agent 1 was stopped by the user") that opens to the rest, in the box a
+  compaction's has; nothing in Spec view. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
@@ -1094,6 +1084,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   app's own part is in Settings › Skills), is its Spec note (below). There's no Tests tab. Each of its tabs (Swarm
   Manager, each agent, each reviewer) has its own column beside it, its folder that tab's worktree (The side column); a
   side chat in one is no tab of the task's (A side chat).
+- **Agents** (`main/agent/agents.ts`, `agentTools.ts`, `reports.ts`): every agent's a chat its parent started (`Thread.parentId`),
+  built the same way, two kinds: an agent (start_agent, the Swarm Manager's only: a tab on its task's page, on a branch of its
+  own) and a background agent (start_background_agent, any chat's but a background agent's or a reviewer's: `role`
+  "background", no tab, never among the state's chats; a card in its parent's Background tab, its page its chat; in its
+  parent's worktree, or, worktree new, a git worktree of its own off its parent's last commit, in the app's own folder, never
+  among a project's worktrees, which lives as long as its chat; read_only, its reading and searching tools alone; wait, its
+  parent's turn waits on it, its report that call's result, its card not on the list). Both take a title (its name, unique
+  among its parent's), a prompt, fork (its chat starts as a copy of its parent's, then the prompt) and a model (any the user
+  has). Two levels: the Swarm Manager's agents and background agents, their background agents; a background agent starts
+  nothing and asks the user nothing (its approvals are asked in its parent's chat, as a background agent's call). A parent
+  reaches its own children, by id, title or tab's name: message_agent (a busy one takes it in at its next tool call; an idle
+  or stopped one, it starts its turn), stop_agent (its turn only, as its Stop would: what it started goes on), kill_agent (it
+  and all under it stopped and archived, its chat, worktree and branch kept), list_agents (its children: kind, how each stands
+  and who stopped it, its background agents at work, its recap and final message, link, previews, its own worktree's branch,
+  commits and uncommitted files; family, every agent of its family, each how it's related). A child reaches its parent:
+  message_parent ("[agent report] Add the page says", at its next tool call or starting its turn) and its report, the app's,
+  as a turn its parent began (its start, message_agent: `owed`) ends: "[agent report] Add the page finished" (failed, is
+  waiting on the user), its chat's link or a background agent's id, its previews, its branch, then its recap (wrap_up, which
+  it ends each turn with) and its final message, quoted. Reports are held till none of the turns the parent began goes on,
+  then come together, starting one turn of its (as Claude's sessions' notes wake the one that started them); while it's
+  replying, once it's done. A child with background agents at work isn't done till their reports are in and that turn's
+  over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
+  parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
+  killed, nothing. A stopped chat (`Thread.stopped`: when, by whom) stays so: nothing but a message from you or its parent
+  starts it again, reports to it waiting in its chat meanwhile. A background agent's commands left running stop as its turn
+  ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
 - **A bot** (`BotPage`): one of a project's PR reviewers (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
@@ -1177,13 +1193,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tab of the column beside it (Running), only
   to read, under its bar (Back, Background › its name: a background agent's what it's for; a command's preview, in
-  `--font-mono`; a review's bot's robot and name): a background agent's (every agent a chat's agent starts with the agent
-  tool, the ones its reply waits on too), a background command's, or a review's. Atop it, its line, a list item's (28 tall,
+  `--font-mono`; a review's bot's robot and name): a background agent's (Agents: its chat, the ones its parent's turn waited
+  on too), a background command's, or a review's. Atop it, its line, a list item's (28 tall,
   its words 8 in): for a background agent or command, its state's icon (turning while it goes; then `CircleCheck` in
   `--added`, or `CircleX` in `--removed`), how it stands (Working, Running; Done, Failed, Stopped, Exited with 1; `--muted`),
   and how long (`--faint`, ticking while it goes), no Stop (that's its card's); for a review, its verdict, the commit and
-  when. Under it, what it did: a background agent's reply as a chat's, as a chat with no input box,
-  kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
+  when. Under it, what it did: a background agent's chat (what it was asked, then its turns, the one
+  going as it's written), as a chat with no input box, kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
   what it found (a Block: its verdict's icon and its line; for a fail, all of it under them; canceled, "Canceled: a newer
   commit was created") and its chat (the commit and its files it was given, what it read: the commit's changes, files; its
@@ -1192,8 +1208,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read: the command after a prompt (`$`, dimmed), then what it printed, as a
   terminal shows it (its colors, its lines written over), read four times a second while it runs, following what comes
   while it's at its end. Opened from its card in the Background tab, its line in the chat, or
-  (a review) its card in its bot's Runs. Only for this run of the app: the app restarted, a background agent's or command's is
-  gone (what its report said, or check_background gave, stays in the chat).
+  (a review) its card in its bot's Runs. A background agent's stays (it's a chat); a command's is only for this run of the app:
+  the app restarted, it's gone (what its report said, or check_background gave, stays in the chat).
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
   (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its branch's lines at
@@ -1273,21 +1289,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   before it's drawn so it never shows unfolded first), the name typed with it in the task box atop it, bold, no bigger
   (`.message-title`; the agent gets it first). There's no spec and no note in chat mode, anywhere: a reviewer's
   instructions are its first message too (and what's typed to it later, more of them). Every agent a chat's agent starts with
-  start_background_agent is a background agent (in words the user sees: none's called a subagent), its reply waiting on one
-  started without run_in_background. Its options: worktree new, a git worktree of its own off the chat's last commit (not its
-  uncommitted changes), in the app's own folder (`main/backgroundWorktrees.ts`, never shown as a project's worktrees, as
-  reviews' aren't), deleted as it ends if it changed nothing there, else kept, its report ending with where and its branch to
-  merge, till its chat's deleted; model and effort, its own, of its chat's kind (an API key's, or the same coding agent's;
-  one it hasn't turned away, saying which it has); read_only, its reading and searching tools alone, told so. One that's
-  ended (finished, failed or stopped) takes a follow-up
-  (message_background_agent, by its id): it goes on with its conversation, set up as it was (in its kept worktree) (an API key model's, its messages; a coding
-  agent's, whose own isn't kept, what it was asked, did and said, as text), in a run (an id, a Running tab) of its own,
-  waited for or in the background as a first one is; one still at work takes none, saying so. One in the background
-  (start_background_agent's or message_background_agent's run_in_background) reports as it ends, in either mode, as a task's agent does to its
-  Swarm Manager (A task): a message of the app's, not the user's (`main/agent/reports.ts`), "[agent report] Background agent
-  Read the docs finished" (or failed), then its id (bg-1, bg-2…) and its report quoted, which starts the chat's next turn,
-  or, while it's replying, comes once it's done, unless check_background gave it the report since (that reply stopped by the
-  user, it waits for its next); none for one stopped (stop_background, its chat archived or deleted). A command its agent ran in
+  start_background_agent is a background agent (in words the user sees: none's called a subagent; Agents). A command its agent ran in
   the background (bash's run_in_background) reports the same way when it ends on its own: "[agent report] Background command
   "npm test" failed (exit code 1)" (finished, with exit code 0; was killed, and by what signal, if one ended it), then its
   id, all of its command if that line cut it short, and the last 30 lines of what it printed (no colors, its

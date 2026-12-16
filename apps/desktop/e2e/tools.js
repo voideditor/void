@@ -532,7 +532,7 @@ const server = http.createServer((req, res) => {
   check((await replyText(reply)).includes("Make the login page blue"), "read_chat reads one", await replyText(reply));
 
   // ---- a background agent (a subagent its reply waits on)
-  ({ saved, reply } = await ask(tool("start_background_agent", { description: "Read the readme", prompt: view("README.md") })));
+  ({ saved, reply } = await ask(tool("start_background_agent", { title: "Read the readme", prompt: view("README.md"), wait: true })));
   check((await toolTitle(reply)) === "Background agent: Read the readme", "a background agent shows as one line", await toolTitle(reply));
   const sub = saved.parts.find((p) => p.type === "tool-start_background_agent");
   check(sub?.output?.report?.includes("hello world"), "it runs its own tool calls and reports back", sub?.output);

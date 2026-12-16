@@ -2,6 +2,7 @@ import type { FileUIPart } from "ai";
 import { gated, runs as actsAlone, settingValue, SHIP, SHIP_ASKS, type ShipRun, type ShipSettings, type ShipStage } from "../shared/ship";
 import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
 import { replyFailed, replyingThreads, specSent } from "./ai";
+import { runningSubagents } from "./backgroundChats";
 import { store } from "./data";
 import { git } from "./git";
 import { branchPullRequests, pullRequestChecks } from "./github";
@@ -14,7 +15,6 @@ import { dropRun, menuOpened, pickMode, saveRun, setSetting, shipState, wakeRuns
 import { skillText } from "./skills";
 import { loadState, stateChanged } from "./state";
 import { branchRefs, defaultBranchOf, worktreeChanged } from "./status";
-import { runningSubagents } from "./tasks";
 
 /**
  * What ships a task's work by itself (docs/design.md, Ship button), on this computer: a run of the mode picked for each task

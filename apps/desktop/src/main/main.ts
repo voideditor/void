@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
-import { branchTurnEnded, branchWorkStopped } from "./agent/branches";
+import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
 import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
@@ -89,6 +89,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     keepAwake();
   };
   const ai = await registerAiIpc(store, changed);
+  // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
+  await afterRestart(store).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   registerReviews({ say, replying: replyingThreads, failed: replyFailed });
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
@@ -96,8 +98,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
     // What ships its task by itself (ship.ts): its run's next step, or its run begun.
     void shipReplyEnded(threadId).catch((err: unknown) => console.error("Shipping a task failed:", err));
-    // The agents' reports held for it as it replied, and a branch's agent's own (agent/reports.ts, agent/branches.ts).
-    void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
+    // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
+    void agentTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));
   });
   startPrReviews();
   watchPullRequestReviews();
@@ -106,7 +108,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
   store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forget(thread.id, [thread.worktreePath, project?.path])));
-  // A chat deleted: the worktrees its background agents kept too (backgroundWorktrees.ts).
+  // A chat deleted: a background agent's own worktree too (backgroundWorktrees.ts).
   store.onDelete((thread) => void liveProject(thread.projectId).catch(() => null).then((project) => forgetBackgroundWorktrees(thread, project?.path)));
   // What a command run from a chat's reply printed, for that chat's agent (agent/reports.ts).
   onCommandRan(terminalRan);
@@ -134,10 +136,9 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await caffeinateHandlers()),
     ...skillHandlers,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
-    taskLog: workLog,
+    taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {
-      await stopWork(threadId, id);
-      await branchWorkStopped(threadId);
+      if (!(await stopBackground(store, threadId, id))) await stopWork(threadId, id);
     },
     openExternal: async (url) => {
       if (/^https?:\/\//i.test(url)) await shell.openExternal(url);

@@ -90,7 +90,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- a command and a background agent, in the background: one line over the input box, how many of each
   await ask(tool("bash", { command: "for i in $(seq 1 20); do echo tick-$i; sleep 0.2; done; sleep 60.4471", run_in_background: true }));
   const command = resultOf("bash")?.id;
-  await ask(tool("start_background_agent", { description: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n"), run_in_background: true }));
+  await ask(tool("start_background_agent", { title: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n") }));
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
   const recap = await strip.evaluate((s) => ({ spins: !!s.querySelector(".running-line > .spin"), arrow: !!s.querySelector(".running-line > .lucide-arrow-up-right"), rows: s.querySelectorAll(".list-item").length }));
@@ -255,7 +255,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(checkedOutput.includes("tick-1"), "check_background's line opens to the command's output", checkedOutput.slice(0, 200));
 
   // ---- a background agent its reply waits on: its line opens its page too, its steps and report; then it's under Past
-  await ask(tool("start_background_agent", { description: "Read the readme", prompt: view("README.md") }));
+  await ask(tool("start_background_agent", { title: "Read the readme", prompt: view("README.md"), wait: true }));
   await chatPane.locator(".tool-call[data-work]", { hasText: "Background agent: Read the readme" }).locator(".tool-call-head").click();
   const waited = await until(async () => {
     const text = await page.locator(".side-body .running-item .run-view").innerText().catch(() => "");

@@ -15,7 +15,7 @@ import { linesOf, textOf } from "./transcript";
 export type Teams = "current" | "all";
 
 /** What a chat is in its task: the task's own (its first chat, its Swarm Manager's), an agent's, a reviewer's, a side chat. */
-export type ChatKind = "task" | "agent" | "reviewer" | "side";
+export type ChatKind = "task" | "agent" | "reviewer" | "side" | "background";
 
 /** What the chat tools narrow to, each left out for all: whose, which teams, project, branch, status, kind, title, when. */
 export interface ChatFilters {

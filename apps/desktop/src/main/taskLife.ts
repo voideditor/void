@@ -1,5 +1,5 @@
 import { moveTo } from "../shared/kanban";
-import { isSideChat, type Thread, type Worktree } from "../shared/types";
+import { isAside, type Thread, type Worktree } from "../shared/types";
 import { exec } from "./children";
 import { store } from "./data";
 import { git } from "./git";
@@ -20,10 +20,10 @@ export function finished(threadId: string): Promise<void> {
   return store.update(threadId, (t) => void (t.finishedAt = Date.now())).catch(() => {});
 }
 
-/** The user wrote in a chat (not a side chat): its task's not done any more, nor shelved in the Backlog or Todo: in progress. */
+/** The user wrote in a chat (not a side chat, nor a background agent's): its task's not done any more, nor shelved in the Backlog or Todo: in progress. */
 export async function written(threadId: string): Promise<void> {
   const thread = await store.need(threadId);
-  if (!isSideChat(thread)) await reopen(thread);
+  if (!isAside(thread)) await reopen(thread);
 }
 
 /**
@@ -32,7 +32,7 @@ export async function written(threadId: string): Promise<void> {
  */
 export async function goOnPastMerge(threadId: string): Promise<void> {
   const thread = await store.need(threadId);
-  if (!isSideChat(thread)) await pastMerged(thread).catch((err: unknown) => console.error("couldn't go on past a merged pull request:", err));
+  if (!isAside(thread)) await pastMerged(thread).catch((err: unknown) => console.error("couldn't go on past a merged pull request:", err));
 }
 
 /** Its task's chats: in its worktree or its branches' (a repository's), else linked to its own chat. */

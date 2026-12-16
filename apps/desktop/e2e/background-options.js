@@ -1,9 +1,8 @@
-// A background agent's options (docs/design.md, A chat's messages) through the mock model (--mock-ai), in the built desktop app,
-// hidden: worktree "new" gives it a git worktree of its own off the chat's last commit, in the app's own folder, never in the
-// sidebar; one it commits in is kept, its report saying where and its branch to merge; a follow-up goes on in it; one it
-// changes nothing in is deleted as it ends; the chat deleted, what it kept goes too. model and effort: its own, the chat's
-// kind's, one it doesn't have turned away. read_only: it's told it only reads, and has no tool to run a command with. And the
-// Swarm Manager's start_agent with a model: the agent's chat on it.
+// A background agent's options (docs/design.md, Agents) through the mock model (--mock-ai), in the built desktop app, hidden:
+// worktree "new" gives it a git worktree of its own off the chat's last commit, in the app's own folder, never in the sidebar,
+// its report giving its branch and the commits on it; a message to it goes on there, and it lives as long as its chat, which
+// deleted takes it, branch and all. model: any the user has, one they haven't turned away. read_only: it's told it only reads,
+// and has no tool to run a command with. And the Swarm Manager's start_agent with a model: the agent's chat on it.
 // Usage: node e2e/background-options.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -93,48 +92,38 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   const mine = settings.models.find((m) => m.id === saved(M)?.model) ?? settings.models.find((m) => m.id === settings.model);
   const other = settings.models.find((m) => m.id !== mine.id && m.provider === mine.provider);
 
-  // ---- worktree "new", committing: kept, its report saying where; its branch has its commit; this worktree hasn't it
-  let r = await ask(tool("start_background_agent", { description: "Add a file", prompt: tool("bash", { command: "printf 'from bg' > bg.txt && git add bg.txt && git commit -qm 'Add bg'" }), worktree: "new" }), "start_background_agent");
-  const kept = /\[Its worktree, kept: (\S+), on branch (\S+) \(1 commit, 0 uncommitted files\)\. Merge that branch to take its work\.\]$/.exec(r.out?.report ?? "");
-  const [, made = "", branch = ""] = kept ?? [];
-  check(!!kept && /^waited-\d+$/.test(r.out.id), "worktree new: kept once it commits, its report saying where, on what branch, and to merge it", r);
-  check(background(made) && made.includes(`${path.sep}${M}${path.sep}`) && fs.existsSync(path.join(made, "bg.txt")) && !fs.existsSync(path.join(REPO, "bg.txt")), "in the app's own folder, under its chat; its change there, not in the chat's worktree", { made });
+  // ---- worktree "new", committing: its own worktree off the chat's last commit, in the app's own folder, its report giving
+  // its branch and its commit; this worktree hasn't it
+  let r = await ask(tool("start_background_agent", { title: "Add a file", prompt: tool("bash", { command: "printf 'from bg' > bg.txt && git add bg.txt && git commit -qm 'Add bg'" }), worktree: "new", wait: true }), "start_background_agent");
+  const adder = threads().find((t) => t.role === "background" && t.title === "Add a file");
+  const made = adder?.worktreePath ?? "";
+  const branch = adder?.worktreeLabel ?? "";
+  check(r.out?.report?.includes(`- Branch: ${branch} (1 commit your branch doesn't have, 0 uncommitted files)`) && r.out.id === adder?.id, "worktree new: its report gives its branch, and the commit on it", r);
+  check(background(made) && made.includes(`${path.sep}${adder?.id}${path.sep}`) && fs.existsSync(path.join(made, "bg.txt")) && !fs.existsSync(path.join(REPO, "bg.txt")), "in the app's own folder, under its chat; its change there, not in the chat's worktree", { made });
   check(git(MAIN, "log", "-1", "--format=%s", branch) === "Add bg" && git(MAIN, "merge-base", branch, "work") === git(REPO, "rev-parse", "HEAD"), "its branch has its commit, off the chat's last commit", { branch });
   const shown = await page.evaluate(() => window.api.getState().then((s) => s.projects.flatMap((p) => (p.worktrees ?? []).map((w) => w.path))));
   check(shown.includes(REPO) && !shown.some(background), "never among the project's worktrees in the sidebar", shown);
 
-  // ---- a follow-up goes on in it
-  r = await ask(tool("message_background_agent", { id: r.out.id, message: tool("bash", { command: "basename $(pwd) && git log -1 --format=%s" }) }), "message_background_agent");
-  check(r.out?.report?.includes(path.basename(made)) && r.out.report.includes("Add bg") && r.out.report.includes(`[Its worktree, kept: ${made}, on branch ${branch}`), "a follow-up goes on in its worktree, as it left it", r);
+  // ---- a message to it goes on in its worktree, as it left it (it lives as long as its chat)
+  r = await ask(`${tool("message_agent", { agent: "Add a file", message: tool("bash", { command: "basename $(pwd) && git log -1 --format=%s" }) })}`, "message_agent");
+  const going = await until(() => saved(M).messages.findLast((m) => m.text.startsWith("[agent report] Background agent Add a file finished")), "its report again", 30000);
+  check(going.text.includes(path.basename(made)) && going.text.includes("Add bg") && listed().includes(made), "a message to it goes on in its worktree, which stays as long as its chat", going.text.slice(0, 600));
 
-  // ---- worktree "new", changing nothing: deleted as it ends, its report saying nothing of it
-  const before = listed().filter(background).length;
-  r = await ask(tool("start_background_agent", { description: "Just look", prompt: "Say hi", worktree: "new" }), "start_background_agent");
-  check(r.out?.report?.includes("> Say hi") && !r.out.report.includes("Its worktree") && listed().filter(background).length === before, "one it changes nothing in: deleted as it ends, nothing said of it", { r, worktrees: listed() });
-
-  // ---- model and effort: its own, of the chat's kind; one it hasn't, turned away
-  r = await ask(tool("start_background_agent", { description: "Mine", prompt: "Say hi" }), "start_background_agent");
-  const own = r.out?.report;
-  r = await ask(tool("start_background_agent", { description: "Another", prompt: "Say hi", model: other.id }), "start_background_agent");
-  check(own?.startsWith(`**${mine.label}** (mock)`) && r.out?.report?.startsWith(`**${other.label}** (mock)`), "model: by default the chat's; given one, that one", { own: own?.slice(0, 60), other: r.out?.report?.slice(0, 60) });
+  // ---- model: its own (any the user has); one they haven't, turned away
+  r = await ask(tool("start_background_agent", { title: "Mine", prompt: "Say hi", wait: true }), "start_background_agent");
+  const own = r.out?.report ?? "";
+  r = await ask(tool("start_background_agent", { title: "Another", prompt: "Say hi", model: other.id, wait: true }), "start_background_agent");
+  check(own.includes(`> **${mine.label}** (mock)`) && r.out?.report?.includes(`> **${other.label}** (mock)`) && threads().find((t) => t.title === "Another")?.model === other.id, "model: by default the chat's; given one, that one", { own: own.slice(0, 200), other: r.out?.report?.slice(0, 200) });
   failing = true;
-  r = await ask(tool("start_background_agent", { description: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_background_agent");
-  check(r.error?.includes("There's no model no-such-model for a background agent here") && r.error.includes(other.id), "a model it hasn't: turned away, saying which it has", r);
-  const effort = other.efforts.find((e) => e !== other.defaultEffort) ?? other.efforts[0];
-  if (effort) {
-    r = await ask(tool("start_background_agent", { description: "Think less", prompt: "/options", model: other.id, effort }), "start_background_agent");
-    check(r.out?.report?.includes(`"effort":"${effort}"`), "effort: how hard it thinks, as its model's asked", r.out?.report);
-  }
-  const untaken = ["none", "low", "medium", "high", "xhigh", "max"].find((e) => !mine.efforts.includes(e));
-  r = await ask(tool("start_background_agent", { description: "Odd effort", prompt: "Say hi", effort: untaken }), "start_background_agent");
-  check(r.error?.includes(`doesn't take effort ${untaken}`), "an effort its model doesn't take: turned away", r);
+  r = await ask(tool("start_background_agent", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_background_agent");
   failing = false;
+  check(r.error?.includes("There's no model no-such-model") && r.error.includes(other.id), "a model the user hasn't: turned away, saying which they have", r);
 
   // ---- read_only: told it only reads; no tool to run a command with
-  r = await ask(tool("start_background_agent", { description: "Only look", prompt: "/system", read_only: true }), "start_background_agent");
-  check(r.out?.report?.includes("You only read and search"), "read_only: it's told it only reads and searches", r.out?.report?.slice(-600));
+  r = await ask(tool("start_background_agent", { title: "Only look", prompt: "/system", read_only: true, wait: true }), "start_background_agent");
+  check(r.out?.report?.includes("You only read and search"), "read_only: it's told it only reads and searches", r.out?.report?.slice(-800));
   failing = true;
-  r = await ask(tool("start_background_agent", { description: "Try to write", prompt: tool("bash", { command: "touch ro.txt" }), read_only: true }), "start_background_agent");
+  r = await ask(tool("start_background_agent", { title: "Try to write", prompt: tool("bash", { command: "touch ro.txt" }), read_only: true, wait: true }), "start_background_agent");
   failing = false;
   check(!fs.existsSync(path.join(REPO, "ro.txt")), "and it can't run a command", r);
 

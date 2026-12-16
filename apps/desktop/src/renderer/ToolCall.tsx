@@ -138,7 +138,8 @@ const TOOLS: [string, Describe][] = [
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
-  ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "description task_name")}`)],
+  ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "title description task_name")}`)],
+  // An earlier version's follow-up to a background agent (message_agent's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user", questions],
@@ -186,7 +187,10 @@ const TOOLS: [string, Describe][] = [
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
   ["message_agent message_branch", on(MessagesSquare, "Message", (i) => pick(i, "agent branch"), clip)],
   ["stop_agent", on(X, "Stop", field("agent"), clip)],
-  ["message_manager", (i) => step(MessagesSquare, "Message", "the Swarm Manager", `the Swarm Manager: ${str(i.message)}`)],
+  ["kill_agent", on(X, "Close", field("agent"), clip)],
+  // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "its parent", `its parent: ${str(i.message)}`)],
+  ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));

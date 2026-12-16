@@ -32,4 +32,6 @@ export interface WorkLog {
   output: string;
   /** A background agent's reply so far, as a chat's: its words and tool calls. */
   log: UIMessage | null;
+  /** A background agent's chat (docs/design.md, Agents): what it was asked, then its turns, the one going as it's written. */
+  chat?: UIMessage[];
 }

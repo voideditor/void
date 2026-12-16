@@ -7,7 +7,7 @@ import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
 import { asText } from "../json";
-import { conductorCopies, isProgram, pathDirs } from "../which";
+import { isProgram, pathDirs } from "../which";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
 import { agentEnv, Calls, messageOf, notHere, notSignedIn, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
 
@@ -369,7 +369,7 @@ function fastTier(m: z.infer<typeof Listed>): string | undefined {
  * says once that's done (its login server, on this computer, waiting for the page meanwhile). Stopped, it's ended.
  */
 async function signIn({ env, signal, going, open }: SignIn): Promise<void> {
-  const file = await codexAt(env);
+  const file = codexAt(env);
   if (!file) throw notHere("Codex");
   signal.throwIfAborted();
   const codex = new RpcProcess({ name: "Codex", file, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
@@ -433,39 +433,16 @@ export function bundledCodex(): string | null {
   }
 }
 
-/** Where `codex` might be: the app's own, on PATH, in Codex's or ChatGPT's app, where installers put it, and Conductor's copies, newest first. */
+/** Where `codex` might be, as claude-code.ts's candidates are: the one the app comes with first (bundledCodex), then on PATH and where installers put it. */
 function candidates(env: Record<string, string>): (string | null)[] {
-  const home = os.homedir();
-  const apps = ["Codex", "ChatGPT"].map((name) => `/Applications/${name}.app/Contents/Resources/codex-cli/bin/codex`);
-  return [bundledCodex(), ...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), ...apps, path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex", ...conductorCopies("codex", "codex")];
-}
-
-/** A `codex --version`'s, OpenAI's own Codex CLI's ("codex-cli 0.172.0"): its three numbers; anything else, none. */
-const versionOf = (said: string): number[] | null => /codex-cli (\d+)\.(\d+)\.(\d+)/.exec(said)?.slice(1).map(Number) ?? null;
-const newer = (a: number[], b: number[]): boolean => {
-  const at = a.findIndex((n, i) => n !== b[i]);
-  return at >= 0 && (a[at] ?? 0) > (b[at] ?? 0);
-};
-
-/**
- * The codex to run (docs/design.md, Providers): of those here (candidates), the newest of OpenAI's own Codex CLI, never
- * just the first. The app's own (bundledCodex) is first of them, so it's the one run unless the user's own is newer (the
- * ChatGPT app's, Homebrew's, one on PATH), and as new, it's still the app's. npm's first codex (0.1.x, which an old nvm Node
- * can still put first on PATH) knows API keys alone, so it can't sign in with ChatGPT ("Set the environment variable
- * OPENAI_API_KEY"); it, and a copy whose install is broken, say no codex-cli version, so they're passed over.
- */
-export async function codexAt(env: Record<string, string>): Promise<string | null> {
   const checks = standIns(["codex"]);
-  if (checks) return checks.find(isProgram) ?? null;
-  const files = [...new Set(candidates(env).filter(isProgram))];
-  const versions = await Promise.all(files.map((file) => exec(file, ["--version"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => versionOf(done.stdout), () => null)));
-  let best: { file: string; version: number[] } | null = null;
-  for (const [i, file] of files.entries()) {
-    const version = versions[i];
-    if (version && (!best || newer(version, best.version))) best = { file, version };
-  }
-  return best?.file ?? null;
+  if (checks) return checks;
+  const home = os.homedir();
+  return [bundledCodex(), ...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex"];
 }
+
+/** The codex to run (docs/design.md, Providers): the app's own, as Claude Code's is; the first of the others only in a build without it. */
+export const codexAt = (env: Record<string, string>): string | null => candidates(env).find(isProgram) ?? null;
 
 export const codex: Agent = {
   id: "codex",
@@ -473,7 +450,7 @@ export const codex: Agent = {
   recommended: true,
   signIn,
   async find(env) {
-    const file = await codexAt(env);
+    const file = codexAt(env);
     if (!file) return null;
     // "Logged in using ChatGPT", or "... using an API key"; signed out, it fails.
     const status = await exec(file, ["login", "status"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => `${done.stdout}\n${done.stderr}`, () => null);

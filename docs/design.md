@@ -603,7 +603,8 @@ middle on to the right. `.divider.middle`, a word between two ways to do somethi
 
 ### Count — `.count`
 
-A number after words (a tab's, a menu choice's tag): 18 tall, `--radius-full`, `--text-xs` in `--muted` on `--bubble`.
+A number, or a word, after words (a tab's; a menu choice's tag, as Providers' Recommended), right after them: 18 tall,
+`--radius-full`, `--text-xs` in `--muted` on `--bubble`.
 
 ### Link — `.link`
 
@@ -1245,7 +1246,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Providers: each connected one's name, how it's signed in and its trash (`Trash2`, an icon button, "Remove" its tooltip),
   which asks first ("Remove OpenAI?", "Its models won’t be offered till it’s connected again.", Remove in red); then, at
   the right under them, + (`Plus`, Add provider), which opens the list
-  to pick one from (its search's ×, as Escape, goes back; with none connected, the list's always there), then the one
+  to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
+  after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the
+  list's always there), then the one
   picked's ways of signing in (its back button, as Escape, goes back to the list, what was typed dropped; + (`Plus`,
   Connect), alone, at the right). Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is

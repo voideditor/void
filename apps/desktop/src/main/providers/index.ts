@@ -87,7 +87,7 @@ export class Providers {
     const prefill = { env, profiles, project, azureCli };
     const providers = Object.values({ ...BUILT_IN, ...catalog }).sort((a, b) => rank(POPULAR, a.id) - rank(POPULAR, b.id) || a.name.localeCompare(b.name));
     return [
-      ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [], note: agent.signIn }] })),
+      ...AGENTS.map((agent): ProviderChoice => ({ id: agent.id, name: agent.name, agent: true, ...(agent.recommended && { recommended: true }), methods: [{ method: "cli", label: `Your ${agent.name} sign-in`, fields: [], note: agent.signIn }] })),
       ...providers.map((p): ProviderChoice => ({ id: p.id, name: p.name, ...(POPULAR.includes(p.id) && { popular: true }), methods: kindOf(p.id).methods(p, prefill) })),
       CUSTOM,
     ];

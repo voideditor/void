@@ -388,6 +388,7 @@ function candidates(env: Record<string, string>): string[] {
 export const codex: Agent = {
   id: "codex",
   name: "Codex",
+  recommended: true,
   signIn: "Run `codex login` in a terminal (it signs in with your ChatGPT plan), or sign in to the ChatGPT app, then connect it again.",
   async find(env) {
     const file = candidates(env).find(isProgram);

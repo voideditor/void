@@ -96,7 +96,10 @@ interface ConnectProviderProps extends Steps {
   onCancel?: (() => void) | undefined;
 }
 
-/** The providers to connect, searched, popular ones first, × at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in. */
+/**
+ * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names), ×
+ * at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in.
+ */
 function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
   useErrorPopup(choices.error, "Couldn’t load the providers");
@@ -119,6 +122,7 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
       {choices.data?.filter(shown).map((c) => (
         <Command.Item key={c.id} value={c.id} keywords={[c.name]} className="menu-item" onSelect={() => setChosen(c)}>
           <span className="label">{c.name}</span>
+          {c.recommended && <span className="count">Recommended</span>}
         </Command.Item>
       ))}
     </Command.Group>

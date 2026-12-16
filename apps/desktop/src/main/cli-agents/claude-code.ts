@@ -327,6 +327,7 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
 export const claudeCode: Agent = {
   id: "claude-code",
   name: "Claude Code",
+  recommended: true,
   signIn: "Run `claude auth login` in a terminal (it signs in with your Claude plan), then connect it again.",
   async find(env) {
     const file = candidates(env).find(isProgram);

@@ -1,6 +1,8 @@
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { app } from "electron";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
@@ -415,13 +417,27 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
   }
 }
 
-/** Where `codex` might be: on PATH, in Codex's or ChatGPT's app, where installers put it, and Conductor's copies, newest first. */
-function candidates(env: Record<string, string>): string[] {
-  const checks = standIns(["codex"]);
-  if (checks) return checks;
+/**
+ * The Codex CLI the app comes with (docs/design.md, Providers), as it does Claude Code (claude-code.ts's bundledClaude).
+ * Packaged, the app's own chip's, in its resources (electron-builder.yml, scripts/codex.mjs); from source, npm's for this
+ * machine (@openai/codex's, in vendor/<its target>/bin).
+ */
+export function bundledCodex(): string | null {
+  const name = process.platform === "win32" ? "codex.exe" : "codex";
+  if (app.isPackaged) return path.join(process.resourcesPath, "codex", name);
+  try {
+    const vendor = path.join(path.dirname(createRequire(require.resolve("@openai/codex/package.json")).resolve(`@openai/codex-${process.platform}-${process.arch}/package.json`)), "vendor");
+    return fs.readdirSync(vendor).map((target) => path.join(vendor, target, "bin", name)).find((file) => fs.existsSync(file)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where `codex` might be: the app's own, on PATH, in Codex's or ChatGPT's app, where installers put it, and Conductor's copies, newest first. */
+function candidates(env: Record<string, string>): (string | null)[] {
   const home = os.homedir();
-  const apps = ["Codex", "ChatGPT"].map((app) => `/Applications/${app}.app/Contents/Resources/codex-cli/bin/codex`);
-  return [...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), ...apps, path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex", ...conductorCopies("codex", "codex")];
+  const apps = ["Codex", "ChatGPT"].map((name) => `/Applications/${name}.app/Contents/Resources/codex-cli/bin/codex`);
+  return [bundledCodex(), ...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), ...apps, path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex", ...conductorCopies("codex", "codex")];
 }
 
 /** A `codex --version`'s, OpenAI's own Codex CLI's ("codex-cli 0.172.0"): its three numbers; anything else, none. */
@@ -433,9 +449,10 @@ const newer = (a: number[], b: number[]): boolean => {
 
 /**
  * The codex to run (docs/design.md, Providers): of those here (candidates), the newest of OpenAI's own Codex CLI, never
- * just the first. npm's first codex (0.1.x, which an old nvm Node can still put first on PATH) knows API keys alone, so it
- * can't sign in with ChatGPT ("Set the environment variable OPENAI_API_KEY"); it, and a copy whose install is broken, say no
- * codex-cli version, so they're passed over for the ChatGPT app's, Conductor's or Homebrew's.
+ * just the first. The app's own (bundledCodex) is first of them, so it's the one run unless the user's own is newer (the
+ * ChatGPT app's, Homebrew's, one on PATH), and as new, it's still the app's. npm's first codex (0.1.x, which an old nvm Node
+ * can still put first on PATH) knows API keys alone, so it can't sign in with ChatGPT ("Set the environment variable
+ * OPENAI_API_KEY"); it, and a copy whose install is broken, say no codex-cli version, so they're passed over.
  */
 export async function codexAt(env: Record<string, string>): Promise<string | null> {
   const checks = standIns(["codex"]);

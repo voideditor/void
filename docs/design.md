@@ -1388,8 +1388,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a Waiting line (Connecting, then Waiting for your browser) and Cancel (a ghost button) where Sign in was. One that signs in
   only in a terminal has it run in a run's terminal box (A run) over them, 12 rows, typed in, focused (Waiting for you to
   sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
-  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Every choice in Toggles
-  is a dropdown (On or off). It has, after Permissions (Ask or
+  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Claude Code and Codex
+  come with the app (its chip's of each, in its resources), nothing to install: the Agent SDK's Claude Code, always the
+  one run, and OpenAI's Codex CLI (npm's `@openai/codex`), run unless the user's own is newer, as the newest here is
+  (`codexAt`). Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was), Agent default and Reviewer default (Chat view at first); a chat's own (`ModeSwitch`) changes it

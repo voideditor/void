@@ -41,6 +41,7 @@
     "@lobehub/icons-static-svg": "1.95.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@mozilla/readability": "0.6.0",
+    "@openai/codex": "0.173.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@supabase/supabase-js": "^2.120.0",
     "@xterm/addon-serialize": "^0.14.0",

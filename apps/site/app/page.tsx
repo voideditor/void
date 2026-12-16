@@ -56,7 +56,7 @@ export default async function Home() {
       </section>
       <section className="feature">
         <h2>Self-steering</h2>
-        <p className="feature-line">Void comes with automatic testing mechanisms that steer your agents, without manually reviewing a single line of code.</p>
+        <p className="feature-line">Work with automatic testing mechanisms that steer your agents, without manually reviewing a single line of code.</p>
         <Stars design="steps" />
       </section>
       <section className="closing">

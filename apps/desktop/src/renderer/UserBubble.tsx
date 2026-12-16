@@ -107,9 +107,8 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
         ) : (
           <EditBox value={draft} title={title} busy={busy} files={editing.files ? draftFiles : null} onFiles={setDraftFiles} onChange={setDraft} onCancel={() => setDraft(null)} onSend={send} />
         )}
-        {draft === null && <MessageCopy title={title} text={shown} />}
+        {draft === null ? <MessageCopy title={title} text={shown} /> : <EditButtons action={editing.action} ready={ready} onCancel={() => setDraft(null)} onSend={send} />}
       </div>
-      {draft !== null && <EditButtons action={editing.action} ready={ready} onCancel={() => setDraft(null)} onSend={send} />}
       {draft === null && editing.undoable === id && (
         <button type="button" className="link undo-edit" onClick={undo}>
           Undo edit
@@ -124,14 +123,14 @@ function sendable(draft: string | null, files: FileUIPart[], busy: boolean): dra
   return draft !== null && !busy && (draft.trim() !== "" || files.length > 0);
 }
 
-/** Under the edit box, at its right: Cancel, and its action (primary), off till it can be sent. */
+/** In its row under the edit box, at its right, small (as its pencil and Copy are, so nothing under it moves): Cancel, and its action (primary), off till it can be sent. */
 function EditButtons({ action, ready, onCancel, onSend }: { action: string; ready: boolean; onCancel: () => void; onSend: () => void }) {
   return (
     <div className="message-edit-buttons">
-      <button type="button" className="button" onClick={onCancel}>
+      <button type="button" className="button small" onClick={onCancel}>
         Cancel
       </button>
-      <button type="button" className="button primary" disabled={!ready} onClick={onSend}>
+      <button type="button" className="button primary small" disabled={!ready} onClick={onSend}>
         {action}
       </button>
     </div>

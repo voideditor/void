@@ -23,7 +23,7 @@
  */
 .spec-message {
   display: grid;
-  grid-template: "message message message message" auto "mark edit copy ." var(--control-sm) / auto auto auto 1fr;
+  grid-template: "message message message message message" auto "mark edit copy . actions" var(--control-sm) / auto auto auto 1fr auto;
   align-items: center;
   gap: 4px;
 }

@@ -1319,12 +1319,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `--added` for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
-  message and its row are at the column's right, as wide as its words (to 85%); in Spec view, as wide as the column.
+  message and its row are at the column's right, as wide as its words, at least 160, at most 85%; in Spec view, as wide as
+  the column.
   Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column (its row under it
   as it was, empty but its state, in Spec view), its files atop it, each with its × (Attachments: files dropped while it's
   the box they're for are added; a bot's instructions have none), its words in
-  a field that grows with them, focused at their end; under it, at its right, 8 under it, Cancel and Send (primary), 8
-  apart. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
+  a field that grows with them, focused at their end; in its row under it, at its right, Cancel and Send (primary), small
+  (24 tall, as its pencil and Copy are), 4 apart, so nothing under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the

@@ -1299,14 +1299,15 @@ svg {
 }
 
 /*
- * The user's message at the column's right, as wide as its words (to 85% of the column); under it, 4 down, at its left, its
- * pencil, then Copy, 4 apart (a steer's ×, where the pencil is). Placed by area, whatever their order; their row as tall as
- * they are whether they're there or not (while it's edited, or with nothing to edit), so nothing under it moves
- * (docs/design.md, Editing a message). Spec view's has its state first and is as wide as the column (SpecView.css).
+ * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
+ * down, at its left, its pencil, then Copy, 4 apart (a steer's ×, where the pencil is); while it's edited, at its right,
+ * Cancel and its action. Placed by area, whatever their order; their row as tall as they are whether they're there or not
+ * (while it's edited, or with nothing to edit), so nothing under it moves (docs/design.md, Editing a message). Spec view's
+ * has its state first and is as wide as the column (SpecView.css).
  */
 .message-row {
   display: grid;
-  grid-template: "message message message" auto "edit copy ." var(--control-sm) / auto auto 1fr;
+  grid-template: "message message message message" auto "edit copy . actions" var(--control-sm) / auto auto 1fr auto;
   align-items: center;
   gap: 4px;
   width: fit-content;
@@ -1316,6 +1317,7 @@ svg {
 
 .message-row > .message {
   grid-area: message;
+  min-width: 160px;
   max-width: none;
 }
 
@@ -1384,11 +1386,11 @@ svg {
   field-sizing: content;
 }
 
+/* While it's edited, in its row at its right, where nothing else is then: Cancel and its action, small, 4 apart (UserBubble). */
 .message-edit-buttons {
+  grid-area: actions;
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  gap: 4px;
 }
 
 .undo-edit {

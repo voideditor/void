@@ -1307,7 +1307,7 @@ svg {
   flex-direction: column;
 }
 
-/* Its middle on the message's first line's lowercase letters' middle, as a spec's state's is (22 down): shown as the message is pointed at, its space kept. */
+/* Its middle on the message's first line's lowercase letters' middle (22 down): shown as the message is pointed at, its space kept. */
 .message-edit {
   flex: none;
   margin-top: 10px;
@@ -1320,9 +1320,15 @@ svg {
   opacity: 1;
 }
 
-/* 4 from the message's state, in Spec view (whose row's gap is 8). */
+/* In Spec view, under the message, 4 from its state, their middles on one line (SpecView.css), its Pencil 12 as the state is. */
 .spec-message > .message-edit {
-  margin-right: -4px;
+  grid-area: edit;
+  margin: 0;
+}
+
+.spec-message > .message-edit svg {
+  width: 12px;
+  height: 12px;
 }
 
 /* Its edit box: the bubble as it was, as wide as the column, its words in a field that grows with them. */

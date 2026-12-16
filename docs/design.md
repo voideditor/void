@@ -1294,9 +1294,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `.terminal-ran`: `SquareTerminal`, "Ran npm test in the terminal", its exit code too unless 0) that opens to what it
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
-  Chat view (`.message`, its number not shown) but as wide as the column, not at its right, with its state at its left
-  (its pencil before that, at the column's left: Editing a message), 8 from it, its middle on its first line's
-  lowercase letters' middle (`.spec-mark`, 14): what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
+  Chat view (`.message`, its number not shown) but as wide as the column, not at its right, nothing beside it; under it,
+  4 down, at the column's left, its state (`.spec-mark`, 12), then its pencil 4 from it (Editing a message), their
+  middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
   `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
   `CircleStop` in `--faint`. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
@@ -1314,9 +1314,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil at its left (`Pencil`
-  14, a small icon button, `.message-edit`), 4 from it (from its state, in Spec view), its middle on its first line's
-  lowercase letters' middle, as its state's is: shown while the message is pointed at, its space kept while hidden (Hover buttons), no tooltip. Clicked, the
-  message is its edit box in place: the bubble as it was, as wide as the column (its state still at its left), its words in
+  14, a small icon button, `.message-edit`), 4 from it, its middle on its first line's lowercase letters' middle (in Spec
+  view, under it, 4 from its state, their middles on one line, its `Pencil` 12 as the state is): shown while the message is pointed at, its space kept while hidden (Hover buttons), no tooltip. Clicked, the
+  message is its edit box in place: the bubble as it was, as wide as the column (its state still under it, in Spec view), its words in
   a field that grows with them, focused at their end; under it, at its right, 8 under it, Cancel and Send (primary), 8
   apart. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it

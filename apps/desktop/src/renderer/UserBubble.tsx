@@ -23,7 +23,7 @@ interface UserBubbleProps {
   id: string;
   title: string | null;
   text: string;
-  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what's at its left there (its state). */
+  /** Its row's class, where it isn't a chat's (Spec view's `spec-message`), and what else is in it there (its state, under it with its pencil). */
   row?: string;
   before?: ReactNode;
 }
@@ -41,7 +41,7 @@ export function UserBubble({ id, title, text, row = "message-row", before }: Use
 }
 
 /**
- * Its pencil at its left, shown as it's pointed at, which makes it its edit box in place, Cancel and its action under it;
+ * Its pencil at its left (in Spec view, under it), shown as it's pointed at, which makes it its edit box in place, Cancel and its action under it;
  * after an edit, Undo edit under it.
  */
 function EditableBubble({ editing, id, title, text, row, before }: UserBubbleProps & { editing: Editing; row: string }) {

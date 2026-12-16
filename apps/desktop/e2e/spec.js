@@ -241,7 +241,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   const plain = await item("Plan the app").evaluate((el) => ({ row: [...el.querySelector(".spec-message").children].map((c) => ["message-edit", "spec-mark"].find((name) => c.matches(`.${name}`)) ?? c.classList[0]), children: [...el.children].map((c) => c.classList[0]), buttons: el.querySelectorAll("button").length, words: el.innerText }));
   check(
     same(plain.row, ["message-edit", "spec-mark", "message"]) && same(plain.children, ["user-message"]) && plain.buttons === 1 && !plain.words.includes("Here is a plan.") && same(await markOf("Plan the app"), { label: "Done", spin: false }),
-    "a message as a chat's bubble, its state at its left (done: a check), its pencil before that, no number or other button, and nothing of the reply's own words",
+    "a message as a chat's bubble, its state and pencil under it (done: a check), no number or other button, and nothing of the reply's own words",
     { plain, mark: await markOf("Plan the app") },
   );
 

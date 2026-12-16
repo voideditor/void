@@ -253,7 +253,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     { going, texts: texts(), previous: last.edit?.previous.map((m) => m.text.slice(0, 30)) },
   );
 
-  // ---- Spec view: the same pencil, at the left of the message's state, 4 from it; edited the same way
+  // ---- Spec view: the same pencil, under the message, 4 from its state; edited the same way
   await page.locator('.thread-composer .pill[aria-label="Mode"]:visible').click();
   await page.locator(".select-menu .menu-item", { hasText: "Spec view" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
@@ -263,10 +263,10 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const specPlaced = await until(() => item("Hello").evaluate((el) => {
     const pencil = el.querySelector(".message-edit");
     const still = el.querySelector(".spec-mark:not(.spin)");
-    const [box, mark] = [pencil.getBoundingClientRect(), still?.getBoundingClientRect()];
-    return getComputedStyle(pencil).opacity === "1" && !!mark && { gap: Math.round(mark.left - box.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
+    const [box, mark, bubble] = [pencil.getBoundingClientRect(), still?.getBoundingClientRect(), el.querySelector(".spec-message > .message").getBoundingClientRect()];
+    return getComputedStyle(pencil).opacity === "1" && !!mark && { under: Math.round(box.top - bubble.bottom), gap: Math.round(box.left - mark.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
   }), 15000);
-  check(same(specPlaced, { gap: 4, middles: 0 }), "in Spec view, its pencil at the left of its state, 4 from it, their middles on one line, shown as it's pointed at", specPlaced);
+  check(same(specPlaced, { under: 4, gap: 4, middles: 0 }), "in Spec view, its pencil under the message, 4 down, after its state, 4 from it, their middles on one line, shown as it's pointed at", specPlaced);
   await item("Hello").locator(".message-edit").click();
   await shown().locator(".spec-message .message.editing textarea").waitFor({ timeout: 3000 });
   const specBox = await item("Hello").evaluate((el) => ({ mark: !!el.querySelector(".spec-message > .spec-mark"), text: el.querySelector("textarea")?.value }));

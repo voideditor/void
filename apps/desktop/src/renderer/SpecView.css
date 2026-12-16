@@ -15,25 +15,27 @@
   opacity: var(--dimmed);
 }
 
-/* A message and its state at its left, 8 from it, as wide as the column, not at its right as a chat's (docs/design.md, A
-   spec's messages). */
+/*
+ * A message as wide as the column, not at its right as a chat's, nothing beside it; under it, 4 down, at the column's left,
+ * its state, then its pencil 4 from it (styles.css), their middles on one line (docs/design.md, A spec's messages; Editing a
+ * message). Placed by area, whatever their order.
+ */
 .spec-message {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  display: grid;
+  grid-template: "message message message" auto "mark edit ." auto / auto auto 1fr;
+  align-items: center;
+  gap: 4px;
 }
 
 .spec-message > .message {
-  flex: 1;
+  grid-area: message;
   max-width: none;
 }
 
-/* Its middle on the message's first line's lowercase letters' middle. */
 .spec-mark {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  margin-top: 15px;
+  grid-area: mark;
+  width: 12px;
+  height: 12px;
   color: var(--faint);
 }
 
@@ -51,7 +53,7 @@
   display: block;
   width: 8px;
   height: 8px;
-  margin: 3px;
+  margin: 2px;
   border-radius: var(--radius-full);
   background: var(--busy);
 }

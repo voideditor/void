@@ -1,4 +1,5 @@
 import type { FileUIPart } from "ai";
+import { atWork } from "../shared/kanban";
 import { gated, held, nextStep, roundsOf, roundsOut, SHIP, SHIP_ASKS, STEP_NAMES, STEPS, settingValue, yours, type ShipMarks, type ShipMode, type ShipSettings, type ShipWork, type TakenStep } from "../shared/ship";
 import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "../shared/types";
 import { replyingThreads, specSent } from "./ai";
@@ -61,13 +62,8 @@ async function taskAt(worktree: string, projectId: string): Promise<Task | null>
   return { repo, root: found.root, chats: found.chats, branch, base, projectId, origin: origin !== "" };
 }
 
-/** Any of its chats replying, waiting on the user, or with a subagent going: its turn's not over. */
-function busyIn(chats: Thread[]): boolean {
-  const going = new Set(replyingThreads());
-  const waiting = new Set(pendingRequests().map((r) => r.threadId));
-  const subagents = runningSubagents();
-  return chats.some((c) => going.has(c.id) || waiting.has(c.id) || (subagents[c.id] ?? 0) > 0);
-}
+/** Its turn's not over (shared/kanban.ts atWork): the page's button waits for the same. */
+const busyIn = (chats: Thread[]): boolean => atWork(chats, { replying: new Set(replyingThreads()), requests: pendingRequests(), subagents: runningSubagents() });
 
 async function pullRequestsOf(worktree: string, repo: string, branch: string): Promise<PullRequestSummary[]> {
   const kept = prsOf.get(worktree);

@@ -254,8 +254,10 @@ What's done with a task's work, centered over its input box, floating 8 over the
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
 `--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it.
-In a chat, while its agents work (any of them replying, waiting on you, or with a subagent going), or with nothing next, it
-doesn't float: its agents done and its next step yours to click, it pops up, the green button over the box again. The button sits on what's
+In a chat, while its agents work (any of them replying, with a subagent going, or stopped mid-turn on your approval), or
+with nothing next, it doesn't float: its turn over (a reply ended, stopped, or ended asking you something: a question or a
+spec item waiting on you ends a turn too) and its next step yours to click, it pops up, the green button over the box again
+(`shared/kanban.ts` atWork, the same wait the steps taken by themselves have). The button sits on what's
 under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
 its words `--text-sm` in `--muted`, its icon and arrow 12, its arrow 24 wide), in the box's own color (`--input`), as an
 editor's tab sits on its page: dropped the 8 onto its top edge and 1 over its line, its bottom corners square, flaring out
@@ -1023,8 +1025,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   in the task, starts the count again),
   else to say, not fix unless the user asks (a round you clicked, Fix failures off, its last round). A round passed says
   nothing: the button goes on. It's taken as the mode says: by itself in the four that go by themselves, as soon as the
-  task's turn is over (none of its chats replying, waiting on you, or with a subagent going: told as the last reply
-  ends); by your click in each kind's Manual (now, or once the turn's over). The rest is the swarm's, each step asked of its
+  task's turn is over (none of its chats replying, with a subagent going, or stopped on your approval: told as the last
+  reply ends); by your click in each kind's Manual (now, or once the turn's over). The rest is the swarm's, each step asked of its
   Swarm Manager in its chat in the words your click on the button says (Push this branch, the Push skill attached; Create a
   PR into its Merge into, the Create PR skill; Merge PR #7, the Merge PR skill), taken as it takes anything asked: git and
   the GitHub CLI, as the user; Push or Merge by itself only once its reviews passed (or anyway). Kept (ship.json): the step

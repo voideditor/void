@@ -283,30 +283,24 @@ doesn't flash; one moved again as its change is saved flashes again where it wen
 What's done with a task's work, centered over its input box, floating 8 over the top
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
-`--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it; Auto-push and Auto-merge, the modes
-that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`: black on a light page,
-whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
-still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks).
+`--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it.
 The three modes that go by themselves (Auto-push, Auto-PR, Auto-merge), in a chat, while nothing waits on your click,
 don't float (a step by hand, Auto-PR's Merge PR or a stopped run's, is the green button over the box again): the button sits on what's
 under it (the input box, or what's over the box) as its tab, quiet, a tag rather than a button (20 high, `--control-xs`;
-its words `--text-sm`, its icon and arrow 12, its arrow 24 wide), as an editor's tab sits on its page: dropped the 8 onto its
-top edge and 1 over its line, its bottom corners square, flaring out into the edge on both sides (a concave quarter
-circle each, 7 across, in the button's own color: `--banner-create`, or `--auto-ink`, the sky's violet cloud carried on into
-its right one from where it lies, 31 in from the button's right, so there's no seam), its shadow a hair, upward; its
-color and all in it as they were. Between a mode you click and one of these, once (never as it's first shown; none with
-reduced motion), it moves like jelly: it falls onto the box and squashes flat as it lands, the flares spilling out past
-their size and settling (0.62s); or it stretches up, the flares drawn back in, and springs off to float (0.58s), its
-size, words, corners and shadow easing between button and tag (0.3s). Sat on the box, it blends in: once its shooting stars are done (at once, on
-Auto-PR), it slowly fades (1.8s) to very close to the box's own color (`--input` with 6% of `--text`), its words `--muted`,
-its clouds and stars all but gone; picked again, its sky's back at once while its stars fall, then it blends in again; as
-it's first shown, it's already so. Auto-PR's tag has no color of its own: the box's (`--input`), its words `--muted`. Only those repaint as it moves; the rest is the
-compositor's. Auto-push or Auto-merge picked, once, three
-shooting stars cross its sky (each a line of light with a bright head, `--auto-meteor`: white on the black ink, violet on
-the whitish one), a third of a second apart at their own heights and slants, each across it all, quickening as a real one
-does (0.8s), as its stars come up (0.5s) and each twinkles once at its own pace: meanwhile its stars are drawn one by one from
-the sky's own images at their own places (`shipStars.ts`), so as it ends they're the sky's own, pixel for pixel, and then
-all of it's gone, nothing left running. Its star images are read as the window opens, so the first pick draws them at once. Else nothing moves, all
+its words `--text-sm` in `--muted`, its icon and arrow 12, its arrow 24 wide), in the box's own color (`--input`), as an
+editor's tab sits on its page: dropped the 8 onto its top edge and 1 over its line, its bottom corners square, flaring out
+into the edge on both sides (a concave quarter circle each, 7 across, in its color), with the box's own outline (1 of
+`--border`) round its top and sides and on round each flare into the box's top line, so box and tag are one shape with
+nothing between them, and no shadow of its own; its stars kept inside its outline. Between a
+mode you click and one of these, once (never as it's first shown; none with reduced motion), it moves like jelly: it falls
+onto the box and squashes flat as it lands, the flares spilling out past their size and settling (0.62s); or it stretches
+up, the flares drawn back in, and springs off to float (0.58s), its size, words, corners, colors and shadow easing between
+button and tag (0.3s), its outline too. Only those repaint as it moves; the rest is the compositor's. Auto-push or Auto-merge picked, once,
+three shooting stars cross its tag behind its words (each a line with a bright head, `--auto-meteor`, the words' color: black
+on a light page, white on a dark one), a third of a second apart at their own heights and slants, each across it all,
+quickening as a real one does (0.8s), as seven still stars (round points 2.5 to 3.5 across in the same color, a soft glow
+around each, clear of its words' middle) each fade in and out once at its own moment (0.8 to 1s); then they're all gone,
+nothing left running. Else nothing moves, all
 CSS (no canvas, no timer): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
@@ -376,7 +370,7 @@ switches open under it at once, the card reaching down past the list (over the b
 top, the list and the diagram staying where they are), and it stays
 open or shut for every mode till it's clicked again. No words touch an arrow. Only the diagram
 eases: the switches, Settings and all else in the menu change at once. Its switches, each a row as a menu's item (the
-whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first, but on Auto-PR), the loop;
+whole row its label, `--hover` pointed at): on the three that go by themselves, Fix failures (on at first), the loop;
 then, on the two that take their last step themselves, Push anyway (Merge anyway), the last arrow's words; and last, there
 only while Fix failures is on (the loop it counts), Max loops (how many rounds of fixes at most, 3 at first, 1 to 9: its
 number between a small − and +, `Minus`, `Plus`, the pointing hand over them, its row lit pointed at as a switch's is;
@@ -1066,8 +1060,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access.
 - **Shipping** (`main/ship.ts`; Ship button): all on this computer, no bot: a task's own agent pushes, opens and merges, with
   git and the GitHub CLI, as the user, asked in its chat as the user would ask it, and the project's PR reviewers review
-  here. In a mode that does something by itself (Auto-push, Auto-PR, Auto-merge, or Push or Manual PR with Fix failures
-  on), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
+  here. In a mode that goes by itself (Auto-push, Auto-PR, Auto-merge; a mode you click, Push or Manual PR, does nothing
+  by itself), a task's run begins once its agents are all done (a reply ends: a new one starts it over, its rounds too), or once
   its button's shown idle with none, or clicked. Every look (5s), a run whose task is idle (none of its chats replying,
   waiting on you, or with a subagent going) takes its next step: what isn't committed, committed first (one that goes by
   itself; only as its agents finish or its button's clicked: lines changed while it waits are yours at work, left out of

@@ -44,12 +44,8 @@
   --banner-review: #9a6700;
   --banner-merge: #8250df;
   --on-banner: #ffffff;
-  /* Auto-push's and Auto-merge's tag (design 289): the void's black, white on it, its stars blue to violet, its shooting stars white. */
-  --auto-ink: #000000;
-  --on-auto: #ffffff;
-  --auto-star-a: #60a5fa;
-  --auto-star-b: #c084fc;
-  --auto-meteor: #ffffff;
+  /* Auto-push's and Auto-merge's three shooting stars (ShipButton), on the box-colored tag: the words' color, black on a light page, white on a dark one. */
+  --auto-meteor: var(--text);
   /* PR Reviewers' own colors, as their makers pick them (ProjectSettings reads var(--bot-<color>)): a bot's robot, its badges. */
   --bot-red: #d1242f;
   --bot-orange: #c4570d;
@@ -138,12 +134,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Auto-merge the other way round from the page, so it never blends in: whitish, its words and static near black. */
-    --auto-ink: #efeff2;
-    --on-auto: #0c0c10;
-    --auto-star-a: #2563eb;
-    --auto-star-b: #9333ea;
-    --auto-meteor: #9333ea;
     --bg: #191817;
     --sidebar: #131211;
     --hover: rgb(255 255 255 / 0.05);

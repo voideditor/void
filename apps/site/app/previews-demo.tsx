@@ -31,12 +31,12 @@ const ITEM = "Generate a few physics simulations to showcase the physics engine"
  * (previews-sims.ts), and the port its server got (a free one, picked by the app).
  */
 const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
-  { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
+  { title: "Near-orbit", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
   { title: "Rings", line: "A moon torn into a ring by its planet", sim: "rings", port: 53104 },
   { title: "Orbits", line: "A star, four planets, a moon and a comet", sim: "orbits", port: 53187 },
 ];
 
-/** The order the agents finish in: Agent 2's (Rings), then 3's (Orbits), then 1's (Slingshot). A note under the item each, in that order. */
+/** The order the agents finish in: Agent 2's (Rings), then 3's (Orbits), then 1's (Near-orbit). A note under the item each, in that order. */
 const FINISHED = [1, 2, 0];
 
 /** Where the pointer goes: a note's link, by its place among the notes. */
@@ -59,13 +59,11 @@ interface Frame {
   tabs: number[];
   /** The note whose link the pointer's on (its line in the text's color, as a link's is pointed at). */
   over: number | null;
-  /** The preview's page, loading while its server starts: its tab blank, its reload a spinner. */
-  loading: boolean;
   /** The user's pointer: going to a note's link, pressing it; going away; gone. */
   pointer: { to: Target; press: boolean } | "out" | null;
 }
 
-const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, loading: false, pointer: null };
+const START: Frame = { typed: "", pressed: false, item: "none", agents: 0, notes: 0, preview: null, tabs: [], over: null, pointer: null };
 
 const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointer: frame.pointer && (frame.pointer === "out" ? "out" : { ...frame.pointer }) });
 
@@ -74,8 +72,8 @@ const copy = (frame: Frame): Frame => ({ ...frame, tabs: [...frame.tabs], pointe
  * Swarm Manager starts three agents (a tab each), and the first is done almost at once. They finish out of order (2, 3, then 1), each with a preview of its
  * simulation running, and as each does, the Swarm Manager's note comes in under the item: a link to its preview, named by its
  * agent's tab. The user clicks each in turn, as it comes: its page opens beside the spec at once, in the Swarm Manager's column,
- * loading a moment as its server starts, then there, its simulation running; the user stays on the spec, where the others come
- * in and the item's done. Agent 1's page, the last, stays.
+ * its simulation already running (each page made in the background, Browser); the user stays on the spec, where the others
+ * come in and the item's done. Agent 1's page, the last, stays.
  */
 function script() {
   const s = new Script<Frame>();
@@ -92,7 +90,7 @@ function script() {
   at(11000, (f) => void (f.item = "done"));
   /**
    * A note's link: the pointer to it (pointing at it once there), pressed, `ms` on; its preview opens beside the spec at once,
-   * in the Swarm Manager's column, loading while its server starts, then there.
+   * in the Swarm Manager's column, its simulation there and running.
    */
   const preview = (note: number, ms: number) => {
     at(ms, (f) => void (f.pointer = { to: { note }, press: false }));
@@ -102,16 +100,14 @@ function script() {
       f.over = null;
       f.preview = FINISHED[note] ?? 0;
       if (!f.tabs.includes(f.preview)) f.tabs = [...f.tabs, f.preview];
-      f.loading = true;
     });
-    at(ms + 1350 + 1200, (f) => void (f.loading = false));
   };
   preview(0, 3000);
   preview(1, 8000);
   preview(2, 13400);
   at(17000, (f) => void (f.pointer = "out"));
   at(17900, (f) => void (f.pointer = null));
-  // A while on the spec and Agent 1's page (Slingshot) beside it before it ends.
+  // A while on the spec and Agent 1's page (Near-orbit) beside it before it ends.
   at(23300, () => {});
   return s.sorted();
 }
@@ -197,7 +193,6 @@ export default function PreviewsDemo() {
   const [visited, setVisited] = useState<number[]>([]);
   const picked = pick && (pick.over === frame.preview || pick.design === frame.preview) ? pick.design : null;
   const shown = picked ?? frame.preview;
-  const loading = picked === null && frame.loading;
   const tabs = FINISHED.filter((design) => frame.tabs.includes(design) || visited.includes(design));
   const choose = (design: number) => {
     setPick({ design, over: frame.preview });
@@ -231,7 +226,7 @@ export default function PreviewsDemo() {
           <Composer typed={frame.typed} pressed={frame.pressed} typedRef={typedRef} placeholder="Add to the spec" />
         </main>
 
-        <aside className="aw-side">{shown !== null && <Browser tabs={tabs} shown={shown} loading={loading} play={live} onPick={choose} />}</aside>
+        <aside className="aw-side">{shown !== null && <Browser tabs={tabs} shown={shown} play={live} onPick={choose} />}</aside>
 
         <Pointer pointerRef={pointerRef} />
       </div>
@@ -296,12 +291,12 @@ function Crumb({ design, over, onClick }: { design: number; over: boolean; onCli
 
 /**
  * The Swarm Manager's column: a browser, each preview opened in a tab of its own (`tabs`), the one `shown` at its address, its
- * page; `loading` (its server starting), its tab named by its host as it has no title yet, its reload a spinner, its page
- * blank (its simulation running out of sight, so it's there, going, the moment it shows). A tab clicked shows its page (`onPick`); the others' pages are kept as they are, their simulations stopped, till
- * theirs is shown again. Each tab's × shows as the app's does, and closes nothing. The simulations run while the walkthrough
- * does (`play`).
+ * page. Every preview's page is made as soon as the browser is, out of sight, its simulation run on a few seconds already, so
+ * a page is never blank: there, going, the moment it's opened or its tab's clicked (`onPick`). The others' pages are kept as
+ * they are, their simulations stopped, till theirs is shown again. Each tab's × shows as the app's does, and closes nothing.
+ * The simulations run while the walkthrough does (`play`).
  */
-function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown: number; loading: boolean; play: boolean; onPick: (design: number) => void }) {
+function Browser({ tabs, shown, play, onPick }: { tabs: number[]; shown: number; play: boolean; onPick: (design: number) => void }) {
   const page = DESIGNS[shown] ?? DESIGNS[0];
   return (
     <div className="pv-panel">
@@ -311,7 +306,7 @@ function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown
           return (
             <span key={design} className={`aw-tab aw-tab-new${design === shown ? " selected" : ""}`} onClick={() => onPick(design)}>
               <LuGlobe />
-              <span className="pv-tab-label">{design === shown && loading ? `localhost:${tab.port}` : tab.title}</span>
+              <span className="pv-tab-label">{tab.title}</span>
               <TabClose />
             </span>
           );
@@ -321,12 +316,12 @@ function Browser({ tabs, shown, loading, play, onPick }: { tabs: number[]; shown
       <div className="pv-bar">
         <LuArrowLeft className="pv-off" />
         <LuArrowRight className="pv-off" />
-        {loading ? <Spinner /> : <LuRotateCw />}
+        <LuRotateCw />
         <span className="pv-address">http://localhost:{page.port}/</span>
       </div>
       <div className="pv-viewport">
-        {tabs.map((design) => (
-          <div key={design} className={`pv-tab-page${design === shown && loading ? " loading" : ""}`} hidden={design !== shown}>
+        {FINISHED.map((design) => (
+          <div key={design} className="pv-tab-page" hidden={design !== shown}>
             <Page design={design} play={play} />
           </div>
         ))}
@@ -382,7 +377,7 @@ function Canvas({ sim, play, stat }: { sim: SimKind; play: boolean; stat: RefObj
   );
 }
 
-/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Rings' two sliders, Slingshot's Launch. */
+/** Each page's controls, as its agent made them: Orbits' Pause and Reset, Rings' two sliders, Near-orbit's Launch. */
 function Controls({ sim }: { sim: SimKind }) {
   if (sim === "rings")
     return (

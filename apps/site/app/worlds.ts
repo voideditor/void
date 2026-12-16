@@ -110,7 +110,7 @@ export interface World {
   air: string;
 }
 
-/** Slingshot's planet: Jupiter, cream zones and rust belts, its great storm in its south, a string of white ovals below it. */
+/** Near-orbit's planet: Jupiter, cream zones and rust belts, its great storm in its south, a string of white ovals below it. */
 export const JUPITER: World = {
   surface: giant(
     [

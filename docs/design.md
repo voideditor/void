@@ -211,7 +211,8 @@ in 0.15s. In a setting's row it's at the row's right (`.setting-switch`, the who
 One of a few, each an icon, picked where it is (New worktree mode: Void CoW, `Rocket`, and Git default, `GitBranch`),
 one always picked (the one picked, clicked, stays so): Radix's ToggleGroup, as tall as a pill, each 24 square,
 `--radius-xs`, in `--muted`, `--hover` pointed at; the one picked on `--selected`, in `--text`; each one's tooltip its name.
-One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming soon").
+One that can't be picked yet is disabled (40%), its tooltip saying so ("Coming soon"). With its words (`words`: the ship
+menu's kinds), each its icon and then its name, as wide as they are, 8 in on each side, 6 between, and no tooltip.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -292,20 +293,22 @@ can't be told.
 | Auto-review | Reviews by itself, pushes when you click | Build, Review, Push | Push |
 | Auto-push | Pushes if reviews pass | Build, Review, Push | none |
 | PR and Merge | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, then Merge |
-| Auto-PR | Opens a PR if reviews pass | Build, PR, Review, Merge | Merge |
+| Auto-PR | Opens a PR by itself, merges when you click | Build, PR, Review, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if reviews pass | Build, PR, Review, Merge | none |
 
 Its words, the mode's own in every mode: the step a click takes, on a mode you click (Push; Create PR, then Merge PR once
 its pull request is open); the mode's name on one that goes by itself (Auto-review, Auto-push, Auto-PR, Auto-merge), its tooltip, while its run's at it, what it's doing ("Waiting for reviews",
 "Fixing what failed", "Pushing", "Merging", "Opening the pull request", "Committing"), when it isn't clicked (nothing
 pointed at lightens it): it's never clicked (no pointing hand, a click does nothing), and before its run's begun its
-tooltip says what it does ("Reviews by itself, pushes when you click", "Pushes if reviews pass", "Opens a PR if reviews pass", "Opens a PR and merges it if reviews pass"), as it begins by
+tooltip says what it does ("Reviews by itself, pushes when you click", "Pushes if reviews pass", "Opens a PR by itself, merges when you click", "Opens a PR and merges it if reviews pass"), as it begins by
 itself once it's shown idle with work (once for that work: new work, a commit by hand say, begins it again, as does a mode
 picked). A run that stopped makes it the step by hand again,
 its tooltip why ("A review still fails", "A check still fails", "Not pushed", "Not merged", "The pull request was not
 opened", "Commits not pushed", "Changes not committed", "The reply failed"); clicked, it takes it. Auto-review leaves the
 push to you: once its reviews are done, Push, its tooltip how they went ("Reviews passed", "A review still fails", "No
-reviewers": the project has none here). Auto-PR leaves the merge to you: Merge PR, once its pull request's open. On an agent's tab, the step by hand for its branch, the agent's name after
+reviewers": the project has none here). Auto-PR leaves the merge to you the same way: while its run's at it (opening,
+pushing, reviewing, fixing), its tag; once its reviews and its pull request's checks are done, Merge PR, its tooltip how
+they went ("Reviews passed", "A check still fails"…). On an agent's tab, the step by hand for its branch, the agent's name after
 its words ("Push (Agent 1)", "Create PR (Agent 1)"). Clicked, it asks the tab's agent in its chat, as you'd ask it: Push
 this branch (the Push skill attached; no GitHub needed: its remote may be anywhere), Create a PR into main (Create PR's;
 the branch its project's Merge into says), Merge PR #7
@@ -315,12 +318,14 @@ agents' branches into this branch, then push it"); GitHub connected first for a 
 Its arrow opens its menu over the button, 6 up, its left edge the arrow's (moved left only as far as it must, to fit), so
 the eye stays where the button is: two boxes, each a menu's, 6 apart, as tall as each other (Settings open, the card reaches down
 past the list's bottom, over the button, as far as its rows, its top staying where it is). At the list's top, a toggle
-(Segmented): Push's (`ArrowUp`) or the pull request's (`GitPullRequestArrow`), each named by its tooltip, on the picked
-mode's kind as it opens (← and → too); under it that kind's three modes, no heading over them, each from by your click to
-all by itself (Push, Auto-review, Auto-push; PR and Merge, Auto-PR, Auto-merge), each its icon, its name and under it what
-it does, in `--muted`, its key at its right (1 to 3, Keys), the last at the list's foot and the room the card leaves shared
-out evenly over the first (under the toggle) and between them; the one picked with a check (`Check`, `--muted`) in its key's
-place (none, the other kind shown). The card, out of the menu, shows the picked mode's, or with the other kind shown, the
+(Segmented, with its words): Push (`ArrowUp`) or Pull Request (`GitPullRequestArrow`), its first icon over the rows', on
+the picked mode's kind as it opens (← and → too); under it that kind's three modes, no heading over them, each from by
+your click to all by itself (Push, Auto-review, Auto-push; PR and Merge, Auto-PR, Auto-merge), each its icon, its name and
+under it what it does, in `--muted`, its key at its right (1 to 3, Keys), one under another with nothing between them, at
+the list's foot (the last's description level with Settings), the room the card leaves between them and the toggle; the one
+picked with a check (`Check`, `--muted`) in its key's place (none, the other kind shown), a key and a check the same room.
+Each row holds its mate's words too (the other kind's mode at its place), unseen, so it's as big whichever kind's shown:
+switching kinds moves nothing, not the list, not the card beside it. The card, out of the menu, shows the picked mode's, or with the other kind shown, the
 mode at its place there (Auto-push's is Auto-merge). One
 background in the list, on the mode the card shows (pointed at, or else the one picked), kept as the pointer goes on to the
 card. Clicked, or its key pressed (the card's
@@ -1001,8 +1006,8 @@ last change, as it's left, and as it closes; no Save button.
   fails, sent to the agent to fix ("Reviews found problems (round 1 of 3)", what each found, the checks that failed by
   name, then "Fix them, then commit and push."), with Fix failures on, three times at most, never twice for one commit;
   then its last step, by itself on Auto-push and Auto-merge once everything passes, or with Push anyway (Merge anyway) on
-  whatever fails; Auto-review's, the push, waits for your click once its reviews are done (stopped, saying how they went: its
-  work moving on reviews it again). Nothing's asked twice of one commit: asked and not done, it stops, saying why, till its work moves on (a
+  whatever fails; Auto-review's push and Auto-PR's merge wait for your click once its reviews (and checks) are done
+  (stopped, saying how they went: its work moving on reviews it again). Nothing's asked twice of one commit: asked and not done, it stops, saying why, till its work moves on (a
   commit: it goes on from there), its button's clicked (the step by hand), its agent's written to again, or one of its
   mode's settings changes. Done (pushed; its pull request merged; nothing left that its base hasn't), its run's gone. Never
   on the default branch, nor with no origin. Another mode picked, every run of the one before is gone. The page's asks (a

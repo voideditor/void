@@ -194,21 +194,35 @@ const until = async (fn, ms = 30000) => {
       kind: m.querySelector('.ship-kinds [data-state="on"]')?.getAttribute("aria-label") ?? null,
       rows: [...m.querySelectorAll(".ship-list .menu-item")].map((i) => [i.querySelector(".label").textContent, i.querySelector(".ship-check") ? "checked" : (i.querySelector(".menu-key")?.textContent ?? "")]),
     }));
+  // Where the menu, its list and its card are (left, top, width, height): switching kinds moves none of them.
+  const where = () => menu.evaluate((m) => [m, m.querySelector(".ship-list"), m.querySelector(".ship-card")].map((e) => ((r) => [r.left, r.top, r.width, r.height].map(Math.round).join(" "))(e.getBoundingClientRect())));
   const opensOn = await listed();
+  const kindWords = await menu.locator(".ship-kinds .segmented-item").evaluateAll((items) => items.map((i) => i.textContent));
+  const placeAt = await where();
   await page.keyboard.press("ArrowLeft");
   const pushKind = await until(async () => ((l) => l.kind === "Push" && l)(await listed()), 3000);
+  const placePush = await where();
   await page.keyboard.press("ArrowRight");
-  const prKind = await until(async () => ((l) => l.kind === "Pull request" && l)(await listed()), 3000);
+  const prKind = await until(async () => ((l) => l.kind === "Pull Request" && l)(await listed()), 3000);
   check(
-    same(opensOn, { kind: "Pull request", rows: [["PR and Merge", "checked"], ["Auto-PR", "2"], ["Auto-merge", "3"]] }) &&
+    same(opensOn, { kind: "Pull Request", rows: [["PR and Merge", "checked"], ["Auto-PR", "2"], ["Auto-merge", "3"]] }) &&
       same(pushKind, { kind: "Push", rows: [["Push", "1"], ["Auto-review", "2"], ["Auto-push", "3"]] }) &&
       same(prKind, opensOn),
     "its menu opens on the picked mode's kind: the pull request's three, PR and Merge checked; ← Push's three (Push, Auto-review, Auto-push; keys 1 to 3), → the pull request's again",
     { opensOn, pushKind, prKind },
   );
+  const placeBack = await where();
+  check(
+    same(kindWords, ["Push", "Pull Request"]) && same(placePush, placeAt) && same(placeBack, placeAt),
+    "its toggle says Push and Pull Request (each with its icon); switching kinds moves nothing: the menu, its list and its card stay where they were",
+    { kindWords, placeAt, placePush, placeBack },
+  );
+  // Its three one under another, nothing between them
+  const between = await menu.evaluate((m) => ((rows) => rows.slice(1).map((r, i) => Math.round(r.getBoundingClientRect().top - rows[i].getBoundingClientRect().bottom)))([...m.querySelectorAll(".ship-list .menu-item")]));
+  check(same(between, [0, 0]), "its three modes one under another, nothing between them", between);
   // Settings' words level with the last mode's description beside them (the same size and shade)
   const level = await menu.evaluate((m) => {
-    const [words, last] = [m.querySelector(".ship-more-toggle .label"), [...m.querySelectorAll(".ship-list .menu-description")].at(-1)];
+    const [words, last] = [m.querySelector(".ship-more-toggle .label"), [...m.querySelectorAll(".ship-list .ship-face:not([data-mate]) .menu-description")].at(-1)];
     return Math.round(Math.abs(words.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom) * 10) / 10;
   });
   check(level < 1, "Settings level with the last mode's description beside it", level);
@@ -420,9 +434,34 @@ const until = async (fn, ms = 30000) => {
   push();
   check(!!(await until(() => runOf() === null, 10000)), "Auto-review pushed by hand: done");
 
+  // ---- Auto-PR, its pull request open and pushed (its checks passing): new work (a review that's slow) reviewed by itself;
+  // while its run's at it, its tag, no Merge PR to click yet; newer work, its review passed: it stops, nothing merged by
+  // itself, the button Merge PR (floating), saying its reviews passed
+  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-review", 15000);
+  fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
+  checksSay("SUCCESS");
+  await page.evaluate(() => window.api.setShipMode("auto-pr"));
+  commit("slow-pr.md", "review slowly\n", "Ready the PR");
+  push();
+  await say(page, "Ready the PR");
+  const prWaiting = await until(
+    async () => runOf()?.stage === "reviewing" && (await main.textContent()) === "Auto-PR" && { label: await main.textContent(), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), tip: await tipOf(main) },
+    30000,
+  );
+  check(same(prWaiting, { label: "Auto-PR", attached: true, tip: "Waiting for reviews" }), "Auto-PR, its pull request open, new work: while its reviews run, its tag, no Merge PR to click yet", prWaiting);
+  const asksPr = asks().length;
+  const prReady = commit("pr-ready.md", "Ready\n", "Finish the PR");
+  push();
+  const prStopped = await until(async () => runOf()?.why === "Reviews passed" && (await main.textContent()) === "Merge PR" && runOf(), 40000);
+  const prView = { label: await main.textContent(), tip: await tipOf(main), attached: await button.evaluate((b) => b.hasAttribute("data-attached")), asked: asks().slice(asksPr).map((x) => x.text) };
+  check(
+    !!prStopped && same(prView, { label: "Merge PR", tip: "Reviews passed", attached: false, asked: [] }) && same(verdicts(prReady), ["passed"]),
+    "its reviews and checks passed: it stops, nothing merged by itself, the button Merge PR (floating), saying its reviews passed",
+    { prStopped, prView, verdicts: verdicts(prReady) },
+  );
+
   // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
   // stops, the button Merge PR, saying why
-  await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-review", 15000);
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("FAILURE");
   await page.evaluate(() => window.api.setShipMode("auto-merge"));

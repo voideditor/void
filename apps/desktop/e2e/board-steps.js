@@ -318,7 +318,7 @@ const reviewers = () => {
   const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
   const menuOf = {
     lines: await menu.locator(".ship-list .menu-separator").count(),
-    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .label').textContent(),
+    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face:not([data-mate]) .label').textContent(),
     kind: await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label"),
   };
   const diagram = () =>
@@ -351,10 +351,10 @@ const reviewers = () => {
   check(
     menuOf.lines === 0 &&
       menuOf.picked === "PR and Merge" &&
-      menuOf.kind === "Pull request" &&
+      menuOf.kind === "Pull Request" &&
       same(ways, [
         ["PR and Merge", "", "Opens a PR and merges when you click"],
-        ["Auto-PR", "2", "Opens a PR if reviews pass"],
+        ["Auto-PR", "2", "Opens a PR by itself, merges when you click"],
         ["Auto-merge", "3", "Opens a PR and merges it if reviews pass"],
       ]) &&
       same(pushWays, [

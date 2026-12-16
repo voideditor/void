@@ -158,9 +158,9 @@ async function failuresOf(run: ShipRun, at: Place): Promise<Failures> {
   return { going: local.going || checks.going || (checks.count === 0 && fresh), reviewed, reviews, checks: checks.failed };
 }
 
-/** How Auto-review's reviews went, as its Push button's tooltip says it once they're done. */
-function reviewsWent({ reviews, reviewed }: Failures): string {
-  if (reviews.length > 0) return stillFails(reviews.length, 0);
+/** How its reviews (and a pull request's checks) went, as its button's tooltip says it once they're done and its last step's yours. */
+function reviewsWent({ reviews, checks, reviewed }: Failures): string {
+  if (reviews.length + checks.length > 0) return stillFails(reviews.length, checks.length);
   return reviewed ? "Reviews passed" : "No reviewers";
 }
 
@@ -210,9 +210,9 @@ async function reviewed(run: ShipRun, at: Place, settings: ShipSettings, again: 
   const fixing = fixed(run, found, settings, again);
   if (fixing) return fixing;
   if (gated(run.mode)) return shipped(run, at, again);
-  // Auto-review's push is yours: it waits for your click (its button Push again), saying how its reviews went.
-  if (run.mode === "auto-review") return stop(reviewsWent(found));
-  return DONE;
+  // Auto-review's push and Auto-PR's merge are yours: it waits for your click (its button the step by hand again), saying
+  // how its reviews (and checks) went; till then, its tag.
+  return stop(reviewsWent(found));
 }
 
 /** Nothing left to ship: its pull request merged, or nothing it has isn't where it goes. */

@@ -482,7 +482,7 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await sleep(500);
     await shot("ship-push");
     // The pull request's again: Auto-PR (its loop; you click at Merge).
-    await page.click('.ship-menu .ship-kinds [aria-label="Pull request"]');
+    await page.click('.ship-menu .ship-kinds [aria-label="Pull Request"]');
     await page.locator(".ship-menu .menu-item", { hasText: "Auto-PR" }).hover();
     await sleep(500);
     await shot("ship-auto-pr");

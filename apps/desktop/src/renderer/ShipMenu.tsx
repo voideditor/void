@@ -21,11 +21,24 @@ export const SHIP_ICON: Record<ShipMode, LucideIcon> = {
   "auto-merge": GitPullRequestArrow,
 };
 
-/** Its list's toggle: which kind's three it shows, each its icon, named by its tooltip. */
+/** Its list's toggle: which kind's three it shows, each its icon and its name. */
 const KINDS: Segment<ShipKind>[] = [
   { value: "push", label: "Push", icon: <ArrowUp size={14} /> },
-  { value: "pr", label: "Pull request", icon: <GitPullRequestArrow size={14} /> },
+  { value: "pr", label: "Pull Request", icon: <GitPullRequestArrow size={14} /> },
 ];
+
+/**
+ * A row's words, its mode's name and what it does; and its mate's (the other kind's mode at its place) unseen in the same
+ * place, so the row's as big whichever kind's shown: switching kinds moves nothing.
+ */
+function Face({ mode, mate = false }: { mode: ShipMode; mate?: boolean }) {
+  return (
+    <span className="ship-face" data-mate={mate || undefined} aria-hidden={mate || undefined}>
+      <span className="label">{SHIP[mode].name}</span>
+      <span className="menu-description">{SHIP[mode].description}</span>
+    </span>
+  );
+}
 
 /** Keys typed in the card are its own (a switch's Space): the menu's typeahead gets none of them; Escape still shuts it, and 1 to 3 still pick. */
 const ownKeys = (e: KeyboardEvent) => e.key !== "Escape" && !/^[1-3]$/.test(e.key) && e.stopPropagation();
@@ -271,7 +284,7 @@ function ShipModes({ ship, kind, onKind, shown, point }: { ship: ShipState; kind
   return (
     <div className="menu ship-list">
       <div className="ship-kinds">
-        <Segmented label="Kind" value={kind} segments={KINDS} onChange={onKind} />
+        <Segmented label="Kind" value={kind} segments={KINDS} onChange={onKind} words />
       </div>
       <DropdownMenu.RadioGroup className="ship-modes" value={ship.mode} onValueChange={(value) => isShipMode(value) && pick(value)}>
         {SHIP_KINDS[kind].map((mode, i) => {
@@ -281,8 +294,8 @@ function ShipModes({ ship, kind, onKind, shown, point }: { ship: ShipState; kind
             <DropdownMenu.RadioItem key={i} value={mode} className="menu-item menu-choice" data-shown={mode === shown || undefined} onPointerEnter={() => point(mode)} onFocus={() => point(mode)}>
               <Icon size={14} className="menu-choice-icon" />
               <span className="menu-choice-words">
-                <span className="label">{SHIP[mode].name}</span>
-                <span className="menu-description">{SHIP[mode].description}</span>
+                <Face mode={mode} />
+                <Face mode={SHIP_KINDS[kind === "push" ? "pr" : "push"][i] ?? mode} mate />
               </span>
               {mode === ship.mode ? <Check size={14} className="menu-key ship-check" aria-hidden /> : <Keys keys={String(i + 1)} className="menu-key" />}
             </DropdownMenu.RadioItem>

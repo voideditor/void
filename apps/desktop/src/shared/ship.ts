@@ -27,7 +27,7 @@ export const SHIP: Record<ShipMode, { name: string; description: string; kind: S
   "auto-review": { name: "Auto-review", description: "Reviews by itself, pushes when you click", kind: "push", auto: true },
   "auto-push": { name: "Auto-push", description: "Pushes if reviews pass", kind: "push", auto: true },
   pr: { name: "PR and Merge", description: "Opens a PR and merges when you click", kind: "pr", auto: false },
-  "auto-pr": { name: "Auto-PR", description: "Opens a PR if reviews pass", kind: "pr", auto: true },
+  "auto-pr": { name: "Auto-PR", description: "Opens a PR by itself, merges when you click", kind: "pr", auto: true },
   "auto-merge": { name: "Auto-merge", description: "Opens a PR and merges it if reviews pass", kind: "pr", auto: true },
 };
 

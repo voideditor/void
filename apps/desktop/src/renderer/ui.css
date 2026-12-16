@@ -1300,15 +1300,16 @@
 /*
  * A recurring task's schedule (Schedule.tsx: Repeats' menu, the task box's), with tabs as Settings has them: down its left,
  * its kinds (Never, Minutes, Hourly, Daily, Weekly, Monthly), each a row 96 wide, --control-md tall, its words at its left
- * in --text (pointed at --hover, picked --selected); past a line at their right, the picked one's fields, a line each: its
+ * in --text (pointed at --hover, picked --selected); 4 past them (as far as the menu's edge is before them), a line, then the
+ * picked one's fields, a line each: its
  * word in a column of its own (Every, At, On, On day), then its field and its words (a number's field 40 wide: typed, or ↑ ↓;
  * a time's the system's; a week's days round, each its letter); then, on a task's, when it's next asked, in --muted; Save at
  * its bottom right. As tall as its tabs whatever's picked, so nothing moves.
  */
 .schedule {
   display: flex;
-  gap: 12px;
-  width: 384px;
+  gap: 4px;
+  width: 376px;
 }
 
 .schedule-every {

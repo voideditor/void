@@ -133,6 +133,9 @@ const chat = (id) => saved().find((t) => t.id === id);
     "start_reviewer: its tab Reviewer 1 with a magnifier; over its chat, when it reviews (After agents finish); no note (its instructions are messages)",
     look,
   );
+  // Nothing of its own to ship: the task's button on its box all the same, the mode's tag (Auto-review), never gone.
+  const reviewerTag = await page.evaluate(() => ((b) => b && { words: b.querySelector(".ship-button-main").textContent, attached: b.hasAttribute("data-attached") })(document.querySelector(".thread .composer-suggestion .ship-button")));
+  check(reviewerTag?.words === "Auto-review" && reviewerTag.attached, "on a reviewer's tab, the button on its box all the same: the mode's tag", reviewerTag);
   check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions", chat(agent.id));
   const kept = fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8").includes("Check that nothing says do not ship.");
   check(kept && (await page.locator(".messages:not([hidden]) .message", { hasText: "Check that nothing says do not ship." }).count()) === 1, "its instructions, its first message: shown as one, kept as what it checks", fs.readFileSync(path.join(DATA, "specs", agent.id, "spec.md"), "utf8"));

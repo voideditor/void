@@ -281,6 +281,17 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
   check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps: saved as having run out, a line at its end saying so, and Resume over the input box in Chat view", { ranOut: cut.ranOut, finished: cut.finished, line });
+  // The task's button stays, on the box as its tag (its turn isn't over), Resume 8 over it.
+  const stacked = await until(
+    () =>
+      page.evaluate(() => {
+        const r = document.querySelector('.thread .composer-suggestion .pr-suggestion[data-kind="resume"]');
+        const b = document.querySelector(".thread .composer-suggestion .ship-button");
+        return r && b && b.hasAttribute("data-attached") && Math.round(b.getBoundingClientRect().top - r.getBoundingClientRect().bottom) === 8 && b.querySelector(".ship-button-main").textContent;
+      }),
+    5000,
+  );
+  check(stacked === "Manual", "with Resume, the task's button stays on the box as its tag (Manual), Resume 8 over it", stacked);
   await resume.click();
   const done = await until(async () => {
     const last = saved().messages.at(-1);

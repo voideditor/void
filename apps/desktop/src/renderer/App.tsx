@@ -18,7 +18,7 @@ import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PastReviews } from "./PastReviews";
 import { PopupBoundary } from "./popups";
-import { ShipButton, type PrPlace, type PrTab } from "./ShipButton";
+import { ShipButton, ShipTag, type PrPlace, type PrTab } from "./ShipButton";
 import { answer, editThread, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
@@ -172,7 +172,7 @@ function prPlaceOf({ atPlace, task, state }: ShellModel): PrPlace | null {
 /**
  * The tab shown, for its green button (ShipButton): the Swarm Manager's (the task's worktree, its changes and every agent's
  * branch's), or an agent's (its own worktree, its name as its tab says it); none for a reviewer's, or an agent with no
- * worktree.
+ * worktree (the mode's tag alone: ShipTag).
  */
 function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   if (!place) return null;
@@ -186,11 +186,19 @@ function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   return { key: id, worktree, paths: [worktree], agent: `Agent ${agents.indexOf(shownAgent) + 1}`, idle };
 }
 
-/** The tab shown's green button, over the input box of a task in a repository (ShipButton): in its branches too, never over a box that will make a worktree. */
+/** A task not started yet (Backlog's), in a repository: its worktree's made as it's first written to. */
+const unstarted = ({ thread, state }: ShellModel): boolean => thread?.unassigned === true && state.projects.some((p) => p.id === thread.projectId && p.git);
+
+/**
+ * The tab shown's green button, over the input box of a task in a repository (ShipButton), in its branches too; a tab with
+ * no work of its own to ship (a reviewer's, an agent's whose worktree isn't made yet, a task not started), the mode's tag on
+ * its box all the same (ShipTag). Never over a board's box.
+ */
 function shipSuggestion(shell: ShellModel, actions: ShellActions) {
   const place = prPlaceOf(shell);
   const tab = prTabOf(shell, place);
-  return place && tab ? <ShipButton key={tab.key} projectId={place.projectId} tab={tab} ship={shell.state.ship} actions={actions} /> : null;
+  if (place && tab) return <ShipButton key={tab.key} projectId={place.projectId} tab={tab} ship={shell.state.ship} actions={actions} />;
+  return place || unstarted(shell) ? <ShipTag ship={shell.state.ship} /> : null;
 }
 
 /**

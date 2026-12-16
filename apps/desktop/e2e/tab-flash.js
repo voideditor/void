@@ -171,7 +171,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     );
   }
 
-  // ---- a task's row's ⋯, on the Kanban: in room of its own, kept while it's hidden, with no fade over the title
+  // ---- a task's row's ⋯, on the Kanban: in its dot's place at the row's left, room kept while it's hidden, no fade over the title
   await projectRow.locator(".row-main").click();
   await taskRow(LONG_TASK).waitFor();
   const look = (title) =>
@@ -180,8 +180,9 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       const more = row.querySelector(".row-buttons");
       return {
         width: Math.round(row.getBoundingClientRect().width),
+        labelLeft: Math.round(label.getBoundingClientRect().left),
         labelRight: Math.round(label.getBoundingClientRect().right),
-        moreLeft: Math.round(more.getBoundingClientRect().left),
+        moreRight: Math.round(more.getBoundingClientRect().right),
         shown: getComputedStyle(more).visibility,
         mask: [row, label].map((el) => getComputedStyle(el).maskImage).find((m) => m !== "none") ?? "none",
         cut: label.scrollWidth > label.clientWidth,
@@ -204,12 +205,12 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       fs.writeFileSync(path.join(OUT, `${PREFIX}-hover-${title === LONG_TASK ? "long" : "short"}.png`), Buffer.from(png, "base64"));
     }
     check(before.shown === "hidden" && hovered.shown === "visible", `"${title}": its ⋯ shows on hover`, { before, hovered });
-    check(hovered.mask === "none" && hovered.labelRight <= hovered.moreLeft, `"${title}": no fade; the title stops before the ⋯`, hovered);
+    check(hovered.mask === "none" && hovered.moreRight <= hovered.labelLeft, `"${title}": no fade; its ⋯ in its dot's place, before the title`, hovered);
     check(before.width === hovered.width && before.labelRight === hovered.labelRight, `"${title}": the ⋯'s room is kept while it's hidden, so nothing moves`, { before, hovered });
   }
   // The board's column is wide (up to 1100): a long title's cut with an ellipsis once it doesn't fit.
   const longLook = await taskRow(LONG_TASK).locator(".label").evaluate((el) => ({ cut: el.scrollWidth > el.clientWidth, ellipsis: getComputedStyle(el).textOverflow === "ellipsis" && getComputedStyle(el).whiteSpace === "nowrap" }));
-  check(longLook.ellipsis, "a long title ends in an ellipsis when it doesn't fit, before the ⋯'s room", longLook);
+  check(longLook.ellipsis, "a long title ends in an ellipsis when it doesn't fit", longLook);
 
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

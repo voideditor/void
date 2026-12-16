@@ -140,10 +140,10 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const pointed = await until(() => bubble("Second").locator(".message-edit").evaluate((el) => getComputedStyle(el).opacity === "1"), 2000);
   const placed = await bubble("Second").evaluate((el) => {
     const [pencil, copy, message] = [".message-edit", ".message-copy", ".message"].map((s) => el.querySelector(s).getBoundingClientRect());
-    return { under: Math.round(pencil.top - message.bottom), left: Math.round(pencil.left - message.left), copy: Math.round(copy.left - pencil.right), middles: Math.round(copy.top + copy.height / 2 - (pencil.top + pencil.height / 2)), size: [pencil.width, pencil.height] };
+    return { under: Math.round(pencil.top - message.bottom), right: Math.round(copy.right - message.right), copy: Math.round(copy.left - pencil.right), middles: Math.round(copy.top + copy.height / 2 - (pencil.top + pencil.height / 2)), size: [pencil.width, pencil.height] };
   });
   const pencils = await shown().locator(".message-edit").count();
-  check(unpointed === "0" && pointed && same(placed, { under: 4, left: 0, copy: 4, middles: 0, size: [24, 24] }) && pencils === 3, "a pencil under each message, 4 down, at its left, then Copy 4 from it, their middles on one line, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
+  check(unpointed === "0" && pointed && same(placed, { under: 4, right: 0, copy: 4, middles: 0, size: [24, 24] }) && pencils === 3, "a pencil under each message, 4 down, at its right, then Copy 4 from it at the very right, their middles on one line, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
   // As wide as its words, but never narrower than 160 (a short one's no sliver over its row).
   const widths = await shown().locator(".messages-inner > .user-message .message-row > .message").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
   check(widths.length === 3 && widths.every((w) => w >= 160), "each message at least 160 wide, however few its words", widths);
@@ -277,10 +277,10 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const specPlaced = await until(() => item("Hello").evaluate((el) => {
     const pencil = el.querySelector(".message-edit");
     const still = el.querySelector(".spec-mark:not(.spin)");
-    const [box, mark, bubble] = [pencil.getBoundingClientRect(), still?.getBoundingClientRect(), el.querySelector(".spec-message > .message").getBoundingClientRect()];
-    return getComputedStyle(pencil).opacity === "1" && !!mark && { under: Math.round(box.top - bubble.bottom), gap: Math.round(box.left - mark.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
+    const [box, copy, mark, bubble] = [pencil.getBoundingClientRect(), el.querySelector(".message-copy").getBoundingClientRect(), still?.getBoundingClientRect(), el.querySelector(".spec-message > .message").getBoundingClientRect()];
+    return getComputedStyle(pencil).opacity === "1" && !!mark && { under: Math.round(box.top - bubble.bottom), state: Math.round(mark.left - bubble.left), right: Math.round(copy.right - bubble.right), copy: Math.round(copy.left - box.right), middles: Math.round(box.top + box.height / 2 - (mark.top + mark.height / 2)) };
   }), 15000);
-  check(same(specPlaced, { under: 4, gap: 4, middles: 0 }), "in Spec view, its pencil under the message, 4 down, after its state, 4 from it, their middles on one line, shown as it's pointed at", specPlaced);
+  check(same(specPlaced, { under: 4, state: 0, right: 0, copy: 4, middles: 0 }), "in Spec view, under the message, 4 down: its state at its left, its pencil and Copy at its right, 4 apart, their middles on one line, shown as it's pointed at", specPlaced);
   const specBelow = (where) => where.evaluate((el) => Math.round(el.querySelector(".spec-message").getBoundingClientRect().bottom - el.querySelector(".spec-message > .message").getBoundingClientRect().bottom));
   const specBelowShown = await specBelow(item("Hello"));
   await item("Hello").locator(".message-edit").click();

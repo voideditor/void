@@ -867,6 +867,12 @@
   border-radius: var(--radius-md);
 }
 
+/* Nothing in its place (`.empty`, the Background tab's Nothing running): as tall, its words where a card's are, but no
+   outline: it's no card (docs/design.md, Empty). */
+.list-item.card.empty {
+  border-color: transparent;
+}
+
 /*
  * A task being dragged (its copy goes with the pointer: .drag-stack): where it'll land, its room kept and nothing in it, so
  * only what's dragged shows; those picked with it out of the list till it's let go, when they land with it.
@@ -1044,8 +1050,9 @@
 
 /*
  * Nothing in a list inside a page: the line alone in its first row's place, as that row is (as tall, its words where that
- * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at. A whole line tall at least,
- * so what's under it stays on whole pixels.
+ * row's are: one of the list's own rows, `.empty` too), in --muted, nothing about it pointed at, nothing of the row's look (a
+ * card's outline, a disabled entry's fading): it's none of what it says there's none of. A menu's too (`.menu-item.empty`). A
+ * whole line tall at least, so what's under it stays on whole pixels.
  */
 .empty {
   margin: 0;

@@ -636,7 +636,8 @@ right edge, the menu opening leftward; at its left (the team picker, the box's w
 setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
-`heading` entry), as the project picker's Suggested is. An item whose name doesn't say what it does has a tooltip
+`heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but
+no entry (Empty). An item whose name doesn't say what it does has a tooltip
 while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu-item-tip`), as Makes' do: beside the
 menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
 with one showing as without. An item can lead to more in the menu's own place (its entries
@@ -798,7 +799,7 @@ words (what a background agent's for; Running command, Ran command, then a short
 it's been at it (a stopwatch, "14s") or when it ended ("5m ago"), at its right, then Stop (`Square`, 12, a small icon button
 named by its tooltip) while a background agent or command goes, here only (none on its page): stopped so, its agent's told
 nothing (it's the user's), and a branch's agent waiting only on it reports to its Swarm Manager as its turn's end would. Running now newest first, with
-none, "Nothing running" (Empty) in its first card's place; Past the latest to end first, and none, none of it. Nothing run at
+none, "Nothing running" (Empty) in its first card's place, no card (no outline); Past the latest to end first, and none, none of it. Nothing run at
 all, "Nothing has run yet" in its middle (Empty). A card clicked opens its page in the tab's place (A run), under a bar of
 its own: Back (`ArrowLeft`, "Back to Background") and Background › its name (Project › title). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
@@ -842,8 +843,11 @@ Nothing to show in a pane: `<EmptyState>` (`ui/EmptyState.tsx`): one line in `--
 it, 12 down, the one button that would fill it, if there is one. Nothing in a list inside a page (Settings' closed chats,
 the board's tasks, plugins found): `.empty`, the line alone in its first row's place, as that row is: one of the list's own
 rows (its class, so as tall and as far in), its words where that row's words are (past a heading's caret and icon, a
-plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at; what's over the list (its header, its
-filters) stays. A setting's (no provider, no team) is a setting's row.
+plugin's logo, a pull request's icon), in `--muted`, nothing about it pointed at, and nothing of the row's look (a card's
+outline, a background, a disabled entry's fading): it's never drawn as one of what it says there's none of; what's over
+the list (its header, its filters) stays. A menu's group with nothing in it (Changes' No pull requests, No changed files)
+the same, in its first entry's place (a menu's `empty` entry, `.menu-item.empty`), never a disabled entry. A setting's (no
+provider, no team) is a setting's row. The jitter sweeps check every one they come to, on each screen and in each menu.
 
 ### Error popup — `ErrorPopups`, `showError`, `useErrorPopup` (`ui/ErrorPopups.tsx`)
 
@@ -1127,8 +1131,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
   Uncommitted, then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
-  tab, "No pull requests" with none; then under Commits each commit, its subject and its short hash and when), and its
-  files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened); at its right, 8 in, the lines
+  tab, "No pull requests" (Empty) with none; then under Commits each commit, its subject and its short hash and when), and its
+  files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
+  Empty); at its right, 8 in, the lines
   what it shows adds and removes, all told (+N −M, `--text-sm`, `--added` and `--removed`, digits tabular, as few
   characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Swarm Manager's), and
@@ -1295,8 +1300,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   printed; nothing in Spec view.
 - **A spec's messages** (Spec view, `SpecView`): the chat as what the user asked for, each of their messages a message as in
   Chat view (`.message`, its number not shown) but as wide as the column, not at its right, nothing beside it; under it,
-  4 down, at the column's left, its state (`.spec-mark`, 12), then its pencil and Copy as a chat's message has them, 4
-  apart (Editing a message), their middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
+  4 down, at the column's left its state (`.spec-mark`, 12), at its right its pencil and Copy as a chat's message has them
+  (Editing a message; while it's edited, its state hidden), their middles on one line: what it asked waiting on the user, an orange dot (`--busy`, 8, as a chat
   waiting on them has in the sidebar), over all else; done, `Check` in `--added`; else, while a reply's going,
   `LoaderCircle` turning in `--busy`, and with none, `CirclePause` in `--faint`; dropped (an earlier version's),
   `CircleStop` in `--faint`. Under each that has any, its followups (`.spec-followups`): a line at the column's left, as a
@@ -1314,18 +1319,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one. Someone else's task's is the same, its asks among its followups, nothing to answer or edit.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec view alike (an
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
-  under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at its left (in Spec view, after its state, 4
-  from it), then Copy 4 from it (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
+  under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at its right (in Spec view too, its state at its
+  left), then Copy 4 from it, at the very right (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
   `--added` for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
   message and its row are at the column's right, as wide as its words, at least 160, at most 85%; in Spec view, as wide as
   the column.
-  Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column (its row under it
-  as it was, empty but its state, in Spec view), its files atop it, each with its × (Attachments: files dropped while it's
-  the box they're for are added; a bot's instructions have none), its words in
-  a field that grows with them, focused at their end; in its row under it, at its right, Cancel and Send (primary), small
-  (24 tall, as its pencil and Copy are), 4 apart, so nothing under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
+  Clicked, the pencil makes the message its edit box in place: the bubble as it was, as wide as the column, its files atop
+  it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
+  instructions have none), its words where they were, nothing atop them moved, in
+  a field that grows with them, focused at their end; in its row under it, at its right, Cancel and Send (primary) alone
+  (its pencil, Copy and, in Spec view, its state gone), small (24 tall, as its pencil and Copy are), 4 apart, so nothing
+  under it moves. ↩ sends, ⇧↩ is a new line, Escape cancels. While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec view, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the

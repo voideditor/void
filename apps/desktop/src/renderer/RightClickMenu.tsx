@@ -12,7 +12,8 @@ import { Keys } from "./ui/Keys";
  * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
  * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it shows,
  * read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of the group
- * under it (`.menu-label`, docs/design.md).
+ * under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in its first
+ * entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick (Empty).
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
@@ -20,6 +21,7 @@ export type MenuEntry =
   // Fields of its own in the menu (a recurring task's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
+  | { empty: string }
   | "separator";
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
@@ -146,6 +148,13 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
           <kit.Label key={`heading:${entry.heading}`} className="menu-label">
             {entry.heading}
           </kit.Label>
+        );
+      }
+      if ("empty" in entry) {
+        return (
+          <div key={`empty:${entry.empty}`} className="menu-item empty">
+            <span className="label">{entry.empty}</span>
+          </div>
         );
       }
       if ("submenu" in entry) return <SubEntry key={entry.label} entry={entry} kit={kit} level={level} render={render} />;

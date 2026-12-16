@@ -131,6 +131,8 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
   await screen.enter();
   await until(screen.here, 15000, screen.name);
   await sleep(500);
+  const lines = await page.evaluate(emptyLines, false);
+  check(!lines.length, `${name}: each line saying there's nothing plain, none drawn as one of what there's none of`, lines.length ? lines : undefined);
   let empty = 0;
   for (let round = 0; round < 400; round++) {
     await ensure();
@@ -158,7 +160,7 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
       continue;
     }
     try {
-      await exercise(page, { ...screen, ensure, menus }, next, label, check, { typing, hover });
+      await exercise(page, { ...screen, ensure, menus, check }, next, label, check, { typing, hover });
       done++;
     } catch (err) {
       check(false, `${label}: could be done`, err.message.split("\n")[0]);
@@ -169,6 +171,37 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
   }
   await closePopups(page);
   return { done, skipped, kinds: kinds.size };
+}
+
+/**
+ * The lines saying there's nothing (`.empty`, `.empty-state`, `.command-empty`) in the last menu or dialog open (`popup`) or
+ * the page, drawn as one of what they say there's none of (docs/design.md, Empty): outlined, on a background, shadowed,
+ * faded, an entry or a button, disabled; and a menu's disabled entries saying there's nothing (No …: that's its `empty` line,
+ * no entry). Each its words and what's wrong.
+ */
+function emptyLines(popup) {
+  const root = popup ? [...document.querySelectorAll(".menu, .alert, [role=dialog], [role=alertdialog]")].at(-1) : document.body;
+  if (!root) return [];
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
+  const clear = (color) => color === "transparent" || /^rgba\(.*,\s*0\)$/.test(color);
+  const words = (el) => `"${el.textContent.replace(/\s+/g, " ").trim().slice(0, 40)}"`;
+  const wrong = [];
+  for (const el of root.querySelectorAll(".empty, .empty-state, .command-empty")) {
+    if (!shown(el)) continue;
+    const s = getComputedStyle(el);
+    const why = [];
+    if (["Top", "Right", "Bottom", "Left"].some((side) => parseFloat(s[`border${side}Width`]) > 0 && s[`border${side}Style`] !== "none" && !clear(s[`border${side}Color`]))) why.push("outlined");
+    if (!clear(s.backgroundColor) || s.backgroundImage !== "none") why.push("on a background");
+    if (s.boxShadow !== "none") why.push("shadowed");
+    if (parseFloat(s.opacity) < 1) why.push("faded");
+    if (el.closest("[role^=menuitem], [role=option], [role=button], button, a[href]")) why.push("an entry or a button");
+    if (el.closest('[data-disabled]:not([data-disabled="false"]), [aria-disabled="true"]')) why.push("disabled");
+    if (why.length) wrong.push(`${words(el)}: ${why.join(", ")}`);
+  }
+  for (const el of root.querySelectorAll('[role^=menuitem][data-disabled]:not([data-disabled="false"]), [role=option][aria-disabled="true"]')) {
+    if (shown(el) && /^(no|nothing|none)\b/i.test(el.textContent.trim())) wrong.push(`${words(el)}: a disabled entry saying there's nothing (an Empty line, never an entry)`);
+  }
+  return wrong;
 }
 
 /** Every popup closed (Escape, as many as there are), unwatched. */
@@ -256,6 +289,7 @@ function itemsOf(sel) {
  */
 async function popup(page, screen, c, label, how, result, path = []) {
   const items = await page.evaluate(itemsOf, ITEMS);
+  const lines = await page.evaluate(emptyLines, true);
   if (!path.length) await closeWatched(page, label, result);
   else await closePopups(page);
   // A menu gone through already (a row's right-click menu is its ⋯'s; rows alike have menus alike): its opening and closing
@@ -263,6 +297,7 @@ async function popup(page, screen, c, label, how, result, path = []) {
   const menu = `${path.length}|${items.map((i) => `${i.name}${i.picked ? "*" : ""}`).join("|")}`;
   if (screen.menus?.has(menu)) return;
   screen.menus?.add(menu);
+  screen.check?.(!lines.length, `${label}: what it opens says there's nothing plainly, never as an entry`, lines.length ? lines : undefined);
   const deny = screen.deny ? new RegExp(screen.deny, "i") : null;
   // A menu's picked item (a dialog's switches aren't picked again: only its way out is pressed).
   const was = items.find((i) => i.picked && i.menu);

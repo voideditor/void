@@ -367,7 +367,7 @@ function fastTier(m: z.infer<typeof Listed>): string | undefined {
  * says once that's done (its login server, on this computer, waiting for the page meanwhile). Stopped, it's ended.
  */
 async function signIn({ env, signal, going, open }: SignIn): Promise<void> {
-  const file = candidates(env).find(isProgram);
+  const file = await codexAt(env);
   if (!file) throw notHere("Codex");
   signal.throwIfAborted();
   const codex = new RpcProcess({ name: "Codex", file, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
@@ -424,13 +424,39 @@ function candidates(env: Record<string, string>): string[] {
   return [...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), ...apps, path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex", ...conductorCopies("codex", "codex")];
 }
 
+/** A `codex --version`'s, OpenAI's own Codex CLI's ("codex-cli 0.172.0"): its three numbers; anything else, none. */
+const versionOf = (said: string): number[] | null => /codex-cli (\d+)\.(\d+)\.(\d+)/.exec(said)?.slice(1).map(Number) ?? null;
+const newer = (a: number[], b: number[]): boolean => {
+  const at = a.findIndex((n, i) => n !== b[i]);
+  return at >= 0 && (a[at] ?? 0) > (b[at] ?? 0);
+};
+
+/**
+ * The codex to run (docs/design.md, Providers): of those here (candidates), the newest of OpenAI's own Codex CLI, never
+ * just the first. npm's first codex (0.1.x, which an old nvm Node can still put first on PATH) knows API keys alone, so it
+ * can't sign in with ChatGPT ("Set the environment variable OPENAI_API_KEY"); it, and a copy whose install is broken, say no
+ * codex-cli version, so they're passed over for the ChatGPT app's, Conductor's or Homebrew's.
+ */
+export async function codexAt(env: Record<string, string>): Promise<string | null> {
+  const checks = standIns(["codex"]);
+  if (checks) return checks.find(isProgram) ?? null;
+  const files = [...new Set(candidates(env).filter(isProgram))];
+  const versions = await Promise.all(files.map((file) => exec(file, ["--version"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => versionOf(done.stdout), () => null)));
+  let best: { file: string; version: number[] } | null = null;
+  for (const [i, file] of files.entries()) {
+    const version = versions[i];
+    if (version && (!best || newer(version, best.version))) best = { file, version };
+  }
+  return best?.file ?? null;
+}
+
 export const codex: Agent = {
   id: "codex",
   name: "Codex",
   recommended: true,
   signIn,
   async find(env) {
-    const file = candidates(env).find(isProgram);
+    const file = await codexAt(env);
     if (!file) return null;
     // "Logged in using ChatGPT", or "... using an API key"; signed out, it fails.
     const status = await exec(file, ["login", "status"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => `${done.stdout}\n${done.stderr}`, () => null);

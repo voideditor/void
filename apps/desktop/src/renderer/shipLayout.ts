@@ -2,14 +2,15 @@ import { STEP_NAMES, type ShipFlow, type ShipStep } from "../shared/ship";
 
 /**
  * A mode's diagram, laid out (docs/design.md, Ship button): its steps' boxes down one column, an arrow from each to the next,
- * each as long as the rest; "you click" at the right of a box that waits for your click, level with it; the fix loop,
- * rounded, forking from the middle of Review's bottom, round to the right and back up into Build, "fail" at its right, and
- * under the fork, at the arrow's right, "pass" (or "always"): so every setting's one part is on the same side. Every mode's
- * is the same size, four steps filling it, three in its middle; a box two modes share slides, one a mode hasn't isn't shown.
+ * each as long as the rest; "you click" at the right of a box that waits for your click, level with it; out of Test, and out
+ * of Checks, a fix loop, rounded, forking from the middle of its bottom, round to the right and back up into Build (Checks'
+ * along Test's, from where it joins it), "fail" at its right; and at the arrow on, at its left, "pass" (or "always"). Every
+ * mode's is the same size, a pull request's five steps filling it, Push's three in its middle; a box two modes share slides,
+ * one a mode hasn't fades where it'd be.
  */
-export const DIAGRAM = { width: 216, height: 190, box: 96, row: 28, x: 100, out: 24, drop: 6 };
+export const DIAGRAM = { width: 216, height: 190, box: 96, row: 22, x: 100, out: 24, drop: 6 };
 
-/** The one part of it each setting changes: Fix failures, the loop; Push anyway (Merge anyway), the last arrow's words. */
+/** The one part of it each setting changes: Fix failures, the loops; Push anyway (Merge anyway), the words on the arrows past a test. */
 export type DiagramPart = "loop" | "gate";
 
 type Point = [number, number];
@@ -29,7 +30,7 @@ export interface DiagramArrow extends Drawn {
 }
 export interface DiagramWords extends Drawn {
   id: string;
-  /** At the arrow out of Review's right, under the fork; at a box's right, level with it; or at the loop's right. */
+  /** At the left of the arrow on from a test, halfway down it; at a box's right, level with it; or at a loop's right. */
   at: "arrow" | "box" | "loop";
   part: DiagramPart | null;
   y: number;
@@ -38,67 +39,78 @@ export interface DiagramWords extends Drawn {
 }
 
 const { box, row, x, out, drop, height } = DIAGRAM;
-/**
- * Between a box and the next: as little as lets the loop fork from the arrow out of Review (`drop` under it) with its words
- * under that, 2 clear of the loop and of the box under them.
- */
-const GAP = 26;
+/** Between a box and the next: room for a loop's fork under the box, and the arrow on past it into the next. */
+const GAP = (height - 5 * row) / 4;
 const STEP = row + GAP;
-/** Three steps' column: in the middle of the room four take. */
+/** Three steps' column: in the middle of the room five take. */
 const TOP = (height - 3 * row - 2 * GAP) / 2;
-/** Where each step's box is, with three steps (Push's) and with four (a pull request's): every arrow as long as the rest. */
-const ROWS: Record<ShipStep, { three: number; four: number }> = {
-  build: { three: TOP, four: 0 },
-  review: { three: TOP + STEP, four: STEP * 2 },
-  push: { three: TOP + STEP * 2, four: STEP * 3 },
-  pr: { three: TOP + STEP / 2, four: STEP },
-  merge: { three: TOP + STEP * 2, four: STEP * 3 },
+type Count = "three" | "five";
+/** Where each step's box is, with three steps (Push's) and with five (a pull request's); one a mode hasn't, where it'd be. */
+const ROWS: Record<ShipStep, Record<Count, number>> = {
+  build: { three: TOP, five: 0 },
+  review: { three: TOP + STEP, five: STEP },
+  pr: { three: STEP * 2, five: STEP * 2 },
+  checks: { three: STEP * 3, five: STEP * 3 },
+  push: { three: TOP + STEP * 2, five: TOP + STEP * 2 },
+  merge: { three: STEP * 4, five: STEP * 4 },
 };
+type Into = Exclude<ShipStep, "build">;
+/** Each arrow down the column, by where it goes: the step it comes from. */
+const FROM: Record<Into, ShipStep> = { review: "build", pr: "review", checks: "pr", push: "review", merge: "checks" };
+const INTO: Into[] = ["review", "pr", "checks", "push", "merge"];
+const STEPS: ShipStep[] = ["build", "review", "pr", "checks", "push", "merge"];
 /** The steps that can wait for your click. */
-const CLICKED = ["pr", "push", "merge"] as const;
+const CLICKED: ShipStep[] = ["pr", "push", "merge"];
+/** Out of each test, the step on: past Test, Push or PR; past Checks, Merge. */
+const PAST: [ShipStep, ShipStep][] = [
+  ["review", "push"],
+  ["review", "pr"],
+  ["checks", "merge"],
+];
 
-/** Each arrow down the column, by where it goes, and the step it comes from: with three steps, and with four. */
-const FROM: Record<Exclude<ShipStep, "build">, { three: ShipStep; four: ShipStep }> = {
-  review: { three: "build", four: "pr" },
-  push: { three: "review", four: "review" },
-  pr: { three: "build", four: "build" },
-  merge: { three: "review", four: "review" },
-};
-const STEPS: ShipStep[] = ["build", "pr", "review", "push", "merge"];
-
-/** What its last arrow's words say: waiting for everything to pass, or not; `flipped`, as a click on its setting would make them. */
+const right = x + box / 2;
+const middle = (step: ShipStep, count: Count) => ROWS[step][count] + row / 2;
+/** Where a loop forks, out of the middle of its test's bottom, and where it turns right. */
+const forkOf = (step: ShipStep, count: Count) => ({ below: ROWS[step][count] + row + 3, turn: ROWS[step][count] + row + 3 + drop });
 
 export function layout(flow: ShipFlow): { boxes: DiagramBox[]; arrows: DiagramArrow[]; words: DiagramWords[] } {
-  const count = flow.steps.length === 3 ? "three" : "four";
-  const last = flow.steps.at(-1);
-  const boxes = STEPS.map((step): DiagramBox => ({ step, name: STEP_NAMES[step], y: ROWS[step][count], shown: flow.steps.includes(step) }));
-  const into = (["review", "push", "pr", "merge"] as const).map((step) => {
-    const from = ROWS[FROM[step][count]][count] + row;
-    const to = ROWS[step][count];
-    return { step, from, to, shown: flow.steps.includes(step), gated: !!flow.gate && step === last };
+  const count: Count = flow.steps.length === 3 ? "three" : "five";
+  const other: Count = count === "three" ? "five" : "three";
+  // A step it hasn't is drawn as where it'd be, so it only fades, coming or going.
+  const at = (step: ShipStep): Count => (flow.steps.includes(step) ? count : other);
+  const boxes = STEPS.map((step): DiagramBox => ({ step, name: STEP_NAMES[step], y: ROWS[step][at(step)], shown: flow.steps.includes(step) }));
+  const arrows = INTO.map((step): DiagramArrow => {
+    const where = at(step);
+    return { id: step, part: null, shown: flow.steps.includes(step), points: [[x, ROWS[FROM[step]][where] + row + 3], [x, ROWS[step][where] - 4]] };
   });
-  const arrows = into.map((a): DiagramArrow => ({ id: a.step, part: null, shown: a.shown, points: [[x, a.from + 3], [x, a.to - 4]] }));
-  // The loop: out of the middle of Review's bottom, the point the arrow on to the last step leaves from (the two fork there),
-  // round to the right, up the column's right past whatever's between, and back into Build's (what fails is built again).
-  const right = x + box / 2;
-  const below = ROWS.review[count] + row + 3;
-  const turn = below + drop;
-  const build = ROWS.build[count] + row / 2;
-  const loop = { shown: flow.loop };
-  arrows.push({ id: "loop", part: "loop", ...loop, points: [[x, below], [x, turn], [right + out, turn], [right + out, build], [right + 4, build]] });
-  // Only the arrow out of Review (into Push or Merge) has words, under where the loop forks from it: "pass" or "always" before
-  // a last step taken by itself (Push anyway's, Merge anyway's); else "pass", there with the loop, its other way.
-  const words = into.flatMap((a): DiagramWords[] => {
-    if (FROM[a.step][count] !== "review") return [];
-    const y = (turn + a.to) / 2;
-    if (!a.gated) return [{ id: a.step, at: "arrow", part: "loop", y, yours: false, text: "pass", shown: a.shown && loop.shown }];
-    return [{ id: a.step, at: "arrow", part: "gate", y, yours: false, shown: a.shown, text: flow.gate === "always" ? "always" : "pass" }];
+  // The loops: out of the middle of Test's bottom, and of Checks', round to the right, up the column's right, back into Build.
+  const loop = (id: string, test: ShipStep, where: Count, shown: boolean): DiagramArrow => {
+    const { below, turn } = forkOf(test, where);
+    return { id, part: "loop", shown, points: [[x, below], [x, turn], [right + out, turn], [right + out, middle("build", where)], [right + 4, middle("build", where)]] };
+  };
+  arrows.push(loop("loop", "review", count, flow.loop), loop("recheck", "checks", "five", flow.loop && flow.steps.includes("checks")));
+  return { boxes, arrows, words: wordsOf(flow, count, at) };
+}
+
+/**
+ * Its words: at the left of each arrow on from a test, "pass", or "always" past a test where Push anyway (Merge anyway) is
+ * on, before a step taken by itself; before one of yours, "pass" with the loop, its other way. "you click" at each box that
+ * waits for your click. "fail" at each loop's right: Test's halfway up it, Checks' halfway to where it joins Test's.
+ */
+function wordsOf(flow: ShipFlow, count: Count, at: (step: ShipStep) => Count): DiagramWords[] {
+  const words = PAST.map(([test, next]): DiagramWords => {
+    const where = at(next);
+    const y = (ROWS[test][where] + row + ROWS[next][where]) / 2;
+    const shown = flow.steps.includes(next);
+    if (flow.yours.includes(next)) return { id: next, at: "arrow", part: "loop", y, yours: false, text: "pass", shown: shown && flow.loop };
+    return { id: next, at: "arrow", part: flow.gate ? "gate" : null, y, yours: false, text: flow.gate === "always" ? "always" : "pass", shown };
   });
-  // "you click" at the right of each box that waits for your click, level with it.
-  for (const step of CLICKED) words.push({ id: `you-${step}`, at: "box", part: null, y: ROWS[step][count] + row / 2, yours: true, text: "you click", shown: flow.yours.includes(step) });
-  // "fail" at the loop's right, halfway up it.
-  words.push({ id: "loop", at: "loop", part: "loop", y: (turn + build) / 2, yours: false, text: "fail", ...loop });
-  return { boxes, arrows, words };
+  for (const step of CLICKED) words.push({ id: `you-${step}`, at: "box", part: null, y: middle(step, at(step)), yours: true, text: "you click", shown: flow.yours.includes(step) });
+  const test = forkOf("review", count).turn;
+  words.push({ id: "loop", at: "loop", part: "loop", y: (test + middle("build", count)) / 2, yours: false, text: "fail", shown: flow.loop });
+  const checks = forkOf("checks", "five").turn;
+  words.push({ id: "recheck", at: "loop", part: "loop", y: (checks + forkOf("review", "five").turn) / 2, yours: false, text: "fail", shown: flow.loop && flow.steps.includes("checks") });
+  return words;
 }
 
 /** How round a line's corners are (the loop's): curved this far each way from the corner, or as far as its sides allow. */
@@ -143,6 +155,7 @@ export function arrowPaths(points: Point[]): { line: string; head: string } {
 /** The diagram in words, for a screen reader. */
 export function describe(flow: ShipFlow): string {
   const steps = flow.steps.map((step) => `${STEP_NAMES[step]}${flow.yours.includes(step) ? " when you click" : ""}`).join(", then ");
-  const gate = { pass: " The last step waits for every test to pass.", always: " The last step goes ahead whatever the tests say." };
-  return `${steps}.${flow.loop ? " What a test fails is fixed and tested again." : ""}${flow.gate ? gate[flow.gate] : ""}`;
+  const alone = flow.steps.some((step) => CLICKED.includes(step) && !flow.yours.includes(step));
+  const waits = flow.gate === "always" ? " A step it takes by itself goes ahead whatever fails." : " A step it takes by itself waits for everything before it to pass.";
+  return `${steps}.${flow.loop ? " What fails is fixed, then tested here again." : ""}${alone ? waits : ""}`;
 }

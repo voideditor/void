@@ -2005,10 +2005,11 @@
 }
 
 /*
- * A mode's diagram (ShipDiagram): square boxes with only a step's name in them, down a column, outlined in a line darker than
- * --border, raised on the menu (--raised: its own white on a light page, a step lighter on a dark one), so they read as boxes; arrows and the fix loop (forking from the arrow out of the
- * middle of Test's bottom, its corners rounded, up the column's right into Build, "fail" at its right) in --faint, the words
- * under the fork at the arrow's right in --muted, "you click" at a box's right in --added. Another mode or setting: a box
+ * A mode's diagram (ShipDiagram): boxes 22 high with only a step's name in them, down a column (a pull request's five fill
+ * it), outlined in a line darker than --border, raised on the menu (--raised: its own white on a light page, a step lighter on
+ * a dark one), so they read as boxes; arrows and the fix loops (each forking from the arrow out of the middle of Test's
+ * bottom, or Checks', its corners rounded, up the column's right into Build, "fail" at its right) in --faint, "pass" at the
+ * left of the arrow on from a test in --muted, "you click" at a box's right in --added. Another mode or setting: a box
  * slides or fades, an arrow bends, in 0.3s.
  */
 .ship-diagram {
@@ -2047,7 +2048,7 @@
   place-items: center;
   box-sizing: border-box;
   width: 96px;
-  height: 28px;
+  height: 22px;
   border: 1px solid var(--ship-line);
   border-radius: var(--radius-xs);
   background: var(--raised);
@@ -2061,7 +2062,6 @@
 .ship-words {
   position: absolute;
   top: var(--y);
-  left: 109px;
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
@@ -2076,6 +2076,11 @@
 .ship-words.yours {
   color: var(--added);
   font-weight: var(--weight-medium);
+}
+
+/* "pass" (or "always"): at the left of the arrow on from a test, halfway down it, its end 7 short of the arrow (at 100). */
+.ship-words[data-at="arrow"] {
+  right: 123px;
 }
 
 /* "you click": at the right of the box that waits for your click, level with it. */

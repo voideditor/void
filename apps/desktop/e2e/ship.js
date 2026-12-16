@@ -212,8 +212,8 @@ const until = async (fn, ms = 30000) => {
     [...m.querySelectorAll(".ship-list .menu-item")].map((i) => ({ name: i.querySelector(".label").textContent, filled: getComputedStyle(i).backgroundColor !== "rgba(0, 0, 0, 0)", check: !!i.querySelector("svg.lucide-check") })),
   );
   check(
-    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["Manual PR"]),
-    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (Manual PR) a check in its key's place",
+    same(looks.filter((l) => l.filled).map((l) => l.name), ["Auto-push"]) && same(looks.filter((l) => l.check).map((l) => l.name), ["PR and Merge"]),
+    "one background in the list, on the mode the card shows (Auto-push), kept with the pointer on its card; the one picked (PR and Merge) a check in its key's place",
     looks,
   );
   const autoPush = await card();
@@ -374,9 +374,42 @@ const until = async (fn, ms = 30000) => {
   push();
   check(!!(await until(() => runOf() === null, 10000)), "pushed by hand: done");
 
-  // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and push); it doesn't: it
-  // stops, the button Merge PR, saying why
+  // ---- Auto-PR, no pull request yet: nothing leaves this computer till its tests here pass. New work a test fails: its agent
+  // asked to fix it (and commit), no PR asked for; it isn't fixed, so it stops before the PR, the button Create PR, saying why
   await until(async () => runOf() === null && (await main.textContent().catch(() => null)) === "Auto-push", 15000);
+  await page.evaluate(() => window.api.setShipMode("auto-pr"));
+  const prBefore = asks().length;
+  const held = commit("hold.md", "do not ship\n", "Hold the notes");
+  await say(page, "Hold the notes");
+  const heldFix = await until(() => asks().slice(prBefore).find((a) => a.text.startsWith("Tests found problems")), 40000);
+  const heldBack = await until(() => runOf()?.why === "A test still fails" && runOf(), 15000);
+  await until(async () => (await button.count()) === 1 && (await main.textContent()) === "Create PR", 15000);
+  const heldView = { label: await main.textContent(), tip: await tipOf(main), opened: asks().slice(prBefore).filter((a) => a.text.startsWith("Create a PR")).length };
+  check(
+    !!heldFix && heldFix.text.endsWith("Fix them, then commit.") && same(verdicts(held), ["failed"]) && !!heldBack && same(heldView, { label: "Create PR", tip: "A test still fails", opened: 0 }),
+    "Auto-PR, a test fails: its agent asked to fix it (and commit), no PR asked for; not fixed, it stops before the PR, the button Create PR, saying why",
+    { heldFix, heldBack, heldView },
+  );
+
+  // ---- work that passes: its PR asked for only now, after its tests; opened and pushed, its checks going, it waits for them
+  // (Auto-PR still, Waiting for checks); they pass: its run's done, and only then the green Merge PR, its merge yours
+  const ready = commit("ready.md", "Ready\n", "Ready the notes");
+  const openAsked = await until(() => asks().slice(prBefore).find((a) => a.text.startsWith("Create a PR")), 40000);
+  check(same(openAsked, { text: "Create a PR into main", files: ["create-pr.md"] }) && same(verdicts(ready), ["passed"]), "its tests pass: only then its PR asked for, the Create PR skill attached", { openAsked, verdicts: verdicts(ready) });
+  await until(() => runOf()?.why === "The pull request was not opened", 15000);
+  fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
+  fs.writeFileSync(GH.checks, JSON.stringify([{ name: "build", status: "IN_PROGRESS" }]));
+  commit("ready.md", "Ready\nNow\n", "Open it");
+  push();
+  const checking = await until(async () => runOf()?.stage === "checking" && (await main.textContent()) === "Auto-PR" && runOf(), 40000);
+  const checkingView = { label: await main.textContent(), tip: await tipOf(main) };
+  check(!!checking && same(checkingView, { label: "Auto-PR", tip: "Waiting for checks" }), "opened and pushed: it waits for its checks, Auto-PR still (not yet Merge PR), Waiting for checks", { run: runOf(), checkingView });
+  checksSay("SUCCESS");
+  const mergeUp = await until(async () => runOf() === null && (await main.textContent()) === "Merge PR", 20000);
+  check(!!mergeUp, "its checks pass: its run's done, and only then the green Merge PR (its merge yours)", { run: runOf(), label: await main.textContent() });
+
+  // ---- Auto-merge, its pull request open and pushed: a check fails, so its agent's asked to fix it (and commit: tested here
+  // again before it's pushed); it doesn't: it stops, the button Merge PR, saying why
   fs.writeFileSync(GH.prs, JSON.stringify(pr("OPEN")));
   checksSay("FAILURE");
   await page.evaluate(() => window.api.setShipMode("auto-merge"));
@@ -384,10 +417,12 @@ const until = async (fn, ms = 30000) => {
   push();
   const asksBefore = asks().length;
   await say(page, "Add more notes");
-  const checkFix = await until(() => asks().slice(asksBefore).find((a) => a.text.startsWith("Tests found problems")), 40000);
+  const checkFix = await until(() => asks().slice(asksBefore).find((a) => a.text.startsWith("Checks failed")), 40000);
   check(
-    !!checkFix && checkFix.text.includes("These checks failed on the pull request: build.") && checkFix.text.endsWith("Fix them, then commit and push.") && same(verdicts(more), ["passed"]),
-    "a check fails on its pull request: its agent's asked to fix it, then commit and push",
+    !!checkFix &&
+      checkFix.text === "Checks failed (round 1 of 3)\n\nThese checks failed on the pull request: build. Read what they said with gh.\n\nFix them, then commit." &&
+      same(verdicts(more), ["passed"]),
+    "a check fails on its pull request: its agent's asked to fix it, then commit (its fix tested here before it's pushed)",
     checkFix,
   );
   await until(() => runOf()?.why === "A check still fails", 15000);

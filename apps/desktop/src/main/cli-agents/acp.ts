@@ -4,10 +4,11 @@ import path from "node:path";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { asText, parseAs } from "../json";
+import { userShell } from "../shellEnv";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { stdioServer } from "./bridge";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels } from "./types";
+import { agentEnv, Calls, messageOf, notHere, notSignedIn, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -26,7 +27,8 @@ interface AcpSpec {
   places?: () => string[];
   /** How it's signed in, for Settings ("Google account"). */
   how: string;
-  signIn: string;
+  /** What signs it in, run in a terminal, where it has no way of its own over ACP: the command its docs give ("cursor-agent login"). */
+  login?: string;
   /** Variables that'd sign it in some other way than its own login. */
   drop?: string[];
 }
@@ -138,7 +140,7 @@ function sessionSettings(turn: AgentTurn, capabilities: Capabilities): { setting
 
 function userError(spec: AcpSpec, cause: unknown): Error {
   const message = messageOf(cause);
-  if (/authenticat|not logged in|sign in|log in/i.test(message)) return new Error(`${spec.name} isn't signed in. ${spec.signIn} (${message})`);
+  if (/authenticat|not logged in|sign in|log in/i.test(message)) return new Error(`${signInAgain(spec.name)} (${message})`);
   if (/quota|resource.?exhausted|rate.?limit|usage limit/i.test(message)) return new Error(`You've hit your plan's ${spec.name} limit: ${message}`);
   return new Error(saidBy(spec.name, message));
 }
@@ -287,9 +289,78 @@ async function probe(spec: AcpSpec, found: Found, env: Record<string, string>): 
 
 /** Where its program might be: on PATH, where installers put programs, and the spec's own places. */
 function candidates(spec: AcpSpec, env: Record<string, string>): string[] {
+  const checks = standIns(spec.programs);
+  if (checks) return checks;
   const home = os.homedir();
   const dirs = [...pathDirs(env.PATH), path.join(home, ".local/bin"), path.join(home, ".npm-global/bin"), path.join(home, ".bun/bin"), "/opt/homebrew/bin", "/usr/local/bin"];
   return [...spec.programs.flatMap((name) => dirs.map((dir) => path.join(dir, name))), ...(spec.places?.() ?? [])];
+}
+
+/**
+ * A way it signs in, as its initialize's authMethods say (ACP's v1 shape, or v2's `methodId` and `env` as a list): itself,
+ * asked to (`agent`, the type of one with none); or in a terminal, its program run as it's started for ACP, with `args` after.
+ */
+const AuthMethod = z.object({
+  id: z.string().optional(),
+  methodId: z.string().optional(),
+  type: z.string().optional(),
+  args: z.array(z.string()).optional(),
+  env: z.union([z.record(z.string(), z.string()), z.array(z.object({ name: z.string(), value: z.string() }))]).optional(),
+});
+type AuthMethod = z.infer<typeof AuthMethod>;
+const SignInWays = z.object({ authMethods: z.array(AuthMethod).catch([]).default([]) });
+const idOf = (way: AuthMethod) => way.methodId ?? way.id ?? "";
+const envOf = (way: AuthMethod): Record<string, string> => (Array.isArray(way.env) ? Object.fromEntries(way.env.map((v) => [v.name, v.value])) : (way.env ?? {}));
+
+/** The ways it signs in, as it says starting, told it can be run in a terminal too (Settings shows one). */
+async function signInWays(acp: RpcProcess): Promise<AuthMethod[]> {
+  const params = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, auth: { terminal: true } }, clientInfo: { name: "void", title: "Void", version: "1.0.0" } };
+  return (await acp.request({ method: "initialize", params, schema: SignInWays })).authMethods;
+}
+
+/** What's run in a terminal to sign in: its program as ACP says to run it (`way`), else its command (`login`); none, neither. */
+function terminalRun(spec: AcpSpec, file: string, way: AuthMethod | undefined, env: Record<string, string>) {
+  if (way) return { file, args: [...spec.args, ...(way.args ?? [])], env: { ...env, ...envOf(way) } };
+  return spec.login ? inShell(spec.login, env) : null;
+}
+
+/** `command` as the user's shell runs it, from their PATH, in a terminal (a spec's `login`). */
+const inShell = (command: string, env: Record<string, string>) =>
+  process.platform === "win32" ? { file: "cmd.exe", args: ["/d", "/s", "/c", command], env } : { file: userShell, args: ["-l", "-c", command], env };
+
+/**
+ * Its own sign-in: asked of it over ACP, where it signs itself in (in the browser, as a rule); else in a terminal Settings
+ * shows, its program run as ACP has it say, or its command (`login`). Its own app (`gemini`, say) stays open signed in:
+ * looked at meanwhile, signed in ends it. Stopped, it's ended.
+ */
+async function signInTo(spec: AcpSpec, { env, signal, going, terminal }: SignIn): Promise<void> {
+  const file = [...new Set(candidates(spec, env))].find(isProgram);
+  if (!file) throw notHere(spec.name);
+  signal.throwIfAborted();
+  const found: Found = { path: file, how: spec.how };
+  const acp = server(spec, { found, cwd: os.tmpdir(), env });
+  const stop = () => void acp.stop();
+  signal.addEventListener("abort", stop, { once: true });
+  let ways: AuthMethod[];
+  try {
+    ways = await within(signInWays(acp), ASK_MS);
+    const own = ways.find((way) => (way.type ?? "agent") === "agent" && idOf(way));
+    if (own) {
+      going("browser");
+      await acp.request({ method: "authenticate", params: { methodId: idOf(own) }, schema: z.unknown() });
+      return;
+    }
+  } catch (error) {
+    throw signal.aborted ? stopped() : notSignedIn(spec.name, messageOf(error));
+  } finally {
+    signal.removeEventListener("abort", stop);
+    await acp.stop();
+  }
+  const run = terminalRun(spec, file, ways.find((way) => way.type === "terminal"), agentEnv(env, [...OTHERS, ...(spec.drop ?? [])]));
+  if (!run) throw new Error(`${spec.name} signs in in a terminal: sign in to it there, then sign in here again.`);
+  going("terminal");
+  const exit = await terminal({ ...run, done: () => probe(spec, found, env).then(() => true, () => false) });
+  if (exit !== 0) throw notSignedIn(spec.name);
 }
 
 /** An ACP agent: found where its program is installed and a session can be started with the user's login. */
@@ -298,7 +369,7 @@ function acpAgent(spec: AcpSpec): Agent {
   return {
     id: spec.id,
     name: spec.name,
-    signIn: spec.signIn,
+    signIn: (signIn) => signInTo(spec, signIn),
     async find(env) {
       for (const file of [...new Set(candidates(spec, env))].filter(isProgram)) {
         const found: Found = { path: file, how: spec.how };
@@ -323,10 +394,6 @@ function acpAgent(spec: AcpSpec): Agent {
   };
 }
 
-const run = (command: string, then = "and sign in") => `Run \`${command}\` in a terminal ${then}, then connect it again.`;
-const login = (command: string) => `Run \`${command}\` in a terminal, then connect it again.`;
-const installed = (name: string) => `Install ${name}, sign in to it in a terminal, then connect it again.`;
-
 /** Every agent in the ACP registry (and Conductor's and Paradev's) that runs from a program the user installs. */
 const SPECS: AcpSpec[] = [
   {
@@ -337,37 +404,37 @@ const SPECS: AcpSpec[] = [
     args: ["acp", "--process-per-session"],
     places: () => conductorCopies("acp-providers/antigravity", `${process.platform}-${process.arch}/antigravity`),
     how: "Google account",
-    signIn: run("agy", "and sign in with your Google account"),
+    login: "agy",
     drop: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_"],
   },
-  { id: "gemini-cli", name: "Gemini CLI", programs: ["gemini"], args: ["--acp"], how: "Gemini CLI's sign-in", signIn: run("gemini", "and sign in with Google") },
-  { id: "copilot-cli", name: "GitHub Copilot", programs: ["copilot"], args: ["--acp"], how: "GitHub Copilot plan", signIn: run("copilot", "and sign in with GitHub (`/login`)") },
-  { id: "cursor-agent", name: "Cursor", programs: ["cursor-agent"], args: ["acp"], how: "Cursor plan", signIn: login("cursor-agent login") },
-  { id: "opencode-cli", name: "OpenCode", programs: ["opencode"], args: ["acp"], places: () => conductorCopies("opencode", "opencode"), how: "OpenCode's providers", signIn: login("opencode auth login") },
-  { id: "muse-code", name: "Muse Code", programs: ["muse"], args: ["acp"], places: () => conductorCopies("muse", "muse"), how: "Meta account", signIn: run("muse", "and sign in with Meta") },
-  { id: "droid", name: "Factory Droid", programs: ["droid"], args: ["exec", "--output-format", "acp-daemon"], how: "Factory account", signIn: run("droid") },
-  { id: "amp-cli", name: "Amp", programs: ["amp-acp"], args: [], how: "Amp account", signIn: installed("Amp's ACP server (amp-acp)") },
-  { id: "qwen-code", name: "Qwen Code", programs: ["qwen"], args: ["--acp"], how: "Qwen Code's sign-in", signIn: run("qwen") },
-  { id: "kimi-cli", name: "Kimi Code", programs: ["kimi"], args: ["acp"], how: "Kimi account", signIn: run("kimi") },
-  { id: "kiro-cli", name: "Kiro", programs: ["kiro-cli"], args: ["acp"], how: "Kiro account", signIn: login("kiro-cli login") },
-  { id: "goose", name: "goose", programs: ["goose"], args: ["acp"], how: "goose's providers", signIn: login("goose configure") },
-  { id: "cline", name: "Cline", programs: ["cline"], args: ["--acp"], how: "Cline account", signIn: login("cline auth") },
-  { id: "mistral-vibe", name: "Mistral Vibe", programs: ["vibe-acp"], args: [], how: "Mistral account", signIn: run("vibe") },
-  { id: "grok-cli", name: "Grok Build", programs: ["grok"], args: ["agent", "stdio"], how: "xAI account", signIn: run("grok") },
-  { id: "devin", name: "Devin", programs: ["devin"], args: ["acp"], how: "Devin account", signIn: run("devin") },
-  { id: "pi-cli", name: "Pi", programs: ["pi-acp"], args: [], how: "Pi's providers", signIn: installed("Pi and its ACP server (pi-acp)") },
-  { id: "auggie", name: "Auggie", programs: ["auggie"], args: ["--acp"], how: "Augment account", signIn: login("auggie login") },
-  { id: "junie", name: "Junie", programs: ["junie"], args: ["--acp=true"], how: "JetBrains account", signIn: run("junie") },
-  { id: "qoder-cli", name: "Qoder", programs: ["qodercli"], args: ["--acp"], how: "Qoder account", signIn: run("qodercli") },
-  { id: "kilo-cli", name: "Kilo", programs: ["kilocode", "kilo"], args: ["acp"], how: "Kilo account", signIn: run("kilocode") },
-  { id: "codebuddy", name: "CodeBuddy", programs: ["codebuddy"], args: ["--acp"], how: "CodeBuddy account", signIn: run("codebuddy") },
-  { id: "gitlab-duo", name: "GitLab Duo", programs: ["duo"], args: ["acp"], how: "GitLab account", signIn: run("duo") },
-  { id: "cortex-code", name: "Cortex Code", programs: ["cortex"], args: ["acp", "serve"], how: "Snowflake account", signIn: run("cortex") },
-  { id: "poolside-cli", name: "Poolside", programs: ["pool"], args: ["acp"], how: "Poolside account", signIn: run("pool") },
-  { id: "stakpak", name: "Stakpak", programs: ["stakpak"], args: ["acp"], how: "Stakpak account", signIn: run("stakpak") },
-  { id: "vtcode", name: "VT Code", programs: ["vtcode"], args: ["acp"], how: "VT Code's providers", signIn: run("vtcode", "and set it up") },
-  { id: "hermes", name: "Hermes", programs: ["hermes"], args: ["acp"], how: "Hermes account", signIn: run("hermes") },
-  { id: "openhands", name: "OpenHands", programs: ["openhands"], args: ["acp"], how: "OpenHands' providers", signIn: run("openhands", "and set it up") },
+  { id: "gemini-cli", name: "Gemini CLI", programs: ["gemini"], args: ["--acp"], how: "Gemini CLI's sign-in", login: "gemini" },
+  { id: "copilot-cli", name: "GitHub Copilot", programs: ["copilot"], args: ["--acp"], how: "GitHub Copilot plan", login: "copilot" },
+  { id: "cursor-agent", name: "Cursor", programs: ["cursor-agent"], args: ["acp"], how: "Cursor plan", login: "cursor-agent login" },
+  { id: "opencode-cli", name: "OpenCode", programs: ["opencode"], args: ["acp"], places: () => conductorCopies("opencode", "opencode"), how: "OpenCode's providers", login: "opencode auth login" },
+  { id: "muse-code", name: "Muse Code", programs: ["muse"], args: ["acp"], places: () => conductorCopies("muse", "muse"), how: "Meta account", login: "muse" },
+  { id: "droid", name: "Factory Droid", programs: ["droid"], args: ["exec", "--output-format", "acp-daemon"], how: "Factory account", login: "droid" },
+  { id: "amp-cli", name: "Amp", programs: ["amp-acp"], args: [], how: "Amp account" },
+  { id: "qwen-code", name: "Qwen Code", programs: ["qwen"], args: ["--acp"], how: "Qwen Code's sign-in", login: "qwen" },
+  { id: "kimi-cli", name: "Kimi Code", programs: ["kimi"], args: ["acp"], how: "Kimi account", login: "kimi" },
+  { id: "kiro-cli", name: "Kiro", programs: ["kiro-cli"], args: ["acp"], how: "Kiro account", login: "kiro-cli login" },
+  { id: "goose", name: "goose", programs: ["goose"], args: ["acp"], how: "goose's providers", login: "goose configure" },
+  { id: "cline", name: "Cline", programs: ["cline"], args: ["--acp"], how: "Cline account", login: "cline auth" },
+  { id: "mistral-vibe", name: "Mistral Vibe", programs: ["vibe-acp"], args: [], how: "Mistral account", login: "vibe" },
+  { id: "grok-cli", name: "Grok Build", programs: ["grok"], args: ["agent", "stdio"], how: "xAI account", login: "grok" },
+  { id: "devin", name: "Devin", programs: ["devin"], args: ["acp"], how: "Devin account", login: "devin" },
+  { id: "pi-cli", name: "Pi", programs: ["pi-acp"], args: [], how: "Pi's providers" },
+  { id: "auggie", name: "Auggie", programs: ["auggie"], args: ["--acp"], how: "Augment account", login: "auggie login" },
+  { id: "junie", name: "Junie", programs: ["junie"], args: ["--acp=true"], how: "JetBrains account", login: "junie" },
+  { id: "qoder-cli", name: "Qoder", programs: ["qodercli"], args: ["--acp"], how: "Qoder account", login: "qodercli" },
+  { id: "kilo-cli", name: "Kilo", programs: ["kilocode", "kilo"], args: ["acp"], how: "Kilo account", login: "kilocode" },
+  { id: "codebuddy", name: "CodeBuddy", programs: ["codebuddy"], args: ["--acp"], how: "CodeBuddy account", login: "codebuddy" },
+  { id: "gitlab-duo", name: "GitLab Duo", programs: ["duo"], args: ["acp"], how: "GitLab account", login: "duo" },
+  { id: "cortex-code", name: "Cortex Code", programs: ["cortex"], args: ["acp", "serve"], how: "Snowflake account", login: "cortex" },
+  { id: "poolside-cli", name: "Poolside", programs: ["pool"], args: ["acp"], how: "Poolside account", login: "pool" },
+  { id: "stakpak", name: "Stakpak", programs: ["stakpak"], args: ["acp"], how: "Stakpak account", login: "stakpak" },
+  { id: "vtcode", name: "VT Code", programs: ["vtcode"], args: ["acp"], how: "VT Code's providers", login: "vtcode" },
+  { id: "hermes", name: "Hermes", programs: ["hermes"], args: ["acp"], how: "Hermes account", login: "hermes" },
+  { id: "openhands", name: "OpenHands", programs: ["openhands"], args: ["acp"], how: "OpenHands' providers", login: "openhands" },
 ];
 
 export const ACP_AGENTS: Agent[] = SPECS.map(acpAgent);

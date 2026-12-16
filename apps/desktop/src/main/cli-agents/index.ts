@@ -5,9 +5,9 @@ import { ACP_AGENTS } from "./acp";
 import { claudeCode } from "./claude-code";
 import { codex } from "./codex";
 import { within } from "./rpc";
-import { AgentModel, Found, type Agent, type Levels } from "./types";
+import { AgentModel, Found, notHere, notSignedIn, type Agent, type Levels, type SignIn } from "./types";
 
-export type { Agent, Found } from "./types";
+export type { Agent, Found, SignIn } from "./types";
 
 /** Every agent the app runs as its own program: Claude Code, Codex, then the ACP registry's. */
 export const AGENTS: Agent[] = [claudeCode, codex, ...ACP_AGENTS];
@@ -91,6 +91,23 @@ export class CliAgents {
     const here = withLearned(await lookFor(agent, await this.options.env()), Object.hasOwn(all, id) ? all[id] : null);
     await this.keep({ ...all, [id]: here });
     return here;
+  }
+
+  /**
+   * Signs in to an agent (Settings › Providers' Sign in): at once if it's signed in here already, else once its own sign-in's
+   * done (`signIn`). For checks (`mock`), there's none to run.
+   */
+  async signIn(id: string, signIn: Omit<SignIn, "env">): Promise<Here> {
+    const agent = AGENTS.find((a) => a.id === id);
+    if (!agent) throw new Error("Unknown provider.");
+    if (this.options.mock) throw notHere(agent.name);
+    const before = await this.lookAgain(id);
+    if (before) return before;
+    signIn.signal.throwIfAborted();
+    await agent.signIn({ ...signIn, env: await this.options.env() });
+    const after = await this.lookAgain(id);
+    if (!after) throw notSignedIn(agent.name);
+    return after;
   }
 
   /** A model's efforts as a turn with it found them (an ACP agent says them only for the model its session's on), kept with it. */

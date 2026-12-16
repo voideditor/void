@@ -157,12 +157,6 @@
   top: -1px;
 }
 
-.connect-note {
-  margin: 0 0 4px;
-  color: var(--muted);
-  line-height: var(--leading-md);
-}
-
 .connect-methods {
   display: flex;
   flex-direction: column;
@@ -184,10 +178,9 @@
   color: var(--faint);
 }
 
-/* Under the providers, at their left: Add a provider. */
+/* Providers' buttons, at the left: Add a provider under those connected; a form's Connect, Sign in, or the wait and Cancel. */
 .connect-buttons {
   display: flex;
-  justify-content: flex-start;
   gap: 8px;
   margin-top: 4px;
 }

@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ChevronLeft, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { useEffect, useState } from "react";
-import type { ChatMode, ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings } from "../../shared/types";
-import { api, errorMessage } from "../api";
+import { useEffect, useRef, useState } from "react";
+import type { ChatMode, ChatRole, ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
+import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { Tip } from "../Tip";
 import { useErrorPopup } from "../ui/ErrorPopups";
@@ -13,22 +13,26 @@ import { Picker } from "../Picker";
 import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setStartInSpec, useAiSettings } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { ModeChoice } from "../ModeSwitch";
+import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
 
 /**
  * The AI settings, and how a provider's connected or disconnected: each answers with the new settings, shown then (why one
- * failed shows in a popup). Toggles' rows change theirs at once instead (ChatSettings).
+ * failed shows in a popup: a connect's, its form's own, "Couldn’t connect …", not this one's too). Toggles' rows change theirs
+ * at once instead (ChatSettings).
  */
 function useAiSettingsChange() {
   const client = useQueryClient();
   const query = useQuery({ queryKey: settingsKey, queryFn: api.getAiSettings });
-  const change = useMutation({
-    mutationFn: (request: () => Promise<Settings>) => request(),
-    onSuccess: (next) => client.setQueryData(settingsKey, next),
-  });
+  const shown = (next: Settings) => client.setQueryData(settingsKey, next);
+  const change = useMutation({ mutationFn: (request: () => Promise<Settings>) => request(), onSuccess: shown });
   useErrorPopup(query.error, "Couldn’t load the AI settings", undefined, "ai-settings");
   useErrorPopup(change.error, "Couldn’t save the change");
-  return { settings: query.data, change: (request: () => Promise<Settings>) => change.mutateAsync(request) };
+  return {
+    settings: query.data,
+    change: (request: () => Promise<Settings>) => change.mutateAsync(request),
+    connect: (request: () => Promise<Settings>) => request().then(shown),
+  };
 }
 
 /** While a provider's being connected, what Escape does in Settings instead of closing it (stepping back out); null once there's none. */
@@ -43,7 +47,7 @@ interface Steps {
  * any OpenAI-compatible API.
  */
 export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
-  const { settings, change } = useAiSettingsChange();
+  const { settings, change, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
   if (!settings) return null;
@@ -72,12 +76,14 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
       {/* With none yet, straight to the list. */}
       {connecting || settings.providers.length === 0 ? (
         <ConnectProvider
-          onConnect={(id, method, values) => change(() => api.connectProvider(id, method, values)).then(done)}
+          onConnect={(id, method, values) => connect(() => api.connectProvider(id, method, values)).then(done)}
+          onSignIn={(id) => connect(() => api.signInProvider(id)).then(done)}
           onCancel={settings.providers.length > 0 ? done : undefined}
           onUnsavedChange={onUnsavedChange}
           onEscapeChange={onEscapeChange}
         />
       ) : (
+        // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
         <div className="connect-buttons">
           <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
             Add a provider
@@ -90,6 +96,8 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
 
 interface ConnectProviderProps extends Steps {
   onConnect: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<void>;
+  /** A coding agent's Sign in (AgentSignIn). */
+  onSignIn: (id: string) => Promise<void>;
   /** Back to the providers connected; none with none connected. */
   onCancel?: (() => void) | undefined;
 }
@@ -98,7 +106,7 @@ interface ConnectProviderProps extends Steps {
  * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names), ×
  * at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in.
  */
-function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
+function ConnectProvider({ onConnect, onSignIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
   useErrorPopup(choices.error, "Couldn’t load the providers");
   const [chosen, setChosen] = useState<ProviderChoice | null>(null);
@@ -113,7 +121,17 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
       setChosen(null);
       onUnsavedChange(false);
     };
-    return <ConnectForm key={chosen.id} choice={chosen} onConnect={(method, values) => onConnect(chosen.id, method, values)} onBack={back} onUnsavedChange={onUnsavedChange} onEscapeChange={onEscapeChange} />;
+    return (
+      <ConnectForm
+        key={chosen.id}
+        choice={chosen}
+        onConnect={(method, values) => onConnect(chosen.id, method, values)}
+        onSignIn={() => onSignIn(chosen.id)}
+        onBack={back}
+        onUnsavedChange={onUnsavedChange}
+        onEscapeChange={onEscapeChange}
+      />
+    );
   }
   const group = (heading: string | undefined, shown: (c: ProviderChoice) => boolean) => (
     <Command.Group heading={heading}>
@@ -150,11 +168,15 @@ function ConnectProvider({ onConnect, onCancel, onUnsavedChange, onEscapeChange 
 interface ConnectFormProps extends Steps {
   choice: ProviderChoice;
   onConnect: (method: ConnectMethod, values: Record<string, string>) => Promise<void>;
+  onSignIn: () => Promise<void>;
   onBack: () => void;
 }
 
-/** A provider's ways of signing in (when it has more than one), and what the one picked takes; its back button (as Escape) goes back to the list, what was typed dropped. */
-function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChange }: ConnectFormProps) {
+/**
+ * A provider's ways of signing in (when it has more than one), and what the one picked takes (a coding agent's, its Sign in);
+ * its back button (as Escape) goes back to the list, what was typed dropped.
+ */
+function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onEscapeChange }: ConnectFormProps) {
   useEffect(() => {
     onEscapeChange(onBack);
     return () => onEscapeChange(null);
@@ -205,7 +227,7 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
           ))}
         </RadioGroup.Root>
       )}
-      {option.note && <p className="connect-note">{option.note}</p>}
+      {option.method === "cli" && <AgentSignIn choice={choice} onSignIn={onSignIn} />}
       {option.fields.map((f) => (
         <div key={f.name} className="setting">
           <span className="setting-label">
@@ -215,14 +237,87 @@ function ConnectForm({ choice, onConnect, onBack, onUnsavedChange, onEscapeChang
           <FieldInput label={`${choice.name} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
         </div>
       ))}
-      <div className="connect-buttons">
-        <Tip label="Connect">
-          <button type="submit" className="icon-button" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
-            <Plus size={14} />
+      {/* Its words, as a plugin's Connect: a + here read as Add provider while one's being added. */}
+      {option.method !== "cli" && (
+        <div className="connect-buttons">
+          <button type="submit" className="button" aria-label={`Connect ${choice.name}`} disabled={missing || busy}>
+            Connect
           </button>
-        </Tip>
-      </div>
+        </div>
+      )}
     </form>
+  );
+}
+
+/** What's said beside the spinner while a coding agent's sign-in goes on: first, whether it's signed in here already. */
+const SIGNING_IN: Record<"checking" | SignInWay, string> = { checking: "Connecting", browser: "Waiting for your browser", terminal: "Waiting for you to sign in" };
+
+/**
+ * A coding agent's Sign in: connected at once if it's signed in on this computer already, else once its own sign-in's done,
+ * run by the app (its page opened in the browser, or in a terminal shown here, typed in). Cancel, Back, or Settings closed
+ * stop it; why it didn't sign in, in a popup.
+ */
+function AgentSignIn({ choice, onSignIn }: { choice: ProviderChoice; onSignIn: () => Promise<void> }) {
+  const [going, setGoing] = useState<"checking" | SignInWay | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useErrorPopup(error, `Couldn’t connect ${choice.name}`);
+  // A sign-in this form started, not cancelled: what the main process says of it is this one's.
+  const live = useRef(false);
+  useEffect(
+    () =>
+      on("provider:sign-in", (id, way) => {
+        if (id === choice.id && live.current) setGoing(way);
+      }),
+    [choice.id],
+  );
+  useEffect(
+    () => () => {
+      if (live.current) void api.cancelProviderSignIn();
+    },
+    [],
+  );
+  const start = () => {
+    live.current = true;
+    setError(null);
+    setGoing("checking");
+    onSignIn().then(
+      () => {
+        live.current = false;
+      },
+      (err: unknown) => {
+        const cancelled = !live.current;
+        live.current = false;
+        setGoing(null);
+        if (!cancelled) setError(errorMessage(err));
+      },
+    );
+  };
+  const cancel = () => {
+    live.current = false;
+    setGoing(null);
+    void api.cancelProviderSignIn();
+  };
+  return (
+    <>
+      {going === "terminal" && <SignInTerminal />}
+      <div className="connect-buttons">
+        {going ? (
+          <>
+            <p className="waiting">
+              <LoaderCircle size={14} className="spin" />
+              {SIGNING_IN[going]}
+            </p>
+            <button type="button" className="button ghost" onClick={cancel}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <button type="button" className="button" onClick={start}>
+            Sign in
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 

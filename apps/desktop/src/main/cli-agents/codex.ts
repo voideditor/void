@@ -7,7 +7,7 @@ import { exec } from "../children";
 import { asText } from "../json";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, saidBy, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found } from "./types";
+import { agentEnv, Calls, messageOf, notHere, notSignedIn, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
@@ -26,7 +26,7 @@ const ASK_MS = 20_000;
 const INTERRUPT_MS = 1500;
 const DAY_SECONDS = 86_400;
 const MODELS_LISTED = 100;
-const SIGNED_OUT = "Codex isn't signed in: run `codex login`.";
+const SIGNED_OUT = signInAgain("Codex");
 
 const Started = z.object({ thread: z.object({ id: z.string() }) });
 const Begun = z.object({ turn: z.object({ id: z.string() }) });
@@ -43,6 +43,9 @@ const Listed = z.object({
   additionalSpeedTiers: z.array(z.string()).nullish().catch(null),
 });
 const Models = z.object({ data: z.array(Listed) });
+/** Its own sign-in with ChatGPT: the page to open, then its word that it's done. */
+const LoginStarted = z.object({ loginId: z.string(), authUrl: z.string() });
+const LoginCompleted = z.object({ loginId: z.string().nullish(), success: z.boolean(), error: z.string().nullish() });
 const FileUpdate = z.object({ path: z.string() });
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
@@ -132,7 +135,7 @@ async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<st
 
 function codexError(cause: unknown): Error {
   const message = messageOf(cause);
-  if (/not (logged|signed) in|unauthorized/i.test(message) && !message.startsWith("Codex isn't")) return new Error(`Codex isn't signed in: run \`codex login\`. (${message})`);
+  if (/not (logged|signed) in|unauthorized/i.test(message) && !message.startsWith("Codex isn't")) return new Error(`${SIGNED_OUT} (${message})`);
   return new Error(saidBy("Codex", message));
 }
 
@@ -359,6 +362,40 @@ function fastTier(m: z.infer<typeof Listed>): string | undefined {
   return tiers.length === 0 && m.additionalSpeedTiers?.includes("fast") ? "fast" : undefined;
 }
 
+/**
+ * Its own sign-in with ChatGPT, as its app's is: asked of its app-server, which gives the page to open in the browser and
+ * says once that's done (its login server, on this computer, waiting for the page meanwhile). Stopped, it's ended.
+ */
+async function signIn({ env, signal, going, open }: SignIn): Promise<void> {
+  const file = await codexAt(env);
+  if (!file) throw notHere("Codex");
+  signal.throwIfAborted();
+  const codex = new RpcProcess({ name: "Codex", file, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
+  const stop = () => void codex.stop();
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    await within(initialize(codex), ASK_MS);
+    let loginId: string | null = null;
+    const completed = new Promise<z.infer<typeof LoginCompleted>>((resolve) => {
+      codex.onNotification = (said) => {
+        const done = said.method === "account/login/completed" ? LoginCompleted.safeParse(said.params) : null;
+        if (done?.success && (!done.data.loginId || done.data.loginId === loginId)) resolve(done.data);
+      };
+    });
+    const started = await within(codex.request({ method: "account/login/start", params: { type: "chatgpt" }, schema: LoginStarted }), ASK_MS);
+    loginId = started.loginId;
+    going("browser");
+    await open(started.authUrl);
+    const done = await Promise.race([completed, codex.exited.then(() => Promise.reject(codex.failure ?? new Error("Codex stopped.")))]);
+    if (!done.success) throw notSignedIn("Codex", done.error ?? "");
+  } catch (error) {
+    throw signal.aborted ? stopped() : error;
+  } finally {
+    signal.removeEventListener("abort", stop);
+    await codex.stop();
+  }
+}
+
 async function listModels(found: Found, env: Record<string, string>): Promise<AgentModel[]> {
   const codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: os.homedir(), env: codexEnv(env) });
   try {
@@ -380,18 +417,46 @@ async function listModels(found: Found, env: Record<string, string>): Promise<Ag
 
 /** Where `codex` might be: on PATH, in Codex's or ChatGPT's app, where installers put it, and Conductor's copies, newest first. */
 function candidates(env: Record<string, string>): string[] {
+  const checks = standIns(["codex"]);
+  if (checks) return checks;
   const home = os.homedir();
   const apps = ["Codex", "ChatGPT"].map((app) => `/Applications/${app}.app/Contents/Resources/codex-cli/bin/codex`);
   return [...pathDirs(env.PATH).map((dir) => path.join(dir, "codex")), ...apps, path.join(home, ".local/bin/codex"), "/opt/homebrew/bin/codex", "/usr/local/bin/codex", ...conductorCopies("codex", "codex")];
+}
+
+/** A `codex --version`'s, OpenAI's own Codex CLI's ("codex-cli 0.172.0"): its three numbers; anything else, none. */
+const versionOf = (said: string): number[] | null => /codex-cli (\d+)\.(\d+)\.(\d+)/.exec(said)?.slice(1).map(Number) ?? null;
+const newer = (a: number[], b: number[]): boolean => {
+  const at = a.findIndex((n, i) => n !== b[i]);
+  return at >= 0 && (a[at] ?? 0) > (b[at] ?? 0);
+};
+
+/**
+ * The codex to run (docs/design.md, Providers): of those here (candidates), the newest of OpenAI's own Codex CLI, never
+ * just the first. npm's first codex (0.1.x, which an old nvm Node can still put first on PATH) knows API keys alone, so it
+ * can't sign in with ChatGPT ("Set the environment variable OPENAI_API_KEY"); it, and a copy whose install is broken, say no
+ * codex-cli version, so they're passed over for the ChatGPT app's, Conductor's or Homebrew's.
+ */
+export async function codexAt(env: Record<string, string>): Promise<string | null> {
+  const checks = standIns(["codex"]);
+  if (checks) return checks.find(isProgram) ?? null;
+  const files = [...new Set(candidates(env).filter(isProgram))];
+  const versions = await Promise.all(files.map((file) => exec(file, ["--version"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => versionOf(done.stdout), () => null)));
+  let best: { file: string; version: number[] } | null = null;
+  for (const [i, file] of files.entries()) {
+    const version = versions[i];
+    if (version && (!best || newer(version, best.version))) best = { file, version };
+  }
+  return best?.file ?? null;
 }
 
 export const codex: Agent = {
   id: "codex",
   name: "Codex",
   recommended: true,
-  signIn: "Run `codex login` in a terminal (it signs in with your ChatGPT plan), or sign in to the ChatGPT app, then connect it again.",
+  signIn,
   async find(env) {
-    const file = candidates(env).find(isProgram);
+    const file = await codexAt(env);
     if (!file) return null;
     // "Logged in using ChatGPT", or "... using an API key"; signed out, it fails.
     const status = await exec(file, ["login", "status"], { env: codexEnv(env), timeout: ASK_MS }).then((done) => `${done.stdout}\n${done.stderr}`, () => null);

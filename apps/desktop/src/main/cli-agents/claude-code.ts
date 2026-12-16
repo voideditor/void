@@ -10,7 +10,7 @@ import { opt } from "../chats/shared";
 import { asText, parseAs } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { within } from "./rpc";
-import { agentEnv, messageOf, type Agent, type AgentModel, type AgentTurn, type Found } from "./types";
+import { agentEnv, messageOf, notHere, runSignIn, signInAgain, standIns, type Agent, type AgentModel, type AgentTurn, type Found } from "./types";
 
 /**
  * Claude Code on the user's Claude plan: their own login, run through Anthropic's Agent SDK. Its own tools are turned off
@@ -79,6 +79,8 @@ function bundledClaude(): string | null {
 
 function candidates(env: Record<string, string>): (string | null)[] {
   const home = os.homedir();
+  const checks = standIns(["claude"]);
+  if (checks) return checks;
   const onPath = pathDirs(env.PATH).map((dir) => path.join(dir, "claude"));
   return [bundledClaude(), ...onPath, path.join(home, ".local/bin/claude"), path.join(home, ".claude/local/claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
 }
@@ -296,7 +298,7 @@ async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
 }
 
 function failure(said: string, stderr: string[]): Error {
-  if (/authenticat|log ?in|OAuth|expired/i.test(said)) return new Error(`Claude Code isn't signed in: run \`claude auth login\` in a terminal, then try again. (${said})`);
+  if (/authenticat|log ?in|OAuth|expired/i.test(said)) return new Error(`${signInAgain("Claude Code")} (${said})`);
   const tail = stderr.join("").trim().split("\n").slice(-STDERR_SHOWN).join("\n");
   return new Error(tail && !said.includes(tail) ? `${said}\n${tail}` : said);
 }
@@ -328,7 +330,13 @@ export const claudeCode: Agent = {
   id: "claude-code",
   name: "Claude Code",
   recommended: true,
-  signIn: "Run `claude auth login` in a terminal (it signs in with your Claude plan), then connect it again.",
+  // Not in a terminal, its sign-in opens the browser itself, says the page in case it didn't, and waits for it.
+  async signIn({ env, signal, going }) {
+    const file = candidates(env).find(isProgram);
+    if (!file) throw notHere("Claude Code");
+    going("browser");
+    await runSignIn("Claude Code", file, ["auth", "login"], { env: agentEnv(env, DROP), signal });
+  },
   async find(env) {
     const file = candidates(env).find(isProgram);
     if (!file) return null;

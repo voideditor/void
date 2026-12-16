@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Blocks, LoaderCircle } from "lucide-react";
 import { Dialog } from "radix-ui";
@@ -30,6 +30,9 @@ export const useRegistry = (search: string) =>
     queryFn: ({ pageParam }: { pageParam: string | null }) => api.pluginRegistry(search, pageParam),
     initialPageParam: null,
     getNextPageParam: (last) => last.next,
+    // A search not answered yet (one typed past before its wait was up, then come back to) keeps the list there till its
+    // own comes: never the list gone for a spinner, then back.
+    placeholderData: keepPreviousData,
   });
 
 export const addedAs = (plugins: PluginInfo[] | undefined, name: string, where?: string) => !!plugins?.some((p) => p.name === name || p.where === where);
@@ -244,16 +247,17 @@ function AllPlugins({ search, plugins, adding }: { search: string; plugins: Plug
   useErrorPopup(registry.error, "Couldn’t load the plugins", () => void registry.refetch());
   const servers = registry.data?.pages.flatMap((page) => page.servers) ?? [];
   const end = useRef<HTMLDivElement>(null);
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = registry;
+  // The last search's list, while this one's on its way, isn't this one's to fetch more of.
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isPlaceholderData } = registry;
   useEffect(() => {
     const el = end.current;
     if (!el) return;
     const seen = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) void fetchNextPage();
+      if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage && !isPlaceholderData) void fetchNextPage();
     });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, isPlaceholderData]);
   return (
     <section className="plugins-part">
       <h2 className="section-label">All plugins</h2>

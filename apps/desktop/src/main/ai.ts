@@ -28,6 +28,7 @@ import { mockModel } from "./providers/mock";
 import { allowWaiting, answerRequest, ask, requestApproval, requestLabel } from "./requests";
 import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
+import { providerSignIn } from "./providerSignIn";
 import { takeSteers } from "./steering";
 import { readJson, writeJson, type Store } from "./store";
 
@@ -203,8 +204,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     mock: mockAi,
     env: async () => (mockAi ? checksEnv() : shellEnv()),
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
-    // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here.
-    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS, env: shellEnv, changed: onChange }),
+    // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here;
+    // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts).
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: onChange }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor);
   ai = { store, providers, envVars, settingsFile: path.join(store.dir, "chat-settings.json"), onChange };
@@ -221,11 +223,13 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     track("provider_connected", { provider: providerOf(id), method });
     return settings();
   };
+
   return {
     getAiSettings: settings,
     saveApiKey: (provider, key) => connect(provider, "key", { key }),
     providerChoices: () => providers.choices(),
     connectProvider: connect,
+    ...providerSignIn(providers, settings),
     disconnectProvider: (id) => andSettings(providers.disconnect(id)),
     setModel: async (model) => {
       if (!(await settings()).models.some((m) => m.id === model)) throw new Error("Unknown model.");

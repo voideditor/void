@@ -7,7 +7,7 @@ import Stardust from "./mark";
 
 /**
  * The site's footer, on every page (layout.tsx): the Void cube (mark.tsx), which turns to stardust, dissolves into a galaxy
- * and back when pressed; the site's links, in two; and the copyright, very small, at the bottom right.
+ * and back two seconds after it's come into view, and when pressed; the site's links, in two; and the copyright, very small, at the bottom right.
  */
 export default function SiteFooter() {
   const download = useDownload();

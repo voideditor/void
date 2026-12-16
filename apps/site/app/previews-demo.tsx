@@ -33,7 +33,7 @@ const ITEM = "Generate a few physics simulations to showcase the physics engine"
 const DESIGNS: { title: string; line: string; sim: SimKind; port: number }[] = [
   { title: "Slingshot", line: "A probe taking a planet's speed", sim: "slingshot", port: 53121 },
   { title: "Fluid Simulation", line: "Dye in a fluid, stirred by three jets", sim: "ink", port: 53104 },
-  { title: "Orbits", line: "A star, five planets, a moon and a comet", sim: "orbits", port: 53187 },
+  { title: "Orbits", line: "A star, four planets, a moon and a comet", sim: "orbits", port: 53187 },
 ];
 
 /** The order the agents finish in: Agent 2's (Fluid Simulation), then 3's (Orbits), then 1's (Slingshot). A note under the item each, in that order. */

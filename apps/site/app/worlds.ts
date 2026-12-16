@@ -2,7 +2,7 @@
  * The swarms demo's worlds (previews-sims.ts), in CSS (worlds.css), as Self-steering's suns are (stars.css): no pictures,
  * no pixels drawn. Each one's surface is an SVG in its CSS background, made of gradients and noise (feTurbulence): a gas
  * giant's bands, their edges torn by the noise (feDisplacementMap) and streaked along, its storm swirling in them; seas,
- * land and cloud; rock and craters; dunes; ice. Its surface runs twice round a strip that slides on a loop behind its round
+ * land and cloud; rock and craters; dunes. Its surface runs twice round a strip that slides on a loop behind its round
  * window: its turn. A star's face seethes, two layers of light cells turning each its own way, in its corona.
  */
 
@@ -148,7 +148,7 @@ export const JUPITER: World = {
   air: "rgb(255 214 168 / 0.5)",
 };
 
-/** Orbits' planets, nearest the star first, and the biggest one's moon. */
+/** Orbits' planets, nearest the star first (rock, seas, the orange giant, rose dunes), and the giant's moon. */
 export const PLANETS: World[] = [
   {
     surface: rock(
@@ -196,24 +196,6 @@ export const PLANETS: World[] = [
     air: "rgb(255 200 150 / 0.5)",
   },
   { surface: dunes(51), day: 22, air: "rgb(255 180 210 / 0.5)" },
-  {
-    surface: giant(
-      [
-        [0, "#40358f"],
-        [0.2, "#6352c8"],
-        [0.38, "#8775ec"],
-        [0.5, "#a596ff"],
-        [0.62, "#8b7cf0"],
-        [0.8, "#6a59d0"],
-        [1, "#3a2f86"],
-      ],
-      61,
-      7,
-      [{ x: 140, y: 140, rx: 15, ry: 7, eye: "#2c2470", collar: "#c9bfff" }],
-    ),
-    day: 16,
-    air: "rgb(190 175 255 / 0.75)",
-  },
 ];
 export const MOON: World = {
   surface: rock(

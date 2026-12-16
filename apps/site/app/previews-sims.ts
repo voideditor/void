@@ -197,7 +197,7 @@ function trail(ctx: CanvasRenderingContext2D, points: number[], color: string, w
   ctx.lineCap = "round";
 }
 
-// ---- Orbits: a star, five planets, a moon round the biggest and a comet, all pulling on each other (G = 1, the star's mass 1),
+// ---- Orbits: a star, four planets, a moon round the biggest and a comet, all pulling on each other (G = 1, the star's mass 1),
 // stepped by leapfrog; each body's trail its last two years. Its time units are years: the nearest planet goes round in one.
 
 interface Body {
@@ -216,17 +216,19 @@ interface Body {
 
 /**
  * Each planet: how far out, where round at first, its mass, color and size; each a world (worlds.ts): ice-gray rock, seas
- * under cloud, an orange giant, rose dunes, a violet ice giant. Counterclockwise, as all of them go.
+ * under cloud, an orange giant, rose dunes. Counterclockwise, as all of them go. Then the moon, round the giant, and the comet.
  */
 const PLANETS: [r: number, at: number, m: number, color: string, size: number][] = [
-  [0.3, 0.6, 0.0004, "154, 216, 255", 0.05],
-  [0.5, 2.6, 0.0015, "126, 224, 192", 0.062],
-  [0.8, 4.3, 0.01, "255, 184, 119", 0.072],
-  [1.12, 1.3, 0.002, "245, 147, 192", 0.06],
-  [1.42, 5.5, 0.0009, "185, 162, 255", 0.062],
+  [0.3, 0.6, 0.0004, "154, 216, 255", 0.0625],
+  [0.5, 2.6, 0.0015, "126, 224, 192", 0.0775],
+  [0.8, 4.3, 0.01, "255, 184, 119", 0.09],
+  [1.12, 1.3, 0.002, "245, 147, 192", 0.075],
 ];
+const GIANT = 3;
+const MOON_AT = PLANETS.length + 1;
+const COMET = PLANETS.length + 2;
 /** The moon's drawn this much further from its planet than it is, to clear the planet drawn as big as it is */
-const MOON_OUT = 3.1;
+const MOON_OUT = 3.9;
 const YEARS_A_SECOND = 0.3;
 /** The trail's length, in years, and how often a point is laid down on it */
 const TRAIL = 2;
@@ -265,16 +267,16 @@ function orbits(): Sim {
   };
   const begin = () => {
     t = laid = 0;
-    bodies = [body(0, 0, 0, 0, 1, "255, 236, 205", 0.09)];
+    bodies = [body(0, 0, 0, 0, 1, "255, 236, 205", 0.1125)];
     for (const [r, at, m, color, size] of PLANETS) {
       const v = circular(1, r);
       bodies.push(body(r * Math.cos(at), r * Math.sin(at), -v * Math.sin(at), v * Math.cos(at), m, color, size));
     }
-    // the moon, round the biggest planet well inside its pull; the comet, at its farthest (0.18 to 1.5 from the star)
-    const big = bodies[3];
+    // the moon, round the biggest planet well inside its pull; the comet, at its farthest (0.18 to 1.2 from the star)
+    const big = bodies[GIANT];
     const mv = circular(big.m, 0.045);
-    bodies.push(body(big.x + 0.045, big.y, big.vx, big.vy + mv, 1e-7, "220, 220, 225", 0.02));
-    const far = 1.5;
+    bodies.push(body(big.x + 0.045, big.y, big.vx, big.vy + mv, 1e-7, "220, 220, 225", 0.025));
+    const far = 1.2;
     const near = 0.18;
     const cv = Math.sqrt(2 / far - 2 / (far + near));
     bodies.push(body(far * Math.cos(3.7), far * Math.sin(3.7), -cv * Math.sin(3.7), cv * Math.cos(3.7), 1e-7, "225, 240, 255", 0.005));
@@ -293,8 +295,8 @@ function orbits(): Sim {
   /** Where body `i` is drawn: where it is, but the moon further out from its planet (MOON_OUT). */
   const shown = (i: number): [number, number] => {
     const b = bodies[i];
-    if (i !== 6) return [b.x, b.y];
-    const p = bodies[3];
+    if (i !== MOON_AT) return [b.x, b.y];
+    const p = bodies[GIANT];
     return [p.x + (b.x - p.x) * MOON_OUT, p.y + (b.y - p.y) * MOON_OUT];
   };
   /** The star's element, then each planet's, then the moon's */
@@ -308,8 +310,8 @@ function orbits(): Sim {
       w = width;
       h = height;
       dpr = ratio;
-      // near: the three nearer planets' orbits in view across it, the outer two's and the comet's running out past its sides
-      scale = (0.46 * Math.min(w, h)) / 0.95;
+      // every orbit in view across it (the comet's farthest, the rose world's), the worlds drawn big in it
+      scale = (0.46 * Math.min(w, h)) / 1.25;
       ground = starfield(w, h, dpr, 7);
       els.forEach((el, i) => el.style.setProperty("--r", `${Math.max(1.2, (bodies[i].size * scale) / dpr)}px`));
     },
@@ -337,8 +339,10 @@ function orbits(): Sim {
           if (b.trail.length > (TRAIL / TRAIL_EVERY) * 2) b.trail.splice(0, 2);
         });
       }
-      // one flung far out starts it all again
-      if (bodies.some((b) => b.x * b.x + b.y * b.y > 9)) begin();
+      // one flung far out, or the moon pulled off its planet, starts it all again
+      const moon = bodies[MOON_AT];
+      const giant = bodies[GIANT];
+      if (bodies.some((b) => b.x * b.x + b.y * b.y > 9) || Math.hypot(moon.x - giant.x, moon.y - giant.y) > 0.08) begin();
     },
     draw(ctx) {
       ctx.globalAlpha = 1;
@@ -354,47 +358,19 @@ function orbits(): Sim {
       // each trail; the moon's, looping round its planet's, fainter
       bodies.slice(1).forEach((b, k) => {
         const points = b.trail.map((p, i) => (i % 2 ? cy - p * scale : cx + p * scale));
-        trail(ctx, points, `rgb(${b.color})`, 1.1 * dpr, k === 5 ? 0.38 : 0.75);
+        trail(ctx, points, `rgb(${b.color})`, 1.1 * dpr, k + 1 === MOON_AT ? 0.38 : 0.75);
       });
       place(els[0], sx, sy, dpr);
-      // the comet: its tails away from the star, longer the nearer it is, then its head
-      const comet = bodies[7];
+      // the comet: its head, a point of light
+      const comet = bodies[COMET];
       const [qx, qy] = [cx + comet.x * scale, cy - comet.y * scale];
-      const away = Math.hypot(qx - sx, qy - sy) || 1;
-      const tail = Math.min(0.42, 0.055 / (away / scale)) * scale;
-      const speed = Math.hypot(comet.vx, comet.vy) || 1;
-      ctx.globalCompositeOperation = "lighter";
-      for (const [lean, color, width, alpha] of [
-        [0, "160, 205, 255", 1.6, 0.55],
-        [0.4, "255, 240, 220", 3.2, 0.32],
-      ] as const) {
-        // the ion tail straight from the star; the dust tail bent back along the comet's way
-        let ux = (qx - sx) / away - (lean * comet.vx) / speed;
-        let uy = (qy - sy) / away + (lean * comet.vy) / speed;
-        const ul = Math.hypot(ux, uy) || 1;
-        ux /= ul;
-        uy /= ul;
-        const ex = qx + ux * tail * (1 + lean);
-        const ey = qy + uy * tail * (1 + lean);
-        const fade = ctx.createLinearGradient(qx, qy, ex, ey);
-        fade.addColorStop(0, `rgba(${color}, ${alpha})`);
-        fade.addColorStop(1, `rgba(${color}, 0)`);
-        ctx.fillStyle = fade;
-        ctx.beginPath();
-        ctx.moveTo(qx - uy * width * dpr, qy + ux * width * dpr);
-        ctx.lineTo(ex - uy * width * dpr * 2.2, ey + ux * width * dpr * 2.2);
-        ctx.lineTo(ex + uy * width * dpr * 2.2, ey - ux * width * dpr * 2.2);
-        ctx.lineTo(qx + uy * width * dpr, qy - ux * width * dpr);
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = "source-over";
       glow(ctx, qx, qy, 7 * dpr, "220, 238, 255", 0.7);
       ctx.fillStyle = "#f4fbff";
       ctx.beginPath();
       ctx.arc(qx, qy, Math.max(0.9 * dpr, comet.size * scale), 0, Math.PI * 2);
       ctx.fill();
       // the planets and the moon, each lit from where the star is
-      for (let i = 1; i < 7; i++) {
+      for (let i = 1; i <= MOON_AT; i++) {
         const [bx, by] = shown(i);
         const x = cx + bx * scale;
         const y = cy - by * scale;

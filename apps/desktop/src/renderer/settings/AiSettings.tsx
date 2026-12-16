@@ -44,12 +44,18 @@ interface Steps {
 /**
  * Settings › Providers: those replies can come from (connected here, found in the environment, or running on this
  * computer), and connecting another, as OpenCode does: any of models.dev's providers, each in its ways of signing in, or
- * any OpenAI-compatible API.
+ * any OpenAI-compatible API. `signIn`, a link to a coding agent's Sign in (signed out, a reply's popup said so): its form,
+ * opened as it comes, each such link afresh.
  */
-export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
+export function ProviderSettings({ onUnsavedChange, onEscapeChange, signIn }: Steps & { signIn: { agent: string } | null }) {
   const { settings, change, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
+  const [linked, setLinked] = useState<{ link: { agent: string }; n: number } | null>(null);
+  if (signIn && signIn !== linked?.link) {
+    setLinked({ link: signIn, n: (linked?.n ?? 0) + 1 });
+    setConnecting(true);
+  }
   if (!settings) return null;
   // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too).
   const remove = ({ id, name }: { id: string; name: string }) =>
@@ -58,6 +64,7 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
     });
   const done = () => {
     setConnecting(false);
+    setLinked(null);
     onUnsavedChange(false);
   };
   return (
@@ -76,6 +83,8 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
       {/* With none yet, straight to the list. */}
       {connecting || settings.providers.length === 0 ? (
         <ConnectProvider
+          key={linked?.n ?? 0}
+          agent={linked?.link.agent ?? null}
           onConnect={(id, method, values) => connect(() => api.connectProvider(id, method, values)).then(done)}
           onSignIn={(id) => connect(() => api.signInProvider(id)).then(done)}
           onCancel={settings.providers.length > 0 ? done : undefined}
@@ -95,6 +104,8 @@ export function ProviderSettings({ onUnsavedChange, onEscapeChange }: Steps) {
 }
 
 interface ConnectProviderProps extends Steps {
+  /** A coding agent's name, whose form it opens on (a link to its Sign in); null, the list. */
+  agent: string | null;
   onConnect: (id: string, method: ConnectMethod, values: Record<string, string>) => Promise<void>;
   /** A coding agent's Sign in (AgentSignIn). */
   onSignIn: (id: string) => Promise<void>;
@@ -106,10 +117,10 @@ interface ConnectProviderProps extends Steps {
  * The providers to connect, searched, popular ones first (Claude Code and Codex, Recommended: its tag after their names), ×
  * at the search's right (as Escape) going back to those connected; then the one picked's ways of signing in.
  */
-function ConnectProvider({ onConnect, onSignIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
+function ConnectProvider({ agent, onConnect, onSignIn, onCancel, onUnsavedChange, onEscapeChange }: ConnectProviderProps) {
   const choices = useQuery({ queryKey: ["provider-choices"], queryFn: api.providerChoices });
   useErrorPopup(choices.error, "Couldn’t load the providers");
-  const [chosen, setChosen] = useState<ProviderChoice | null>(null);
+  const [chosen, setChosen] = useState<ProviderChoice | null>(() => (agent && choices.data?.find((c) => c.agent && c.name === agent)) || null);
   // With none connected, there's nowhere to go back to, and Escape closes Settings; one picked, its form has its own.
   useEffect(() => {
     if (chosen || !onCancel) return;

@@ -734,6 +734,33 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
   await sleep(500);
   await shot("settings-update");
   await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+
+  // A link into Settings (docs/design.md, Lit): what it points at in the middle of the page, lit 5 s. The model menu's + ›
+  // Add provider, Providers' Add a provider; a coding agent signed out, its reply's popup's Settings › Providers a link to
+  // the agent's Sign in, its form opened.
+  await openTask("Add the checkout flow");
+  await page.click('.thread-composer button[aria-label="Model"]');
+  await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
+  await page.locator(".menu .menu-item", { hasText: "Add provider" }).click();
+  await page.locator(".page.settings .connect-another[data-linked]").waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-linked");
+  await page.keyboard.press("Escape");
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await page.fill(".thread-composer textarea", "fail signed out");
+  await page.press(".thread-composer textarea", "Enter");
+  const signedOut = page.locator('.error-popup[data-state="open"]', { hasText: "isn't signed in" });
+  await signedOut.waitFor();
+  await sleep(400);
+  await shot("error-popup-settings-link");
+  await signedOut.getByRole("button", { name: "Settings › Providers" }).click();
+  await page.locator('.page.settings form[aria-label="Connect Claude Code"] [data-linked]').waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-linked-sign-in");
+  await page.locator(".page-back").click();
+  await page.locator(".page.settings").waitFor({ state: "detached" });
+  await signedOut.getByRole("button", { name: "Close" }).click();
 
   // Signed out of GitHub, the account not linked: the app as it is. New GitHub Repo, named, asks first (Connect GitHub, saying
   // why); then its steps: 1 of 2, the GitHub CLI's code; 2 of 2, Void authorized on GitHub. Settings › Account's GitHub row,

@@ -138,8 +138,8 @@ export const standIns = (programs: string[]): string[] | null => (STAND_INS ? pr
 export const stopped = () => new DOMException("Signing in was stopped.", "AbortError");
 /** Its program isn't on this computer: there's nothing to sign in with. */
 export const notHere = (name: string) => new Error(`${name} isn't on this computer. Install it, then sign in.`);
-/** Signed out, found as a reply's run: where to sign in again. */
-export const signInAgain = (name: string) => `${name} isn't signed in. Sign in again in Settings › Providers.`;
+/** Signed out, found as a reply's run: where to sign in again (its popup links there: shared/settingsWords.ts). */
+export { signInAgain } from "../../shared/settingsWords";
 /** A sign-in that ended without signing in, and its last words (`said`), if any. */
 export const notSignedIn = (name: string, said = "") => new Error(`${name}'s sign-in didn't finish${said ? `: ${said}` : "."}`);
 

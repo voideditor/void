@@ -9,6 +9,7 @@ import { ProviderIcon } from "./ProviderIcon";
 import { aiSettingsKey, queryClient, setEffort, setFast, useAiSettings } from "./queries";
 import { Tip } from "./Tip";
 import { useInstantSub } from "./RightClickMenu";
+import { reachLink } from "./settingsLinks";
 
 const EFFORT_NAMES: Record<Effort, string> = { none: "None", low: "Low", medium: "Medium", high: "High", xhigh: "Extra", max: "Max" };
 
@@ -76,7 +77,7 @@ export function ModelPicker({ value, onChange, onOpenSettings }: ModelPickerProp
   const model = settings.models.find((m) => m.id === value) ?? settings.models.find((m) => m.id === settings.model) ?? settings.models.at(0);
   if (!model) {
     return (
-      <button type="button" className="pill" onClick={onOpenSettings}>
+      <button type="button" className="pill" onClick={onOpenSettings} onPointerEnter={reachLink} onFocus={reachLink}>
         <Plug size={14} />
         <span className="pill-label">Add provider</span>
       </button>
@@ -169,14 +170,14 @@ function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; fil
 
 /**
  * The providers' +: clicked, says what it's for, a menu of one at its left, level with it, Add provider, which shuts the model menu and opens
- * Settings on Providers (`onAdd`), where one's added.
+ * Settings on Providers (`onAdd`), where one's added: Settings read as the + is reached (reachLink), so it opens whole.
  */
 function AddProvider({ onAdd }: { onAdd: () => void }) {
   const bounds = usePopupBounds();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="icon-button small" aria-label="Add provider">
+        <button type="button" className="icon-button small" aria-label="Add provider" onPointerEnter={reachLink} onFocus={reachLink}>
           <Plus size={14} />
         </button>
       </DropdownMenu.Trigger>

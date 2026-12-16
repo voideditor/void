@@ -156,7 +156,7 @@ const litIn = (page, selector) =>
     tabs,
   );
   check((await page.locator('.settings-nav-item[aria-current="true"]').textContent()) === "Providers", "settings: Add provider opens it on Providers");
-  // With none connected, where one's connected: its list, open, its search lit a moment.
+  // With none connected, where one's connected: its list, open, its search lit (Lit).
   const searchLit = await litIn(page, '.page.settings [data-section="providers"] .connect-list .command-input');
   check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
   const sectionDark = await page.evaluate(() => {

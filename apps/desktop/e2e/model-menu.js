@@ -340,7 +340,7 @@ const threads = () => savedChats(DATA);
   const waiting = { menu: await menu.count(), settings: await page.locator(".page.settings").count() };
   await addItem.click();
   const toProviders = await until(async () => (await menu.count()) === 0 && (await page.locator('.page.settings .settings-nav-item[data-state="active"]').innerText().catch(() => null)) === "Providers", 3000);
-  // What it links to, lit a moment: Providers' Add provider.
+  // What it links to, lit (Lit): Providers' Add a provider.
   const lit = await until(async () => {
     const now = await litIn(page, '.page.settings [data-section="providers"] .connect-another');
     return now?.lit && now;

@@ -129,11 +129,12 @@ function projectActions(s: Shell) {
     openBot: (bot: RepoReviewer) => s.setView(botPage(bot)),
     openProjectSettings: (projectId: string) => s.setProjectSettingsFor(projectId),
     openSettings: () => whenSettingsRead(() => s.setSettingsOpen(true)),
-    // Settings › Providers, its Connect a provider lit (with none connected, its list's search).
-    openApiKeys: () => s.settingsAt("connect-provider"),
+    // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
+    // list's search).
+    openApiKeys: () => s.settingsAt({ to: "add-provider" }),
     openShare: () => s.setInviting(true),
-    /** Invite people…'s Create a new team: Settings › Team, as far down as its Create a new team. */
-    openNewTeam: () => s.settingsAt("new-team"),
+    /** Invite people…'s New team: Settings › Team, its New team lit. */
+    openNewTeam: () => s.settingsAt({ to: "new-team" }),
     newTask: s.newTask,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,

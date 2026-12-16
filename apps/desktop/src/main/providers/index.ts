@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { LanguageModel, LanguageModelMiddleware } from "ai";
+import { PROVIDER_WANTED } from "../../shared/settingsWords";
 import type { ConnectMethod, Effort, ModelOption, ProviderChoice, ProviderStatus } from "../../shared/types";
 import { AGENTS, type Agent, type CliAgents, type Found, type SignIn } from "../cli-agents";
 import type { Levels } from "../cli-agents/types";
@@ -77,7 +78,7 @@ export class Providers {
 
   private secret = async (name: string): Promise<string> => {
     const value = await this.secrets.get(name).catch(() => null);
-    if (!value) throw new Error("Couldn't read a saved key. Connect the provider again in Settings.");
+    if (!value) throw new Error(PROVIDER_WANTED.keyUnread);
     return value;
   };
 
@@ -172,7 +173,7 @@ export class Providers {
    */
   async languageModel(option: ModelOption, effort: Effort | null, fast: boolean, mock?: (option: ModelOption) => Promise<ProviderModel>): Promise<LanguageModel> {
     const found = await this.find(option);
-    if (!found) throw new Error("Its provider isn't connected. Connect it in Settings.");
+    if (!found) throw new Error(PROVIDER_WANTED.notConnected);
     const { provider, entry } = found;
     if ("agent" in provider) throw new Error(`${provider.agent.name} runs as its own program, not as a model.`);
     const model = mock ? await mock(option) : await make(provider, entry);

@@ -277,16 +277,3 @@
 .team-settings + .team-settings {
   margin-top: 16px;
 }
-
-/* What a link into Settings points at (SettingsModal's LINKS: Create a new team, Connect a provider): on --selected as it's
-   shown, a moment, then back to its own background. */
-.settings [data-linked] {
-  animation: linked 1.6s ease-out;
-}
-
-@keyframes linked {
-  from,
-  40% {
-    background-color: var(--selected);
-  }
-}

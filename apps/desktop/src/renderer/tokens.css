@@ -13,7 +13,7 @@
   --sidebar: #f6f5f3;
   --hover: rgb(0 0 0 / 0.045);
   --selected: rgb(0 0 0 / 0.08);
-  /* Over a row that's just moved, fading away (docs/design.md, Moved rows). */
+  /* What the eye's sent to, fading away: a row that's just moved, what a link points at (docs/design.md, Moved rows; Lit). */
   --flash: rgb(0 0 0 / 0.1);
   --text: #1b1a18;
   --muted: #6f6962;

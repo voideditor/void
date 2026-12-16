@@ -52,6 +52,7 @@ new, and GitHub's for pull requests.
 | `--bubble` | Fills in the page: the user's messages, counts |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
+| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved (Moved rows), what a link points at (Lit) |
 | `--border` | Every line and outline |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
@@ -267,6 +268,19 @@ A task's row moved by what was picked in its menu (Status, Priority, Repeats' Sa
 goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` (a little darker than `--selected`)
 over it holds a moment and fades away over 1.4 s, ease-out, as Apple's lists show a moved item. One that stays put
 doesn't flash; one moved again as its change is saved flashes again where it went.
+
+### Lit — `[data-linked]`, `SettingsLink`
+
+What a link sends the user to, shown and lit. A link into Settings (`SettingsLink`) opens it once it's read (as its row
+in the sidebar does: read as the link's reached, pointed at or come to by the keyboard) on what it points at, its middle
+in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
+on `--flash`, as a moved row, for 5 s, then back to its own background over 1 s, ease-out, its words and outline as they
+were. What's lit is the button the link asks them to press, else its row: every link names one. Linked to again, its
+light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
+input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
+Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
+"Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
+replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`).
 
 ### Ship button — `ShipButton`, `ShipMenu`, `ShipDiagram`, `.ship-button`
 
@@ -861,7 +875,9 @@ provider, no team) is a setting's row. The jitter sweeps check every one they co
 What went wrong, wherever it did: a small popup at the window's top right, 16 in from its right and 8 under its two bars
 (clear of their buttons and of the input box's Send), over everything (a dialog too); never a box in the page, nor a dialog. A menu's card (`--input`, a `--border` line, `--radius-md`,
 `--shadow-md`), 320 wide: ⚠ (`CircleAlert`, 14, `--danger`), then what failed (`--text-md` 500, "Couldn’t …"), and why
-under it (`--text-sm` in `--muted`; past 8 lines it scrolls; it can be selected); Retry (a small button, 8 under them)
+under it (`--text-sm` in `--muted`; past 8 lines it scrolls; it can be selected), its words that say where in Settings a
+link there (Link, Lit: "Sign in again in Settings › Providers.", the agent's Sign in; "Add a provider in Settings…", Add a
+provider), the popup kept, for Retry once that's done; Retry (a small button, 8 under them)
 where trying again can help; × (a small icon button) at its top right. It slides in from the right (0.15s); swiped right,
 it goes. It stays till it's closed, retried, or what failed is gone (its view closed, the error cleared); closed, it's back
 only when it fails again (what's polled stops polling while it fails); the same error again doesn't stack; past three, the oldest go; the newest on top, 8 apart. `showError(title, error)` for something
@@ -1258,9 +1274,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its name (104 wide; 150 where the names are longer, as in Providers and New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
-  shows its section as far down as what it points at, which is lit a moment (on `--selected` as it's shown, back to its
-  own background over 1.6s): Invite people…'s New team, Team's New team; Add provider and Connect a
-  provider, Providers' Add a provider (with none connected, its list's search). A skill is its name at
+  shows what it points at in the middle of the page, lit (Lit). A skill is its name at
   first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
   skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which PR reviewers go by): its `@login` with Disconnect (asked first, in
@@ -1286,8 +1300,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Code's `claude auth login`, Codex's app-server sign-in, an ACP agent's `authenticate`), its page in the browser; meanwhile
   a Waiting line (Connecting, then Waiting for your browser) and Cancel (a ghost button) where Sign in was. One that signs in
   only in a terminal has it run in a run's terminal box (A run) over them, 12 rows, typed in, focused (Waiting for you to
-  sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply says
-  to sign in again there. Every choice in Toggles is a dropdown (On or off). It has, after Permissions (Ask or
+  sign in). Why one couldn't be connected is said once, in its popup ("Couldn’t connect Codex"); signed out, a reply's
+  popup says to sign in again there, "Settings › Providers" a link to the agent's Sign in (Lit). Every choice in Toggles
+  is a dropdown (On or off). It has, after Permissions (Ask or
   Full access, the input box's picker's two), the view each kind of new chat starts in, picked as a chat's is
   (`ModeChoice`, by name alone: Chat view or Spec view): Swarm Manager default (Spec view at first; where the one mode new chats
   all started in was saved, as that was), Agent default and Tests default (Chat view at first); a chat's own (`ModeSwitch`) changes it

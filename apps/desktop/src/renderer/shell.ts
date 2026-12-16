@@ -12,7 +12,8 @@ import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
 import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
-import type { SettingsSection } from "./SettingsModal";
+import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
+import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { closeSide, isLoneNewTab, noPanes, openChat, withChats, withFirstTab, withoutFolder, type Panes } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -329,7 +330,8 @@ function shownView(chosen: View | null, gone: { bot: boolean; project: boolean }
 function useShellState(state: AppState) {
   const { chosenView, allBoard, trail, ahead, setView, openFrom, backTo, setAhead } = useNav();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>("account");
+  // The section Settings shows; or a link followed, till it's shown (then its section).
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | SettingsLink>("account");
   // Invite people…'s dialog, open.
   const [inviting, setInviting] = useState(false);
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
@@ -528,18 +530,25 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   );
 }
 
-/** Settings, open on `section`, Invite people… shut (its Create a new team leads there). */
-const settingsAt = (s: ShellState) => (section: SettingsSection) => {
-  s.setInviting(false);
-  s.setSettingsSection(section);
-  s.setSettingsOpen(true);
-};
+/**
+ * Settings, open at what `link` points at (docs/design.md, Lit), Invite people… shut (its New team leads there): once it's
+ * read, as its row in the sidebar opens it (read as the link's reached: reachLink).
+ */
+const settingsAt = (s: ShellState) => (link: SettingsLink) =>
+  whenSettingsRead(() => {
+    s.setInviting(false);
+    s.setSettingsSection(link);
+    s.setSettingsOpen(true);
+  });
 
 export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
   const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
-  return { ...s, ...side, ...pages(s, side), settingsAt: settingsAt(s), confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  const toSettings = settingsAt(s);
+  // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
+  useEffect(() => followLinksWith(toSettings, () => void readSettings()));
+  return { ...s, ...side, ...pages(s, side), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
 }
 
 export type Shell = ReturnType<typeof useShell>;

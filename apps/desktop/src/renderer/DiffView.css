@@ -4,30 +4,6 @@
  * cut short (a long commit's subject) before the second is. At its right, as far in as a row's words, the lines what it
  * shows adds and removes, all told (--text-sm, digits tabular). The changes under it take all of the column's width.
  */
-.review-bar {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  height: 36px;
-  padding: 0 var(--inset-row) 0 6px;
-  border-bottom: 1px solid var(--border);
-}
-
-.review-bar .pill {
-  min-width: 0;
-  color: var(--text);
-}
-
-.review-bar .pill:first-child {
-  flex: 0 1 auto;
-}
-
-.review-bar .pill-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .review-totals {
   display: flex;
   flex: none;

@@ -1,7 +1,8 @@
-// A task's reviewer's bar (docs/design.md, A task; ReviewerBar.tsx, main/reviewers.ts, main/repoReviewers.ts): over its chat,
-// when it reviews (When agents finish, or When a PR opens), where it runs (This computer, its tooltip warning the computer
-// must be on; Cloud, off for now), and Save to project. Saved, it's every task's in the project (the other task going on gets
-// a copy, reviewing as it does), listed in the project's reviewers, not on the board's Bots. Reviewing when a PR opens, it's
+// A task's reviewer's bar (docs/design.md, A task; ReviewerBar.tsx, main/reviewers.ts, main/repoReviewers.ts): under its
+// tabs, over its chat, when it reviews (After agents finish, or After a PR opens), where it runs (This computer; Sandbox,
+// coming soon), and Save to project. Saved, it's every task's in the project (the other task going on gets a copy, reviewing
+// as it does, on its model), listed in the project's reviewers, not on the board's Bots; what it was told in its chat is
+// kept as its memory, never the chat. Reviewing when a PR opens, it's
 // given the work in the task's Review once its pull request is open (Auto-PR: by itself, its agents done: "Round 1"), once
 // for that work.
 // Taken off the project, its copy that never ran goes. Driven through the built app, hidden, with --mock-ai.
@@ -105,14 +106,8 @@ const kept = () => {
     await page.press(".thread-composer textarea", "Enter");
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);
-  const tipOf = async (target) => {
-    await page.mouse.move(0, 0);
-    await sleep(300);
-    await target.hover();
-    return until(() => page.locator(".tooltip").first().textContent().catch(() => null), 3000);
-  };
 
-  // ---- the Swarm Manager adds a reviewer: over its chat, its bar
+  // ---- the Swarm Manager adds a reviewer: under its tabs, over its chat (not in it), its bar, as Changes' is
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
@@ -120,45 +115,54 @@ const kept = () => {
   const reviewer = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK), 15000);
   await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
   await tab("Reviewer 1").click();
-  const bar = page.locator(".messages:not([hidden]) .reviewer-bar");
+  const bar = page.locator(".reviewer-bar:visible");
   await bar.waitFor({ timeout: 5000 });
   const look = await bar.evaluate((b) => ({
-    when: b.querySelector(".pill-label")?.textContent ?? null,
-    where: [...b.querySelectorAll(".segmented-item")].map((s) => ({ name: s.getAttribute("aria-label"), state: s.getAttribute("data-state"), off: s.disabled })),
-    save: b.querySelector(".reviewer-save .label")?.textContent ?? null,
-    on: b.querySelector(".reviewer-save .switch")?.getAttribute("data-state") ?? null,
+    pills: [...b.querySelectorAll(".pill-label")].map((p) => p.textContent),
+    save: b.querySelector(".reviewer-save")?.textContent ?? null,
+    inChat: !!b.closest(".messages"),
+    height: Math.round(b.getBoundingClientRect().height),
+    line: getComputedStyle(b).borderBottomWidth,
   }));
   check(
-    look.when === "When agents finish" &&
-      JSON.stringify(look.where) === JSON.stringify([{ name: "This computer", state: "on", off: false }, { name: "Cloud", state: "off", off: true }]) &&
-      look.save === "Save to project" &&
-      look.on === "unchecked",
-    "its bar: When agents finish; This computer picked (Cloud off for now); Save to project, off",
+    JSON.stringify(look.pills) === JSON.stringify(["After agents finish", "This computer"]) && look.save === "Save to project" && !look.inChat && look.height === 36 && look.line === "1px",
+    "its bar, under its tabs and not in its chat, 36 tall over its line: After agents finish, This computer, Save to project",
     look,
   );
-  const localTip = await tipOf(bar.locator('.segmented-item[aria-label="This computer"]'));
-  check(localTip === "Runs only while your computer is on", "pointed at, This computer warns that reviews run only while the computer is on", localTip);
-  const cloudTip = await tipOf(bar.locator(".segmented-hold").nth(1));
-  check(cloudTip === "Cloud coming soon", "and Cloud says it's to come", cloudTip);
-  await page.mouse.move(0, 0);
+  // Where it runs: This computer, picked; a sandbox, coming.
+  await bar.locator(".pill").nth(1).click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  const where = await page.locator(".menu .menu-item").evaluateAll((items) => items.map((i) => ({ text: i.innerText.replace(/\s+/g, " ").trim(), on: i.hasAttribute("data-checked"), off: i.hasAttribute("data-disabled") })));
+  check(JSON.stringify(where) === JSON.stringify([{ text: "This computer 1", on: true, off: false }, { text: "Sandbox Coming soon", on: false, off: true }]), "where it runs: This computer, picked; Sandbox, coming soon", where);
+  await page.keyboard.press("Escape");
 
-  // ---- When a PR opens
-  await bar.locator(".pill").click();
-  await page.locator(".menu .menu-item", { hasText: "When a PR opens" }).click();
+  // ---- After a PR opens, by its key (2)
+  await bar.locator(".pill").first().click();
+  await page.locator(".menu .menu-item", { hasText: "After a PR opens" }).waitFor();
+  await page.keyboard.press("2");
   await until(() => chat(reviewer.id)?.reviewWhen === "pr", 5000);
-  check(chat(reviewer.id)?.reviewWhen === "pr" && (await bar.locator(".pill-label").textContent()) === "When a PR opens", "picked, When a PR opens: kept, and its pill says so", chat(reviewer.id)?.reviewWhen);
+  check(chat(reviewer.id)?.reviewWhen === "pr" && (await bar.locator(".pill-label").first().textContent()) === "After a PR opens", "picked by its key, After a PR opens: kept, and its pill says so", chat(reviewer.id)?.reviewWhen);
 
-  // ---- Save to project: every task's in the project
-  await bar.locator(".reviewer-save .switch").click();
+  // ---- told something in its chat, then Save to project: every task's in the project; what it was told, its memory
+  await send("Don't flag TODO comments.");
+  await until(async () => !(await replying(reviewer.id)) && chat(reviewer.id)?.messages.at(-1)?.role === "assistant", 20000);
+  await bar.locator(".reviewer-save").click();
   const one = await until(() => kept().find((r) => r.when), 5000);
+  const saidSaved = await until(async () => (await bar.locator(".reviewer-save").textContent()) === "Saved", 3000);
+  const memory = path.join(DATA, "reviewers", one?.id ?? "none", "memories", `${reviewer.id}.md`);
+  const remembered = fs.existsSync(memory) ? fs.readFileSync(memory, "utf8") : null;
   check(
-    one?.name === "Check that nothing says do not ship." && one.when === "pr" && one.runs?.kind === "local" && one.projectId === "p-demo" && chat(reviewer.id)?.repoReviewer === one.id,
-    "saved to the project: named by what it checks, reviewing when it does, here; the reviewer's its copy",
-    { one, link: chat(reviewer.id)?.repoReviewer },
+    one?.name === "Check that nothing says do not ship." && one.when === "pr" && one.model === "claude-sonnet-5-5" && one.runs?.kind === "local" && one.projectId === "p-demo" && chat(reviewer.id)?.repoReviewer === one.id && !!saidSaved,
+    "saved to the project: named by what it checks, reviewing when it does, its model, here; the reviewer's its copy; Saved a moment",
+    { one, link: chat(reviewer.id)?.repoReviewer, saidSaved },
   );
+  check(remembered === "- Don't flag TODO comments.\n", "what it was told in its chat kept as its memory (reviewers/<id>/memories/<chat>.md), not its instructions nor the chat", remembered);
   const copy = await until(() => saved().find((t) => t.role === "reviewer" && t.worktreePath === TASK2 && t.repoReviewer === one?.id), 5000);
-  check(copy?.reviewWhen === "pr" && !!copy.messages[0]?.text.endsWith("Check that nothing says do not ship."), "the project's other task going on gets a copy, reviewing as it does", copy && { when: copy.reviewWhen, first: copy.messages[0]?.text });
-  check((await bar.locator(".reviewer-save .switch").getAttribute("data-state")) === "checked", "its switch says it's saved");
+  check(
+    copy?.reviewWhen === "pr" && copy.model === "claude-sonnet-5-5" && !!copy.messages[0]?.text.endsWith("Check that nothing says do not ship.") && copy.messages.length === 1,
+    "the project's other task going on gets a copy: its instructions alone (no chat), reviewing when it does, on its model",
+    copy && { when: copy.reviewWhen, model: copy.model, messages: copy.messages.map((m) => m.text.slice(0, 50)) },
+  );
   const listed = await page.evaluate(() => window.api.getState().then((s) => s.repoReviewers.filter((r) => r.projectId === "p-demo").map((r) => ({ name: r.name, when: r.when ?? null }))));
   check(JSON.stringify(listed) === JSON.stringify([{ name: "Check that nothing says do not ship.", when: "pr" }]), "the project's reviewers list it, with when it reviews", listed);
 
@@ -170,7 +174,7 @@ const kept = () => {
   // A reply that ends has GitHub's pull requests read again.
   await send("Thanks");
   const asked = await until(() => chat(reviewer.id)?.messages.find((m) => m.role === "user" && m.text.includes("Round 1\n")), 45000);
-  check(!!asked && asked.text.includes("notes.md") && asked.text.includes("End with finish_review."), "its pull request open, its Review's round: it's given the work, Round 1", asked?.text.slice(0, 200));
+  check(!!asked && asked.app === true && asked.text.includes("notes.md") && asked.text.includes("End with finish_review."), "its pull request open, its Review's round: it's given the work, Round 1, the app's words (no memory)", asked?.text.slice(0, 200));
   const passed = await until(() => chat(reviewer.id)?.review?.state === "passed" && chat(reviewer.id).review, 30000);
   check(!!passed, "it reviews it, and passes it", chat(reviewer.id)?.review);
   const otherAsked = (chat(copy?.id)?.messages ?? []).length;
@@ -179,13 +183,15 @@ const kept = () => {
   const rounds = chat(reviewer.id).messages.filter((m) => m.role === "user" && /\bRound \d+\n/.test(m.text)).length;
   check(rounds === 1, "the same work: not given it again", rounds);
 
-  // ---- taken off the project: its copy that never ran goes; it stays the task's reviewer
-  await tab("Reviewer 1").click();
-  await bar.locator(".reviewer-save .switch").click();
-  await until(() => !kept().some((r) => r.when) && !chat(reviewer.id)?.repoReviewer && !chat(copy?.id), 5000);
-  check(!kept().some((r) => r.when) && !chat(copy?.id) && chat(reviewer.id)?.role === "reviewer" && !chat(reviewer.id)?.repoReviewer, "off: off the project, its copy that never ran gone, this one the task's alone", {
+  // ---- taken off the project (its × in the project's settings): its copy that never ran goes, its folder too; it stays the
+  // task's reviewer
+  const folder = path.join(DATA, "reviewers", one?.id ?? "none");
+  await page.evaluate((id) => window.api.deleteRepoReviewer(id), one?.id);
+  await until(() => !kept().some((r) => r.when) && !chat(reviewer.id)?.repoReviewer && !chat(copy?.id) && !fs.existsSync(folder), 5000);
+  check(!kept().some((r) => r.when) && !chat(copy?.id) && !fs.existsSync(folder) && chat(reviewer.id)?.role === "reviewer" && !chat(reviewer.id)?.repoReviewer, "taken off: off the project, its copy that never ran gone, its memories' folder gone, this one the task's alone", {
     kept: kept().filter((r) => r.projectId === "p-demo"),
     copy: !!chat(copy?.id),
+    folder: fs.existsSync(folder),
     link: chat(reviewer.id)?.repoReviewer,
   });
 

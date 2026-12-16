@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type * as Chat from "./chat";
 import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { NO_PROJECT, type AppState, type CreateThreadInput, type Thread } from "../shared/types";
 
@@ -52,13 +53,13 @@ const subscribe = (listener: () => void) => {
 export const useMaking = (): InFlight => useSyncExternalStore(subscribe, () => current);
 
 /** The chats' code (chat.ts), loaded once the window's idle, so a chat made starts its reply in the frame it shows. */
-let chats: typeof import("./chat") | null = null;
+let chats: typeof Chat | null = null;
 const loadChats = () => import("./chat").then((loaded) => (chats = loaded));
 requestIdleCallback(() => void loadChats());
 
 /** Asks for `chat`'s reply: with its page, in the same frame (its code first, if it isn't loaded yet). */
 export function startReply(chat: Thread): void {
-  const reply = (loaded: typeof import("./chat")) => void loaded.chatFor(chat).regenerate();
+  const reply = (loaded: typeof Chat) => void loaded.chatFor(chat).regenerate();
   if (chats) reply(chats);
   else void loadChats().then(reply);
 }

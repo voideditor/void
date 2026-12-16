@@ -5,13 +5,14 @@ import { isSideChat, type PullRequestSummary, type SkillId, type Thread } from "
 import { replyingThreads, specSent } from "./ai";
 import { store } from "./data";
 import { git } from "./git";
-import { branchPullRequests } from "./github";
+import { branchPullRequests, forgetPullRequests } from "./github";
 import type { Handlers } from "./ipc";
 import { userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
 import { roundOver, startRound } from "./reviewLoop";
 import { taskOf } from "./reviewers";
+import { goOnPastMerge } from "./taskLife";
 import { markTask, menuOpened, pickMode, setSetting, shipState } from "./shipStore";
 import { skillText } from "./skills";
 import { loadState, stateChanged } from "./state";
@@ -143,6 +144,13 @@ async function goOn(worktree: string, projectId: string): Promise<void> {
   const mark = marks[worktree];
   if (!at || busyIn(at.chats) || mark?.round?.going) return;
   const work = await workAt(worktree, at);
+  // Merged: the task goes on past it now, on a new branch off its base as it is now (0 changes, the repo as it is), the
+  // repository's pull requests read again first (a minute's list would still have it open).
+  if (work.merged) {
+    forgetPullRequests();
+    await goOnPastMerge(at.root.id);
+    return changed(worktree);
+  }
   const step = nextStep(mode, work, mark);
   const seen = { mode, settings: settings[mode], mark, work };
   if (step === "review") return review(worktree, projectId, seen);

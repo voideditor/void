@@ -18,7 +18,7 @@ import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
 import { userWrote } from "./reviewers";
-import { appendSpec, ensureSpec, readSpec } from "./specFiles";
+import { appendSpec, ensureSpec, firstSaid, readSpec } from "./specFiles";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, stopChat } from "./state";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, written } from "./taskLife";
@@ -423,13 +423,13 @@ export const threadHandlers = {
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
-  // A task's reviewer saved to its project, every task's there (named by what it checks), or taken off it again.
-  saveReviewer: async (threadId, on) => {
+  // A task's reviewer saved to its project, every task's there (named by what it checks), or saved again: its instructions,
+  // when it reviews, its model and what was said to it (its memories), never its chat. Taken off: the project's settings.
+  saveReviewer: async (threadId) => {
     const thread = await store.need(threadId);
     if (thread.role !== "reviewer") throw new Error("Only a reviewer can be saved to its project.");
-    if (!on) return thread.repoReviewer ? stated(repoReviewers.remove(thread.repoReviewer)) : loadState();
-    if (thread.repoReviewer) return loadState();
-    const instructions = ((await readSpec(thread.id)) ?? "").trim();
+    // Its instructions as first said: what was typed to it since is its memories, not its instructions.
+    const instructions = firstSaid((await readSpec(thread.id)) ?? "");
     if (!instructions) throw new Error("Say what it checks first: its instructions are empty.");
     return stated(repoReviewers.save(thread, oneLine(instructions.split("\n").find((l) => l.trim()) ?? "").replace(/^#+\s*/, "").slice(0, 60), instructions));
   },

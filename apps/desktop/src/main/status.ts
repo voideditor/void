@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { signOf } from "../shared/ship";
+import { SHIP, signOf } from "../shared/ship";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { ExecError } from "./children";
 import { store } from "./data";
@@ -8,6 +8,7 @@ import { readStart } from "./files";
 import { git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
 import { isReviewWorktree } from "./reviewRuns";
+import { shipState } from "./shipStore";
 import { emit } from "./ipc";
 
 /** An agent just ran tools in the worktree: the page looks at its changes now rather than at its next look. */
@@ -204,14 +205,26 @@ export async function intoBranches(repo: string): Promise<{ branches: string[]; 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
 /**
+ * In Push's modes a branch's work is shipped as it's pushed (docs/design.md, Ship button): its own branch on origin, once it
+ * has one, is where its changes count from too, so a push leaves none. Not the base branch's own.
+ */
+async function pushedRef(worktree: string, baseBranch: string): Promise<string | null> {
+  if (SHIP[(await shipState()).mode].kind !== "push") return null;
+  const branch = await git(worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => "");
+  return branch && branch !== baseBranch ? `origin/${branch}` : null;
+}
+
+/**
  * Where the worktree's branch left `baseBranch` (its task's, or the default one): where it left the two of it together, the
- * branch here and origin's, so the newer counts. A local branch never pulled after work merged on GitHub (fetched, so
- * origin's is ahead) would otherwise make all that merged work look like this branch's own: thousands of lines for one.
+ * branch here and origin's, so the newer counts (and in Push's modes, where it was last pushed: pushedRef). A local branch
+ * never pulled after work merged on GitHub (fetched, so origin's is ahead) would otherwise make all that merged work look
+ * like this branch's own: thousands of lines for one.
  */
 export async function baseOf(worktree: string, baseBranch: string | null): Promise<string | null> {
   if (!baseBranch) return null;
   const has = (ref: string) => git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then(() => ref, () => null);
-  const refs = (await Promise.all([has(baseBranch), has(`origin/${baseBranch}`)])).filter((ref): ref is string => ref !== null);
+  const pushed = await pushedRef(worktree, baseBranch);
+  const refs = (await Promise.all([has(baseBranch), has(`origin/${baseBranch}`), ...(pushed ? [has(pushed)] : [])])).filter((ref): ref is string => ref !== null);
   if (refs.length === 0) return null;
   return git(worktree, "merge-base", "HEAD", ...refs).then((out) => out.trim() || null, () => null);
 }

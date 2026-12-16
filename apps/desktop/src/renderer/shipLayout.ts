@@ -4,7 +4,8 @@ import { STEP_NAMES, type ShipFlow, type ShipStep } from "../shared/ship";
  * A mode's diagram, laid out (docs/design.md, Ship button): its steps' boxes down one column, an arrow from each to the next,
  * each as long as the rest; "you click" at the right of a box that waits for your click, level with it; the fix loop
  * (off at first), rounded, forking from the middle of Review's bottom, round to the left and back up into Build, "fail" at
- * its left; and at the arrow's right, "pass" (or "still fails": Push anyway, Merge anyway), under the fork, or with no loop halfway down the arrow. Every mode's
+ * its left; and at the arrow's right, "pass" (or "still fails": Push anyway, Merge anyway), halfway down the arrow, loop or
+ * not (the loop turns off to the column's left, clear of them). Every mode's
  * is the same size, four steps filling it, three in its middle; a box two modes share slides, one a mode hasn't isn't shown.
  */
 export const DIAGRAM = { width: 216, height: 190, box: 96, row: 28, x: 100, out: 24, drop: 6 };
@@ -86,12 +87,11 @@ export function layout(flow: ShipFlow): { boxes: DiagramBox[]; arrows: DiagramAr
   const build = ROWS.build[count] + row / 2;
   const loop = { shown: flow.loop };
   arrows.push({ id: "loop", part: "loop", ...loop, points: [[x, below], [x, turn], [left - out, turn], [left - out, build], [left - 4, build]] });
-  // Only the arrow out of Review (into Push or Merge) has words, under where the loop forks from it: "pass" or "still fails" before
-  // a last step taken by itself (Push anyway's, Merge anyway's); else "pass", there with the loop, its other way.
+  // Only the arrow out of Review (into Push or Merge) has words, halfway down it, at its right (the loop's at the left): "pass"
+  // or "still fails" before a last step taken by itself (Push anyway's, Merge anyway's); else "pass", there with the loop.
   const words = into.flatMap((a): DiagramWords[] => {
     if (FROM[a.step][count] !== "review") return [];
-    // Under where the loop forks; with no loop, halfway down the arrow.
-    const y = loop.shown ? (turn + a.to) / 2 : (a.from + a.to) / 2;
+    const y = (a.from + a.to) / 2;
     if (!a.gated) return [{ id: a.step, at: "arrow", part: "loop", y, yours: false, text: "pass", shown: a.shown && loop.shown }];
     return [{ id: a.step, at: "arrow", part: "gate", y, yours: false, shown: a.shown, text: flow.gate === "always" ? "still fails" : "pass" }];
   });

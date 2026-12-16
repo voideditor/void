@@ -297,12 +297,11 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
       icon={<GitBranch size={14} />}
       value={target.worktreePath ?? NEW_WORKTREE}
       options={[
-        ...worktrees
-          .filter((w) => !w.task)
-          .flatMap((w) => [
-            { value: w.path, label: w.label, icon: <GitBranch size={14} /> },
-            ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> })),
-          ]),
+        ...worktrees.flatMap((w) =>
+          w.task
+            ? []
+            : [{ value: w.path, label: w.label, icon: <GitBranch size={14} /> }, ...worktrees.filter((b) => b.task === w.path).map((b) => ({ value: b.path, label: b.label, icon: <CornerDownRight size={14} /> }))],
+        ),
         { value: NEW_WORKTREE, label: "New worktree", icon: <Plus size={14} /> },
       ]}
       onChange={(value) => onPick({ projectId: target.projectId, worktreePath: value === NEW_WORKTREE ? null : value })}

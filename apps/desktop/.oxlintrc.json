@@ -49,6 +49,28 @@
     "typescript/no-unnecessary-template-expression": "error",
     "typescript/no-unnecessary-type-arguments": "error",
     "typescript/no-unnecessary-type-parameters": "error",
-    "unicorn/no-useless-undefined": "error"
+    "unicorn/no-useless-undefined": "error",
+
+    "oxc/no-accumulating-spread": "error",
+    "typescript/no-redundant-type-constituents": "error",
+    "typescript/no-base-to-string": "error",
+    "typescript/restrict-template-expressions": "error",
+    "typescript/no-misused-spread": "error",
+    "typescript/no-unsafe-enum-comparison": "error",
+    "typescript/no-unsafe-unary-minus": "error",
+    "typescript/prefer-reduce-type-parameter": "error",
+    "typescript/non-nullable-type-assertion-style": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-unnecessary-type-constraint": "error",
+    "typescript/no-useless-empty-export": "error",
+    "typescript/return-await": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/array-type": "error",
+    "typescript/prefer-for-of": "error",
+    "eslint/no-param-reassign": "error",
+    "eslint/no-useless-concat": "error",
+    "unicorn/no-useless-spread": "error",
+    "unicorn/no-useless-fallback-in-spread": "error",
+    "unicorn/prefer-array-flat-map": "error"
   }
 }

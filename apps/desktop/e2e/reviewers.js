@@ -122,15 +122,15 @@ const chat = (id) => saved().find((t) => t.id === id);
   await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
   await tab("Reviewer 1").waitFor({ timeout: 5000 });
   await tab("Reviewer 1").click();
-  await page.locator(".messages:not([hidden]) .reviewer-bar").waitFor({ timeout: 5000 });
+  await page.locator(".reviewer-bar:visible").waitFor({ timeout: 5000 });
   const look = await page.evaluate(() => ({
     icon: document.querySelector('.main-header .main-tab-item.selected .reviewer-icon')?.getAttribute("class") ?? null,
-    when: document.querySelector(".messages:not([hidden]) .reviewer-bar .pill-label")?.textContent ?? null,
+    when: [...document.querySelectorAll(".reviewer-bar .pill-label")].find((p) => p.checkVisibility())?.textContent ?? null,
     notes: document.querySelectorAll(".messages:not([hidden]) .spec-note").length,
   }));
   check(
-    /lucide-search/.test(look.icon ?? "") && look.when === "When agents finish" && look.notes === 0,
-    "start_reviewer: its tab Reviewer 1 with a magnifier; over its chat, when it reviews (When agents finish); no note (its instructions are messages)",
+    /lucide-search/.test(look.icon ?? "") && look.when === "After agents finish" && look.notes === 0,
+    "start_reviewer: its tab Reviewer 1 with a magnifier; over its chat, when it reviews (After agents finish); no note (its instructions are messages)",
     look,
   );
   check(chat(agent.id)?.role === "reviewer" && chat(agent.id)?.mode === "legacy", "saved a reviewer, working from its instructions", chat(agent.id));

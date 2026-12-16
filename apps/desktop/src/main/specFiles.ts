@@ -29,6 +29,9 @@ export async function ensureSpec(thread: Thread): Promise<void> {
   if ((await readSpec(thread.id)) === null) await writeSpec(thread.id, `${thread.messages.flatMap((m) => (m.role === "user" ? [withoutNumber(m.text)] : [])).join("\n\n")}\n`);
 }
 
+/** A spec as it was first said: without what was typed to it later (its Follow-ups), as a reviewer's instructions are saved. */
+export const firstSaid = (spec: string): string => (spec.split(FOLLOW_UPS.trim())[0] ?? spec).trim();
+
 export async function appendSpec(threadId: string, typed: string): Promise<void> {
   const text = await readSpec(threadId);
   if (text !== null) await appendFile(specPath(store.dir, threadId), `${text.includes(FOLLOW_UPS.trim()) ? "" : FOLLOW_UPS}\n${withoutNumber(typed).trim()}\n`);

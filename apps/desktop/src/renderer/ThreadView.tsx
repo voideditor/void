@@ -120,6 +120,8 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
   return (
     <WorkLinks.Provider value={links}>
       <div className="thread" data-chat={thread.id} {...draft.dropProps}>
+        {/* A reviewer's bar, under its tabs: over its chat, in either view, never scrolled away. */}
+        <ReviewerBar thread={thread} />
         {drawn.has("legacy") && <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}><ChatLog {...log} /></ChatPane>}
         {drawn.has("spec") && (
           <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
@@ -243,7 +245,6 @@ function ChatLog({ thread, messages, requests, onAnswer, onRun, waiting, answer,
   const shown = (r: UserRequest) => messages.some((m) => m.parts.some((p) => isToolUIPart(p) && p.toolCallId === r.id));
   return (
     <>
-      {thread.role === "reviewer" && <ReviewerBar thread={thread} />}
       <MessageList messages={messages} waiting={waiting} onAnswer={answer} onReply={reply} onRun={onRun} pinned={pinned?.toolCallId ?? null} going={going} />
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       {requests.filter((r) => !shown(r)).map((r) => <RequestCard key={r.id} request={r} onAnswer={onAnswer} />)}

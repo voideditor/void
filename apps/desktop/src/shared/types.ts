@@ -127,6 +127,8 @@ export interface Message {
   finished?: true;
   /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
   ranOut?: true;
+  /** Sent by the app (a review round, what reviewers found, the Swarm Manager's words to a reviewer), not typed by the user. */
+  app?: true;
   createdAt: number;
 }
 
@@ -394,6 +396,8 @@ export interface RepoReviewer {
   when?: ReviewWhen;
   /** The task's reviewer it was saved from: taken off the project, that one stays its task's, whether it ever ran or not. */
   from?: string;
+  /** The model its reviews reply with (its chat's, as saved); none, its task's. */
+  model?: string;
 }
 
 /**

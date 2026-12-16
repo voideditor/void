@@ -1405,6 +1405,41 @@
 }
 
 /*
+ * A pane's bar under its tabs (docs/design.md, The side column; A task): Changes' (ChangesBar: what shows, its files, its
+ * lines at its right) and a reviewer's (ReviewerBar: when it reviews, where it runs, Save to project at its right). 36
+ * tall over its line, its pills in --text; never wrapping, a long pill cut short first.
+ */
+.review-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 var(--inset-row) 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.review-bar .pill {
+  min-width: 0;
+  color: var(--text);
+}
+
+.review-bar .pill:first-child {
+  flex: 0 1 auto;
+}
+
+.review-bar .pill-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A reviewer's Save to project: a bar's action, at its right end. */
+.review-bar > .reviewer-save {
+  flex: none;
+  margin-left: auto;
+}
+
+/*
  * A menu taller than the room there is scrolls inside its border, never past the window's edge (docs/design.md, Menu). Not
  * the model menu: it sizes itself to the room, and its providers float outside it.
  */

@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { isSideChat, type Review, type ReviewWhen, type Thread } from "../shared/types";
 import type { ReviewAccess } from "./agent/context";
-import { exec } from "./children";
 import { store } from "./data";
 import { userMessage } from "./messages";
 import { origin } from "./origin";
+import { memories } from "./reviewerMemories";
 import * as reviewRuns from "./reviewRuns";
 import { markTask } from "./shipStore";
 import { readSpec, writeSpec } from "./specFiles";
-import { defaultBranchOf, diffSince } from "./status";
+import { baseOf, defaultBranchOf, diffSince } from "./status";
 
 /**
  * A task's reviewers (docs/design.md, A task): agents of its that only read. In its Review (a round: reviewLoop.ts, as its
@@ -63,11 +63,10 @@ const specText = async (thread: Thread) => ((await readSpec(thread.id)) ?? threa
  */
 export const roundAgents = (chats: Thread[], pr: boolean): Thread[] => chats.filter((t) => runsHere(t) && (pr || t.reviewWhen !== "pr"));
 
-/** The task's work since it left its base branch (the default one), committed or not. */
+/** The task's work since it left its base branch (the default one; in Push's modes, since its last push: status.ts baseOf), committed or not. */
 export async function workOf(task: string): Promise<string> {
-  const base = await defaultBranchOf(task).catch(() => null);
-  const since = base ? (await exec("git", ["merge-base", "HEAD", base], { cwd: task }).catch(() => null))?.stdout.trim() : null;
-  return diffSince(task, since || "HEAD");
+  const since = await baseOf(task, await defaultBranchOf(task).catch(() => null));
+  return diffSince(task, since ?? "HEAD");
 }
 
 /** Changes, as a review's message has them: fenced, cut short past DIFF_SHOWN (the rest's in the worktree, to read). */
@@ -92,17 +91,22 @@ export async function reviewAccess(reviewer: Thread): Promise<ReviewAccess | nul
   const found = isReviewer(reviewer) ? await taskOf(reviewer) : null;
   if (!found) return null;
   const spec = found.root ? await specText(found.root) : "";
-  return { cwd: found.task, instructions: await specText(reviewer), spec, record: (review) => verdict(reviewer, review) };
+  // A saved one's memories after its instructions: what it was taught in its chats (reviewerMemories.ts).
+  const taught = reviewer.repoReviewer ? await memories(reviewer.repoReviewer) : "";
+  const instructions = `${await specText(reviewer)}${taught ? `\n\nYour memories, what the user taught you in earlier reviews:\n\n${taught}` : ""}`;
+  return { cwd: found.task, instructions, spec, record: (review) => verdict(reviewer, review) };
 }
 
 /**
  * A reviewer agent in a swarm (the Swarm Manager's start_reviewer): a chat in its worktree, beside its manager, its instructions
  * its spec; in Spec mode if new reviewers start in it (`spec`, Settings › Configurations).
  */
-export async function makeReviewer(manager: Thread, instructions: string, spec: boolean, link: { when?: ReviewWhen; saved?: string } = {}): Promise<Thread> {
+export async function makeReviewer(manager: Thread, instructions: string, spec: boolean, link: { when?: ReviewWhen; saved?: string; model?: string } = {}): Promise<Thread> {
   const words = instructions.trim();
   const now = Date.now();
-  const { projectId, worktreePath, worktreeLabel, model } = manager;
+  const { projectId, worktreePath, worktreeLabel } = manager;
+  // A saved reviewer's own model, else its manager's.
+  const model = link.model ?? manager.model;
   const thread: Thread = {
     id: randomUUID(),
     projectId,

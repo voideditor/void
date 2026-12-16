@@ -12,8 +12,9 @@ export const SHIP_MODES = ["push", "auto-review", "auto-push", "pr", "auto-pr", 
 export type ShipKind = "push" | "pr";
 
 /**
- * Each kind's three, as its menu shows them once its kind's picked (keys 1 to 3): all by your click; reviewed by itself,
- * the last step yours (Auto-review, Auto-PR); all by itself (Auto-push, Auto-merge).
+ * Each kind's three, as its menu shows them once its kind's picked (keys 1 to 3): by your click (the pull request's reviews
+ * by itself once its PR's open); reviewed by itself, the last step yours (Auto-review, Auto-PR); all by itself (Auto-push,
+ * Auto-merge).
  */
 export const SHIP_KINDS: Record<ShipKind, readonly ShipMode[]> = { push: ["push", "auto-review", "auto-push"], pr: ["pr", "auto-pr", "auto-merge"] };
 
@@ -78,8 +79,11 @@ export type TakenStep = Exclude<ShipStep, "build">;
 /** Each kind's steps after its agents' work (Build), in order: the ones the button takes, by your click or by itself. */
 export const STEPS: Record<ShipKind, TakenStep[]> = { push: ["review", "push"], pr: ["pr", "review", "merge"] };
 
-/** The steps a click of yours takes, in each mode; the rest are asked by themselves, as the turn before them ends. */
-const YOURS: Record<ShipMode, ShipStep[]> = { push: ["review", "push"], "auto-review": ["push"], "auto-push": [], pr: ["pr", "review", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
+/**
+ * The steps a click of yours takes, in each mode; the rest are asked by themselves, as the turn before them ends. The pull
+ * request's Manual reviews by itself once its PR is open: only opening and merging are yours.
+ */
+const YOURS: Record<ShipMode, ShipStep[]> = { push: ["review", "push"], "auto-review": ["push"], "auto-push": [], pr: ["pr", "merge"], "auto-pr": ["merge"], "auto-merge": [] };
 
 export const yours = (mode: ShipMode, step: ShipStep): boolean => YOURS[mode].includes(step);
 

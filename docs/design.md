@@ -288,14 +288,15 @@ does ("Pushes if reviews pass"), waiting for work: it never goes as modes are pi
 
 Its modes, one picked, kept (this Mac's, `ship.json`): before one's picked, the pull request's Manual for someone whose
 GitHub account has ever opened a pull request (GitHub asked once a run of the app, through the GitHub CLI), else Push's
-Manual, that too where it can't be told. Each kind's first is called Manual: all of it by your click.
+Manual, that too where it can't be told. Each kind's first is called Manual: by your click, but the pull request's reviews,
+which run by themselves once its PR is open (a PR open is reviewed, always).
 
 | Mode | Its menu says | Steps | Yours |
 | --- | --- | --- | --- |
 | Manual (push) | Reviews and pushes when you click | Build, Review, Push | Review, then Push |
 | Auto-review | Reviews by itself and pushes when you click | Build, Review, Push | Push |
 | Auto-push | Pushes if reviews pass | Build, Review, Push | none |
-| Manual (pull request) | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, Review, then Merge |
+| Manual (pull request) | Opens a PR and merges when you click | Build, PR, Review, Merge | PR, then Merge |
 | Auto-PR | Opens a PR by itself and merges when you click | Build, PR, Review, Merge | Merge |
 | Auto-merge | Opens a PR and merges it if reviews pass | Build, PR, Review, Merge | none |
 
@@ -304,11 +305,12 @@ Merge PR); on the box, the mode's name, never clicked (no pointing hand, a click
 are doing at a step asked ("Reviewing" while a round of its reviewers goes, "Reviews when agents finish" for a Review
 clicked as they work, "Pushing", "Opening a PR", "Merging"), else what the mode does ("Reviews and pushes when you
 click", "Pushes if reviews pass"…), as every tooltip, with no comma, colon or apostrophe. Its next step, from its work (shared/ship.ts `nextStep`): pushing, Review, then Push,
-with lines not committed or commits not pushed; a pull request, Create PR with none open, then Review, then Merge PR once
+with lines not committed or commits not pushed (in Push's modes a branch's changes count from its last push, on origin:
+its tab's lines, its Changes and what its reviewers are given, so a push leaves none); a pull request, Create PR with none open, then Review, then Merge PR once
 it's open; Review where it's not been done (a round over) or skipped for its work as it is (its commit and its lines not
 committed), and where there's someone to ask (its project's reviewers that review here, or its own reviewer agents; those of
-its pull request once it's open): else straight on. The steps a mode leaves to you are yours to click (each kind's Manual:
-all of them); the rest it takes by itself once its agents' turn is over (and as it's shown idle with them, once for that
+its pull request once it's open): else straight on. The steps a mode leaves to you are yours to click (Push's Manual:
+all of them; the pull request's, PR and Merge); the rest it takes by itself once its agents' turn is over (and as it's shown idle with them, once for that
 work, mode and settings: a mode or a setting changed asks again). Review is a round of all its reviewers (Shipping, below),
 clicked or by itself; Push, Create PR and Merge are asked of its Swarm Manager as your click would. A step asked at a commit,
 by itself or by your click, and not taken (its swarm didn't) is yours then: it pops up, and nothing's asked again at that
@@ -350,8 +352,9 @@ one, as dark surfaces lift by getting lighter) with only a step's name in them, 
 as long as the rest in every mode, 26 between boxes (as little as lets the loop fork from the arrow out of Review, 6 under it,
 with its words under that, 2 clear of the loop and the box under them): four steps fill it, three sit in its middle. In
 `--text-sm`: "you click", in `--added` (500), its words alone as "pass" and "fail" are, at the
-right of each box that waits for your click, level with it, so it's the same to every box; under where the loop forks, at
-the arrow's right, "pass", or "still fails" (Push anyway, Merge anyway on), before a last step taken by itself, halfway down the arrow where there's no loop (Auto-PR's "pass" comes and goes with its loop). With Fix
+right of each box that waits for your click, level with it, so it's the same to every box; halfway down the arrow out of
+Review, at its right, loop or not (the loop turns off to the left, clear of it), "pass", or "still fails" (Push anyway,
+Merge anyway on), before a last step taken by itself (Auto-PR's "pass" comes and goes with its loop). With Fix
 failures on (off at first), a small loop, its corners rounded: out of the middle of Review's bottom, the point the arrow on
 to the last step leaves from (the two fork there), round to the left, up the column's left and back into Build (past PR,
 where there's one: what fails is built again), "fail" at its left. No dashed lines. Another mode
@@ -560,7 +563,9 @@ chat's with no worktree: Priority, Status, Repeats, Rename, Delete…. Start mak
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
-Written to once its pull request merged, it goes on on a branch of its own off the default branch's newest (its name and
+Its pull request merged (its swarm's turn over, as its green button's Merge ends; or written to after one merged by hand),
+it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
+as it is) (its name and
 the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See history.
@@ -1026,7 +1031,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   else to say, not fix unless the user asks (a round you clicked, Fix failures off, its last round). A round passed says
   nothing: the button goes on. It's taken as the mode says: by itself in the four that go by themselves, as soon as the
   task's turn is over (none of its chats replying, with a subagent going, or stopped on your approval: told as the last
-  reply ends); by your click in each kind's Manual (now, or once the turn's over). The rest is the swarm's, each step asked of its
+  reply ends), and in the pull request's Manual once its PR is open; by your click in Push's Manual (now, or once the turn's
+  over). The rest is the swarm's, each step asked of its
   Swarm Manager in its chat in the words your click on the button says (Push this branch, the Push skill attached; Create a
   PR into its Merge into, the Create PR skill; Merge PR #7, the Merge PR skill), taken as it takes anything asked: git and
   the GitHub CLI, as the user; Push or Merge by itself only once its reviews passed (or anyway). Kept (ship.json): the step
@@ -1070,17 +1076,25 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   else. A reviewer agent (`main/reviewers.ts`), which the Swarm Manager adds (start_reviewer, from what it checks), comes
   after the agents, Reviewer 1, 2…, a magnifier before its name (`Search`, 14; a check, `--added`, once it passed the work,
   a cross, `--removed`, once it failed it; turning while it reviews), and a cloud after it if it was saved, before the
-  cloud was off, to review every PR there. Atop its chat, its bar (`ReviewerBar`, `.reviewer-bar`, one row, wrapping
-  when the column's narrow): when it reviews, a pill (When agents finish, `Users`; When a PR opens,
-  `GitPullRequestArrow`; its menu the two, the one picked checked, their keys 1 and 2); where it runs, a Segmented (This
-  computer, `Laptop`, its tooltip the warning "Runs only while your computer is on"; Cloud, `Cloud`, off, "Cloud coming soon": the app has
-  no cloud to run it in for now); then, at the right, Save to project (`--muted`, `--text-sm`) and its switch. Then its
-  instructions, its first message (what's typed to it later, more of them). Saved, it's every task's in the project: a
-  `RepoReviewer` (`when` its when; named by its instructions' first line; in the project's settings' Reviewers, its when
-  at its right, not on the board's Bots, which are PR reviewers of every commit), and each task going on in the project
-  gets a copy (a reviewer agent linked to it, `repoReviewer`), as each new task does as it starts; its when changed on any
-  copy is the saved one's and every copy's. Switched off, it's off the project: copies that never ran go, the others stay
-  their tasks' alone. The Swarm Manager says when one it adds reviews (start_reviewer's `when`: done, the default, or pr).
+  cloud was off, to review every PR there. A reviewer is its instructions (its first message, its spec file), its
+  memories, when it reviews, where it runs and its model; each runs as a chat of its own in its task. Under its tabs,
+  over its chat in either view (never scrolled away), its bar (`ReviewerBar`, `.review-bar` as Changes' is: 36 tall over
+  its line, pills in `--text`): when it reviews, a pill (After agents finish, `Users`: once the task's agents are done;
+  After a PR opens, `GitPullRequestArrow`: once its pull request is open, and on each new commit to it; its menu the two,
+  the one picked by its background, their keys 1 and 2); where it runs, a pill (This computer, `Laptop`, picked, key 1;
+  Sandbox, `Box`, "Coming soon" at its right, off: the app has nowhere else to run it for now); its model is its input
+  box's, as every chat's; at the right, Save to project (`.button.ghost.small`; clicked, a check and "Saved" a moment,
+  1.5s, as Copy says Copied). Saved, it's every task's in the project: a `RepoReviewer` (its instructions, `when`, `model`;
+  named by its instructions' first line; in the project's settings' Reviewers, its when at its right, not on the board's
+  Bots, which are PR reviewers of every commit) and its folder (`reviewers/<id>/memories`, made as it's first saved,
+  empty till it's taught), never its chat: what the user said to it in its chat after its instructions (not what the app
+  sent it: rounds, the Swarm Manager's words, `Message.app`) is kept there as a memory, a Markdown file for that chat
+  (`<chat id>.md`, a line each), which every copy's reviews read after its instructions. Each task going on in the
+  project gets a copy (a reviewer agent linked to it, `repoReviewer`, its instructions, when and model), as each new task
+  does as it starts; Save to project again, from any copy, saves it as that copy is (its instructions and model to every
+  copy, what was said in its chat to its memories); its when changed on any copy is the saved one's and every copy's at
+  once. Taken off the project (its × in the project's settings), its folder goes too: copies that never ran go, the others
+  stay their tasks' alone. The Swarm Manager says when one it adds reviews (start_reviewer's `when`: done, the default, or pr).
   Its reviewers review in the task's Review, a round of all its reviewers (Shipping): those that review when agents finish
   in every round, those that review its pull request once it has one open. Given the work ("Round N", the diff since its
   base branch), it reads the task's worktree (it can't write or run anything) and ends with finish_review: what fails, with

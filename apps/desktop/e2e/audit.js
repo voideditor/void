@@ -718,9 +718,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".main-tab-item", { hasText: "Reviewer 1" }).click();
   const reviewer = await page.evaluate(() => ({
     icon: !!document.querySelector(".main-tab-item.selected .reviewer-icon"),
-    when: document.querySelector(".messages:not([hidden]) .reviewer-bar .pill-label")?.textContent?.trim() ?? null,
+    when: [...document.querySelectorAll(".reviewer-bar .pill-label")].find((p) => p.checkVisibility())?.textContent?.trim() ?? null,
   }));
-  check(reviewer.icon && reviewer.when === "When agents finish", "33. Reviewer agents: a magnifier at their tab's left; over the chat, when it reviews (When agents finish)", reviewer);
+  check(reviewer.icon && reviewer.when === "After agents finish", "33. Reviewer agents: a magnifier at their tab's left; over the chat, when it reviews (After agents finish)", reviewer);
   const reviewerMenu = await tabMenu("Reviewer 1");
   check(reviewerMenu.length === 0, "34. A reviewer's tab has no menu: its bar saves it to the project; nothing makes it an agent", reviewerMenu);
   await page.locator('.main-header button[aria-label="Close Agent 2"]').click();

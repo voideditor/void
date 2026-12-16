@@ -96,8 +96,8 @@ export interface Api {
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (Past Reviews). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
-  /** A task's reviewer saved to its project (`on`: every task's there, as it reviews), or taken off it. */
-  saveReviewer: (threadId: string, on: boolean) => Promise<AppState>;
+  /** A task's reviewer saved to its project (every task's there, as it reviews), or saved again: its memories too, never its chat. */
+  saveReviewer: (threadId: string) => Promise<AppState>;
   /** When a task's reviewer reviews (its saved one's, and every copy's, too). */
   setReviewerWhen: (threadId: string, when: ReviewWhen) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */

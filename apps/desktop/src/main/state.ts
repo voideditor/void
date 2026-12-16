@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { AppState, Project, Thread, Worktree } from "../shared/types";
+import type { AppState, Message, Project, Thread, Worktree } from "../shared/types";
 import { interrupt, replyingThreads, replyStarts, specSent } from "./ai";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
@@ -181,7 +181,8 @@ export async function say(threadId: string, text: string): Promise<void> {
   const sent = await store
     .update(threadId, (thread) => {
       const now = Date.now();
-      const message = userMessage(text, [], now, thread.messages);
+      // The app's words, not the user's: no reviewer's memory (repoReviewers.ts).
+      const message: Message = { ...userMessage(text, [], now, thread.messages), app: true };
       thread.messages.push(message);
       thread.updatedAt = now;
       return message;

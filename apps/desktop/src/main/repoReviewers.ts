@@ -3,7 +3,9 @@ import { titled } from "../shared/instructions";
 import type { RepoReviewer, ReviewWhen, Thread } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
 import { dataFile, store } from "./data";
+import { forget, remember } from "./reviewerMemories";
 import { makeReviewer } from "./reviewers";
+import { writeSpec } from "./specFiles";
 
 /**
  * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
@@ -65,23 +67,46 @@ async function swarmManagers(projectId: string): Promise<Thread[]> {
   return [...managers.values()];
 }
 
-/** A copy of `saved` in the task of `manager`, unless it has one. */
+/** A copy of `saved` in the task of `manager`, unless it has one: its instructions, when it reviews and its model. */
 async function copyInto(manager: Thread, saved: RepoReviewer): Promise<void> {
   const has = (await store.threads()).some((t) => t.repoReviewer === saved.id && t.worktreePath === manager.worktreePath);
-  if (!has) await makeReviewer(manager, saved.instructions, false, { ...(saved.when && { when: saved.when }), saved: saved.id });
+  if (!has) await makeReviewer(manager, saved.instructions, false, { ...(saved.when && { when: saved.when }), ...(saved.model && { model: saved.model }), saved: saved.id });
 }
 
 /**
- * A task's reviewer saved to its project (its bar's Save to project; docs/design.md, A task): named as its tab is, what it
- * checks its instructions, reviewing when it does; it becomes the saved one's copy, and every other task going on in the
- * project gets one, as each new one will (forNewSwarm).
+ * A task's reviewer saved to its project (its bar's Save to project; docs/design.md, A task), or saved again: what it checks
+ * (its instructions), when it reviews and its model, and what was said to it in its chat, kept as a memory of its own
+ * (reviewerMemories.ts), never the chat itself. Saved the first time, it becomes the saved one's copy, and every other task
+ * going on in the project gets one, as each new one will (forNewSwarm); saved again (from any copy), every copy reviews as it
+ * says from then on.
  */
 export async function save(from: Thread, name: string, instructions: string): Promise<void> {
   if (!from.projectId) throw new Error("Only a project's reviewer can be saved to it.");
-  const saved: RepoReviewer = { id: randomUUID(), projectId: from.projectId, name, instructions, runs: { kind: "local" }, when: from.reviewWhen ?? "done", from: from.id };
-  await store.update(from.id, (t) => void (t.repoReviewer = saved.id));
-  await file.change((all) => [...all, saved]);
-  for (const manager of await swarmManagers(saved.projectId)) if (manager.worktreePath !== from.worktreePath) await copyInto(manager, saved);
+  const kept = (await list()).find((r) => r.id === from.repoReviewer);
+  const saved: RepoReviewer = {
+    id: kept?.id ?? randomUUID(),
+    projectId: from.projectId,
+    name: kept?.name ?? name,
+    instructions,
+    runs: { kind: "local" },
+    when: from.reviewWhen ?? "done",
+    from: kept?.from ?? from.id,
+    ...(from.model !== undefined && { model: from.model }),
+  };
+  await remember(saved.id, from);
+  await file.change((all) => (kept ? all.map((r) => (r.id === saved.id ? saved : r)) : [...all, saved]));
+  if (!kept) {
+    await store.update(from.id, (t) => void (t.repoReviewer = saved.id));
+    for (const manager of await swarmManagers(saved.projectId)) if (manager.worktreePath !== from.worktreePath) await copyInto(manager, saved);
+    return;
+  }
+  // Every copy as it's saved now: its instructions (its spec file, which its reviews read) and its model.
+  for (const copy of (await store.threads()).filter((t) => t.repoReviewer === saved.id && t.id !== from.id)) {
+    await writeSpec(copy.id, `${instructions}\n`);
+    await store.update(copy.id, (t) => {
+      if (saved.model !== undefined) t.model = saved.model;
+    });
+  }
 }
 
 /** When a task's reviewer reviews: its saved one's too, and so every copy of it. */
@@ -110,6 +135,7 @@ export async function remove(id: string): Promise<void> {
   if (!saved) return;
   if (saved.runs.kind === "pr") await deleteBot(saved.runs.bot).catch(() => {});
   await file.change((all) => all.filter((r) => r.id !== id));
+  await forget(id);
   for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) {
     // A copy that never replied (its instructions its only message) goes; the one it was saved from, and any that ran, stay.
     if (t.id !== saved.from && !t.messages.some((m) => m.role === "assistant")) await store.deleteThread(t.id);

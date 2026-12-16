@@ -241,8 +241,14 @@ doesn't flash; one moved again as its change is saved flashes again where it wen
 What's done with a task's work, centered over its input box, floating 8 over the top
 of all that's over it (its pinned plan, what's running, messages waiting), never on them, as Resume is (Resume takes its
 place while it's there); never over the board's box, a worktree picked in it or not: round (`--radius-full`),
-`--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it, the same green for every mode (no
-other look for one that goes by itself, for now: Auto-merge's grain, `VoidStatic`, is set aside): its icon and words, then
+`--control-md` tall, on `--banner-create` in `--on-banner`, 500, a shadow under it; Auto-push and Auto-merge, the modes
+that go by themselves to their end, in their own look (design 289): the void's ink (`--auto-ink`: black on a light page,
+whitish on a dark one; its words `--on-auto`), a blue cloud at its top left and a violet one at its bottom right, over them
+still stars (small white ones and larger blue to violet ones, `--auto-star-a` to `--auto-star-b`: two tiles as masks), and
+along its bottom, 14 in from either end, half a pixel of the rainbow at 70% (291's hairline, one rule to take it away);
+picked, once, it swells a hair and glows in its stars' colors, its stars come up and a sheen crosses it (0.8s; none
+with reduced motion), else nothing
+moves, all CSS (no canvas, nothing running): its icon and words, then
 its arrow (`ChevronDown`, 14, stroke 2.5, 30 wide) after a line of its words' color at 55%, so the arrow reads as a
 button of its own; each half a film of its words' color over it pointed at, or its menu open. Its words' half is as wide
 as its words: another mode picked, it grows or shrinks to fit them, and its menu, open, stays where it opened (its arrow

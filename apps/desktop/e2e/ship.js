@@ -237,10 +237,15 @@ const until = async (fn, ms = 30000) => {
 
   // ---- 2 pressed: Auto-push picked, kept; shown idle with nothing going, its run begins: its review waited for, then its
   // push asked for, the Push skill attached; the agent doesn't, so it stops (Not pushed): the button's Push then, saying why
+  const lookBefore = await button.evaluate((b) => b.dataset.look ?? null);
   await page.keyboard.press("2");
   await until(async () => (await main.textContent()) === "Auto-push", 3000);
   // Picked, the menu shuts.
   await menu.waitFor({ state: "detached" });
+  // Auto-push's look (design 289): the void's ink, its sky (stars, 291's hairline); picked, its flourish once, then still
+  const sky = await button.evaluate((b) => ({ look: b.dataset.look ?? null, flourish: b.hasAttribute("data-flourish"), layers: b.querySelectorAll(".ship-sky, .ship-hairline").length, ink: getComputedStyle(b).backgroundColor }));
+  const stillAfter = await until(async () => !(await button.evaluate((b) => b.hasAttribute("data-flourish") || !!b.querySelector(".ship-gleam"))), 3000);
+  check(lookBefore === null && sky.look === "sky" && sky.layers === 2 && sky.flourish && !!stillAfter, "Auto-push picked: its own look (the void's ink, its stars, a rainbow hairline), its flourish once, then still; Create PR's the green", { lookBefore, sky, stillAfter });
   const picked = readJson(path.join(DATA, "ship.json"), {});
   check(picked.mode === "auto-push", "2 pressed: Auto-push picked, kept", picked.mode);
   const pushAsked = await until(() => asks().length === 1 && asks()[0], 40000);

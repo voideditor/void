@@ -456,6 +456,30 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("ship-push");
     await page.keyboard.press("Escape");
     await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
+    // Auto-merge picked: its own look (design 289); its flourish once, caught mid-way in each theme (shot's own wait would
+    // miss it), then still; then Create PR again.
+    const pickMode = async (key) => {
+      await page.click(".composer-suggestion .ship-button-more");
+      await page.locator(".ship-menu").waitFor();
+      await page.keyboard.press(key);
+      await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
+    };
+    for (const mode of ["light", "dark"]) {
+      if (ONLY.length && !ONLY.includes("ship-sky-flourish")) break;
+      await theme(mode);
+      await sleep(350);
+      await pickMode("5");
+      await sleep(230);
+      const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
+      fs.writeFileSync(path.join(OUT, `ship-sky-flourish-${mode}.png`), Buffer.from(png, "base64"));
+      await sleep(900);
+      await pickMode("3");
+    }
+    await theme("light");
+    await pickMode("5");
+    await sleep(1000);
+    await shot("ship-sky");
+    await pickMode("3");
   }
 
   // Its column: a task with changes opens with them beside it (Changes in front, their totals over everything); a new tab, +.

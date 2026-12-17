@@ -135,7 +135,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
   );
 }
 
-type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove" | "askWithSkill">;
+type BoardActions = Pick<ShellActions, "openChat" | "viewChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "openProjectSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 type LocalRow = Extract<Row, { kind: "local" }>;
 

@@ -152,7 +152,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onSendSpec={(text, files) => updateState(() => api.sendSpec(chat.id, text, files))}
       onModelChange={(model) => editThread(chat.id, () => api.setThreadModel(chat.id, model), (t) => ({ ...t, model }))}
       onOpenSettings={actions.openApiKeys}
-      suggestion={null}
+
       autoFocus={false}
     />
   );

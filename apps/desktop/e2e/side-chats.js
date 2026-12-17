@@ -199,7 +199,7 @@ function installRecorder() {
   await toggle();
   await choose("Terminal");
   await until(async () => same((await side()).tabs, ["Terminal*"]));
-  check(same((await side()).tabs, ["Terminal*"]), "its column, opened, a Terminal chosen in its new tab", await side());
+  check(same((await side()).tabs, ["Terminal*"]), "a Terminal chosen in its new tab", await side());
 
   // ---- +: an agent on a branch of its own, its column its own: hidden, no tabs
   await page.locator('.main-header button[aria-label="New agent"]').click();
@@ -211,7 +211,7 @@ function installRecorder() {
   await toggle();
   await choose("Files");
   await until(async () => same((await side()).tabs, ["Files*"]));
-  check(same((await side()).tabs, ["Files*"]), "Agent 1's column, opened: its own tabs (Files), no Terminal", await side());
+  check(same((await side()).tabs, ["Files*"]), "Agent 1's column: its own tabs (Files, chosen in its new tab), no Terminal", await side());
 
   // ---- each column's folder: Agent 1's changes are its branch's, the Swarm Manager's the task's
   fs.writeFileSync(path.join(agent.worktreePath, "agent.txt"), "from the agent's branch\n");

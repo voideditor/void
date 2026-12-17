@@ -20,7 +20,6 @@ import { origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import * as repoReviewers from "./repoReviewers";
-import { userWrote } from "./reviewLoop";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { reorder, takeBack } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
@@ -309,8 +308,6 @@ export const threadHandlers = {
     const { withFiles } = await send(threadId, value, attached);
     // Written to, its task's not done any more: after, so nothing it sends waits on it.
     void written(threadId).then(stateChanged, () => {});
-    // The user wrote in a task: its reviews have their rounds again.
-    await userWrote(threadId).catch(() => {});
     track("message_sent", { mode: "chat", kind: "message", with_files: withFiles });
     return loadState();
   },
@@ -326,8 +323,6 @@ export const threadHandlers = {
     void written(threadId).then(stateChanged, () => {});
     // Its reply asked for first: the page has it going as it has the message (chat.ts's waiting reply).
     await specSent(threadId, sent);
-    // The user wrote in a task (a button's ask too, as their click says it): its reviews have their rounds again.
-    await userWrote(threadId).catch(() => {});
     const spec = (mode ?? (await defaultChatMode())) === "spec";
     track("message_sent", { mode: spec ? "spec" : "chat", kind: spec ? messageKind(sent.text, items) : "message", with_files: withFiles });
     return loadState();

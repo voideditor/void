@@ -96,8 +96,6 @@ fs.mkdirSync(plain, { recursive: true });
 
 // ---- scratch data dir
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
-// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Its chats show as conversations (Chat), not specs.
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
@@ -105,8 +103,9 @@ fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK 
 fs.writeFileSync(
   path.join(DATA, "projects.json"),
   JSON.stringify([
-    { id: "p-shop", name: "shop", path: shop }, // added first, so first in the sidebar: new projects go under
-    { id: "p-blog", name: "blog", path: blog },
+    // Their pull requests made (their settings' AI GitHub instructions: the fake gh can't say the account has any).
+    { id: "p-shop", name: "shop", path: shop, gitPermissions: { prs: true } }, // added first, so first in the sidebar: new projects go under
+    { id: "p-blog", name: "blog", path: blog, gitPermissions: { prs: true } },
     { id: "p-notes", name: "notes" }, // from before projects had folders: none, so each of its chats is a task of its own
   ]),
 );
@@ -334,12 +333,12 @@ const savedThreads = () => savedChats(DATA);
   const loginRow = taskRow("Add login");
 
   // ---- the board's groups, where the app opens (the first project's): In progress, Backlog (no Bots, none made; no Done: a merged task
-  // stays In progress, its icon saying so); each heading its caret, icon, name and count; the sidebar's rows show no line
-  // counts or next steps
+  // stays In progress, Ready: only marking it makes it Done); each heading its caret, icon, name and count; the sidebar's rows
+  // show no line counts or next steps
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "merged" }), "merged into main, the docs' task stays In progress, its icon Merged PR's (Done's yours to mark)", docsTask);
+  check(same(docsTask, { group: "in_progress", status: "ready" }), "merged into main, the docs' task stays In progress, Ready (Done is marked, by its Swarm Manager or you: never by a merge)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -921,23 +920,24 @@ const savedThreads = () => savedChats(DATA);
   await shortcut("B", "meta", "alt");
   await page.locator(".side").waitFor({ state: "detached" });
 
-  // ---- a task's row clicked: its page, Create PR over its input box (its branch has work of its own and no pull request),
-  // nothing in its header; its branch's changes beside it (a branch with changes opens with them)
+  // ---- a task's row clicked: its page, nothing over its input box (its branch has work of its own and no pull request: what
+  // ships it is its Swarm Manager's); its branch's changes beside it (a branch with changes opens with them)
   const loginBefore = JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length));
   await openKanban("shop");
   await loginRow.click();
   const openedByAction = await titleIs("Add login");
-  const suggested = await page.locator(".composer-suggestion .ship-button").waitFor({ timeout: 10000 }).then(() => true, () => false);
+  const drawn = await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
+  await page.locator(".side .side-tab.selected", { hasText: "Changes" }).waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
+  const floating = await page.locator(".thread .composer-suggestion > *").count();
   check(
     openedByAction &&
-      suggested &&
-      (await page.locator(".main-header .ship-button").count()) === 0 &&
-      (await page.locator(".composer-suggestion .ship-button-main").innerText()).trim() === "Create PR" &&
+      drawn &&
+      floating === 0 &&
       (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1 &&
       JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length)) === loginBefore,
-    "clicking its row opens that worktree: Create PR over its input box, nothing in its header, its Changes beside it; it sends nothing",
-    { openedByAction, suggested, side: await page.locator(".side-tab.selected .label").textContent().catch(() => null) },
+    "clicking its row opens that worktree: nothing over its input box, its Changes beside it; it sends nothing",
+    { openedByAction, drawn, floating, side: await page.locator(".side-tab.selected .label").textContent().catch(() => null) },
   );
 
   // ---- every icon centered in its box, and on its row's center line (its name's line)

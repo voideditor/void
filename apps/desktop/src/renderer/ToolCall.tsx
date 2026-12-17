@@ -2,7 +2,7 @@ import { getToolName, type DynamicToolUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { saidNo } from "../shared/saidNo";
@@ -180,7 +180,16 @@ const TOOLS: [string, Describe][] = [
   ["list_team_tasks", () => step(Users, "List", "the team's tasks")], ["read_team_chat", () => step(Users, "Read", "a team chat")], ["search_team_chats", (i) => step(Users, "Look for", `team chats about ${clip(str(i.query))}`, `team chats about ${str(i.query)}`)],
   // A task's agents (an earlier version's names too: start_branch, list_branches, wait_for_branches, message_branch).
   ["start_agent start_branch", (i) => named(GitBranch, `Agent: ${str(i.title)}`)],
-  // A PR reviewer's verdict, with its magnifier (as its runs have it).
+  // Its reviewers (agent/agentTools.ts), with their magnifier, as their runs have it.
+  ["list_reviewers", () => step(Search, "Check", "on the reviewers")],
+  ["run_reviewers", (i) => step(Search, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the reviewers", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the reviewers")],
+  // Shipping the task's work (agent/shipping.ts): what the user lets it do, a step proposed for their yes, where it is on the board.
+  ["user_git_permissions", () => step(GitBranch, "Check", "your GitHub instructions")],
+  ["propose_push", () => named(ArrowUp, "Proposed a push")],
+  ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
+  ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],
+  ["set_task_status", (i) => (str(i.status) === "done" ? named(CircleCheck, "Marked done") : named(Circle, "Marked in progress"))],
+  // A reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],

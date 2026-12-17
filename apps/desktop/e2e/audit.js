@@ -41,7 +41,7 @@ for (const repo of [REPO, OTHER]) {
 // demo's on GitHub (its tasks shared with the team, Just me on its board); site isn't.
 execFileSync("git", ["remote", "add", "origin", "git@github.com:acme/demo.git"], { cwd: REPO, env });
 execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, env });
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }, { id: "p-site", name: "site", path: OTHER }]));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
   id: `aaaaaaaa-0000-4000-8000-00000000000${n}`,
@@ -537,8 +537,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   const soon = await page.locator('.project-settings-modal [data-setting="Memories"], .project-settings-modal [data-setting="Skills"]').allInnerTexts();
   check(
-    same(repo, ["Name", "Folder", "Merge into"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show just Name, Folder and Merge into for this repository, with a centered picker chevron",
+    same(repo, ["Name", "Folder", "Merge into", "Commits", "Push", "Pull requests", "Create", "Merge"]) && soon.length === 0 && (await page.locator(".page.settings").count()) === 0 && chevrons.length > 0 && chevrons.every((off) => off < 0.6),
+    "16. Project settings show Name, Folder, Merge into and the GitHub permissions for this repository, with centered picker chevrons",
     { repo, soon, chevrons },
   );
   await page.keyboard.press("Escape");

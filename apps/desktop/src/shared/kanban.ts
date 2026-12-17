@@ -21,23 +21,11 @@ function specWaits(thread: Thread, replying: boolean): boolean {
   return itemIds(thread.messages).length > 0 && specOf(savedLog(thread.messages), replying).some((item) => item.state !== "revoked" && item.awaiting.length > 0);
 }
 
-const BY_MERGE: Partial<Record<MergeState, TaskStatus>> = { merged: "done", "pr-open": "in_pr" };
-
-/** What a task's chats are up to, as the app knows it now. */
-export type Live = { replying: ReadonlySet<string>; requests: readonly UserRequest[]; subagents: Readonly<Record<string, number>> };
-
 /**
- * Whether a task's turn isn't over (the green button's wait: docs/design.md, Ship button): any of its chats replying, its
- * subagents at work, or stopped mid-turn on the user's approval (a request). One that ended waiting on the user's words (a
- * question, a spec item) has ended its turn: a step of theirs is theirs to take then.
- */
-export const atWork = (chats: readonly Thread[], { replying, requests, subagents }: Live): boolean =>
-  chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0 || requests.some((r) => r.threadId === t.id));
-
-/**
- * A task's status, from all its chats (its first one first): Unassigned until it's started; then Needs you while any waits on
- * the user, Working while any replies or has subagents at work, else Done once its pull request's merged, In PR while one's
- * open, and Ready.
+ * A task's status, from all its chats (its first one, its own, first): Unassigned until it's started; then Needs you while any
+ * waits on the user, Working while any replies or has subagents at work, else Done once it's marked so (its Swarm Manager's
+ * set_task_status, or the user's Status menu; never by its pull request, merged or not), In PR while its pull request's open,
+ * and Ready.
  */
 export function taskStatus(
   chats: Thread[],
@@ -46,7 +34,9 @@ export function taskStatus(
   if (chats[0]?.unassigned) return "unassigned";
   if (chats.some((t) => requests.some((r) => r.threadId === t.id) || (!t.archivedAt && awaiting(t)) || specWaits(t, replying.has(t.id)))) return "needs_you";
   if (chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0)) return "working";
-  return BY_MERGE[merge ?? "none"] ?? "ready";
+  // Marked on its own chat (its Swarm Manager's: its first with no role), as its row is.
+  if ((chats.find((t) => !t.role) ?? chats[0])?.doneAt !== undefined) return "done";
+  return merge === "pr-open" ? "in_pr" : "ready";
 }
 
 /** Where a row's Status moves a task (its board's groups but Recurring and Archived, which say how it repeats or that it's put away). */

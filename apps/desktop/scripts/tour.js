@@ -62,11 +62,11 @@ write(WT, ".void/tests.json", JSON.stringify({
 }));
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
+// Shop's pull requests made (its settings' AI GitHub instructions: the fake gh's account can't say it has any), each asked first.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN, gitPermissions: { prs: true } }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
 // The green button's mode picked: Create PR (else it's GitHub's history's).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
 const MODELS = path.join(WORK, "models.json");
 const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
@@ -412,7 +412,7 @@ async function teamScreens() {
     await page.mouse.move(0, 400);
   }
   // The board right-clicked where it has nothing (under its groups): its own menu, New ›, what its box makes, Backlog item
-  // pointed at; picked, the box opened out (as ⇧↩ opens it) making that. Then Start again, folded, for the screens after.
+  // pointed at, then picked with the extra fields still hidden. Return to Start for the remaining screens.
   if (!ONLY.length || ["kanban-new", "kanban-new-box"].some((name) => ONLY.includes(name))) {
     const at = await page.evaluate(() => {
       const scroll = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
@@ -429,14 +429,13 @@ async function teamScreens() {
     await sleep(300);
     await shot("kanban-new");
     await backlog.click();
-    await page.locator(".kanban .composer-props").waitFor();
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Backlog" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Start" }).click();
-    await page.click('.kanban .composer button[aria-label="Collapse"]');
-    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
+    await page.locator('.kanban .composer-footer button[aria-label="Makes"]', { hasText: "Start" }).waitFor();
   }
   // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
@@ -604,117 +603,6 @@ async function teamScreens() {
     await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
 
-  // The green button over the input box, the tab shown having changes: its menu, the pull request's three beside PR and
-  // Merge's card; then Auto-merge pointed at, its card; then Push's three (its toggle), each pointed at; then Auto-PR.
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("ship-"))) {
-    await shot("ship-button");
-    await page.click(".composer-suggestion .ship-button-more");
-    await page.locator(".ship-menu .ship-box").first().waitFor();
-    await sleep(400);
-    await shot("ship-menu");
-    await page.locator(".ship-menu .menu-item", { hasText: "Auto-merge" }).hover();
-    await sleep(500);
-    await shot("ship-auto-merge");
-    // Settings, open at first: Fix failures (off at first, so no loop) and Merge anyway under the diagram.
-    await sleep(400);
-    await shot("ship-settings");
-    // Fix failures pointed at: nothing in the diagram changes (a click does).
-    await page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).hover();
-    await sleep(400);
-    await shot("ship-fix-pointed");
-    // Merge anyway pointed at: the same.
-    await page.locator(".ship-menu .ship-setting", { hasText: "Merge anyway" }).hover();
-    await sleep(400);
-    await shot("ship-anyway-pointed");
-    // Fix failures on: its loop on the diagram's left, "fail" at its left, Max loops under; then off again, as at first.
-    const fixSwitch = page.locator(".ship-menu .ship-setting", { hasText: "Fix failures" }).locator(".switch");
-    await fixSwitch.click();
-    await sleep(500);
-    await shot("ship-loop");
-    await fixSwitch.click();
-    await sleep(300);
-    // Push's three (the toggle's push): Auto-push, Auto-review (its reviews by itself, you click at Push), Push (you click at Push).
-    await page.click('.ship-menu .ship-kinds [aria-label="Push"]');
-    await page.locator(".ship-menu .menu-item", { hasText: "Auto-push" }).hover();
-    await sleep(500);
-    await shot("ship-auto-push");
-    await page.locator(".ship-menu .menu-item", { hasText: "Auto-review" }).hover();
-    await sleep(500);
-    await shot("ship-auto-review");
-    await page.locator(".ship-menu .menu-item", { hasText: "Push" }).first().hover();
-    await sleep(500);
-    await shot("ship-push");
-    // The pull request's again: Auto-PR (its loop; you click at Merge).
-    await page.click('.ship-menu .ship-kinds [aria-label="Pull Request"]');
-    await page.locator(".ship-menu .menu-item", { hasText: "Auto-PR" }).hover();
-    await sleep(500);
-    await shot("ship-auto-pr");
-    await page.keyboard.press("Escape");
-    await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
-    // Auto-merge picked: dropping onto the input box as its quiet tag as three shooting stars cross it, held still at a few
-    // moments in each theme (around the button and the box's top: shot's own wait would miss it), then let go to end and shot
-    // at rest; then PR and Merge again, pulling off the box, held still twice.
-    // A mode picked by its keys: ← or → for its kind, then its place in that kind's three.
-    const KEYS = { push: ["ArrowLeft", "1"], "auto-review": ["ArrowLeft", "2"], "auto-push": ["ArrowLeft", "3"], pr: ["ArrowRight", "1"], "auto-pr": ["ArrowRight", "2"], "auto-merge": ["ArrowRight", "3"] };
-    const pickMode = async (mode) => {
-      await page.click(".composer-suggestion .ship-button-more");
-      await page.locator(".ship-menu").waitFor();
-      for (const key of KEYS[mode]) await page.keyboard.press(key);
-      await page.locator(".ship-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => {});
-    };
-    const flourishAt = (ms) =>
-      page.evaluate((t) => {
-        for (const a of document.querySelector(".composer-suggestion .ship-button").getAnimations({ subtree: true })) {
-          if (t === null) a.play();
-          else {
-            a.pause();
-            a.currentTime = t;
-          }
-        }
-      }, ms);
-    for (const mode of ["light", "dark"]) {
-      if (ONLY.length && !ONLY.includes("ship-sky-flourish")) break;
-      await theme(mode);
-      await sleep(350);
-      const rest = await page.locator(".composer-suggestion .ship-button").boundingBox();
-      const rect = { x: Math.round(rest.x - 40), y: Math.round(rest.y - 16), width: Math.round(rest.width + 100), height: Math.round(rest.height + 50) };
-      const frame = async (name) => {
-        const png = await app.evaluate(async ({ BrowserWindow }, r) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage(r)).toPNG().toString("base64"), rect);
-        fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(png, "base64"));
-      };
-      await pickMode("auto-merge");
-      for (const ms of [0, 150, 300, 500, 800]) {
-        await flourishAt(ms);
-        await sleep(80);
-        await frame(`ship-sky-flourish-${mode}-${ms}ms`);
-      }
-      await flourishAt(null);
-      await sleep(1200);
-      await frame(`ship-blending-${mode}`);
-      await sleep(2600);
-      await frame(`ship-attached-${mode}`);
-      await pickMode("pr");
-      for (const ms of [100, 250]) {
-        await flourishAt(ms);
-        await sleep(80);
-        await frame(`ship-detach-${mode}-${ms}ms`);
-      }
-      await flourishAt(null);
-      await sleep(900);
-      // Auto-PR: its quiet tag, the box's own color (caught while its run's at it, before anything waits on your click).
-      await pickMode("auto-pr");
-      await sleep(450);
-      await frame(`ship-auto-pr-${mode}`);
-      await pickMode("pr");
-      await sleep(900);
-    }
-    await theme("light");
-    await pickMode("auto-merge");
-    await sleep(1000);
-    await shot("ship-sky");
-    await pickMode("pr");
-  }
-
   // A task's page as it opens: its project's board at the chat's right (the board panel: its Board tab, condensed, the task
   // marked), its changes in the column beside them; the panels' buttons together at the top right.
   if ((await page.locator('button[aria-label="Board panel"][aria-pressed="true"]').count()) === 0) await page.click('button[aria-label="Board panel"]');
@@ -815,7 +703,8 @@ async function teamScreens() {
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   // A reply's command run (its ▶): in the terminal beside the chat, and once it ends, the chat's line of what it printed, opened.
   if (!ONLY.length || ONLY.includes("chat-ran")) {
-    // The chat's last reply with one (its replies since say what they ran in the background).
+    // A reply with one: the mock's, to a message of the user's (its replies since say what they ran in the background).
+    await send(CHAT, "How do I run it?");
     const block = page.locator(".main-pane .messages:not([hidden]) .reply .code-block", { hasText: "mock-run-button" }).last();
     await block.hover();
     await block.locator('button[aria-label="Run in terminal"]').click();
@@ -827,6 +716,20 @@ async function teamScreens() {
     await sleep(300);
     await shot("chat-ran");
     await page.click('.panel-toggles button[aria-label="Side panel"]');
+  }
+
+  // A step its Swarm Manager proposes for your yes, over its input box (Shipping): a pull request as it'll be opened.
+  if (!ONLY.length || ONLY.includes("chat-proposal")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const description = "Adds the checkout page: the cart's items, their totals in cents, and **Pay**, which takes cards and Apple Pay.";
+    await page.fill(".thread-composer textarea", `/tool propose_create_pr ${JSON.stringify({ title: "Add the checkout flow", description })}`);
+    await page.press(".thread-composer textarea", "Enter");
+    const proposal = page.locator(".asks-dock:not([hidden]) .asks:visible");
+    await proposal.locator(".asks-pr").waitFor();
+    await shot("chat-proposal");
+    await proposal.getByRole("button", { name: "Not now" }).click();
+    await until(async () => !(await replying(CHAT)), 30000);
   }
 
   // What a chat's agent asks it waits on, over its input box, a step at a time: two questions, the first shown.
@@ -878,6 +781,19 @@ async function teamScreens() {
     await shot("project-settings");
     await page.keyboard.press("Escape");
     await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+  }
+  // A git project's (shop's): Merge into, then its AI GitHub instructions, Push, Create and Merge under the rows they're of.
+  if (!ONLY.length || ONLY.includes("project-settings-git")) {
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    await page.locator(".kanban .task-row").first().waitFor();
+    await page.locator(".board-more").click();
+    await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+    await page.locator(".project-settings-modal .git-settings-label").waitFor();
+    await shot("project-settings-git");
+    await page.keyboard.press("Escape");
+    await page.locator(".project-settings-modal").waitFor({ state: "detached" });
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
+    await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   }
 
   // New project's menu, then Existing GitHub Repo's repositories in its place: only when some are suggested, as with none it opens

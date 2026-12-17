@@ -24,7 +24,6 @@ import { useStableCallbacks } from "./queries";
 import { RanOut, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
-import { ShipHeld } from "./shipView";
 import { SpecView, Working } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
 import { inputOf, isRecord, isTodo, running, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
@@ -48,7 +47,6 @@ interface ThreadViewProps {
   onOpenFile: (file: string, line: number | null) => void;
   onModelChange: (model: string) => void;
   onOpenSettings: () => void;
-  suggestion: ReactNode;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
   /** A background agent's or command's page in the side column's Running tab (A run). */
@@ -68,22 +66,16 @@ interface ThreadViewProps {
   restore?: { label: string; run: () => void } | null;
 }
 
-/**
- * The task's next step (Resume, its green button): over the bottom of its messages, above all that's over its input box.
- * Resume there, it floats over the button, which stays on the box as its tag the while (ShipHeld).
- */
-function Suggestion({ resume, children }: { resume: ReactNode; children: ReactNode }) {
-  return resume || children ? (
+/** Resume, a turn's next step: over the bottom of its messages, above all that's over its input box. */
+function Suggestion({ resume }: { resume: ReactNode }) {
+  return resume ? (
     <div className="thread-suggestion">
-      <div className="composer-suggestion">
-        {resume}
-        <ShipHeld.Provider value={Boolean(resume)}>{children}</ShipHeld.Provider>
-      </div>
+      <div className="composer-suggestion">{resume}</div>
     </div>
   ) : null;
 }
 
-export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, suggestion, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
+export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onModelChange, onOpenSettings, work, onOpenWork, onOpenRunning, since, going, working, autoFocus = true, onModeChange, restore }: ThreadViewProps) {
   const spec = mode === "spec";
   // Once shown, the chat and its spec each stay drawn, hidden under the other: back on one, it shows at once, as it was.
   const [drawn, setDrawn] = useState<ReadonlySet<ChatMode>>(() => new Set([mode]));
@@ -140,7 +132,7 @@ export function ThreadView({ thread, mode, requests, onSend, onSendSpec, onAnswe
               <Working replying={replying} reply={replying ? answering : undefined} since={since} requests={requests} />
             </ChatPane>
           )}
-          <Suggestion resume={resume}>{suggestion}</Suggestion>
+          <Suggestion resume={resume} />
           <PinnedPlan part={pinned} hidden={spec} />
           <Running work={work} onOpen={onOpenRunning} />
           <AsksDock asks={asks} hidden={spec} />

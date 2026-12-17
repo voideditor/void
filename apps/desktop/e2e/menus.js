@@ -2,7 +2,7 @@
 // Kanban; keys choose entries; renaming in place a project and a task's chat (as its row's named); a project's View in
 // Settings; Continue in Void from a Claude Code tab; icons in the Kanban box's worktree picker; every menu from a button
 // lined up with the button's edge on the side of what it's in the button is at; the board's own right-click menu, at the
-// pointer, New › (what its box makes), one picked opening the box out making it (a narrow board's, its board shown). Replies
+// pointer, New › (what its box makes), keeping both the draft and the current options. Replies
 // come from the mock model.
 // Usage: node e2e/menus.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -164,7 +164,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     return entries();
   };
   const boardEntries = await boardMenu();
-  check(same(boardEntries, ["Project settings", "Just me"]), "Right-clicking the board offers Project settings and Just me", boardEntries);
+  const projectMenu = ["New", "Project settings", "Just me"];
+  check(same(boardEntries, projectMenu) && (await menu.locator(".menu-separator").count()) === 1, "Right-clicking the board offers New, then Project settings and Just me", boardEntries);
   await page.getByRole("menuitem", { name: "Project settings" }).click();
   const settings = page.locator(".project-settings-modal");
   await settings.waitFor();
@@ -456,7 +457,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
   // what its box makes (Task, Backlog item, PR reviewer, Recurring, each with Makes' icon, in Makes' order); one picked, the
-  // box opened out as ⇧↩ opens it, making that, its words focused, what's typed in it kept. A narrow board's (beside a task's
+  // box keeps its options and its draft, with the chosen type and focus in the description. A narrow board's (beside a task's
   // chat, with no box): its board shown, its box so at once. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
@@ -490,34 +491,33 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
     out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
-    makes: await page.locator(`${boxOf} .composer-props button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
+    makes: await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} textarea`).inputValue(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });
-  /** Folded again (its arrows), as it was. */
+  /** Hide the optional fields again. */
   const fold = async () => {
-    await page.locator(`${boxOf} button[aria-label="Collapse"]`).click();
+    await box.getByRole("button", { name: "Fewer options" }).click();
     await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
   };
-  // A narrow board, the board panel at the task's chat's right (shown, as a task's page opens): its board shown, its box out.
+  // A narrow board, the board panel at the task's chat's right (shown, as a task's page opens): its board shown, extra options still hidden.
   await page.locator(".board-pane .kanban-scroll").waitFor();
   const narrow = await emptyOn(".board-pane");
   await pickNew(narrow, "PR reviewer");
-  await page.locator(`${boxOf} .composer-props`).waitFor({ timeout: 5000 });
+  await box.locator('.composer-footer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor({ timeout: 5000 });
   const fromNarrow = { board: await page.locator(".kanban .board-title").textContent(), on: narrow.on, ...(await boxNow()), hint: await page.locator(`${boxOf} textarea`).getAttribute("placeholder") };
   check(
-    same(fromNarrow, { board: "Shop", on: true, out: true, makes: "PR reviewer", text: "", focused: true, hint: "Check each PR for…" }),
-    "New › on a narrow board (beside a task's chat, no box of its own): its board shown, its box opened out, making what was picked (PR reviewer), its words focused",
+    same(fromNarrow, { board: "Shop", on: true, out: false, makes: "PR reviewer", text: "", focused: true, hint: "Check each PR for…" }),
+    "New › on a narrow board (beside a task's chat, no box of its own): its board shown, PR reviewer selected, extra options hidden and its description focused",
     fromNarrow,
   );
-  await fold();
-  // At the pointer: right-clicked under its groups, its one entry, New, with a submenu; it opens at the pointer's right.
+  // The menu opens just to the right of the pointer. New has a submenu.
   const at = await emptyOn(".kanban");
   await page.mouse.click(at.x, at.y, { button: "right" });
   await menu.first().waitFor();
   const shown = await menu.first().boundingBox();
   const root = { on: at.on, entries: await entries(), sub: await page.getByRole("menuitem", { name: "New", exact: true }).getAttribute("aria-haspopup"), dx: Math.round(shown.x - at.x), dy: Math.round(shown.y - at.y) };
-  check(same(root, { on: true, entries: ["New"], sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), its one entry New, a submenu", root);
+  check(same(root, { on: true, entries: projectMenu, sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), New first, with a submenu", root);
   await closeMenu();
   // New ›: what the box makes, in Makes' order, each with Makes' icon (Start's ▶ for a task).
   const sub = await openNew(at);
@@ -533,20 +533,21 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   // A group's heading has no menu of its own: the board's. A row's is its own (above).
   await page.locator('.kanban .kanban-heading').first().click({ button: "right" });
   await menu.first().waitFor();
-  check(same(await entries(), ["New"]), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
+  check(same(await entries(), projectMenu), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
   await closeMenu();
-  // Each picked on the box folded: it opens out, making that, its words focused.
+  // Picking a type focuses the description and leaves extra options hidden.
   const picked = {};
   for (const [name, makes] of [["Task", "Start"], ["Backlog item", "Backlog"], ["PR reviewer", "PR reviewer"], ["Recurring", "Recurring"]]) {
     await pickNew(at, name);
     picked[name] = await boxNow();
-    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: the box opened out, making ${makes}, its words focused`, picked[name]);
-    await fold();
+    check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: ${makes} selected, extra options hidden, description focused`, picked[name]);
   }
-  // Out already, with words typed: they're kept, it stays out, what it makes changed.
+  // When the optional fields are already open, picking a type keeps them open and preserves the draft.
+  await box.getByRole("button", { name: "More options" }).click();
+  await box.locator(".composer-title").waitFor();
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
-  await pickNew(at, "Recurring");
-  await pickNew(at, "Backlog item");
+  await pickNew(await emptyOn(".kanban"), "Recurring");
+  await pickNew(await emptyOn(".kanban"), "Backlog item");
   const typed = await boxNow();
   check(same(typed, { out: true, makes: "Backlog", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
   await page.locator(`${boxOf} textarea`).fill("");
@@ -556,7 +557,16 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
   await pickNew(await emptyOn(".kanban"), "Task");
   const noProject = await boxNow();
-  check(same(noProject, { out: true, makes: "Start", text: "", focused: true }), "New › Task on No project's board: its box opened out, making a task (Start), its words focused", noProject);
+  check(same(noProject, { out: false, makes: "Start", text: "", focused: true }), "New › Task on No project's board: Start selected, extra options hidden, description focused", noProject);
+
+  // All projects opens the app's settings instead of a single project's modal.
+  await page.locator(".sidebar-head-label").click();
+  await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "All projects");
+  const allMenu = await boardMenu();
+  check(same(allMenu, ["New", "Settings", "Just me"]), "All projects offers New, Settings and Just me", allMenu);
+  await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  await page.locator(".page.settings").waitFor();
+  check((await settings.count()) === 0, "All projects opens app settings");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

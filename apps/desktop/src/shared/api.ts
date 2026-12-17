@@ -1,7 +1,6 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
-import type { ShipMode, ShipSettings, TakenStep } from "./ship";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -24,6 +23,8 @@ export interface Api {
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
   /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
+  /** One of a project's AI GitHub instructions picked (what its tasks' Swarm Managers may do with their work), the rest kept. */
+  setGitPermissions: (projectId: string, change: Partial<GitPermissions>) => Promise<AppState>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
    * (at `path`, or asked for). `projectId`: the project here (null, none chosen, or `error`: the folder isn't its checkout).
@@ -106,6 +107,7 @@ export interface Api {
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
   getCancelStaleReviews: () => Promise<boolean>;
   setCancelStaleReviews: (on: boolean) => Promise<boolean>;
+
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;
@@ -224,17 +226,6 @@ export interface Api {
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
-  /** What a task's green button does: the mode picked (kept; every task's run of the one before it gone), and one of a mode's settings (a switch's on or off, Max loops a number). */
-  /** The green button's menu opened: its arrow's dot gone for good. */
-  shipMenuOpened: () => Promise<AppState>;
-  setShipMode: (mode: ShipMode) => Promise<AppState>;
-  setShipSetting: (mode: ShipMode, key: keyof ShipSettings, value: boolean | number) => Promise<AppState>;
-  /** A task's button clicked: its step asked of its Swarm Manager by the page, kept as the step last asked (its turn going). */
-  shipAsked: (worktree: string, step: TakenStep) => Promise<AppState>;
-  /** A task's Review skipped, for its work as it is: its next step, the one after. */
-  skipReview: (worktree: string) => Promise<AppState>;
-  /** A task shown idle with work, in a mode that goes by itself: its next step asked by itself, as its turn's over. */
-  shipIdle: (projectId: string, worktree: string) => Promise<AppState>;
   skills: () => Promise<Skill[]>;
   saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
   resetSkill: (id: SkillId) => Promise<Skill[]>;

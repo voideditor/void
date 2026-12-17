@@ -202,6 +202,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     page: !!document.querySelector(".page.settings"),
   }));
   check(repo.title === "demo" && JSON.stringify(repo.rows.slice(0, 2)) === JSON.stringify(["Name", "Folder"]) && !repo.page, "Project settings opens a modal with the project name and folder", repo);
+  check(!repo.rows.some((label) => label === "Reviewers" || label === "Recurring"), "Project settings omits Reviewers and Recurring", repo.rows);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 

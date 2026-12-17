@@ -1,6 +1,6 @@
 // A task's swarm (docs/design.md, A task): its Swarm Manager's tab, and + for an agent, a plain chat on a branch of its own
 // off the task's (a worktree of its own; no spec), its tab there at once, no page swapped in meanwhile and nothing frozen,
-// and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Swarm Manager's), nothing on an
+// nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Swarm Manager's), nothing on an
 // agent's tab makes it one. + on every task: a backlog one's agent linked to its chat, in
 // its row, deleted with it, and on a branch of its own once it's started. A backlog task's
 // Start: a task of its own, in its own worktree (never put in another's swarm: no subtasks). The sidebar's Projects: every
@@ -33,8 +33,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, OTHER, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 for (const repo of [REPO, OTHER]) {
@@ -49,7 +47,8 @@ execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, e
 const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
+// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }, { id: "p-site", name: "site", path: OTHER, gitPermissions: { prs: true } }]));
 if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
@@ -135,16 +134,16 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await seen();
 
   // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
-  // is made); no spec, nothing swapped in. Its green button there throughout, watched from + till its branch's status is read
-  // (its tab's lines): its chat moved to its branch before that, the task's changes, copied, stand in (never gone meanwhile).
-  await page.locator(".composer-suggestion .ship-button").waitFor({ timeout: 10000 });
+  // is made); no spec, nothing swapped in. Nothing floats over its input box (no button of the app's: what ships a task's work
+  // is its Swarm Manager's), watched from + till its branch's status is read (its tab's lines).
+  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 });
   await page.evaluate(() => {
-    const seen = (window.__shipSeen = { commits: 0, gone: 0 });
-    window.__shipWatch = new MutationObserver(() => {
+    const seen = (window.__floatSeen = { commits: 0, floating: 0 });
+    window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
-      if (!document.querySelector(".composer-suggestion .ship-button")) seen.gone++;
+      if (document.querySelector(".composer-suggestion")) seen.floating++;
     });
-    window.__shipWatch.observe(document.body, { childList: true, subtree: true });
+    window.__floatWatch.observe(document.body, { childList: true, subtree: true });
   });
   const started = Date.now();
   await page.locator('.main-header button[aria-label="New agent"]').click();
@@ -167,25 +166,11 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   );
   check(same(await tabs(), ["Swarm Manager", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
   const linesRead = await until(async () => (await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).locator(".main-tab-lines").count()) === 1, 15000);
-  const shipSeen = await page.evaluate(() => (window.__shipWatch.disconnect(), window.__shipSeen));
-  check(linesRead && shipSeen.commits > 0 && shipSeen.gone === 0, "its green button there throughout, till its branch's status is read (its tab's lines): never gone meanwhile", { linesRead, ...shipSeen });
+  const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
+  check(linesRead && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read (its tab's lines)", { linesRead, ...floatSeen });
   check(!!agent && agent.mode === "legacy" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });
   await page.locator(".messages:not([hidden])").waitFor();
   check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Swarm Manager's has)");
-
-  // ---- a change on its branch: over its input box, Create PR on its tab, its name after it ("Create PR (Agent 1)", asking
-  // it); the Swarm Manager's, "Create PR" (any of its branches' changes count)
-  fs.writeFileSync(path.join(agent.worktreePath, "agent-note.txt"), "A change of Agent 1's.\n");
-  const prWords = page.locator(".composer-suggestion .ship-button-main");
-  // The button's always there (the mode's tag till its step's seen): its words once they're the step's.
-  const wordsAre = (want, ms) => until(async () => ((t) => (t === want ? t : null))(await prWords.textContent()), ms).then(async (t) => t ?? (await prWords.textContent()));
-  const agentLabel = await wordsAre("Create PR (Agent 1)", 20000);
-  await page.locator(".main-header .main-tab-item", { hasText: "Swarm Manager" }).click();
-  await until(async () => (await shownTab()) === "Swarm Manager", 3000);
-  const managerLabel = await wordsAre("Create PR", 10000);
-  await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).click();
-  await until(async () => (await shownTab()) === "Agent 1", 3000);
-  check(agentLabel === "Create PR (Agent 1)" && managerLabel === "Create PR", "a change on its branch: Create PR (Agent 1) on its tab, Create PR on the Swarm Manager's", { agentLabel, managerLabel });
 
   // ---- its ×, asked first: gone at once, nothing held up
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();

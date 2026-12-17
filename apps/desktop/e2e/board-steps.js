@@ -1,7 +1,8 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order; a task's state at its row's
 // left (a backlog one's Start, on hover; a started one's dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
-// on on a new branch off the default branch, its earlier one's pull request still its; and Bots, its PR reviewers, one
+// on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
+// it and nothing over its input box (what ships its work is its Swarm Manager's); and Bots, its PR reviewers, one
 // made in the box (its Makes, PR reviewer), its page opened (bot-page.js has the rest of it), then a bot there, in a task's
 // columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
@@ -35,8 +36,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-// The green button's mode picked: Create PR (else it's GitHub's history's, the real gh's here).
-fs.writeFileSync(path.join(DATA, "ship.json"), JSON.stringify({ mode: "pr" }));
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
 fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
@@ -85,7 +84,8 @@ else { process.stderr.write("not faked\\n"); process.exit(1); }
 `,
   { mode: 0o755 },
 );
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
 // A provider connected, so what's written gets a reply (the stand-in model's, --mock-ai).
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const at = Date.now() - 30 * 60_000;
@@ -287,101 +287,26 @@ const reviewers = () => {
   }, 5000);
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
-  check(!!seenAt && (await statusOf("Add the receipt")).dot === null, "shown, it's seen: its dot blue no more", { seenAt });
+  // The write can reach disk before the updated state returns to the board.
+  const dotCleared = await until(async () => (await statusOf("Add the receipt")).dot === null, 5000);
+  check(!!seenAt && dotCleared, "shown, it's seen: its dot blue no more", { seenAt, dotCleared });
   const popups = await page.locator(".error-popup").allInnerTexts();
   check(popups.length === 0, "no error said on the way", popups);
 
-  // ---- a ready task: over its input box the round green button, Create PR (the way picked), the pull request's icon before
-  // its words, nothing in its header; its arrow the menu of what's done with the work: Push and
-  // Auto-push, a line, Create PR, Auto-PR and Auto-merge (keys 1 to 5), each with what it does under it, and beside them the
-  // card of the one picked: its diagram, square boxes down (Build, PR, Review, Merge), "you click" at the arrows that wait for
-  // you, then its switch; 1 pressed picks Push, which the button then says, and shuts the menu; opened again, the card
-  // Push's (Build, Review, Push); kept; clicked, its agent's asked to push, the Push skill attached
+  // ---- a ready task (its agent done, its branch's commit its own): its column opened, Changes in front, its lines all told
+  // over everything; nothing over its input box (what ships its work is its Swarm Manager's), nothing in its header for it
   await row("Add the receipt").click();
-  const ship = page.locator(".composer-suggestion .ship-button");
-  await ship.waitFor({ timeout: 5000 });
-  const look = await ship.evaluate((b) => {
-    const probe = document.createElement("span");
-    probe.style.background = "var(--banner-create)";
-    document.body.append(probe);
-    const green = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return {
-      words: b.querySelector(".ship-button-main")?.textContent ?? null,
-      icon: !!b.querySelector(".ship-button-main svg.lucide-git-pull-request-arrow"),
-      green: getComputedStyle(b).backgroundColor === green,
-      round: parseFloat(getComputedStyle(b).borderTopLeftRadius) >= b.getBoundingClientRect().height / 2,
-      header: document.querySelectorAll(".main-header .ship-button").length,
-    };
-  });
-  // Its branch has changes (its commit): its column opened, Changes in front, its lines all told over everything.
-  const changesFirst = {
-    shown: await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count(),
-    totals: (await page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null))?.replace(/\s+/g, " "),
-  };
-  await ship.locator(".ship-button-more").click();
-  const menu = page.locator(".ship-menu");
-  await menu.waitFor({ timeout: 3000 });
-  const ways = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
-  const menuOf = {
-    lines: await menu.locator(".ship-list .menu-separator").count(),
-    picked: await menu.locator('.ship-list .menu-item[data-state="checked"] .ship-face .label').textContent(),
-    kind: await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label"),
-  };
-  const diagram = () =>
-    menu.evaluate((m) => ({
-      boxes: [...m.querySelectorAll(".ship-box:not(.off)")].map((b) => b.textContent),
-      words: [...m.querySelectorAll(".ship-words:not(.off)")].map((w) => w.textContent),
-      switches: [...m.querySelectorAll(".ship-setting[data-shown] .label")].map((l) => l.textContent),
-    }));
-  const before = await diagram();
-  // ← for Push's three, then 1: Push
-  await page.keyboard.press("ArrowLeft");
-  await until(async () => (await menu.locator('.ship-kinds [data-state="on"]').getAttribute("aria-label")) === "Push", 3000);
-  const pushWays = await menu.locator(".ship-list .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent, i.querySelector(".menu-description")?.textContent]));
-  await page.keyboard.press("1");
-  await until(async () => (await ship.locator(".ship-button-main").textContent()) === "Push", 3000);
-  const shut = await menu.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
-  await ship.locator(".ship-button-more").click();
-  await menu.waitFor({ timeout: 3000 });
-  const after = { ...(await diagram()), shut, button: await ship.locator(".ship-button-main").textContent(), icon: await ship.locator(".ship-button-main svg.lucide-arrow-up").count() };
-  const keptMode = await until(() => {
-    try {
-      return JSON.parse(fs.readFileSync(path.join(DATA, "ship.json"), "utf8")).mode === "push";
-    } catch {
-      return false;
-    }
-  }, 3000);
-  await page.keyboard.press("Escape");
-  await menu.waitFor({ state: "detached", timeout: 3000 });
-  check(look.words === "Create PR" && look.icon && look.green && look.round && look.header === 0, "a ready task: over its input box, Create PR, round and green, the pull request's icon before it; nothing in its header", look);
-  check(
-    menuOf.lines === 0 &&
-      menuOf.picked === "Manual" &&
-      menuOf.kind === "Pull Request" &&
-      same(ways, [
-        ["Manual", "", "Opens a PR and merges when you click"],
-        ["Auto-PR", "2", "Opens a PR by itself and merges when you click"],
-        ["Auto-merge", "3", "Opens a PR and merges it if reviews pass"],
-      ]) &&
-      same(pushWays, [
-        ["Manual", "1", "Reviews and pushes when you click"],
-        ["Auto-review", "2", "Reviews by itself and pushes when you click"],
-        ["Auto-push", "3", "Pushes if reviews pass"],
-      ]),
-    "its arrow: a toggle on the pull request's (PR and Merge picked), its three ways, keys 1 to 3; ← Push's three: Push, Auto-review, Auto-push",
-    { menuOf, ways, pushWays },
-  );
-  check(same(before, { boxes: ["Build", "PR", "Review", "Merge"], words: ["you click", "you click"], switches: [] }), "beside them, Manual's card: Build, PR, Review, Merge down, you click at PR and at Merge (its reviews run by themselves once the PR's open); no switches (a mode you click has no fix loop)", before);
-  check(same(after, { boxes: ["Build", "Review", "Push"], words: ["you click", "you click"], switches: [], shut: true, button: "Push", icon: 1 }) && !!keptMode, "← then 1 pressed: Manual push picked (no reviewers here: Push alone), the menu shut, the button says Push with its icon; opened again, the card Push's: Build, Review, Push; kept", { after, keptMode });
+  await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
+  await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
+  await until(async () => (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1, 5000);
+  // Its lines once they're read (its diff's, a moment after its tab's there).
+  const totalsOf = async () => (await page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null))?.replace(/\s+/g, " ");
+  await until(async () => !!(await totalsOf()), 10000);
+  const changesFirst = { shown: await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count(), totals: await totalsOf() };
+  const floating = await page.locator(".thread .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const header = await page.locator(".main-header").innerText();
   check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
-  await ship.locator(".ship-button-main").click();
-  const said = await until(() => {
-    const t = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TASKS[0].id}.json`), "utf8"));
-    return t.messages.find((m) => m.role === "user" && m.text.replace(/^\[text \d+\] /, "") === "Push this branch");
-  }, 10000);
-  const skills = (said?.parts ?? []).filter((part) => part.type === "file").map((part) => part.filename);
-  check(!!said && same(skills, ["push.md"]), "clicked: its agent's asked to push this branch, the Push skill attached", { text: said?.text, skills });
+  check(floating.length === 0 && !/Create PR|Push|Merge/.test(header), "nothing over its input box, nor in its header: no step of the app's for its work", { floating, header });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
 

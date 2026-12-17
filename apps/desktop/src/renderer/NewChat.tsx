@@ -140,7 +140,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 }
 
 /** The task type stays available beside the model. More options shows the optional title and priority. */
-export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
+export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -201,7 +201,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
-          suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} justMe={justMe.pill} />}
           beside={!box.shown && justMe.pill}

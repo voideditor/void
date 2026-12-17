@@ -9,6 +9,7 @@ import { updateState } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { showError } from "../ui/ErrorPopups";
 import { folderName } from "../target";
+import { GitSettings } from "./GitSettings";
 import "./Settings.css";
 
 /** A row of Settings: its label, then what it shows and its buttons. */
@@ -116,6 +117,7 @@ export function ProjectSettings({ project, onRename, onSetFolder }: ProjectSetti
           </ul>
         </div>
       )}
+      {project.git && project.path && <GitSettings project={project} />}
     </>
   );
 }

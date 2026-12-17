@@ -1,0 +1,339 @@
+// Shipping a task's work (docs/design.md, Shipping; A project's settings): a git project's AI GitHub instructions, in its
+// Project settings (Commits, Push under it, Pull requests, Create and Merge under that), what's under one turned off gone, each kept on it. Its
+// Swarm Manager's told it ships, and reads what it may do (user_git_permissions). A push it's to ask first is refused till
+// it's proposed: propose_push's card over the input box (Push, Not now), Not now its no; Push its yes, and its push then
+// runs unasked once (Ask permissions). An agent's push is refused (its Swarm Manager ships). propose_create_pr's
+// card shows the pull request as it'll be opened, Create PR its yes (GitHub connected first: the fake gh is). Done comes
+// from set_task_status (the board's Done), and the user's next message has it in progress again. Driven through the built
+// app, hidden, with --mock-ai: a message's "/tool name {json}" lines are the model's calls; a fake gh answers, logging each.
+// Usage: node e2e/shipping.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "shipping");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const REPO = path.join(WORK, "demo");
+const ORIGIN = path.join(WORK, "origin.git");
+const HOME = path.join(WORK, "home");
+const TASK = path.join(HOME, ".void", "worktrees", "demo", "notes");
+const GH_LOG = path.join(WORK, "gh.log");
+const PR_LIST = path.join(WORK, "prs.json");
+const gitHubCommands = () => fs.readFileSync(GH_LOG, "utf8").split("\n").filter((line) => /^pr (?:merge|create) /.test(line));
+const setOpenPR = (baseRefName) => {
+  const details = { author: { login: "octo" }, title: "Write the notes", isDraft: false, isCrossRepository: false, headRefName: "notes", baseRefName };
+  fs.writeFileSync(PR_LIST, JSON.stringify([
+    { ...details, number: 12, url: "https://github.com/octo/demo/pull/12", state: "CLOSED", createdAt: "2026-02-02" },
+    { ...details, number: 11, url: "https://github.com/octo/demo/pull/11", state: "OPEN", createdAt: "2026-02-01" },
+  ]));
+};
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1200)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 20000) {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await sleep(150);
+  }
+  return got;
+}
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+// Signed in (auth token), as octo, who has pull requests of their own (search's count): every call logged.
+fs.writeFileSync(
+  path.join(BIN, "gh"),
+  `#!/bin/sh
+echo "$*" >> "${GH_LOG}"
+case "$1 $2" in
+  "auth token") echo gho_fake ;;
+  "config get") echo octo ;;
+  "api user") echo '{"login":"octo","id":1,"name":"Octo"}' ;;
+  "api -X") echo 3 ;;
+  "pr list") if [ "$3" = "--head" ] && [ -f "${PR_LIST}" ]; then cat "${PR_LIST}"; else echo '[]'; fi ;;
+  *) echo '[]' ;;
+esac
+`,
+  { mode: 0o755 },
+);
+// The login shell can reorder PATH. Keep even the actual command tools on the test gh.
+const SHELL = path.join(BIN, "bash");
+fs.writeFileSync(SHELL, `#!/bin/sh
+export PATH="${BIN}:$PATH"
+exec /bin/bash --noprofile --norc "$@"
+`, { mode: 0o755 });
+const env = { ...process.env, HOME, SHELL, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
+git(WORK, "init", "-q", "--bare", ORIGIN);
+fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
+git(REPO, "init", "-qb", "main");
+git(REPO, "add", ".");
+git(REPO, "commit", "-qm", "init");
+git(REPO, "remote", "add", "origin", ORIGIN);
+git(REPO, "push", "-q", "origin", "main");
+git(REPO, "worktree", "add", "-qb", "notes", TASK);
+fs.writeFileSync(path.join(TASK, "notes.md"), "The notes.\n");
+git(TASK, "add", ".");
+git(TASK, "commit", "-qm", "Write the notes");
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+const at = Date.now() - 30 * 60_000;
+const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
+fs.writeFileSync(
+  path.join(DATA, "threads", `${ROOT}.json`),
+  JSON.stringify({
+    id: ROOT,
+    projectId: "p-demo",
+    worktreePath: TASK,
+    worktreeLabel: "notes",
+    title: "Write the notes",
+    createdAt: at,
+    updatedAt: at,
+    readAt: at,
+    model: "claude-sonnet-5-5",
+    mode: "legacy",
+    messages: [
+      { id: "m-1", role: "user", text: "[text 1] Write the notes", createdAt: at },
+      { id: "r-1", role: "assistant", text: "Done.", createdAt: at },
+    ],
+  }),
+);
+const saved = () =>
+  fs
+    .readdirSync(path.join(DATA, "threads"))
+    .filter((f) => f.endsWith(".json"))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
+const chat = (id) => saved().find((t) => t.id === id);
+const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
+/** A tool's last call in a chat: its output, or its error. */
+const callOf = (id, name) => {
+  const part = [...(chat(id)?.messages ?? [])].reverse().flatMap((m) => [...(m.parts ?? [])].reverse()).find((p) => p.type === `tool-${name}`);
+  return part && { output: part.output, error: part.errorText };
+};
+/** The project's instructions as kept (projects.json, on the project). */
+const kept = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.json"), "utf8")).find((p) => p.id === "p-demo")?.gitPermissions ?? null;
+const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`], { env }).toString().trim();
+
+(async () => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
+  const logs = [];
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  await page.waitForSelector(".sidebar");
+  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  const state = () => page.evaluate(() => window.api.getState());
+  const replying = async (id) => (await state()).replying.includes(id);
+  const send = async (text) => {
+    await page.fill(".thread-composer textarea:visible", text);
+    await page.press(".thread-composer textarea:visible", "Enter");
+  };
+  /** Says `text` in the chat shown, and waits for its reply to end. */
+  const turn = async (id, text) => {
+    const before = chat(id).messages.length;
+    await send(text);
+    await until(async () => chat(id).messages.length > before + 1 && !(await replying(id)) && chat(id).messages.at(-1).role === "assistant", 30000);
+  };
+  const tab = (label) => page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab .label:text-is("${label}")`) });
+
+  // ---- the project's Project settings (its board's ⋯), its AI GitHub instructions as at first: commits made, each step that leaves the
+  // Mac asked first; pull requests made (octo has some); Push, Create and Merge under the rows they're of, 16 in
+  const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create", "Merge"];
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator('.kanban .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
+  await page.locator(".board-more").click();
+  await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
+  const modal = page.locator(".project-settings-modal");
+  await modal.waitFor();
+  const rows = () =>
+    modal.locator(".setting").evaluateAll(
+      (all, names) => all.flatMap((r) => (names.includes(r.querySelector(".setting-label")?.textContent) ? [{ label: r.querySelector(".setting-label").textContent, value: r.querySelector(".pill-label")?.textContent, sub: r.classList.contains("setting-sub"), left: Math.round(r.querySelector(".setting-label").getBoundingClientRect().left) }] : [])),
+      GIT_ROWS,
+    );
+  const pick = async (label, name) => {
+    await modal.locator(`button.pill[aria-label="${label}"]`).click();
+    await page.getByRole("option", { name, exact: true }).click();
+  };
+  const first = await until(async () => ((await rows()).length === 5 ? rows() : null), 8000);
+  const heading = await modal.locator(".git-settings-label").textContent().catch(() => null);
+  check(
+    heading === "AI GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Make PRs", "Ask first", "Ask first"]) && kept() === null,
+    "a git project's Project settings: AI GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Make PRs: octo has some), Create and Merge (Ask first); nothing kept yet",
+    { heading, first },
+  );
+  check(!!first && first[1].sub && first[3].sub && first[4].sub && !first[2].sub && first[1].left - first[0].left === 16, "Push, Create and Merge under the rows they're of, their labels 16 in", first);
+  await pick("Commits", "Don’t commit");
+  const off = await until(async () => ((await rows()).length === 1 ? rows() : null), 3000);
+  check(off?.length === 1 && JSON.stringify(kept()) === JSON.stringify({ commits: false }), "Don’t commit: Push and the pull request rows gone at once; kept on the project, alone", { off, kept: kept() });
+  await pick("Commits", "Make commits");
+  await until(async () => (await rows()).length === 5, 3000);
+  await pick("Pull requests", "Don’t make PRs");
+  const noPrs = await until(async () => ((await rows()).length === 3 ? rows() : null), 3000);
+  check(JSON.stringify(noPrs?.map((r) => r.label)) === JSON.stringify(["Commits", "Push", "Pull requests"]) && kept()?.prs === false, "Don’t make PRs: Create and Merge gone; kept", { noPrs, kept: kept() });
+  await pick("Pull requests", "Make PRs");
+  await until(async () => (await rows()).length === 5, 3000);
+  check(kept()?.prs === true && kept()?.commits === true, "both back on, kept", kept());
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "detached" });
+
+  // ---- the task: its Swarm Manager's told it ships its work, and reads what it may do and where the work stands
+  await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
+  await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
+  await page.locator(".messages:not([hidden]):visible").waitFor();
+  await turn(ROOT, "/system");
+  const told = chat(ROOT).messages.at(-1).text;
+  check(/Shipping this task's work is yours/.test(told) && /propose_create_pr/.test(told) && /set_task_status done/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told), "its Swarm Manager's told it ships the task's work, proposes what's asked first, runs its reviewers and marks it done", told.slice(0, 400));
+  await turn(ROOT, tool("user_git_permissions", {}));
+  const permissions = callOf(ROOT, "user_git_permissions")?.output;
+  check(
+    JSON.stringify(permissions?.steps) === JSON.stringify({ commit: "yes", push: "ask first", create_pr: "ask first", merge_pr: "ask first" }) && permissions.work.branch === "notes" && permissions.work.base === "main" && permissions.work.commits_not_pushed === 1 && permissions.work.has_origin,
+    "user_git_permissions: commits yes, push, open and merge ask first; its branch, into main, 1 commit not pushed",
+    permissions,
+  );
+
+  // ---- a push it's to ask first, not proposed: refused with why (no asking to allow it), nothing pushed
+  await turn(ROOT, tool("bash", { command: "git push -u origin HEAD" }));
+  const refused = callOf(ROOT, "bash");
+  check(/propose it first \(propose_push\)/.test(refused?.error ?? "") && onOrigin("notes") === "", "git push, not proposed: refused, saying to propose it first; nothing on origin", { refused, origin: onOrigin("notes") });
+
+  // The global tool setting must not override Push, even if Create or Merge can run without asking.
+  const instructions = (change) => page.evaluate((change) => window.api.setGitPermissions("p-demo", change), change);
+  await page.evaluate(() => window.api.setAutoApprove(true));
+  for (const step of ["create", "merge"]) {
+    await instructions({ [step]: "allow" });
+    await turn(ROOT, tool("bash", { command: "git push -u origin HEAD" }));
+    check(/propose_push/.test(callOf(ROOT, "bash")?.error ?? "") && !onOrigin("notes"), `${step} without asking doesn't authorize a direct push`, callOf(ROOT, "bash"));
+    await instructions({ [step]: "ask" });
+  }
+  await turn(ROOT, [
+    tool("run_in_terminal", { command: "git push origin HEAD" }),
+    tool("start_preview", { title: "Preview", command: "gh pr merge 11 --squash" }),
+  ].join("\n"));
+  check(/propose_push/.test(callOf(ROOT, "run_in_terminal")?.error ?? "") && /propose_merge_pr/.test(callOf(ROOT, "start_preview")?.error ?? ""), "terminal and preview commands are held to the same instructions", chat(ROOT).messages.at(-1));
+  await page.evaluate(() => window.api.setAutoApprove(false));
+
+  // ---- propose_push: its card over the input box, the turn waiting on it (Needs you); Not now, its no
+  const card = page.locator(".asks-dock .asks");
+  await send(tool("propose_push", { summary: "The notes are written." }));
+  await card.waitFor({ timeout: 15000 });
+  const shown = await card.evaluate((c) => ({ title: c.querySelector(".asks-title")?.textContent, about: c.querySelector(".asks-about")?.textContent, said: c.querySelector(".asks-body .markdown")?.textContent?.trim(), buttons: [...c.querySelectorAll(".asks-foot button")].map((b) => b.textContent) }));
+  const asked = (await state()).requests.find((r) => r.threadId === ROOT);
+  check(
+    shown.title === "Push notes" && shown.about === "1 commit not pushed" && shown.said === "The notes are written." && JSON.stringify(shown.buttons) === JSON.stringify(["Push", "Not now"]) && asked?.kind === "proposal" && (await replying(ROOT)),
+    "propose_push: a card over the input box, Push notes, 1 commit not pushed, what it said; Push, then Not now; its turn waits on it",
+    { shown, asked },
+  );
+  await card.locator(".asks-foot button", { hasText: "Not now" }).click();
+  await until(async () => !(await replying(ROOT)) && callOf(ROOT, "propose_push")?.output, 15000);
+  const declined = callOf(ROOT, "propose_push")?.output;
+  check(declined?.approved === false && /not now/.test(declined.note ?? "") && (await card.count()) === 0, "Not now: its no, the card gone", declined);
+
+  // ---- proposed again, Push: its yes; the push it takes then runs unasked (Ask permissions), and lands on origin
+  await send([
+    tool("propose_push", { summary: "The notes are written." }),
+    tool("bash", { command: "git push origin HEAD:other" }),
+    tool("bash", { command: "git push -u origin HEAD" }),
+    tool("bash", { command: "git push origin HEAD" }),
+  ].join("\n"));
+  await card.waitFor({ timeout: 15000 });
+  await card.locator(".asks-foot button", { hasText: "Push" }).click();
+  let approvals = 0;
+  await until(async () => {
+    const now = await state();
+    approvals += now.requests.filter((r) => r.threadId === ROOT && r.kind === "approval").length;
+    return !now.replying.includes(ROOT) && chat(ROOT).messages.at(-1).role === "assistant";
+  }, 30000);
+  const yes = callOf(ROOT, "propose_push")?.output;
+  check(yes?.approved === true && /said yes/.test(yes.note ?? "") && /push this branch/i.test(yes.how ?? ""), "Push: its yes, with how to push (the Push skill)", yes);
+  check(approvals === 0 && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "its push then ran without asking to allow it, the branch on origin", { approvals, origin: onOrigin("notes"), bash: callOf(ROOT, "bash") });
+
+  check(!onOrigin("other") && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "the card excludes other branches and another push in the same turn", callOf(ROOT, "bash"));
+
+  // ---- the next turn, its yes gone: a push asked first is refused again
+  await turn(ROOT, tool("bash", { command: "git push origin HEAD" }));
+  check(/propose it first/.test(callOf(ROOT, "bash")?.error ?? ""), "a turn later, its yes gone: refused again", callOf(ROOT, "bash"));
+
+  // ---- an agent's push: refused, its Swarm Manager's to ship
+  await page.locator('.main-header button[aria-label="New agent"]').click();
+  await tab("Agent 1").waitFor({ timeout: 10000 });
+  const agent = await until(() => saved().find((t) => t.role === "agent" && t.worktreePath && t.worktreePath !== TASK), 20000);
+  await page.locator(".messages:not([hidden]):visible").waitFor();
+  await turn(agent.id, tool("bash", { command: "git push origin HEAD" }));
+  check(/your Swarm Manager's/.test(callOf(agent.id, "bash")?.error ?? ""), "an agent's push: refused, its Swarm Manager ships", callOf(agent.id, "bash"));
+
+  // ---- propose_create_pr: its card shows the pull request as it'll be opened; Create PR its yes (GitHub connected: at once)
+  await tab("Swarm Manager").click();
+  await page.locator(".messages:not([hidden]):visible").waitFor();
+  git(TASK, "commit", "--allow-empty", "-qm", "Second change");
+  const create = "gh pr create --base main --title 'Write the notes' --body 'Adds **the notes**.'";
+  await send([
+    tool("propose_create_pr", { title: "Write the notes", description: "Adds **the notes**." }),
+    tool("bash", { command: "git push origin HEAD" }),
+    tool("bash", { command: create.replace("base main", "base wrong") }),
+    tool("bash", { command: create }),
+    tool("bash", { command: create }),
+  ].join("\n"));
+  await card.waitFor({ timeout: 15000 });
+  const pr = await card.evaluate((c) => ({ title: c.querySelector(".asks-title")?.textContent, about: c.querySelector(".asks-about")?.textContent, prTitle: c.querySelector(".asks-pr-title")?.textContent, description: c.querySelector(".asks-pr .markdown")?.innerHTML ?? "", buttons: [...c.querySelectorAll(".asks-foot button")].map((b) => b.textContent) }));
+  check(
+    pr.title === "Create a PR into main" && pr.about === "notes · 2 commits" && pr.prTitle === "Write the notes" && /<strong>the notes<\/strong>/.test(pr.description) && JSON.stringify(pr.buttons) === JSON.stringify(["Create PR", "Not now"]),
+    "propose_create_pr: Create a PR into main, its branch and commits, the pull request's title over its description; Create PR, then Not now",
+    pr,
+  );
+  await card.locator(".asks-foot button", { hasText: "Create PR" }).click();
+  await until(async () => !(await replying(ROOT)) && callOf(ROOT, "propose_create_pr")?.output, 15000);
+  const opened = callOf(ROOT, "propose_create_pr")?.output;
+  check(opened?.approved === true && opened.into === "main" && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "a yes on Create PR includes its push to origin", opened);
+  check(JSON.stringify(gitHubCommands()) === JSON.stringify(["pr create --base main --title Write the notes --body Adds **the notes**."]) && /propose_create_pr/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR can be opened and only once", gitHubCommands());
+
+  // The board's list is still empty. The branch query now sees an open PR behind a newer closed one.
+  const merge = tool("propose_merge_pr", { summary: "Ready to go." });
+  const acceptMerge = () => card.locator(".asks-foot button", { hasText: "Merge PR" }).click();
+  setOpenPR("release");
+  await send([merge, tool("bash", { command: "gh pr merge 11 --squash" })].join("\n"));
+  await card.waitFor({ timeout: 15000 });
+  check((await card.locator(".asks-title").textContent()) === "Merge PR #11 into release", "the current open PR's actual base is shown, even if it differs from Merge into");
+  setOpenPR("next");
+  await acceptMerge();
+  await until(async () => !(await replying(ROOT)));
+  check(gitHubCommands().length === 1 && /changed/.test(callOf(ROOT, "bash")?.error ?? ""), "retargeting a PR while its card is open invalidates that approval", callOf(ROOT, "bash"));
+
+  await send([merge, tool("bash", { command: "gh pr merge 99 --merge" }), tool("bash", { command: "gh pr merge 11 --squash" }), tool("bash", { command: "git push origin HEAD" })].join("\n"));
+  await card.waitFor({ timeout: 15000 });
+  check((await card.locator(".asks-title").textContent()) === "Merge PR #11 into next", "the next proposal uses the fresh target");
+  await acceptMerge();
+  await until(async () => !(await replying(ROOT)));
+  check(gitHubCommands().length === 2 && gitHubCommands()[1] === "pr merge 11 --squash" && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
+
+  // ---- set_task_status done: Done on the board; the user's next message, in progress again
+  await turn(ROOT, tool("set_task_status", { status: "done" }));
+  check(typeof chat(ROOT).doneAt === "number", "set_task_status done: the task marked done", { doneAt: chat(ROOT).doneAt });
+  await page.locator(".page-title .crumb").click();
+  const done = page.locator('.kanban-group[data-group="done"]');
+  await done.waitFor({ timeout: 8000 });
+  await done.locator(".kanban-heading").click();
+  check((await done.locator('.task-row[data-title="Write the notes"]').count()) === 1, "on the board, in Done", await page.locator(".kanban .kanban-heading .label").allInnerTexts());
+  await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
+  await page.locator(".messages:not([hidden]):visible").waitFor();
+  await turn(ROOT, "One more thing");
+  check(chat(ROOT).doneAt === undefined, "written to again: in progress", { doneAt: chat(ROOT).doneAt });
+
+  check(logs.length === 0, "no page errors", logs);
+  await app.close();
+  console.log(failures ? `\n${failures} failed` : "\nall ok");
+  process.exit(failures ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

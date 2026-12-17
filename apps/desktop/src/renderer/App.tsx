@@ -273,8 +273,8 @@ function ChatPage(props: PageProps & ChatProps) {
 }
 
 /**
- * The chat, the board panel, then the column beside them, one row (its widths: useRowWidths); the panels' buttons together in
- * its top right corner: in the column's bar while it's shown, else in the board panel's while that is, else in the chat's
+ * The chat, the column beside it, then the board panel, one row (its widths: useRowWidths); the panels' buttons together in
+ * its top right corner: in the board panel's bar while it's shown, else in the column's while that is, else in the chat's
  * header.
  */
 function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
@@ -317,8 +317,8 @@ function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabs
           </Group>
         </PopupBoundary.Provider>
       </Panel>
-      {boardShown && <BoardColumn shell={shell} panel={board} actions={actions} toggles={!sideShown && toggles} />}
-      {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
+      {sideShown && <SideColumn shell={shell} toggles={!boardShown && toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
+      {boardShown && <BoardColumn shell={shell} panel={board} actions={actions} toggles={toggles} />}
     </Group>
   );
 }

@@ -1267,8 +1267,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   (side chats, Browser, Running, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it (Side panel,
   `PanelRight`, ⌥⌘B, as VS Code's secondary side bar; Ctrl+Alt+B off a Mac), kept in the window's top right corner: in the
-  column's bar, 6 in from its right, while it's shown, else in the board panel's while that is, else in the chat's header;
-  pressed (`--selected`) while it's shown. The board panel's button is just left of it, 2 apart, the two kept there
+  board panel's bar, 6 in from its right, while that's shown, else in the column's while it is, else in the chat's header;
+  pressed (`--selected`) while it's shown. The board panel's button is just right of it, 2 apart, the two kept there
   together, so neither ever moves as either panel opens or closes (The board panel). Every tab of a task's (Swarm
   Manager, each agent) has its own, as every chat outside a task does (`sideKey`, the tab's chat), all of
   it its own: shown or hidden; its tabs and the one in front; its files open, its terminal and browser tabs; its width
@@ -1325,8 +1325,8 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   tab has the words' own size and an × as gray as every tab's. What a chat's agent opens beside it (a terminal, a page) opens in its own
   tab's column, wherever the user is. Its side chats are always among its tabs: after a restart, or reopened from Settings ›
   Closed chats, they're back in it.
-- **The board panel** (`BoardColumn`, `boardPanel.ts`): at a chat's right, under the title bar, between the chat and the
-  column beside it, or at the window's right edge while that's hidden, the line between it and the chat its edge to drag;
+- **The board panel** (`BoardColumn`, `boardPanel.ts`): at the window's right edge, under the title bar, after the chat and
+  the column beside it (that column between them while it's shown), the line at its left its edge to drag;
   its project's board (Kanban `condensed`, `.board-pane`): its bar (`BoardTabs`, 32 over its line, as the column's), its one
   tab, Board, at its left, 4 in, as a side column's first tab is, and the panels' buttons at its right while they're in it;
   then the board's groups and rows as its page has them, neither its name nor its filter and ⋯ (the task's bar says where
@@ -1337,9 +1337,9 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one), a row
   dragged going with the pointer as it is there (those columns, its title cut where its row's is); no box under it, the
   task's own input box being beside it; a row clicked opens its task, as on the board. Its button,
-  Board panel (`PanelLeft`, an icon button as the side panel's, ⌘B beside its ⌥⌘B, as VS Code's two side bars' keys;
-  Ctrl+B off a Mac), just left of the side panel's, 2 apart (`.panel-toggles`), the two together in the window's top
-  right corner: in the column's bar while that's shown, else in the board panel's while it is, else in the chat's header,
+  Board panel (`LayoutList`, the board's own icon, an icon button as the side panel's, ⌘B beside its ⌥⌘B; Ctrl+B off a
+  Mac), just right of the side panel's, 2 apart (`.panel-toggles`), the two together in the window's top right corner:
+  in the board panel's bar while it's shown, else in the column's while that is, else in the chat's header,
   6 in from the right each time, so neither ever moves as either panel opens or closes; on a chat's page only (on a board's own, none);
   pressed (`--selected`) while the panel's shown. One for the window, as the sidebar is, not each tab's: shown or hidden,
   and its width (its edge dragged; at first 280; 220 at the least), beside every chat alike, from then on, after a

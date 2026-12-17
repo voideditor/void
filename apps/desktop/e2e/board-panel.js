@@ -1,7 +1,7 @@
-// The board panel (docs/design.md, The board panel): at a task's chat's right, between the chat and the column beside it, or
-// at the window's right edge while that's hidden; its project's board, condensed, under its bar with its one tab, Board, at
-// its left, the task marked. Its button (Board panel, ⌘B, as ⌥⌘B is the side panel's) is just left of the side panel's, the
-// two together in the window's top right corner: in the column's bar, else the board panel's, else the chat's header, never
+// The board panel (docs/design.md, The board panel): at the window's right edge, after the chat and the column beside it
+// (that column between them while it's shown); its project's board, condensed, under its bar with its one tab, Board, at
+// its left, the task marked. Its button (Board panel, the board's icon, ⌘B, as ⌥⌘B is the side panel's) is just right of the
+// side panel's, the two together in the window's top right corner: in the board panel's bar, else the column's, else the chat's header, never
 // moving as either panel opens or closes, each drawn whole, nothing jumping (lib/frames.js). One for the window: hidden over
 // one task, hidden over every one, after a restart too; its width dragged kept. A task clicked in it opens. The board's own
 // page has no such bar: its filter and ⋯ at its title bar's right. The column beside the chat has no Board: its New tab
@@ -101,14 +101,14 @@ async function panels(page, { layout, pair, watched, button, sideButton }, start
     ["the side panel's button: the column hidden, the board panel at the window's right edge", () => sideButton.click(), { board: true, side: false, in: "board" }],
     ["the board panel's button: it's hidden too, the chat the whole width", () => button.click(), { board: false, side: false, in: "chat" }],
     ["the side panel's button: the column shown again, the board panel still hidden", () => sideButton.click(), { board: false, side: true, in: "column" }],
-    ["the board panel's button: it's shown again, between the chat and the column", () => button.click(), { board: true, side: true, in: "column" }],
+    ["the board panel's button: it's shown again, at the window's right, after the column", () => button.click(), { board: true, side: true, in: "board" }],
   ]) {
     await page.mouse.move(700, 500);
     await sleep(300);
     await watched(what, act);
     const l = await layout();
     states.push({ what, in: l.in, pair: pair(l) });
-    const placed = expect.board && expect.side ? near(l.board?.left, l.chat.right, 1.5) && near(l.side?.left, l.board.right, 1.5) : expect.board ? near(l.board?.left, l.chat.right, 1.5) && near(l.board.right, l.window, 0.5) && l.side === null : expect.side ? l.board === null && near(l.side?.left, l.chat.right, 1.5) : l.board === null && l.side === null && near(l.chat.right, l.window, 0.5);
+    const placed = expect.board && expect.side ? near(l.side?.left, l.chat.right, 1.5) && near(l.board?.left, l.side.right, 1.5) && near(l.board.right, l.window, 0.5) : expect.board ? near(l.board?.left, l.chat.right, 1.5) && near(l.board.right, l.window, 0.5) && l.side === null : expect.side ? l.board === null && near(l.side?.left, l.chat.right, 1.5) : l.board === null && l.side === null && near(l.chat.right, l.window, 0.5);
     check(placed && l.in === expect.in && same(pair(l), pair(start)), `${what}; the panels' buttons in the ${expect.in === "column" ? "column's bar" : expect.in === "board" ? "board panel's bar" : "chat's header"}, where they were`, { l, start: pair(start) });
   }
   return states;
@@ -129,8 +129,8 @@ async function run(app, page) {
   await sleep(300);
   const shown = await layout();
   check(
-    shown.board !== null && near(shown.chat.left, shown.sidebar.right, 1.5) && whole(shown.chat.left) && near(shown.board.left, shown.chat.right, 1.5) && shown.board.width >= 220 && near(shown.side?.left, shown.board.right, 1.5),
-    "a task's page opens with the board panel between the chat and the column beside it, the chat on a whole pixel",
+    shown.board !== null && near(shown.chat.left, shown.sidebar.right, 1.5) && whole(shown.chat.left) && near(shown.side?.left, shown.chat.right, 1.5) && shown.board.width >= 220 && near(shown.board.left, shown.side?.right, 1.5),
+    "a task's page opens with the board panel at the window's right, after the column beside the chat, the chat on a whole pixel",
     shown,
   );
   check(same(shown.current, ["Add the checkout flow"]) && shown.rows.includes("Fix totals") && (await page.locator(".board-pane .board-bar, .board-pane .new-chat").count()) === 0, "in it, its project's board, condensed (no title bar, no box), the task marked", { current: shown.current, rows: shown.rows });
@@ -138,12 +138,12 @@ async function run(app, page) {
   const sideTabs = () => page.locator(".side-tabs .side-tab .label").allInnerTexts();
   check(same(await sideTabs(), ["Changes"]), "the column beside it: its changes alone, no Board", await sideTabs());
 
-  // ---- the panels' buttons: together in the column's bar, the board panel's just left of the side panel's, 6 in from the
+  // ---- the panels' buttons: together in the board panel's bar, the board panel's just right of the side panel's, 6 in from the
   // window's right
-  const [boardButton, sideButton] = shown.buttons;
+  const [sideButton, boardButton] = shown.buttons;
   check(
-    shown.in === "column" && same(shown.buttons.map((b) => [b.label, b.pressed]), [["Board panel", "true"], ["Side panel", "true"]]) && near(sideButton.left - boardButton.right, 2, 0.5) && near(shown.window - sideButton.right, 6, 0.5) && near(boardButton.top, sideButton.top, 0.5) && near(boardButton.width, sideButton.width, 0.5) && !shown.sidebarButton,
-    "the board panel's button just left of the side panel's (2 apart), both pressed, in the column's bar 6 in from the window's right; none in the sidebar",
+    shown.in === "board" && same(shown.buttons.map((b) => [b.label, b.pressed]), [["Side panel", "true"], ["Board panel", "true"]]) && near(boardButton.left - sideButton.right, 2, 0.5) && near(shown.window - boardButton.right, 6, 0.5) && near(boardButton.top, sideButton.top, 0.5) && near(boardButton.width, sideButton.width, 0.5) && !shown.sidebarButton,
+    "the board panel's button just right of the side panel's (2 apart), both pressed, in the board panel's bar 6 in from the window's right; none in the sidebar",
     { buttons: shown.buttons, in: shown.in, window: shown.window },
   );
 
@@ -201,7 +201,7 @@ async function run(app, page) {
   await titled("Fix totals");
   await page.locator('.board-pane .task-row[data-current][data-title="Fix totals"]').waitFor({ timeout: 5000 }).catch(() => {});
   const opened = await layout();
-  check(opened.board !== null && same(opened.current, ["Fix totals"]) && opened.buttons[0]?.pressed === "true", "a task clicked in it opens, the panel beside it, that task marked", opened);
+  check(opened.board !== null && same(opened.current, ["Fix totals"]) && opened.buttons.find((b) => b.label === "Board panel")?.pressed === "true", "a task clicked in it opens, the panel beside it, that task marked", opened);
 
   // ---- the window's: hidden over this task, hidden over the other too; shown there, shown here again; its width the same
   await button.click();

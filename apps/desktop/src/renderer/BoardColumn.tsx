@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { PanelLeft, PanelRight } from "lucide-react";
+import { LayoutList, PanelRight } from "lucide-react";
 import { useLayoutEffect, useMemo, type ReactNode, type RefObject } from "react";
 import { Panel, Separator, type GroupImperativeHandle, type Layout, type PanelImperativeHandle } from "react-resizable-panels";
 import { isSideChat, type AppState } from "../shared/types";
@@ -20,7 +20,7 @@ const BOARD_WIDTH = 280;
 
 /** Each panel's button: its name (its tooltip, with its keys), and its icon. */
 const TOGGLES = {
-  board: { label: "Board panel", keys: platform === "darwin" ? "⌘B" : "Ctrl+B", icon: PanelLeft },
+  board: { label: "Board panel", keys: platform === "darwin" ? "⌘B" : "Ctrl+B", icon: LayoutList },
   side: { label: "Side panel", keys: platform === "darwin" ? "⌥⌘B" : "Ctrl+Alt+B", icon: PanelRight },
 };
 
@@ -40,20 +40,20 @@ function PanelToggle({ panel, shown, onToggle }: Toggle & { panel: keyof typeof 
 
 /**
  * The panels' buttons (docs/design.md, The side column; The board panel), kept together in the window's top right corner: in
- * the column beside the chat's bar while it's shown, else in the board panel's while that is, else in the chat's header; the
- * board panel's (with a board: `board`) just left of the side panel's.
+ * the board panel's bar while it's shown, else in the column beside the chat's while that is, else in the chat's header; the
+ * board panel's (with a board: `board`, the board's icon) just right of the side panel's.
  */
 export function PanelToggles({ board, side }: { board: Toggle | null; side: Toggle }) {
   return (
     <div className="panel-toggles">
-      {board && <PanelToggle panel="board" {...board} />}
       <PanelToggle panel="side" {...side} />
+      {board && <PanelToggle panel="board" {...board} />}
     </div>
   );
 }
 
 /**
- * The board panel (docs/design.md, The board panel), at the chat's right, before the column beside it: the task's project's
+ * The board panel (docs/design.md, The board panel), at the window's right, after the column beside the chat: the task's project's
  * board as its page has it (its Board tab's bar, the panels' buttons at its right while they're there: `toggles`; its groups
  * and rows), condensed: no title bar (the task's says where it is), no box (the task's own is beside it), the task it's
  * beside marked; a row clicked opens its task. The line at its left, dragged, sizes it.

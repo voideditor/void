@@ -339,6 +339,12 @@
   color: #d6d3cd;
 }
 
+/* Leave space for the check as the outer ships take it at the edge of the phone layout. */
+.stars-tall .item:has(.check-running) {
+  gap: 6px;
+  padding-inline: 10px;
+}
+
 /* A bot finishes its check just before the ship picks it up. Both icons take the same space. */
 .item .check-running {
   animation: check-spin 0.9s linear infinite;

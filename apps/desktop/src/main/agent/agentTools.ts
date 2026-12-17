@@ -12,7 +12,6 @@ import { serialized } from "../layout";
 import { branchName, userMessage } from "../messages";
 import { origin } from "../origin";
 import { reviewTask } from "../prReviews";
-import { makeReviewer, messageReviewer, reviewersOf } from "../reviewers";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, parentOf, saysText, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
@@ -87,7 +86,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         return { agent: name, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
-    ...reviewerTools(ctx, store, task),
+    ...reviewerTools(ctx, task),
   };
 }
 
@@ -96,7 +95,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   return {
     start_background_agent: tool({
       description:
-        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Background tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It works in your worktree as you see it, or, with worktree new, in a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: it commits there, and you merge its branch. Its report comes to you once its turn ends ([agent report]): its recap, then its final message, with those of the others you set working once they've all ended theirs, so go on, or end your turn. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
+        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Running tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It works in your worktree as you see it, or, with worktree new, in a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: it commits there, and you merge its branch. Its report comes to you once its turn ends ([agent report]): its recap, then its final message, with those of the others you set working once they've all ended theirs, so go on, or end your turn. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
       inputSchema: z.object({
         title: TITLE.describe('What it does, in a few words, e.g. "Find the callers": its name, shown to the user'),
         prompt: z.string().describe("Everything it needs to know: it can't see this chat unless you fork it"),
@@ -224,44 +223,16 @@ export function childTools(ctx: ToolContext, store: Store) {
   };
 }
 
-/** The task's reviewer agents: adding one, following them, having them review, and talking to them. */
-function reviewerTools(ctx: ToolContext, store: Store, task: string) {
+/** The task's reviewers, its project's PR reviewers: having them review its newest commit now. */
+function reviewerTools(ctx: ToolContext, task: string) {
   return {
-    start_reviewer: tool({
-      description:
-        "Add a reviewer agent to this task: it only reads, and in the task's Review (a round of all its reviewers, taken by the app once your turn's over, or by the user's click, as the green button's mode says; with `when` pr, only once the task's pull request is open) it reviews the task's work against `instructions`, what it checks; what it fails comes back to you as a message. The user sees it as a tab with a magnifier, where they can change when it runs, where and on which model, teach it in its chat, and save it to the project (every task's there, what they taught it kept as its memories). Gives its chat's link.",
-      inputSchema: z.object({
-        instructions: z.string().describe('What it checks, e.g. "Check that each new page has a test, and nothing logs a secret"'),
-        when: z.enum(["done", "pr"]).optional().describe("When it reviews, as the user sees it: After agents finish (done, the default: every Review round), or After a PR opens (pr: only the rounds once the task's pull request is open)"),
-      }),
-      execute: async ({ instructions, when }) => {
-        const manager = await store.need(ctx.threadId);
-        const made = await makeReviewer(manager, instructions, await startsInSpec("reviewer"), when ? { when } : {});
-        emit("state:changed");
-        return { link: chatLink("Reviewer", made.id) };
-      },
-    }),
-    list_reviewers: tool({
-      description: "This task's reviewer agents: each by its tab's name (Reviewer 1…), where it runs (here, or on every pull request), whether it's reviewing now, its last verdict and its last reply.",
-      inputSchema: z.object({}),
-      execute: async () => ({ reviewers: await reviewersOf(task) }),
-    }),
     run_reviewers: tool({
       description:
-        "Have this task's reviewers review the work now, as often as you like (not only in its Review's rounds): its own reviewer agents that run here, each given the changes since the task's base branch, and its project's reviewers (its settings' Reviewers), each given this branch's newest commit (they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
+        "Have this task's reviewers, its project's PR reviewers, review this branch's newest commit now, as often as you like (not only in its Review's rounds: they review nothing unasked); you get each one's verdict once it's given (passed, or failed with what it found).",
       inputSchema: z.object({
-        reviewers: z.array(z.string()).optional().describe("Only these, by name (Reviewer 1…); by default, all that run here"),
         timeout_seconds: z.number().int().min(30).max(1800).optional().describe("How long to wait at most (default 900)"),
       }),
-      execute: async ({ reviewers, timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await reviewTask(task, reviewers, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
-    }),
-    message_reviewer: tool({
-      description: "Say something to one of this task's reviewers in its chat (to ask it something, or what to look at), which it answers there; its answer shows in list_reviewers.",
-      inputSchema: z.object({ reviewer: z.string().describe("Its name, e.g. Reviewer 1"), message: z.string() }),
-      execute: async ({ reviewer, message }) => {
-        await messageReviewer(task, reviewer, message);
-        return { sent: true };
-      },
+      execute: async ({ timeout_seconds = 900 }, { abortSignal }) => ({ verdicts: await reviewTask(task, abortSignal ?? ctx.signal, timeout_seconds * 1000) }),
     }),
   };
 }

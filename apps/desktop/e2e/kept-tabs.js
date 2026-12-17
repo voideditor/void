@@ -3,7 +3,7 @@
 // back, the board and back, another task and back, the column hidden and shown: each time as it was, drawn whole from the
 // frame it shows (lib/frames.js); left on Conversation, it's on Conversation again. Changes scrolled and a file folded, the
 // same. Files: a folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another
-// file's tab and back (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and
+// file's tab and back (its editor kept). The Running tab: Past unfolded, a run's page opened and Back, another tab and
 // back. A bot's page: Runs with a run's Transcript open, Instructions and back, the board and back (its row again): on
 // Runs, the Transcript open.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
@@ -164,8 +164,8 @@ async function run(page) {
   await sideTab("Changes").click();
   await back("Files again, after another tab", sideTab("Files"), filesPlace, filesWas);
 
-  // ---- Background: Past unfolded, a run's page and Back; another tab and back
-  await newTab("Background");
+  // ---- Running: Past unfolded, a run's page and Back; another tab and back
+  await newTab("Running");
   const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
   await past.click();
   await page.locator('.side-body .running-part[data-part="Past"] .running-card').first().waitFor();
@@ -175,7 +175,7 @@ async function run(page) {
   await page.locator(".side-body .running-item").waitFor();
   await back("a run's page, then Back", page.locator(".side-body .sub-bar .bar-back"), runningPlace, runningWas);
   await sideTab("Changes").click();
-  await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
+  await back("Running again, after another tab", sideTab("Running"), runningPlace, runningWas);
 
   // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
   await showBoard();

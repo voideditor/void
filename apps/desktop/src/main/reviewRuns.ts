@@ -75,7 +75,6 @@ export async function access(chat: Thread): Promise<ReviewAccess> {
   return {
     cwd: chat.worktreePath ?? store.dir,
     instructions: reviewer?.instructions ?? "",
-    spec: "",
     commit: run?.commit ?? { sha: "", subject: "" },
     record: (review) => store.update(chat.id, (t) => void (t.review = review)),
   };

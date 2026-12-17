@@ -143,12 +143,13 @@ const save = (change: (current: SavedSettings) => SavedSettings) =>
 const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "legacy");
 /** What a chat with no mode of its own (from before chats had theirs) goes by. */
 export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved().catch(() => null))?.mode);
-const ROLES: readonly string[] = ["manager", "agent", "reviewer"] satisfies ChatRole[];
+const ROLES: readonly string[] = ["manager", "agent"] satisfies ChatRole[];
 /**
  * Whether new chats start in Spec mode, by who they are (Settings › Toggles), as saved: else Swarm Managers do (or as
- * the one mode new chats all started in was saved, before each had its own), agents and reviewers don't.
+ * the one mode new chats all started in was saved, before each had its own), agents don't. A Reviewer default saved while
+ * tasks had reviewer agents is left in the file, unread.
  */
-const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: mode ? mode === "spec" : true, agent: false, reviewer: false, ...startInSpec });
+const startInSpecOf = ({ mode, startInSpec }: SavedSettings): Record<ChatRole, boolean> => ({ manager: startInSpec?.manager ?? (mode ? mode === "spec" : true), agent: startInSpec?.agent ?? false });
 /** Whether a new chat of `role` starts in Spec mode. */
 export const startsInSpec = async (role: ChatRole): Promise<boolean> => startInSpecOf(await saved().catch(() => ({})))[role];
 
@@ -266,7 +267,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, specFile: null, lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: true, lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
   } satisfies Partial<Handlers>;
 }
 

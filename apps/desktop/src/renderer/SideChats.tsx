@@ -21,7 +21,7 @@ import { report } from "./ui/ErrorPopups";
 const KeptTabViews = lazyWithPreload(() => import("./Panes").then((m) => ({ default: m.KeptTabViews })));
 requestIdleCallback(() => void KeptTabViews.preload());
 
-/** How many of the tabs beside chats stay drawn once shown (Changes, Files, PR, CI, Background: isKept), all columns' together. */
+/** How many of the tabs beside chats stay drawn once shown (Changes, Files, PR, CI, Running: isKept), all columns' together. */
 const KEPT_TABS = 8;
 
 /** A tab kept drawn: its column's key (its chat's) and its own. */
@@ -30,7 +30,7 @@ export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
 const noRuns: ReviewRun[] = [];
 
 /**
- * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
+ * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Running tab it has, and its
  * task's reviews if it's the task's own chat's.
  */
 export function columnOf(shell: Shell, actions: SideActions) {

@@ -253,7 +253,7 @@ function installRecorder() {
   // ---- Side Chat: first in a new tab; there at once, Side Chat 1, its input box ready to type in
   await newTab();
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options.slice(0, 2)) === JSON.stringify(["Side Chat", "Background"]), "a new tab's choices: Side Chat and Background first, then the rest", options);
+  check(JSON.stringify(options.slice(0, 2)) === JSON.stringify(["Side Chat", "Running"]), "a new tab's choices: Side Chat and Running first, then the rest", options);
   const clicked = Date.now();
   await choose("Side Chat");
   const made = await until(async () => {

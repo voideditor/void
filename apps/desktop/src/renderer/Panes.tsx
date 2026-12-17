@@ -1,4 +1,4 @@
-import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
+import { Activity, MessageSquare, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
@@ -108,7 +108,7 @@ function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible,
 }
 
 /**
- * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Background.
+ * What a tab kept as it was left shows (isKept), for its column (`at`): its changes, files, pull request, CI or Running.
  * What it opens or picks goes to its own column, wherever the user is by then.
  */
 function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }: Column): ReactNode {
@@ -174,7 +174,7 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
- * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
+ * and Running (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
  * PR and CI (with no folder, Browser and PR alone).
  */
 function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; actions: SideActions }) {
@@ -208,7 +208,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: 
       {(canChat || canRun) && (
         <div className="side-new-group">
           {canChat && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-          {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
+          {canRun && <Choice icon={Activity} label="Running" onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

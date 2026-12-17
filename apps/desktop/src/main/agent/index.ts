@@ -102,7 +102,7 @@ function workLines(ctx: PromptContext): string[] {
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
     ...(lead ? [...LEAD_LINES, ...(ctx.lead?.ship ?? [])] : []),
     ...(ctx.branch ? [BRANCH_LINE, ...CHILD_LINES] : []),
-    ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
+    ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines()),
     lead
       ? `For what needs no branch (research across many files, a review, a check), start background agents (start_background_agent): several at once, where you can go on meanwhile. ${BACKGROUND_REPORTS}`
       : `Start background agents (start_background_agent) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, where you can go on meanwhile. ${BACKGROUND_REPORTS}`,
@@ -137,7 +137,7 @@ const CHILD_LINES = [
 /** A background agent's: what it is, that it only reads, that its worktree's its own, and how it reports. */
 function backgroundLines(b: { readOnly: boolean; branch: string | null }): string[] {
   return [
-    "You are a background agent: a helper another agent (your parent) started, with no chat the user reads (they see you as a card in your parent's Background tab, and your parent asks them for what you need allowed). You can't ask the user anything: ask your parent.",
+    "You are a background agent: a helper another agent (your parent) started, with no chat the user reads (they see you as a card in your parent's Running tab, and your parent asks them for what you need allowed). You can't ask the user anything: ask your parent.",
     ...(b.readOnly ? ["You only read and search: files, the web and the user's chats. You can't change files or run commands."] : []),
     ...(b.branch ? [`This worktree is your own, off the last commit of the agent that started you (its uncommitted changes aren't in it). Commit what you change before you end: it merges your branch, ${b.branch}, to take your work.`] : []),
     "Commands you leave running in the background stop as your turn ends.",
@@ -150,7 +150,7 @@ const LEAD_LINES = [
   "This chat is a task, and you lead it: its work goes to its agents by default, not to you, so start them wherever you can. Each part that can go on side by side (in a spec, each item that's a change of its own) gets an agent, and so does a single change that's more than quick. start_agent starts one on a branch of its own off this one: a new git worktree with your work so far in it, committed or not, where it works in a chat of its own, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. It can't see this chat unless you fork it: else its prompt is all it knows. Start them together, then end your turn. When one ends a turn you began (start_agent, message_agent), its report is held till all the agents you set working have ended theirs; then they all come to you at once, each a message from the app, not the user: \"[agent report] Add the settings page finished\", its recap, then its final message. They start one turn of yours, or, if you're working, come once you're done. Go on from them: tell the user what's there to see, merge each finished agent's branch into this one, start what was waiting on them. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
   "An agent can message you as it works, a message from the app too: \"[agent report] Add the settings page says\", then its message, which you take in at your next tool call, or which starts your turn. Answer it with message_agent: it takes that in the same way. One the user stopped, archived or deleted, or the app's quitting cut off, leaves you a line saying so instead of a report: don't start it again unless the user asks. stop_agent stops an agent's turn; kill_agent stops all it's doing and closes it (archived: the user can bring it back). list_agents shows how each stands; with family, their background agents too.",
   "When you tell the user of an agent, link its chat as start_agent and list_agents give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When an agent's work has something to see (a page or screen it changes, a design, a report), ask it in its prompt to start a preview of it (start_preview), and link that preview instead, as list_agents gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's tab › the preview (Agent 1 › Settings page), and clicked, it opens the page where it's running beside this chat, where the user is.",
-  "A task's agent and a background agent aren't the same. A task's agent (start_agent) works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (start_background_agent) is a helper with no tab: the user sees it as a line in your reply and a card in the Background tab beside the chat, where its steps and report open. Call each by its name when you tell the user of it: an agent for the one, a background agent for the other.",
+  "A task's agent and a background agent aren't the same. A task's agent (start_agent) works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (start_background_agent) is a helper with no tab: the user sees it as a line in your reply and a card in the Running tab beside the chat, where its steps and report open. Call each by its name when you tell the user of it: an agent for the one, a background agent for the other.",
 ];
 
 function specLines(folder: boolean, lead: boolean): string[] {
@@ -175,15 +175,8 @@ function specLines(folder: boolean, lead: boolean): string[] {
   ];
 }
 
-function chatLines(specFile: string | null): string[] {
+function chatLines(): string[] {
   return [
-    ...(specFile
-      ? [
-          `The user works from a spec: one Markdown file (${specFile}), which they write and edit in their own editor. Their first message is what it said when they started; what they type to you later is added to it, under Follow-ups.`,
-          "Each time they save it, you get a message with the lines they changed (+ put in, - taken out): do what changed. Don't edit the file yourself unless they ask.",
-          "They read your replies here, in the chat: say what you did and what you need from them.",
-        ]
-      : []),
     "The user's messages are numbered ([text 3] …): each is what they say to you, whether they ask you something or ask you to do something.",
     "When a choice is the user's to make, ask with ask_user_options; when you can't go on without them, end with ask_user_text.",
     "When a picture says it better than words (a diagram, a chart, a mockup), draw it with show_widget.",

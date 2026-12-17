@@ -2,7 +2,7 @@
 // commit is asked, and reviewed; those under it, never asked, have no run. Once its branch gets a newer commit (one on top of
 // its own, or its own amended), a review of it going is stopped and canceled, its worktree removed, what it read kept, and
 // each reviewer's that hadn't begun is canceled, never started (no chat); the newer one's reviewed instead. Its task's
-// Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
+// Running tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
 // (its label's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
 // The mock reviews a commit whose changes say "review slowly" a minute late, so it's going when the newer one comes. A fake
 // gh says no branch has a pull request; nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
@@ -189,7 +189,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await shown()) === "Cancel", 5000);
   check((await shown()) === "Cancel", "Settings › Toggles › Interrupt PR reviewers: a dropdown, at Cancel");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
-  check(labels.indexOf("Interrupt PR reviewers") === labels.indexOf("Reviewer default") + 1, "its row right after Reviewer default", labels);
+  check(labels.indexOf("Interrupt PR reviewers") === labels.indexOf("Agent default") + 1, "its row right after Agent default", labels);
   await page.mouse.move(4, 300);
   await row.locator("span", { hasText: "Interrupt PR reviewers" }).first().hover();
   const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
@@ -279,7 +279,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   clearInterval(sampling);
   check(most === 2, "two review at once, never more", most);
 
-  // ---- its Background tab: the canceled runs among the others under Past, each a slashed magnifier; one opened, why it was canceled
+  // ---- its Running tab: the canceled runs among the others under Past, each a slashed magnifier; one opened, why it was canceled
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
@@ -287,7 +287,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Write the notes" && !!document.querySelector(".thread"), null, { timeout: 10000 });
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
-  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
+  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Running" }).click();
   const past = page.locator('.side-body .running-part[data-part="Past"] > .running-fold');
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
@@ -299,7 +299,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   const cut = listed.filter((r) => r.verdict === "canceled");
   check(
     listed.length === runs().length && cut.length === 6 && cut.every((r) => r.said === "Canceled" && /Draft the notes|Polish the notes$/.test(r.commit ?? "")),
-    "its Background tab, under Past: every run, the six canceled ones' verdict a slashed magnifier, “Canceled”",
+    "its Running tab, under Past: every run, the six canceled ones' verdict a slashed magnifier, “Canceled”",
     listed,
   );
   await shot("running-reviews");
@@ -318,7 +318,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   }));
   check(
     opened.found === "Canceled due to a newer commit" && opened.verdict === "canceled" && opened.given.includes("Polish the notes") && opened.given.includes("notes.md") && opened.composer === 0,
-    "a canceled run opened, in the Background tab: “Canceled due to a newer commit”, then its chat, only to read",
+    "a canceled run opened, in the Running tab: “Canceled due to a newer commit”, then its chat, only to read",
     { ...opened, given: opened.given.slice(0, 160) },
   );
   await shot("canceled-run");
@@ -327,7 +327,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await shot("canceled-run-dark");
   // One canceled before it began (the draft's third reviewer's): back to the list, and opened; looked at once its chat's read
   // (nothing loading).
-  await page.locator('.side-body .running-item button[aria-label="Back to Background"]').click();
+  await page.locator('.side-body .running-item button[aria-label="Back to Running"]').click();
   await canceledCard("Draft the notes", third?.reviewer ?? "").click();
   await page.locator(".side-body .run-view .review-found").waitFor({ timeout: 5000 });
   await page.locator(".side-body .run-view .page-loading").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});

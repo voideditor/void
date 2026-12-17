@@ -155,8 +155,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
   const options = await page.locator(".side-new-option .label").allInnerTexts();
   check(
-    same(options, ["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
-    "offering, all at once, a side chat and Background, then changes and files, the terminal and the browser, a PR review and CI Overview (no board: that's the board panel's)",
+    same(options, ["Side Chat", "Running", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]),
+    "offering, all at once, a side chat and Running, then changes and files, the terminal and the browser, a PR review and CI Overview (no board: that's the board panel's)",
     options,
   );
   await choose("Changes");

@@ -236,7 +236,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { unpointed, pointed, cancelled, editing, wide, saved, afterEdit },
   );
 
-  // ---- Runs: as the Background tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
+  // ---- Runs: as the Running tab lists what ran (RunningList): Running now (none), then Past, open, its own runs alone,
   // newest first, a card each (36 tall): its verdict, its robot (its kind), its task's title, its commit and when
   await tab("Runs").click();
   const pastCards = '.bot-page .running-part[data-part="Past"] .running-card';
@@ -251,12 +251,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       { run: "run:run-totals", verdict: "failed", robot: true, task: "Fix the totals", commit: "f0e1d2c Round totals to cents", tall: 36 },
       { run: "run:run-receipt", verdict: "passed", robot: true, task: "Add the receipt", commit: "a1b2c3d Add the receipt page", tall: 36 },
     ]) && listed.every((r) => / ago$/.test(r.when ?? "")) && same(parts, [["Running now", "true"], ["Past", "true"]]) && runsPicked === "Runs",
-    "Runs (picked), as the Background tab lists what ran: Running now, then Past (open), its own runs alone, newest first, a card each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
+    "Runs (picked), as the Running tab lists what ran: Running now, then Past (open), its own runs alone, newest first, a card each (36 tall): its verdict (failed, passed), its robot, its task's title, its commit (short sha and subject) and when",
     { listed, parts, runsPicked },
   );
 
   // ---- a run clicked: its Transcript beside the list, as the side column is beside a chat (its tab, its ×), what the
-  // Background tab shows of it (A run): what it found, then its review chat; the list stays, its card picked out, the bot's
+  // Running tab shows of it (A run): what it found, then its review chat; the list stays, its card picked out, the bot's
   // page still. Its × closes it.
   await page.locator(pastCards).first().click();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
@@ -289,7 +289,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     placed,
   );
 
-  // ---- atop it, a bar (as atop a run's page in a task's Background tab): Go to its task, ArrowUpRight after it
+  // ---- atop it, a bar (as atop a run's page in a task's Running tab): Go to its task, ArrowUpRight after it
   const goTo = await page.evaluate(() => {
     const go = document.querySelector(".bot-page .bot-transcript .side-body > .sub-bar > .crumb.go-to");
     return { words: go?.textContent ?? null, arrow: !!go?.querySelector(":scope > svg.lucide-arrow-up-right"), first: !!go && go.closest(".side-body")?.firstElementChild === go.parentElement };
@@ -305,7 +305,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const stillPicked = await page.locator(".bot-page .running-card.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
-  // ---- Go to: the task's page, its column on its Background tab, open on the run; Back, the bot's page, the Transcript as it was
+  // ---- Go to: the task's page, its column on its Running tab, open on the run; Back, the bot's page, the Transcript as it was
   await page.locator(".bot-page .bot-transcript .go-to").click();
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
   const went = await page.evaluate(() => ({
@@ -314,7 +314,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
-  check(same(went, { page: "Fix the totals", tab: "Background", run: "Tests", said: true }), "Go to: the task's page, its column on its Background tab, open on the run (its review chat)", went);
+  check(same(went, { page: "Fix the totals", tab: "Running", run: "Tests", said: true }), "Go to: the task's page, its column on its Running tab, open on the run (its review chat)", went);
   await page.locator(".main-header .bar-back").locator("visible=true").click();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running) }));

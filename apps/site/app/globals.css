@@ -427,20 +427,20 @@ h1 {
 }
 
 /* The stars: behind the page, as the hero's sky has them (side-stars.tsx): a tile of still ones repeated (public/side-stars.svg,
-   scripts/render-side-stars.mjs), a few twinkling over them. At full strength past the page's column (its edge, --edge, as
-   .feature's padding puts it: 520 from the middle at most), faint across it; faded in under the hero and out at the foot.
-   None on a phone. */
+   scripts/render-side-stars.mjs), a few twinkling over them. Only along the window's edges, brightest at
+   the edge and thinning out gently, a faint few as far as 145px in; faded in
+   under the hero and out at the foot. None on a phone. */
 .side-stars {
-  --edge: calc(50% - min(530px, 50% - clamp(24px, 7vw, 120px)));
   position: absolute;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  opacity: 0.7;
   background: url(/side-stars.svg) 0 0 / 960px 1600px;
-  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--edge) - 120px), rgb(0 0 0 / 0.3) var(--edge), rgb(0 0 0 / 0.3) calc(100% - var(--edge)), #000 calc(100% - var(--edge) + 120px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 0px, rgb(0 0 0 / 0.7) 18px, rgb(0 0 0 / 0.43) 42px, rgb(0 0 0 / 0.22) 72px, rgb(0 0 0 / 0.08) 108px, transparent 145px, transparent calc(100% - 145px), rgb(0 0 0 / 0.08) calc(100% - 108px), rgb(0 0 0 / 0.22) calc(100% - 72px), rgb(0 0 0 / 0.43) calc(100% - 42px), rgb(0 0 0 / 0.7) calc(100% - 18px), #000 calc(100% - 0px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
   -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, #000 calc(var(--edge) - 120px), rgb(0 0 0 / 0.3) var(--edge), rgb(0 0 0 / 0.3) calc(100% - var(--edge)), #000 calc(100% - var(--edge) + 120px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
+  mask-image: linear-gradient(90deg, #000 0px, rgb(0 0 0 / 0.7) 18px, rgb(0 0 0 / 0.43) 42px, rgb(0 0 0 / 0.22) 72px, rgb(0 0 0 / 0.08) 108px, transparent 145px, transparent calc(100% - 145px), rgb(0 0 0 / 0.08) calc(100% - 108px), rgb(0 0 0 / 0.22) calc(100% - 72px), rgb(0 0 0 / 0.43) calc(100% - 42px), rgb(0 0 0 / 0.7) calc(100% - 18px), #000 calc(100% - 0px)), linear-gradient(transparent, #000 360px, #000 calc(100% - 220px), transparent);
   mask-composite: intersect;
 }
 

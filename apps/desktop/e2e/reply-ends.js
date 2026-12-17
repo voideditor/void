@@ -37,8 +37,8 @@ const world = seed("reply-ends");
   await shop.click();
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   await page.locator(".messages:not([hidden]) .spec-view .spec-item").first().waitFor();
-  // Its column beside it, its project's board in it: the task's row there says it's at work as the chat does.
-  await page.locator('.side .task-row[data-title="Fix totals"]').waitFor();
+  // Its project's board in the board panel beside it: the task's row there says it's at work as the chat does.
+  await page.locator('.board-pane .task-row[data-title="Fix totals"]').waitFor();
   const button = (label) => page.locator(`.thread-composer .send[aria-label="${label}"]`);
   /** Its reply's over: the page's Send again, and the app's state has it over too. */
   const over = async () => {

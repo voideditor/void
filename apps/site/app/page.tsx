@@ -23,15 +23,6 @@ export default async function Home() {
       </header>
       <div className="starry">
         <SideStars />
-        <section className="feature" id="swarm-driven-development">
-          <h2>Rapid-fire development</h2>
-          <p className="feature-line">
-            Swarm managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
-          </p>
-          <div className="showcase-frame">
-            <SpecDemo />
-          </div>
-        </section>
         <section className="feature" id="organized-swarms">
           <h2>Organized swarms</h2>
           <p className="feature-line">
@@ -39,6 +30,15 @@ export default async function Home() {
           </p>
           <div className="showcase-frame">
             <PreviewsDemo />
+          </div>
+        </section>
+        <section className="feature" id="swarm-driven-development">
+          <h2>Rapid-fire development</h2>
+          <p className="feature-line">
+            Swarm managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
+          </p>
+          <div className="showcase-frame">
+            <SpecDemo />
           </div>
         </section>
         <section className="feature">

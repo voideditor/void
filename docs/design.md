@@ -321,7 +321,7 @@ window.
 ### Project › title — `.crumb`
 
 A title bar has a mark at its left, one slot on every page so its name never moves between them (the user's call, Dec 17):
-on a board, a board's icon (`LayoutList`, every board's; 16, `--muted`); on a page under
+on a board, a home (`House`, every board's; 16, `--muted`); on a page under
 one, Back's arrow (`ArrowLeft`) there instead, inside its first crumb, which goes back to that board (⌘← too, which also goes
 back to a page a link on this one came from). Never a Back in the tabs' row, which stays tabs alone (tag
 checkpoint-before-crumbs is the last version with one there). A page opened from All projects (All projects the last board shown) has its title bar start with

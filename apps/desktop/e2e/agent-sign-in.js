@@ -66,6 +66,7 @@ function serve(handle) {
       buf = buf.slice(i + 1);
       const m = JSON.parse(line);
       if (m.id === undefined) continue;
+      if (m.method === "initialize") require("node:assert/strict").deepEqual(m.params.clientInfo, ${JSON.stringify({ name: "void", title: "Void", version: require("../package.json").version })});
       Promise.resolve(handle(m)).then((result) => said({ id: m.id, result }), (e) => said({ id: m.id, error: { code: e.code ?? -32603, message: e.message } }));
     }
   });

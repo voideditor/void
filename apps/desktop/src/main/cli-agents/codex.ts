@@ -6,6 +6,7 @@ import { app } from "electron";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
+import { agentIdentity } from "../identity";
 import { asText } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
@@ -119,7 +120,7 @@ function ownServersOff(env: Record<string, string>): Record<string, Json> {
 
 async function initialize(codex: RpcProcess): Promise<void> {
   // Experimental: for its base instructions (the app's system prompt in place of its own).
-  await codex.request({ method: "initialize", params: { clientInfo: { name: "void", title: "Void", version: "1.0.0" }, capabilities: { experimentalApi: true, requestAttestation: false } }, schema: z.unknown() });
+  await codex.request({ method: "initialize", params: { clientInfo: agentIdentity(), capabilities: { experimentalApi: true, requestAttestation: false } }, schema: z.unknown() });
   codex.notify({ method: "initialized", params: {} });
 }
 

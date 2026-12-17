@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { text } from "node:stream/consumers";
 import { z } from "zod";
+import { agentIdentity, APP_WEBSITE } from "../identity";
 import { parseAs } from "../json";
 import { messageOf, type McpServer } from "./types";
 
@@ -75,7 +76,7 @@ async function answer(rpc: Rpc, entry: Served): Promise<object> {
   switch (rpc.method) {
     case "initialize": {
       const version = typeof rpc.params.protocolVersion === "string" ? rpc.params.protocolVersion : "2025-06-18";
-      return { result: { protocolVersion: version, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "void", title: "Void", version: "1.0.0" } } };
+      return { result: { protocolVersion: version, capabilities: { tools: { listChanged: false } }, serverInfo: { ...agentIdentity(), websiteUrl: APP_WEBSITE } } };
     }
     case "ping":
       return { result: {} };

@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
+import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { userShell } from "../shellEnv";
 import { conductorCopies, isProgram, pathDirs } from "../which";
@@ -77,7 +78,7 @@ function server(spec: AcpSpec, at: { found: Found; cwd: string; env: Record<stri
 }
 
 async function initialize(acp: RpcProcess): Promise<Capabilities> {
-  const params = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: "void", title: "Void", version: "1.0.0" } };
+  const params = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: agentIdentity() };
   return (await acp.request({ method: "initialize", params, schema: Initialized })).agentCapabilities;
 }
 
@@ -314,7 +315,7 @@ const envOf = (way: AuthMethod): Record<string, string> => (Array.isArray(way.en
 
 /** The ways it signs in, as it says starting, told it can be run in a terminal too (Settings shows one). */
 async function signInWays(acp: RpcProcess): Promise<AuthMethod[]> {
-  const params = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, auth: { terminal: true } }, clientInfo: { name: "void", title: "Void", version: "1.0.0" } };
+  const params = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, auth: { terminal: true } }, clientInfo: agentIdentity() };
   return (await acp.request({ method: "initialize", params, schema: SignInWays })).authMethods;
 }
 

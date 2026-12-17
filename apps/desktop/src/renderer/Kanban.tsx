@@ -255,11 +255,10 @@ const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.close
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Under its title bar, its bar: its Board tab,
- * its filters and ⋯ at its right (BoardTabs). `condensed`, the board panel at a task's chat's right (docs/design.md, The board
- * panel): its bar's tab alone, then only its tasks, closer in, its columns going as it narrows (styles.css), no title bar (the
- * task's says where it is), no box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was
- * folded).
+ * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
+ * `condensed`, the board panel at a task's chat's right (docs/design.md, The board panel): its bar, its Board tab (BoardTabs),
+ * then only its tasks, closer in, its columns going as it narrows (styles.css), no title bar (the task's says where it is), no
+ * box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
  */
 export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null, bar }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null; bar?: ReactNode }) {
   const project = scope.kind === "project" ? scope.project : null;
@@ -373,23 +372,20 @@ const paneOf = (condensed: boolean) => (condensed ? { role: "region", "aria-labe
 type ToolsProps = { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions };
 
 /**
- * Over its tasks: its page's title bar, then its bar, its filter and ⋯ at its right (BoardTools); the board panel's, its bar
- * alone, the panels' buttons at its right while they're there (`bar`).
+ * Over its tasks: its page's title bar, its filter and ⋯ at its right (BoardTools); the board panel's, its bar, the panels'
+ * buttons at its right while they're there (`bar`).
  */
 function BoardHead({ condensed, bar, ...tools }: ToolsProps & { condensed: boolean; bar?: ReactNode }) {
   if (condensed) return <BoardTabs>{bar}</BoardTabs>;
   return (
-    <>
-      <BoardTitle project={tools.scope.kind === "project" ? tools.scope.project : null} />
-      <BoardTabs>
-        <BoardTools {...tools} />
-      </BoardTabs>
-    </>
+    <BoardTitle project={tools.scope.kind === "project" ? tools.scope.project : null}>
+      <BoardTools {...tools} />
+    </BoardTitle>
   );
 }
 
-/** A board's title bar: its name (a project's renamed in place, double-clicked). */
-function BoardTitle({ project }: { project: Project | null }) {
+/** A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its tools (`children`). */
+function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
@@ -408,14 +404,14 @@ function BoardTitle({ project }: { project: Project | null }) {
           {project ? project.name : "All projects"}
         </span>
       )}
+      {children}
     </header>
   );
 }
 
 /**
- * A board's bar, under its page's title bar or atop the board panel, the same in both (docs/design.md, The board): its one
- * tab, Board, drawn as a side column's tab is, in front, at its left; at its right, on its page its filter and ⋯ (BoardTools),
- * in the board panel the panels' buttons while they're there (`children`).
+ * The board panel's bar (docs/design.md, The board panel): its one tab, Board, drawn as a side column's tab is, in front, at
+ * its left; at its right, the panels' buttons while they're there (`children`).
  */
 function BoardTabs({ children }: { children?: ReactNode }) {
   return (
@@ -433,7 +429,7 @@ function BoardTabs({ children }: { children?: ReactNode }) {
   );
 }
 
-/** At its bar's right: its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's). */
+/** At its title bar's right: its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's). */
 function BoardTools({ scope, justMeFor, incognito, person, people, onFilter, actions }: ToolsProps) {
   const project = scope.kind === "project" ? scope.project : null;
   return (

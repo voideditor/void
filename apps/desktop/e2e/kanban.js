@@ -171,7 +171,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(JSON.stringify(offMenu) === JSON.stringify(["Settings…", "Just me"]), "the board's ⋯: Settings…, and Just me (off)", offMenu);
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const said = await page.locator(".kanban .composer .just-me").waitFor({ timeout: 5000 }).then(() => true, () => false);
-  const top = await page.locator(".kanban .board-bar svg").count();
+  // Nothing of it at the board's top: its title bar's own filter and ⋯ aside.
+  const top = await page.locator(".kanban .board-bar > :not(.board-tools)").locator("svg").count();
   const tinted = await background();
   check(said && top === 0 && tinted !== plain && tinted !== "rgba(0, 0, 0, 0)", "Just me on: the task box says it (nothing at the board's top), the board tinted", { said, top, plain, tinted });
   const onMenu = await boardMenu();
@@ -547,13 +548,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under the board's bar (its Board tab, its filters), right under its title
-  // bar; no PR Reviewers
+  // ---- few tasks: from the top all the same, just under its title bar (its filters in it, at its right; no bar under it); no
+  // PR Reviewers
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: box(".kanban-tasks").top - box(".kanban .board-tabs").bottom, tools: box(".kanban .board-tabs").top - box(".board-bar").bottom, inBar: !!document.querySelector(".kanban .board-tabs .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: box(".kanban-tasks").top - box(".board-bar").bottom, bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.tools === 0 && apart.inBar && apart.bots === 0, "few, the tasks are from the top all the same, just under the board's bar (its filters in it), right under its title bar; no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar (its filters in it; no bar under it); no PR Reviewers", apart);
 
   // ---- New project: how it's made first; Local, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

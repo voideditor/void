@@ -4,7 +4,7 @@
 // two together in the window's top right corner: in the column's bar, else the board panel's, else the chat's header, never
 // moving as either panel opens or closes, each drawn whole, nothing jumping (lib/frames.js). One for the window: hidden over
 // one task, hidden over every one, after a restart too; its width dragged kept. A task clicked in it opens. The board's own
-// page has the same bar, its Board tab where its own layout puts it. The column beside the chat has no Board: its New tab
+// page has no such bar: its filter and ⋯ at its title bar's right. The column beside the chat has no Board: its New tab
 // doesn't offer one, and a task's column starts hidden (its changes open it).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/board-panel.js
@@ -62,22 +62,20 @@ function helpers(app, page) {
     });
   /** The panels' buttons' boxes alone: what must never move. */
   const pair = (l) => l.buttons.map(({ label, left, top, width, height }) => ({ label, left, top, width, height }));
-  /** The project's board's page: its Board tab, its bar, what's at its right. */
+  /** The project's board's page: its title bar, what's at its right, where its tasks start; no bar, no tab. */
   const boardPage = () =>
     page.evaluate(() => {
       const box = (el) => {
         const r = el?.getBoundingClientRect();
         return r ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null;
       };
-      const bar = document.querySelector(".kanban > .board-tabs");
+      const title = document.querySelector(".kanban > .board-bar");
       return {
-        main: box(document.querySelector(".main")),
-        tab: box(bar?.querySelector(".board-tab")),
-        tabs: [...(bar?.querySelectorAll(".board-tab") ?? [])].map((t) => `${t.textContent}${t.classList.contains("selected") ? "*" : ""}`),
-        bar: box(bar),
-        title: box(document.querySelector(".kanban > .board-bar")),
-        more: box(bar?.querySelector(".board-more")),
-        filter: !!bar?.querySelector('.board-tools button[aria-label="Filter by creator"]'),
+        bars: document.querySelectorAll(".kanban .board-tabs, .kanban .board-tab").length,
+        title: box(title),
+        more: box(title?.querySelector(".board-tools .board-more")),
+        filter: !!title?.querySelector('.board-tools button[aria-label="Filter by creator"]'),
+        tasks: box(document.querySelector(".kanban .kanban-tasks")),
         toggles: document.querySelectorAll('button[aria-label="Board panel"], button[aria-label="Side panel"]').length,
       };
     });
@@ -186,17 +184,15 @@ async function run(app, page) {
   await page.locator(".side").waitFor({ timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 1 && (await page.locator(".board-pane").count()) === 1, "⌥⌘B shows the column beside the chat, the board panel as it was");
 
-  // ---- the board's own page: the same bar under its title bar, its Board tab where its own layout puts it
-  const panelTab = (await layout()).tab;
+  // ---- the board's own page: no bar under its title bar, no Board tab; its filter and ⋯ at its title bar's right
   await page.locator(".page-title .crumb").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop");
   const onBoard = await boardPage();
   check(
-    same(onBoard.tabs, ["Board*"]) && near(onBoard.tab?.left - onBoard.main.left, 4, 0.5) && near(onBoard.tab.top, panelTab.top, 0.5) && near(onBoard.tab.width, panelTab.width, 0.5) && near(onBoard.tab.height, panelTab.height, 0.5),
-    "the board's page has its Board tab, in front, at its bar's left (4 in), as high and as big as the panel's",
-    { onBoard: onBoard.tab, main: onBoard.main, panel: panelTab },
+    onBoard.bars === 0 && onBoard.filter && near(onBoard.title?.right - onBoard.more?.right, 6, 0.5) && near(onBoard.more.top + onBoard.more.height / 2, onBoard.title.top + (onBoard.title.height - 1) / 2, 1) && near(onBoard.tasks?.top - onBoard.title.bottom, 12, 1) && onBoard.toggles === 0,
+    "the board's page: no bar, no Board tab; its filter and ⋯ at its title bar's right (6 in, in its middle), its tasks 12 under it; no panels' buttons",
+    onBoard,
   );
-  check(near(onBoard.bar?.top, onBoard.title?.bottom, 0.5) && near(onBoard.bar?.height, 33, 0.5) && onBoard.filter && near(onBoard.bar.right - onBoard.more?.right, 6, 0.5) && onBoard.toggles === 0, "its bar right under its title bar, its filter and ⋯ at its right (6 in); no panels' buttons on a board's page", onBoard);
   await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
   await titled("Add the checkout flow");
 

@@ -726,16 +726,14 @@ svg {
   user-select: text;
 }
 
-/*
- * Every board's filters, then its ⋯, at the right of its bar (BoardTabs, under its title bar), its Board tab at its left;
- * they stay as its tasks scroll.
- */
+/* Every board's filters, then its ⋯, at its title bar's right (which moves the window: not they). */
 .board-tools {
   display: flex;
   flex: none;
   align-items: center;
   gap: 4px;
   margin-left: auto;
+  -webkit-app-region: no-drag;
 }
 
 /* Who sees them, then who made them. */
@@ -751,7 +749,7 @@ svg {
 
 /*
  * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (12 under its bar, 16 over the box), so its line is in the board's very middle.
+ * the padding above and below them (12 under its title bar, 16 over the box), so its line is in the board's very middle.
  */
 .kanban-tasks:has(> .empty-state) {
   position: relative;

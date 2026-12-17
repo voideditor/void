@@ -515,8 +515,8 @@ its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (n
 shows only while it's pointed at or has the focus, its room kept meanwhile so nothing moves. Each tab (and its ×) shows the pointing hand; the bar behind
 them, the arrow. A tab that closes has its × (18 square) at its right, 6 past its words, nothing behind it, pointed at or
 not. A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
-whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say. A board's bar has one
-tab, Board (`.board-tab`, `LayoutList`), drawn as a side column's is, always in front, no ×.
+whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say. The board panel's bar
+has one tab, Board (`.board-tab`, `LayoutList`), drawn as a side column's is, always in front, no ×.
 
 ### List item — `.list-item`
 
@@ -1024,11 +1024,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
   title bar as a task's (`.page-title`, 40 over its line, its words level with the window's buttons, 13 down): its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
-  place; while Just me's on, the window violet (the task box says it; nothing up here does); nothing at its right; that
-  bar moves the window. Under it, its bar (`BoardTabs`, 32 over its line, as a task's page has under its title bar, the
-  board panel's too), every board's, with tasks or none: its one tab, Board, in front, at its left, 4 in, as a side
-  column's first tab is; at its right, 6 in, kept there as its tasks scroll, its filter, quiet, then ⋯ (Settings…: its
-  project's, else the app's; Just me, picked out while it's on, every board's own). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
+  place; while Just me's on, the window violet (the task box says it; nothing up here does); that bar moves the window
+  (not what's in it). At its right, 6 in, as a task's title bar has its facts, every board's, with tasks or none: its
+  filter, quiet, then ⋯ (Settings…: its project's, else the app's; Just me, picked out while it's on, every board's own);
+  no bar under it, its tasks right under it (12 down). Its filter: Filter by creator (Facepile, Everyone's E at least; its menu,
   Everyone and each one who made a task there); none of who sees them. With none, "Send a task to get started" in its middle
   (Empty); with none left by its filter, "No tasks match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
@@ -1318,9 +1317,10 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   Closed chats, they're back in it.
 - **The board panel** (`BoardColumn`, `boardPanel.ts`): at a chat's right, under the title bar, between the chat and the
   column beside it, or at the window's right edge while that's hidden, the line between it and the chat its edge to drag;
-  its project's board (Kanban `condensed`, `.board-pane`): its bar, its one tab, Board, at its left, as the board's page has
-  its (The board), and the panels' buttons at its right while they're in it; then the board's groups and rows as its page
-  has them, neither its name nor its filter and ⋯ (the task's bar says where it is), condensed: 12 in from its sides; the
+  its project's board (Kanban `condensed`, `.board-pane`): its bar (`BoardTabs`, 32 over its line, as the column's), its one
+  tab, Board, at its left, 4 in, as a side column's first tab is, and the panels' buttons at its right while they're in it;
+  then the board's groups and rows as its page has them, neither its name nor its filter and ⋯ (the task's bar says where
+  it is), condensed: 12 in from its sides; the
   task it's beside marked (`--selected`, as a row shown is) and in view as it comes (as little scrolled as brings it in,
   its group opened if it was folded); and as it narrows its columns go, least needed first, keeping what Linear's list
   keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480, then under 380

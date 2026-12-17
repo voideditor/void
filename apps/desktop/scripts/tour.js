@@ -737,7 +737,7 @@ async function teamScreens() {
   await page.mouse.move(700, 400);
   await sleep(600);
   await shot("board-panel-hidden");
-  // Its project's board: its bar, its Board tab at its left.
+  // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
     await page.locator(".page-title .crumb").click();
     await page.locator(".kanban .task-row").first().waitFor();

@@ -109,7 +109,7 @@
   font-size: 12px;
 }
 
-/* The merge: its icon in a circle, gray; merged, purple, its word under it. */
+/* Keep the ring and icon the same size as the change becomes ready to merge. */
 .merge {
   position: relative;
   display: grid;
@@ -120,8 +120,8 @@
 .merge svg {
   width: 56px;
   height: 56px;
-  padding: 15px;
-  border: 1px solid var(--line);
+  padding: 14px;
+  border: 2px solid #39393e;
   border-radius: 50%;
   background: var(--bg);
   color: var(--muted);
@@ -130,7 +130,7 @@
 }
 
 .merge[data-on] svg {
-  border-color: rgb(163 113 247 / 0.55);
+  border-color: rgb(163 113 247 / 0.85);
   background: #1f1829;
   color: #c4a2fa;
   box-shadow: 0 0 24px rgb(163 113 247 / 0.16);
@@ -139,7 +139,8 @@
 .merge span {
   position: absolute;
   top: calc(100% + 10px);
-  color: #b39ae6;
+  color: #c4a2fa;
+  font-weight: 500;
   opacity: 0;
   translate: 0 4px;
   transition: opacity 300ms ease, translate 300ms ease;

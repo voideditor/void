@@ -684,7 +684,7 @@ async function teamScreens() {
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await open("Terminal");
-  await sleep(800);
+  await page.locator(".terminal-view .xterm-rows:visible").filter({ hasText: /\S/ }).first().waitFor();
   await shot("side-terminal");
   await open("PR");
   await shot("side-pr");
@@ -719,7 +719,7 @@ async function teamScreens() {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
-  // A step its Swarm Manager proposes for your yes, over its input box (Shipping): a pull request as it'll be opened.
+  // A step its Swarm Manager proposes for your yes, over its input box (Shipping): a pull request preview.
   if (!ONLY.length || ONLY.includes("chat-proposal")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
@@ -727,7 +727,7 @@ async function teamScreens() {
     await page.fill(".thread-composer textarea", `/tool propose_create_pr ${JSON.stringify({ title: "Add the checkout flow", description })}`);
     await page.press(".thread-composer textarea", "Enter");
     const proposal = page.locator(".asks-dock:not([hidden]) .asks:visible");
-    await proposal.locator(".asks-pr").waitFor();
+    await proposal.locator(".asks-title", { hasText: "Add the checkout flow" }).waitFor();
     await shot("chat-proposal");
     await proposal.getByRole("button", { name: "Not now" }).click();
     await until(async () => !(await replying(CHAT)), 30000);

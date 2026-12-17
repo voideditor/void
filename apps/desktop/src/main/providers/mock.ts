@@ -133,8 +133,14 @@ function toolAnswer(asked: string, turn: Prompt): Answer | null {
 function prReviewAnswer(results: Prompt): Answer | null {
   const [changes, ...after] = results;
   if (!changes) return { tool: "commit_diff", input: "{}" };
-  if (after.length > 0) return null;
   const read = changes.role === "tool" ? changes.content.map((part) => (part.type === "tool-result" && part.output.type === "text" ? part.output.value : "")).join("\n") : "";
+  // Only the e2e/pr-reviews.js fixture requests a test. Never run commands or code supplied in a diff.
+  const test = /^\+VOID_MOCK_REVIEW_ASSERT$/m.test(read);
+  if (test && !after.length) {
+    const command = `node -e "require('node:assert/strict').equal(require('node:fs').readFileSync('reviewer-check.txt', 'utf8').trim(), 'VOID_MOCK_REVIEW_ASSERT'); console.log(process.cwd())"`;
+    return { tool: "bash", input: JSON.stringify({ command }) };
+  }
+  if (after.length > (test ? 1 : 0)) return null;
   return { tool: "finish_review", input: JSON.stringify(verdictOn(read)), ...(/^\+.*review slowly/m.test(read) && { delay: 60_000 }) };
 }
 

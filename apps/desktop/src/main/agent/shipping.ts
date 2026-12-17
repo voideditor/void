@@ -8,6 +8,7 @@ import { emit } from "../ipc";
 import { skillText } from "../skills";
 import { baseOf, defaultBranchOf } from "../status";
 import type { Store } from "../store";
+import { createFlags, creditedBody, plainCommands, previewBody } from "./gitCommands";
 import { tool, type TaskLead, type ToolContext } from "./context";
 
 /**
@@ -81,10 +82,8 @@ async function standing({ repo, task }: TaskLead, store: Store) {
 }
 type Standing = Awaited<ReturnType<typeof standing>>;
 
-const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
-
 /** Only a card the user accepted can authorize a command. One PR action can have one push before it. */
-type Approval = { step: GitStep; at: Standing; pr: Proposal["pr"]; push: boolean };
+type Approval = { step: GitStep; at: Standing; card: Proposed["card"]; push: boolean };
 const yeses = new Map<string, Approval>();
 /** A chat's turn ended: what it was said yes to goes with it. */
 export const turnOver = (threadId: string): void => void yeses.delete(threadId);
@@ -99,9 +98,10 @@ async function propose(ctx: ToolContext & { lead: TaskLead }, toolCallId: string
   if (no !== null || left === "no") return { approved: false, note: no ?? NEVER[step] };
   if (left === "yes") return { approved: true, note: YOURS, how };
   yeses.delete(ctx.threadId);
-  const answer = await ctx.ask(toolCallId, { kind: "proposal", step, ...card });
+  const preview = step === "create_pr" ? { ...card, description: previewBody(card.description) } : card;
+  const answer = await ctx.ask(toolCallId, { kind: "proposal", step, ...preview });
   if (answer !== true || ctx.signal.aborted) return { approved: false, note: NOT_NOW };
-  yeses.set(ctx.threadId, { step, at, pr: card.pr, push: true });
+  yeses.set(ctx.threadId, { step, at, card, push: true });
   return { approved: true, note: SAID_YES, how };
 }
 
@@ -155,18 +155,19 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
       inputSchema: z.object({ summary: SUMMARY }),
       execute: async ({ summary }, { toolCallId }) => {
         const at = await here();
-        const about = [plural(at.commits_not_pushed, "commit"), "not pushed", ...(at.uncommitted_files > 0 ? [`· ${plural(at.uncommitted_files, "file")} not committed`] : [])].join(" ");
-        return { ...(await propose(ctx, toolCallId, at, { step: "push", card: { title: `Push ${at.branch ?? "this branch"}`, about, summary }, no: cantPush(at) })), branch: at.branch };
+        const card = { title: `Push ${at.branch ?? "this branch"}`, description: summary };
+        return { ...(await propose(ctx, toolCallId, at, { step: "push", card, no: cantPush(at) })), branch: at.branch };
       },
     }),
     propose_create_pr: tool({
       description:
-        "Propose opening this task's pull request, when its work is ready for one (its agents' work merged in, its project checks passing) and the user's GitHub instructions say to ask first (user_git_permissions). It shows them a card over their input box with the title and description you give, Create PR or Not now, and waits for their answer. Once they say yes, push the branch and open it yourself with gh, into the branch the result names, with that title and description. Not now: don't open it, or propose it again, unless they ask or the work changes.",
+        "Propose opening this task's pull request, when its work is ready for one (its agents' work merged in, its project checks passing) and the user's GitHub instructions say to ask first (user_git_permissions). It shows them a card over their input box with the title and description you give, Create PR or Not now, and waits for their answer. Once they say yes, push the branch and open it yourself with gh, into the branch the result names, with the exact title and description returned (including Void credit). Not now: don't open it, or propose it again, unless they ask or the work changes.",
       inputSchema: z.object({ title: z.string().describe("The pull request's title"), description: z.string().describe("Its description, in Markdown, as you'll open it") }),
       execute: async ({ title, description }, { toolCallId }) => {
         const at = await here();
-        const card = { title: `Create a PR into ${at.base ?? "the default branch"}`, about: `${at.branch ?? ""} · ${plural(at.commits, "commit")}`, summary: "", pr: { title, description } };
-        return { ...(await propose(ctx, toolCallId, at, { step: "create_pr", card, no: cantOpen(at) })), into: at.base };
+        const card = { title, description: creditedBody(description), base: at.base };
+        const result = await propose(ctx, toolCallId, at, { step: "create_pr", card, no: cantOpen(at) });
+        return { ...result, into: at.base, ...(result.approved && { title, description: card.description }) };
       },
     }),
     propose_merge_pr: tool({
@@ -176,7 +177,7 @@ export function shippingTools(context: ToolContext, store: Store, lead: TaskLead
       execute: async ({ summary }, { toolCallId }) => {
         const at = await here();
         const pr = at.pull_request?.state === "open" ? at.pull_request : null;
-        const card = { title: `Merge PR #${pr?.number ?? 0} into ${at.base ?? "the default branch"}`, about: at.branch ?? "", summary };
+        const card = { title: `Merge PR #${pr?.number ?? 0} into ${at.base ?? "the default branch"}`, description: summary };
         return { ...(await propose(ctx, toolCallId, at, { step: "merge_pr", card, no: pr ? null : "This task's branch has no open pull request to merge." })), pull_request: pr };
       },
     }),
@@ -212,39 +213,6 @@ const COMMANDS: [GitStep | "commit", RegExp][] = [
 ];
 const SHELL_TOOLS = new Set(["bash", "Run command", "run_in_terminal", "start_preview"]);
 
-/**
- * A card can stand in for command approval only for literal arguments in the task folder. Read quoted text intact
- * (including a multiline PR body) but never expand variables, follow redirects, or run other shell commands on its yes.
- * The optional push can be joined to the PR command with &&.
- */
-function plainCommands(command: string): string[][] | null {
-  const text = command.trim();
-  const token = /[ \t]+|&&|'[^']*'|"[^"$`\\]*"|\\'|[\w./@:=,+%-]+/y;
-  let words: string[] = [];
-  const lines = [words];
-  let word = "";
-  let started = false;
-  while (token.lastIndex < text.length) {
-    const next = token.exec(text)?.[0];
-    if (!next) return null;
-    if (/^[ \t]/.test(next) || next === "&&") {
-      if (started) words.push(word);
-      word = "";
-      started = false;
-      if (next === "&&") {
-        words = [];
-        lines.push(words);
-      }
-    } else {
-      started = true;
-      if (next === "\\'") word += "'";
-      else word += /^['"]/.test(next) ? next.slice(1, -1) : next;
-    }
-  }
-  if (started) words.push(word);
-  return lines;
-}
-
 const PUSH_FLAGS = new Set(["--set-upstream", "-u", "-q", "--quiet", "--verbose", "-v", "--progress"]);
 function matchesPush(words: string[], at: Standing): boolean {
   const { branch, origin } = at;
@@ -256,23 +224,10 @@ function matchesPush(words: string[], at: Standing): boolean {
   return !extra.length && (from === "HEAD" || own(from)) && own(into);
 }
 
-const CREATE_FLAGS = new Map([["-B", "--base"], ["-H", "--head"], ["-t", "--title"], ["-b", "--body"]]);
-function createFlags(args: string[]): Map<string, string> | null {
-  const flags = new Map<string, string>();
-  for (let i = 0; i < args.length; i++) {
-    const [name = "", inline] = (args[i] ?? "").split(/=(.*)/s);
-    const key = CREATE_FLAGS.get(name) ?? name;
-    const value = inline ?? args[++i];
-    if (!["--base", "--head", "--title", "--body"].includes(key) || flags.has(key) || value === undefined) return null;
-    flags.set(key, value);
-  }
-  return flags;
-}
-
-function matchesCreate(args: string[], { at, pr }: Approval): boolean {
-  const flags = createFlags(args);
-  if (!flags || !pr || !at.branch) return false;
-  return (flags.get("--base") ?? null) === at.base && (flags.get("--head") ?? at.branch) === at.branch && flags.get("--title") === pr.title && flags.get("--body") === pr.description;
+function matchesCreate(args: string[], { at, card }: Approval): boolean {
+  const flags = createFlags(args)?.flags;
+  if (!flags || !at.branch) return false;
+  return (flags.get("--base") ?? null) === at.base && (flags.get("--head") ?? at.branch) === at.branch && flags.get("--title") === card.title && flags.get("--body") === card.description;
 }
 
 const MERGE_FLAGS = new Set(["--merge", "-m", "--squash", "-s", "--rebase", "-r", "--auto"]);
@@ -287,7 +242,7 @@ function matchesPR(words: string[], yes: Approval): boolean {
 
 /** A model may explicitly select its current folder. No other change of directory belongs to the card. */
 function inTask(command: string, task: string): string[][] | null {
-  const lines = plainCommands(command);
+  const lines = plainCommands(command)?.map((line) => line.words);
   if (!lines) return null;
   const here = (arg: string | undefined) => arg === task || arg === ".";
   const [first] = lines;
@@ -352,7 +307,7 @@ export async function gate(ctx: ToolContext, tool: string, command: string): Pro
   const steps = stepsIn(command);
   if (steps.length === 0) return "ask";
   if (!ctx.lead) {
-    if ((ctx.branch || ctx.background) && steps.some((s) => s !== "commit")) throw new Error(AGENTS_DONT);
+    if ((ctx.branch || ctx.background || ctx.review) && steps.some((s) => s !== "commit")) throw new Error(AGENTS_DONT);
     return "ask";
   }
   const left = leaves(await gitPermissions(ctx.lead.projectId));

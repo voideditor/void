@@ -45,7 +45,8 @@ export function shown(of: string): void {
  */
 async function post(chat: string, text: string, wake: boolean, force = false): Promise<void> {
   const thread = await data.store.thread(chat);
-  if (!thread || thread.archivedAt) return;
+  // A review has a single turn. Late results must not restart it after its worktree has gone.
+  if (!thread || thread.archivedAt || thread.reviewRun) return;
   const woken = wake && (force || !thread.stopped);
   const sent = await data.store
     .update(chat, (saved) => {

@@ -796,10 +796,9 @@ are (a radio or a checkbox each, its words, what it means under them), the last 
 of its own: its radio or checkbox, and what's typed in it where an option's words are, in theirs (the words before any,
 `--text`); typing in it or clicking into it picks it (one choice: in place of the option picked), and picking another, or
 unpicking it, clears it; the secret's hidden field and "Encrypted on your computer. The AI never sees this key."; a field to
-reply on (`ReplyField`), Enter sending it; a plugin tool's input, as it's to be given (Code); a step proposed, what it'd do
-its line ("Push add-settings-page", "Create a PR into main", "Merge PR #12 into main"), its branch and commits what it's
-about, then what the Swarm Manager said of it, and a pull request's title (`--text-md`, 500) over its description (in
-`--muted`), as it'll be opened, in a block of their own (`.asks-pr`: 1 of `--border`, `--radius-md`, 8 by 10 in). Under it, on the card's own
+reply on (`ReplyField`), Enter sending it; a plugin tool's input, as it's to be given (Code); a proposal's title and Markdown description.
+Push names the branch and Merge PR names the pull request and target. Create PR previews the title and description
+without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
 `--bg` (no strip of a gray of its own), 12 in as its
 words are: the step's buttons at its left, under its words, its main one first: Next and Skip (Submit on its call's last
 question; either only once it's answered), Save and Skip, Allow, Always allow (a plugin's tool) and Deny, a step proposed's
@@ -1004,8 +1003,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in a worktree of its own checked out at that commit (the copy-on-write tool's, in the app's folder, never shown as one of
   the project's), a review chat there, its reviewer's instructions its system prompt; its message names the commit and
   lists the files it changed (as `git show --stat` does), never its diff: the chat reads that itself (commit_diff, all of
-  it or a few files', "Read the commit's changes"), and the worktree (it can't write or run anything), and ends with
-  finish_review; its verdict and feedback are a run of that reviewer on that task (its Running tab's, its bot's Runs'; an agent's commit, its
+  it or a few files', "Read the commit's changes"). Reviewers have the usual worktree tools, including the shell, browser
+  and editing tools. Their instructions tell them to run relevant tests, report the results and leave all edits to the
+  Swarm Manager. Any permission requests appear in the manager's chat with the reviewer's name. The reviewer ends with
+  finish_review. Its verdict and feedback are a run of that reviewer on that task (its Running tab's, its bot's Runs'; an agent's commit, its
   task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
   with many old ones holds up no new one), two at once. With Interrupt PR reviewers at Cancel (Settings › Toggles; so
   at first), a branch's newest commit alone is asked, those under it never (no run); once its branch gets a newer commit
@@ -1030,7 +1031,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a coding agent's own shell's too, are refused with why (Codex's declined) while the user wants them asked first and
   hasn't said yes, or never wants them (and with Don’t commit, a commit); said yes to, they run that turn without being
   asked again (Ask permissions). One approval covers one matching command on the task branch and the named target.
-  Approving a PR also covers the push it needs. A separate push follows the user's push setting. A task's agent
+  Approving a PR also covers the push it needs. A separate push follows the user's push setting.
+  Void adds its GitHub bot as a co-author of initial commits and ordinary agent commits with literal messages.
+  The published PR includes the Made with Void link. The preview omits it. Void's shell and terminal
+  tools add missing credit before approval. Scripts and coding agents' own shells rely on the same instructions in
+  the prompt. Commands the user types in their terminal stay unchanged. A task's agent
   commits on its branch and its Swarm Manager merges it. The manager runs project PR reviewers
   (run_reviewers, all or those it names, with list_reviewers giving their names),
   as often as it likes: once its agents' work is merged in, before it proposes or opens a pull request and before a merge;
@@ -1107,7 +1112,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the tab it was last on), what it checks, as a chat (720 at most, in the middle, scrolled as it is): its words as the
   user's message, as typed, every line (a `# Instructions` line an earlier version put atop them not shown), edited as any
   message is (Editing a message), its edit box's action Save, which saves them (nothing asked, no Undo edit); under it, as
-  a reply's words, "A new instance of this agent will run automatically when you submit changes for review."; no input
+  a reply's words, "The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs."; no input
   box. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the tasks it reviewed,
   as the Running tab lists what ran
   (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a

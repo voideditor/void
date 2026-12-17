@@ -11,7 +11,8 @@ import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
 /** What's made with Void says so: its GitHub App's bot co-authors its commits (shown with the app's avatar on GitHub)... */
-export const CO_AUTHOR = "Co-authored-by: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
+export const VOID_BOT_EMAIL = "366858241+void-swarm[bot]@users.noreply.github.com";
+export const CO_AUTHOR = `Co-authored-by: void-swarm[bot] <${VOID_BOT_EMAIL}>`;
 /** ...and its pull requests' descriptions end with this line. */
 export const MADE_WITH = "Made with [Void](https://void-dispatch.com)";
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";

@@ -109,7 +109,7 @@ function Instructions({ bot }: { bot: RepoReviewer }) {
     <EditingContext.Provider value={editing}>
       <UserBubble id={bot.id} title={null} text={asTyped(bot.instructions)} />
       <div className="reply">
-        <Markdown text="A new instance of this agent will run automatically when you submit changes for review." />
+        <Markdown text="The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs." />
       </div>
     </EditingContext.Provider>
   );

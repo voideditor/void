@@ -237,7 +237,7 @@ function reviewerTools(ctx: ToolContext, lead: TaskLead) {
     }),
     run_reviewers: tool({
       description:
-        "Ask this project's PR reviewers to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead.",
+        "Ask this project's PR reviewers to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer runs relevant tests and reports problems for you to fix. It checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead.",
       inputSchema: z.object({
         reviewers: z.array(z.string()).optional().describe("Only these PR reviewers, by name from list_reviewers. Defaults to all of them."),
         wait: z.boolean().optional().describe("Wait for the verdicts instead of getting a report later"),

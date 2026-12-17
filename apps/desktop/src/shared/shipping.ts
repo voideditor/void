@@ -3,11 +3,8 @@
 /** A step of shipping a task's work that the AI proposes (propose_push, propose_create_pr, propose_merge_pr). */
 export type GitStep = "push" | "create_pr" | "merge_pr";
 
-/**
- * A step the AI proposes, for the user's yes (docs/design.md, Asks): what it is ("Create a PR into main"), what it's about
- * (its branch and commits), and what it said of it; a pull request's title and description, as it'll open it.
- */
-export type Proposal = { kind: "proposal"; step: GitStep; title: string; about: string; summary: string; pr?: { title: string; description: string } };
+/** The title and Markdown description shown in the proposal. The Create PR preview omits the attribution footer. */
+export type Proposal = { kind: "proposal"; step: GitStep; title: string; description: string; base?: string | null };
 
 /** Whether the AI takes a step of its own accord, or asks first (a project's settings: AI GitHub instructions). */
 export type GitAsk = "allow" | "ask";

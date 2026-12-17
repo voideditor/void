@@ -471,6 +471,39 @@ const short = (sha) => sha.slice(0, 7);
     cached,
   );
 
+  // This fixture asks the mock reviewer to run one fixed assertion before its verdict. With ordinary approvals
+  // enabled, its command must reach the visible Swarm Manager even while that manager waits for the bot.
+  await until(async () => !(await state()).replying.includes(manager));
+  await openTask("Write the notes");
+  await page.evaluate(() => window.api.setAutoApprove(false));
+  const checked = commit(TASK, "reviewer-check.txt", "VOID_MOCK_REVIEW_ASSERT\n", "Verify the reviewer test fixture");
+  await askDocs(true);
+  const approval = await until(async () => (await state()).requests.find((q) => q.kind === "approval" && q.tool === "bash"));
+  const pending = runs().find((r) => r.commit.sha === checked && r.reviewer === "Docs");
+  const reviewerPath = pending && thread(pending.chat)?.worktreePath;
+  const cwd = reviewerPath && fs.existsSync(reviewerPath) && fs.realpathSync(reviewerPath);
+  const allow = page.getByRole("button", { name: "Allow", exact: true });
+  const visible = approval && await allow.waitFor({ timeout: 5000 }).then(() => true, () => false);
+  check(
+    visible && approval.threadId === manager && approval.reviewer === `Docs · ${checked.slice(0, 7)}` && approval.summary.includes("reviewer-check.txt") && pending?.chat !== manager &&
+      pending?.review.state === "running" && reviewerPath?.startsWith(REVIEWS + path.sep) && cwd,
+    "the hidden reviewer's test waits for approval in its task's Swarm Manager",
+    { approval, pending, reviewerPath, visible },
+  );
+  if (visible) await allow.click();
+  else if (approval) await page.evaluate((id) => window.api.answerRequest(id, false), approval.id);
+  const checkedRuns = await reviewedAll(checked, 1);
+  const tested = checkedRuns && thread(checkedRuns[0].chat);
+  const calls = tested ? callsIn(tested) : [];
+  const result = calls[1]?.tool === "bash" && JSON.parse(calls[1].output);
+  check(
+    checkedRuns?.[0]?.review.state === "passed" && same(calls.map((c) => c.tool), ["commit_diff", "bash", "finish_review"]) &&
+      result?.exitCode === 0 && result.output.trim() === cwd && !fs.existsSync(reviewerPath) &&
+      !(await state()).requests.some((q) => q.id === approval?.id),
+    "the approved test runs in the reviewer's worktree before finish_review, then the worktree and approval go away",
+    { calls, cwd, checkedRuns },
+  );
+
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

@@ -1,7 +1,10 @@
+import path from "node:path";
 import { z } from "zod";
 import { emit } from "../ipc";
+import { userShell } from "../shellEnv";
 import { readTerminal, runInTerminal } from "../terminal";
 import { approve, tool, type WorktreeContext } from "./context";
+import { withCredit } from "./gitCommands";
 
 /** The terminal panel the user sees, one shell per worktree. */
 export function terminalTools(ctx: WorktreeContext) {
@@ -10,7 +13,8 @@ export function terminalTools(ctx: WorktreeContext) {
       description:
         "Type a command into the user's terminal panel for this worktree and press Return, so they watch it run (and can interact with it). Returns what the terminal shows once output settles, at most 5 s later. Prefer bash when you need the full output. The user is asked first.",
       inputSchema: z.object({ command: z.string() }),
-      execute: async ({ command }, { toolCallId }) => {
+      execute: async ({ command: requested }, { toolCallId }) => {
+        const command = withCredit(requested, path.basename(userShell));
         await approve(ctx, toolCallId, "run_in_terminal", command);
         emit("panel:show", "terminal", ctx.threadId);
         return { screen: await runInTerminal(ctx.cwd, command) };

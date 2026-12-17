@@ -201,7 +201,7 @@ export interface Question {
  * A tool call waiting for the user: to allow it, to answer questions, or to type in a secret
  * (an environment variable) the agent's commands will have but the agent never sees.
  */
-export type UserRequest = { id: string; threadId: string } & (
+export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
   | { kind: "questions"; questions: Question[] }
   | { kind: "env"; name: string; reason: string }
@@ -375,6 +375,8 @@ export interface Thread {
   review?: Review;
   /** A PR reviewer's review chat (main/prReviews.ts): its run (ReviewRun's id). Never in the state's threads: its run's page shows it (the Running tab's, a bot's Runs'). */
   reviewRun?: string;
+  /** Visible Swarm Manager chat for this review's permission requests. */
+  reviewFor?: string;
   messages: Message[];
   /** What the user sent while its reply went, in order, not taken in yet (Steer). */
   steers?: Steer[];

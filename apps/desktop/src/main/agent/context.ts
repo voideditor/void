@@ -34,6 +34,8 @@ export interface TeamPrompt {
 /** What every tool knows of the chat it's working for. */
 export interface ToolContext extends PromptContext {
   threadId: string;
+  /** A hidden chat waits for permission in the visible chat that started it. */
+  requestTarget: { threadId: string; reviewer?: string };
   model: ProviderModel;
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
@@ -63,7 +65,7 @@ export interface TaskLead {
   teamId?: string;
 }
 
-/** A PR reviewer's review of a `commit` (prReviews.ts): it reads a worktree of its own, checked out at it (`cwd`), and records its verdict. */
+/** A PR reviewer's review of a `commit` (prReviews.ts): it tests in a worktree of its own, checked out at it (`cwd`), and records its verdict. */
 export interface ReviewAccess {
   cwd: string;
   instructions: string;

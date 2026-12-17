@@ -33,7 +33,6 @@ export const NAMING = "You name a task on a software project's board by what it 
  * parent too. A chat without a folder has no files, commands or terminal. The tools go to the model in this order.
  */
 export function createTools(ctx: ToolContext, store: Store): ToolSet {
-  if (ctx.review) return reviewerTools({ ...ctx, cwd: ctx.review.cwd }, ctx.review);
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = { ...listTool(ctx, store), ...((ctx.parent !== null || ctx.branch) && childTools(ctx, store)) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...historyTools(ctx, store), ...family };
@@ -45,6 +44,7 @@ export function createTools(ctx: ToolContext, store: Store): ToolSet {
     ...previewTools(ctx),
     ...historyTools(ctx, store),
     ...ctx.plugins,
+    ...(ctx.review && reviewerTools(ctx.review)),
   };
   if (ctx.background) return { ...tools, ...family };
   return { ...tools, ...userTools(ctx), ...(ctx.lead && { ...leadTools(ctx, store, ctx.lead), ...shippingTools(ctx, store, ctx.lead) }), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
@@ -62,7 +62,7 @@ export async function instructionsIn(worktree: string): Promise<string | null> {
 }
 
 export function systemPrompt(ctx: PromptContext): string {
-  if (ctx.review) return [...reviewerPrompt(ctx.review), ...(ctx.instructions ? [ctx.instructions] : [])].join("\n\n");
+  if (ctx.review) return [...(ctx.instructions ? [ctx.instructions] : []), ...reviewerPrompt(ctx.review)].join("\n\n");
   const background = ctx.background !== null;
   return [
     ...(ctx.background ? backgroundLines(ctx.background) : []),

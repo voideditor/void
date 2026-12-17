@@ -66,16 +66,17 @@ export function isReviewWorktree(worktreePath: string): boolean {
 }
 
 /**
- * A review chat's reply's: the worktree off its commit to read, its reviewer's instructions (its system prompt), and the
+ * A review chat's reply's: the worktree where it tests its commit, its reviewer's instructions (its system prompt), and the
  * commit; its verdict kept on the chat till the review's done (prReviews.ts finish), then its run's.
  */
 export async function access(chat: Thread): Promise<ReviewAccess> {
   const run = (await list()).find((r) => r.id === chat.reviewRun);
-  const reviewer = run && (await repoReviewers.list()).find((r) => r.id === run.reviewerId);
+  if (run?.review.state !== "running" || !chat.worktreePath || !isReviewWorktree(chat.worktreePath)) throw new Error("This review no longer has an active worktree.");
+  const reviewer = (await repoReviewers.list()).find((r) => r.id === run.reviewerId);
   return {
-    cwd: chat.worktreePath ?? store.dir,
+    cwd: chat.worktreePath,
     instructions: reviewer?.instructions ?? "",
-    commit: run?.commit ?? { sha: "", subject: "" },
+    commit: run.commit,
     record: (review) => store.update(chat.id, (t) => void (t.review = review)),
   };
 }

@@ -42,7 +42,7 @@ export async function goOnPastMerge(threadId: string): Promise<void> {
  */
 export async function turnEnded(threadId: string, replying: readonly string[]): Promise<void> {
   const thread = await store.thread(threadId);
-  // A reviewer's only reads: it opens and merges nothing.
+  // A review runs in a temporary worktree. The Swarm Manager handles the task's pull request.
   if (!thread || isAside(thread) || thread.reviewRun || thread.role === "reviewer" || thread.worktreePath === null) return;
   forgetPullRequests();
   const going = new Set(replying);

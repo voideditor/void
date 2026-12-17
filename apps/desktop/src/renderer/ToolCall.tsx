@@ -208,9 +208,10 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  */
-export function describeCall(part: Part, whole = false): [LucideIcon, string] {
+export function describeCall(part: Part, whole = false, approvedCommand?: string): [LucideIcon, string] {
   const name = getToolName(part);
-  const { icon, verb, what, full } = tools.get(name)?.(inputOf(part)) ?? named(Blocks, part.title || name);
+  const input = inputOf(part);
+  const { icon, verb, what, full } = tools.get(name)?.(approvedCommand ? { ...input, command: approvedCommand } : input) ?? named(Blocks, part.title || name);
   if (!verb) return [icon, whole ? full : what];
   if (whole) return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -329,6 +330,7 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
 /** A background agent's tool call to allow, which is in no reply shown: its tool's icon, and what it wants, in words (Asks). */
 export function backgroundCall(request: Approval): { icon: LucideIcon; about: string } {
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
+  if (request.reviewer) return { icon, about: `PR reviewer · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 

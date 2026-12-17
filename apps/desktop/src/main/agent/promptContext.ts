@@ -9,8 +9,8 @@ import { taskRepo, teamPrompt } from "./team";
 
 /**
  * What the system prompt says that's the chat's, read for each reply (ai.ts): where it works, its instructions, its mode, the
- * task it leads, whether it's a task's agent or a background agent (and whose), and its team. A PR review's chat reads its
- * worktree off the commit.
+ * task it leads, whether it's a task's agent or a background agent (and whose), and its team. A PR reviewer tests the
+ * commit in a worktree of its own.
  */
 export async function promptContext(store: Store, thread: Thread, { mode, model }: { mode: ChatMode; model: string }): Promise<PromptContext> {
   const review = thread.reviewRun ? await reviewRuns.access(thread) : null;

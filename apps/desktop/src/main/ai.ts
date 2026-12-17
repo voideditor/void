@@ -320,14 +320,28 @@ export async function reply(id: string): Promise<void> {
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
 export const projectEnv = async (projectId: string | null | undefined): Promise<Record<string, string>> => (projectId ? app().envVars.values(projectId) : {});
 
+/** Reviews and their background helpers wait in the task chat. The review transcript has no input. */
+async function requestDestination(thread: Thread) {
+  const { store } = app();
+  const window = appWindow();
+  const owner = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
+  const shownIn = owner.reviewFor ? await store.need(owner.reviewFor) : owner;
+  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, owner.reviewFor ? `${owner.title} · ${what}` : what);
+  return { requestTarget: { threadId: shownIn.id, ...(owner.reviewFor && { reviewer: owner.title }) }, notify };
+}
+
+/** A provider may reuse a tool call id across simultaneous reviews in the same task. */
+function requestAddress(ctx: ToolContext, toolCallId: string) {
+  return { ...ctx.requestTarget, id: ctx.requestTarget.reviewer ? `${ctx.threadId}:${toolCallId}` : toolCallId };
+}
+
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
 const approval =
   (ctx: ToolContext, always: boolean) =>
   (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
     if (autoApprove) return Promise.resolve(true);
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    // A background agent's: asked in its parent's chat, as a background agent's call (no window shows its own).
-    return requestApproval({ id: toolCallId, threadId: (ctx.background && ctx.parent) || ctx.threadId, tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
+    return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -338,14 +352,12 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { option, effort, fast, mode, ...listed } = await modelFor(thread);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
-  const window = appWindow();
   const { id, projectId } = thread;
   const { signal } = entry.controller;
-  // A background agent's waits on the user in its parent's chat, which a notification opens.
-  const shownIn = (thread.role === "background" && thread.parentId && (await store.thread(thread.parentId))) || thread;
-  const notify = (what: string) => notifyWaiting(window, shownIn.id, shownIn.title, what);
+  const { requestTarget, notify } = await requestDestination(thread);
   const ctx: ToolContext = {
     threadId: id,
+    requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
     // A command shipping a task's work, held to the user's GitHub instructions first (agent/shipping.ts gate): refused, or
@@ -353,7 +365,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     approve: async (toolCallId, tool, summary) => (await gate(ctx, tool, summary)) === "pass" || (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return ask({ id: toolCallId, threadId: shownIn.id, ...request }, signal, onChange);
+      return ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange);
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},

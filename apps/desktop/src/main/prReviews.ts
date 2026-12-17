@@ -3,7 +3,11 @@ import { copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
-import { reply } from "./ai";
+import { killTree } from "./agent/agents";
+import { interrupt, reply } from "./ai";
+import { backgroundChatsOf } from "./backgroundChats";
+import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
+import { closeTab, listTabs } from "./browser";
 import { exec } from "./children";
 import { dataFile, store } from "./data";
 import { createWorktree, deleteWorktree, git } from "./git";
@@ -11,9 +15,11 @@ import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
-import { shownWorktrees, stopChat } from "./state";
+import { shownWorktrees } from "./state";
 import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
+import { stopTasksOf } from "./tasks";
+import { closeTerminal } from "./terminal";
 
 const checks = process.argv.includes("--mock-ai");
 
@@ -284,9 +290,11 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
     const changed = files ? `The files it changed:\n\n${files}\n\ncommit_diff shows its changes.` : "It changed no file.";
     const text = `Review commit ${short} (“${run.commit.subject}”) against your instructions: your worktree is checked out at it. ${changed} End with finish_review.`;
     // Its own model, else the one the task's own chat replies with.
-    const model = reviewer.model ?? (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.reviewRun)?.model;
+    const manager = (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.reviewRun && !t.archivedAt);
+    if (!manager) throw new Error("The task chat is no longer available.");
+    const model = reviewer.model ?? manager.model;
     const now = Date.now();
-    const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, mode: "legacy", reviewRun: run.id, ...(model !== undefined && { model }), messages: [userMessage(text, [], now, [])] };
+    const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, mode: "legacy", reviewRun: run.id, reviewFor: manager.id, ...(model !== undefined && { model }), messages: [userMessage(text, [], now, [])] };
     await store.saveThread(chat);
     await reply(chat.id);
   } catch (err) {
@@ -297,6 +305,20 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
 
 const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath ? { path: chat.worktreePath, label: chat.worktreeLabel, branch: chat.worktreeLabel || null, isMain: false } : null);
 
+/** A review owns its tools and any helpers it started, even on cancellation. */
+async function closeReviewTools(chat: string, repo: string | undefined): Promise<void> {
+  stopTasksOf(chat);
+  for (const { tab } of listTabs(chat)) closeTab(tab);
+  for (const id of backgroundChatsOf(chat)) {
+    const child = await store.thread(id);
+    if (!child) continue;
+    await killTree(store, child);
+    for (const { tab } of listTabs(id)) closeTab(tab);
+    if (child.worktreePath) closeTerminal(child.worktreePath);
+    await forgetBackgroundWorktrees(child, repo);
+  }
+}
+
 /**
  * Done (its reply ended, it never started, or it's stopped), by what claimed it: its worktree gone, then its verdict, the one
  * its chat gave if it gave one, else `stopped` (canceled), else none. Till then it's going, so one the app quits meanwhile
@@ -305,6 +327,8 @@ const worktreeOf = (chat: Thread | null): Worktree | null => (chat?.worktreePath
 async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Review): Promise<Review> {
   placeOf.delete(run.id);
   const repo = (await store.projects()).find((p) => p.id === run.projectId)?.path;
+  await closeReviewTools(run.chat, repo).catch((err: unknown) => console.error("couldn't close a review's tools:", err));
+  if (worktree) closeTerminal(worktree.path);
   if (repo && worktree) await deleteWorktree(repo, worktree).catch((err: unknown) => console.error("couldn't remove a review's worktree:", err));
   const given = (await store.thread(run.chat))?.review;
   const verdict: Review = given && given.state !== "running" ? given : (stopped ?? { state: "none" });
@@ -318,7 +342,7 @@ async function finish(run: ReviewRun, worktree: Worktree | null, stopped?: Revie
 async function stop(run: ReviewRun, verdict?: Review): Promise<void> {
   await beginning.get(run.id);
   if (!claim(run)) return;
-  stopChat(run.chat);
+  await interrupt(run.chat);
   await finish(run, worktreeOf(await store.thread(run.chat)), verdict);
 }
 

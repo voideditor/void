@@ -24,7 +24,11 @@ const HOME = path.join(WORK, "home");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "notes");
 const GH_LOG = path.join(WORK, "gh.log");
 const PR_LIST = path.join(WORK, "prs.json");
-const gitHubCommands = () => fs.readFileSync(GH_LOG, "utf8").split("\n").filter((line) => /^pr (?:merge|create) /.test(line));
+const CO_AUTHOR = "Co-authored-by: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
+const MADE_WITH = "Made with [Void](https://void-dispatch.com)";
+// The fake gh logs NUL-separated arguments and an empty argument after each call. Keep the PR body's blank lines.
+const gitHubCommands = () => fs.readFileSync(GH_LOG, "utf8").split("\0\0").map((command) => command.split("\0"))
+  .filter(([group, action]) => group === "pr" && (action === "merge" || action === "create"));
 const setOpenPR = (baseRefName) => {
   const details = { author: { login: "octo" }, title: "Write the notes", isDraft: false, isCrossRepository: false, headRefName: "notes", baseRefName };
   fs.writeFileSync(PR_LIST, JSON.stringify([
@@ -56,7 +60,7 @@ for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirS
 fs.writeFileSync(
   path.join(BIN, "gh"),
   `#!/bin/sh
-echo "$*" >> "${GH_LOG}"
+printf '%s\\000' "$@" "" >> "${GH_LOG}"
 case "$1 $2" in
   "auth token") echo gho_fake ;;
   "config get") echo octo ;;
@@ -225,13 +229,29 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
 
   // ---- propose_push: its card over the input box, the turn waiting on it (Needs you); Not now, its no
   const card = page.locator(".asks-dock .asks");
+  const proposal = () => card.evaluate((c) => {
+    const body = c.querySelector(".asks-body");
+    const markdown = body?.querySelector(":scope > .markdown");
+    return {
+      title: body?.querySelector(":scope > .asks-title")?.textContent,
+      simple: body?.children.length === 2 && !!markdown && !c.querySelector(".asks-about, .asks-pr"),
+      paragraphs: [...(markdown?.querySelectorAll(":scope > p") ?? [])].map((p) => p.textContent),
+      strong: markdown?.querySelector("strong")?.textContent,
+      link: markdown?.querySelector("a")?.getAttribute("href"),
+      buttons: [...c.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
+      primary: c.querySelector(".asks-foot button.primary")?.textContent,
+    };
+  });
+  const matchesProposal = (shown, title, paragraphs, primary) =>
+    shown.simple && shown.title === title && JSON.stringify(shown.paragraphs) === JSON.stringify(paragraphs)
+    && shown.primary === primary && JSON.stringify(shown.buttons) === JSON.stringify([primary, "Not now"]);
   await send(tool("propose_push", { summary: "The notes are written." }));
   await card.waitFor({ timeout: 15000 });
-  const shown = await card.evaluate((c) => ({ title: c.querySelector(".asks-title")?.textContent, about: c.querySelector(".asks-about")?.textContent, said: c.querySelector(".asks-body .markdown")?.textContent?.trim(), buttons: [...c.querySelectorAll(".asks-foot button")].map((b) => b.textContent) }));
+  const shown = await proposal();
   const asked = (await state()).requests.find((r) => r.threadId === ROOT);
   check(
-    shown.title === "Push notes" && shown.about === "1 commit not pushed" && shown.said === "The notes are written." && JSON.stringify(shown.buttons) === JSON.stringify(["Push", "Not now"]) && asked?.kind === "proposal" && (await replying(ROOT)),
-    "propose_push: a card over the input box, Push notes, 1 commit not pushed, what it said; Push, then Not now; its turn waits on it",
+    matchesProposal(shown, "Push notes", ["The notes are written."], "Push") && asked?.kind === "proposal" && (await replying(ROOT)),
+    "propose_push: a card over the input box, Push notes and the summary alone; Push, then Not now; its turn waits on it",
     { shown, asked },
   );
   await card.locator(".asks-foot button", { hasText: "Not now" }).click();
@@ -272,30 +292,66 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await turn(agent.id, tool("bash", { command: "git push origin HEAD" }));
   check(/your Swarm Manager's/.test(callOf(agent.id, "bash")?.error ?? ""), "an agent's push: refused, its Swarm Manager ships", callOf(agent.id, "bash"));
 
-  // ---- propose_create_pr: its card shows the pull request as it'll be opened; Create PR its yes (GitHub connected: at once)
+  // ---- propose_create_pr: its card shows the PR without the attribution footer; Create PR its yes (GitHub connected: at once)
   await tab("Swarm Manager").click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
-  git(TASK, "commit", "--allow-empty", "-qm", "Second change");
-  const create = "gh pr create --base main --title 'Write the notes' --body 'Adds **the notes**.'";
+  const other = "Co-authored-by: Ada <ada@example.com>";
+  const previous = git(TASK, "rev-parse", "HEAD");
+  await send(tool("bash", { command: `git commit --allow-empty -m 'Second change' -m '${other}'` }));
+  const allow = card.getByRole("button", { name: "Allow", exact: true });
+  await allow.waitFor({ timeout: 15000 });
+  const requested = (await state()).requests.find((r) => r.kind === "approval" && r.threadId === ROOT);
+  const displayed = await card.locator(".asks-title").textContent();
+  check(requested?.summary.includes(CO_AUTHOR) && displayed === `Run ${requested.summary}`, "the permission prompt shows the exact command including Void credit", { requested, displayed });
+  await allow.click();
+  await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
+  const message = git(TASK, "log", "-1", "--format=%B");
+  const lines = message.split("\n");
+  check(
+    git(TASK, "rev-parse", "HEAD^") === previous && lines[0] === "Second change" && lines.includes(other) && lines.filter((line) => line === CO_AUTHOR).length === 1,
+    "the agent's commit credits Void once and preserves the other co-author",
+    { message, call: callOf(ROOT, "bash") },
+  );
+
+  const credited = `git -C . commit --allow-empty --message='Already credited' --message='${CO_AUTHOR}'`;
+  await send(tool("bash", { command: credited }));
+  await allow.waitFor({ timeout: 15000 });
+  const again = (await state()).requests.find((r) => r.kind === "approval" && r.threadId === ROOT);
+  check(again?.summary === credited, "a commit that already credits Void is left alone", again);
+  await card.getByRole("button", { name: "Deny", exact: true }).click();
+  await until(async () => !(await replying(ROOT)) && chat(ROOT).messages.at(-1).role === "assistant", 15000);
+  check(git(TASK, "log", "-1", "--format=%B") === message, "declining the command leaves the previous commit untouched");
+
+  const prTitle = "Publish the notes";
+  const description = "Adds **the notes**.";
+  const expectedBody = `${description}\n\n${MADE_WITH}`;
+  await send(tool("propose_create_pr", { title: prTitle, description: expectedBody }));
+  await card.waitFor({ timeout: 15000 });
+  const supplied = await proposal();
+  check(matchesProposal(supplied, prTitle, ["Adds the notes."], "Create PR into main") && !supplied.link, "the preview also omits credit already supplied by the agent", supplied);
+  await card.getByRole("button", { name: "Not now", exact: true }).click();
+  await until(async () => !(await replying(ROOT)) && callOf(ROOT, "propose_create_pr")?.output, 15000);
+
+  const create = `gh pr create --base main --title '${prTitle}' --body '${description}'`;
   await send([
-    tool("propose_create_pr", { title: "Write the notes", description: "Adds **the notes**." }),
+    tool("propose_create_pr", { title: prTitle, description }),
     tool("bash", { command: "git push origin HEAD" }),
     tool("bash", { command: create.replace("base main", "base wrong") }),
     tool("bash", { command: create }),
     tool("bash", { command: create }),
   ].join("\n"));
   await card.waitFor({ timeout: 15000 });
-  const pr = await card.evaluate((c) => ({ title: c.querySelector(".asks-title")?.textContent, about: c.querySelector(".asks-about")?.textContent, prTitle: c.querySelector(".asks-pr-title")?.textContent, description: c.querySelector(".asks-pr .markdown")?.innerHTML ?? "", buttons: [...c.querySelectorAll(".asks-foot button")].map((b) => b.textContent) }));
+  const pr = await proposal();
   check(
-    pr.title === "Create a PR into main" && pr.about === "notes · 2 commits" && pr.prTitle === "Write the notes" && /<strong>the notes<\/strong>/.test(pr.description) && JSON.stringify(pr.buttons) === JSON.stringify(["Create PR", "Not now"]),
-    "propose_create_pr: Create a PR into main, its branch and commits, the pull request's title over its description; Create PR, then Not now",
+    matchesProposal(pr, prTitle, ["Adds the notes."], "Create PR into main") && pr.strong === "the notes" && !pr.link,
+    "Create PR previews the title and formatted description without the attribution footer, with the base in the action",
     pr,
   );
-  await card.locator(".asks-foot button", { hasText: "Create PR" }).click();
+  await card.getByRole("button", { name: "Create PR into main", exact: true }).click();
   await until(async () => !(await replying(ROOT)) && callOf(ROOT, "propose_create_pr")?.output, 15000);
   const opened = callOf(ROOT, "propose_create_pr")?.output;
-  check(opened?.approved === true && opened.into === "main" && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "a yes on Create PR includes its push to origin", opened);
-  check(JSON.stringify(gitHubCommands()) === JSON.stringify(["pr create --base main --title Write the notes --body Adds **the notes**."]) && /propose_create_pr/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR can be opened and only once", gitHubCommands());
+  check(opened?.approved === true && opened.into === "main" && opened.description === expectedBody && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "a yes on Create PR includes its push to origin", opened);
+  check(JSON.stringify(gitHubCommands()) === JSON.stringify([["pr", "create", "--base", "main", "--title", prTitle, "--body", expectedBody]]) && /propose_create_pr/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR can be opened, once, with the full credited body", gitHubCommands());
 
   // The board's list is still empty. The branch query now sees an open PR behind a newer closed one.
   const merge = tool("propose_merge_pr", { summary: "Ready to go." });
@@ -303,7 +359,8 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   setOpenPR("release");
   await send([merge, tool("bash", { command: "gh pr merge 11 --squash" })].join("\n"));
   await card.waitFor({ timeout: 15000 });
-  check((await card.locator(".asks-title").textContent()) === "Merge PR #11 into release", "the current open PR's actual base is shown, even if it differs from Merge into");
+  const initialMerge = await proposal();
+  check(matchesProposal(initialMerge, "Merge PR #11 into release", ["Ready to go."], "Merge PR"), "the merge proposal shows the current open PR's actual base and the summary", initialMerge);
   setOpenPR("next");
   await acceptMerge();
   await until(async () => !(await replying(ROOT)));
@@ -311,10 +368,11 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
 
   await send([merge, tool("bash", { command: "gh pr merge 99 --merge" }), tool("bash", { command: "gh pr merge 11 --squash" }), tool("bash", { command: "git push origin HEAD" })].join("\n"));
   await card.waitFor({ timeout: 15000 });
-  check((await card.locator(".asks-title").textContent()) === "Merge PR #11 into next", "the next proposal uses the fresh target");
+  const retargeted = await proposal();
+  check(matchesProposal(retargeted, "Merge PR #11 into next", ["Ready to go."], "Merge PR"), "the next proposal uses the fresh target", retargeted);
   await acceptMerge();
   await until(async () => !(await replying(ROOT)));
-  check(gitHubCommands().length === 2 && gitHubCommands()[1] === "pr merge 11 --squash" && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
+  check(gitHubCommands().length === 2 && JSON.stringify(gitHubCommands()[1]) === JSON.stringify(["pr", "merge", "11", "--squash"]) && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
 
   // ---- set_task_status done: Done on the board; the user's next message, in progress again
   await turn(ROOT, tool("set_task_status", { status: "done" }));

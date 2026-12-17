@@ -3,6 +3,7 @@ import { redact } from "../envVars";
 import { commandShellName } from "../shellEnv";
 import { run, startTask, stopTask, taskOutput } from "../tasks";
 import { approve, tool, type ToolContext, type WorktreeContext } from "./context";
+import { withCredit } from "./gitCommands";
 import { commandEnded, shown } from "./reports";
 
 /** The project's environment variables: commands get them, and their values are hidden from what they print. */
@@ -18,7 +19,8 @@ export function shellTools(ctx: WorktreeContext) {
         timeout_seconds: z.number().int().min(1).max(600).optional().describe("Default 120"),
         run_in_background: z.boolean().optional(),
       }),
-      execute: async ({ command, timeout_seconds = 120, run_in_background }, { toolCallId }) => {
+      execute: async ({ command: requested, timeout_seconds = 120, run_in_background }, { toolCallId }) => {
+        const command = withCredit(requested);
         await approve(ctx, toolCallId, "bash", command);
         const vars = await envOf(ctx);
         if (!run_in_background) return redact(await run(command, ctx.cwd, timeout_seconds * 1000, ctx.signal, vars), vars);

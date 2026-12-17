@@ -134,7 +134,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       if (!inner) return null;
       return { message: inner.querySelector(".message .message-text")?.innerText ?? null, column: [...inner.children].map((c) => c.classList[0]), reply: inner.querySelector(":scope > .reply")?.innerText ?? null };
     });
-  const SAID = "A new instance of this agent will run automatically when you submit changes for review.";
+  const SAID = "The Swarm Manager can ask this reviewer to run tests and check your changes. You’ll see its findings in Runs.";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name; Back, then its tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar

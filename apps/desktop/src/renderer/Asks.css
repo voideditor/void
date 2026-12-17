@@ -74,29 +74,14 @@
   line-height: var(--leading-md);
 }
 
-/* A pull request proposed: as it'll be opened, its title (500) over its description, in a block of its own (--border, --radius-md). */
-.asks-pr {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-.asks-pr-title {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  line-height: var(--leading-md);
+/* A long target branch can wrap without pushing Not now out of the card. */
+.asks-foot .proposal-action {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto;
+  min-height: var(--control-md);
   overflow-wrap: anywhere;
-}
-
-.asks-pr > .markdown {
-  color: var(--muted);
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
+  white-space: normal;
 }
 
 /* A plugin's tool: its input, as it's to be given. */

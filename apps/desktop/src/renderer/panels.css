@@ -109,7 +109,8 @@
   white-space: nowrap;
 }
 
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close:not(:hover) {
+/* Keep the fill on the button so it appears with the icon. Hovering the button itself deepens the fill. */
+.main-tab-close {
   background-color: var(--hover);
 }
 

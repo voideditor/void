@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Cloud, LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
+import { LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, X, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useLayoutEffect, useRef, type HTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import type { AgentThread, Review } from "../shared/types";
@@ -24,8 +24,6 @@ export interface AgentTab {
   onPick: () => void;
   /** None on someone else's task, which is only read. */
   onClose?: (() => void) | undefined;
-  /** A reviewer's: its last verdict, and whether it reviews every pull request in the cloud too. */
-  reviewer?: { review?: Review | undefined; cloud: boolean } | undefined;
   menu?: MenuEntry[] | undefined;
   /** Its branch's lines since it left its base, committed or not (its Changes tab's All): at its end, while there are any. */
   lines?: Lines | undefined;
@@ -79,14 +77,12 @@ export function MainTabs({ mode, view, manager = false, menu, lines, onChange, o
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="The chat, as a spec or a conversation, its agents, or its past reviews" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, onPick, onClose, reviewer, menu: entries, lines: counts }) => {
+        {tabs.map(({ key, value, label, onPick, onClose, menu: entries, lines: counts }) => {
           const tab = (
             <TabItem
               key={key}
               value={value}
               label={label}
-              icon={reviewer && reviewerIcon(reviewer.review)}
-              after={reviewer?.cloud && <Cloud size={12} className="reviewer-cloud" aria-label="Reviews every PR" />}
               selected={value === view}
               onPick={onPick}
               onClose={onClose}
@@ -110,9 +106,8 @@ interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   ref?: Ref<HTMLDivElement>;
   value: string;
   label: string;
-  /** Before its words (a reviewer's magnifier), and after them (its cloud). */
+  /** Before its words (a bot's page's tabs': Instructions, Runs). */
   icon?: ReactNode;
-  after?: ReactNode;
   selected: boolean;
   onPick: () => void;
   onClose?: (() => void) | undefined;
@@ -160,7 +155,7 @@ function useFitted(counts: { added: number; removed: number } | null) {
   return ref;
 }
 
-export function TabItem({ value, label, icon, after, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
+export function TabItem({ value, label, icon, selected, onPick, onClose, lines, ...trigger }: TabItemProps) {
   // Its branch's lines, once it has some: no zero said (+4 alone, −3 alone).
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
   const fitted = useFitted(counts);
@@ -173,7 +168,6 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
       <Tabs.Trigger value={value} className="main-tab" data-view={value} onMouseDown={(e) => e.preventDefault()} onClick={onPick}>
         {icon}
         <span className="label">{label}</span>
-        {after}
       </Tabs.Trigger>
       {(onClose || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>

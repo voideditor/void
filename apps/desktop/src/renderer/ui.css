@@ -1411,9 +1411,8 @@
 }
 
 /*
- * A pane's bar under its tabs (docs/design.md, The side column; A task): Changes' (ChangesBar: what shows, its files, its
- * lines at its right) and a reviewer's (ReviewerBar: when it reviews, where it runs, Save to project at its right). 36
- * tall over its line, its pills in --text; never wrapping, a long pill cut short first.
+ * A pane's bar under its tabs (docs/design.md, The side column): Changes' (ChangesBar: what shows, its files, its lines at
+ * its right). 36 tall over its line, its pills in --text; never wrapping, a long pill cut short first.
  */
 .review-bar {
   display: flex;
@@ -1437,12 +1436,6 @@
 .review-bar .pill-label {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* A reviewer's Save to project: a bar's action, at its right end. */
-.review-bar > .reviewer-save {
-  flex: none;
-  margin-left: auto;
 }
 
 /*

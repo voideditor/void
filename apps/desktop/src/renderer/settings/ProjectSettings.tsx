@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import type { Project } from "../../shared/types";
 import { api } from "../api";
 import { updateState, useAppState, useUpdateState } from "../queries";
-import { WHEN } from "../ReviewerBar";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { BotIcon, botColor } from "../ui/BotIcon";
 import { showError } from "../ui/ErrorPopups";
@@ -146,8 +145,6 @@ function RepoSettings({ projectId }: { projectId: string }) {
         items={saved.map((r) => ({
           id: r.id,
           name: r.name,
-          // One saved from a task's reviewers: when it reviews, in every task.
-          ...(r.when && { detail: WHEN[r.when].label }),
           icon: <BotIcon color={botColor(r.id, saved)} />,
           onRemove: removing(r.name, () => update(() => api.deleteRepoReviewer(r.id))),
         }))}

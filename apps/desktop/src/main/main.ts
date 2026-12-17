@@ -6,7 +6,7 @@ import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { branchTurnEnded, branchWorkStopped } from "./agent/branches";
 import { terminalRan } from "./agent/reports";
-import { liveReply, onReplyEnded, registerAiIpc, replyFailed, replyingThreads } from "./ai";
+import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
 import { browserHandlers } from "./browser";
@@ -22,14 +22,13 @@ import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
-import { registerReviews } from "./reviewers";
 import { reviewEnded, replyEnded as shipReplyEnded, shipHandlers, watchRounds } from "./ship";
 import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { handleShortcuts } from "./shortcuts";
 import { skillHandlers } from "./skills";
-import { say, stateChanged } from "./state";
+import { stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished } from "./taskLife";
@@ -55,12 +54,10 @@ const NAME = "Void";
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   recurring.start(makeRecurring);
   const ai = await registerAiIpc(store, stateChanged);
-  registerReviews({ say, replying: replyingThreads, failed: replyFailed });
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says; a reviewer's
-    // reply ended, its Review's round over once every one's in, what failed sent back to its swarm (reviewLoop.ts).
+    // What ships its task (ship.ts): its turn over, its step asked done and its next taken, as its mode says.
     void shipReplyEnded(threadId).then(stateChanged, (err: unknown) => console.error("Shipping a task failed:", err));
     // The agents' reports held for it as it replied, and a branch's agent's own (agent/reports.ts, agent/branches.ts).
     void branchTurnEnded(threadId, outcome).catch((err: unknown) => console.error("An agent's report failed:", err));

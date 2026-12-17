@@ -33,12 +33,10 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     onPick: () => openThread(chat.id),
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path, label) : actions.remove(chat.id, label)),
-    reviewer: chat.role === "reviewer" ? { cloud: !!chat.cloudBot, review: chat.review } : undefined,
   });
-  const reviewing = (a: AgentChat) => a.chat.role === "reviewer";
   const all = agentChats ?? [];
-  // Named as links to them are too (tabNameOf): Agent 1, 2…, then Reviewer 1, 2…
+  // Named as links to them are too (tabNameOf): Agent 1, 2…
   const names = tabNames(all);
-  return [...all.filter((a) => !reviewing(a)), ...all.filter(reviewing)].map((a) => toTab(a, names.get(a.chat.id) ?? ""));
+  return all.map((a) => toTab(a, names.get(a.chat.id) ?? ""));
 }
 

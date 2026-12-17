@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { AppState, Message, Project, Thread, Worktree } from "../shared/types";
+import { isHiddenChat, type AppState, type Message, type Project, type Thread, type Worktree } from "../shared/types";
 import { interrupt, replyingThreads, replyStarts, specSent } from "./ai";
 import { cloudState, remoteTasks } from "./cloud";
 import { repoOf } from "./cloudSync";
@@ -38,7 +38,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
     else w.path = from;
     away.add(w.path);
   }
-  const chats = threads.filter((t) => t.projectId === project.id && !t.reviewRun);
+  const chats = threads.filter((t) => t.projectId === project.id && !isHiddenChat(t));
   for (const t of chats) {
     if (t.worktreePath !== null && !worktrees.some((w) => w.path === t.worktreePath)) worktrees.push({ path: t.worktreePath, label: t.worktreeLabel, branch: null, isMain: false });
   }
@@ -115,8 +115,8 @@ export function loadState(): Promise<AppState> {
     const known = new Set([...shown, ...teamProjects().map((r) => r.id)]);
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
-    // A PR review's chat shows only in its task's Past Reviews.
-    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !t.reviewRun).sort((a, b) => a.createdAt - b.createdAt);
+    // A PR review's chat shows only in its task's Past Reviews; a reviewer agent's from before, nowhere.
+    const threads = allThreads.filter((t) => (t.projectId === null || shown.has(t.projectId)) && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs, ship] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), shipState()]);
@@ -132,8 +132,9 @@ export function loadState(): Promise<AppState> {
       cloud: cloudState(),
       remoteTasks: remoteTasks(),
       recurring: inShown(recurrings),
-      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own.
-      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local")),
+      // Those that ran in the cloud (made before it was off) are kept, but out of the app for now: it shows its own. So are
+      // those saved from a task's reviewer agent, from while tasks had those (`when`).
+      repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
       reviewRuns: inShown(runs),
       ship,
     });
@@ -181,7 +182,7 @@ export async function say(threadId: string, text: string): Promise<void> {
   const sent = await store
     .update(threadId, (thread) => {
       const now = Date.now();
-      // The app's words, not the user's: no reviewer's memory (repoReviewers.ts).
+      // The app's words, not the user's (Message.app).
       const message: Message = { ...userMessage(text, [], now, thread.messages), app: true };
       thread.messages.push(message);
       thread.updatedAt = now;

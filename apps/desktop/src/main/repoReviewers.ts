@@ -1,15 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { titled } from "../shared/instructions";
-import type { RepoReviewer, ReviewWhen, Thread } from "../shared/types";
+import type { RepoReviewer } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloud";
-import { dataFile, store } from "./data";
-import { forget, keep } from "./reviewerFiles";
-import { makeReviewer } from "./reviewers";
+import { dataFile } from "./data";
 
 /**
  * The projects' PR reviewers (repo-reviewers.json; docs/design.md, PR reviewers): each reviews every commit in its project's
  * tasks, a pull request or not, made before it or after, here (prReviews.ts). Those that reviewed every pull request in the
  * cloud (pr, its bot) are kept, but out of the app's state (state.ts), and none's made: the cloud's out of the app for now.
+ * So are those saved from a task's reviewer agent (`when`), from while tasks had those: never run (localOf).
  */
 const file = dataFile<RepoReviewer[]>("repo-reviewers.json", () => []);
 
@@ -51,91 +50,13 @@ export async function setInstructions(id: string, instructions: string): Promise
 /** A new project's own: Code quality, UI quality and Flash. */
 export const addDefaults = (projectId: string): Promise<void> => add(...DEFAULTS.map((r) => ({ ...r, projectId })));
 
-/** A project's PR reviewers that run here: each reviews every commit (one saved from a task's reviewers is every task's instead). */
+/** A project's PR reviewers that run here: each reviews every commit (not one saved from a task's reviewer agent, `when`). */
 export const localOf = async (projectId: string): Promise<RepoReviewer[]> => (await list()).filter((r) => r.projectId === projectId && r.runs.kind === "local" && !r.when);
 
-/** A project's tasks going on: each its Swarm Manager, its worktree's first chat with no role (not an agent's branch's, nor archived). */
-async function swarmManagers(projectId: string): Promise<Thread[]> {
-  const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
-  const managers = new Map<string, Thread>();
-  for (const t of [...threads].sort((a, b) => a.createdAt - b.createdAt)) {
-    const where = t.worktreePath;
-    if (t.projectId !== projectId || !where || t.role || t.archivedAt || t.unassigned) continue;
-    if (!Object.hasOwn(layout.branches, where) && !layout.archivedWorktrees.includes(where) && !managers.has(where)) managers.set(where, t);
-  }
-  return [...managers.values()];
-}
-
-/** A copy of `saved` in the task of `manager`, unless it has one: its instructions, when it reviews and its model. */
-async function copyInto(manager: Thread, saved: RepoReviewer): Promise<void> {
-  const has = (await store.threads()).some((t) => t.repoReviewer === saved.id && t.worktreePath === manager.worktreePath);
-  if (!has) await makeReviewer(manager, saved.instructions, false, { ...(saved.when && { when: saved.when }), ...(saved.model && { model: saved.model }), saved: saved.id });
-}
-
-/**
- * A task's reviewer saved to its project (its bar's Save to project; docs/design.md, A task), or saved again: its folder
- * (reviewerFiles.ts: its instructions, and what was said to it in its chat as a memory, never the chat), when it reviews
- * and its model. Saved the first time, it becomes the saved one's copy, and every other task going on in the project gets
- * one, as each new one will (forNewSwarm); saved again (from any copy), every copy reviews as it says (its folder) and on its
- * model from then on.
- */
-export async function save(from: Thread, name: string, instructions: string): Promise<void> {
-  if (!from.projectId) throw new Error("Only a project's reviewer can be saved to it.");
-  const kept = (await list()).find((r) => r.id === from.repoReviewer);
-  const saved: RepoReviewer = {
-    id: kept?.id ?? randomUUID(),
-    projectId: from.projectId,
-    name: kept?.name ?? name,
-    instructions,
-    runs: { kind: "local" },
-    when: from.reviewWhen ?? "done",
-    from: kept?.from ?? from.id,
-    ...(from.model !== undefined && { model: from.model }),
-  };
-  await keep(saved.id, instructions, from);
-  await file.change((all) => (kept ? all.map((r) => (r.id === saved.id ? saved : r)) : [...all, saved]));
-  if (!kept) {
-    await store.update(from.id, (t) => void (t.repoReviewer = saved.id));
-    for (const manager of await swarmManagers(saved.projectId)) if (manager.worktreePath !== from.worktreePath) await copyInto(manager, saved);
-    return;
-  }
-  // Every copy on its model now (what it checks is its folder's, which every copy's reviews read).
-  const { model } = saved;
-  if (model === undefined) return;
-  for (const copy of (await store.threads()).filter((t) => t.repoReviewer === saved.id && t.id !== from.id)) await store.update(copy.id, (t) => void (t.model = model));
-}
-
-/** When a task's reviewer reviews: its saved one's too, and so every copy of it. */
-export async function setWhen(reviewer: Thread, when: ReviewWhen): Promise<void> {
-  const id = reviewer.repoReviewer;
-  const set = (t: Thread) => {
-    if (when === "pr") t.reviewWhen = "pr";
-    else delete t.reviewWhen;
-  };
-  if (id) await file.change((all) => all.map((r) => (r.id === id ? { ...r, when } : r)));
-  const copies = id ? (await store.threads()).filter((t) => t.repoReviewer === id) : [reviewer];
-  for (const t of copies) await store.update(t.id, set);
-}
-
-/** A new task's copies of its project's saved reviewers (those saved from tasks'). */
-export async function forNewSwarm(manager: Thread): Promise<void> {
-  for (const saved of (await list()).filter((r) => r.projectId === manager.projectId && r.when && r.runs.kind === "local")) await copyInto(manager, saved);
-}
-
-/** Taken off its project: a bot it had in the cloud gone; a task's reviewer agents copied from it (before they weren't) that never ran go, the others stay theirs alone. */
+/** Taken off its project: a bot it had in the cloud gone too. */
 export async function remove(id: string): Promise<void> {
   const saved = (await list()).find((r) => r.id === id);
   if (!saved) return;
   if (saved.runs.kind === "pr") await deleteBot(saved.runs.bot).catch(() => {});
   await file.change((all) => all.filter((r) => r.id !== id));
-  await forget(id);
-  for (const t of (await store.threads()).filter((thread) => thread.repoReviewer === id)) {
-    // A copy that never replied (its instructions its only message) goes; the one it was saved from, and any that ran, stay.
-    if (t.id !== saved.from && !t.messages.some((m) => m.role === "assistant")) await store.deleteThread(t.id);
-    else
-      await store.update(t.id, (thread) => {
-        delete thread.repoReviewer;
-        delete thread.cloudBot;
-      });
-  }
 }

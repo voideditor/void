@@ -2,7 +2,6 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, ChatRole, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, Skill, SkillId, SortableKind, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { ShipMode, ShipSettings, TakenStep } from "./ship";
-import type { ReviewWhen } from "./types";
 import type { WorktreeMode } from "./worktreeMode";
 
 /**
@@ -98,10 +97,6 @@ export interface Api {
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (Past Reviews). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
-  /** A task's reviewer saved to its project (every task's there, as it reviews), or saved again: its memories too, never its chat. */
-  saveReviewer: (threadId: string) => Promise<AppState>;
-  /** When a task's reviewer reviews (its saved one's, and every copy's, too). */
-  setReviewerWhen: (threadId: string, when: ReviewWhen) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (Past Reviews). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Configurations): on at first. */

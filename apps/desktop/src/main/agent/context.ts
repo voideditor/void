@@ -13,8 +13,6 @@ export interface PromptContext {
   instructions: string | null;
   /** Spec mode: the user reads only what the tools show under each item. */
   spec: boolean;
-  /** Chat mode's spec: a Markdown file the user writes in their own editor. */
-  specFile: string | null;
   lead: TaskLead | null;
   /** One of a task's agents, on a branch of its own: its Swarm Manager reads its last reply. */
   branch: boolean;

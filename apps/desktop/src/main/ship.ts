@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { atWork } from "../shared/kanban";
 import { gated, nextStep, roundsOf, settingValue, SHIP, SHIP_ASKS, STEP_NAMES, STEPS, takerOf, workOf, yours, type ShipMarks, type ShipSeen, type ShipWork, type TakenStep } from "../shared/ship";
-import { isSideChat, type SkillId, type Thread } from "../shared/types";
+import { isHiddenChat, isSideChat, type SkillId, type Thread } from "../shared/types";
 import { replyingThreads, specSent } from "./ai";
 import { store } from "./data";
 import { git } from "./git";
@@ -10,8 +10,7 @@ import type { Handlers } from "./ipc";
 import { userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import { pendingRequests } from "./requests";
-import { roundOver, startRound } from "./reviewLoop";
-import { taskOf } from "./reviewers";
+import { roundOver, startRound, taskOf } from "./reviewLoop";
 import { markTask, menuOpened, pickMode, setSetting, shipState } from "./shipStore";
 import { skillText } from "./skills";
 import { loadState, shownWorktrees, stateChanged } from "./state";
@@ -65,10 +64,8 @@ async function workAt({ project, repo, worktree, chats }: Task): Promise<ShipWor
   const paths = [worktree, ...new Set(chats.flatMap((c) => (c.worktreePath && c.worktreePath !== worktree ? [c.worktreePath] : [])))];
   const listed = (await shownWorktrees(project)).filter((w) => paths.includes(w.path));
   const [statuses, bots] = await Promise.all([projectStatus(repo, listed), repoReviewers.localOf(project.id)]);
-  // Someone a round asks: its project's reviewers, its reviewer agents (those of its pull request once it's open).
-  const open = statuses[worktree]?.merge === "pr-open";
-  const reviewers = bots.length > 0 || chats.some((c) => c.role === "reviewer" && !c.cloudBot && (c.reviewWhen !== "pr" || open));
-  return { ...workOf(statuses, worktree, paths, reviewers), agents: paths.slice(1).some((p) => statuses[p]?.merge === "unmerged") };
+  // Someone a round asks: its project's PR reviewers that review here.
+  return { ...workOf(statuses, worktree, paths, bots.length > 0), agents: paths.slice(1).some((p) => statuses[p]?.merge === "unmerged") };
 }
 
 /** What a step asked by itself says, and the skill it follows: your click's words (ShipButton's act). */
@@ -118,7 +115,7 @@ async function goOn(worktree: string, projectId: string): Promise<void> {
   if (move.by === "ask") return take(at, move.step, work);
   if (move.by !== "round") return;
   if (move.clicked) await markTask(worktree, over);
-  if (await startRound(worktree, projectId, { settings: move.clicked ? null : settings[mode], pr: work.open !== null })) changed(worktree);
+  if (await startRound(worktree, projectId, move.clicked ? null : settings[mode])) changed(worktree);
 }
 
 /** What a task's turn over leads to: nothing (none next, or yours), a round (your click's, or by itself), or a step asked of its swarm. */
@@ -163,7 +160,7 @@ export function watchRounds(): void {
   setInterval(() => void look(), ROUNDS_EVERY);
 }
 
-/** A reviewer's reply ended, or a project reviewer's verdict came: the task's round may be over, and then its next step's taken. */
+/** A project reviewer's verdict came (or a round going's looked at): the task's round may be over, and then its next step's taken. */
 export function reviewEnded(task: string): Promise<void> {
   return inOrder(async () => {
     const projectId = await projectOf(task);
@@ -174,15 +171,14 @@ export function reviewEnded(task: string): Promise<void> {
 }
 
 /**
- * A chat's reply ended. A reviewer agent's: its task's round may be over. Another of the task's, the last at work: its turn's
- * over, so the step it was asked is done (Review's once its round's begun), and its next's taken, as the mode says.
+ * A chat's reply ended. A task's, the last at work: its turn's over, so the step it was asked is done (Review's once its
+ * round's begun), and its next's taken, as the mode says.
  */
 export async function replyEnded(threadId: string): Promise<void> {
   const thread = await store.thread(threadId);
-  const found = thread && !thread.reviewRun ? await taskOf(thread) : null;
+  const found = thread && !isHiddenChat(thread) ? await taskOf(thread) : null;
   if (!thread?.projectId || !found?.root) return;
   const { task } = found;
-  if (thread.role === "reviewer") return reviewEnded(task);
   const { projectId } = thread;
   // It may have opened or merged a pull request: the repository's are read again.
   forgetPullRequests();
@@ -212,7 +208,7 @@ export async function shipLines(worktree: string | null): Promise<string[]> {
   return [
     `This task's work is shipped with the green button over the user's input box, in the mode they picked, ${SHIP[mode].name} (${SHIP[mode].description}): after your work, ${names(steps)}.`,
     itself.length > 0 ? `${names(itself)}: taken by the app as soon as your turn's over (your agents all done); the rest the user clicks.` : "The user clicks each step.",
-    "Review is the app's: a round of all your reviewers (your reviewer agents, given your work, and the project's reviewers, given your newest commit); what fails comes to you as a message. Commit your work before your turn ends: the project's reviewers review commits.",
+    "Review is the app's: a round of all your reviewers, the project's PR reviewers, each given your newest commit; what fails comes to you as a message. Commit your work before your turn ends: they review commits.",
     SHIP[mode].auto && set.fix ? `Fix failures is on: fix what a round finds, and commit; once your turn's over it's reviewed again, ${roundsOf(set)} rounds at most.` : "What a round finds, say; don't fix it unless the user asks.",
     ...(gated(mode) ? [set.anyway ? `${last} is asked of you whatever the reviews say (anyway is on).` : `${last} is asked of you only once the reviews pass.`] : []),
     ...reviewLines(marks[worktree], await workSign(worktree)),

@@ -95,12 +95,12 @@ export function flowOf(mode: ShipMode, settings: ShipSettings): ShipFlow {
 
 /**
  * A task's Review as its button last had it (main/reviewLoop.ts), for the work it saw (`sign`, signOf) and its commit: a
- * round going (its number, counting rounds failed in a row; its reviewer agents and its project's reviewers asked; whether
+ * round going (its number, counting rounds failed in a row; its project's PR reviewers asked; whether
  * what fails goes back to be fixed, and whether it's its mode's last); a round done (who failed it: none, it passed); or
  * Review skipped by you.
  */
 export type ReviewMark =
-  | { state: "going"; n: number; sign: string; head: string; at: number; agents: string[]; bots: string[]; fix: boolean; last?: true }
+  | { state: "going"; n: number; sign: string; head: string; at: number; bots: string[]; fix: boolean; last?: true }
   | { state: "done"; n: number; sign: string; head: string; failed: string[] }
   | { state: "skipped"; sign: string };
 
@@ -133,7 +133,7 @@ export interface ShipWork {
   /** Its own pull request, open. */
   open: { number: number } | null;
   merged: boolean;
-  /** Someone Review asks: its project's reviewers, or its own reviewer agents. */
+  /** Someone Review asks: its project's PR reviewers that review here. */
   reviewers: boolean;
   /** Its branch's newest commit, and its work as a round sees it (signOf); none off a branch. */
   head: string | null;

@@ -288,7 +288,7 @@ function taskActions(s: Shell) {
     },
     /** An archived task's chat shown as it is, only to read (its bar's Restore or Reopen brings it back). */
     viewChat: (threadId: string) => s.openThread(threadId),
-    /** A chat deleted, asked first: "Delete Reviewer 1?" (`name`, its tab's), or "Delete “its title”?". */
+    /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;

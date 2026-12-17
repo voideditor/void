@@ -8,7 +8,6 @@ import { emit, type Handlers } from "./ipc";
 import { branchName, userMessage } from "./messages";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
-import { runReviewers } from "./reviewers";
 import { shownWorktrees, stopChat } from "./state";
 import { branchRefs, commitFiles, defaultBranchOf } from "./status";
 import type { StoredProject } from "./store";
@@ -261,22 +260,18 @@ async function botsOf(task: string): Promise<{ bots: RepoReviewer[]; head: strin
 }
 
 /**
- * A task's reviewers, all those that review here (run_reviewers): its own reviewer agents (reviewers.ts), given its changes
- * since its base branch, and its project's, asked of its newest commit; each one's verdict once it's given, or as it is at the
- * time limit (or once its branch has gone on past the commit asked).
+ * A task's reviewers, all its project's that review here (run_reviewers), asked of its newest commit: each one's verdict once
+ * it's given, or as it is at the time limit (or once its branch has gone on past the commit asked).
  */
-export async function reviewTask(task: string, names: string[] | undefined, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
-  const { bots, head } = names?.length ? { bots: [], head: "" } : await botsOf(task);
-  const own = await runReviewers(task, names, signal, timeoutMs).catch((err: unknown) => {
-    if (bots.length > 0 && err instanceof Error && err.message.startsWith("No reviewer")) return [];
-    throw err;
-  });
+export async function reviewTask(task: string, signal: AbortSignal, timeoutMs: number): Promise<{ name: string; verdict: Review }[]> {
+  const { bots, head } = await botsOf(task);
+  if (bots.length === 0) throw new Error("No reviewer to ask: this task's project has no PR reviewers (one's made in its board's box, its Makes PR reviewer).");
   const end = Date.now() + timeoutMs;
   for (;;) {
     const runs = await reviewRuns.list();
     const theirs = bots.map((b) => ({ name: b.name, verdict: runs.find((run) => run.reviewerId === b.id && run.commit.sha === head)?.review ?? { state: "none" as const } }));
-    const moved = head !== "" && (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() !== head;
-    if (theirs.every((v) => v.verdict.state !== "running" && v.verdict.state !== "none") || moved || Date.now() > end || signal.aborted) return [...own, ...theirs];
+    const moved = (await git(task, "rev-parse", "HEAD").catch(() => "")).trim() !== head;
+    if (theirs.every((v) => v.verdict.state !== "running" && v.verdict.state !== "none") || moved || Date.now() > end || signal.aborted) return theirs;
     await delay(1000);
   }
 }

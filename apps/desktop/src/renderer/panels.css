@@ -453,8 +453,8 @@
 }
 
 /*
- * A reviewer's verdict (docs/design.md, A task; a PR review's, Past Reviews): a magnifier, a check (--added) once it passed
- * the work, a cross (--removed) once it failed it. On a tab, 6 before its words, as any icon on a tab is (a bot's Runs').
+ * A PR review's verdict (docs/design.md, Past Reviews): a magnifier, a check (--added) once it passed the work, a cross
+ * (--removed) once it failed it. An icon on a tab, 6 before its words (a bot's page's).
  */
 .reviewer-icon,
 .tab-icon {
@@ -462,7 +462,7 @@
   color: var(--muted);
 }
 
-.main-tab > :is(.reviewer-icon, .tab-icon) {
+.main-tab > .tab-icon {
   margin-right: 6px;
 }
 
@@ -478,11 +478,6 @@
 .bot-icon {
   flex: none;
   color: var(--muted);
-}
-
-.reviewer-cloud {
-  margin-left: 6px;
-  color: var(--faint);
 }
 
 /*

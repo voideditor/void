@@ -100,7 +100,7 @@ function workLines(ctx: PromptContext): string[] {
     ...(ctx.cwd === null ? [] : ["When you mention a file, give its path from the worktree in backticks, with :line for a line (e.g. `src/app.ts:42`): the app links it to the file."]),
     ...(lead ? [...LEAD_LINES, ...(ctx.lead?.ship ?? [])] : []),
     ...(ctx.branch ? ["You're one of a task's agents, on a branch of your own: when you end a turn the task's Swarm Manager began, it gets your last reply as your report, to tell the user of your work, so end with what you did, and your preview's link if you made one."] : []),
-    ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines(ctx.specFile)),
+    ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines()),
     lead
       ? `For what needs no branch (research across many files, a review, a check), start background agents with the agent tool: several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`
       : `Start background agents (the agent tool) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, in the background where you can go on meanwhile. ${SUBAGENT_REPORTS}`,
@@ -153,15 +153,8 @@ function specLines(folder: boolean, lead: boolean): string[] {
   ];
 }
 
-function chatLines(specFile: string | null): string[] {
+function chatLines(): string[] {
   return [
-    ...(specFile
-      ? [
-          `The user works from a spec: one Markdown file (${specFile}), which they write and edit in their own editor. Their first message is what it said when they started; what they type to you later is added to it, under Follow-ups.`,
-          "Each time they save it, you get a message with the lines they changed (+ put in, - taken out): do what changed. Don't edit the file yourself unless they ask.",
-          "They read your replies here, in the chat: say what you did and what you need from them.",
-        ]
-      : []),
     "The user's messages are numbered ([text 3] …): each is what they say to you, whether they ask you something or ask you to do something.",
     "When a choice is the user's to make, ask with ask_user_options; when you can't go on without them, end with ask_user_text.",
     "When a picture says it better than words (a diagram, a chart, a mockup), draw it with show_widget.",

@@ -176,7 +176,7 @@ function prTabOf(shell: ShellModel, place: PrPlace | null): PrTab | null {
   const { shownAgent } = headerOf(shell);
   if (!shownAgent) return { key: place.task, worktree: place.task, paths: [place.task, ...place.branches.map((b) => b.path)], agent: null, idle: place.done };
   const worktree = shownAgent.branch?.path ?? shownAgent.chat.worktreePath;
-  if (shownAgent.chat.role === "reviewer" || !worktree) return null;
+  if (!worktree) return null;
   const { id } = shownAgent.chat;
   const agents = (shell.agentChats ?? []).filter((a) => a.chat.role !== "reviewer");
   const idle = !shell.state.replying.includes(id) && !shell.state.requests.some((r) => r.threadId === id);

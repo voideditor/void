@@ -3,14 +3,14 @@
   overflow: hidden;
 }
 
-/* In from the column's edges as Changes' rows are, with as much room before its chevron as after its last part. Pointed at, or
-   while its right-click menu is open, --hover behind it (ui.css). */
+/* In from the column's edges as Changes' rows are (at its right, its list's scrollbar's room: styles.css), with as much room
+   before its chevron as after its last part. Pointed at, or while its right-click menu is open, --hover behind it (ui.css). */
 .file-node {
   display: flex;
   align-items: center;
   gap: 5px;
   height: var(--control-sm);
-  margin: 0 6px;
+  margin: 0 0 0 6px;
   padding-right: var(--inset-row);
   border-radius: var(--radius-sm);
   white-space: nowrap;

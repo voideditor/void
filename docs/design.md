@@ -23,6 +23,17 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   `scroll-padding-block`), never under it. Its room at its ends is its own (padding, inside it), so a fade runs right to
   its edge, nothing blank between it and what's past it (the line under a list, its menu's edge). Checks
   measure it.
+- **Nothing moves for a scrollbar.** A box that scrolls up and down keeps its scrollbar's room at its right
+  (`--scrollbar-size`, 10), shown or not (`scrollbar-gutter: stable`: one list of them, `styles.css`), so nothing in it
+  moves or wraps again as it starts or stops scrolling (grown, the window made shorter, a field typed past its most). The
+  room's taken from its own at its right (its padding there less 10): what's in it is as far in from its right as from its
+  left, lined up with what's outside it (a chat's column with its input box, a board's rows with its task box, Settings'
+  column in the page's middle). With less than 10 of its own there, what's in it ends 10 in, and so do its neighbors (the
+  sidebar's rows, Settings' column's, 8 in from their left; a searched list's entries, short of its search). Not a
+  menu, a pill's list or a select, whose entries don't change while they're open, nor a short list or text read once that
+  doesn't change while shown (CI's files, an error's words): room kept would only be a blank strip at their right. Nor
+  what scrolls sideways only (the tabs' bars' scrollbar floats over them; a reply's table's comes only as the chat's
+  narrowed past it). Checks measure it (`e2e/scrollbar-room.js`).
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
@@ -1672,4 +1683,5 @@ their white background for legibility. Navigation is text, and article listings 
 ## Checking a change
 
 Its sizes, corners and type are tokens; it uses the components above; its words sit on whole pixels; what's scrolled to
-is clear of its area's fades; it looks right light and dark. After a build, `node apps/desktop/scripts/tour.js <folder>` captures every screen, light and dark, to look over.
+is clear of its area's fades; a box that scrolls keeps its scrollbar's room (in `styles.css`'s list); it looks right light
+and dark. After a build, `node apps/desktop/scripts/tour.js <folder>` captures every screen, light and dark, to look over.

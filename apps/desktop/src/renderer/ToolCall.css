@@ -86,11 +86,12 @@
   color: var(--muted);
 }
 
-/* A command's output, as it printed it: its words in --font-mono, scrolling past 320 (a command's runs long). */
+/* A command's output, as it printed it: its words in --font-mono, scrolling past 320 (a command's runs long), its scrollbar's
+   room out of its room at its right (styles.css). */
 .tool-call-output {
   max-height: 320px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
   overflow: auto;
   font-family: var(--font-mono);
   white-space: pre-wrap;
@@ -228,9 +229,11 @@
   margin: 0 auto;
 }
 
+/* Its scrollbar's room out of its room at its right (styles.css). */
 .pinned-plan .todo-list {
   max-height: 168px;
   overflow-y: auto;
+  padding-right: calc(12px - var(--scrollbar-size));
 }
 
 /* What a compacted chat was, an agent's report (a branch's agent's, a subagent's), and what a command run from a reply printed,

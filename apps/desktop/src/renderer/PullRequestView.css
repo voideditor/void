@@ -93,11 +93,12 @@
   overflow: auto;
 }
 
+/* Its scroller's (.pr-tab-content's) scrollbar's room out of its room at its right (styles.css). */
 .pr-conversation {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: var(--inset);
+  padding: var(--inset) calc(var(--inset) - var(--scrollbar-size)) var(--inset) var(--inset);
 }
 
 .pr-comment,
@@ -240,14 +241,14 @@
   user-select: text;
 }
 
-/* As tall as its text: three lines at least, 240px at most, then it scrolls, its scrollbar's room kept as the chat's input box keeps it. */
+/* As tall as its text: three lines at least, 240px at most, then it scrolls, its scrollbar's room kept (styles.css) out of
+   its room at its right. */
 .pr-comment-editor textarea {
   width: 100%;
   min-height: 64px;
   max-height: 240px;
   field-sizing: content;
-  scrollbar-gutter: stable;
-  padding: 8px 10px;
+  padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
   resize: vertical;
 }
 
@@ -270,7 +271,8 @@
   font-size: var(--text-xs);
 }
 
-/* Choosing one: by number or URL, or from the project's newest, in the middle of the tab. */
+/* Choosing one: by number or URL, or from the project's newest, in the middle of the tab (its scrollbar's room out of its
+   room at its right: styles.css). */
 .pr-choose {
   display: flex;
   flex: 1;
@@ -279,7 +281,7 @@
   justify-content: flex-start;
   gap: 10px;
   min-height: 0;
-  padding: 24px 16px;
+  padding: 24px calc(16px - var(--scrollbar-size)) 24px 16px;
   overflow: auto;
 }
 

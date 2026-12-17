@@ -40,13 +40,14 @@
   top: -1px;
 }
 
-/* The step shown: what it's about, its question or line, then what answers it; past a point, it scrolls. */
+/* The step shown: what it's about, its question or line, then what answers it; past a point, it scrolls, its scrollbar's room
+   out of its room at its right (styles.css). */
 .asks-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-height: 45vh;
-  padding: 10px 12px 12px;
+  padding: 10px calc(12px - var(--scrollbar-size)) 12px 12px;
   overflow-y: auto;
 }
 
@@ -158,13 +159,14 @@
   font-size: var(--text-xs);
 }
 
-/* A line to reply on: one line at first, as tall as a field; then as tall as what's typed, up to a point. */
+/* A line to reply on: one line at first, as tall as a field; then as tall as what's typed, up to a point. At its right, its
+   scrollbar's room (styles.css) in place of the 8 at its left. */
 .reply-field {
   display: block;
   width: 100%;
   min-height: var(--control-md);
   max-height: 160px;
-  padding: 5px 8px;
+  padding: 5px 0 5px 8px;
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
   field-sizing: content;

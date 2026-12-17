@@ -117,6 +117,9 @@
   /* Space: a pane's content in from its edges; a row's words in from its. */
   --inset: 16px;
   --inset-row: 8px;
+  /* A scrollbar's room (its thumb 5 wide in the middle of it), which every box that scrolls up and down keeps at its right,
+     shown or not (styles.css). */
+  --scrollbar-size: 10px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);

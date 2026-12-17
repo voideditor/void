@@ -322,11 +322,15 @@
 }
 
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
-.side-body .messages,
 .side-body .thread-composer,
 .side-body .pinned-plan,
 .side-body .asks-dock {
   padding-inline: var(--inset);
+}
+
+/* Its scrollbar's room out of its room at its right (styles.css), its column where its input box's is. */
+.side-body .messages {
+  padding-inline: var(--inset) calc(var(--inset) - var(--scrollbar-size));
 }
 
 /* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
@@ -347,7 +351,8 @@
   justify-content: safe center;
   gap: 12px;
   min-height: 0;
-  padding: var(--inset);
+  /* Its scrollbar's room out of its room at its right (styles.css): its choices in the column's middle. */
+  padding: var(--inset) calc(var(--inset) - var(--scrollbar-size)) var(--inset) var(--inset);
   overflow-y: auto;
 }
 

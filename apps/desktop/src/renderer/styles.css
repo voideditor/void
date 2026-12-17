@@ -4,8 +4,8 @@
 
 /* Every scrollbar: a thin, rounded thumb on no track, in the app's colors, darker while it's pointed at or dragged. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
 }
 
 ::-webkit-scrollbar-track,
@@ -22,6 +22,47 @@
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   background-color: var(--scrollbar-hover);
+}
+
+/*
+ * A box that scrolls up and down keeps its scrollbar's room at its right, shown or not (docs/design.md, Nothing moves for a
+ * scrollbar), so nothing in it moves or wraps again as it starts or stops scrolling: a list as it grows, or as the window's
+ * made shorter; a field as tall as its text, typed past its most. The room's taken from its own at its right (its padding
+ * there less --scrollbar-size, in its own rule), so what's in it is as far in from its right as from its left and lined up
+ * with what's outside it (a chat's input box, a board's task box); with less room than that of its own, what's in it ends
+ * the scrollbar's room in, and so do its neighbors (the sidebar's rows, Settings' column's).
+ * Not here, on purpose: a menu, a pill's list and a select (Radix's hides its scrollbar), whose entries never change while
+ * they're open, so a scrollbar's there from the start or never, and room kept for one would only be a blank strip at their
+ * right; a short list or text read once that never changes while shown (CI's files, the model menu's providers, an error's
+ * words, a tool's input, an image), which the room would only make lopsided; xterm's terminal, its scrollbar always shown;
+ * and what scrolls sideways only (the tabs' bars, their scrollbar floating over them; a reply's table, whose bar comes only
+ * as the chat's narrowed past it, all of it wrapping again then, and room kept under every table would be blank under
+ * nearly all).
+ */
+.tree,
+.page-nav,
+.kanban-scroll,
+.messages,
+.pinned-plan .todo-list,
+.tool-call-output,
+.asks-body,
+.settings-page,
+.modal-body,
+.side-new,
+.changes,
+.pr-tab-content,
+.pr-choose,
+.file-tree-list,
+.code-editor .cm-scroller,
+.command-list,
+.model-menu-models:not(:has(> .command)),
+.welcome-connections,
+.composer textarea,
+.message-field,
+.reply-field,
+.skill-editor,
+.pr-comment-editor textarea {
+  scrollbar-gutter: stable;
 }
 
 html,
@@ -176,21 +217,23 @@ svg {
   background: var(--sidebar);
 }
 
+/* Their rows 8 in from the sidebar's left, and at its right as far in as the projects' rows end: at their scrollbar's room. */
 .sidebar-top {
-  padding: 0 8px;
+  padding: 0 var(--scrollbar-size) 0 8px;
 }
 
 .sidebar-bottom {
-  padding: 0 8px 5px;
+  padding: 0 var(--scrollbar-size) 5px 8px;
 }
 
-/* The projects, under their heading; more than fit scroll. */
+/* The projects, under their heading; more than fit scroll. At their right, their scrollbar's room (styles.css, above) in
+   place of the 8 at their left. */
 .tree {
   display: flex;
   flex: 1;
   flex-direction: column;
   overflow-y: auto;
-  padding: 0 8px 16px;
+  padding: 0 0 16px 8px;
 }
 
 /*
@@ -236,7 +279,8 @@ svg {
   flex: none;
   align-items: center;
   height: 34px;
-  margin: 10px 8px 0;
+  /* As far in as the rows under it, at each side. */
+  margin: 10px var(--scrollbar-size) 0 8px;
   /* Its + as far in from its end as from its background's top and bottom (32 tall: 4). */
   padding-right: calc((32px - var(--control-sm)) / 2);
 }
@@ -689,13 +733,15 @@ svg {
   }
 }
 
+/* Its column where the task box's is (.new-chat), its scrollbar's room out of its room at its right. */
 .kanban-scroll {
+  --kanban-side: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 16px;
+  padding: 12px calc(var(--kanban-side) - var(--scrollbar-size)) 16px var(--kanban-side);
 }
 
 .kanban-scroll > * {
@@ -1088,8 +1134,6 @@ svg {
   field-sizing: content;
   padding: 4px 0 7px;
   overflow-y: auto;
-  /* The scrollbar's room kept, shown or not: as tall as its text at its most too, not taller as the bar takes room. */
-  scrollbar-gutter: stable;
   border: 0;
   background: none;
   font-size: var(--text-lg);
@@ -1311,10 +1355,11 @@ svg {
   min-height: 0;
 }
 
+/* Its column where its input box's is, 32 in from each side: its scrollbar's room out of its room at its right. */
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 32px 24px;
+  padding: 8px calc(32px - var(--scrollbar-size)) 24px 32px;
 }
 
 /* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). Looked for
@@ -1496,9 +1541,10 @@ svg {
   max-width: 100%;
 }
 
+/* Its scrollbar's room out in the bubble's padding at its right (14): its words as wide as the bubble's, wrapped as they were. */
 .message-field {
   display: block;
-  width: 100%;
+  width: calc(100% + var(--scrollbar-size));
   max-height: 60vh;
   padding: 0;
   border: 0;

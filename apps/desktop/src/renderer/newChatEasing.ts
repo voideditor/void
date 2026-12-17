@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 
-/** How long the box takes to open out or fold (its arrows, a second line typed, ⌫ in it emptied, sent): a fifth of a second. */
+/** How long the box takes to open out or fold (More options, Fewer options, sent): a fifth of a second. */
 const EASE: KeyframeAnimationOptions = { duration: 200, easing: "ease" };
 
 const heights = (from: number, to: number): Keyframe[] => [{ height: `${from}px`, minHeight: `${from}px` }, { height: `${to}px`, minHeight: `${to}px` }];
@@ -17,10 +17,10 @@ function easeShut(textarea: HTMLTextAreaElement, grown: Iterable<HTMLElement>, f
 }
 
 /**
- * Opened by the user (its arrows, or a second line typed: `byUser`): its choices (and its title, if it's shown) grow in
- * from nothing and its description eases from the height it had; folded by the user, the same backwards. Anything else
- * (another board's draft shown, coming back to one) is as it'll be at once. On .new-chat-box (`area`): react-dropzone's ref
- * on .new-chat would win over this one.
+ * Opened by the user (More options: `byUser`): its choices (and its title, if it's shown) grow in from nothing and its
+ * description eases from the height it had; folded by the user, the same backwards. Anything else (another board's draft
+ * shown, coming back to one) is as it'll be at once. On .new-chat-box (`area`): react-dropzone's ref on .new-chat would win
+ * over this one.
  */
 export function useEasing(open: boolean, closing: boolean, onShut: () => void) {
   const area = useRef<HTMLDivElement>(null);

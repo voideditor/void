@@ -448,7 +448,7 @@ is. In a setting's row it's at the row's right, its list lined up with its right
 list is a select's (`Picker`), or, where one of its entries leads to more (the project picker's New project), a menu's
 (`PillMenu`): the same, 6 under it, at least as wide, the one picked by its background, the focus back on it once one's picked
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
-only to read (`.static`: the task box's You, Just me, a task's maker) is pointed at the same, with no text cursor and
+only to read (`.static`: the task box's Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
 setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does, its room kept.
 
@@ -790,7 +790,7 @@ empty box where its own would be (`.composer-hint`, its color and size, the box'
 `--text-sm` on `--tooltip`, 4 by 8 in, `--radius-sm`, no shadow (Elevation), 280 wide at most (longer words wrap; a path,
 anywhere it must: never a long line across the window); a shortcut after its words at 60% (Keys). Only
 where a thing doesn't say what it does by itself (a word button, a link: none). Its words are few and plain:
-no apostrophes, colons or commas ("Expand ⇧↩", "Just me", "Filter by person"). They read one way: on a button, what
+no apostrophes, colons or commas ("New agent ⌘T", "Just me", "Filter by person"). They read one way: on a button, what
 clicking it does, a command ("Start", "View on GitHub"); on anything else (a state, an option to pick), what it is or
 does, never a command (a verb in its -s form: "Runs locally", not "Run locally"; "Queues for later"). A first word that's
 a verb and an adjective or a noun too (Open, Clear, Close, Copy, Live) only where the rest says which ("View on GitHub",
@@ -1070,34 +1070,37 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with Makes' icon: Task (`Play`), Backlog item (`CircleDashed`), PR reviewer (Bots' robot),
-  Recurring (`RotateCw`); one picked, the box opens out as ⇧↩ opens it (eased; out already, it stays out), what it makes
-  that one, its description focused, what's typed in it kept. A narrow board's (a task's column's, no box under it) shows
-  its board, its box out at once, so. A board with Set up in its box's place has none. No column names, no
+  Recurring (`RotateCw`); one picked, what the box makes is that one (its Makes says so), its description focused, what's
+  typed in it kept, folded or opened out as it was. A narrow board's (a task's column's, no box under it) shows its board,
+  its box making it, so. A board with Set up in its box's place has none. No column names, no
   tabs; the column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Start's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
-  restart too; another board shows its own as it is, at once, never easing open. It's opened out, everything shown, while what's typed is more than a line (⇧↩ adds
-  one; folded with nothing typed, ⇧↩ opens it putting no line in; opened out, it's a new line, as anywhere; opened out
-  and fully empty, no name either, ⌫ folds it) or once its arrows open it (`Maximize2`, two at an angle, at the bottom left under it, in `--text` as the pills beside them are; its tooltip "Expand ⇧↩"; clicked, the cursor stays in the description), or once New › on its board's right-click menu does (what it makes the one picked there); nothing else opens or folds it. Opening, it grows up into place, nothing in it jumping (one grid either
+  restart too; another board shows its own as it is, at once, never easing open. Folded, its description grows with what's
+  typed (⇧↩ adds a line, as anywhere; lines pasted, the same), up to its most, then scrolls: it stays folded. It's opened
+  out, everything shown, only by More options (a pill, its words alone, at the bottom left under it, in `--text` as the
+  pills beside it are; no tooltip, its words say what it does; clicked, the cursor stays in the description), which then
+  says Fewer options and folds it; nothing typed opens or folds it, nor does ⌫ in it emptied. Opening, it grows up into place, nothing in it jumping (one grid either
   way: the title grows in atop, the description to a few lines and the box's whole width, as wide as the title, its
-  scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); opening or folding it (its arrows, a second line typed, New ›, ⌫ in it emptied, sent) eases, a fifth of a second (`ease`): the description from the height it had, the title and choices growing in from nothing or shrinking away; nothing else does (another board's shown open, coming back to one, a narrow board's New › showing it; typed in; or narrowed by Just me, it's as
+  scrollbar at the box's right; the choices in along its bottom; Send stays at its bottom right); opening or folding it (More options, Fewer options, sent) eases, a fifth of a second (`ease`): the description from the height it had, the title and choices growing in from nothing or shrinking away; nothing else does (another board's shown open, coming back to one; typed in; or narrowed by Just me, it's as
   it'll be at once): a title atop (`--text-lg` 600; its placeholder "Title": left blank, the task's named by the default
   model (two to six words, a coding agent's in a turn with no tools), its first line till then, the model's typing itself in
   where it shows (its row, its page's title: left to right, 25ms a letter, 0.8s at most; none where motion's turned down);
-  one typed is kept, as is one renamed since), the description a few lines at least, and along
-  its bottom: its Priority (a pill, "No priority" and its icon till one's picked, as every priority's; then its icon and name) and who's making it (You, your Avatar; only
-  to read), then at its right end, right by Send, what it makes (Makes: Start, `Play`, at first; Backlog,
+  one typed is kept, as is one renamed since), the description a few lines at least, and along its bottom its Priority (a
+  pill, "No priority" and its icon till one's picked, as every priority's; then its icon and name). Just me isn't a choice
+  here: only while it's on (the board's ⋯ turns it on, a little hidden, as it's not for most tasks) the box says so, a pill
+  (`User`, "Just me"; no tooltip, it says what it is; an × that turns it off), right by Send, folded or opened out (at the
+  end of its choices). Sending folds it, its title, priority and what it makes cleared. Under the box: at its left More
+  options, then its Worktree picker (in a repository; its project's on All projects); at its right what it makes, then the
+  model and permissions (each pill's words there as wide as they are rounded up to a whole pixel, so the pills beside them,
+  and a menu lined up with one's edge, sit on whole pixels). What it makes is the same folded or opened out, what ↩ makes and the placeholder says (Makes: Start, `Play`, at first; Backlog,
   `CircleDashed`; PR reviewer, Bots' robot (`BotIcon`, as its group's): a bot of its project's that reviews every commit in its tasks, the title
   its name (blank, its first line), the description what it checks, in its board's Bots once it's made; Recurring,
   `RotateCw` (as its group's), with its schedule before it (a pill saying it, "Every day at 3:42 PM", at first every day
   at now's time; its menu its fields, Schedule): a task as any, made and opened as a run task is, then asked again; its menu shows the keys by them (Keys): ↩ by the one picked, ⌘↩ by Backlog; and each, pointed at, says what it
   makes in its tooltip (Menu): "Adds to In progress", "Queues for later", "Reviews new PRs", "Runs on a schedule"); a PR reviewer or a recurring task runs on this computer, nothing
-  to pick (the cloud's out of the app for now). Just me isn't a choice here: only while it's on (the board's ⋯
-  turns it on, a little hidden, as it's not for most tasks) the box says so, a pill (`User`, "Just me"; no tooltip, it says what it is; an × that turns it off), right by Send one line, left of what it makes (and its schedule) opened out. Their menus, as every menu: the one picked by its background, no check (its Priority's keys
-  Linear's: 0 none, 1 urgent to 4 low). Once out it stays out as it's typed in (a second line taken back too): its arrows, turned in
-  (`Minimize2`), fold it, but not while it's more than a line (they're off then), as ⌫ does in it fully empty (no name
-  either); sending folds it, its title, priority and what it makes cleared. Under the box: its arrows, its Worktree picker (in a repository; its project's on All projects), then the model and permissions; nothing says what
-  it makes (Start, till it's opened out). The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
+  to pick (the cloud's out of the app for now). Its menu and Priority's, as every menu: the one picked by its background,
+  no check (Priority's keys Linear's: 0 none, 1 urgent to 4 low). The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), over the box, 8 above it: Continue in Void (a section

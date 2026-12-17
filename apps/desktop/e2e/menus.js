@@ -402,15 +402,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
   };
-  await box.locator('button[aria-label="Expand"]').click();
-  await box.locator('.composer-props button[aria-label="Makes"]').waitFor();
-  // Off Collapse, so its tooltip's gone from over the pills.
+  edges["what the box makes, under it left of the model"] = await edgeOf(box.locator('.composer-footer button[aria-label="Makes"]'));
+  await box.locator(".composer-more").click();
+  await box.locator('.composer-props button[aria-label="Priority"]').waitFor();
+  // Off More options, and the box eased out (a fifth of a second), so its pills are where they stay.
   await page.mouse.move(700, 400);
-  await page.locator(".tooltip").waitFor({ state: "detached" });
-  await sleep(400);
+  await box.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
   edges["the box's Priority, opened out"] = await edgeOf(box.locator('.composer-props button[aria-label="Priority"]'));
-  edges["what the box makes, by Send"] = await edgeOf(box.locator('.composer-props button[aria-label="Makes"]'));
-  await box.locator('button[aria-label="Collapse"]').click();
+  await box.locator(".composer-more").click();
   await task("Jot it down").click();
   await taskShown("Jot it down");
   edges["a task's priority, in its title bar"] = await edgeOf(page.locator('.task-facts button[aria-label="Priority"]'));
@@ -425,8 +424,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a task's priority on its row": "end",
       "a bot's ⋯": "start",
       "the box's worktree": "start",
+      "what the box makes, under it left of the model": "end",
       "the box's Priority, opened out": "start",
-      "what the box makes, by Send": "end",
       "a task's priority, in its title bar": "end",
     }),
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",
@@ -435,8 +434,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
   // what its box makes (Task, Backlog item, PR reviewer, Recurring, each with Makes' icon, in Makes' order); one picked, the
-  // box opened out as ⇧↩ opens it, making that, its words focused, what's typed in it kept. A narrow board's (beside a task's
-  // chat, with no box): its board shown, its box so at once. No project's board's too.
+  // box making that (its Makes says so), its words focused, what's typed in it kept, folded or opened out as it was. A narrow
+  // board's (beside a task's chat, with no box): its board shown, its box so at once. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
   const emptyOn = (root) =>
@@ -469,27 +468,27 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   /** The board's box as it is: opened out, what it makes, its words, and whether they're focused (once the menu's let the focus go). */
   const boxNow = async () => ({
     out: (await page.locator(`${boxOf} .composer-props`).count()) === 1 && (await page.locator(`${boxOf} .composer-title`).count()) === 1,
-    makes: await page.locator(`${boxOf} .composer-props button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
+    makes: await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"] .pill-label`).innerText().catch(() => null),
     text: await page.locator(`${boxOf} textarea`).inputValue(),
     focused: await page.waitForFunction((sel) => document.activeElement === document.querySelector(`${sel} textarea`), boxOf, { timeout: 3000 }).then(() => true, () => false),
   });
-  /** Folded again (its arrows), as it was. */
-  const fold = async () => {
-    await page.locator(`${boxOf} button[aria-label="Collapse"]`).click();
-    await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
+  /** Its More options (opened out) or Fewer options (folded) clicked: once it's so. */
+  const toggleBox = async (out) => {
+    await page.locator(`${boxOf} .composer-more`).click();
+    await page.locator(`${boxOf} .composer-props`).waitFor({ state: out ? "visible" : "detached" });
   };
-  // A narrow board, the board panel at the task's chat's left (shown, as a task's page opens): its board shown, its box out.
+  // A narrow board, the board panel at the task's chat's left (shown, as a task's page opens): its board shown, its box
+  // making what was picked, folded.
   await page.locator(".board-pane .kanban-scroll").waitFor();
   const narrow = await emptyOn(".board-pane");
   await pickNew(narrow, "PR reviewer");
-  await page.locator(`${boxOf} .composer-props`).waitFor({ timeout: 5000 });
+  await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"]`, { hasText: "PR reviewer" }).waitFor({ timeout: 5000 });
   const fromNarrow = { board: await page.locator(".kanban .board-title").textContent(), on: narrow.on, ...(await boxNow()), hint: await page.locator(`${boxOf} textarea`).getAttribute("placeholder") };
   check(
-    same(fromNarrow, { board: "Shop", on: true, out: true, makes: "PR reviewer", text: "", focused: true, hint: "Check each PR for…" }),
-    "New › on a narrow board (beside a task's chat, no box of its own): its board shown, its box opened out, making what was picked (PR reviewer), its words focused",
+    same(fromNarrow, { board: "Shop", on: true, out: false, makes: "PR reviewer", text: "", focused: true, hint: "Check each PR for…" }),
+    "New › on a narrow board (beside a task's chat, no box of its own): its board shown, its box making what was picked (PR reviewer), folded, its words focused",
     fromNarrow,
   );
-  await fold();
   // At the pointer: right-clicked under its groups, its one entry, New, with a submenu; it opens at the pointer's right.
   const at = await emptyOn(".kanban");
   await page.mouse.click(at.x, at.y, { button: "right" });
@@ -514,28 +513,36 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await menu.first().waitFor();
   check(same(await entries(), ["New"]), "a group's heading right-clicked: the board's menu, New (it has none of its own)", await entries());
   await closeMenu();
-  // Each picked on the box folded: it opens out, making that, its words focused.
+  // Each picked on the box folded: it stays folded, making that, its words focused.
   const picked = {};
-  for (const [name, makes] of [["Task", "Start"], ["Backlog item", "Backlog"], ["PR reviewer", "PR reviewer"], ["Recurring", "Recurring"]]) {
+  for (const [name, makes] of [["Backlog item", "Backlog"], ["PR reviewer", "PR reviewer"], ["Recurring", "Recurring"], ["Task", "Start"]]) {
     await pickNew(at, name);
+    await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"]`, { hasText: makes }).waitFor({ timeout: 3000 }).catch(() => {});
     picked[name] = await boxNow();
-    check(same(picked[name], { out: true, makes, text: "", focused: true }), `New › ${name}: the box opened out, making ${makes}, its words focused`, picked[name]);
-    await fold();
+    check(same(picked[name], { out: false, makes, text: "", focused: true }), `New › ${name}: the box making ${makes}, folded still, its words focused`, picked[name]);
   }
-  // Out already, with words typed: they're kept, it stays out, what it makes changed.
+  // With words typed, folded or out already: they're kept, it stays as it was, what it makes changed.
   await page.locator(`${boxOf} textarea`).fill("Add a receipt page");
   await pickNew(at, "Recurring");
   await pickNew(at, "Backlog item");
-  const typed = await boxNow();
-  check(same(typed, { out: true, makes: "Backlog", text: "Add a receipt page", focused: true }), "New › on the box out already, with words typed: they're kept, focused, what it makes changed (Backlog)", typed);
+  const typed = { folded: await boxNow() };
+  await toggleBox(true);
+  await pickNew(at, "PR reviewer");
+  typed.out = await boxNow();
+  check(
+    same(typed, { folded: { out: false, makes: "Backlog", text: "Add a receipt page", focused: true }, out: { out: true, makes: "PR reviewer", text: "Add a receipt page", focused: true } }),
+    "New › with words typed, the box folded or out already: they're kept, focused, it stays as it was, what it makes changed",
+    typed,
+  );
   await page.locator(`${boxOf} textarea`).fill("");
-  await fold();
+  await toggleBox(false);
   // No project's board: the same.
   await project("No project").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project");
-  await pickNew(await emptyOn(".kanban"), "Task");
+  await pickNew(await emptyOn(".kanban"), "Backlog item");
+  await page.locator(`${boxOf} .composer-footer button[aria-label="Makes"]`, { hasText: "Backlog" }).waitFor({ timeout: 3000 }).catch(() => {});
   const noProject = await boxNow();
-  check(same(noProject, { out: true, makes: "Start", text: "", focused: true }), "New › Task on No project's board: its box opened out, making a task (Start), its words focused", noProject);
+  check(same(noProject, { out: false, makes: "Backlog", text: "", focused: true }), "New › Backlog item on No project's board: its box making Backlog, folded, its words focused", noProject);
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

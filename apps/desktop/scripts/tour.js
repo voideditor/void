@@ -428,15 +428,14 @@ async function teamScreens() {
     await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
     await sleep(300);
     await shot("kanban-new");
+    // Picked: the box makes it (its Makes says so), folded still.
     await backlog.click();
-    await page.locator(".kanban .composer-props").waitFor();
+    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Backlog" }).waitFor();
     await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-new-box");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Start" }).click();
-    await page.click('.kanban .composer button[aria-label="Collapse"]');
-    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
   }
   // A task's Repeats (its menu's): its kinds down the left, Never picked; Weekly picked, Every 1 week, its days, its time.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("repeats"))) {
@@ -464,20 +463,25 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
-  if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
+  // The task box, two lines typed (⇧↩), folded still; then opened out (More options): a title, its description, Priority.
+  if (!ONLY.length || ["kanban-lines", "kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
+    await page.mouse.move(0, 400);
+    await sleep(300);
+    await shot("kanban-lines");
+    await page.click(".kanban .composer-more");
     await page.locator(".kanban .composer-props").waitFor();
+    await page.mouse.move(0, 400);
     await sleep(300);
     await shot("kanban-box");
-    // What it makes, by Send, picked from: Run (↩), Backlog (⌘↩), PR reviewer, Recurring.
+    // What it makes, under the box left of the model, picked from: Start (↩), Backlog (⌘↩), PR reviewer, Recurring.
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // A PR reviewer picked; then Run again.
+    // A PR reviewer picked; then Start again.
     await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
     await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
     await page.mouse.move(0, 400);
@@ -485,7 +489,9 @@ async function teamScreens() {
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Start" }).click();
-    // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
+    // Folded (Fewer options), and emptied.
+    await page.click(".kanban .composer-more");
+    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.

@@ -1,5 +1,5 @@
-import { CircleDashed, CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleDashed, CornerDownRight, Folder, GitBranch, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -20,9 +20,6 @@ import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 import { projectTarget, type Target } from "./target";
-import { Tip } from "./Tip";
-import { Avatar } from "./ui/Avatar";
-import { Keys } from "./ui/Keys";
 
 const NEW_WORKTREE = "__new_worktree__";
 
@@ -46,9 +43,9 @@ let asking: ((kind: Kind) => void) | null = null;
 let waiting: Kind | null = null;
 
 /**
- * New › picked on a board: its box opened out as ⇧↩ opens it (unless it's out), making `kind`, its description focused, what's
- * typed in it kept. With none shown (a narrow board's, beside a task's chat, which shows its own board), the box drawn with that
- * board takes it as it's drawn, out at once; none drawn then, it's forgotten.
+ * New › picked on a board: its box making `kind`, its description focused, what's typed in it kept, folded or out as it was.
+ * With none shown (a narrow board's, beside a task's chat, which shows its own board), the box drawn with that board takes it
+ * as it's drawn; none drawn then, it's forgotten.
  */
 export function askBox(kind: Kind) {
   if (asking) return asking(kind);
@@ -93,98 +90,69 @@ const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/** The box's own fields, its description and title: not a picker's search, whose keys come up through the box (a portal). */
-const ownField = (target: EventTarget) => target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && target.matches(".composer-title"));
-
 /**
  * The box at its place (its project and worktree): what's typed, kept for it till it's sent, there again when it shows again
- * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (its arrows, ⇧↩, a
- * second line typed, New › on its board), and out till folded (its arrows, unless what's typed is more than a line; ⌫ in it
- * emptied; sent); folded by the user, its title and choices still there, shrinking away, till it's eased shut. At another
- * place, all as it'll be at once (`onMoved`); drawn as a narrow board's New › shows its board, out at once, making what was
- * picked (askBox).
+ * (not a message the page sends as it opens: that one wasn't typed); its fields; opened out by the user (More options), and
+ * out till folded (Fewer options; sent); folded by the user, its title and choices still there, shrinking away, till it's
+ * eased shut. What's typed never opens or folds it: folded, its description grows with its lines. At another place, all as
+ * it'll be at once (`onMoved`); drawn as a narrow board's New › shows its board, making what was picked (askBox).
  */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
-  const [openedOut, setOpenedOut] = useState(() => waiting !== null);
+  // Opened out, everything shown (its title, description and every choice); shown so too while it's eased shut.
+  const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
     setFields(NO_FIELDS);
-    setOpenedOut(false);
+    setOpen(false);
     setClosing(false);
     onMoved();
   }
-  // Opened out, everything shown (its title, description and every choice): by its arrows, or while what's typed is more
-  // than a line, held open then (its arrows off); shown so too while it's eased shut.
-  const held = text.includes("\n");
-  const open = openedOut || held;
   const { area, byUser } = useEasing(open, closing, () => setClosing(false));
   const focus = () => area.current?.querySelector("textarea")?.focus();
-  const openOut = () => {
-    byUser();
-    setOpenedOut(true);
-  };
   /** Folded by the user: eased shut, as opening it eases it out. */
   const fold = () => {
     if (open) setClosing(true);
-    setOpenedOut(false);
+    setOpen(false);
   };
   /** What's in it, and its board's draft. */
   const write = (typed: string) => {
     setText(typed);
     if (key) setDraft(key, typed);
   };
-  // New › on its board: out as ⇧↩ opens it (eased), making what was picked; focused once the menu's let the focus go.
+  // New › on its board: making what was picked, folded or out as it was; focused once the menu's let the focus go.
   useAsked((kind) => {
-    if (!open) openOut();
     setFields((was) => ({ ...was, kind }));
     window.setTimeout(focus);
   });
   return {
-    area, text, fields, held, open, shown: open || closing, fold, write,
+    area, text, fields, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
     move: (to: Target) => key && moveDraft(key, draftKey(to)),
+    /** More options: opened out (eased); Fewer options: folded. The cursor stays in the description. */
     toggle: () => {
       if (open) fold();
-      else openOut();
-      focus();
-    },
-    /** Typed in: a second line opens it out (eased); out, it stays out as it's typed in (a line taken back too): only ⌫ in
-     * it emptied, or its arrows, fold it. */
-    type: (typed: string) => {
-      if (!open && typed.includes("\n")) byUser();
-      // Emptied (the box cleared once sent, too), it's left as it is: what's typed in it keeps it out, not its clearing.
-      if (typed !== "" && (open || typed.includes("\n"))) setOpenedOut(true);
-      write(typed);
-    },
-    /** With nothing typed, no name either: folded, ⇧↩ opens it out, putting no blank line in (opened out, it's a new line, as
-     * anywhere); opened out, ⌫ in its description or title folds it. */
-    keyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-      if (text || fields.title || !ownField(e.target)) return;
-      if (!open && e.key === "Enter" && e.shiftKey) {
-        e.preventDefault();
-        openOut();
-      } else if (open && e.key === "Backspace") {
-        e.preventDefault();
-        fold();
-        focus();
+      else {
+        byUser();
+        setOpen(true);
       }
+      focus();
     },
   };
 }
 
 /**
- * The box at the bottom of every board, the same on each, that makes a task: one line at first (↩ runs it, ⌘↩ adds it to
- * Backlog); opened out, by the arrows at its bottom left or while what's typed is more than a line (⇧↩ adds one), a title
- * (none typed, the model names the task), the description, a priority, who's making it and what it makes. While Just me's
- * on (only the board's ⋯ turns it on), it says so, its × turning it off.
+ * The box at the bottom of every board, the same on each, that makes a task: one line at first, growing with what's typed
+ * (⇧↩ adds a line); ↩ makes what's picked under it (Makes, left of the model), ⌘↩ adds it to Backlog. Opened out, by More
+ * options under it at its left, a title too (none typed, the model names the task) and a priority. While Just me's on (only
+ * the board's ⋯ turns it on), it says so, its × turning it off.
  */
 export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, box: { target, send, files }, actions, suggestion }: { shell: Shell; box: Box; actions: ShellActions; suggestion: ReactNode }) {
   const [busy, setBusy] = useState(false);
@@ -196,7 +164,8 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, send?.text ?? null, () => setError(null));
-  const making: Kind = box.shown ? box.fields.kind : "run";
+  // What's picked under the box, folded or out: what ↩ makes, its placeholder saying so.
+  const making = box.fields.kind;
   /**
    * Another place picked for it (a worktree; a project, on every project's board, the board staying; on No project's, that
    * project's board instead): what's typed goes with it.
@@ -233,7 +202,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   return (
     <div className="new-chat">
       <AgentChats target={target} onContinue={actions.attachAgentChat} />
-      <div className="new-chat-box" ref={box.area} onKeyDownCapture={box.keyDown}>
+      <div className="new-chat-box" ref={box.area}>
         <Composer
           placeholder={HINT[making]}
           // ⌘→ with nothing in it: the page Back left, again.
@@ -242,7 +211,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           error={error}
           onClearError={() => setError(null)}
           text={box.text}
-          onTextChange={box.type}
+          onTextChange={box.write}
           autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
@@ -250,12 +219,13 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onError={setError}
           suggestion={suggestion}
           head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <Choices fields={box.fields} onChange={box.change} schedule={schedule} onSchedule={setSchedule} me={state.cloud.me?.name} justMe={justMe.pill} />}
-          // Just me, while it's on: right by Send one line; opened out, left of what it makes.
+          props={box.shown && <Choices fields={box.fields} onChange={box.change} justMe={justMe.pill} />}
+          // Just me, while it's on: right by Send, folded (here) or opened out (the end of its choices).
           beside={!box.shown && justMe.pill}
-          // Picking one here makes it the default, as in Settings.
           trailing={
             <>
+              <Makes kind={making} onChange={(kind) => box.change({ kind })} schedule={schedule} onSchedule={setSchedule} />
+              {/* Picking one here makes it the default, as in Settings. */}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </>
@@ -263,7 +233,7 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
           onSubmit={submit(making)}
           onSubmitAlt={submit("backlog")}
         >
-          <Expander open={box.open} held={box.held} onToggle={box.toggle} />
+          <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
@@ -273,31 +243,24 @@ export function NewChat({ shell: { state, view, ahead, goForward, justMeFor }, b
   );
 }
 
-function Expander({ open, held, onToggle }: { open: boolean; held: boolean; onToggle: () => void }) {
+/** Under the box at its left: More options opens it out, Fewer options folds it (its words say what it does: no tooltip). */
+function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <Tip label={open ? "Collapse" : <>Expand<Keys keys="⇧↩" className="tip-keys" /></>}>
-      <button
-        type="button"
-        className="icon-button composer-more"
-        aria-label={open ? "Collapse" : "Expand"}
-        aria-expanded={open}
-        disabled={held}
-        // The cursor stays in the description.
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={onToggle}
-      >
-        {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-      </button>
-    </Tip>
+    <button
+      type="button"
+      className="pill composer-more"
+      aria-expanded={open}
+      // The cursor stays in the description.
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onToggle}
+    >
+      <span className="pill-label">{open ? "Fewer options" : "More options"}</span>
+    </button>
   );
 }
 
-function Choices({ fields, onChange, schedule, onSchedule, me, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; schedule: Schedule; onSchedule: (schedule: Schedule) => void; me: string | undefined; justMe: ReactNode }) {
-  // Its keys by each: ↩ makes what's picked; ⌘↩ adds it to Backlog, whatever's picked.
-  const keysOf = (kind: string) => {
-    if (kind === fields.kind) return "↩";
-    return kind === "backlog" ? "⌘↩" : undefined;
-  };
+/** Opened out, along its bottom: its priority; Just me, while it's on, at the row's end, right by Send. */
+function Choices({ fields, onChange, justMe }: { fields: Fields; onChange: (fields: Partial<Fields>) => void; justMe: ReactNode }) {
   return (
     <>
       <Picker
@@ -308,23 +271,32 @@ function Choices({ fields, onChange, schedule, onSchedule, me, justMe }: { field
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
-      <span className="pill static" aria-label="Made by you">
-        <Avatar name={me ?? "You"} />
-        <span className="pill-label">You</span>
-      </span>
-      {/* What it makes, right by Send (when a recurring task's asked again, before it; Just me, while it's on, before them). */}
-      <span className="composer-makes">
-        {justMe}
-        {fields.kind === "recurring" && <SchedulePill schedule={schedule} onChange={onSchedule} />}
-        <Picker
-          label="Makes"
-          align="end"
-          icon={KIND[fields.kind].icon}
-          value={fields.kind}
-          options={Object.entries(KIND).map(([value, kind]) => ({ value, ...kind, keys: keysOf(value) }))}
-          onChange={(value) => isKind(value) && onChange({ kind: value })}
-        />
-      </span>
+      {justMe}
+    </>
+  );
+}
+
+/**
+ * Under the box, left of the model, the same folded or opened out: what it makes (↩ makes it); a recurring task's schedule
+ * before it.
+ */
+function Makes({ kind, onChange, schedule, onSchedule }: { kind: Kind; onChange: (kind: Kind) => void; schedule: Schedule; onSchedule: (schedule: Schedule) => void }) {
+  // Its keys by each: ↩ makes what's picked; ⌘↩ adds it to Backlog, whatever's picked.
+  const keysOf = (value: string) => {
+    if (value === kind) return "↩";
+    return value === "backlog" ? "⌘↩" : undefined;
+  };
+  return (
+    <>
+      {kind === "recurring" && <SchedulePill schedule={schedule} onChange={onSchedule} />}
+      <Picker
+        label="Makes"
+        align="end"
+        icon={KIND[kind].icon}
+        value={kind}
+        options={Object.entries(KIND).map(([value, made]) => ({ value, ...made, keys: keysOf(value) }))}
+        onChange={(value) => isKind(value) && onChange(value)}
+      />
     </>
   );
 }

@@ -122,14 +122,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       tabs: document.querySelectorAll(".main-tab").length,
       toggles: document.querySelectorAll(".panel-toggles").length,
       boxAtBottom: !!composer && window.innerHeight - composer.bottom < 80,
-      under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label")),
+      under: [...(kanban?.querySelectorAll(".composer-footer .composer-options > :is(button, .pill)") ?? [])].map((el) => el.getAttribute("aria-label") ?? el.textContent.trim()),
       makes: kanban?.querySelector('.composer-footer .pill[aria-label="Makes"]')?.textContent,
       eye: kanban?.querySelectorAll(".composer-eye").length,
     };
   });
   check(
-    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["Expand", "Worktree"]) && home.makes === undefined && home.eye === 0,
-    "the board: the project's name and ⋯, no tabs or column, the box at the bottom; under it, its arrows and its worktree (what it makes is in the box opened out); nothing to say where a task goes",
+    home.title === "demo" && home.more === 1 && home.tabs === 0 && home.toggles === 0 && home.boxAtBottom && JSON.stringify(home.under) === JSON.stringify(["More options", "Worktree"]) && home.makes === "Start" && home.eye === 0,
+    "the board: the project's name and ⋯, no tabs or column, the box at the bottom; under it at its left, More options and its worktree; at its right, what it makes (Start); nothing to say where a task goes",
     home,
   );
   const stateOf = (title) => row(title).evaluate((el) => el.dataset.status ?? null).catch(() => null);

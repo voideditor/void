@@ -817,7 +817,7 @@
   font-size: var(--text-sm);
 }
 
-/* A pill that's only to read (a new task's maker: you; Just me, its × aside): pointed at as any pill is, not text to select. */
+/* A pill that's only to read (a task's maker; Just me, its × aside): pointed at as any pill is, not text to select. */
 .pill.static {
   cursor: default;
 }

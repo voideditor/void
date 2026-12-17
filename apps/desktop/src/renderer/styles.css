@@ -1104,9 +1104,9 @@ svg {
 }
 
 /*
- * The board's task box (NewChat): one grid, one line or opened out (its arrows, or a second line), so opening it only grows
- * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
- * along its bottom, all at once; Send at its bottom right throughout (nothing jumps). Folded, it's one line again at once.
+ * The board's task box (NewChat): one grid, folded or opened out (More options), so opening it only grows it, up: its title
+ * from nothing atop, its description to a few lines and the box's whole width, its choices from nothing along its bottom,
+ * all at once; Send at its bottom right throughout (nothing jumps). Folded, it's as tall as its description again.
  */
 .new-chat .composer-box {
   display: grid;
@@ -1168,14 +1168,14 @@ svg {
   grid-column: 1 / -1;
 }
 
-/* What's beside it (Just me, while it's on), one line. */
+/* What's beside it (Just me, while it's on), folded. */
 .new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;
 }
 
-/* Send, down its last two rows: at its bottom right, one line or opened out. */
+/* Send, down its last two rows: at its bottom right, folded or opened out. */
 .new-chat .composer-box > .send {
   grid-row: 3 / 5;
   grid-column: 3;
@@ -1211,10 +1211,8 @@ svg {
   margin-top: 8px;
 }
 
-/* What it makes, at the row's end: right by Send. */
-.composer-makes {
-  display: flex;
-  gap: 2px;
+/* Just me, while it's on, at the row's end: right by Send. */
+.composer-props > .just-me {
   margin-left: auto;
 }
 
@@ -1232,23 +1230,6 @@ svg {
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   user-select: text;
-}
-
-/* The arrows at its bottom left: out, they open the box out; in, back (off while it's more than a line). */
-/* Its icon over the box's text, as the pills' icons are, and in their color (--text), not an icon button's --muted. */
-.icon-button.composer-more {
-  margin-left: 1px;
-  color: var(--text);
-}
-
-/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
-.icon-button.composer-more[aria-expanded="true"]:not(:disabled) {
-  background: none;
-  color: var(--text);
-}
-
-.icon-button.composer-more:hover:not(:disabled) {
-  background: var(--hover);
 }
 
 /* Under the bar; the pills' text lines up with the bar's. */
@@ -1282,6 +1263,12 @@ svg {
 .composer-footer .pill-chevron,
 .composer-props .pill-chevron {
   display: none;
+}
+
+/* Under the task box, each pill's words as wide as they are rounded up to a whole pixel, so the pills beside them, and the
+   lists lined up with their right edges (what it makes, left of the model), are on whole pixels. */
+.new-chat .composer-footer .pill-label {
+  width: calc-size(max-content, round(up, size, 1px));
 }
 
 .send {

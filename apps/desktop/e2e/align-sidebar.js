@@ -399,8 +399,8 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      // The first icon under the box (its arrows, then its pills').
-      pillIcon: box(document.querySelector(".new-chat .composer-footer .composer-options svg")),
+      // The first thing under the box: More options' words.
+      first: box(document.querySelector(".new-chat .composer-footer .composer-options > :first-child > :is(svg, .pill-label)")),
     }
   );
 }
@@ -714,7 +714,7 @@ function checkNewChat(theme, nc) {
         ...offBy([
           ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
           ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
-          ["logos' left − the first icon under the box's", nc.items[0].icon.x, nc.pillIcon.x],
+          ["logos' left − what's first under the box's (More options' words)", nc.items[0].icon.x, nc.first.x],
         ]),
       ]
     : ["no chats to go on with"];
@@ -903,12 +903,8 @@ function checkSettings(theme, page, s) {
     await openKanban("demo");
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
-    // The box opened out, its Makes: ↩ by Run, ⌘↩ by Backlog.
-    await page.fill(".kanban .composer textarea", "Line one");
-    await page.press(".kanban .composer textarea", "Shift+Enter");
-    await page.locator(".kanban .composer-props").waitFor();
+    // The box's Makes, under it: ↩ by Start, ⌘↩ by Backlog.
     checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer button[aria-label="Makes"]')));
-    await page.fill(".kanban .composer textarea", "");
     checkMenu(
       theme,
       "a project's ⋯ menu",

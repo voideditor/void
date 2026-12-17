@@ -1,8 +1,9 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it); the task box opened out by ⇧↩ to a title (its first line's, unless typed), what it makes (Run
-// mode at first; Backlog, Recurring: a task made now and again every hour, day or week, listed in the project's settings,
-// removed there), a priority, who sees it and You.
+// sees a task, who made it); the task box, a second line (typed or pasted) leaving it folded, opened out only by More
+// options to a title (its first line's, unless typed) and a priority, folded by Fewer options; what it makes, under it left
+// of the model, folded or out (Start at first; Backlog, Recurring: a task made now and again every hour, day or week, listed
+// in the project's settings, removed there), its placeholder saying what ↩ makes.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -97,6 +98,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     await page.locator(".select-menu .menu-item", { hasText: option }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
   };
+  /** The frames the page draws next, `n` of them: what an event just did there (React's own render) drawn. */
+  const frames = (n) => page.evaluate((n) => new Promise((r) => { const next = (left) => (left ? requestAnimationFrame(() => next(left - 1)) : r()); next(n); }), n);
 
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await row("Low thing").waitFor({ timeout: 15000 });
@@ -217,24 +220,81 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     drawnHint,
   );
 
-  // ---- ⇧↩ opens the box out: a title atop (its first line's, till one's typed), a priority and You; Backlog under it adds it
+  // ---- a second line never opens it out: typed (⇧↩) or pasted, the box stays folded (no title, no choices; More options
+  // still), its description as tall as its lines
+  const props = page.locator(".kanban .composer-props");
+  const title = page.locator(".kanban .composer-title");
+  const toggle = page.locator(".kanban .composer-more");
+  const boxState = async () => ({
+    out: await props.count(),
+    titles: await title.count(),
+    toggle: (await toggle.innerText()).trim(),
+    expanded: await toggle.getAttribute("aria-expanded"),
+    height: await page.locator(box).evaluate((el) => Math.round(el.getBoundingClientRect().height)),
+    lines: (await page.inputValue(box)).split("\n").length,
+  });
+  /** Its easing (opening out or folding, a fifth of a second) run out, if it started one. */
+  const eased = () => page.evaluate(() => Promise.all(document.querySelector(".kanban .composer").getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  const oneLine = (await boxState()).height;
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
-  const props = page.locator(".kanban .composer-props");
+  await frames(2);
+  const typedLines = await boxState();
+  // Pasted: put in at once, as a paste is (no key pressed for it).
+  await page.fill(box, "");
+  await page.keyboard.insertText("Write the release notes\nKeep them short.\nAnd friendly.");
+  await frames(2);
+  const pasted = await boxState();
+  const foldedStill = (got, lines) => got.out === 0 && got.titles === 0 && got.toggle === "More options" && got.expanded === "false" && got.lines === lines && got.height > oneLine;
+  check(
+    foldedStill(typedLines, 2) && foldedStill(pasted, 3) && pasted.height > typedLines.height,
+    "a second line, typed (⇧↩) or pasted, leaves the box folded (no title, no choices; More options still), its description as tall as its lines",
+    { oneLine, typedLines, pasted },
+  );
+  await page.fill(box, "Write the release notes\nKeep them short.");
+
+  // ---- More options (no tooltip: its words say it) opens it out, the cursor still in the description: a title atop (its
+  // first line's, till one's typed) and its priority, no You; it says Fewer options then
+  await toggle.hover();
+  const toggleTip = await page.getByRole("tooltip").textContent({ timeout: 1500 }).catch(() => null);
+  await toggle.click();
   await props.waitFor({ timeout: 3000 });
-  const title = page.locator(".kanban .composer-title");
   const opened = {
-    titles: await title.count(),
+    ...(await boxState()),
+    focused: await page.locator(box).evaluate((el) => document.activeElement === el),
     placeholder: await title.getAttribute("placeholder"),
-    props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()),
+    choices: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()),
+    you: await page.locator('.kanban .new-chat :is([aria-label="Made by you"], .avatar)').count(),
     ts: await props.locator('button[aria-label="Title"]').count(),
   };
   check(
-    opened.titles === 1 && opened.placeholder === "Title" && same(opened.props, ["No priority", "You", "Start"]) && opened.ts === 0,
-    "⇧↩ opens the box out: its title atop at once, “Title” (no T to show it); No priority, You, and what it makes (Run) right by Send",
-    opened,
+    toggleTip === null && opened.titles === 1 && opened.toggle === "Fewer options" && opened.expanded === "true" && opened.focused && opened.placeholder === "Title" && same(opened.choices, ["No priority"]) && opened.you === 0 && opened.ts === 0,
+    "More options (no tooltip) opens it out, the cursor still in the description: its title atop at once, “Title” (no T to show it), and No priority; no You; it says Fewer options",
+    { toggleTip, ...opened },
   );
+  // What it makes: under the box (not in it), just left of the model, level with it; the same folded (below).
+  const makesAt = () =>
+    page.evaluate(() => {
+      const makes = document.querySelector('.kanban .pill[aria-label="Makes"]');
+      // The pills beside it (not Radix's hidden select, after its pill).
+      const pill = (el, step) => {
+        let at = el?.[step];
+        while (at && !at.matches(".pill")) at = at[step];
+        return at;
+      };
+      const model = pill(makes, "nextElementSibling");
+      if (!makes || !model) return null;
+      const [a, b] = [makes.getBoundingClientRect(), model.getBoundingClientRect()];
+      return {
+        under: !!makes.closest(".composer-footer") && !makes.closest(".composer-box"),
+        next: model.getAttribute("aria-label") ?? model.textContent.trim(),
+        gap: Math.round(b.left - a.right),
+        level: Math.round(a.top + a.height / 2 - (b.top + b.height / 2)),
+        before: pill(makes, "previousElementSibling")?.getAttribute("aria-label") ?? null,
+      };
+    });
+  const makesOut = await makesAt();
   await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
@@ -283,7 +343,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   check(same(kinds.got, ["Start", "Backlog", "PR reviewer", "Recurring"]), "in it, what it makes: Start, Backlog, PR reviewer, Recurring", kinds.got);
   check(
     Object.entries(TIPS).every(([label, text]) => kinds.tips[label]?.text === text && kinds.tips[label].gap === 6 && kinds.tips[label].off <= 1 && kinds.tips[label].highlighted) && kinds.shut,
-    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (no room at its right by Send: at its left), 6 from its edge, level with it: Adds to In progress; Queues for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
+    "each pointed at (on --hover, as any) says what it makes in a tooltip beside the menu (at its right where there's room, else at its left), 6 from its edge, level with it: Adds to In progress; Queues for later; Reviews new PRs; Runs on a schedule. Escape with one showing shuts the menu",
     kinds,
   );
   await pick("Makes", "Backlog");
@@ -294,26 +354,54 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "Enter, on Backlog: the task added, not started, its title and priority as picked, its words as typed",
     added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
   );
+  const sent = await until(async () => (await props.count()) === 0 && (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await page.locator('.kanban .pill[aria-label="Makes"] .pill-label').innerText()).trim() === "Start", 5000);
+  const makesFolded = await makesAt();
+  check(!!sent && (await toggle.innerText()).trim() === "More options", "sent, the box is folded again, empty, More options; what it makes Start again", { sent, toggle: await toggle.innerText() });
+  const besideModel = (at) => !!at && at.under && ["Model", "Add provider"].includes(at.next) && at.gap >= 0 && at.gap <= 4 && Math.abs(at.level) <= 1;
+  check(besideModel(makesOut) && besideModel(makesFolded), "what it makes (Makes) under the box, not in it, just left of the model, level with it: opened out and folded", { makesOut, makesFolded });
+  // Picked folded, it stays folded; the placeholder says what ↩ makes; Recurring's schedule just left of it.
+  const hints = {};
+  for (const kind of ["Backlog", "PR reviewer", "Recurring", "Start"]) {
+    await pick("Makes", kind);
+    const at = await makesAt();
+    hints[kind] = { hint: await page.locator(box).getAttribute("placeholder"), out: await props.count(), beside: besideModel(at), before: at?.before ?? null };
+  }
   check(
-    (await until(async () => (await props.count()) === 0)) && (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await page.locator('.kanban .pill[aria-label="Makes"]').count()) === 0,
-    "sent, the box is one line again, empty; nothing under it says what it makes (Run, till it's opened out)",
+    same(hints, {
+      Backlog: { hint: "⌘↩ adds to backlog", out: 0, beside: true, before: null },
+      "PR reviewer": { hint: "Check each PR for…", out: 0, beside: true, before: null },
+      Recurring: { hint: "⌘↩ adds to backlog", out: 0, beside: true, before: "How often" },
+      Start: { hint: "↩ to run, ⌘↩ adds to backlog", out: 0, beside: true, before: null },
+    }),
+    "picked with the box folded (it stays folded), the placeholder says what ↩ makes: Backlog, “⌘↩ adds to backlog”; a PR reviewer, “Check each PR for…”; Recurring (its schedule just left of it), “⌘↩ adds to backlog”; Start, “↩ to run, ⌘↩ adds to backlog”",
+    hints,
   );
-  // ---- opened out again: its title there at once, empty (what was in it went with what was sent); ⌫ in it, all empty, folds the box
-  await page.press(box, "Shift+Enter");
+  // ---- opened out again: its title there at once, empty (what was in it went with what was sent); ⌫ in it, all empty,
+  // leaves it out (only Fewer options folds it)
+  await toggle.click();
   await props.waitFor({ timeout: 3000 });
   const fresh = { titles: await title.count(), value: await title.inputValue() };
   await title.press("Backspace");
+  await page.press(box, "Backspace");
+  await frames(2);
+  fresh.out = (await props.count()) === 1 && (await title.count()) === 1;
+  await toggle.click();
   fresh.folded = !!(await until(async () => (await props.count()) === 0, 3000));
-  check(fresh.titles === 1 && fresh.value === "" && fresh.folded, "opened out again, its title's there at once, empty; ⌫ in it, all empty, folds the box", fresh);
-  await page.press(box, "Shift+Enter");
+  check(fresh.titles === 1 && fresh.value === "" && fresh.out && fresh.folded, "opened out again, its title's there at once, empty; ⌫ in it, all empty, leaves it out; Fewer options folds it", fresh);
+  await toggle.click();
   await props.waitFor({ timeout: 3000 });
-  // Folded by its arrows and opened again at once (⇧↩ while it eases shut): its title and choices there, whole, once it's done.
-  await page.locator(".kanban .composer-more").click();
-  await page.press(box, "Shift+Enter");
-  await sleep(600);
-  const reopened = { title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) };
+  // Folded (Fewer options) and opened again at once (More options while it eases shut): its title and choices there, whole,
+  // once it's done.
+  await toggle.click();
+  await toggle.click();
+  await eased();
+  const heightsOut = async () => ({ title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) });
+  const reopened = (await until(async () => {
+    const got = await heightsOut();
+    return got.title >= 20 && got.choices >= 28 && got;
+  }, 3000)) || (await heightsOut());
   check(reopened.title >= 20 && reopened.choices >= 28, "folded and opened again while it eases shut, its title and choices are there, whole (not held at nothing)", reopened);
-  await page.locator(".kanban .composer-more").click();
+  await toggle.click();
   await until(async () => (await props.count()) === 0, 3000);
 
   // ---- Recurring: a task as any other (in the board's Recurring group), made now and opened, as a run task is, then asked
@@ -336,7 +424,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
       at: p.querySelector(".schedule-time")?.value ?? p.querySelector('.schedule-number[aria-label="Minute past the hour"]')?.value ?? null,
     }));
   const recur = async (title, period, set = async () => {}) => {
-    await page.locator(".kanban .composer-more").click();
     await pick("Makes", "Recurring");
     await schedulePill.click();
     await panel.waitFor();

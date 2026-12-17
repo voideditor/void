@@ -2,7 +2,7 @@
  * Self-steering's stars (stars.tsx): a scene in its own units, scaled to fit its frame (--k), on the hero's sky (its still,
  * public/hero/sky.webp, as big as the hero shows it, so its stars are too: its middle, where the milky band crosses); its
  * suns, in deep blues; its spaceships, in black and white; and what they pick up (a spec's item, a PR reviewer, a task, a
- * test that's failed, as the app draws them). Its edges fade into the page, so it has no box.
+ * bot checking its work, as the app draws them). Its edges fade into the page, so it has no box.
  */
 /* Its very edges fade, so a ship crossing one has no hard cut; everything inside, each sun and ship, is drawn as bright as the
    rest (an oval fade here had dimmed the suns out at the corners). The sky fades into the page by itself, below. At most 500px
@@ -339,9 +339,22 @@
   color: #d6d3cd;
 }
 
-/* A test that's failed: its ×, in the app's red. */
-.item svg.item-failed {
-  color: #f85149;
+/* A bot finishes its check just before the ship picks it up. Both icons take the same space. */
+.item .check-running {
+  animation: check-spin 0.9s linear infinite;
+}
+
+.item .check-passed {
+  color: #3fb950;
+}
+
+.item:not(.passed) .check-passed,
+.item.passed .check-running {
+  display: none;
+}
+
+@keyframes check-spin {
+  to { rotate: 1turn; }
 }
 
 .item-n {
@@ -357,6 +370,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .item .check-running,
   .sun-surface,
   .sun.ours .sun-body {
     animation: none;

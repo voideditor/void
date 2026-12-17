@@ -215,7 +215,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"]) &&
       rowLook.under === 0 &&
       rowLook.avatar === "S" &&
       rowLook.height === 36 &&
@@ -367,11 +367,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const halves = () => page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .side-tabs')].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => t.dataset.sideTab)));
   await until(async () => (await side()).shown, 3000);
   check(
-    JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["board"], ["new"]]),
-    "its column starts shown, split: its project's board above, a new tab below",
+    JSON.stringify(await side()) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(await halves()) === JSON.stringify([["new"]]),
+    "its column starts shown: a new tab (its board is the sidebar's)",
     { side: await side(), halves: await halves() },
   );
-  // A row dragged in the board there goes with the pointer as it is there: the column's fewer columns, its title cut where its
+  // A row dragged in the sidebar's board goes with the pointer as it is there: its fewer columns, its title cut where its
   // row's is (not the page's columns, its title squeezed).
   const layoutOf = (selector) =>
     page.evaluate((sel) => {
@@ -380,8 +380,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       const cells = r ? [...r.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => `${c.className.split(" ")[0]} ${Math.round(c.getBoundingClientRect().width)}`) : [];
       return r && { columns: getComputedStyle(r).gridTemplateColumns, cells, title: label && Math.round(label.getBoundingClientRect().width) };
     }, selector);
-  const sideRow = '[data-pane="side"] .side-board .task-row[data-title="Plan the beta"]';
-  const sideWidth = await page.locator('[data-pane="side"] .side-board').evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const sideRow = '.sidebar .side-board .task-row[data-title="Plan the beta"]';
+  const sideWidth = await page.locator(".sidebar .side-board").evaluate((el) => Math.round(el.getBoundingClientRect().width));
   const atRest = await layoutOf(sideRow);
   const grip = await page.locator(`${sideRow} .task-title > .label`).boundingBox();
   await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
@@ -395,7 +395,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await sleep(200);
   check(
     sideWidth < 560 && !!atRest && JSON.stringify(carried) === JSON.stringify(atRest) && (await page.locator(".drag-stack").count()) === 0,
-    "a row dragged in the column's board goes as it is there: its columns, its cells, its title's room",
+    "a row dragged in the sidebar's board goes as it is there: its columns, its cells, its title's room",
     { sideWidth, atRest, carried },
   );
   await page.locator('button[aria-label="Side panel"]').click();
@@ -517,8 +517,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Swarm Manager" && !(await side()).shown);
   const managerColumn = await side();
   check(
-    JSON.stringify(agentColumn) === JSON.stringify({ shown: true, tabs: 2, pressed: "true" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }),
-    "hidden over the Swarm Manager, the column's its own: the agent's is its own, shown (its board and a new tab); the Swarm Manager's hidden again as it was left",
+    JSON.stringify(agentColumn) === JSON.stringify({ shown: true, tabs: 1, pressed: "true" }) && JSON.stringify(managerColumn) === JSON.stringify({ shown: false, tabs: 0, pressed: "false" }),
+    "hidden over the Swarm Manager, the column's its own: the agent's is its own, shown (a new tab); the Swarm Manager's hidden again as it was left",
     { agentColumn, managerColumn },
   );
   await page.locator(".main-tab", { hasText: "Agent 1" }).click();

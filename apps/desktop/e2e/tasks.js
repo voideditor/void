@@ -395,8 +395,8 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   check((await createPr.innerText()).trim() === "Create PR" && (await page.locator(".main-header .ship-button").count()) === 0, "over its input box: Create PR; nothing in its header", await createPr.innerText());
   const sideAfter = await halves();
   check(
-    JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Board*"], ["Changes*"]]),
-    "and nothing opened beside it: its column as a task's starts, its board above its changes (its branch has a commit main hasn't)",
+    JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Changes*"]]),
+    "and nothing opened beside it: its column as a task's starts, its changes (its branch has a commit main hasn't)",
     { sideBefore, sideAfter },
   );
   await shot("merge-suggestion");
@@ -440,10 +440,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
   }
-  // Its board closed (it starts above its changes): its changes are the column's last tab, as these checks have it.
-  await page.locator('.side .side-tab[data-side-tab="board"]').hover();
-  await page.locator('.side button[aria-label="Close Board"]').click();
-  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor({ state: "detached", timeout: 5000 });
+  // Its changes are the column's last tab (in its new tab's place), as these checks have it.
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();

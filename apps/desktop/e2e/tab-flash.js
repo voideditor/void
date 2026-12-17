@@ -97,14 +97,14 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   await taskRow("Plan the store").click();
   // Its row is its first chat's, named for it; its others are its agents, a tab each over its chat (Claude Code's isn't one).
   await page.locator(".main-header .main-tab", { hasText: "Agent 2" }).waitFor({ timeout: 15000 });
-  // The column beside the chat starts shown, as each task's tab's does: its project's board above, a new tab below. Each tab's
+  // The column beside the chat starts shown, as each task's tab's does: a new tab (its board is the sidebar's). Each tab's
   // is left as it starts, so the chat's as wide on each: these checks are about the chat.
-  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor({ timeout: 5000 }).catch(() => {});
+  await page.locator('.side .side-tab[data-side-tab="new"]').waitFor({ timeout: 5000 }).catch(() => {});
   const column = await page.evaluate(() => {
     const tabs = (place) => [...document.querySelectorAll(`.side .side-tabs[data-place="${place}"] .side-tab`)].map((t) => `${t.dataset.sideTab}${t.classList.contains("selected") ? "*" : ""}`).join(" ");
-    return { top: tabs("top"), low: tabs("low"), board: !!document.querySelector('.side-body[data-place="top"] .side-board'), choices: document.querySelectorAll('.side-body[data-place="low"] .side-new-option').length };
+    return { top: tabs("top"), low: tabs("low"), board: !!document.querySelector(".side .side-board"), choices: document.querySelectorAll('.side-body[data-place="top"] .side-new-option').length };
   });
-  check(column.top === "board*" && column.low === "new*" && column.board && column.choices > 0, "the chat's column starts shown: its project's board above, a new tab below", column);
+  check(column.top === "new*" && column.low === "" && !column.board && column.choices > 0, "the chat's column starts shown: a new tab, no board in it (the sidebar has it)", column);
   await sleep(1500);
 
   // Each frame, what's shown, kept when it changes.
@@ -182,7 +182,9 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
         width: Math.round(row.getBoundingClientRect().width),
         labelLeft: Math.round(label.getBoundingClientRect().left),
         labelRight: Math.round(label.getBoundingClientRect().right),
+        moreLeft: Math.round(more.getBoundingClientRect().left),
         moreRight: Math.round(more.getBoundingClientRect().right),
+        rowRight: Math.round(row.getBoundingClientRect().right),
         shown: getComputedStyle(more).visibility,
         mask: [row, label].map((el) => getComputedStyle(el).maskImage).find((m) => m !== "none") ?? "none",
         cut: label.scrollWidth > label.clientWidth,
@@ -205,7 +207,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       fs.writeFileSync(path.join(OUT, `${PREFIX}-hover-${title === LONG_TASK ? "long" : "short"}.png`), Buffer.from(png, "base64"));
     }
     check(before.shown === "hidden" && hovered.shown === "visible", `"${title}": its ⋯ shows on hover`, { before, hovered });
-    check(hovered.mask === "none" && hovered.moreRight <= hovered.labelLeft, `"${title}": no fade; its ⋯ in its dot's place, before the title`, hovered);
+    check(hovered.mask === "none" && hovered.moreLeft >= hovered.labelRight && hovered.rowRight - hovered.moreRight <= 12, `"${title}": no fade; its ⋯ at the row's right end, after the title`, hovered);
     check(before.width === hovered.width && before.labelRight === hovered.labelRight, `"${title}": the ⋯'s room is kept while it's hidden, so nothing moves`, { before, hovered });
   }
   // The board's column is wide (up to 1100): a long title's cut with an ellipsis once it doesn't fit.

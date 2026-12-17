@@ -60,7 +60,7 @@
 .list-item.task-row:is([data-selected], [data-current])::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
-.sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
+.sidebar-head:has(:is(.sidebar-head-label, .board-head-label)[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
 .file-chip:has(.file-chip-open:hover),
@@ -589,11 +589,11 @@
  * A task on its project's board: a row 36 tall (its background 34), as wide as its group's heading; every row the same
  * columns (a bot's too, empty where it has nothing), each cell in its own, on the one line. Its state (32): a box as wide as
  * a row button under its heading's icon (its center 35 in: the heading's inset, caret and gap, then half the icon), its dot
- * in it, and its ⋯ in the dot's place while it's pointed at. Its title where its heading's name is (--title-in), taking the
+ * in it. Its title where its heading's name is (--title-in), taking the
  * room, and the room of every cell after it with nothing in it, up to the first with something (only what shows cuts it
  * short). Then, as far right as the rest lets them: its history (92, See history from its left edge, its newest's icon), its
  * lines (56, +N −M at its right end), its priority (24), who sees it (14: the team, or just them), who made it (20, their
- * face), and when it last changed (32), 12 in from the row's end.
+ * face), and when it last changed (32), 12 in from the row's end; pointed at, its ⋯ over that (its menu from its right edge).
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
@@ -684,8 +684,13 @@
   grid-area: 1 / 1;
 }
 
-.task-state > .row-buttons {
+/* Its ⋯ at the row's right end, its dots where its time's words end, over them (hidden while it shows): no room of its own. */
+.list-item.task-row > .task-more {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--inset-row) + 4px - (var(--control-sm) - 14px) / 2);
   margin: 0;
+  translate: 0 -50%;
 }
 
 .task-title {
@@ -827,8 +832,7 @@
 
 /*
  * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
- * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does (a tab's over the tab's
- * end, no room kept for it; the rest, their room kept):
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
  * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's, a dialog's.
  */
 :is(.just-me .pill-remove, .file-chip-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button, .modal-header > .icon-button),
@@ -968,7 +972,7 @@
   visibility: hidden;
 }
 
-[data-dragging] .task-row:hover .task-state > .activity-dot {
+[data-dragging] .task-row:hover > :is(.task-time, .task-person) {
   visibility: visible;
 }
 

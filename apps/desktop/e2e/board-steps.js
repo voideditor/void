@@ -262,6 +262,19 @@ const reviewers = () => {
   check(!!beside && loginPage === "Ship the login", "a pull request picked in See history: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
   const shownPr = await page.locator(".pr-title").textContent({ timeout: 5000 }).catch(() => null);
   check(shownPr?.includes("Ship the login") ?? false, "its pull request shown there, as GitHub has it", shownPr);
+  // Its branch has changes: Changes, opening by itself the first time it's shown, goes behind the pull request, covering nothing.
+  const column = () =>
+    page.evaluate(() => ({
+      tabs: [...document.querySelectorAll(".side-tabs .side-tab .label")].map((l) => l.textContent),
+      front: document.querySelector(".side-tabs .side-tab.selected .label")?.textContent ?? null,
+    }));
+  await until(async () => (await column()).tabs.includes("Changes"), 5000);
+  const withChanges = await column();
+  check(
+    withChanges.tabs.at(-1) === "Changes" && !!withChanges.front?.includes("PR 3") && (await page.locator(".pr-title").count()) === 1,
+    "and its changes after it, behind it: Changes, opening by itself, never covers what was opened there",
+    withChanges,
+  );
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
   // one kept as its own, so its merged pull request's still its (See history)
@@ -410,17 +423,16 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+4", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's branch's lines at its end, on one line, no zero said (+4, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+4", null, 18], ["Agent 1", "+2", null, 18]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's branch's lines at its end, on one line, no zero said (+4, +2, no −0), in the ×'s slot (18: the tab as wide as with its × alone), clear of its words; pointed at, its × in their place, the tab as wide",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
-  // Agent 1 shown, the Swarm Manager's counts clicked: its tab picked, as its words would.
+  // Agent 1 shown, then the Swarm Manager again by its words (its counts' room is its ×'s: pointed at, the × is there).
   await agentTab.locator(".main-tab").click();
   await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
-  // Its counts' slot clicked where its × (over them, pointed at) isn't: its left end.
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
-  const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
-  check(!!pickedByCounts, "a tab's counts, clicked, pick it, as its words do", await page.locator(".main-tab-item.selected .label").textContent());
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab .label").click();
+  const pickedByWords = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
+  check(!!pickedByWords, "a tab's words, clicked, pick it", await page.locator(".main-tab-item.selected .label").textContent());
   // The Swarm Manager's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).hover();
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-close").click();

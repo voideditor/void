@@ -39,24 +39,46 @@ export function MenuButton({ label, onSelect }: { label: string; onSelect: () =>
   );
 }
 
-/** Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when. */
-export type Heading = { x: number; y: number; right: boolean; at: number };
-/** A menu's way to a submenu, while there is one. */
-type Way = { current: Heading | null };
+/**
+ * Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when; and the submenu's
+ * near edge (`edge`), its top and its bottom: the triangle the pointer keeps to on its way there.
+ */
+export type Heading = { x: number; y: number; right: boolean; at: number; edge: number; top: number; bottom: number };
+/** A menu's way to a submenu, while there is one; and a stop on the way, waiting for the way to be over (`again`). */
+type Way = { current: Heading | null; again?: number };
 
 /** How long the pointer may take getting to a submenu it's heading for, the entries it crosses on the way staying dark. */
 const HEADING_MS = 300;
 
 /**
- * A move over an entry with the pointer on its way to the submenu it left an entry for: more across, toward it, than up or
- * down, and soon. Then the entry stays dark (the submenu open); else the way's forgotten and the entry lights at once.
+ * Whether (x, y) is on the way to the submenu: in the triangle from where the pointer left its entry to the submenu's near
+ * edge, its top to its bottom (where it left counts: the next entry's first move is there too).
+ */
+function toward(way: Heading, x: number, y: number): boolean {
+  const across = (x - way.x) * (way.right ? 1 : -1);
+  const span = Math.abs(way.edge - way.x);
+  if (across < 0) return false;
+  const t = span > 0 ? Math.min(1, across / span) : 1;
+  return y >= way.y + (way.top - way.y) * t - 1 && y <= way.y + (way.bottom - way.y) * t + 1;
+}
+
+/**
+ * A move over an entry with the pointer on its way to the submenu it left an entry for (toward it, and soon): the entry stays
+ * dark (the submenu open), and should the pointer stop there, it lights once the way's over, as if it moved then (`again`:
+ * no move would come). Else the way's forgotten and the entry lights at once.
  */
 function onTheWay(level: Way, e: PointerEvent): boolean {
   const way = level.current;
+  window.clearTimeout(level.again);
   if (!way) return false;
-  const across = (e.clientX - way.x) * (way.right ? 1 : -1);
-  // Where it left (the next entry's first move is there too) counts as on its way; straight up or down, not.
-  if (across >= 0 && across * 2 >= Math.abs(e.clientY - way.y) && performance.now() - way.at < HEADING_MS) return true;
+  const left = HEADING_MS - (performance.now() - way.at);
+  if (left > 0 && toward(way, e.clientX, e.clientY)) {
+    const { currentTarget: entry, clientX, clientY } = e;
+    level.again = window.setTimeout(() => {
+      if (entry instanceof Element && entry.matches(":hover")) entry.dispatchEvent(new window.PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }));
+    }, left + 16);
+    return true;
+  }
   level.current = null;
   return false;
 }
@@ -93,7 +115,9 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
       if (e.pointerType !== "mouse" || !levelRef) return;
       e.preventDefault();
       const sub = content.current?.getBoundingClientRect();
-      if (open && sub) levelRef.current = { x: e.clientX, y: e.clientY, right: sub.left >= e.currentTarget.getBoundingClientRect().left, at: performance.now() };
+      if (!open || !sub) return;
+      const right = sub.left >= e.currentTarget.getBoundingClientRect().left;
+      levelRef.current = { x: e.clientX, y: e.clientY, right, at: performance.now(), edge: right ? sub.left : sub.right, top: sub.top, bottom: sub.bottom };
     },
   };
   return { open, onOpenChange: change, trigger, content };

@@ -60,10 +60,9 @@ interface TaskRowProps {
 }
 
 /**
- * As Linear's: its state's dot under its heading's icon (what its agents are doing), its ⋯ there in its place while it's
- * pointed at; its title where its heading's name is, taking the room (over the cells after it with nothing in them), Run
+ * As Linear's: its state's dot under its heading's icon (what its agents are doing); its title where its heading's name is, taking the room (over the cells after it with nothing in them), Run
  * right after it on one not started; then its pull requests, as far right as the rest lets them; its lines not committed,
- * its priority, who sees it and who made it, and when it last changed.
+  * its priority, who sees it and who made it, and when it last changed; its ⋯ at its right end, over that, while it's pointed at.
  */
 export function TaskRow({ row, menu, renaming, selected, current = false, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
@@ -91,12 +90,6 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
     >
       <span className="task-state">
         <ActivityDot activity={activityOf(row)} />
-        {/* At the row's left, so its menu lines up with its left edge. */}
-        {menu && (
-          <span className="row-buttons">
-            <MoreMenu entries={menu} align="start" />
-          </span>
-        )}
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
@@ -109,6 +102,12 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
       <RowTime at={row.at} />
+      {/* At the row's right end, over its last cell while it's pointed at, its menu lined up with its right edge. */}
+      {menu && (
+        <span className="row-buttons task-more">
+          <MoreMenu entries={menu} align="end" />
+        </span>
+      )}
     </div>
   );
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;

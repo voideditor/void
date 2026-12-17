@@ -18,7 +18,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **No focus rings.**
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled); what's
   scrolled to (a section chosen, a row reached by the keyboard) stops clear of it, 24 from the edge (its
-  `scroll-padding-block`), never under it. Checks measure it.
+  `scroll-padding-block`), never under it. Checks measure it. A chat's messages don't fade: they run sharp to its edges
+  (the user's call, Dec 16).
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
   its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
@@ -396,8 +397,7 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: the task box's You, Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. A × in one (Just me's), as anywhere (a file chip's, a pending comment's, an error's, a search's, a
-setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does (a tab's over the tab's end,
-no room kept for it; the rest, their room kept).
+setting's, a dialog's), shows only while what it removes or closes is pointed at, as a tab's does, its room kept.
 
 ### Bar — `.bar`
 
@@ -460,9 +460,9 @@ after); a wheel turned up or down scrolls them sideways. The tab shown is kept i
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
-shows only while it's pointed at or has the focus, over the tab's end (what it's over fading out under it), no room kept
-for it: a tab's as wide as its words, with no empty room at its end (picked out or not), and nothing moves as it comes and goes. Each tab (and its ×) shows the pointing hand; the bar behind
-them, the arrow. A tab that closes has its × (18 square) at its right, 5 in from its edge, nothing behind it, pointed at or
+shows only while it's pointed at or has the focus, its room kept meanwhile so nothing moves, little room round it (4 from
+the tab's words, 4 from its edge), a tab's lines in that room: a tab's never wider or narrower for them. Each tab (and its ×) shows the pointing hand; the bar behind
+them, the arrow. A tab that closes has its × (18 square) at its right, 4 in from its edge, nothing behind it, pointed at or
 not (a main tab with lines, over them, in their slot). A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
 
@@ -519,8 +519,9 @@ group's heading, every row's columns the same, 10 apart, each cell in its own co
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. Never its group's icon: that's its
-heading's alone. Pointed at (or its menu open), its ⋯ is there in its dot's place (Hover buttons): nothing of it at the row's
-right. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
+heading's alone. Pointed at (or its menu open), its ⋯ is at the row's right end, over its time (its time hidden the
+while; the time gone, as a narrow board drops it, over who made it), its menu from its right edge (Hover buttons): no room
+of its own. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
 (no history, no lines, no priority…), up to the first that shows something: only what shows cuts it short, never an empty
 cell. A task not started (Backlog, Todo) has Run right after its title while it's pointed at (`Play`, 14; its tooltip
 "Run"; no room kept for it else), which starts it: it goes to In progress (one started before and moved back, to In
@@ -682,10 +683,10 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, never
 a check; and as wide as what's in it, never narrowed to what opened it; taller than the room there is (Radix's available
-height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there). One from a button lines up with the button's edge
+height), it scrolls inside its border, never past the window's edge. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, inside the triangle from where it left its entry to the submenu's near edge, leaves the entries it crosses dark, 300ms at most, so it gets there; one stopped on an entry then lights it as that's over, with no move needed). One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯, a task row's priority and See history,
 Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what
-it makes), the button's right edge, the menu opening leftward; at its left (a task row's ⋯, in its dot's place; the team
+it makes, a task row's ⋯), the button's right edge, the menu opening leftward; at its left (the team
 picker, the box's worktree, project and Priority, a setting's picker, a reviewer's When), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
@@ -919,7 +920,12 @@ last change, as it's left, and as it closes; no Save button.
   (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
-  any project is, and a task sent with no project picked brings it back. At the bottom, Settings. Plugins is in Settings.
+  any project is, and a task sent with no project picked brings it back. Under the projects, while one's picked (its board or
+  a page of it shows), Board: a heading as Projects is (a row of its own, its word in a row's words; clicked, the project's
+  board; pressed while that's the page), owning the project's tasks under it as Projects owns the projects: its board,
+  condensed (The side column: the sidebar's Board), as tall as the room left, on the sidebar's own background, no line
+  between; the projects over it then as tall as they are. While that board's the page, its tasks aren't there (the page
+  shows them: not twice). None on All projects. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
@@ -1132,25 +1138,30 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   Runs. With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
-  (Board, side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,
+  (side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab; its project's board is the sidebar's Board,
+  never a tab), + for a new tab (the task tabs' own +: a small icon button,
   `Plus` 14, looking and pointed at the same), and at its right the button that shows or hides it
   (⌥⌘B). Every tab of a task's (Swarm Manager, each agent, each reviewer) has its own, as every chat outside a task does
   (`sideKey`, the tab's chat), all of it its own: shown or hidden; its tabs and the one in front; its files open, its
   terminal and browser tabs; its width (dragged, kept for that tab; at first 45%; 220 at the least); and its folder, that tab's worktree (an
   agent's, its branch's), whose changes, files, CI and shell it shows (a worktree's shell is one, whichever tab shows it).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's. A task's chat in a
-  project (its own, each agent's, a tab made with +, one a box just started) starts with its column shown, split: its project's
-  board above (Board: the board's groups and rows as its page has them, no header, neither its name nor its filter and ⋯
-  (the task's bar says where it is), condensed: 12 in from its sides; the task it's beside marked (`--selected`, as a row
-  shown is) and in view as it comes (as little scrolled as brings it in, its group opened if it was folded); and as it
-  narrows its columns go, least needed first, keeping what Linear's list
-  keeps, its state, title, priority, people and when: See history under 560 wide, then its lines under 480, then under 380
-  who sees it and when it last changed, its title's room (a cell gone, a title's end is past it as past an empty one), a row
-  dragged going with the pointer as it is there (those columns, its title cut where its row's is); no box under it,
-  the task's own input box being beside it; a row clicked opens its task), a new tab under it; once its branch has changes
-  (its lines since it left its base, as its tab counts them), Changes in that new tab's place, as it's shown or as they
-  come; from then on, as it's left. That's so however it's first changed, on screen or not (an agent's page opened in it):
-  a task started from the board's box keeps the board's column only if it had tabs. A chat in no project starts with none. A new tab's choices have Board too (with a project, and none open in either half: one Board at a time).
+  project (its own, each agent's, a tab made with +, one a box just started) starts with its column shown: a new tab; once
+  its branch has changes (its lines since it left its base, as its tab counts them), Changes in that new tab's place (with
+  none, after its tabs, behind the one shown, never over what's been opened there: a pull request picked in See history,
+  an agent's terminal), as it's shown or as they come; from then on, as it's left. (A Board tab saved before the board moved to the sidebar goes as
+  it's read.) The sidebar's Board (under the projects, while one's picked: The sidebar): the project's board as its page has
+  it, its groups and rows, no header (its name nor its filter and ⋯), condensed: on the sidebar's background, 8 in from its
+  sides as the sidebar's rows are; the task shown marked (`--selected`, as a row shown is) and in view as it comes (as
+  little scrolled as brings it in, its group opened if it was folded); and as it narrows its columns go, least needed first,
+  keeping what Linear's list keeps, its state, title, priority, people and when, each only once its title would have less
+  than 120 left with it: See history under 504 wide, then its lines under 402, then under 336 who sees it and when it last
+  changed (a cell gone, a title's end is past it as past an empty one); a row dragged going with the pointer as it is there
+  (those columns, its title cut where its row's is); no box under it; a row clicked opens its task. That's so however it's first changed, on screen or not (an agent's page opened in it):
+  a task started from the board's box keeps the board's column only if it had tabs. A chat in no project starts with none. What's opened in a
+  column that's a lone new tab (a file, a page, Changes, its side chats) takes that tab's place. A new tab's choices are the
+  same from its first frame while its chat's worktree is being made (its project has a folder): one chosen then shows once
+  the folder's there, a side chat made as soon as it can be.
   Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
   header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
   least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click
@@ -1171,10 +1182,11 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   characters as say each: 128, 1.2K). Each of a task's tabs (its Swarm Manager's, each agent's) says its branch's lines at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Swarm Manager's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
-  first); merged, only what's not committed since (its work's gone where it goes). Never making the tab wider: its slot's the ×'s (24) whatever's in it, so a tab's as wide with its lines as with its
-  × alone. On one line, added then removed, 1.5 apart (`--added` +, then `--removed` −, the signs saying it without the
-  colors too, `--text-2xs`, digits tabular), in the middle of a room from 2 past the slot's right (3 in from
-  the tab's edge) into its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the
+  first); merged, only what's not committed since (its work's gone where it goes). Never making the tab wider: its slot's the ×'s (18) whatever's in it, so a tab's as wide with its lines as with its
+  × alone, adding or losing them never changing its size. On one line, added then removed, 1.5 apart (`--added` +, then `--removed` −, the signs saying it without the
+  colors too, `--text-2xs`, digits tabular), in the middle of a room from 2 past the slot's right (2 in from
+  the tab's edge) into its words' padding but never nearer them than 1 (23 in all), all of it theirs, one alone too (the
+  other zero: centered): in the
   font's own width while they fit in it, else its condensed width; no zero said (+4 alone, −3 alone; nothing with no lines); each two figures at
   most after its sign (+7, +42, +.3k for hundreds, +1k, +12k; +.1M, +1M); the rare few longer than the room even condensed shrunk to fit,
   never cut short. Pointed at, its × takes their place. All of the slot

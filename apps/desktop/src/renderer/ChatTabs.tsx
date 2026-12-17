@@ -136,8 +136,8 @@ export function few(n: number): string {
  * Picked as it's clicked, not as it's pressed (as a Radix tab is). In a right-click menu, it's its trigger: what that gives it
  * goes on its box. A bot's page's tabs are these too (BotPage).
  */
-/** How wide a tab's lines may be (CSS pixels): its ×'s slot, 2 of its margin, and its words' padding but 4 (28), never more. */
-const LINES_ROOM = 28;
+/** How wide a tab's lines may be (CSS pixels): its ×'s slot (18), 2 of its margin and its words' padding but 1 (23), never more. */
+const LINES_ROOM = 23;
 
 /**
  * Its lines fitted to the ×'s slot, never widening the tab, and as big as the room lets them be: in the font's own width
@@ -164,11 +164,6 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
   // Its branch's lines, once it has some: no zero said (+4 alone, −3 alone).
   const counts = lines && lines.added + lines.removed > 0 ? lines : null;
   const fitted = useFitted(counts);
-  const close = onClose && (
-    <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}>
-      <X size={12} />
-    </button>
-  );
   // Clicked anywhere but its ×, the tab's picked, as its words are.
   const pick = (e: MouseEvent) => {
     if (!(e.target instanceof Element && e.target.closest(".main-tab-close"))) onPick();
@@ -180,17 +175,16 @@ export function TabItem({ value, label, icon, after, selected, onPick, onClose, 
         <span className="label">{label}</span>
         {after}
       </Tabs.Trigger>
-      {/* Its lines, once it has some, in an end of their own, its × over them; with none, its × over the tab's end. */}
-      {counts ? (
+      {(onClose || lines) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
-          <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-            {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
-            {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
-          </span>
-          {close}
+          {counts && (
+            <span ref={fitted} className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+              {counts.added > 0 && <span className="added">+{few(counts.added)}</span>}
+              {counts.removed > 0 && <span className="removed">−{few(counts.removed)}</span>}
+            </span>
+          )}
+          {onClose && <button type="button" className="main-tab-close" aria-label={`Close ${label}`} onClick={onClose}><X size={12} /></button>}
         </span>
-      ) : (
-        close
       )}
     </div>
   );

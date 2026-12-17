@@ -131,9 +131,8 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await openTask("Talk");
   const box = ".thread-composer .composer textarea";
   await page.locator(box).waitFor();
-  // A task's side panel starts shown (its board above, a new tab below): hidden, so the box is first
-  // measured at the chat's full width, as before.
-  await page.locator('.side .side-tab[data-side-tab="board"]').waitFor();
+  // A task's side panel starts shown (a new tab): hidden, so the box is first measured at the chat's full width, as before.
+  await page.locator(".side .side-tab").first().waitFor();
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
   const empty = await measured(box);

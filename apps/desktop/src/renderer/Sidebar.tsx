@@ -29,9 +29,13 @@ type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; s
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too).
+ * Under them, while a project's picked, Board (pressed while its board's the page: `boardShown`), as Projects is over the
+ * projects, over its tasks: `board`, the project's board, condensed (App's SideBoard); none while that board's the page
+ * (it shows them: not twice).
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: NewProjectKind | null; actions: SidebarActions }) {
-  const { state, shown, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; board: ReactNode; boardShown: boolean; pending: { key: string; name: string }[]; pendingShown: string | null; naming: NewProjectKind | null; actions: SidebarActions }) {
+  const { state, shown, board, boardShown, pending, pendingShown, naming, actions } = props;
+  const picked = shown?.kind === "project" ? shown.project : null;
   const [open, setOpen] = useState(false);
   const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -76,6 +80,17 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
           </div>
         </RightClickMenu>
       </DndContext>
+      {picked && (
+        <>
+          <div className="sidebar-head">
+            {/* Clicked, its board; no tooltip, it says so itself. */}
+            <button type="button" className="board-head-label" aria-pressed={boardShown} onClick={() => actions.openKanban(picked.id)}>
+              Board
+            </button>
+          </div>
+          {board && <div className="sidebar-board">{board}</div>}
+        </>
+      )}
       <div className="sidebar-bottom">
         <UpdateButton />
         <Row icon={<Settings size={14} />} label="Settings" onClick={actions.openSettings} />

@@ -175,8 +175,8 @@ const server = http.createServer((req, res) => {
   const halves = () =>
     page.evaluate(() => [...document.querySelectorAll(".side-tabs")].map((bar) => [...bar.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`)));
   check(
-    !!l.panes.side && same(await halves(), [["Board*"], ["New tab*"]]) && same(await pressed(), { "Side panel": "true" }) && near(l.chat.right, l.panes.side.x) && near(l.panes.side.right, l.split.right),
-    "the task's column starts shown beside its chat, split: its project's board above, a new tab below",
+    !!l.panes.side && same(await halves(), [["New tab*"]]) && same(await pressed(), { "Side panel": "true" }) && near(l.chat.right, l.panes.side.x) && near(l.panes.side.right, l.split.right),
+    "the task's column starts shown beside its chat: a new tab",
     { l, halves: await halves(), pressed: await pressed() },
   );
   // Its tabs closed till it hides, as it started before: these checks open it again on a lone new tab, the whole height.

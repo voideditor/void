@@ -80,7 +80,7 @@ svg {
 
 /*
  * A scrolling area fades out at an edge with more past it, rather than cutting off hard; at an end
- * it's scrolled to, it's sharp. Each fade grows in over the first 24px scrolled away from its end.
+ * it's scrolled to, it's sharp. Not a chat's messages: they run sharp to its edges. Each fade grows in over the first 24px scrolled away from its end.
  * What's scrolled to (a section chosen, a row reached by the keyboard) stops 24px from its edges, its
  * scroll padding: clear of the fades, never under them.
  * The top's is the first 24px of a range far past any scroll, which it never comes to the end of:
@@ -119,7 +119,6 @@ svg {
 }
 
 .tree,
-.messages,
 .new-chat-agents-list,
 .menu-scroll,
 .command-list,
@@ -181,6 +180,7 @@ svg {
 
 .sidebar-bottom {
   padding: 0 8px 5px;
+  margin-top: auto;
 }
 
 /* The projects, under their heading; more than fit scroll. */
@@ -190,6 +190,30 @@ svg {
   flex-direction: column;
   overflow-y: auto;
   padding: 0 8px 16px;
+}
+
+/*
+ * Board, while a project's picked (Sidebar): its heading as Projects' is, then its tasks (App's SideBoard: the project's board,
+ * condensed; none while that board's the page) as tall as the room left, on the sidebar's own background, no line over it,
+ * 8 in as the projects' rows are; the projects over it then as tall as they are (more than fit, they scroll), Settings at
+ * the bottom all the same.
+ */
+.sidebar:has(.board-head-label) .tree {
+  flex: 0 1 auto;
+}
+
+.sidebar-board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebar-board > .side-board {
+  --kanban-inset: 8px;
+  flex: 1;
+  min-height: 0;
+  background: none;
 }
 
 /*
@@ -241,7 +265,7 @@ svg {
 }
 
 /* Its name, in a row's words (their size and weight), where the projects' names start; the button's the row, all but its +. */
-.sidebar-head-label {
+:is(.sidebar-head-label, .board-head-label) {
   flex: 1;
   align-self: stretch;
   min-width: 0;
@@ -602,18 +626,18 @@ svg {
 }
 
 /*
- * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
- * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
- * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
- * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's
- * end is past it as past one with nothing in it.
+ * The sidebar's Board (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header, 8 in
+ * from its sides as the sidebar's rows are (.sidebar-board), the task shown marked. As it narrows its columns go, least needed first,
+ * keeping what Linear's list keeps (its state, title, priority, people and when), each only once its title would have less
+ * than 120 left with it: See history under 504 wide, then its lines under 402, then under 336 who sees it and when it last
+ * changed. A cell gone, its title's end is past it as past one with nothing in it.
  */
 .side-board {
   --kanban-inset: 12px;
   container-type: inline-size;
 }
 
-@container (max-width: 560px) {
+@container (max-width: 503px) {
   .side-board .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
@@ -643,7 +667,7 @@ svg {
   }
 }
 
-@container (max-width: 480px) {
+@container (max-width: 401px) {
   .side-board .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
@@ -669,9 +693,14 @@ svg {
   }
 }
 
-@container (max-width: 380px) {
+@container (max-width: 335px) {
   .side-board .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share person] 20px [time end];
+  }
+
+  /* Its time gone, a row's ⋯ over who made it instead. */
+  .side-board .task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-person {
+    visibility: hidden;
   }
 
   .side-board :is(.task-share, .task-time) {
@@ -919,8 +948,8 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-/* Pointed at (or its menu open), a row's ⋯ in its dot's place. */
-.task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.row-buttons) > .activity-dot {
+/* Pointed at (or its menu open), a row's ⋯ at its right end (TaskRow), over its time, which hides under it. */
+.task-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 
@@ -1444,7 +1473,10 @@ svg {
   min-width: 0;
 }
 
-/* A file chip's ×; Just me's, in the task box while it's on (Share it with your team: it turns it off). */
+/*
+ * A file chip's ×; Just me's, in the task box while it's on (Share it with your team: it turns it off). The pointing hand
+ * over it, as over a tab's ×: a button on something pointed at, its click its own.
+ */
 .file-chip-remove,
 .pill-remove {
   display: grid;
@@ -1455,6 +1487,7 @@ svg {
   margin-right: -4px;
   border-radius: var(--radius-xs);
   color: var(--muted);
+  cursor: pointer;
 }
 
 .reply-pending {

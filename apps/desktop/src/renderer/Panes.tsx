@@ -1,5 +1,5 @@
 import { Layers, MessageSquare, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane, ReviewRun } from "../shared/types";
@@ -20,7 +20,6 @@ import { LineCounts } from "./LineCounts";
 
 /** Each kind of tab's name and icon (SideTabBar's), its name in usage data, and what it reads before it's drawn, so it's drawn whole. */
 const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: (cwd: string) => Promise<unknown> }> = {
-  board: { ...NAMES.board, pane: "board" },
   changes: { ...NAMES.changes, pane: "changes", read: (cwd) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]) },
   files: { ...NAMES.files, pane: "files", read: (cwd) => queryClient.ensureQueryData(filesQuery(cwd)) },
   browser: { ...NAMES.browser, pane: "browser" },
@@ -29,8 +28,8 @@ const KINDS: Record<Kind, { label: string; icon: LucideIcon; pane: Pane; read?: 
   terminal: { ...NAMES.terminal, pane: "terminal" },
 };
 
-/** The New tab's choices for working by hand, in pairs under its chat's: with no folder, Browser and PR alone; with a project, its Board first. */
-const NEW_TAB_GROUPS: Kind[][] = [["board"], ["changes", "files"], ["terminal", "browser"], ["pr", "ci"]];
+/** The New tab's choices for working by hand, in pairs under its chat's: with no folder, Browser and PR alone. */
+const NEW_TAB_GROUPS: Kind[][] = [["changes", "files"], ["terminal", "browser"], ["pr", "ci"]];
 
 interface SidePanelProps {
   panes: Panes;
@@ -48,14 +47,14 @@ interface SidePanelProps {
   /** Its side chats, oldest first (Side Chat 1, Side Chat 2…); and whether there can be another (beside a chat with a worktree). */
   chats: readonly string[];
   canChat: boolean;
+  /** Its chat's worktree being made: what needs it is offered all the same (so a new tab's choices never change once shown), done once it's there. */
+  coming: boolean;
   /** Where a side chat goes, in front: it's drawn and kept elsewhere (SideChats.tsx). */
   chat: (id: string) => ReactNode;
-  /** Its project's board, condensed (none, no project). */
-  board: ReactNode;
 }
 
 /**
- * Beside the chat: tabs of its project's board, changes, the terminal, the browser, pull requests, CI, files, side chats and
+ * Beside the chat: tabs of its changes, the terminal, the browser, pull requests, CI, files, side chats and
  * Running; split (a tab dragged to its bottom: SideTabBar), two halves one over the other, each its own tabs, the line between
  * them dragged to size them; one half's last tab dragged to the other, it's one again.
  */
@@ -87,19 +86,16 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
     <>
       <SideTabs panes={panes} place={place} chats={chats} actions={props.actions} toggles={toggles} />
       <div className="side-body" data-place={place}>
-        {/* Its Board once: none to choose in a new tab while one's open (in either half). */}
-        {tab && <SideBody tab={tab} canBoard={props.board !== null && ![panes, panes.low].some((h) => h?.side.some((t) => t.kind === "board"))} {...props} />}
+        {tab && <SideBody tab={tab} {...props} />}
         {panes.low ? <DropZone place={place} /> : <DropZone place="low" below />}
       </div>
     </>
   );
 }
 
-function SideBody({ tab, canBoard, cwd, projectId, browserVisible, actions, owner, runs, canChat, chat, board }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab; canBoard: boolean }): ReactNode {
+function SideBody({ tab, cwd, projectId, browserVisible, actions, owner, runs, canChat, coming, chat }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
   const open = (file: string, change: (panes: Panes) => Panes) => openWhenRead(queryClient, file, () => actions.update(change));
   switch (tab.kind) {
-    case "board":
-      return board;
     case "changes":
       return (
         cwd !== null && (
@@ -130,7 +126,7 @@ function SideBody({ tab, canBoard, cwd, projectId, browserVisible, actions, owne
     case "running":
       return <RunningTab owner={owner} runs={runs} pick={tab.pick} cwd={cwd} onPick={(pick) => actions.update((p) => openRunning(p, pick))} onOpenFile={(file, line) => open(file, (p) => openFile(p, file, line))} />;
     case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} canBoard={canBoard} actions={actions} />;
+      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} coming={coming} actions={actions} />;
   }
 }
 
@@ -154,10 +150,11 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
- * and Background (beside a chat; one open already goes to its tab); then its project's Board (with one, and none open); then in pairs
- * Changes and Files, Terminal and Browser, PR and CI (with no folder, Browser and PR alone).
+ * and Background (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser, PR
+ * and CI (with no folder, Browser and PR alone). Its chat's worktree being made (`coming`), the same as once it's there, from
+ * the first frame: one chosen then shows once the folder's there; a side chat, made once it can be.
  */
-function NewTab({ tabKey, cwd, projectId, canRun, canChat, canBoard, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; canBoard: boolean; actions: SideActions }) {
+function NewTab({ tabKey, cwd, projectId, canRun, canChat, coming, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
   // Changes says how many lines its worktree's branch has changed, as its task's tabs count them.
   const statuses = useProjectStatus(projectId);
   const total = cwd ? statuses?.[cwd]?.total : undefined;
@@ -173,21 +170,29 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, canBoard, actions }: 
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
   const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? total : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
-  const can = (kind: Kind) => (kind === "board" ? canBoard : cwd !== null || kind === "browser" || kind === "pr");
+  const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = () => {
     void api.trackPane("running");
     actions.update((p) => chooseRunning(p, tabKey));
   };
+  // A side chat asked for before its chat's worktree is made: made as soon as it can be.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!canChat || !asked.current) return;
+    asked.current = false;
+    actions.newChat(tabKey);
+  }, [canChat, actions, tabKey]);
   const newChat = () => {
     void api.trackPane("side_chat");
-    actions.newChat(tabKey);
+    if (canChat) actions.newChat(tabKey);
+    else asked.current = true;
   };
   return (
     <div className="side-new">
-      {(canChat || canRun) && (
+      {(canChat || coming || canRun) && (
         <div className="side-new-group">
-          {canChat && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
+          {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
           {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
         </div>
       )}

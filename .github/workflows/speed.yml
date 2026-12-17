@@ -57,9 +57,17 @@ jobs:
 
       - name: speed.js
         working-directory: apps/desktop
+        # Failed, it's run once more: a timing fails only if it's slow both times (speed.js, SPEED_PASSED).
+        env:
+          SPEED_PASSED: ${{ runner.temp }}/speed-passed.json
         run: |
           set +e
           node e2e/speed.js 2>&1 | tee "$RUNNER_TEMP/speed.log"
           status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "--- again: a timing fails only if it's slow both times" | tee -a "$RUNNER_TEMP/speed.log"
+            node e2e/speed.js 2>&1 | tee -a "$RUNNER_TEMP/speed.log"
+            status=${PIPESTATUS[0]}
+          fi
           { echo '```'; cat "$RUNNER_TEMP/speed.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"

@@ -24,7 +24,7 @@ export default async function Home() {
       <div className="starry">
         <SideStars />
         <section className="feature" id="swarm-driven-development">
-          <h2>Swarm-driven development</h2>
+          <h2>Rapid-fire development</h2>
           <p className="feature-line">
             Swarm managers create subagents and background tasks on your behalf, and they only elevate the things that matter.
           </p>

@@ -14,8 +14,8 @@ export default async function Home() {
       <header className="hero">
         <Sky />
         <div className="copy">
-          <h1>Get more done with your AI agents.</h1>
-          <p className="tagline">New interfaces for working with specs, swarms, and dispatch agents.</p>
+          <h1>Start coding with swarms.</h1>
+          <p className="tagline">An open source tool that brings the power of swarms to your coding agents.</p>
           <Downloads stars={stars} />
         </div>
       </header>
@@ -60,7 +60,7 @@ export default async function Home() {
         <Stars design="steps" />
       </section>
       <section className="closing">
-        <h2>Get more done with your AI agents.</h2>
+        <h2>Start coding with swarms.</h2>
         <div className="closing-actions">
           <DownloadButton className="button primary" />
           <GitHubButton label="GitHub" stars={null} />

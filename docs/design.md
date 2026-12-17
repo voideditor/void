@@ -21,7 +21,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   `scroll-padding-block`), never under it. Checks measure it.
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
-  its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
+  its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project, its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. Never a spinner in the sidebar, a busy input box, or a screen that waits.
@@ -401,7 +401,7 @@ no room kept for it; the rest, their room kept).
 
 ### Bar — `.bar`
 
-32 tall over its 1px `--border`. A page's top bar is its title bar: its crumbs (Project › title), where it has a project,
+32 tall over its 1px `--border`. A page's top bar is its title bar: Back first, where there's somewhere to go back to,
 then its title (`.bar-title`, 500) and a detail (`.bar-detail`, `--muted`) at the left; nothing else to click, and it
 moves the window. What's clicked goes in a bar under it, the same: the page's tabs at the left, its actions (`.bar-actions`: icon buttons and ghost buttons, 4
 apart) at the right; over a chat, the column beside it has its tabs in that row too, under the title bar, which spans
@@ -410,10 +410,10 @@ window.
 
 ### Project › title — `.crumb`
 
-A page has no Back button (tried Dec 16, the user's call: its crumbs go back instead; tag checkpoint-before-crumbs is the
-last version with it). A page opened from All projects (All projects the last board shown) has its title bar start with
-All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
-board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
+A page opened from another in the main area (a task from its project's board) has Back at the very left of the bar under
+its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; one
+opened from All projects, "Back to All projects"; one a link on another page opened, that page's title, "Back to Tests"). Its title bar starts
+with its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
@@ -422,15 +422,15 @@ only to read: their Avatar and name), each pointed at as any pill is. No status 
 always: nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
 left has Resume there, over it (the button on the box as its tag the while), as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
 a limit to work within; Claude Code's and Codex's turns have none), which goes on with it from where it stopped; at that
-reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
+reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). Back (or ⌘←, wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
 tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
 board: All projects if it was opened there, else its own. A board shown starts the way back again. The project's name, or its row in the sidebar,
 goes to its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
-dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
-to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
-as from its top and bottom), then +, each 2 apart.
+dialog's or a list's are their own (`backKeys.ts`). Back keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
+to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with Back, 2 in from its left (as far
+as from its top and bottom), then the page's tabs and +, each 2 apart.
 
 A page opened from a list in a pane (one of the Background tab's) has a bar of its own atop it (`.sub-bar`), a pane's (32):
 Back at its very left (`.bar-back`, "Back to Running"), then the list's name as a crumb (`.crumb`, as a project's is: to the
@@ -997,7 +997,7 @@ last change, as it's left, and as it closes; no Save button.
   recurring task opens its task, as Start does. A recurring
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does (an agent's, a
-  reviewer's: asking first, its dialog as the ×'s); on one with no × (the Swarm Manager's), it goes back, as ⌘← does.
+  reviewer's: asking first, its dialog as the ×'s); on one with no × (the Swarm Manager's), it goes back, as Back does.
 - **A project's settings** (`ProjectSettingsModal`, Settings… from its board's ⋯ or its sidebar row's): a modal, its name
   over its rows, each a label (104) and what it is: Name, Folder, Merge into (a git project's: the branch its pull
   requests go into, so where its tasks' work is merged, and what its tasks' lines are counted from; a pill with its name
@@ -1121,15 +1121,15 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   side chat in one is no tab of the task's (A side chat).
 - **A bot** (`BotPage`): one of a project's PR reviewers (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it, its tab bar (⌘← and
-  ⌘W go back to the board it was opened from, as a task's do): its two tabs, no +: Instructions, picked as it
+  out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
+  (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +: Instructions, picked as it
   opens, what it checks, a Document, read and changed in place, in a column as a chat's (720 at most, in the middle,
   scrolled as it is): titled Instructions (`# Instructions` over what was typed as it was made; one without a title of its
   own shown with that one), its words as they were typed, every line; then Runs (`History` before its
   word, 14, `--muted`, 6 before it, as a reviewer's magnifier is on its tab): the tasks it reviewed, newest first, in that
   column, each run a row as Past Reviews' are (its verdict, its task's title, the commit and when), the title cut short
-  as the commit is; clicked, its task's page, on its Past Reviews, showing that run, ⌘← back to the bot's page, on
-  Runs. With none yet, "No runs yet" in its
+  as the commit is; clicked, its task's page, on its Past Reviews, showing that run, its Back back to the bot's page, on
+  Runs ("Back to Tests"). With none yet, "No runs yet" in its
   middle (Empty). Its project's settings remove it; removed while it shows, its project's board shows.
 - **The side column** (`SidePanel`, `SideTabBar`, `sideTabs.ts`): beside a chat, its tabs in the bar under the title bar
   (Board, side chats, Browser, Background, Changes, Files, Terminal, PR, CI, a new tab), + for a new tab (the task tabs' own +: a small icon button,

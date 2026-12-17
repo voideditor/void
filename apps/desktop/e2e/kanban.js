@@ -346,9 +346,13 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "and opens it: its project › its title, Swarm Manager (shown), +",
     { tabs: await tabs(), shown: await shownTab() },
   );
-  // No Back under its title bar: its crumbs go back (opened from its own board, its project's name alone, no All projects).
-  const back = await page.evaluate(() => ({ backs: document.querySelectorAll(".main-header .bar-back").length, crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent) }));
-  check(back.backs === 0 && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]), "no Back under its title bar; its project's name over its title (no All projects: opened from its own board)", back);
+  // Back, at the very left of the bar under its title bar, its tooltip naming its board.
+  const back = await page.evaluate(() => {
+    const bar = document.querySelector(".main-header");
+    const first = bar?.firstElementChild;
+    return { first: first?.getAttribute("aria-label") ?? null, isBack: !!first?.matches(".bar-back"), crumb: document.querySelector(".page-title .crumb")?.textContent ?? null };
+  });
+  check(back.isBack && back.first === "Back to demo" && back.crumb === "demo", "Back first in the bar under its title bar (Back to demo), its project's name over its title too", back);
   // Its place was set as it was made: its own box has none to switch it.
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
   const taskPlace = { box: await page.locator(".thread-composer").count(), places: await page.locator(".thread-composer .composer-eye").count() };
@@ -439,17 +443,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   const backOutside = await boardShown("demo");
   check(!!forwardOutside && !!backOutside, "⌘→ and ⌘← with nothing focused, outside any box: forward to the task Back left, then back to its board", { forwardOutside, backOutside });
 
-  // ---- opened from All projects: All projects › its project › its title; All projects goes back there (as ⌘← with its box empty
-  // does; ⌘W is its tab's ×); its project's name, to its board
+  // ---- opened from All projects: Back goes back there (as ⌘← with its box empty does; ⌘W is its tab's ×); its project's name, to its board
   await page.locator(".sidebar-head-label").click();
   await boardShown("All projects");
-  // Another board shown since going back: nothing to go forward to.
+  // Another board shown since Back: nothing to go forward to.
   await page.locator(box).press("Meta+ArrowRight");
   await page.waitForTimeout(300);
   const noForward = (await page.locator(".kanban .board-title").count()) === 1 && (await page.locator(".kanban .board-title").innerText()) === "All projects";
   await openTask("Plan the work");
-  const allCrumbs = await page.locator(".page-title .crumb").allInnerTexts();
-  await page.locator(".page-title .crumb", { hasText: "All projects" }).click();
+  const allBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
+  await page.locator(".main-header .bar-back").click();
   const viaBack = await boardShown("All projects");
   await openTask("Plan the work");
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
@@ -459,24 +462,23 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
-  await page.locator(".page-title .crumb", { hasText: "All projects" }).click();
+  await page.locator(".main-header .bar-back").click();
   await boardShown("All projects");
   await openTask("Plan the work");
   await page.locator(".thread-composer textarea").press("Meta+ArrowLeft");
   const viaKeys = await boardShown("All projects");
   await openTask("Plan the work");
-  await page.locator(".page-title .crumb", { hasText: "demo" }).click();
+  await page.locator(".page-title .crumb").click();
   const viaName = await boardShown("demo");
-  // Opened from its project's board again: its project's name alone over its title; ⌘← (nothing focused) back to that board.
+  // Opened from its project's board again: back to that board.
   await openTask("Plan the work");
-  const projectCrumbs = await page.locator(".page-title .crumb").allInnerTexts();
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  const projectBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
+  await page.locator(".main-header .bar-back").click();
   const viaProjectBack = await boardShown("demo");
   check(
-    noForward && JSON.stringify(allCrumbs) === JSON.stringify(["All projects", "demo"]) && !!viaBack && viaClose && stayed && !!viaKeys && !!viaName && JSON.stringify(projectCrumbs) === JSON.stringify(["demo"]) && !!viaProjectBack,
-    "opened from All projects: All projects › its project › its title, All projects (and ⌘← with its box empty) back there (⌘W asks to close its tab, as its × does); its project's name, to its board; opened from that board, its name alone, ⌘← back to it; ⌘→ only right after going back",
-    { noForward, allCrumbs, viaBack, viaClose, stayed, viaKeys, viaName, projectCrumbs, viaProjectBack },
+    noForward && allBack === "Back to All projects" && !!viaBack && viaClose && stayed && !!viaKeys && !!viaName && projectBack === "Back to demo" && !!viaProjectBack,
+    "opened from All projects: Back (Back to All projects) and ⌘← with its box empty go back there (⌘W asks to close its tab, as its × does); its project's name, to its board; opened from that board, Back goes back to it; ⌘→ only right after Back",
+    { noForward, allBack, viaBack, viaClose, stayed, viaKeys, viaName, projectBack, viaProjectBack },
   );
 
   // ---- a task's agents: + makes a branch of its own, its tab shown; × deletes it, asking first

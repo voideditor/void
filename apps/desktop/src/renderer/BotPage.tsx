@@ -20,10 +20,11 @@ const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
 ];
 
 /**
- * A bot's page (docs/design.md, A bot), as a task's is: its crumbs › its name; under it, its tabs: Instructions, what it
- * checks, a document to change in place; Runs, the tasks it reviewed, each opening its task's Past Reviews on that run.
+ * A bot's page (docs/design.md, A bot), as a task's is: its project › its name; under it, Back (to the board it was opened
+ * from) and its tabs: Instructions, what it checks, a document to change in place; Runs, the tasks it reviewed, each
+ * opening its task's Past Reviews on that run.
  */
-export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode }) {
+export function BotPage({ shell, view, crumb, back }: { shell: Shell; view: Extract<View, { kind: "bot" }>; crumb: ReactNode; back: ReactNode }) {
   const bot = shell.state.repoReviewers.find((r) => r.id === view.botId);
   if (!bot) return null;
   return (
@@ -34,6 +35,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
         <span className="bar-title">{bot.name}</span>
       </header>
       <header className="bar main-header">
+        {back}
         <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
       </header>
       {view.tab === "runs" ? (

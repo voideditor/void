@@ -113,19 +113,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     await page.locator(".bot-page .page-title .bar-title", { hasText: name }).waitFor({ timeout: 5000 });
   };
   const tab = (label) => page.locator(".bot-page .main-header .main-tab", { hasText: label });
-  /** Back, with no button for it: ⌘← with nothing focused (backKeys.ts). */
-  const goBack = async () => {
-    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-    await page.keyboard.press("Meta+ArrowLeft");
-  };
-  /** Where the page's bars' pieces are: its project's name, its title and its first tab (to line up with a task's). */
+  /** Where the page's bars' pieces are: its project's name, its title, Back and its first tab (to line up with a task's). */
   const bars = () =>
     page.evaluate(() => {
       const box = (selector) => {
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null;
       };
-      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
+      return { title: box(".page-title"), crumb: box(".page-title .crumb"), name: box(".page-title .bar-title")?.slice(0, 2), robot: box(".page-title .bot-icon")?.slice(0, 1) ?? null, tabs: box(".main-header"), back: box(".main-header .bar-back"), first: box(".main-header .main-tab-item")?.slice(0, 2) };
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
   /** Its Instructions as they show: the document's title, its words under it (each block's, a line break kept), and whether it's written in. */
@@ -172,7 +167,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       crumb: bot.querySelector(".page-title .crumb")?.textContent ?? null,
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
       facts: bot.querySelectorAll(".page-title .task-facts, .page-title .pill").length,
-      backs: bot.querySelectorAll(".main-header .bar-back").length,
+      back: bot.querySelector(".main-header .bar-back")?.getAttribute("aria-label") ?? null,
+      backFirst: bot.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") ?? false,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
@@ -183,8 +179,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, no Back, Instructions (picked) and Runs (History); no text box",
+    same(opened, { crumb: "demo", title: "Tests", facts: 0, back: "Back to demo", backFirst: true, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): demo › Tests, Back first, then Instructions (picked) and Runs (History); no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());
@@ -272,14 +268,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const { name: taskName, robot: _none, ...taskRest } = taskBars;
   check(
     same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null && same(botRun, pastRow),
-    "its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Reviews' are",
+    "its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Reviews' are",
     { botBars, taskBars, botRun, pastRow },
   );
-  // No Back button: ⌘← with nothing focused goes back as it went.
-  await goBack();
+  const runBack = await page.locator(".main-header .bar-back").getAttribute("aria-label");
+  await page.locator(".main-header .bar-back").click();
   const backOnRuns = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
-  check(!!backOnRuns, "⌘← from a run's task: the bot's page, on Runs", { backOnRuns });
-  await goBack();
+  check(runBack === "Back to Tests" && !!backOnRuns, "Back from a run's task (“Back to Tests”): the bot's page, on Runs", { runBack, backOnRuns });
+  await page.locator(".bot-page .main-header .bar-back").click();
   await boardShown("demo");
 
   // ---- a bot with no runs yet: Runs says so, in its middle
@@ -288,9 +284,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const empty = await until(() => page.locator(".bot-page .empty-state").textContent().catch(() => null), 3000);
   check(empty === "No runs yet" && (await page.locator(".bot-page .bot-run").count()) === 0, "a bot with no runs: “No runs yet”, in its middle (Empty)", empty);
 
-  // ---- ⌘←, ⌘W and its project's name: its board. From All projects, All projects › demo › its name: ⌘← goes back there,
-  // and ⌘→ in the board's box, empty, goes forward to the page it left, on the tab it had; All projects goes there too
-  await goBack();
+  // ---- Back, ⌘W and its project's name: its board. From All projects, Back goes back there (“Back to All projects”),
+  // and ⌘→ in the board's box, empty, goes forward to the page Back left, on the tab it had
+  await page.locator(".bot-page .main-header .bar-back").click();
   const viaBack = await boardShown("demo");
   await openBot("Tests");
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page).
@@ -309,17 +305,15 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator('.kanban .bot-row[data-bot="Tests"]').click();
   await page.locator(".bot-page .page-title .bar-title", { hasText: "Tests" }).waitFor({ timeout: 5000 });
   await tab("Runs").click();
-  const allCrumbs = await page.locator(".bot-page .page-title .crumb").allInnerTexts();
-  await goBack();
+  const allBack = await page.locator(".bot-page .main-header .bar-back").getAttribute("aria-label");
+  await page.locator(".bot-page .main-header .bar-back").click();
   const viaAll = await boardShown("All projects");
   await page.locator(".kanban .composer textarea").press("Meta+ArrowRight");
   const forward = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
-  await page.locator(".bot-page .page-title .crumb", { hasText: "All projects" }).click();
-  const viaAllCrumb = await boardShown("All projects");
   check(
-    !!viaBack && !!viaClose && !!viaName && !!viaNext && same(allCrumbs, ["All projects", "demo"]) && !!viaAll && !!forward && !!viaAllCrumb,
-    "⌘←, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, All projects › demo › its name, ⌘← back there; ⌘→ (the box empty) forward to it, on Runs; All projects there too",
-    { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
+    !!viaBack && !!viaClose && !!viaName && !!viaNext && allBack === "Back to All projects" && !!viaAll && !!forward,
+    "Back, ⌘W and its project's name go back to its board (⌃Tab stays on its page); opened from All projects, Back goes back there; ⌘→ (the box empty) forward to it, on Runs",
+    { viaBack, viaClose, viaName, viaNext, allBack, viaAll, forward },
   );
 
   // ---- a bot made in the box (its Makes, PR reviewer): its page once it's made, its first line its name, every line kept
@@ -341,11 +335,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const made = reviewers().find((r) => r.name === "Check the copy reads well");
   const madePage = await page.evaluate(() => ({
     picked: document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent ?? null,
-    crumbs: [...document.querySelectorAll(".bot-page .page-title .crumb")].map((c) => c.textContent),
+    back: document.querySelector(".bot-page .main-header .bar-back")?.getAttribute("aria-label") ?? null,
   }));
   const madeDoc = await docOf();
   check(
-    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "# Instructions\n\nCheck the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", crumbs: ["demo"] }) && madeDoc?.title === "Instructions" && madeDoc.body === "Check the copy reads well\nNo jargon.",
+    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "# Instructions\n\nCheck the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", back: "Back to demo" }) && madeDoc?.title === "Instructions" && madeDoc.body === "Check the copy reads well\nNo jargon.",
     "a PR reviewer made in the box: its page once it's made, on Instructions, titled Instructions (its first line its name; what was typed under its title, every line)",
     { madeShown, made, madePage, madeDoc },
   );

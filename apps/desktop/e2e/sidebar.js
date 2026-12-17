@@ -840,7 +840,7 @@ const savedThreads = () =>
   const closeAsked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".page-title .crumb").last().click();
+  await page.locator(".bar-back").click();
   const wentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "notes", null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -867,7 +867,7 @@ const savedThreads = () =>
   check((await kanbanTasks()).includes("Outline a talk") && (await kanbanTasks()).length === 3, "and gives it its row on the Kanban again", await kanbanTasks());
 
   // ---- ⌘W, not the window: on a task's agent's tab (Pick a theme, Agent 1), its × (asking first: Escape, nothing closed), then
-  // Its project's name (the crumb) to the project's Kanban, its chats as they were; the window stays
+  // Back to the project's Kanban, its chats as they were; the window stays
   await showTab("Plan the shop", "Agent 2");
   await pickTab("Agent 1");
   await shows("Plan the shop", "Agent 1");
@@ -875,7 +875,7 @@ const savedThreads = () =>
   const agentAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".page-title .crumb").last().click();
+  await page.locator(".bar-back").click();
   const agentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop", null, { timeout: 5000 })
     .then(() => true, () => false);

@@ -385,9 +385,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   const closeAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  // Back (no button: ⌘← with nothing focused).
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  await page.locator(".bar-back").click();
   const kanbanBack = await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "demo", null, { timeout: 5000 }).then(() => true, () => false);
   await sleep(300);
   const back = await taskRow("Plan the API").evaluate((el) => el.querySelector(".task-title > .task-why")?.textContent ?? null).catch(() => null);

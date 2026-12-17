@@ -165,8 +165,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
     "a PR reviewer, Void's servers out of reach: made here all the same (Local; its page opened), no error, no Connect GitHub",
     { madeHere, itsPage },
   );
-  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.keyboard.press("Meta+ArrowLeft");
+  await page.locator(".bot-page .main-header .bar-back").click();
   await page.locator(".kanban").waitFor();
 
   // ---- the chat: under its last reply, whose push failed for want of GitHub, a card saying so, with Connect GitHub

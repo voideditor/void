@@ -28,7 +28,7 @@ const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
 });
 
 /** Someone else's task shared with the team, read only and followed while it shows: its code is on their computer. */
-export function RemoteTaskPage({ task, crumb }: { task: RemoteTask; crumb: ReactNode }) {
+export function RemoteTaskPage({ task, crumb, back }: { task: RemoteTask; crumb: ReactNode; back: ReactNode }) {
   const { data: chats, error } = useQuery({ queryKey: ["remote-task", task.id], queryFn: () => api.remoteTask(task.id) });
   useErrorPopup(error, "Couldn’t load this task");
   useEffect(() => {
@@ -54,6 +54,7 @@ export function RemoteTaskPage({ task, crumb }: { task: RemoteTask; crumb: React
         <span className="bar-title">{task.title}</span>
       </header>
       <header className="bar main-header">
+        {back}
         <MainTabs
           mode="spec"
           view={shown && shown !== manager ? agentTabValue(shown.id) : "spec"}

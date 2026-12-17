@@ -72,12 +72,19 @@ export function waitingFor(log: UIMessage[]): { key: string; what: string } | nu
   return typeof awaiting === "string" && typeof id !== "number" ? { key: call.toolCallId, what: awaiting } : null;
 }
 
-/** A message's state as Spec view marks it: waiting on the user (its secret asked for, `asking`, too) over done; else in progress while a reply's going, paused while none is. */
-export function shownState(item: Item, replying: boolean, asking = false): "revoked" | "awaiting" | "done" | "in_progress" | "paused" {
+/**
+ * A message's state as Spec view marks it: waiting on the user (its secret asked for, `asking`, too) over done; else in
+ * progress while a reply's going. With none, done once a turn's ended as its agent ended it (`ended`: its last reply finished,
+ * nothing for it since, and none of the agents it set working at work), as every turn ends with each message done or waiting
+ * on the user (one answered with a note alone, a greeting, too); else paused: cut short (stopped, failed, out of steps), or
+ * handed off, maybe, to agents still at work (which message is whose, the app can't tell).
+ */
+export function shownState(item: Item, replying: boolean, asking = false, ended = false): "revoked" | "awaiting" | "done" | "in_progress" | "paused" {
   if (item.state === "revoked") return "revoked";
   if (asking || item.awaiting.length > 0) return "awaiting";
   if (item.state === "done") return "done";
-  return replying ? "in_progress" : "paused";
+  if (replying) return "in_progress";
+  return ended ? "done" : "paused";
 }
 
 /** Work left for the agent: not done or dropped, nor waiting on the user's answer. */

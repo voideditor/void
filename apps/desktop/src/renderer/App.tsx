@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef } from "react-resizable-panels";
-import { atWork } from "../shared/kanban";
+import { agentsAtWork, atWork } from "../shared/kanban";
 import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -426,6 +426,8 @@ function KeptThreads({ shell, actions, suggestion, kept }: PageProps & Pick<Chat
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
                 since={state.replyingSince[chat.id]}
+                going={state.replying.includes(chat.id)}
+                agentsAtWork={agentsAtWork(chat.id, state)}
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}

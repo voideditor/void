@@ -504,6 +504,32 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
   return { ok: problems.length === 0, problems, states: runs(states), frames: frames.length, changed: !same(before, after), before, after };
 }
 
+/** Each frame `stop` gave (`f`, `t`) and its atoms (atom → how many), the first (what was there as it started) first, at 0. */
+function framesOf({ first, log }) {
+  let now = count(first);
+  const frames = [{ f: 0, t: 0, atoms: now }];
+  for (const { f, t, add, del } of log) {
+    now = new Map(now);
+    for (const a of add) now.set(a, (now.get(a) ?? 0) + 1);
+    for (const a of del) {
+      const n = (now.get(a) ?? 0) - 1;
+      if (n > 0) now.set(a, n);
+      else now.delete(a);
+    }
+    frames.push({ f, t, atoms: now });
+  }
+  return frames;
+}
+
+/**
+ * What `stop` gave from its `i`th frame on (framesOf's), that frame the one before: for analyze at a point in what was kept,
+ * as a reply's end is in what was kept as it streamed.
+ */
+function from(recording, i) {
+  const { atoms } = framesOf(recording)[i];
+  return { first: [...atoms].flatMap(([a, n]) => Array(n).fill(a)), firstHover: recording.log[i - 1]?.hover ?? recording.firstHover, log: recording.log.slice(i) };
+}
+
 /** A late frame: which of what comes it has (the after's), which it hasn't yet, and which of what goes is still there. */
 function lateOf(before, after, atoms) {
   const gone = minus(before, after);
@@ -618,4 +644,4 @@ async function selfTest(page) {
   return results;
 }
 
-module.exports = { recorder, analyze, watch, settle, describe, selfTest, BUSY };
+module.exports = { recorder, analyze, watch, settle, describe, selfTest, framesOf, from, BUSY };

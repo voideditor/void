@@ -217,8 +217,8 @@ const thread = (...messages) => ({ messages: messages.map((m) => ({ id: m.id, ro
   check(same(items(log), ["1:done"]), "a reply saved already is read as saved, not as it streamed", items(log));
 }
 
-// ---- what a message's mark shows: waiting on the user (an orange dot) over done, else tied to whether a reply's going; a note
-// on it waits on no one
+// ---- what a message's mark shows: waiting on the user (an orange dot) over done, else tied to whether a reply's going, and with
+// none, to how the last turn ended; a note on it waits on no one
 {
   const log = [user("[text 1] a"), user("[text 2] b"), user("[text 3] c"), user("[text 4] d"), user("[text 5] e"), user("[revoke 5]"), reply(status(2, "done"), status(3, "done"), tell(3, "Did it"), ask(4))];
   const looks = (replying) => specOf(log, replying).map((i) => shownState(i, replying));
@@ -229,6 +229,20 @@ const thread = (...messages) => ({ messages: messages.map((m) => ({ id: m.id, ro
   );
   const [first] = specOf(log, false);
   check(shownState(first, false, true) === "awaiting", "and one whose reply waits on them for a secret: waiting on them");
+  // Once a turn's ended as its agent ended it (its reply finished, nothing for it since, none of its agents at work): what it
+  // left open (answered with a note alone, a greeting) is done, not paused; one going on, in progress all the same.
+  const ended = (replying) => specOf(log, replying).map((i) => shownState(i, replying, false, true));
+  check(
+    same(ended(false), ["done", "done", "done", "awaiting", "revoked"]) && same(ended(true), ["in_progress", "done", "done", "awaiting", "revoked"]),
+    "once a turn's ended as its agent ended it, what it left open is done; waiting on the user and revoked as they were; a reply going, in progress",
+    { idle: ended(false), going: ended(true) },
+  );
+  const told = specOf([user("[text 1] hi"), reply(status(1, "in_progress"), tell(1, "Hi! What should we build?"))], false);
+  check(
+    same(told.map((i) => i.state), ["stopped"]) && shownState(told[0], false, false, true) === "done" && shownState(told[0], false) === "paused",
+    "a message answered with a note alone, left in progress: done once the turn's ended as its agent ended it, paused once cut short",
+    told.map((i) => [i.state, shownState(i, false, false, true), shownState(i, false)]),
+  );
 }
 
 // ---- what a chat's last reply ended waiting for (ask_user_text naming no item, as chat mode's), until something's said

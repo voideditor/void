@@ -161,7 +161,7 @@ function specTools(ctx: ToolContext, shown: (input: object) => Promise<string>) 
     }),
     item_status: tool({
       description:
-        "Show the user what you're doing with an item of their spec: in_progress when you start on it or go back to it (after [text <id>], say), done as soon as it's finished (each time, not once all are), and done too when it no longer needs doing (what came after it replaced or undid it, say) or was a question you've answered (with tell_user). It shows as done only once you say so, and more from them about it ([text <id>]) opens it again.",
+        "Show the user what you're doing with an item of their spec: in_progress when you start on it, hand it off, or go back to it (after [text <id>], say), done as soon as it's finished (each time, not once all are), and done too when it no longer needs doing (what came after it replaced or undid it, say) or wanted only a word from you (a question you've answered with tell_user, a greeting). It shows as done only once you say so, whatever you tell_user or show_widget about it, and more from them about it ([text <id>]) opens it again.",
       inputSchema: z.object({ id: z.number().int().positive().describe("The item's number"), status: z.enum(["in_progress", "done"]) }),
       execute: shown,
     }),

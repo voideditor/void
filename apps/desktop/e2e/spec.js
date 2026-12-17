@@ -5,7 +5,8 @@
 // agent told them (tell_user), drew, and asked once answered, and under what it asked their answer, theirs, not a message;
 // what it asks and waits on under them, as Asks (questions a step each, a review with a field to reply on, a secret),
 // answered as [text n] …, and nothing else of its replies; each message's state as its mark at its left (done a check,
-// turning while a reply's going, paused with none, an orange dot while what it asked waits on the user), no numbers or
+// turning while a reply's going; with none, done once its turn's ended as the agent ended it, a message answered with a note
+// alone too, paused once one's cut short; an orange dot while what it asked waits on the user), no numbers or
 // buttons on it; a note waiting on no one; messages reaching a reply
 // while it runs, between its steps; Working under it all; Stop, and once a reply's cut short with items left, Resume over
 // the input box (not once one ends as the agent ended it, nor once it waits on the user), which has the agent keep going;
@@ -484,6 +485,32 @@ const status = (id, state) => ["item_status", { id, status: state }];
   );
   await shot("question");
 
+  // ---- a message answered with a note alone (tell_user, no item_status), as a greeting is: once the turn's ended as its agent
+  // ended it, done, never paused, its mark from turning to its check in one frame; as read from the chat, still in line
+  const greeting = nextNumber();
+  await page.evaluate((n) => {
+    window.__marks = [];
+    window.__marking = true;
+    const tick = () => {
+      if (!window.__marking) return;
+      const label = document.querySelector(`.messages:not([hidden]) .spec-view > .spec-item[data-item="${n}"] .spec-mark`)?.getAttribute("aria-label") ?? null;
+      if (window.__marks.at(-1) !== label) window.__marks.push(label);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, greeting);
+  await add(tools(["tell_user", { id: greeting, text: "Hi! What should we build?" }]));
+  await item(greeting).locator(":scope > .spec-followups").waitFor({ timeout: 15000 });
+  await until(async () => !(await replying()), 15000);
+  await pageIdle();
+  await until(async () => (await markOf(greeting))?.label === "Done", 3000);
+  const greeted = { marks: await page.evaluate(() => ((window.__marking = false), window.__marks)), state: await stateOf(greeting), lines: (await followupsOf(greeting))?.lines };
+  check(
+    same(greeted, { marks: [null, "In progress", "Done"], state: "queued", lines: ["info:Hi! What should we build?"] }),
+    "a message answered with a note alone: turning while its reply goes, then done once the turn's ended as the agent ended it, never paused; as read from the chat, in line",
+    greeted,
+  );
+
   // ---- the agent lists the items as the user sees them, with what its reply's done to them so far; with states, only those in them
   const next = nextNumber();
   await add(tools(status(next, "done"), ["list_items", {}], ["list_items", { states: ["done"] }]));
@@ -621,7 +648,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(() => saved().messages.at(-1)?.role === "assistant" && saved().messages.at(-1).text.includes("spec"), 15000);
   const system = saved().messages.at(-1).text;
   check(
-    ["- [text 3] Add a settings page: item 3, if there's none yet", "- [keep going]: they stopped you", "item_status(3, in_progress | done)", "tell_user(3, text)", "It shows under item 3, as your reply to it", "ask_user_options(3, questions)", "ask_user_text(3, what, message)", "ask_user_env_var(3, name, reason)", "list_items(states?)", "You can use several of these at once", "By default, each item goes to an agent of its own (start_agent", "Mark each done the moment it's finished", "Before you end your turn, every item is marked done with item_status or has your response under it"].every((line) => system.includes(line)) &&
+    ["- [text 3] Add a settings page: item 3, if there's none yet", "- [keep going]: they stopped you", "item_status(3, in_progress | done)", "tell_user(3, text)", "It shows under item 3, as your reply to it", "ask_user_options(3, questions)", "ask_user_text(3, what, message)", "ask_user_env_var(3, name, reason)", "list_items(states?)", "You can use several of these at once", "By default, each item goes to an agent of its own (start_agent", "Mark each done the moment it's finished", "Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (ask_user_options, ask_user_text or ask_user_env_var), but one you handed off", "wanted only a word from you: a question you've answered, a greeting"].every((line) => system.includes(line)) &&
       !["answer_question", "[add to", "[response", "irrelevant", "[revoke 3]", "[done 3]", "mark it done", "waits on them as tell_user"].some((gone) => system.includes(gone)),
     "the system prompt lists the messages and what shows under each item (nothing the user can no longer do), each item going to a branch by default (the chat's a task)",
     system.slice(-900),

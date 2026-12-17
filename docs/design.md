@@ -25,7 +25,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   measure it.
 - **Nothing waits to show.** What's made (a chat, a task, an agent, a side chat, a project) shows at once, as it will be:
   its row, its tab, its page. A chat (a task sent, an agent or a side chat added, a task put in the backlog) is whole from
-  its first frame, as it'll be saved (`renderer/making.ts`): its title, Back, its tabs and +, its message, its reply started, its input box, while
+  its first frame, as it'll be saved (`renderer/making.ts`): its title, its tabs and +, its message, its reply started, its input box, while
   its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
@@ -306,11 +306,11 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. The × on Just me, file chips, pending comments, errors, search fields and individual settings
-shows on hover, with its space reserved. On tabs it overlays the end of the tab.
+shows on hover, with its space reserved. Tabs reserve room for their × and show it on hover or keyboard focus.
 
 ### Bar — `.bar`
 
-32 tall over its 1px `--border`. A page's top bar is its title bar: Back first, where there's somewhere to go back to,
+32 tall over its 1px `--border`. A page's top bar is its title bar: its crumbs (Project › title), where it has a project,
 then its title (`.bar-title`, 500) and a detail (`.bar-detail`, `--muted`) at the left; nothing else to click, and it
 moves the window. What's clicked goes in a bar under it, the same: the page's tabs at the left, its actions (`.bar-actions`: icon buttons and ghost buttons, 4
 apart) at the right; over a chat, the column beside it has its tabs in that row too, under the title bar, which spans
@@ -319,10 +319,9 @@ window.
 
 ### Project › title — `.crumb`
 
-A page opened from another in the main area (a task from its project's board) has Back at the very left of the bar under
-its title bar (`.bar-back`): an icon button (`ArrowLeft`, 16), its tooltip naming where it goes ("Back to void"; one
-opened from All projects, "Back to All projects"; one a link on another page opened, that page's title, "Back to Tests"). Its title bar starts
-with its project's name (`.crumb`) just as its board's title bar has it, in the same
+Use the title bar crumbs to return to a board. A page opened from All projects (All projects the last board shown) has its title bar start with
+All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
+board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
 at, as it's clicked; then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
@@ -331,15 +330,14 @@ only to read: their Avatar and name), each pointed at as any pill is. No status 
 over its input box (Asks): nothing in its header for it (Submit review is its PR tab's, Merge branches its row's ⋯). A spec stopped with work
 left has Resume floating over its input box, centered, as has a reply that ran out of steps, in chat mode too (500 of them: a guard against one looping, not
 a limit to work within; Claude Code's and Codex's turns have none), which goes on with it from where it stopped; at that
-reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). Back (or ⌘←, wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
-page with no tab) goes back to where the page was
+reply's end, a quiet line as a call's says so (`CirclePause`, "Ran out of steps"). ⌘← goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
 board: All projects if it was opened there, else its own. A board shown starts the way back again. The project's name, or its row in the sidebar,
 goes to its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
-dialog's or a list's are their own (`backKeys.ts`). Back keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
-to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with Back, 2 in from its left (as far
-as from its top and bottom), then the page's tabs and +, each 2 apart.
+dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
+to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
+as from its top and bottom), then +, each 2 apart.
 
 A page opened from a list in a pane (one of the Running tab's) has a bar of its own atop it (`.sub-bar`), a pane's (32):
 Back at its very left (`.bar-back`, "Back to Running"), then the list's name as a crumb (`.crumb`, as a project's is: to the
@@ -362,16 +360,17 @@ nothing, and its board's filters count it as only yours.
 Words in `--text` (an icon by them `--muted`), as a row's are, shown or not, pointed at or not: nothing darkens or gets
 bolder. As rows have it, `--hover` behind one pointed at and `--selected` behind the one shown (`--radius-sm`, 28 tall in
 a bar, 24 in a pane's `.tab-bar`), no line under it; dragged, on `--bg`. Tabs are 2 apart, the first 2 in from the
-bar's left; more than fit scroll sideways in their bar (the page never scrolls for them), their scrollbar VS Code's (the
-list's own hidden): a thumb 3 high, `--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly
-as they're pointed at or scrolled (not as the bar scrolls itself, the tab shown kept in sight), and out as soon as the pointer leaves them (scrolled while not pointed at, a moment
-after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
+bar's left (a side column's, 4); more than fit scroll sideways in their bar (the page never scrolls for them), out to
+its edges: scrolled, they run right to the bar's edge (or to the buttons after them), never cut off short of it over a
+strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the list's own hidden): a thumb 3 high,
+`--scrollbar`, floating over the bar's bottom edge, taking no room, fading in quickly as they're pointed at or scrolled,
+and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
-shows only while it's pointed at or has the focus, over the tab's end (what it's over fading out under it), no room kept
-for it: a tab's as wide as its words, with no empty room at its end (picked out or not), and nothing moves as it comes and goes. Each tab (and its ×) shows the pointing hand; the bar behind
-them, the arrow. A tab that closes has its × (18 square) at its right, 5 in from its edge, nothing behind it, pointed at or
+shows only while it's pointed at or has the focus, with at least 18px reserved for it. A tab with line counts uses that space
+and grows to fit the counts. Each tab (and its ×) shows the pointing hand; the bar behind
+them, the arrow. A tab that closes has its × (18 square) at its right, 4 in from its edge, nothing behind it, pointed at or
 not (a main tab with lines, over them, in their slot). A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say. The board panel's bar
 has one tab, Board (`.board-tab`, `LayoutList`), drawn as a side column's is, always in front, no ×.
@@ -396,7 +395,8 @@ A row's ⋯ (and the other small buttons at its end: a changed file's Edit file,
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too), 5 in a
 Kanban task's (34), 2 in a changed file's header (28) and 4 in a plugin's (32). An icon alone at a row's end (the team
-switcher's chevron) is placed by the same rule, its middle on the ⋯' column.
+switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Each shows the pointing hand (a project's
+arrow too), as every button on a row that's clicked itself does: its click is its own, not the row's.
 
 ### Add a comment — `.commentable`
 
@@ -437,8 +437,9 @@ group's heading, every row's columns the same, 10 apart, each cell in its own co
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, gray, the void's static; asking you, `--busy` (it
 wins over at work); done since you last looked, `--unread`; none once you've seen it. Never its group's icon: that's its
-heading's alone. Pointed at (or its menu open), its ⋯ is there in its dot's place (Hover buttons): nothing of it at the row's
-right. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
+heading's alone. Pointed at (or its menu open), its ⋯ is at the row's right end, over its time (its time hidden the
+while), its menu from its right edge (Hover buttons): no room
+of its own. Then its title, where its heading's name is, taking the room, and the room of every cell after it with nothing in it
 (no history, no lines, no priority…), up to the first that shows something: only what shows cuts it short, never an empty
 cell. A task not started (Backlog, Todo) has Run right after its title while it's pointed at (`Play`, 14; its tooltip
 "Run"; no room kept for it else), which starts it: it goes to In progress (one started before and moved back, to In
@@ -483,9 +484,11 @@ copy is its row alone, with how many go (a Count where its title's in from). Esc
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the
 icon's), Status (any to any, as Linear's, its keys 0 to 4: Backlog, Todo, In progress, Done, Archived; no Archived on
 one that can't be archived, a chat on its project's own folder, rather than one there and dimmed), Repeats (its schedule,
-Schedule), Merge branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder;
-never the system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a
-chat's with no worktree: Priority, Status, Repeats, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
+Schedule), Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
+back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
+branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder; never the
+system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
+worktree: Priority, Status, Repeats, Mark as unread, Rename, Delete…. Start makes a backlog task a task of its own, in a new worktree
 (in a repository), and its agent starts on it; it's never put in another task's swarm.
 
 A task goes on as long as it's written to. Written to once it's Done, it's not Done any more (back in In progress).
@@ -596,10 +599,10 @@ height), it scrolls inside its border, never past the window's edge; never sidew
 entry's words cut short instead (its label, for what's at its right, which is whole, but never more than 60% of the entry;
 a file's name as wide as it is first, its folder in what's left, cut first, at its start, …/screenshots/iphone-6.3, its
 lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading across to an open submenu leaves the entries it crosses dark, a moment, so it gets there; come to rest on one of them, it lights once that moment's over, opening its own submenu if it has one). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
-on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's priority and See
+on the side of what it's in the button is at: at its right (a sidebar or task row's ⋯ or a file's, a task row's priority and See
 history, a bot row's priority, Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model,
-permissions, schedule and what it makes), the button's right edge, the menu opening leftward; at its left (a task row's
-⋯, in its dot's place, and a bot row's, in its robot's; the team picker, the box's worktree, project and Priority, a
+permissions, schedule and what it makes), the button's right edge, the menu opening leftward; at its left (a bot row's
+⋯, in its robot's place, the team picker, the box's worktree, project and Priority, a
 setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
@@ -888,7 +891,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`NO_PROJECT`, made the first time the app runs, `main/projects.ts` ensureNoProject): its own repository in the app's
   folder, so its tasks get worktrees, agents, files and a terminal as any project's; chats saved in none are its (from
   before it was a project). Its Remove… is off while it has tasks (the app refuses it then too); empty, it's removed as
-  any project is, and a task sent with no project picked brings it back. At the bottom, Settings. Plugins is in Settings.
+  any project is, and a task sent with no project picked brings it back. Right after a project's name, its arrow
+  (`ChevronRight` 14 in --muted, 5 from the name's words, a row button's box and hover; pointing down while it's open),
+  which opens it out: its tasks under it, one flat list, all of In progress first, then the rest by their group as the
+  board orders them, Done (folded there) last; no archived ones (its board has them); each a sidebar row, its title, before it in a row icon's
+  place (20 with its room, so every title starts at one edge) its dot while it's In progress (Board, a row's dot: none,
+  nothing) or else its group's icon; its ⋯ while it's pointed at (on a right-click too), short: first Edit in project
+  board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
+  group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
+  (wherever it can be archived) and Delete…; a teammate's, none; nothing that only its board shows (Priority, Status,
+  Repeats). Clicked, its task's page. Ten at a time, See more (in --muted, where a title starts) for ten more; open with none,
+  No tasks there. The task shown is marked (--selected) in its project's list while that's open, the project's row then
+  not (it is while it's closed, and while the task shown is an archived one, not listed), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
+  Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
@@ -978,7 +993,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task is made now, as a task started, then again on its schedule while the app's open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Swarm Manager's, Close Swarm Manager?); on a page with no tab, it
-  goes back, as Back does.
+  goes back, as ⌘← does.
 - **Project settings** (`ProjectSettingsModal`) opens from the board or sidebar project via ⋯ or right-click.
   The header shows the project name and an always-visible ×. Click the ×, press Escape or click outside to close.
   It shows Name, Folder, Merge into for a Git repository, and Env variables when the project has any. Merge into
@@ -1112,8 +1127,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
 - **A bot** (`BotPage`): one of a project's PR reviewers (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
-  out). Its title bar a task's (`.page-title`): its project › its name, nothing at its right. Under it, its tab bar: Back
-  (to the board it was opened from, as a task's Back goes; ⌘W too), then its two tabs, no +, each as it was left, and the
+  out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
+  two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
   the tab it was last on), what it checks, as a chat (720 at most, in the middle, scrolled as it is): its words as the
   user's message, as typed, every line (a `# Instructions` line an earlier version put atop them not shown), edited as any
@@ -1124,10 +1139,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (Running): Running now, then Past (open at first here: a bot's runs are mostly done, and they're what its page is for), a
   card each, its task's title where its bot's name is (each is this bot's); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
-  (Back and the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
+  (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
   (`ScrollText`), with its ×; under it, as atop a run's page in a task's Running tab, a bar: Go to its task (a crumb, its
   words cut short, `ArrowUpRight` 14 in `--muted` 4 after them), which opens the task's page with the run open in its
-  column's Running tab (Back comes back); then what that tab shows of the run (A run), its line, what it found, its
+  column's Running tab (⌘← returns to the bot); then what that tab shows of the run (A run), its line, what it found, its
   review chat. The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
   as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
   was left); its × closes it. A
@@ -1154,7 +1169,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   shown, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
   left. That's so however it's first changed, on screen or not: what opened it off screen first (an agent's page, a pull
   request from See history) stays in front, Changes behind it. A task started from the board's box keeps the board's
-  column only if it had tabs.
+  column only if it had tabs. While the worktree is being made, a new tab offers the same choices as when it is ready.
+  A choice that needs the folder waits for it.
   Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
   header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
   least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click

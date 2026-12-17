@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 /** How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes. */
 const WATCH = 2000;
 const FLASH = 1400;
@@ -40,3 +42,39 @@ export function watchMove(key: string): void {
   };
   requestAnimationFrame(look);
 }
+
+/** The task whose row its board's to show as it opens (Edit in project board, the sidebar's), till it's shown. */
+let revealing: string | null = null;
+const listeners = new Set<() => void>();
+const told = () => {
+  for (const changed of listeners) changed();
+};
+
+/**
+ * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
+ * filter (useRevealing); once it's drawn, it's scrolled to and flashes, as a moved row does.
+ */
+export function revealOnBoard(key: string, open: () => void): void {
+  revealing = key;
+  told();
+  open();
+  const until = performance.now() + WATCH;
+  const look = () => {
+    const el = document.querySelector<HTMLElement>(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
+    if (el) flash(el);
+    if (!el && performance.now() < until) return void requestAnimationFrame(look);
+    if (revealing === key) revealing = null;
+    told();
+  };
+  requestAnimationFrame(look);
+}
+
+/** The task a board's to show (revealOnBoard), till it's shown. */
+export const useRevealing = (): string | null =>
+  useSyncExternalStore(
+    (changed) => {
+      listeners.add(changed);
+      return () => void listeners.delete(changed);
+    },
+    () => revealing,
+  );

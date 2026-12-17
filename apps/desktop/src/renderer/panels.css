@@ -3,9 +3,11 @@
 }
 
 /*
- * 2 in from the bar's left, as its tabs are from its top and bottom (Back, when it's there, the same: ui.css .bar-back). As
+ * 2 in from the bar's left, as its tabs are from its top and bottom (no Back before them: the title bar's crumbs go back). As
  * wide as its tabs and their +, no wider, so what follows them (Create PR) is right after them, the bar's own room (moving
- * the window) after that; more tabs than fit, it narrows and they scroll.
+ * the window) after that; more tabs than fit, it narrows and they scroll. Its list runs out to the bar's edges (or to what
+ * follows it), the bar's insets inside it: scrolled, its tabs go right to them, never cut off short of them over a strip of
+ * the bar.
  */
 .main-tabs {
   position: relative;
@@ -13,12 +15,16 @@
   flex: 0 1 auto;
   align-self: stretch;
   min-width: 0;
-  margin-left: -6px;
+  margin: 0 -8px;
   -webkit-app-region: no-drag;
 }
 
+.main-tabs:last-child {
+  margin-right: -6px;
+}
+
 /*
- * A bar's tabs (and the chat's +), 2 apart (as Back is from the first): more than fit scroll sideways in their list (its own
+ * A bar's tabs (and the chat's +), 2 apart: more than fit scroll sideways in their list (its own
  * scrollbar hidden: useTabScrollbar's), never the page.
  */
 .main-tab-list,
@@ -35,6 +41,11 @@
 .main-tab-list {
   flex: 1;
   align-items: center;
+  padding: 0 8px 0 2px;
+}
+
+.main-tabs:last-child > .main-tab-list {
+  padding-right: 6px;
 }
 
 .side-tab-list,
@@ -81,19 +92,22 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ .main-tab-end) {
-  padding-right: 6px;
+.main-tab:has(+ .main-tab-end),
+.side-tab-main:has(+ .side-tab-close) {
+  padding-right: 4px;
 }
 
-/* The counts set the width. The close button overlays their right edge. */
+/* Reserve space for the close button. Wider counts set the width and the button overlays their right edge. */
 .main-tab-end {
   position: relative;
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: flex-end;
+  min-width: 18px;
   width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
-  margin-right: 5px;
+  margin-right: 4px;
   cursor: pointer;
 }
 
@@ -141,6 +155,12 @@
   align-self: stretch;
   gap: 2px;
   min-width: 0;
+  padding-left: 0;
+}
+
+/* The inset scrolls away with the first tab, so tabs reach the bar's edge as the list scrolls. */
+.side-tabs > .side-tab-list,
+.board-tabs > .board-tab-list {
   padding-left: 4px;
 }
 
@@ -157,7 +177,7 @@
   min-width: 0;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), over its end (below), so nothing moves; pointed at, --selected behind it (ui.css). */
+/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;
@@ -165,29 +185,10 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  margin-right: 5px;
+  margin-right: 4px;
   border-radius: var(--radius-xs);
   color: var(--muted);
   cursor: pointer;
-}
-
-/*
- * A tab's ×, over its end (a main tab with lines, over them in its end's slot): no room kept for it, so a tab's as wide as its
- * words (no empty room at its end, picked out or not), and nothing moves as the × comes and goes; while it shows, what
- * it's over fades out under it.
- */
-.main-tab-item > .main-tab-close,
-.side-tab > .side-tab-close {
-  position: absolute;
-  top: 50%;
-  right: 5px;
-  margin-right: 0;
-  translate: 0 -50%;
-}
-
-.main-tab-item:has(> .main-tab-close):is(:hover, :has(:focus-visible)) > .main-tab,
-.side-tab:is(:hover, :has(:focus-visible)) > .side-tab-main {
-  mask-image: linear-gradient(to left, transparent 20px, #000 28px);
 }
 
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same. */

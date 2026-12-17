@@ -431,8 +431,8 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
     await page.getByRole("menu").waitFor({ state: "detached" });
     return items;
   };
-  const menu = (await until(async () => ((items) => (items[3]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
-  check(menu[0] === "Priority" && menu[1] === "Status" && menu[2] === "Repeats" && menu[3]?.startsWith("Merge branches"), "the task's menu: its Priority, Status and Repeats, then Merge branches first of what it does", menu);
+  const menu = (await until(async () => ((items) => (items[4]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
+  check(menu[0] === "Priority" && menu[1] === "Status" && menu[2] === "Repeats" && (/^Mark as (un)?read/.test(menu[3] ?? "")) && menu[4]?.startsWith("Merge branches"), "the task's menu has Priority, Status, Repeats and Mark as read or unread before Merge branches", menu);
   // Its Merge branches sends the skill to the task's chat.
   await taskRow("Plan the work").click({ button: "right" });
   await page.getByRole("menuitem").filter({ hasText: /^Merge branches/ }).click();
@@ -473,7 +473,8 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "the last New tab's × closes the column");
 
-  // ---- nothing's read or unread: a task's menu on the Kanban has no Mark as read or unread, and the app no way to mark one
+  // ---- read or unread: a task with a reply finished has Mark as unread on its menu on the Kanban, after Repeats (Mark as
+  // read while it's unread)
   await showChat("Plan the work");
   await showKanban();
   const planRow = taskRow("Plan the work");
@@ -482,12 +483,7 @@ const isMergeMessage = (text) => typeof text === "string" && /^\[text \d+\] /.te
   const planMenu = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  const marking = await page.evaluate(() => ["markRead", "markUnread"].filter((name) => name in window.api));
-  check(
-    planMenu.length > 0 && !planMenu.some((entry) => /^Mark as (un)?read/.test(entry)) && marking.length === 0,
-    "a task's menu has no Mark as read or unread, nor has the app a way to mark one: nothing's read or unread",
-    { planMenu, marking },
-  );
+  check(/^Mark as (un)?read U$/.test(planMenu[3] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished: Mark as unread on its menu, after Repeats (Mark as read while it's unread)", planMenu);
 
   // ---- archiving a task archives its branches; restoring it brings them back
   await showKanban();

@@ -347,6 +347,16 @@ export const threadHandlers = {
     return change(threadId, (thread) => moveTo(thread, status, Date.now()));
   },
   setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),
+  setUnseen: (threadIds) =>
+    stated(
+      Promise.all(
+        threadIds.map((id) =>
+          store.update(id, (thread) => {
+            delete thread.seenAt;
+          }),
+        ),
+      ),
+    ),
   goOnPastMerge: async (threadId) => {
     await goOnPastMerge(threadId);
     return loadState();

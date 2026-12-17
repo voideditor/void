@@ -262,6 +262,14 @@ export const save = (request: () => Promise<AppState>, optimistic?: (state: AppS
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: Thread) => Thread) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
 
+const unseen = ({ seenAt: _, ...thread }: Thread): Thread => thread;
+
+/** Mark as unread: the task's chats (`ids`) as if never shown, its blue dot back at once, then saved. */
+export const markUnread = (ids: readonly string[]) => save(() => api.setUnseen([...ids]), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? unseen(t) : t)) }));
+
+/** Mark as read: the task's chat `id` seen now, its blue dot gone at once, then saved. */
+export const markRead = (id: string) => save(() => api.setSeen(id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? { ...t, seenAt: Date.now() } : t)) }));
+
 export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));
 };

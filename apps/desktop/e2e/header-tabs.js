@@ -1,9 +1,5 @@
-// The chat's header's tabs and the column's: a project's new chat's page is its Kanban, with no tabs; the task it starts is a
-// spec to begin with, its header Back, then Swarm Manager, Tests and +, side by side at the left; the chat's one tab, Spec
-// Manager (none with an ×), shows it as its mode has it, a spec or the conversation, and its right-click menu (and nowhere
-// else's) switches the chat to the other; a chat of its own's tabs are dragged into another order (kept after a reload)
-// without picking one, Tests staying last over a task, and the column's tabs too; the column's + is as tall as its row,
-// all of it hovered and clicked, its gray as small as before. Replies come from the mock model (--mock-ai).
+// A task's tabs start at the left edge of the header under its breadcrumbs. Mode is picked in the composer.
+// The side panel has its own tabs, which can be dragged. The mock model supplies replies (--mock-ai).
 // Usage: node e2e/header-tabs.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -113,8 +109,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     await page.waitForTimeout(300);
   };
 
-  // ---- the project's new chat's page, its Kanban: no tabs; then the task it starts: a spec, its header Back, then Spec
-  // Manager, Tests and +, side by side at the left
+  // ---- a project's board, then a new task with a Swarm Manager tab and + for new agents
   check(
     same(await header(), []) && (await page.locator(".kanban .board-title").textContent()) === "demo",
     "a project's new chat's page is its Kanban: its name, no tabs",
@@ -137,25 +132,22 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     const [spec] = [...document.querySelectorAll(".main-header .main-tab-item")].map(box);
     const add = box(document.querySelector('.main-header button[aria-label="New agent"]'));
     return {
-      // Its project's name, a chevron, its title, its facts; Back first in the bar under it.
+      // Its project's name, a chevron, its title, its facts; no Back: its tabs first in the bar under it.
       title: [...titleBar.children].map((el) => (el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
-      backs: document.querySelectorAll(".bar-back").length,
-      backFirst: document.querySelector(".main-header")?.firstElementChild?.matches(".bar-back") ?? false,
-      specAfterBack: Math.round(spec.left - box(document.querySelector(".main-header .bar-back")).right),
-      backIn: Math.round(box(document.querySelector(".main-header .bar-back")).left - header.left),
+      backs: document.querySelectorAll(".main-header .bar-back").length,
+      specIn: Math.round(spec.left - header.left),
       tabsApart: getComputedStyle(document.querySelector(".main-tab-list")).columnGap,
       addAfterSpec: Math.round(add.left - spec.right),
       spaceAfter: Math.round(header.right - add.right),
     };
   });
   check(
-    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 1 && placed.backFirst && placed.backIn === 2 && placed.specAfterBack === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
-    "the title bar: its project's name, ›, its title, its facts; under it, Back first (2 in), then Swarm Manager, then +, the very last, each 2 apart",
+    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
+    "the title bar: its project's name, ›, its title, its facts; under it, no Back: Swarm Manager first (2 in), then +, the very last, 2 apart",
     placed,
   );
 
-  // ---- the chat's one tab, its mode's, right-clicked (and nothing else in the header): the other mode; no tab has an ×
-  // The bar's own room, past its tabs' +.
+  // Neither the header's open space nor the Swarm Manager tab has a context menu.
   const newAgent = await page.locator('.main-header button[aria-label="New agent"]').boundingBox();
   await page.mouse.click(newAgent.x + newAgent.width + 120, newAgent.y + newAgent.height / 2, { button: "right" });
   await page.waitForTimeout(200);

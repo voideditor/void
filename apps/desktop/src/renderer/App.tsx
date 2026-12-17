@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useRef, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef, type Layout } from "react-resizable-panels";
@@ -32,7 +32,6 @@ import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_
 import { KeptPlace } from "./kept";
 import { openRunning, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
-import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
@@ -98,13 +97,13 @@ function Shell({ state }: { state: AppState }) {
     <>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} shown={shell.here} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
           <main className="main">
             <Page {...page} sideActions={sideActions} kept={kept} sideKept={sideKept} tabsKept={tabsKept} chatPane={chatPane} onChatPane={onChatPane} />
-            <KeptBots shell={shell} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />
+            <KeptBots shell={shell} crumb={<Crumb shell={shell} />} />
             {/* The chats kept drawn, out of the page but the shown one's, which ChatPlace puts in it; after it, so its box is in it first. */}
             <OpenAttachment.Provider value={actions.openAttachment}>
               <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
@@ -154,29 +153,22 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
 }
 
 /**
- * Back, at the very left of the bar under its title bar (docs/design.md, Back): to the page a link on it opened this one
- * from, if one did; else to All projects if the page was opened from there, else as the project's name over its title goes.
+ * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
+ * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each.
+ * ⌘← returns to the previous page.
  */
-function Back({ shell: { back, behind, allBoard, goBack } }: { shell: ShellModel }) {
-  // A page with neither (a shared task of a project not here) has none.
-  const board = back && (allBoard ? "All projects" : back.name);
-  const to = behind?.name ?? board;
-  // Its tooltip under it, as every one in this bar is: over it would cover the title bar's words.
-  return (
-    to !== null && (
-      <Tip label={`Back to ${to}`} side="bottom">
-        <button type="button" className="icon-button bar-back" aria-label={`Back to ${to}`} onClick={goBack}>
-          <ArrowLeft size={16} />
-        </button>
-      </Tip>
-    )
-  );
-}
-
-function Crumb({ shell: { back, showBoard } }: { shell: ShellModel }) {
+function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
   return (
     back && (
       <>
+        {allBoard && (
+          <>
+            <button type="button" className="crumb" onClick={() => setView(allBoard)}>
+              All projects
+            </button>
+            <ChevronRight size={14} className="crumb-sep" aria-hidden />
+          </>
+        )}
         <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
           {back.name}
         </button>
@@ -188,7 +180,7 @@ function Crumb({ shell: { back, showBoard } }: { shell: ShellModel }) {
 
 function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
-  if (remote) return <RemoteTaskPage task={remote} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />;
+  if (remote) return <RemoteTaskPage task={remote} crumb={<Crumb shell={shell} />} />;
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>
@@ -264,7 +256,6 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
           <Group orientation="vertical" className="chat-split">
             <Panel id="conversation" minSize="160px" className="conversation">
               <header className="bar main-header">
-                <Back shell={shell} />
                 <TaskTabs shell={shell} actions={actions} />
                 {!sideShown && !boardShown && toggles}
               </header>
@@ -304,6 +295,7 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
             at={columnOf(shell, actions)}
             browserVisible={!shell.settingsOpen && !projectSettingsOpen && !shell.inviting && !viewingImage && !asking && !connecting}
             chats={shell.sideChats}
+            coming={!!thread?.making && shell.state.projects.some((p) => p.id === thread.projectId && !!p.path)}
             canChat={canChat}
             chat={(id) => <ChatPlace chats={kept} id={id} focus={false} />}
             kept={(key) => <KeptPlace box={tabs.boxes.get(keptTabId(shell.sideKey, key)) ?? null} />}

@@ -175,7 +175,7 @@ function justMeOf(board: Scope | null): string | null {
   return board.kind === "project" ? board.project.id : board.kind;
 }
 
-/** A page's board: its project's. Its name's before the page's title; Back goes to it, unless the page was opened from All projects or by a link on another page (goBack). */
+/** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
 function backOf(view: View, project: Project | undefined) {
   return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
@@ -355,8 +355,8 @@ function useShellState(state: AppState) {
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
   const panes = useMemo(() => {
     const tabs = withChats(side.panes, sideChats);
-    return located.cwd === null ? withoutFolder(tabs) : tabs;
-  }, [side.panes, sideChats, located.cwd]);
+    return located.cwd === null && !located.thread?.making ? withoutFolder(tabs) : tabs;
+  }, [side.panes, sideChats, located.cwd, located.thread?.making]);
   // The chats as last drawn, for a column changed later: its side chats then.
   const threadsNow = useRef(state.threads);
   useLayoutEffect(() => {

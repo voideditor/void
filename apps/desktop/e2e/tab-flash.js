@@ -96,11 +96,11 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   await taskRow("Plan the store").click();
   // Its row is its first chat's, named for it; its others are its agents, a tab each over its chat (Claude Code's isn't one).
   await page.locator(".main-header .main-tab", { hasText: "Agent 2" }).waitFor({ timeout: 15000 });
-  // The column beside the chat starts closed, as each task's does, and its board panel at its left shown, as each task's tab's
+  // The column beside the chat starts closed, as each task's does, and its board panel at its right shown, as each task's tab's
   // is. Each tab's are left as they start, so the chat's as wide on each: these checks are about the chat.
   await page.locator(".board-pane .task-row[data-current]").waitFor({ timeout: 5000 }).catch(() => {});
   const column = await page.evaluate(() => ({ side: !!document.querySelector(".side"), board: [...document.querySelectorAll(".board-pane .task-row[data-current]")].map((r) => r.dataset.title) }));
-  check(!column.side && column.board.length === 1 && column.board[0] === "Plan the store", "the chat's column starts closed, its board panel shown at its left, the task marked in it", column);
+  check(!column.side && column.board.length === 1 && column.board[0] === "Plan the store", "the chat's column starts closed, its board panel shown at its right, the task marked in it", column);
   await sleep(1500);
 
   // Each frame, what's shown, kept when it changes.
@@ -188,7 +188,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     check(frames.length > 0 && frames.every((f) => f.top === top), `${label} keeps its own scroll position from the first frame`, frames);
   }
 
-  // ---- a task's row's ⋯, on the Kanban: in its dot's place at the row's left, room kept while it's hidden, no fade over the title
+  // ---- a task's row's ⋯, on the Kanban: at the row's right edge, room kept while it's hidden, no fade over the title
   await projectRow.locator(".row-main").click();
   await taskRow(LONG_TASK).waitFor();
   const look = (title) =>
@@ -199,7 +199,9 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
         width: Math.round(row.getBoundingClientRect().width),
         labelLeft: Math.round(label.getBoundingClientRect().left),
         labelRight: Math.round(label.getBoundingClientRect().right),
+        moreLeft: Math.round(more.getBoundingClientRect().left),
         moreRight: Math.round(more.getBoundingClientRect().right),
+        rowRight: Math.round(row.getBoundingClientRect().right),
         shown: getComputedStyle(more).visibility,
         mask: [row, label].map((el) => getComputedStyle(el).maskImage).find((m) => m !== "none") ?? "none",
         cut: label.scrollWidth > label.clientWidth,
@@ -222,7 +224,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       fs.writeFileSync(path.join(OUT, `${PREFIX}-hover-${title === LONG_TASK ? "long" : "short"}.png`), Buffer.from(png, "base64"));
     }
     check(before.shown === "hidden" && hovered.shown === "visible", `"${title}": its ⋯ shows on hover`, { before, hovered });
-    check(hovered.mask === "none" && hovered.moreRight <= hovered.labelLeft, `"${title}": no fade; its ⋯ in its dot's place, before the title`, hovered);
+    check(hovered.mask === "none" && hovered.moreLeft >= hovered.labelRight && hovered.rowRight - hovered.moreRight <= 12, `"${title}": no fade; its ⋯ at the row's right end, after the title`, hovered);
     check(before.width === hovered.width && before.labelRight === hovered.labelRight, `"${title}": the ⋯'s room is kept while it's hidden, so nothing moves`, { before, hovered });
   }
   // The board's column is wide (up to 1100): a long title's cut with an ellipsis once it doesn't fit.

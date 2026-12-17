@@ -123,15 +123,17 @@ export function TabItem({ value, label, icon, selected, onPick, onClose, lines, 
         {icon}
         <span className="label">{label}</span>
       </Tabs.Trigger>
-      {counts ? (
+      {(onClose || counts) && (
         <span className="main-tab-end" role="presentation" onClick={pick}>
-          <span className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
-            {counts.added > 0 && <span className="added">+{compact.format(counts.added)}</span>}
-            {counts.removed > 0 && <span className="removed">−{compact.format(counts.removed)}</span>}
-          </span>
+          {counts && (
+            <span className="main-tab-lines" role="img" aria-label={`${counts.added} lines added, ${counts.removed} removed`}>
+              {counts.added > 0 && <span className="added">+{compact.format(counts.added)}</span>}
+              {counts.removed > 0 && <span className="removed">−{compact.format(counts.removed)}</span>}
+            </span>
+          )}
           {close}
         </span>
-      ) : close}
+      )}
     </div>
   );
 }

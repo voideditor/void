@@ -604,6 +604,14 @@ async function teamScreens() {
     await page.locator(".model-menu").waitFor({ state: "detached", timeout: 2000 }).catch(() => page.keyboard.press("Escape"));
   }
 
+  // Its project opened out in the sidebar (its arrow): its tasks under it, this one marked; then closed again.
+  const projectArrow = page.locator('.tree .row-expand[aria-label="Tasks"]').first();
+  if ((await projectArrow.getAttribute("aria-expanded")) !== "true") await projectArrow.click();
+  await page.locator(".project-tasks").waitFor();
+  await sleep(600);
+  await shot("sidebar-tasks");
+  await projectArrow.click();
+
   // A task's page as it opens: its project's board at the chat's right (the board panel: its Board tab, condensed, the task
   // marked), its changes in the column beside them; the panels' buttons together at the top right.
   if ((await page.locator('button[aria-label="Board panel"][aria-pressed="true"]').count()) === 0) await page.click('button[aria-label="Board panel"]');

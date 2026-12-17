@@ -272,9 +272,8 @@ function installRecorder() {
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
-      // A page's bars: Back, the + for another agent, the panels' buttons (the board panel's, the column's); its title bar's
+      // A page's bars: the + for another agent, the panels' buttons (the board panel's, the column's); its title bar's
       // facts (priority, who made it).
-      back: rect(document.querySelector(".bar-back")),
       add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
       toggle: rect(document.querySelector(".panel-toggles")),
       // The board panel at the chat's right (a task's page opens with it): its board, its rows by their titles (boardView).
@@ -417,7 +416,7 @@ function installRecorder() {
   const short = (frames) =>
     frames.map(
       (f) =>
-        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.back ? " back" : ""}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
+        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
     );
   const noBar = (bars) => bars.every((b) => !b);
 
@@ -925,8 +924,8 @@ function installRecorder() {
       );
       const [first] = after;
       check(
-        !!first && first.title === "Make the first page" && !!first.back && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
-        "a new worktree's chat, sent: its first frame has Back, its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
+        !!first && first.title === "Make the first page" && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
+        "a new worktree's chat, sent: its first frame has its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
         short(after.slice(0, 1)),
       );
       // Its reply, asked for with its page, waited for the chat to be saved: it replied, and no error showed.

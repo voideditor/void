@@ -320,8 +320,9 @@ function kanbanRows() {
       person: box(row.querySelector(":scope > .task-person .avatar")),
       personName: text(row.querySelector(":scope > .task-person .label")),
       time: words(row.querySelector(":scope > .task-time")),
-      // Its ⋯, in its dot's place (its first column), and that column.
-      buttons: [...row.querySelectorAll(":scope > .task-state .row-buttons button")].map((b) => ({ label: b.getAttribute("aria-label"), box: box(b), svg: box(b.querySelector("svg")) })),
+      // Its ⋯, at its right end over its time, and that cell; and its first column.
+      timeCell: box(row.querySelector(":scope > .task-time")),
+      buttons: [...row.querySelectorAll(":scope > .task-more button")].map((b) => ({ label: b.getAttribute("aria-label"), box: box(b), svg: box(b.querySelector("svg")) })),
       state: box(row.querySelector(":scope > .task-state")),
     };
   });
@@ -609,8 +610,9 @@ function checkKanban(theme, { rows, headings }) {
     ]),
   );
   check(pixels.length === 0, at("the task rows' who-sees-it icons, avatars and buttons are on whole pixels"), pixels);
-  const inDot = rows.flatMap((r) => r.buttons.flatMap((b) => (r.state && Math.abs(b.box.cx - r.state.cx) > 0.01 ? [[`${named(r)} ${b.label}`, b.box.cx, r.state.cx]] : [])));
-  check(rows.some((r) => r.buttons.length > 0) && inDot.length === 0, at("a task row's ⋯ in its dot's place, the middle of its first column"), inDot);
+  // Its icon's right where its time's words end (the button 5 past it, its icon 14 in a 24 square).
+  const atEnd = rows.flatMap((r) => r.buttons.flatMap((b) => (r.timeCell && Math.abs(b.svg.r - r.timeCell.r) > 1 ? [[`${named(r)} ${b.label}`, b.svg.r, r.timeCell.r]] : [])));
+  check(rows.some((r) => r.buttons.length > 0) && atEnd.length === 0, at("a task row's ⋯ at its right end, its icon's right where its time's words end"), atEnd);
   const lefts = (pick) => [...new Set(rows.map(pick).filter((v) => v !== undefined && v !== null).map(r2))];
   const columns = [lefts((r) => r.label?.left), ...rows[0].columns.map((_, i) => lefts((r) => r.columns[i]))].filter((l) => l.length > 1).map((l) => `not one edge: ${l}`);
   check(rows.length > 1 && columns.length === 0, at("the task rows' names, and each of their columns, start at one edge"), { columns, rows: rows.map((r) => [r.name, r2(r.label?.left ?? 0), ...r.columns.map(r2)]) });

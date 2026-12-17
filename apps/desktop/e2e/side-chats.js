@@ -193,7 +193,7 @@ function installRecorder() {
   await page.locator(".board-pane").waitFor({ timeout: 5000 }).catch(() => {});
   check(
     same(await tabs(), ["Swarm Manager"]) && !(await side()).shown && (await side()).pressed === "false" && (await page.locator(".board-pane").count()) === 1,
-    "the task: its Swarm Manager, its column hidden, its project's board in the board panel at its left",
+    "the task: its Swarm Manager, its column hidden, its project's board in the board panel at its right",
     { tabs: await tabs(), side: await side() },
   );
   await toggle();

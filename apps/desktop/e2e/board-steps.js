@@ -263,6 +263,19 @@ const reviewers = () => {
   check(!!beside && loginPage === "Ship the login", "a pull request picked in See history: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
   const shownPr = await page.locator(".pr-title").textContent({ timeout: 5000 }).catch(() => null);
   check(shownPr?.includes("Ship the login") ?? false, "its pull request shown there, as GitHub has it", shownPr);
+  // Its branch has changes: Changes, opening by itself the first time it's shown, goes behind the pull request, covering nothing.
+  const column = () =>
+    page.evaluate(() => ({
+      tabs: [...document.querySelectorAll(".side-tabs .side-tab .label")].map((l) => l.textContent),
+      front: document.querySelector(".side-tabs .side-tab.selected .label")?.textContent ?? null,
+    }));
+  await until(async () => (await column()).tabs.includes("Changes"), 5000);
+  const withChanges = await column();
+  check(
+    withChanges.tabs.at(-1) === "Changes" && !!withChanges.front?.includes("PR 3") && (await page.locator(".pr-title").count()) === 1,
+    "and its changes after it, behind it: Changes, opening by itself, never covers what was opened there",
+    withChanges,
+  );
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
   // one kept as its own, so its merged pull request's still its (See history)
@@ -359,7 +372,9 @@ const reviewers = () => {
   await agentTab.locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
   const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
   check(!!pickedByCounts, "a tab's counts, clicked, pick it, as its words do", await page.locator(".main-tab-item.selected .label").textContent());
-  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab").click();
+  await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab .label").click();
+  const pickedByWords = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Swarm Manager", 3000);
+  check(!!pickedByWords, "a tab's words, clicked, pick it", await page.locator(".main-tab-item.selected .label").textContent());
   // The Swarm Manager's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).hover();
   await page.locator(".main-tab-item", { hasText: "Swarm Manager" }).locator(".main-tab-close").click();
@@ -537,12 +552,14 @@ const reviewers = () => {
   });
   check(opened.makes === "PR reviewer" && opened.where === 0 && opened.cloud === 0, "the box making a PR reviewer: no choice of where it runs, no cloud", opened);
   await desc.click();
-  // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; Back, in Bots.
+  // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; back (⌘←), in Bots.
   await page.keyboard.type("Check every change has a test");
   await page.keyboard.press("Enter");
   const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.instructions.includes("Check every change has a test")), 10000);
   const itsPage = await until(() => page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null), 5000);
-  await page.locator(".bot-page .main-header .bar-back").click();
+  // Back (no button: ⌘← with nothing focused).
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.keyboard.press("Meta+ArrowLeft");
   await until(async () => (await page.locator(".bot-row").count()) === 1);
   const bot = await page.evaluate(() => {
     const r = document.querySelector('.kanban-group[data-group="bots"] .bot-row');

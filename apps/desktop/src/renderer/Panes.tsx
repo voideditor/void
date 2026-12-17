@@ -1,5 +1,5 @@
 import { Activity, MessageSquare, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { flushSync } from "react-dom";
 import type { Pane } from "../shared/types";
@@ -48,6 +48,8 @@ interface SidePanelProps {
   /** Its side chats, oldest first (Side Chat 1, Side Chat 2…); and whether there can be another (beside a chat with a worktree). */
   chats: readonly string[];
   canChat: boolean;
+  /** Its chat's worktree being made: what needs it is offered all the same (so a new tab's choices never change once shown), done once it's there. */
+  coming: boolean;
   /** Where a side chat goes, in front: it's drawn and kept elsewhere (SideChats.tsx). */
   chat: (id: string) => ReactNode;
   /** Where a tab kept as it was left goes, in front (isKept): it's drawn and kept elsewhere too (KeptTabViews). */
@@ -93,7 +95,7 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
   );
 }
 
-function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible, canChat, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
+function SideBody({ tab, at: { column, cwd, projectId, actions, owner }, browserVisible, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
     case "terminal":
@@ -103,7 +105,7 @@ function SideBody({ tab, at: { cwd, projectId, actions, owner }, browserVisible,
     case "chat":
       return chat(tab.id);
     case "new":
-      return <NewTab tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} actions={actions} />;
+      return <NewTab key={`${column}\n${tab.key}`} column={column} tabKey={tab.key} cwd={cwd} projectId={projectId} canRun={owner !== null} canChat={canChat} coming={coming} actions={actions} />;
   }
 }
 
@@ -175,9 +177,9 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
 /**
  * What a new tab can become, all in the middle of the column, in groups 12 apart: Side Chat (beside a chat with a worktree)
  * and Running (beside a chat; one open already goes to its tab); then in pairs Changes and Files, Terminal and Browser,
- * PR and CI (with no folder, Browser and PR alone).
+ * PR and CI (with no folder, Browser and PR alone). While the worktree is being made, its choices are already available.
  */
-function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; actions: SideActions }) {
+function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
   // Changes says how many lines its worktree's branch has changed since it left its base, as its All changes counts them.
   const statuses = useProjectStatus(projectId);
   const total = cwd ? statuses?.[cwd]?.total : undefined;
@@ -185,7 +187,7 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: 
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
     if (kind === "browser") return actions.openBrowser(tabKey);
-    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind));
+    const chosen = () => actions.update((p) => chooseSide(p, tabKey, kind), column);
     const reading = read(kind);
     if (!reading) return chosen();
     // Once what it shows is read (as the pointer came to it, mostly), so it's drawn whole from its first frame; not waiting
@@ -193,21 +195,29 @@ function NewTab({ tabKey, cwd, projectId, canRun, canChat, actions }: { tabKey: 
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
   const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? total : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
-  const can = (kind: Kind) => cwd !== null || kind === "browser" || kind === "pr";
+  const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = () => {
     void api.trackPane("running");
     actions.update((p) => chooseRunning(p, tabKey));
   };
+  // A side chat asked for before its chat's worktree is made: made as soon as it can be.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!canChat || !asked.current) return;
+    asked.current = false;
+    actions.newChat(tabKey);
+  }, [canChat, actions, tabKey]);
   const newChat = () => {
     void api.trackPane("side_chat");
-    actions.newChat(tabKey);
+    if (canChat) actions.newChat(tabKey);
+    else asked.current = true;
   };
   return (
     <div className="side-new">
-      {(canChat || canRun) && (
+      {(canChat || coming || canRun) && (
         <div className="side-new-group">
-          {canChat && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
+          {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
           {canRun && <Choice icon={Activity} label="Running" onChoose={running} />}
         </div>
       )}

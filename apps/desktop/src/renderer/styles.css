@@ -105,7 +105,8 @@ svg {
 
 /*
  * A scrolling area fades out at an edge with more past it, rather than cutting off hard; at an end
- * it's scrolled to, it's sharp. Each fade grows in over the first 24px scrolled away from its end.
+ * it's scrolled to, it's sharp. A chat's messages stay sharp at both edges.
+ * Each fade grows in over the first 24px scrolled away from its end.
  * Its room at its ends is its own (padding, inside it), so a fade runs to its edge: nothing blank between
  * a fade and what's past it (a search over it, a line under it, its menu's edge).
  * What's scrolled to (a section chosen, a row reached by the keyboard) stops 24px from its edges, its
@@ -146,7 +147,6 @@ svg {
 }
 
 .tree,
-.messages,
 .menu-scroll,
 .command-list,
 .settings-page,
@@ -445,6 +445,75 @@ svg {
   visibility: visible;
 }
 
+/*
+ * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
+ * its name then, the arrow's icon 5 from its words; the room after it still the row's (`.row-fill`: clicked, the project's
+ * board; dragged, the project).
+ */
+.row-main.fit {
+  flex: 0 1 auto;
+  padding-right: 0;
+}
+
+.row-fill {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+
+/* As a row's ⋯ is (24, --muted, --selected pointed at), but never pressed: open is its arrow pointing down. */
+.row-expand {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+}
+
+.row-expand:hover {
+  background: var(--selected);
+}
+
+.row-expand[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
+
+/*
+ * A project's tasks, opened out under it: the sidebar's rows, their dot (In progress) or their group's icon where a row's
+ * icon goes (`.row-mark`: an icon's box, 20 with its room, so every title starts at one edge); See more and No tasks in
+ * --muted, where a title starts.
+ */
+.row-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 3px;
+}
+
+.see-more .label {
+  color: var(--muted);
+}
+
+.project-tasks-none {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-left: calc(8px + 20px + 9px);
+  color: var(--muted);
+}
+
+/* The pointer marks actions separate from clicking the row or attachment. */
+.row .row-button,
+.file-card-remove,
+.row-expand,
+.sidebar-head .icon-button {
+  cursor: pointer;
+}
+
 /* Run, right after a title not started: there while its row's pointed at, no room kept for it else (its title's own). */
 .task-title > .task-run {
   display: none;
@@ -701,11 +770,15 @@ svg {
     display: none;
   }
 
+  .board-pane .task-row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):where(:has(> .task-more)) > .task-person {
+    visibility: hidden;
+  }
+
   .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty):not(:has(> .task-more))) > .task-title {
     grid-column: title / end;
   }
 }
@@ -928,8 +1001,9 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-/* Pointed at (or its menu open), a row's ⋯ in its dot's place (a bot's, in its robot's). */
-:is(.task-row, .bot-row):is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.row-buttons) > :is(.activity-dot, .bot-icon) {
+/* A bot's menu replaces its icon. A task's replaces its time, or its avatar in a narrow board panel. */
+.bot-row:is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])) .task-state:has(.row-buttons) > .bot-icon,
+.task-row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):where(:has(> .task-more)) > .task-time {
   visibility: hidden;
 }
 
@@ -1522,7 +1596,9 @@ svg {
 
 .message-field {
   display: block;
+  /* Put the stable scrollbar gutter in the bubble padding so it doesn't widen the draft on entry. */
   width: calc(100% + var(--scrollbar-size));
+  margin-right: calc(-1 * var(--scrollbar-size));
   max-height: 60vh;
   padding: 0;
   border: 0;
@@ -1635,6 +1711,7 @@ svg {
   margin-right: -4px;
   border-radius: var(--radius-xs);
   color: var(--muted);
+  cursor: pointer;
 }
 
 .reply-pending {

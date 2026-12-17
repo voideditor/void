@@ -42,62 +42,75 @@ export function MenuButton({ label, onSelect }: { label: string; onSelect: () =>
   );
 }
 
-/** Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when. */
-export type Heading = { x: number; y: number; right: boolean; at: number };
-/** A menu's way to a submenu, while there is one. */
-type Way = { current: Heading | null };
+/**
+ * Where the pointer left a submenu's entry, heading for it (at the entry's right, or its left), and when; and the submenu's
+ * near edge (`edge`), its top and its bottom: what it's heading for.
+ */
+export type Heading = { x: number; y: number; right: boolean; at: number; edge: number; top: number; bottom: number };
+/** Where the pointer was over a menu's entries, and when. */
+type Spot = { x: number; y: number; at: number };
+/**
+ * A menu's way to a submenu, while there is one; the pointer's last three spots over its entries (`trail`, which way it's
+ * going); and a stop on the way, waiting to see whether the pointer moves on (`again`).
+ */
+type Way = { current: Heading | null; trail: Spot[]; again?: number };
 
 /** How long the pointer may take getting to a submenu it's heading for, the entries it crosses on the way staying dark. */
 const HEADING_MS = 300;
+/**
+ * How long the pointer may rest on the way before the entry it's over lights: it's stopped, not heading on (a hand's moves
+ * come every 8 to 16ms; a busy page's later, so not much less).
+ */
+const STOP_MS = 150;
+/** How far back its line of travel is read: enough to even out a hand's jitter, never a spot from before it rested. */
+const TRAIL_MS = 80;
 
 /**
- * A move over an entry with the pointer on its way to the submenu it left an entry for: more across, toward it, than up or
- * down, and soon. Then the entry stays dark (the submenu open); else the way's forgotten and the entry lights at once.
+ * Where the pointer's come from: the earliest of its last three spots in the last TRAIL_MS (no further back: a turn just
+ * made, as onto an entry then across to its submenu, isn't read as part of the move), or with none, where it rested.
  */
-function onTheWay(level: Way, e: PointerEvent): boolean {
+const cameFrom = (trail: Spot[], now: number): Spot | undefined => trail.find((spot) => now - spot.at <= TRAIL_MS) ?? trail.at(-1);
+
+/**
+ * Whether the pointer, come from `from` to (x, y), is heading into the submenu, as Amazon's menus judge it: toward the
+ * submenu's side, its line of travel meeting its near edge between its top and its bottom. Moving down the menu (or up),
+ * it isn't, however near the submenu it passes.
+ */
+function heading(way: Heading, from: { x: number; y: number }, x: number, y: number): boolean {
+  const across = (x - from.x) * (way.right ? 1 : -1);
+  if (across <= 0) return false;
+  const meets = y + ((y - from.y) / across) * Math.abs(way.edge - x);
+  return meets >= way.top - 4 && meets <= way.bottom + 4;
+}
+
+/**
+ * A pointer move over an entry (`moved`; else its leaving it, to where the next entry's first move will be), with the
+ * pointer heading for the submenu it left an entry for (and soon): the entry stays dark (the submenu open), and should the
+ * pointer stop there, it lights in a moment, as if it moved then (`again`: no move would come). Else the way's forgotten
+ * and the entry lights at once.
+ */
+function onTheWay(level: Way, e: PointerEvent, moved = true): boolean {
   const way = level.current;
+  const now = performance.now();
+  const from = cameFrom(level.trail, now);
+  window.clearTimeout(level.again);
+  if (moved) level.trail = [...level.trail.slice(-2), { x: e.clientX, y: e.clientY, at: now }];
   if (!way) return false;
-  const across = (e.clientX - way.x) * (way.right ? 1 : -1);
-  // Where it left (the next entry's first move is there too) counts as on its way; straight up or down, not.
-  if (across >= 0 && across * 2 >= Math.abs(e.clientY - way.y) && performance.now() - way.at < HEADING_MS) return true;
+  if (from && now - way.at < HEADING_MS && heading(way, from, e.clientX, e.clientY)) {
+    const { currentTarget: entry, clientX, clientY } = e;
+    level.again = window.setTimeout(() => {
+      level.current = null;
+      if (entry instanceof Element && entry.matches(":hover")) entry.dispatchEvent(new window.PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }));
+    }, STOP_MS);
+    return true;
+  }
   level.current = null;
   return false;
 }
 
-/** What's waiting for the way to a submenu to be over, by its entry: one each. */
-const settling = new WeakMap<HTMLElement, number>();
-
-/**
- * An entry the pointer's crossing on its way to a submenu, once the way's over (HEADING_MS after it left the submenu's entry):
- * still under the pointer, it's not crossing it but resting on it, so it gets its due: lit (Radix's highlight is the focus,
- * which shuts the other submenu) and `then`, a submenu's entry's own opened. Else the pointer moved on, and nothing's done.
- */
-function settle(level: Way, entry: HTMLElement, then?: () => void) {
-  const way = level.current;
-  if (!way) return;
-  window.clearTimeout(settling.get(entry));
-  const wait = Math.max(0, HEADING_MS - (performance.now() - way.at)) + 10;
-  settling.set(
-    entry,
-    window.setTimeout(() => {
-      settling.delete(entry);
-      if (!entry.isConnected || !entry.matches(":hover")) return;
-      level.current = null;
-      entry.focus({ preventScroll: true });
-      then?.();
-    }, wait),
-  );
-}
-
-/**
- * An entry's pointer moves, and its leaving: none taken while the pointer's on its way to a submenu (its entry stays lit, the
- * submenu open: left, Radix would give the menu the focus, which shuts the submenu); come to rest on it, it lights once the
- * way's over (settle).
- */
-const steady = (level: Way) => (e: PointerEvent<HTMLElement>) => {
-  if (e.pointerType !== "mouse" || !onTheWay(level, e)) return;
-  e.preventDefault();
-  if (e.type === "pointermove") settle(level, e.currentTarget);
+/** A move or exit across another entry on the way to a submenu leaves focus on the trigger. */
+const steady = (level: Way, moved = true) => (e: PointerEvent) => {
+  if (e.pointerType === "mouse" && onTheWay(level, e, moved)) e.preventDefault();
 };
 
 /**
@@ -117,9 +130,9 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
       if (e.pointerType !== "mouse" || e.currentTarget.hasAttribute("data-disabled")) return;
       if (levelRef) {
         // Its menu's own way to a submenu: none of Radix's taken. Crossed on the way to another's, it opens if the pointer
-        // comes to rest on it (settle).
+        // comes to rest on it (onTheWay).
         e.preventDefault();
-        if (onTheWay(levelRef, e)) return settle(levelRef, e.currentTarget, () => change(true));
+        if (onTheWay(levelRef, e)) return;
         e.currentTarget.focus({ preventScroll: true });
       }
       // With Radix's way, the move's Radix's too: it lights the entry, and its menu keeps track of which way the pointer's
@@ -131,7 +144,9 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
       if (e.pointerType !== "mouse" || !levelRef) return;
       e.preventDefault();
       const sub = content.current?.getBoundingClientRect();
-      if (open && sub) levelRef.current = { x: e.clientX, y: e.clientY, right: sub.left >= e.currentTarget.getBoundingClientRect().left, at: performance.now() };
+      if (!open || !sub) return;
+      const right = sub.left >= e.currentTarget.getBoundingClientRect().left;
+      levelRef.current = { x: e.clientX, y: e.clientY, right, at: performance.now(), edge: right ? sub.left : sub.right, top: sub.top, bottom: sub.bottom };
     },
   };
   return { open, onOpenChange: change, trigger, content };
@@ -140,7 +155,7 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
 /** A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at. */
 function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
   const bounds = usePopupBounds();
-  const [own] = useState<Way>(() => ({ current: null }));
+  const [own] = useState<Way>(() => ({ current: null, trail: [] }));
   const sub = useInstantSub(level);
   return (
     <kit.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
@@ -165,7 +180,7 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
  */
 function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
   const chosen = useRef(false);
-  const [top] = useState<Way>(() => ({ current: null }));
+  const [top] = useState<Way>(() => ({ current: null, trail: [] }));
   // Each menu's entries, with its own way to a submenu (`level`): a submenu's entries, its own.
   const render = (level: Way) => {
     const item = (entry: MenuEntry, i: number): ReactNode => {
@@ -196,7 +211,7 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
         <kit.Item
           key={entry.id ?? entry.label}
           onPointerMove={steady(level)}
-          onPointerLeave={steady(level)}
+          onPointerLeave={steady(level, false)}
           className={clsx("menu-item", entry.danger && "danger")}
           disabled={entry.disabled}
           data-key={entry.key}

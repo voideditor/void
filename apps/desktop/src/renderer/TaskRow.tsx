@@ -1,9 +1,12 @@
 import { ArrowUp, History, Play } from "lucide-react";
 import { useRef, useState, type MouseEvent, type ReactNode } from "react";
-import type { Priority, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
+import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { readChangesOf } from "./changesFirst";
 import type { GroupId, Status } from "./boardStatus";
+import type { Statuses } from "./Kanban";
+import { LineCounts } from "./LineCounts";
+import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu } from "./priorityMenu";
@@ -31,6 +34,41 @@ export type Row = { key: string; title: string; group: GroupId; status: Status; 
   | { kind: "local"; chat: Thread; worktreePath: string | null }
   | { kind: "remote"; task: RemoteTask }
 );
+
+/**
+ * A task's history, newest first: its worktree's and its agents' branches' pull requests (its earlier branches' too), each once,
+ * when it was merged (else opened); with none, their pushes.
+ */
+export function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
+  const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
+  const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
+  const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
+  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
+  // Once it has a pull request (open or merged), those alone: its pushes say no more.
+  return [...(prs.length > 0 ? [] : pushes), ...prs].sort((a, b) => b.at - a.at);
+}
+
+/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
+export const remoteHistory = (task: RemoteTask): RowEvent[] =>
+  task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
+
+/**
+ * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Swarm Manager's,
+ * or its agents' added up, whichever's more.
+ */
+export function linesOfRow(row: Row, projects: Project[], statuses: Statuses): ReactNode {
+  if (row.kind !== "local" || !row.worktreePath || row.group === "archived") return null;
+  const task = row.worktreePath;
+  const own = linesOf(statuses[task]);
+  const agents = projects
+    .flatMap((p) => p.worktrees)
+    .filter((w) => w.task === task)
+    .reduce((all, w) => {
+      const lines = linesOf(statuses[w.path]);
+      return { added: all.added + lines.added, removed: all.removed + lines.removed };
+    }, { added: 0, removed: 0 });
+  return <LineCounts lines={agents.added + agents.removed > own.added + own.removed ? agents : own} />;
+}
 
 export function since(at: number, now = Date.now()): string {
   const seconds = Math.max(0, (now - at) / 1000);
@@ -61,10 +99,9 @@ interface TaskRowProps {
 }
 
 /**
- * As Linear's: its state's dot under its heading's icon (what its agents are doing), its ⋯ there in its place while it's
- * pointed at; its title where its heading's name is, taking the room (over the cells after it with nothing in them), Run
- * right after it on one not started; then its pull requests, as far right as the rest lets them; its lines not committed,
- * its priority, who sees it and who made it, and when it last changed.
+ * A task's dot under its heading's icon, its title under its heading's name, Run just after it on one not started.
+ * Its pull requests sit as far right as the rest allows. Then its uncommitted lines, priority, who sees it, who
+ * made it and when it last changed. While it's pointed at, its ⋯ covers the time at the right end.
  */
 export function TaskRow({ row, menu, renaming, selected, current = false, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
   const line = (
@@ -95,12 +132,6 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
     >
       <span className="task-state">
         <ActivityDot activity={activityOf(row)} />
-        {/* At the row's left, so its menu lines up with its left edge. */}
-        {menu && (
-          <span className="row-buttons">
-            <MoreMenu entries={menu} align="start" />
-          </span>
-        )}
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
@@ -113,13 +144,19 @@ export function TaskRow({ row, menu, renaming, selected, current = false, drag, 
       <RowPriority row={row} />
       <RowPeople shared={row.shared} person={row.person} />
       <RowTime at={row.at} />
+      {/* At the row's right end, over its last cell while it's pointed at, its menu lined up with its right edge. */}
+      {menu && (
+        <span className="row-buttons task-more">
+          <MoreMenu entries={menu} align="end" />
+        </span>
+      )}
     </div>
   );
   return menu ? <RightClickMenu entries={menu}>{line}</RightClickMenu> : line;
 }
 
 /** A started task's activity, by the dot in its icon: its agents at work, one asking you, or done since you last looked. */
-function activityOf(row: Row): Activity | null {
+export function activityOf(row: Row): Activity | null {
   if (row.status === "working") return "running";
   if (row.status === "needs_you") return "asking";
   return row.unread ? "new" : null;

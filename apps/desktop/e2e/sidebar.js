@@ -353,7 +353,7 @@ const savedThreads = () => savedChats(DATA);
     "the board's groups' headings: each its caret at its left, then its icon, name and count; no PR Reviewers",
     headings,
   );
-  check((await page.locator(".sidebar :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's rows show no line counts or next steps (a board's rows do: board-steps.js)");
+  check((await page.locator(".sidebar .tree :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's project rows show no line counts or next steps (a board's rows do: board-steps.js)");
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 
@@ -374,7 +374,7 @@ const savedThreads = () => savedChats(DATA);
     return {
       top: [...document.querySelectorAll(".sidebar-top .row .label")].map((l) => l.textContent),
       bottom: [...document.querySelectorAll(".sidebar-bottom .row .label")].map((l) => l.textContent),
-      extras: document.querySelectorAll(".sidebar :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
+      extras: document.querySelectorAll(".sidebar :is(.sidebar-top, .tree, .sidebar-bottom) :is([data-chat], [data-title], .row-caret, .caret, .lucide-message-square)").length,
       slots: rows.map((r) => r.querySelector(".row-main").firstElementChild?.className),
       text: [...new Set(rows.map((r) => style(r.querySelector(".label"))))],
       newTask: style(newTask.querySelector(".label")),
@@ -572,11 +572,11 @@ const savedThreads = () => savedChats(DATA);
   check(cut.overflow === "ellipsis" && cut.wrap === "nowrap" && cut.hidden === "hidden", "a long task name is cut off with an ellipsis when it doesn't fit", cut);
   const centers = {};
   for (const [name, row] of Object.entries({ task: dbRow, long: longRow, login: loginRow })) {
-    const more = await box(row.locator(".task-state .row-buttons > button").last());
-    const state = await box(row.locator(".task-state"));
-    centers[name] = { more: Math.round((more.left + more.right) / 2), state: Math.round((state.left + state.right) / 2) };
+    const more = await box(row.locator(".task-more > button").last());
+    const end = await box(row);
+    centers[name] = { more: Math.round(more.right), row: Math.round(end.right) };
   }
-  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.more === c.state), "a task's ⋯ is in its dot's place (its first column's middle), lined up on every row", centers);
+  check(new Set(Object.values(centers).map((c) => c.more)).size === 1 && Object.values(centers).every((c) => c.row - c.more <= 8), "a task's ⋯ is at its row's right end, lined up on every row", centers);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
@@ -834,7 +834,7 @@ const savedThreads = () => savedChats(DATA);
   const closeAsked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".bar-back").click();
+  await page.locator(".page-title .crumb").last().click();
   const wentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "notes", null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -861,7 +861,7 @@ const savedThreads = () => savedChats(DATA);
   check((await kanbanTasks()).includes("Outline a talk") && (await kanbanTasks()).length === 3, "and gives it its row on the Kanban again", await kanbanTasks());
 
   // ---- ⌘W, not the window: on a task's agent's tab (Pick a theme, Agent 1), its × (asking first: Escape, nothing closed), then
-  // Back to the project's Kanban, its chats as they were; the window stays
+  // Its project's name (the crumb) to the project's Kanban, its chats as they were; the window stays
   await showTab("Plan the shop", "Agent 2");
   await pickTab("Agent 1");
   await shows("Plan the shop", "Agent 1");
@@ -869,7 +869,7 @@ const savedThreads = () => savedChats(DATA);
   const agentAsked = await page.locator(".alert").waitFor({ timeout: 5000 }).then(() => true, () => false);
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  await page.locator(".bar-back").click();
+  await page.locator(".page-title .crumb").last().click();
   const agentBack = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "shop", null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -988,10 +988,12 @@ const savedThreads = () => savedChats(DATA);
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
+  // Its agent's finished a reply: Mark as unread after Repeats (Mark as read, if it finished while the task wasn't shown).
+  const dbMenu = await menuItems();
   check(
-    JSON.stringify(await menuItems()) === JSON.stringify(["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
-    "a task's menu, on its row: Priority, Open in, Copy worktree name, Rename, Archive, Delete…",
-    await menuItems(),
+    /^Mark as (un)?read U$/.test(dbMenu[3] ?? "") && JSON.stringify(dbMenu.filter((_, i) => i !== 3)) === JSON.stringify(["Priority", "Status", "Repeats", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]),
+    "a task's menu, on its row: Priority, Status, Repeats, Mark as unread, Open in, Copy worktree name, Rename, Archive, Delete…",
+    dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));
   check(worktreeLook.background !== "rgba(0, 0, 0, 0)" && worktreeLook.buttons === "visible", "the task keeps its hover look while its menu is open", worktreeLook);

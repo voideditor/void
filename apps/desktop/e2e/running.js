@@ -67,11 +67,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Work"]').click();
   await page.locator(".thread-composer textarea").waitFor();
-  // Its column starts split, its board above a new tab: the new tab closed, the column's whole, so the Background tab opened in it has all its height.
-  const lowNew = page.locator('.side .side-tabs[data-place="low"] .side-tab[data-side-tab="new"]');
-  await lowNew.hover();
-  await lowNew.locator(".side-tab-close").click();
-  await page.locator('.side .side-tabs[data-place="low"]').waitFor({ state: "detached", timeout: 5000 });
+  // Its column starts hidden (its worktree has no changes): the Background tab opens it, alone in it, with all its height.
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
   const ask = async (text, ms = 30000) => {
     const before = saved().messages.length;
@@ -165,7 +161,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     };
   }, terminal);
   check(
-    !!output && page1.crumb === "Background" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Board", "Background"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
+    !!output && page1.crumb === "Background" && page1.title?.startsWith("for i in") && page1.back && page1.head.includes("Running") && !page1.head.includes("Stop") && page1.buttons === 0 && JSON.stringify(page1.tabs) === JSON.stringify(["Background"]) && page1.rows === 14 && Math.abs(page1.tall ?? 99) <= 2 && (page1.room ?? 0) > 100,
     "its card clicked: its page in the Background tab (Back, Background › the command), Running (no Stop), then its terminal: its output as it prints it, its box 14 rows tall at most (21 lines here), the page not grown",
     { output: output && output.slice(-120), ...page1 },
   );
@@ -238,7 +234,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the New tab offers Background; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option", { hasText: "Background" }).click();
-  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Board", "Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
+  check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 
   // ---- a short command: its page, the command after a prompt, what it printed, Done; its box only as tall as those lines
   await ask(tool("bash", { command: "echo short-one", run_in_background: true }));

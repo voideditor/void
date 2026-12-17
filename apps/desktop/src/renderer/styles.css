@@ -603,7 +603,7 @@ svg {
 }
 
 /*
- * In a task's side column (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
+ * In a task's board panel (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
  * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
  * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
  * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's

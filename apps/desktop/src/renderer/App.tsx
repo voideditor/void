@@ -1,14 +1,15 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
-import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
+import { Group, Panel, Separator, useDefaultLayout, useGroupRef, usePanelRef } from "react-resizable-panels";
 import { atWork } from "../shared/kanban";
-import { isSideChat, type AppState, type ChatMode, type Thread, type UserRequest, type WorkItem } from "../shared/types";
-import { api, platform } from "./api";
+import type { AppState, ChatMode, Thread, UserRequest, WorkItem } from "../shared/types";
+import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
+import { BoardColumn, boardState, PanelToggle, useBoardWidth } from "./BoardColumn";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
 import { agentTabs, linesOf } from "./taskTabs";
 import { useConfirming } from "./ConfirmDialog";
@@ -35,10 +36,9 @@ import { openRunning, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { Tip } from "./Tip";
 import { EmptyState } from "./ui/EmptyState";
-import { Keys } from "./ui/Keys";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
-import { pastMerge, seenBeside, useSeen } from "./seen";
+import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
 import { readChangesOf, useChangesFirst } from "./changesFirst";
 
@@ -125,9 +125,6 @@ function Shell({ state }: { state: AppState }) {
     </>
   );
 }
-
-/** The board's state: no side chats, which are no task's rows (docs/design.md, A side chat). */
-const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
 function Page(props: PageProps & ChatProps) {
   const { shell, actions } = props;
@@ -261,26 +258,19 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
   );
 }
 
-/** Kept in the window's top right corner: in the chat's header while the column's hidden, else in the column's. */
-function Toggles({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
-  return (
-    <div className="panel-toggles">
-      <Tip label={<>Side panel<Keys keys={platform === "darwin" ? "⌥⌘B" : "Ctrl+Alt+B"} className="tip-keys" /></>} side="bottom">
-        <button type="button" className={clsx("icon-button", shown && "on")} aria-label="Side panel" aria-pressed={shown} onClick={onToggle}>
-          <PanelRight size={16} />
-        </button>
-      </Tip>
-    </div>
-  );
-}
-
-function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane }: PageProps & ChatProps) {
-  const { state, thread, agentThread, taskRoot, sideShown } = shell;
-  const toggles = <Toggles shown={sideShown} onToggle={shell.toggleSide} />;
+/**
+ * A chat's page: its title bar; under it, the board panel at its left (docs/design.md, The board panel), then the chat and
+ * the column beside it (ChatRow), each panel's button kept in its corner of the row.
+ */
+function ChatPage(props: PageProps & ChatProps) {
+  const { shell, actions } = props;
+  const { state, thread, agentThread, taskRoot, sideShown, boardShown } = shell;
+  const boardToggle = shell.canBoard && <PanelToggle panel="board" shown={boardShown} onToggle={shell.toggleBoard} />;
   const named = taskRoot ?? agentThread;
-  // The column's width, its tab's own (docs/design.md, The side column).
+  // The board panel's width, its tab's own, as the column's is.
   const split = useGroupRef();
-  useSideWidth(split, shell);
+  const board = usePanelRef();
+  useBoardWidth(split, board, shell);
   useSeen(state, thread ?? null);
   useChangesFirst(shell);
   return (
@@ -290,49 +280,54 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, tab
         <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New task"} />
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
-      <Group orientation="horizontal" className="main-split" groupRef={split} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && layout.side !== undefined && shell.sizeSide(layout.side)}>
-        {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
-        <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
-          <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
-            <Group orientation="vertical" className="chat-split">
-              <Panel id="conversation" minSize="160px" className="conversation">
-                <header className="bar main-header">
-                  <Back shell={shell} />
-                  <TaskTabs shell={shell} actions={actions} />
-                  {!sideShown && toggles}
-                </header>
-                <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
-                {!thread && agentThread && (
-                  <Suspense fallback={null}>
-                    <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
-                  </Suspense>
-                )}
-              </Panel>
-            </Group>
-          </PopupBoundary.Provider>
+      <Group orientation="horizontal" className="board-split" groupRef={split} onLayoutChanged={(_, { isUserInteraction }) => isUserInteraction && board.current && shell.sizeBoard(Math.round(board.current.getSize().inPixels))}>
+        {boardShown && <BoardColumn shell={shell} panel={board} toggle={boardToggle} actions={actions} />}
+        {/* As wide as the chat and the column beside it need, at the least. */}
+        <Panel id="chat-row" minSize={sideShown ? "581px" : "360px"}>
+          <ChatRow {...props} boardToggle={!boardShown && boardToggle} />
         </Panel>
-        {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} boardActions={actions} />}
       </Group>
     </OpenAttachment.Provider>
   );
 }
 
-/**
- * The column's Board (docs/design.md, The side column): the task's project's board as its page has it (its name, filter and
- * ⋯, its groups and rows), condensed, and no box under it: the task's own input box is beside it.
- */
-function SideBoard({ shell, actions }: { shell: ShellModel; actions: ShellActions }) {
-  const project = shell.state.projects.find((p) => p.id === shell.at?.projectId);
-  // The task it's beside is seen (it's being looked at): its row never blue for the frames till that's saved.
-  const boards = useMemo(() => seenBeside(boardState(shell.state), shell.thread), [shell.state, shell.thread]);
-  const scope = useMemo((): Scope | null => (project ? { kind: "project", project } : null), [project]);
-  return scope && <Kanban state={boards} scope={scope} justMeFor={shell.justMeFor} actions={actions} composer={null} condensed current={shell.thread?.id ?? null} />;
+/** The chat, its header (the board panel's button at its left while that's hidden), and the column beside it. */
+function ChatRow({ shell, actions, suggestion, sideActions, kept, sideKept, tabsKept, chatPane, onChatPane, boardToggle }: PageProps & ChatProps & { boardToggle: ReactNode }) {
+  const { thread, agentThread, sideShown } = shell;
+  const toggles = <PanelToggle panel="side" shown={sideShown} onToggle={shell.toggleSide} />;
+  // The column's width, its tab's own (docs/design.md, The side column).
+  const split = useGroupRef();
+  useSideWidth(split, shell);
+  return (
+    <Group orientation="horizontal" className="main-split" groupRef={split} onLayoutChanged={(layout, { isUserInteraction }) => isUserInteraction && layout.side !== undefined && shell.sizeSide(layout.side)}>
+      {/* Menus and tooltips opened in the chat's pane stay in it while the browser's beside it (popupBoundaryOf). */}
+      <Panel id="chat" minSize="360px" className="main-pane" elementRef={onChatPane}>
+        <PopupBoundary.Provider value={popupBoundaryOf(shell, chatPane)}>
+          <Group orientation="vertical" className="chat-split">
+            <Panel id="conversation" minSize="160px" className="conversation">
+              <header className="bar main-header">
+                {boardToggle}
+                <Back shell={shell} />
+                <TaskTabs shell={shell} actions={actions} />
+                {!sideShown && toggles}
+              </header>
+              <ChatPlace box={(thread && kept.boxes.get(thread.id)) ?? null} />
+              {!thread && agentThread && (
+                <Suspense fallback={null}>
+                  <AgentThreadView key={agentKey(agentThread)} thread={agentThread} onRun={actions.runCommand} onOpenFile={actions.openFile} onContinue={actions.continueChat} suggestion={suggestion} />
+                </Suspense>
+              )}
+            </Panel>
+          </Group>
+        </PopupBoundary.Provider>
+      </Panel>
+      {sideShown && <SideColumn shell={shell} toggles={toggles} actions={sideActions} kept={sideKept} tabs={tabsKept} />}
+    </Group>
+  );
 }
 
-function SideColumn({ shell, toggles, actions, kept, tabs, boardActions }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs; boardActions: ShellActions }) {
+function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
   const asking = useConfirming();
-  // Its project's board, in a project.
-  const board = shell.state.projects.some((p) => p.id === shell.at?.projectId) ? <SideBoard shell={shell} actions={boardActions} /> : null;
   const connecting = useConnectingGitHub();
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
@@ -352,7 +347,6 @@ function SideColumn({ shell, toggles, actions, kept, tabs, boardActions }: { she
             canChat={canChat}
             chat={(id) => <ChatPlace box={kept.boxes.get(id) ?? null} focus={false} />}
             kept={(key) => <KeptPlace box={tabs.boxes.get(keptTabId(shell.sideKey, key)) ?? null} />}
-            board={board}
           />
         </Suspense>
       </Panel>

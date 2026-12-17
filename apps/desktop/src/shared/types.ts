@@ -243,7 +243,10 @@ export type Theme = "system" | "light" | "dark";
 /** What the browser's address bar searches with. */
 export type SearchEngine = "google" | "duckduckgo" | "bing";
 
-/** A pane opened, as usage data names it: a side tab chosen from the New tab, or (once) the reviewers' tab ("tests", kept so its old data reads). */
+/**
+ * A pane opened, as usage data names it: a side tab chosen from the New tab, or (once) the reviewers' tab ("tests") or the
+ * board ("board"), kept so their old data reads.
+ */
 export type Pane = "changes" | "files" | "terminal" | "browser" | "pull_request" | "ci" | "tests" | "side_chat" | "running" | "board";
 
 /** A folder Void makes things in: the one chosen in Settings, or its default one. */
@@ -284,7 +287,7 @@ export type CodeKind = "signup" | "recovery";
 export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
-export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent";
+export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "toggle-board" | "close-pane" | "close-tab" | "new-task" | "new-agent";
 
 export interface Thread {
   id: string;

@@ -145,9 +145,15 @@ const chat = (id) => saved().find((t) => t.id === id);
   await sleep(500);
   fs.writeFileSync(path.join(TASK, "notes.md"), "do not ship this yet\n");
   await tab("Swarm Manager").click();
-  // Its column's shown, as a task's starts (its board above): a new tab in its top half, by that half's +.
-  await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
-  await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Side Chat" }).click();
+  // Its column, hidden at first (its changes open it once they're read): shown by its button, if they haven't yet (again, if
+  // they opened it just as it was clicked); a new tab in it, if it's on its changes, by its +.
+  for (let tries = 0; tries < 5 && (await page.locator(".side").count()) === 0; tries++) {
+    await page.locator('button[aria-label="Side panel"]').click();
+    await sleep(100);
+  }
+  await page.locator(".side-tabs").waitFor();
+  if ((await page.locator(".side-body .side-new").count()) === 0) await page.locator('.side-tabs button[aria-label="New tab"]').click();
+  await page.locator(".side-body .side-new-option", { hasText: "Side Chat" }).click();
   const sideBox = page.locator('[data-pane="side"] .thread-composer textarea');
   await sideBox.fill("Look over the notes");
   await sideBox.press("Enter");

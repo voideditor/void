@@ -174,7 +174,8 @@
   margin-left: 2px;
 }
 
-/* What fills the rest of a column: the split under the chat's header, a pane's body, Files' split, Plugins' list. */
+/* What fills the rest of a column: the splits under the chat's title bar, a pane's body, Files' split, Plugins' list. */
+.board-split,
 .main-split,
 .side-body,
 .files-split,
@@ -311,8 +312,8 @@
   background: none;
 }
 
-/* Its project's board, as the tab's body. */
-.side-body > .side-board {
+/* The board panel's board, under its bar (docs/design.md, The board panel). */
+.board-pane > .side-board {
   flex: 1;
   min-height: 0;
 }

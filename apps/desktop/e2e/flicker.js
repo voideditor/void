@@ -5,7 +5,7 @@
 // from a Kanban whose box is on a worktree, Past chats) draw nothing
 // in between: each frame, once laid out, shows the panels, the sidebar's rows (and the one selected), the page's title, the
 // Kanban's tasks, the header's tabs, the chat, its
-// content and where it's scrolled, and the column beside it, as they were before or as they are
+// content and where it's scrolled, the board panel at its left and the column beside it, as they were before or as they are
 // after. So do a chat's Chat and Tests tabs (another agent's too, and Refresh, which goes to the
 // spec with its item in it), Legacy and Spec, deleting the chat shown (an agent's tab's ×), each kind of tab
 // beside the chat (a side chat too) chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
@@ -211,11 +211,12 @@ function installRecorder() {
     return h;
   };
   /**
-   * The column's board, as a frame has it: its rows by their titles, in order, as the page's own board's are (what's live in a
-   * row, its dot as its task starts and stops working, its lines, its time, isn't the frame's); the rest of it, its bar and its
+   * The board panel's board, as a frame has it: its rows by their titles, in order, as the page's own board's are (what's live
+   * in a row, its dot as its task starts and stops working, its lines, its time, isn't the frame's); the rest of it, its
    * groups' headings, as any view: how many elements make it, its words.
    */
   const boardView = (board) => {
+    if (!board) return null;
     let count = 0;
     let words = "";
     const walk = document.createTreeWalker(board, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
@@ -234,8 +235,8 @@ function installRecorder() {
     // The project whose row is selected: what's shown is in it.
     const selected = document.querySelector(".tree .row.selected");
     const said = inner ? [...inner.querySelectorAll(".message")].at(-1) : null;
-    // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words;
-    // its board, its rows by their titles (boardView). A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
+    // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words.
+    // A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
     const view = document.querySelector(".side-body > .kept-place > .kept-view > *, .side-body > :not(.kept-place)");
     const page = document.querySelector(".new-chat");
     const kanban = document.querySelector(".kanban");
@@ -263,7 +264,7 @@ function installRecorder() {
       top: messages ? Math.round(messages.scrollTop) : null,
       gap: messages ? Math.round(messages.scrollHeight - messages.clientHeight - messages.scrollTop) : null,
       tabs: [...document.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`).join(" "),
-      sideView: view?.classList.contains("side-board") ? boardView(view) : view ? `${view.className} ${view.querySelectorAll("*").length} ${hash(view.textContent)}` : null,
+      sideView: view ? `${view.className} ${view.querySelectorAll("*").length} ${hash(view.textContent)}` : null,
       // Whether it shows no words at all; a terminal, whether it's drawn to the width it's shown at.
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
@@ -271,10 +272,14 @@ function installRecorder() {
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
-      // A page's bars: Back, the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
+      // A page's bars: Back, the + for another agent, the column's toggle and the board panel's; its title bar's facts (priority,
+      // who made it).
       back: rect(document.querySelector(".bar-back")),
       add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
-      toggle: rect(document.querySelector(".panel-toggles")),
+      toggle: rect(document.querySelector(".panel-toggles:not(.start)")),
+      boardToggle: rect(document.querySelector(".panel-toggles.start")),
+      // The board panel at the chat's left (a task's page opens with it): its board, its rows by their titles (boardView).
+      board: boardView(document.querySelector(".board-pane .side-board")),
       facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
       // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
       buttons: [...(document.querySelector(".chat-place .composer, .kanban .new-chat .composer")?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).join(","),
@@ -723,35 +728,52 @@ function installRecorder() {
   };
 
   /**
-   * Each task's tab's column starts shown, its project's board above and a new tab (or its changes) below; a chat's in no
-   * project, closed. Opened on a lone new tab, or closed, in each task's own chat the passes show, and in Alpha two; the other
-   * agents' closed the first time, and kept so (theirs are their own).
+   * Each tab's column, and each chat's outside one, starts hidden (a task's with changes opens with them beside it, as they're
+   * read); a task's page has its board panel at the chat's left. The column opened on a lone new tab, or hidden, in each task's
+   * own chat the passes show, and in Alpha two; the other agents' kept hidden (theirs are their own).
    */
   let othersClosed = false;
   const columns = async (opened) => {
+    const button = page.locator('.panel-toggles button[aria-label="Side panel"]');
+    const pressed = async () => (await button.getAttribute("aria-pressed")) === "true";
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Spec chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
-      const button = page.locator('.panel-toggles button[aria-label="Side panel"]');
-      if ((await button.getAttribute("aria-pressed")) !== String(opened)) await button.click();
-      if (opened) await page.locator(".side .side-tab").first().waitFor();
-      // Its board's tab closed, then its changes' (a chat with changes opens with them beside it): a new tab in their place, as
-      // its button once opened it on.
-      for (const kind of opened ? ["board", "changes"] : []) {
-        const tab = page.locator(`.side .side-tab[data-side-tab="${kind}"]`);
-        if ((await tab.count()) === 0) continue;
-        await tab.hover();
-        await tab.locator(".side-tab-close").click();
-        await sleep(300);
+      // Shown by its button first, unless its changes have opened it already: once it's been changed, its changes don't open it
+      // after (changesFirst.ts), whenever they're read. Clicked again if they opened it just as it was clicked (hiding it).
+      for (let tries = 0; tries < 5 && !(await pressed()); tries++) {
+        await button.click();
+        await sleep(200);
       }
+      await page.locator(".side .side-tab").first().waitFor();
+      // Its changes' tab closed (a chat with changes opens with them beside it): a new tab in its place, as its button opens it on.
+      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
+      if ((await changes.count()) > 0) {
+        await changes.hover();
+        await changes.locator(".side-tab-close").click();
+      }
+      await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]"));
+      if (!opened) await button.click();
       await page.waitForFunction((opened) => (opened ? document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]") : !document.querySelector(".side .side-tab")), opened);
     }
     if (othersClosed) return;
     othersClosed = true;
+    // Their worktrees have no changes: their columns stay hidden as they start.
     for (const title of ["Beta short", "Fix agent", "Heavy two", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3"]) {
       await open(title);
-      await page.locator(".side .side-tab").first().waitFor();
-      await page.click('.panel-toggles button[aria-label="Side panel"]');
+      if (await pressed()) await button.click();
       await page.waitForFunction(() => !document.querySelector(".side .side-tab"));
+    }
+  };
+  /**
+   * The board panel shown or hidden beside each chat the passes show (each tab's its own). Hidden 900 wide: the sidebar, the
+   * board panel, the chat and the column beside it don't all fit there at their least, which squeezes each past it.
+   */
+  const boards = async (shown) => {
+    const button = page.locator('.panel-toggles button[aria-label="Board panel"]');
+    for (const title of ["Alpha one", "Alpha two", "Beta chat", "Beta short", "Fix agent", "Spec chat", "Heavy one", "Heavy two", "Delta one", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3", "Notes chat", "Notes two", "Loose chat"]) {
+      await open(title);
+      if ((await button.getAttribute("aria-pressed")) !== String(shown)) await button.click();
+      await page.waitForFunction((shown) => !!document.querySelector(".board-pane") === shown, shown);
     }
   };
 
@@ -813,10 +835,11 @@ function installRecorder() {
   }
 
   // ---- 900 wide, dark, the column beside the chat open: its pass, the column's tabs (a shell shown at a width it wasn't at)
-  /** 900 wide, dark, the column beside the chat open, as the parts before leave it. */
+  /** 900 wide, dark, the column beside the chat open, as the parts before leave it; the board panel hidden (boards). */
   const at900 = async () => {
     await resize(900);
     await theme("dark");
+    await boards(false);
     await sleep(400);
   };
   if (part("900, dark")) {
@@ -840,11 +863,12 @@ function installRecorder() {
   }
 
   // ---- 1600 wide, light, the column beside the chat closed: its pass (no column's tabs, with none open), the long chats
-  /** 1600 wide, light, every column closed, as the parts before leave it. */
+  /** 1600 wide, light, every column closed, as the parts before leave it; the board panel shown again, as each starts. */
   const at1600 = async () => {
     await resize(1600);
     await theme("light");
     await columns(false);
+    await boards(true);
     await sleep(400);
   };
   if (part("1600, light, no side column")) {

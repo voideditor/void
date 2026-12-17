@@ -69,9 +69,15 @@ async function sweep(part, names, only = []) {
     if ((await page.locator(".side").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await page.waitForFunction((open) => !!document.querySelector(".side") === open, open);
   };
+  /** The board panel at the chat's left (docs/design.md, The board panel), shown or hidden. */
+  const boardPanel = async (open) => {
+    if ((await page.locator(".board-pane").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Board panel"]');
+    await page.waitForFunction((open) => !!document.querySelector(".board-pane") === open, open);
+  };
   /** The checkout's chat, its column open on a tab of `kind` (made from a new tab's `choice` if there's none). */
   const sideTab = async (kind, choice) => {
     await task("Add the checkout flow");
+    await boardPanel(false);
     await side(true);
     const tab = page.locator(`.side-tab[data-side-tab="${kind}"]`);
     if (kind !== "new" && (await tab.count()) === 0) {
@@ -83,9 +89,11 @@ async function sweep(part, names, only = []) {
     await page.waitForFunction((k) => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k), kind);
     await sleep(400);
   };
+  // A task's page, its board panel hidden (its own screen goes over it: a board's rows, among the boards'), its column too
+  // or on a tab of `sideKind`.
   const onTask = (title, sideKind = null) => [
     ([t, k]) =>
-      document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread") && !document.querySelector(".page.settings") && (k === null ? !document.querySelector(".side") : [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k)),
+      document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread") && !document.querySelector(".page.settings") && !document.querySelector(".board-pane") && (k === null ? !document.querySelector(".side") : [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === k)),
     [title, sideKind],
   ];
   // A screen's `here`, a function and its argument, as page.waitForFunction takes them.
@@ -110,19 +118,28 @@ async function sweep(part, names, only = []) {
     screen("chat", async () => {
       await task("Add the checkout flow");
       await side(false);
+      await boardPanel(false);
     }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats" }),
     screen("spec", async () => {
       await task("Fix totals");
       await side(false);
+      await boardPanel(false);
     }, onTask("Fix totals"), ["main"], { group: "a task's chats" }),
     screen("agent", async () => {
       await task("Add the checkout flow");
       await side(false);
       await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
       await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
-      // Its own column (its branch's changes open beside it): closed.
+      // Its own column (its branch's changes open beside it) and board panel: closed.
       await side(false);
-    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
+      await boardPanel(false);
+    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
+    // A task's board panel, at its chat's left: its rows, its button.
+    screen("board panel", async () => {
+      await task("Add the checkout flow");
+      await side(false);
+      await boardPanel(true);
+    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane"], { group: "the boards" }),
     // The column beside the chat, each kind of tab.
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
@@ -175,6 +192,9 @@ async function sweep(part, names, only = []) {
     await sleep(300);
     await watched("⌥⌘B: the column beside the chat opens", () => shortcut("B", "meta", "alt"));
     await watched("⌥⌘B again: it closes", () => shortcut("B", "meta", "alt"));
+    await boardPanel(true);
+    await watched("⌘B: the board panel closes", () => shortcut("B", "meta"));
+    await watched("⌘B again: it opens", () => shortcut("B", "meta"));
     await watched("⌘J: the terminal opens beside the chat", () => shortcut("J", "meta"), { skip: SHELL });
     await watched("⌘J again: it closes", () => shortcut("J", "meta"), { skip: SHELL });
     await side(true);
@@ -205,8 +225,12 @@ async function sweep(part, names, only = []) {
   const drags = async () => {
     await task("Add the checkout flow");
     await side(true);
+    // The sidebar's edge over the chat (the board panel hidden), then the board panel's over it, then the column's.
+    await boardPanel(false);
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
-    await drag("the column beside the chat's edge", page.locator(".split-handle").nth(1), -60);
+    await boardPanel(true);
+    await drag("the board panel's edge", page.locator(".board-split > .split-handle"), 60);
+    await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();
     await page.locator('.file-node[data-path="src/cart.ts"]').click();

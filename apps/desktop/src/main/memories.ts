@@ -88,14 +88,15 @@ async function enabled(project: MemoryProject): Promise<boolean> {
   return !!pref;
 }
 
-async function setAutomatic(scope: MemoryScope, on: boolean): Promise<void> {
-  const project = await resolve(scope);
+/**
+ * Automatic memories are always on (the user's call, Dec 17: no toggle): the preference the server checks before an automatic
+ * write is set the first time one's due, for this user and project.
+ */
+async function optIn(project: MemoryProject): Promise<void> {
+  if (await enabled(project)) return;
   const { session, team, id } = project;
-  const prefs = session.client.from("memory_preferences");
-  if (on) {
-    const result = await prefs.insert({ org_id: team, project_id: id, user_id: session.me.id });
-    if (result.error?.code !== "23505") ok(result);
-  } else ok(await prefs.delete().eq("project_id", id).eq("org_id", team).eq("user_id", session.me.id));
+  const result = await session.client.from("memory_preferences").insert({ org_id: team, project_id: id, user_id: session.me.id });
+  if (result.error?.code !== "23505") ok(result);
   check(project);
 }
 
@@ -107,25 +108,23 @@ export const memoryHandlers = {
     const error = await shell.openPath(folder);
     if (error) throw new Error(error);
   },
-  automaticMemoriesEnabled: async (scope) => enabled(await resolve(scope)),
-  setAutomaticMemories: setAutomatic,
 } satisfies Partial<Handlers>;
 
 export async function memoriesForThread(threadId: string) {
   return read(await forThread(threadId, "read"));
 }
 
-/** Re-check the task, team and opt-in after the model returns. RLS also checks the source and preference at write time. */
+/** Re-check the task and team after the model returns. RLS also checks the source and preference at write time. */
 export async function automaticMemories(threadId: string) {
   const project = await forThread(threadId, "automatic");
-  if (!await enabled(project)) return null;
+  await optIn(project);
   const rows = await read(project);
   return {
     rows,
     save: async (name: string, content: string, previous?: ProjectMemory) => {
       const current = await forThread(threadId, "automatic");
       check(project);
-      if (current.id !== project.id || !await enabled(project)) return;
+      if (current.id !== project.id) return;
       if (previous && (!previous.mine || previous.origin !== "automatic" || previous.sourceTaskId !== threadId)) return;
       await save(project, { source: threadId, text: { name, content }, ...(previous && { previous }) });
     },

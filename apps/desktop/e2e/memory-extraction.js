@@ -18,7 +18,7 @@ function task(extra = {}) {
     id: randomUUID(), visibility: "shared", teamId: "team", projectId: "project", creator: { id: "me" }, model: "picked",
     messages: [user("[text 1] Why is rendering local?"), answer()], ...extra,
   };
-  const state = { root, rows: [], saved: [], calls: [], enabled: true, result: () => JSON.stringify(memory) };
+  const state = { root, rows: [], saved: [], calls: [], result: () => JSON.stringify(memory) };
   tasks.set(root.id, state);
   return state;
 }
@@ -35,7 +35,7 @@ replace("ai", {
 replace("memories", {
   automaticMemories: async (id) => {
     const t = tasks.get(id);
-    return t.enabled ? { rows: t.rows, save: async (name, content, prior) => t.saved.push({ name, content, prior }) } : null;
+    return { rows: t.rows, save: async (name, content, prior) => t.saved.push({ name, content, prior }) };
   },
 });
 const { rememberCompletedTask } = require("../dist/main/memoryExtraction");
@@ -77,10 +77,6 @@ test("no provider call for ineligible, private, opted-out, or simulated tasks", 
     await complete(t);
     assert.equal(t.calls.length, 0, JSON.stringify(extra));
   }
-  const optedOut = task();
-  optedOut.enabled = false;
-  await complete(optedOut);
-  assert.equal(optedOut.calls.length, 0);
   const simulated = task();
   process.argv.push("--mock-ai");
   try {

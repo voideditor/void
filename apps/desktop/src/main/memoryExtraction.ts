@@ -166,7 +166,6 @@ function suggestion(raw: string, secrets: string[], rows: ProjectMemory[], prior
 async function extract(thread: Thread, user: string, answer: Message): Promise<void> {
   const { automaticMemories } = await import("./memories.js");
   const source = await automaticMemories(thread.id);
-  if (!source) return;
   const prior = source.rows.find((row) => row.sourceTaskId === thread.id);
   if (prior && (!prior.mine || prior.createdBy !== user || prior.origin !== "automatic")) return;
   const { projectEnv, quickAsk } = await import("./ai.js");

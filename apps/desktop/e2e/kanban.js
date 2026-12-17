@@ -345,6 +345,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
 
   // ---- Enter: a task started and opened, as a task: its project › its title, Swarm Manager, +
+  // Where the board has its name (after its icon), for its page's crumb to have it there too.
+  const boardNameLeft = await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector(".kanban .board-title"));
+    return range.getBoundingClientRect().left;
+  });
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
   await page.locator(".page-title .crumb").waitFor({ timeout: 10000 });
@@ -358,9 +364,24 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "and opens it: its project › its title, Swarm Manager (shown), +",
     { tabs: await tabs(), shown: await shownTab() },
   );
-  // No Back under its title bar: its crumbs go back (opened from its own board, its project's name alone, no All projects).
-  const back = await page.evaluate(() => ({ backs: document.querySelectorAll(".main-header .bar-back").length, crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent) }));
-  check(back.backs === 0 && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]), "no Back under its title bar; its project's name over its title (no All projects: opened from its own board)", back);
+  // Back's arrow in its first crumb, where its board has its icon, so its name's where the board has it; none under it (opened
+  // from its own board: its project's name alone, no All projects).
+  const back = await page.evaluate(() => {
+    const crumb = document.querySelector(".page-title > .crumb");
+    const range = document.createRange();
+    range.selectNodeContents([...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE));
+    return {
+      backs: document.querySelectorAll(".main-header .bar-back").length,
+      arrow: !!crumb.querySelector(".crumb-arrow"),
+      nameLeft: range.getBoundingClientRect().left,
+      crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent),
+    };
+  });
+  check(
+    back.backs === 0 && back.arrow && Math.abs(back.nameLeft - boardNameLeft) < 0.5 && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]),
+    "← demo: Back's arrow in its first crumb, where the board has its icon, the name exactly where the board has it; none under it",
+    { ...back, boardNameLeft },
+  );
   // Its place was set as it was made: its own box has none to switch it.
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
   const taskPlace = { box: await page.locator(".thread-composer").count(), places: await page.locator(".thread-composer .composer-eye").count() };

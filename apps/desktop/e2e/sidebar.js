@@ -103,7 +103,7 @@ fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK 
 fs.writeFileSync(
   path.join(DATA, "projects.json"),
   JSON.stringify([
-    // Their pull requests made (their settings' AI GitHub instructions: the fake gh can't say the account has any).
+    // Their pull requests made (their settings' GitHub instructions: the fake gh can't say the account has any).
     { id: "p-shop", name: "shop", path: shop, gitPermissions: { prs: true } }, // added first, so first in the sidebar: new projects go under
     { id: "p-blog", name: "blog", path: blog, gitPermissions: { prs: true } },
     { id: "p-notes", name: "notes" }, // from before projects had folders: none, so each of its chats is a task of its own

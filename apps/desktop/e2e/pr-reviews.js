@@ -90,7 +90,7 @@ if (args[0] === "pr" && args[1] === "list") {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Every commit reviewed, stale or not.

@@ -911,8 +911,12 @@ svg {
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
 }
 
-/* Pointed at (or its menu open), a row's ⋯ at its right end (TaskRow; a bot's, BoardBots), over its time, which hides under it. */
-:is(.task-row, .bot-row):is(:hover, :has(:focus-visible), [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+/*
+ * Pointed at (or a menu of its open), a row's ⋯ at its right end (TaskRow; a bot's, BoardBots), over its time, which hides
+ * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
+ * leaves the time hidden with nothing over it.
+ */
+:is(.task-row, .bot-row):is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 

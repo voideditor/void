@@ -1,4 +1,4 @@
-// Shipping a task's work (docs/design.md, Shipping; A project's settings): a git project's AI GitHub instructions, in its
+// Shipping a task's work (docs/design.md, Shipping; A project's settings): a git project's GitHub instructions, in its
 // Project settings (Commits, Push under it, Pull requests, Create and Merge under that), what's under one turned off gone, each kept on it. Its
 // Swarm Manager's told it ships, and reads what it may do (user_git_permissions). A push it's to ask first is refused till
 // it's proposed: propose_push's card over the input box (Push, Not now), Not now its no; Push its yes, and its push then
@@ -151,7 +151,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   };
   const tab = (label) => page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab .label:text-is("${label}")`) });
 
-  // ---- the project's Project settings (its board's ⋯), its AI GitHub instructions as at first: commits made, each step that leaves the
+  // ---- the project's Project settings (its board's ⋯), its GitHub instructions as at first: commits made, each step that leaves the
   // Mac asked first; pull requests made (octo has some); Push, Create and Merge under the rows they're of, 16 in
   const GIT_ROWS = ["Commits", "Push", "Pull requests", "Create", "Merge"];
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
@@ -172,8 +172,8 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const first = await until(async () => ((await rows()).length === 5 ? rows() : null), 8000);
   const heading = await modal.locator(".git-settings-label").textContent().catch(() => null);
   check(
-    heading === "AI GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Make PRs", "Ask first", "Ask first"]) && kept() === null,
-    "a git project's Project settings: AI GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Make PRs: octo has some), Create and Merge (Ask first); nothing kept yet",
+    heading === "GitHub instructions" && JSON.stringify(first?.map((r) => r.label)) === JSON.stringify(GIT_ROWS) && JSON.stringify(first.map((r) => r.value)) === JSON.stringify(["Make commits", "Ask first", "Make PRs", "Ask first", "Ask first"]) && kept() === null,
+    "a git project's Project settings: GitHub instructions, Commits (Make commits), Push (Ask first), Pull requests (Make PRs: octo has some), Create and Merge (Ask first); nothing kept yet",
     { heading, first },
   );
   check(!!first && first[1].sub && first[3].sub && first[4].sub && !first[2].sub && first[1].left - first[0].left === 16, "Push, Create and Merge under the rows they're of, their labels 16 in", first);

@@ -62,7 +62,7 @@ write(WT, ".void/tests.json", JSON.stringify({
 }));
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
-// Shop's pull requests made (its settings' AI GitHub instructions: the fake gh's account can't say it has any), each asked first.
+// Shop's pull requests made (its settings' GitHub instructions: the fake gh's account can't say it has any), each asked first.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN, gitPermissions: { prs: true } }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
@@ -764,7 +764,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".project-settings-modal").waitFor({ state: "detached" });
   }
-  // A git project's (shop's): Merge into, then its AI GitHub instructions, Push, Create and Merge under the rows they're of.
+  // A git project's (shop's): Merge into, then its GitHub instructions, Push, Create and Merge under the rows they're of.
   if (!ONLY.length || ONLY.includes("project-settings-git")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();

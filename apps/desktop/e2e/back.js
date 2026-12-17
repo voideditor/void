@@ -1,4 +1,4 @@
-// Going back (docs/design.md, Project › title: no Back button; ⌘← with nothing focused) goes to where its page was opened from.
+// Going back (docs/design.md, Project › title: Back before its crumbs; ⌘← with nothing focused) goes to where its page was opened from.
 // A page a link on another page opened (a file a bot's run names, from its Runs: its task's page) goes back to that page, on the
 // tab it had, and from it on back as that page goes, to its board; the task's tabs picked meanwhile change nothing;
 // ⌘W, and ⌘← with its input box empty, go back too; its crumbs start with All projects only when it was opened from there; a board shown starts the way back again; opened from All

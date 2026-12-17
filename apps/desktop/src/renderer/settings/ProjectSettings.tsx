@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { Folder, GitBranch, KeyRound, X } from "lucide-react";
-import { Dialog, Switch } from "radix-ui";
+import { Dialog } from "radix-ui";
 import type { ReactNode } from "react";
 import type { MemoryScope, Project } from "../../shared/types";
 import { api } from "../api";
 import { updateState, useAppState } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
-import { Tip } from "../Tip";
 import { DialogClose } from "../ui/DialogClose";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -148,30 +147,16 @@ function MergeInto({ project }: { project: Project }) {
   );
 }
 
-/** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
+/**
+ * A team's project, even before it's set up here: its memories, the team's, in a folder (View memories). Saving them is always
+ * on, nothing to switch: this account's finished shared tasks add to them.
+ */
 function MemorySetting({ scope }: { scope: MemoryScope }) {
-  const client = useQueryClient();
-  const queryKey = ["automatic-memories", scope];
-  const enabled = useQuery({ queryKey, queryFn: () => api.automaticMemoriesEnabled(scope), staleTime: 0, refetchOnWindowFocus: true });
-  const change = useMutation({
-    mutationFn: (next: boolean) => api.setAutomaticMemories(scope, next),
-    onSuccess: (_, next) => client.setQueryData(queryKey, next),
-  });
   const view = useMutation({ mutationFn: () => api.viewMemories(scope) });
-  useErrorPopup(enabled.error, "Couldn’t load the memory setting", () => void enabled.refetch());
-  useErrorPopup(change.error, "Couldn’t change the memory setting");
   useErrorPopup(view.error, "Couldn’t open the memories folder");
   return (
     <Setting label="Memories">
       <button type="button" className="button" disabled={view.isPending} onClick={() => view.mutate()}>View memories</button>
-      <Tip label="Let your model save memories for the team when you finish shared tasks in this project.">
-        <label className="setting memory-toggle">
-          Automatic memories
-          <Switch.Root className="switch" aria-label="Automatic memories" checked={change.isPending ? change.variables : !!enabled.data} disabled={!enabled.isSuccess || change.isPending} onCheckedChange={(next) => change.mutate(next)}>
-            <Switch.Thumb className="switch-thumb" />
-          </Switch.Root>
-        </label>
-      </Tip>
     </Setting>
   );
 }

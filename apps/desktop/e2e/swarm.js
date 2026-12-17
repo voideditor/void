@@ -47,7 +47,7 @@ execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, e
 const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
-// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }, { id: "p-site", name: "site", path: OTHER, gitPermissions: { prs: true } }]));
 if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
 const at = Date.now() - 3_600_000;

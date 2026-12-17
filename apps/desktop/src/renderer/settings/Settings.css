@@ -180,14 +180,14 @@
   gap: 16px;
 }
 
-/* A group's section label among a modal's rows (a project's AI GitHub instructions): at their labels' left, as they're 0 in,
+/* A group's section label among a modal's rows (a project's GitHub instructions): at their labels' left, as they're 0 in,
    8 under the row before it. */
 .modal-body > .section-label {
   margin-top: 8px;
   padding: 0;
 }
 
-/* One there only while the one over it is on (AI GitHub instructions' Push under Commits): its label 16 in. */
+/* One there only while the one over it is on (GitHub instructions' Push under Commits): its label 16 in. */
 .setting-sub {
   padding-left: 16px;
 }

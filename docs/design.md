@@ -240,7 +240,7 @@ In Settings, something on or off is never a switch: it's a dropdown of the two (
 of a few (Worktree mode: Fast copy or Git), its list saying Default by the one a setting has at first (Menu). Settings'
 are words alone, no icon in the pill or its list (the views, Chat view or Spec view, without the icons a chat's own has). In a setting's row it's at the row's right, its list lined up
 with its right, and the row's label says what it's about (While agents are running, Analytics), as long as it is
-(`.setting-choice`). A row there only while the one over it is on (a project's AI GitHub instructions' Push, under Commits) has its
+(`.setting-choice`). A row there only while the one over it is on (a project's GitHub instructions' Push, under Commits) has its
 label 16 in (`.setting-sub`).
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
@@ -320,8 +320,11 @@ window.
 
 ### Project › title — `.crumb`
 
-A page has no Back button (tried Dec 16, the user's call: its crumbs, ⌘← and ⌘W go back instead; tag checkpoint-before-crumbs is
-the last version with it). A page opened from All projects (All projects the last board shown) has its title bar start with
+A title bar has a mark at its left, one slot on every page so its name never moves between them (the user's call, Dec 17):
+on a board, a board's icon (`LayoutList`, every board's; 16, `--muted`); on a page under
+one, Back's arrow (`ArrowLeft`) there instead, inside its first crumb, which goes back to that board (⌘← too, which also goes
+back to a page a link on this one came from). Never a Back in the tabs' row, which stays tabs alone (tag
+checkpoint-before-crumbs is the last version with one there). A page opened from All projects (All projects the last board shown) has its title bar start with
 All projects (`.crumb`, to All projects as it was left) and a chevron; only then, never on a page opened from its own
 board. Then its project's name (`.crumb`) just as its board's title bar has it, in the same
 place, the same size and color (as Linear has a project's name over an issue), a rounded `--hover` behind it when pointed
@@ -557,7 +560,7 @@ no Compacting. In Spec view, only a message's followups fold, as a run of tool c
 
 Over a group of rows, naming it: in the words' own size and weight (`--text-md`, regular, on its line, `--leading-md`, so
 what's under it stays on whole pixels), in `--text`, as dark as they are, 8 in, as the rows it names are; among a modal's
-rows (a project's AI GitHub instructions), at their labels' left as they are (0 in), 8 under the row before it. Never
+rows (a project's GitHub instructions), at their labels' left as they are (0 in), 8 under the row before it. Never
 smaller or heavier than what's around it: no 11px 500 label anywhere in the app.
 
 ### Divider — `.divider`
@@ -604,8 +607,8 @@ wider than it: an entry's words cut short instead (its label, for what's at its 
 …/screenshots/iphone-6.3, its lines whole). The sweeps measure each menu they open. A submenu opens the moment its entry's pointed at, and the entry pointed at is the one lit, always: moving on, the next lights at once (only a pointer heading for an open submenu, its line of travel meeting the submenu's near edge, as Amazon's menus judge it, leaves the entries it crosses dark, 300ms at most, so it gets there; one moving down or up the menu never is, however near the submenu it passes; stopped on an entry, 150ms without a move, it lights it). Heading to it, from whichever way the pointer came to its entry and on whichever side it opens, it stays open all the way there: never a click or a wiggle to open it, nor to keep it. One from a button lines up with the button's edge
 on the side of what it's in the button is at: at its right (a sidebar row's ⋯ or a file's, a task row's priority and See history, a bot row's priority,
 Projects' +, the board's ⋯ and filter, a task's title bar's priority, the task box's model, permissions, schedule and what
-it makes, a task row's ⋯ and a bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (the team
-picker, the box's worktree, project and Priority, a setting's picker), its left edge. A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
+it makes, a task row's ⋯ and a bot row's, at its right end), the button's right edge, the menu opening leftward; at its left (the box's worktree, project and
+Priority, a setting's picker), its left edge; the team picker, its up/down arrows at its right, its right edge (the user's call, Dec 17). A menu or tooltip comes as near the window's edge as a bar's last button does (6), so
 one from that button lines up with it too. Groups are split by `.menu-separator`, and
 named, if they need it, by a `.menu-label` (in the items' own size and weight, `--faint`; a menu's
 `heading` entry), as the project picker's Suggested is; one with nothing in it says so in its first entry's place, but
@@ -1006,9 +1009,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
-  On team projects, **View memories** opens the synced folder and **Automatic memories** toggles
-  creation for this user and project. It defaults to off.
-  **AI GitHub instructions** apply to this project. Commits defaults to Make commits. Don’t commit hides Push
+  On team projects, **View memories** opens the synced folder. Automatic memories are always on (the user's call, Dec 17:
+  no switch): finishing a shared task lets your model save what the team should remember there.
+  **GitHub instructions** apply to this project. Commits defaults to Make commits. Don’t commit hides Push
   and Pull requests and leaves the work uncommitted. Make PRs enables Create and Merge. Push, Create, and Merge
   each default to Ask first and can be set to run without asking. The initial PR preference follows whether
   the user has previously opened a pull request on GitHub.
@@ -1045,7 +1048,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   reviewers: there are no reviewer agents (one saved to its project from a task's, while tasks had those, is kept as it
   was, out of sight, never run).
 - **Shipping** (`main/agent/shipping.ts`, `main/reviewAsks.ts`, `main/gitPermissions.ts`): its Swarm Manager's, as far as
-  the user lets it (its project's settings' AI GitHub instructions), nothing taken by the app itself. It's told it ships its task's work: a step it
+  the user lets it (its project's settings' GitHub instructions), nothing taken by the app itself. It's told it ships its task's work: a step it
   may take of its own accord it takes when it's due (git and the GitHub CLI, as the user); a step the user wants asked
   first it proposes (propose_push, propose_create_pr, propose_merge_pr) whenever the work's at that step, before it ends its
   turn rather than only asking in its reply: a card over the input box (Asks) that its turn waits on (the task Needs you

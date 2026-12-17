@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { taskStatus } from "../shared/kanban";
+import { LayoutList } from "lucide-react";
 import { isSideChat, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
@@ -373,11 +374,16 @@ function BoardHead(tools: ToolsProps) {
   );
 }
 
-/** A board's title bar: its name (a project's renamed in place, double-clicked); at its right, its tools (`children`). */
+/**
+ * A board's title bar: its icon, a board's (`LayoutList`, every board's: a project's, All projects', No project's), where a
+ * page under it has Back's arrow, so its name stays put between them (.title-mark); its name (a project's renamed in place, double-clicked);
+ * at its right, its tools (`children`).
+ */
 function BoardTitle({ project, children }: { project: Project | null; children: ReactNode }) {
   const [renaming, setRenaming] = useState(false);
   return (
     <header className="bar board-bar page-title">
+      <LayoutList size={16} className="title-mark" aria-hidden />
       {renaming && project ? (
         <NameInput
           className="board-rename"

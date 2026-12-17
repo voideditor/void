@@ -60,7 +60,7 @@ git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
 fs.mkdirSync(path.join(TASK, "deps"));
 fs.writeFileSync(path.join(TASK, "deps/lib.js"), "module.exports = 1;\n");
-// Its pull requests made (its settings' AI GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
+// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
 const chat = (id, title, worktreePath, minutesAgo) => {
   const at = Date.now() - minutesAgo * 60_000;

@@ -179,6 +179,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       title: bot.querySelector(".page-title .bar-title")?.textContent ?? null,
       facts: bot.querySelectorAll(".page-title .task-facts, .page-title .pill").length,
       backs: bot.querySelectorAll(".main-header .bar-back").length,
+      arrows: bot.querySelectorAll(".page-title > .crumb .crumb-arrow").length,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
       picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
@@ -189,8 +190,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   });
   check(
     // History's icon, lucide's RotateCcwClock now (History its old name).
-    same(opened, { crumb: "demo", title: "Tests", facts: 0, backs: 0, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
-    "a bot clicked: its page (not its project's settings): demo › Tests, no Back, Instructions (picked) and Runs; no text box",
+    same(opened, { crumb: "demo", title: "Tests", facts: 0, backs: 0, arrows: 1, tabs: ["Instructions", "Runs"], icons: [[], []], picked: "Instructions", adds: 0, settings: 0, composer: 0 }),
+    "a bot clicked: its page (not its project's settings): ← demo › Tests (Back's arrow in its crumb), no Back under it, Instructions (picked) and Runs; no text box",
     opened,
   );
   check(same(await pickedOut(), ["demo"]), "its project picked out in the sidebar, as a task's page has it", await pickedOut());

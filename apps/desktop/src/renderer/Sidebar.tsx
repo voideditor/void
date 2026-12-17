@@ -362,7 +362,8 @@ function TeamSwitcher({ cloud, onShare }: { cloud: CloudState; onShare: () => vo
         </div>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu team-menu" align="start" sideOffset={4} {...bounds}>
+        {/* Lined up with its right edge, where its up/down arrows are (the user's call, Dec 17: this one alone). */}
+        <DropdownMenu.Content className="menu team-menu" align="end" sideOffset={4} {...bounds}>
           {cloud.teams.map((o) => (
             <DropdownMenu.Item key={o.id} className="menu-item" data-checked={o.id === cloud.currentTeam || undefined} onSelect={() => switchTeam(o.id)}>
               <span className="label">{o.name}</span>

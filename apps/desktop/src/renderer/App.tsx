@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
@@ -155,22 +155,26 @@ function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scop
 
 /**
  * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
- * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each.
- * ⌘← returns to the previous page.
+ * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each. The
+ * first has Back's arrow before its words, where its board has its icon (.title-mark), so they stay put: going there is
+ * going back (⌘← too, which also goes back to a page a link on this one came from). The tabs' row stays tabs alone.
  */
 function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
+  const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
   return (
     back && (
       <>
         {allBoard && (
           <>
             <button type="button" className="crumb" onClick={() => setView(allBoard)}>
+              {arrow}
               All projects
             </button>
             <ChevronRight size={14} className="crumb-sep" aria-hidden />
           </>
         )}
         <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
+          {!allBoard && arrow}
           {back.name}
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />

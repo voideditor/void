@@ -204,7 +204,7 @@ async function projectAt(dir: string): Promise<StoredProject | undefined> {
 }
 
 /**
- * With no pull requests (its project's AI GitHub instructions), a branch's work is shipped as it's pushed: its own branch on
+ * With no pull requests (its project's GitHub instructions), a branch's work is shipped as it's pushed: its own branch on
  * origin, once it has one, is where its changes count from too, so a push leaves none. Not the base branch's own.
  */
 async function pushedRef(worktree: string, baseBranch: string): Promise<string | null> {

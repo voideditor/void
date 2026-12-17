@@ -274,7 +274,7 @@ export const projectHandlers = {
       if (branch) project.mergeInto = oneLine(branch);
       else delete project.mergeInto;
     }),
-  // One of its AI GitHub instructions picked (main/gitPermissions.ts): kept on it, the rest as they were.
+  // One of its GitHub instructions picked (main/gitPermissions.ts): kept on it, the rest as they were.
   setGitPermissions: (projectId, change) => {
     const kept = gitChange(change);
     return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));

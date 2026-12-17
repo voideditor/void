@@ -100,7 +100,7 @@ export interface Project {
   defaultBranch: string | null;
   /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
   mergeInto?: string;
-  /** What its tasks' Swarm Managers may do with their work (its settings' AI GitHub instructions), each as picked or as at first. */
+  /** What its tasks' Swarm Managers may do with their work (its settings' GitHub instructions), each as picked or as at first. */
   gitPermissions: GitPermissions;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names

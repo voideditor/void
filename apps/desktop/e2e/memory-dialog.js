@@ -27,8 +27,6 @@ function bridge() {
         case "getStatus": return {};
         case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
         case "envVarNames": return [];
-        case "automaticMemoriesEnabled": return !!window.memories.automatic;
-        case "setAutomaticMemories": window.memories.automatic = args[0]; return;
         case "viewMemories": window.memories.opened.push(scope); return;
         default: return null;
       }
@@ -46,7 +44,6 @@ async function check(page) {
   const dialog = page.locator(".project-settings-modal");
   const close = dialog.getByRole("button", { name: "Close", exact: true });
   const view = dialog.getByRole("button", { name: "View memories", exact: true });
-  const toggle = (checked) => dialog.getByRole("switch", { name: "Automatic memories", checked });
   const open = () => page.getByRole("menuitem", { name: /Project settings/ }).click();
   await page.locator(".sidebar .row-main").filter({ hasText: "Orbit" }).click({ button: "right" });
   await open();
@@ -54,17 +51,17 @@ async function check(page) {
   await page.waitForFunction(() => window.memories.opened.length === 1);
   assert.deepEqual(await page.evaluate(() => window.memories.opened), [{ userId: "me", teamId: "team", projectId: "project" }]);
   const controls = dialog.locator(".setting").filter({ hasText: "View memories" });
-  assert.equal(await controls.locator("button").count(), 2);
+  assert.equal(await controls.locator("button").count(), 1);
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
-  await toggle(false).click();
-  await page.waitForFunction(() => window.memories.automatic);
+  assert.equal(await dialog.getByRole("switch").count(), 0);
+  console.log("ok automatic memories are always on: no switch for them");
   await close.click();
   await dialog.waitFor({ state: "detached" });
   await page.locator(".board-more").click();
   await open();
-  await toggle(true).waitFor();
-  console.log("ok automatic memories toggle persists across both project menus");
+  await view.waitFor();
+  console.log("ok both project menus open the same settings");
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await close.hover();
@@ -78,8 +75,6 @@ async function check(page) {
   await dialog.waitFor({ state: "detached" });
   await page.locator(".board-more").click();
   await open();
-  await toggle(true).click();
-  await page.waitForFunction(() => !window.memories.automatic);
   await page.evaluate(() => {
     window.memories.cloud.currentTeam = null;
     window.memories.emit("state:changed");

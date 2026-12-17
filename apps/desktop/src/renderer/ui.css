@@ -502,7 +502,7 @@
   padding-left: 16px;
 }
 
-/* Back, at the very left of a pane's page's own bar (one of Running's, .sub-bar): 2 in from it. A page's main bar has none. */
+/* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
 .bar-back {
   margin-left: -6px;
 }
@@ -513,6 +513,26 @@
  */
 .bar.sub-bar > .bar-back + .crumb {
   margin-left: 0;
+}
+
+/*
+ * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
+ * board's icon (.title-mark, Kanban's BoardTitle), or on a page under it Back's arrow, in its first crumb (.crumb-arrow),
+ * 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
+ */
+.bar.page-title > .title-mark {
+  position: relative;
+  top: -1px;
+  flex: none;
+  /* 4 in, as words there would be; its name 6 after it, as the crumb's after its arrow (the bar's 4 gap, then its own 4 in). */
+  margin: 0 -2px 0 4px;
+  color: var(--muted);
+}
+
+.crumb-arrow {
+  flex: none;
+  margin-right: 6px;
+  color: var(--muted);
 }
 
 /*
@@ -537,7 +557,9 @@
 .bar:is(.page-title, .sub-bar) > .crumb {
   position: relative;
   top: -1px;
+  display: flex;
   flex: none;
+  align-items: center;
   margin-left: -2px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);

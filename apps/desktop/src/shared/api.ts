@@ -23,7 +23,7 @@ export interface Api {
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
   /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** One of a project's AI GitHub instructions picked (what its tasks' Swarm Managers may do with their work), the rest kept. */
+  /** One of a project's GitHub instructions picked (what its tasks' Swarm Managers may do with their work), the rest kept. */
   setGitPermissions: (projectId: string, change: Partial<GitPermissions>) => Promise<AppState>;
   /**
    * A team's project not on this computer, set up here (main/teamProjects.ts): its repository cloned, or a folder of it chosen
@@ -88,8 +88,6 @@ export interface Api {
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null) => Promise<void>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
-  automaticMemoriesEnabled: (scope: MemoryScope) => Promise<boolean>;
-  setAutomaticMemories: (scope: MemoryScope, enabled: boolean) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;

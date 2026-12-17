@@ -121,7 +121,7 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   assert.equal(reads(), 1);
   await read();
   assert.equal(reads(), 1);
-  assert.deepEqual(Object.keys(api).sort(), ["automaticMemoriesEnabled", "setAutomaticMemories", "viewMemories"]);
+  assert.deepEqual(Object.keys(api).sort(), ["viewMemories"]);
   await api.viewMemories(scope);
   assert.equal(opened, path.join(dir, "memories", "me", "one", "a"));
   const target = path.join(opened, "Project memories.txt");
@@ -157,9 +157,11 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   await assert.rejects(automaticMemories("chat"), /main task/);
   delete thread.role;
 
-  assert.equal(await automaticMemories("chat"), null);
-  await api.setAutomaticMemories(scope, true);
+  // Always on: the preference the server checks is set as the first automatic memory's due, once.
+  assert.equal(fake.db.memory_preferences.length, 0);
   const auto = await automaticMemories("chat");
+  await automaticMemories("chat");
+  assert.equal(fake.db.memory_preferences.length, 1);
   // Exercise the same completion path as the cloud sync loop. The first upload above saw this task in progress.
   thread.messages = [
     { id: "request", role: "user", text: "How is the shop configured?", createdAt: Date.now() },
@@ -179,9 +181,6 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   await assert.rejects(auto.save("Two\nlines", "Invalid"), /single line/);
   await auto.save("Setup", "Wrong author", (await read()).find((m) => m.id === "first"));
   assert.equal((await read()).find((m) => m.id === "first").content, "During disconnect");
-  await api.setAutomaticMemories(scope, false);
-  await auto.save("Too late", "Should be ignored");
-  assert.equal(await api.automaticMemoriesEnabled(scope), false);
   assert.equal((await read()).length, 2);
   thread.visibility = "private";
   await assert.rejects(automaticMemories("chat"), /team/);

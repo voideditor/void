@@ -32,7 +32,7 @@ function Row<T extends boolean | GitAsk>({ label, value, choices, sub = false, o
 }
 
 /**
- * A git project's AI GitHub instructions (docs/design.md, A project's settings; main/gitPermissions.ts): what its tasks' Swarm
+ * A git project's GitHub instructions (docs/design.md, A project's settings; main/gitPermissions.ts): what its tasks' Swarm
  * Managers may do with their work. Commits, then Push under it, of their own accord or asked first; Pull requests, then
  * Create and Merge under it, each of their own accord or asked first. Push and Pull requests only while they commit, Create
  * and Merge only while they make pull requests: what's under one turned off goes. Picked, shown at once, then saved.
@@ -46,7 +46,7 @@ export function GitSettings({ project }: { project: Project }) {
     ).catch((err: unknown) => showError("Couldn’t change the GitHub instructions", err));
   return (
     <>
-      <h2 className="section-label git-settings-label">AI GitHub instructions</h2>
+      <h2 className="section-label git-settings-label">GitHub instructions</h2>
       <Row label="Commits" value={now.commits} choices={COMMITS} onChange={(commits) => set({ commits })} />
       {now.commits && <Row label="Push" value={now.push} choices={asks("Push")} sub onChange={(push) => set({ push })} />}
       {now.commits && <Row label="Pull requests" value={now.prs} choices={PRS} onChange={(prs) => set({ prs })} />}

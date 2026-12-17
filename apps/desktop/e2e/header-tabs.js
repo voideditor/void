@@ -132,8 +132,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
     const [spec] = [...document.querySelectorAll(".main-header .main-tab-item")].map(box);
     const add = box(document.querySelector('.main-header button[aria-label="New agent"]'));
     return {
-      // Its project's name, a chevron, its title, its facts; no Back: its tabs first in the bar under it.
-      title: [...titleBar.children].map((el) => (el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
+      // Its project's name (Back's arrow before it, in it), a chevron, its title, its facts; no Back under it: its tabs first there.
+      title: [...titleBar.children].map((el) => (el.matches(".bar-back") ? "back" : el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
       backs: document.querySelectorAll(".main-header .bar-back").length,
       specIn: Math.round(spec.left - header.left),
       tabsApart: getComputedStyle(document.querySelector(".main-tab-list")).columnGap,
@@ -143,7 +143,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   });
   check(
     JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200,
-    "the title bar: its project's name, ›, its title, its facts; under it, no Back: Swarm Manager first (2 in), then +, the very last, 2 apart",
+    "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Swarm Manager first (2 in), then +, the very last, 2 apart",
     placed,
   );
 

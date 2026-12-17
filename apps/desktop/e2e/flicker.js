@@ -887,8 +887,8 @@ function installRecorder() {
       );
       const [first] = after;
       check(
-        !!first && first.title === "Make the first page" && !!first.back && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
-        "a new worktree's chat, sent: its first frame has Back, its tab and +, the column's toggle, its facts, its message, its reply started and the input box",
+        !!first && first.title === "Make the first page" && !!first.add && !!first.toggle && !!first.facts && !!first.composer && first.buttons.split(",").includes("Stop") && first.first === "Make the first page",
+        "a new worktree's chat, sent: its first frame has its tab and + (no Back: its crumbs), the column's toggle, its facts, its message, its reply started and the input box",
         short(after.slice(0, 1)),
       );
       // Its reply, asked for with its page, waited for the chat to be saved: it replied, and no error showed.

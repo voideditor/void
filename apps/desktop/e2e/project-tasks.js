@@ -157,7 +157,7 @@ const launch = async () => {
   await page.locator('.kanban .task-row[data-title="To do 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
   await page.keyboard.press("Escape");
-  check(same(boardMenu, ["Priority", "Status", "Repeats", "Mark as unread", "Rename", "Delete…"]), "its board row's menu: Mark as unread after Repeats", boardMenu);
+  check(same(boardMenu, ["Priority", "Status", "Repeats", "Mark as unread", "Rename", "Archive", "Delete…"]), "its board row's menu: Mark as unread after Repeats (a chat with no worktree: Archive by Delete…)", boardMenu);
 
   // ---- Mark as unread: its blue dot, on its board row and in the sidebar; then Mark as read, gone
   const dots = (title) =>

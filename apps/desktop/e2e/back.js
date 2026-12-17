@@ -162,7 +162,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
     { list, manager, afterTabs },
   );
 
-  // ---- ⌘W, and ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
+  // ---- ⌘W is its tab's ×, asking first; ⌘← in its input box with nothing in it: back as ⌘← goes with nothing focused
   await openRun();
   await command("close-tab");
   const asked = await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null);
@@ -175,7 +175,11 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);
-  check(viaClose.ok && viaKeys.ok, "⌘W, and ⌘← with its input box empty, go back too: the bot's page, on Runs", { viaClose, viaKeys });
+  check(
+    asked === "Close Swarm Manager?" && stayed.ok && viaKeys.ok,
+    "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Runs",
+    { asked, stayed, viaKeys },
+  );
 
   // ---- a board shown starts the way back again: the run's page, its project's name (its board), the task from there: back
   // goes to the board

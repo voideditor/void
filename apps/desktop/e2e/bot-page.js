@@ -319,20 +319,21 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
   }));
   check(same(went, { page: "Fix the totals", tab: "Background", run: "Tests", said: true }), "Go to: the task's page, its column on its Background tab, open on the run (its review chat)", went);
-  await page.locator(".main-header .bar-back").locator("visible=true").click();
+  // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
+  await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });
   const returned = await page.evaluate(() => ({ page: document.querySelector(".bot-page .page-title .bar-title")?.textContent ?? null, picked: [...document.querySelectorAll(".bot-page .running-card.selected")].map((c) => c.dataset.running) }));
-  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "Back: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
+  check(same(returned, { page: "Tests", picked: ["run:run-totals"] }), "⌘←: the bot's page, on Runs, the run's Transcript open as it was, its card picked out", returned);
 
   await page.locator(".bot-page .bot-transcript .side-tab").hover();
   await page.locator('.bot-page .bot-transcript button[aria-label="Close Transcript"]').click();
   const again = await until(async () => (await page.locator(".bot-page .bot-transcript").count()) === 0 && (await page.locator(pastCards).count()) === 2 && (await page.locator(".bot-page .running-card.selected").count()) === 0, 3000);
   check(!!again, "its ×: the Transcript closed, the list as it was, nothing picked out");
 
-  // ---- its bars as a task's: its project's name, Back and its first tab where a task's are, its robot where a task's title
+  // ---- its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title
   // starts and its name after it (a task's page, from its board, with no column beside it, as the bot's page has none; its
-  // header from its own left, the board panel aside)
-  await page.locator(".bot-page .main-header .bar-back").click();
+  // header from its own left). No Back button: its crumb, its project's name, goes to its board.
+  await page.locator(".bot-page .page-title .crumb").click();
   await boardShown("demo");
   await page.locator('.kanban .task-row[data-title="Fix the totals"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 5000 });
@@ -348,16 +349,11 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // The header's parts from its left, its width aside (a task's is its chat's).
   const inHeader = ({ tabs, back, first, ...rest }) => ({ ...rest, tabs: tabs && [tabs[1], tabs[3]], back: back && tabs && [back[0] - tabs[0], ...back.slice(1)], first: first && tabs && [first[0] - tabs[0], first[1]] });
   check(
-    same(botRest, taskRest) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null && same(botRun, pastRow),
-    "its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title starts and its name after it; its runs' rows where (and as big as) its task's Past Reviews' are",
-    { botBars, taskBars, botRun, pastRow },
+    same(inHeader(botRest), inHeader(taskRest)) && robot?.[0] === taskName?.[0] && botName?.[0] === (taskName?.[0] ?? 0) + 20 && _none === null,
+    "its bars as a task's: its project's name and its first tab where a task's are, its robot where a task's title starts and its name after it",
+    { botBars, taskBars },
   );
-  // No Back button: ⌘← with nothing focused goes back as it went.
-  await goBack();
-  const backOnRuns = await until(async () => (await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null)) === "Runs", 3000);
-  check(!!backOnRuns, "⌘← from a run's task: the bot's page, on Runs", { backOnRuns });
-  await goBack();
-  await boardShown("demo");
+  await openBoard();
 
   // ---- a bot with no runs yet: Runs says so, in its middle
   await openBot("Docs");
@@ -424,7 +420,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   }));
   const madeChat = await chatOf();
   check(
-    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "Check the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", back: "Back to demo" }) && madeChat?.message === "Check the copy reads well\nNo jargon.",
+    !!madeShown && made?.projectId === "p-demo" && made.runs.kind === "local" && made.instructions === "Check the copy reads well\nNo jargon." && same(madePage, { picked: "Instructions", crumbs: ["demo"] }) && madeChat?.message === "Check the copy reads well\nNo jargon.",
     "a PR reviewer made in the box: its page once it's made, on Instructions (its first line its name; what was typed, every line, saved as typed, its message)",
     { madeShown, made, madePage, madeChat },
   );

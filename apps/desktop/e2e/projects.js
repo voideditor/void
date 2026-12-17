@@ -602,16 +602,19 @@ const threads = () =>
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
   await page.getByRole("menuitem", { name: "Existing folder" }).click();
   await projectRow("plain-notes").waitFor({ timeout: 5000 }).catch(() => {});
-  const plainAdded = { row: await projectRow("plain-notes").count(), saved: readJson("projects.json").some((p) => p.path === plainFolder) };
+  // Its row at once; saved as it's added (a moment after).
+  const isSaved = () => readJson("projects.json").some((p) => p.path === plainFolder || p.path === fs.realpathSync(plainFolder));
+  for (let i = 0; i < 50 && !isSaved(); i++) await sleep(100);
+  const plainAdded = { row: await projectRow("plain-notes").count(), saved: isSaved() };
   check(plainAdded.row === 1 && plainAdded.saved, "Existing folder: the system's folder picker; the folder picked (one with no repository too) a project at once", plainAdded);
-  // ---- No project's board: New project from its box's project picker (Local, named in the sidebar): its page at once, its
+  // ---- No project's board: New project from its box's project picker (New folder, named in the sidebar): its page at once, its
   // name over it, quiet, then its board, what was typed in No project's box going with it
   await projectRow("No project").locator(".row-main").click();
   await kanbanOf("No project");
   await page.fill(".kanban .composer textarea", "Draw the logo");
   await projectPicker.click();
   await page.getByRole("menuitem", { name: "New project" }).hover();
-  await page.getByRole("menuitem", { name: "Local" }).click();
+  await page.getByRole("menuitem", { name: "New folder" }).click();
   const naming = page.locator(".tree .row-input");
   await naming.waitFor({ timeout: 5000 });
   await naming.fill("Logo");

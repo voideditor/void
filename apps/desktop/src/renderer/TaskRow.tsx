@@ -144,9 +144,9 @@ function RunButton({ row }: { row: Row }) {
 const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /**
- * Its history, once it has one: its newest's icon alone (a clock's, not the green button's, after a push), "See history" its
- * tooltip; a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N` and its title, each opening it),
- * newest first, how long ago at their right.
+ * Its history, once it has one: its newest's icon alone (a clock's, not the green button's, after a push), no tooltip (its
+ * name, "See history", for screen readers); a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N`
+ * and its title, each opening it), newest first, how long ago at their right.
  */
 function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEvent[]; projectId: string | null; onOpen: (url: string) => void; onChanges: () => void }) {
   const [newest] = history;
@@ -163,7 +163,7 @@ function RowHistory({ history, projectId, onOpen, onChanges }: { history: RowEve
   );
   return (
     <span className="task-prs">
-      <Dropdown entries={entries} trigger={button} align="end" tip="See history" />
+      <Dropdown entries={entries} trigger={button} align="end" />
     </span>
   );
 }

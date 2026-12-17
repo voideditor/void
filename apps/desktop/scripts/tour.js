@@ -1031,7 +1031,8 @@ async function teamScreens() {
   // under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {
     await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
+    // The chat's own box (a side chat beside it has one too).
+    await page.locator(".conversation .thread-composer textarea").waitFor();
     await send(CHAT, "fail long");
     await page.locator('.error-popup[data-state="open"]').waitFor();
     await page.mouse.move(0, 0);

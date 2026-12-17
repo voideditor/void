@@ -591,7 +591,7 @@ cell. A task not started (Backlog, Todo) has Run right after its title while it'
 progress again, as it was). Nothing else after its title (no tags: no pull request's number, no "Every day"), but on
 every project's board its project's name, plain (`--text-sm`, `--faint`), at its title column's right end so every row's
 line up there (such a title keeps to its own column). Then, as far right as the rest lets them, its history (24, a row button), once it has
-one: its newest's icon alone, no words (its name and tooltip "See history"; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
+one: its newest's icon alone, no words, no tooltip (its name, "See history", for screen readers; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
 pushes; a pull request's in its color, `PullRequestIcon`: open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft
 `--muted`). It opens a menu, lined up with its right edge, of every pull request of its branches and, while they have
 none, every push of theirs from this computer (their remote branch's log: "Pushed", `ArrowUp` before it, opening its Changes beside
@@ -1062,7 +1062,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (500) and its count (`--faint`); its rows' titles start where its name does; each group's icon its State icon, the
   same on its rows. Its groups, Linear's, top to bottom as a task goes up them, the latest in its life first: Done, those
   marked done (its Status; In progress takes one back, and so does writing to it); In progress, every started task, its
-  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, "See history" its tooltip: its pushes and pull requests); Todo, those moved there;
+  icon's dot saying what its agents are doing, its history a button (its newest's icon alone, no tooltip: its pushes and pull requests); Todo, those moved there;
   Backlog, those not started, and those moved back there. A row's Status (a submenu under its Priority) is the same on
   every task's menu, recurring ones' too, as Linear's, its keys by them: 0 Backlog, 1 Todo, 2 In progress, 3 Done,
   4 Canceled, each with its group's icon, the one it's in picked out (a recurring one in Recurring, In progress).
@@ -1321,10 +1321,11 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   characters as say each, lowercase: 128, 1.2k). Each of a task's tabs (its Swarm Manager's, each agent's) says what its worktree hasn't committed yet (its lines since its last commit: none once all's committed) at its end, where its × is, once it has
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Swarm Manager's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
-  first). Never making the tab wider: its slot's the ×'s (24) whatever's in it, so a tab's as wide with its lines as with its
-  × alone. On one line, added then removed, 1.5 apart (`--added` +, then `--removed` −, the signs saying it without the
-  colors too, `--text-2xs`, digits tabular), in the middle of a room from 2 past the slot's right (3 in from
-  the tab's edge) into its words' padding but never nearer them than 4 (28 in all), all of it theirs, one alone too: in the
+  first). Never making the tab wider: its slot's the ×'s (18) whatever's in it, so a tab's as wide with its lines as with its
+  × alone, adding or losing them never changing its size. On one line, added then removed, 1.5 apart (`--added` +, then
+  `--removed` −, the signs saying it without the colors too, `--text-2xs`, digits tabular), in the middle of a room from 2
+  past the slot's right (2 in from the tab's edge) into its words' padding but never nearer them than 1 (23 in all), all of
+  it theirs, one alone too (the other zero: centered): in the
   font's own width while they fit in it, else its condensed width; no zero said (+4 alone, −3 alone; nothing with no lines); each two figures at
   most after its sign (+7, +42, +.3k for hundreds, +1k, +12k; +.1M, +1M); the rare few longer than the room even condensed shrunk to fit,
   never cut short. Pointed at, its × takes their place. All of the slot

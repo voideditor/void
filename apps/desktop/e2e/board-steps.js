@@ -237,10 +237,11 @@ const reviewers = () => {
     "history: its newest's icon alone, no words (open; merged, its push left out as it has a pull request), none on one with none, the pointing hand on them; each row's in line, in its column's row button, left of its lines",
     { prs, lined, loginPushes },
   );
-  // Pointed at, "See history" in its tooltip.
+  // Pointed at, no tooltip (its name, See history, for screen readers alone).
   await row("Fix the totals").locator(".row-pr").hover();
-  const historyTip = await until(() => page.locator(".tooltip").textContent({ timeout: 500 }).catch(() => null), 3000);
-  check(historyTip === "See history", "its history's icon pointed at: \"See history\" in its tooltip", historyTip);
+  await sleep(700);
+  const historyTip = await page.locator(".tooltip").count();
+  check(historyTip === 0, "its history's icon pointed at: no tooltip", historyTip);
   await row("Fix the totals").locator(".row-pr").click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
@@ -432,8 +433,8 @@ const reviewers = () => {
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
-    same(tabLines, [["Swarm Manager", "+3", null, 24], ["Agent 1", "+2", null, 24]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (24: the tab as wide as with its × alone), 4 clear of its words; pointed at, its × in their place, the tab as wide",
+    same(tabLines, [["Swarm Manager", "+3", null, 18], ["Agent 1", "+2", null, 18]]) && sideBySide && same(hovered, { lines: "0", close: "1" }) && Math.abs(hoverWidth - restWidth) < 0.5,
+    "each tab's lines not committed at its end, on one line, no zero said (+3, +2, no −0), in the ×'s slot (18: the tab as wide as with its × alone), clear of its words; pointed at, its × in their place, the tab as wide",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // Agent 1 shown, then the Swarm Manager again by its words (its counts' room is its ×'s: pointed at, the × is there).
@@ -651,8 +652,8 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time"], where: "Runs locally", person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (Runs locally, shared, and who made it), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-prs", "task-lines", "task-priority", "task-share", "task-person", "task-time", "row-buttons task-more"], where: null, person: true, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

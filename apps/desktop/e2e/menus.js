@@ -478,7 +478,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At the row's right end, over its time.
       "a task's ⋯": "end",
       "a task's priority on its row": "end",
-      "a bot's ⋯": "start",
+      // At its right end too, as a task's.
+      "a bot's ⋯": "end",
       "the box's worktree": "start",
       "the box's Priority, opened out": "start",
       "what the box makes, by Send": "end",
@@ -490,8 +491,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
   // ---- the board's own right-click menu, anywhere on it with none of its own (not a row, nor its box), at the pointer: New ›,
   // what its box makes (Task, Backlog item, PR reviewer, Recurring, each with Makes' icon, in Makes' order); one picked, the
-  // box opened out as ⇧↩ opens it, making that, its words focused, what's typed in it kept. A narrow board's (beside a task's
-  // chat, with no box): its board shown, its box so at once. No project's board's too.
+  // box opened out as ⇧↩ opens it, making that, its words focused, what's typed in it kept. No project's board's too.
   const boxOf = ".kanban .new-chat";
   /** A point on the board `root` (its selector) with nothing on it: under its groups, else in its margin; `on`, nothing there but the board. */
   const emptyOn = (root) =>
@@ -533,6 +533,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     await page.locator(`${boxOf} button[aria-label="Collapse"]`).click();
     await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
   };
+  // Its board (the task's crumb, its project's name): the board's own menu is the board page's.
+  await page.locator(".page-title .crumb").locator("visible=true").click();
+  await page.locator(".kanban .kanban-scroll").waitFor();
   // At the pointer: right-clicked under its groups, its one entry, New, with a submenu; it opens at the pointer's right.
   const at = await emptyOn(".kanban");
   await page.mouse.click(at.x, at.y, { button: "right" });

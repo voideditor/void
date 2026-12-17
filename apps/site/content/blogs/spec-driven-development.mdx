@@ -57,7 +57,7 @@ Notice that this is exactly analogous to Tools, but in the reverse direction. To
   alt="User on the left, AI on the right. AI sends a tool call and User returns a result (can have multiple)."
 />
 
-To build the spec idea, we need this:
+The spec idea requires this:
 
 
 <Image
@@ -69,9 +69,7 @@ To build the spec idea, we need this:
 
 Before the standardization of Tools existed (which specified `id`s and JSON grammars), developers would implement tools by simply asking the LLM to output in the shape of a given schema, and parsing the result. 
 
-The user-side implementation of Spec view in Void is done using the same idea. 
-
-In Void, spec-driven development looks like this:
+The user-side implementation of Spec view in Void is done using the same idea. It looks like this:
 
 <Image
   src="/full-duplex/spec-mode.png"
@@ -81,7 +79,7 @@ In Void, spec-driven development looks like this:
   alt="Void's Spec view: four spec items. Items 1 to 3 are in progress; under item 3, the agent asked where tokens should go on Linux with no keyring, and under its question, as a followup, the user's answer: An encrypted file. Item 4, sent last, is done, with the agent's result under it. Tabs show the Swarm Manager and Agents 1 to 3."
 />
 
-Tests are a long-term specification of your project too, so it makes sense to create interfaces for working with them. Void implements an intelligent version called "bots" that review your change after every commit. They're a dynamic version of CI that syncs across your team, runs locally, and integrates naturally into existing PR and CI pipelines.
+An aside: tests are a long-term specification of your project too, so it makes sense to create interfaces for working with them. Void implements an intelligent version called "bots" that review your change after every commit. They're a dynamic version of CI that syncs across your team, runs locally, and integrates naturally into existing PR and CI pipelines.
 
 <Image
   src="/full-duplex/bots.png"
@@ -92,7 +90,7 @@ Tests are a long-term specification of your project too, so it makes sense to cr
 />
 
 
-Swarm intelligence is new, and companies will soon be bottlenecked on their ability to manage end-to-end software factories that can take advantage of them reliably. We're very excited about this. 2026 was a relatively boring year in terms of AI interface evolution, but 2027 will not be.
+Swarm intelligence is new, and companies will soon be bottlenecked on their ability to manage end-to-end software factories that can take advantage of them reliably. We're very excited about this, and think specs are one of the many potential parts of the solution. 2026 was a relatively boring year in terms of AI interface evolution, but 2027 will not be.
 
 
 

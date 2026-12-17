@@ -21,7 +21,7 @@ export default function TeamFeatures() {
         <div className={styles.columns}>
           <section className={styles.column}>
             <h2>Autonomy controls</h2>
-            <p className="feature-line">Pick the level of autonomy for your agents, from manual review to automatically merging every change.</p>
+            <p className="feature-line">Pick your level of autonomy, from manual review to automatically merging every change.</p>
             <AutonomyDemo />
           </section>
           <section className={styles.column}>

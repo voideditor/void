@@ -104,15 +104,16 @@ function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], stat
 }
 
 /**
- * A task's history, newest first: its worktree's and its agents' branches' pushes (its earlier branches' too), and their pull
- * requests, each once, when it was merged (else opened).
+ * A task's history, newest first: its worktree's and its agents' branches' pull requests (its earlier branches' too), each once,
+ * when it was merged (else opened); with none, their pushes.
  */
 function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
   const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
   const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
   const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
   const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
-  return [...pushes, ...prs].sort((a, b) => b.at - a.at);
+  // Once it has a pull request (open or merged), those alone: its pushes say no more.
+  return [...(prs.length > 0 ? [] : pushes), ...prs].sort((a, b) => b.at - a.at);
 }
 
 /** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */

@@ -464,12 +464,17 @@ const byId = (id) => saved().find((t) => t.id === id);
     "47. More options and Fewer options animate smoothly. Typing and toggling Just me resize the description immediately.",
     eases,
   );
-  // Only a change to an existing title should animate. Track both fades on the same row.
+  // Both layers must start on the same frame in the same row.
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => {
     window.titleFades = [];
     document.addEventListener("animationstart", (event) => {
-      if (event.target.matches('.kanban .task-row[data-title="Footer links tidy"] .task-title > .label')) window.titleFades.push([event.animationName, event.target.textContent]);
+      if (!event.target.matches('.kanban .task-row[data-title="Footer links tidy"] .task-title > .label > .name-in')) return;
+      const title = event.target.parentElement;
+      window.titleFades = [...title.children].map((layer) => {
+        const animation = layer.getAnimations()[0];
+        return { text: layer.textContent, start: animation?.startTime, end: animation?.effect.getComputedTiming().endTime };
+      });
     });
   });
   await page.fill(".kanban .composer textarea", "Tidy the footer links\nAI title: Footer links tidy");
@@ -477,11 +482,13 @@ const byId = (id) => saved().find((t) => t.id === id);
   const tidied = await until(() => saved().find((t) => t.messages?.[0]?.text?.includes("Tidy the footer links")), 8000);
   const renamed = await until(() => byId(tidied?.id)?.title === "Footer links tidy" && byId(tidied.id), 15000);
   const label = row("Footer links tidy").locator(".task-title > .label");
-  const settled = await until(async () => (await label.count()) === 1 && label.evaluate((el) => el.textContent === "Footer links tidy" && !el.matches(".name-in, .name-out")), 5000);
+  const settled = await until(async () => (await label.count()) === 1 && label.evaluate((el) => el.textContent === "Footer links tidy" && !el.matches(".name-crossfade")), 5000);
   const fades = await page.evaluate(() => window.titleFades);
+  const [oldTitle, newTitle] = fades;
   check(
-    !!renamed && settled && same(fades, [["name-out", "Tidy the footer links"], ["name-in", "Footer links tidy"]]),
-    "43. A new task shows its first line immediately, fades it out, then fades in the generated title",
+    !!renamed && settled && oldTitle?.text === "Tidy the footer links" && newTitle?.text === "Footer links tidy" &&
+      oldTitle.start != null && oldTitle.start === newTitle.start && oldTitle.end > 0 && oldTitle.end === newTitle.end,
+    "43. The first line fades out as the generated title fades in",
     { title: byId(tidied?.id)?.title, fades },
   );
   await page.fill(".kanban .composer textarea", "");

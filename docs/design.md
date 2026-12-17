@@ -1077,9 +1077,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and is at least a few lines tall. Priority shows its icon and name, starting at No priority. Its menu uses Linear's keys
   from 0 for none through 1 for urgent to 4 for low.
   A title (`--text-lg` 600, placeholder "Title") overrides automatic naming. When left blank, the first line stands in until
-  the default model supplies a title of two to six words. In the board row and task header the first line fades out over
-  120ms, the text changes, then the new title fades in over 180ms. Reduced motion and switching tasks show the title
-  immediately. A title the user types or renames takes precedence.
+  the default model supplies a title of two to six words. In the board row and task header the first line and the
+  new title crossfade in the same spot over 180ms. Reduced motion and switching tasks show the title immediately. A title the user types or renames takes precedence.
   Under the box, the Worktree and optional Project pickers follow More options. The task type (Makes) stays just left of
   the model picker, followed by permissions. These controls move together to the next line if space runs out. Start
   (`Play`) is the default. The other choices are Backlog (`CircleDashed`), PR reviewer (`BotIcon`) and Recurring

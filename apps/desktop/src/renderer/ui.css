@@ -301,13 +301,25 @@
   font-size: var(--text-sm);
 }
 
-/* NameIn swaps the text only once it's invisible. Keep it that way until the next frame. */
-.name-out {
-  animation: name-out 0.12s ease-in forwards;
+/* Align both titles on the same baseline, with one ellipsis per layer in a narrow row. */
+.name-crossfade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
+.name-out,
 .name-in {
-  animation: name-in 0.18s ease-out;
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: name-in 0.18s ease-in-out both;
+}
+
+.name-out {
+  animation-name: name-out;
+  pointer-events: none;
+  user-select: none;
 }
 
 @keyframes name-out {

@@ -1,5 +1,5 @@
 import { CircleDashed, CornerDownRight, Folder, GitBranch, Play, Plus, RotateCw, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage, platform } from "./api";
@@ -8,7 +8,6 @@ import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
-import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
@@ -23,7 +22,8 @@ import { projectTarget, type Target } from "./target";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-type Kind = "run" | "backlog" | "reviewer" | "recurring";
+/** What the box makes (Makes): a Swarm (run), a Backlog item, a Review bot or a Recurring task. */
+export type Kind = "run" | "backlog" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
   run: { label: "Swarm", icon: <Play size={14} />, tip: "Adds to In progress" },
@@ -38,32 +38,29 @@ const NEW: Record<Kind, string> = { run: "Swarm", backlog: "Backlog item", revie
 /** New ›'s entries (docs/design.md, The board): what the box makes, in Makes' order, each with Makes' icon; one picked, `pick` told which. */
 export const newEntries = (pick: (kind: Kind) => void): MenuEntry[] => Object.keys(KIND).filter(isKind).map((kind) => ({ label: NEW[kind], icon: KIND[kind].icon, run: () => pick(kind) }));
 
-/** What a box is asked (askBox): what it makes, and whether it opens out (More options) as it's asked. */
-type Ask = { kind: Kind; out: boolean };
 /** The board's box shown, to ask (`useAsked`), and its project; and what's asked of the one about to be drawn (askBox). */
-let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = null;
-let waiting: Ask | null = null;
+let asking: { projectId: string | null; ask: (kind: Kind) => void } | null = null;
+let waiting: Kind | null = null;
 
 /**
- * New › picked on a board (no project given: the box shown): its box making `kind`, its description focused, what's typed
- * in it kept, folded or out as it was. A project's row's New review bot (Sidebar, `projectId`, `out`): the same, the box
- * opened out (More options: the bot's name is its title). The box shown, if it's that project's (its board's, or All
- * projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none drawn then, it's
- * forgotten).
+ * New › picked on a board (no project given: the box shown), or a project's row's New review bot (Sidebar, `projectId`):
+ * its box making `kind`, its description focused, what's typed in it kept. The box shown, if it's that project's (its
+ * board's, or All projects' with it picked); else the one drawn next, as its board shows, takes it as it's drawn (none
+ * drawn then, it's forgotten).
  */
-export function askBox(kind: Kind, projectId?: string, out = false): void {
-  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind, out });
-  waiting = { kind, out };
+export function askBox(kind: Kind, projectId?: string): void {
+  if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask(kind);
+  waiting = kind;
   window.setTimeout(() => {
     waiting = null;
   });
 }
 
 /** How the box shown is asked (askBox): `asked` told what's asked of it, while it's shown; its project, which it's asked for. */
-function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
+function useAsked(projectId: string | null, asked: (kind: Kind) => void) {
   const latest = useEffectEvent(asked);
   useEffect(() => {
-    const mine = { projectId, ask: (ask: Ask) => latest(ask) };
+    const mine = { projectId, ask: (kind: Kind) => latest(kind) };
     asking = mine;
     return () => {
       if (asking === mine) asking = null;
@@ -86,71 +83,53 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** What the box sends: what it makes, its name (blank, the model names it), priority and who sees it. */
+/** What the box sends: what it makes, its name (blank: its first line, then the model's), priority and who sees it. */
 export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "backlog" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
+type Fields = { priority: Priority | undefined; kind: Kind };
+const NO_FIELDS: Fields = { priority: undefined, kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
+/**
+ * The board's box: what's typed, kept by project and worktree (its board's draft), and its choices. One shape: nothing in it
+ * opens or folds (no title: a task's named by its first line, then the model; renamed where it shows).
+ */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
   const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
   const [typedFor, setTypedFor] = useState(key);
-  // Drawn as New review bot shows its board: making what was asked, out at once if it was asked out (askBox).
-  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
-  const [open, setOpen] = useState(() => waiting?.out ?? false);
-  const [closing, setClosing] = useState(false);
+  // Drawn as New review bot shows its board: making what was asked (askBox).
+  const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS));
   if (key !== typedFor) {
     setTypedFor(key);
     setText(key ? draftOf(key) : "");
-    // Moved to the board New review bot showed: making what was asked, out if it was asked out (askBox).
-    setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
-    setOpen(waiting?.out ?? false);
-    setClosing(false);
+    // Moved to the board New review bot showed: making what was asked (askBox).
+    setFields(waiting ? { ...NO_FIELDS, kind: waiting } : NO_FIELDS);
     onMoved();
   }
-  const area = useEasing(open, closing, () => setClosing(false));
-  /** Folded by the user: eased shut, as opening it eases it out. */
-  const fold = () => {
-    if (open) setClosing(true);
-    setOpen(false);
-  };
+  const area = useRef<HTMLDivElement>(null);
   /** What's in it, and its board's draft. */
   const write = (typed: string) => {
     setText(typed);
     if (key) setDraft(key, typed);
   };
-  // New picks a task type and returns focus after its menu closes. Keep the draft and the current options; New review bot
-  // opens them out too (eased), as More options does.
-  useAsked(target.projectId, ({ kind, out }) => {
+  // New › (or New review bot) picks what it makes, and the description has the focus once its menu's let it go; what's
+  // typed is kept.
+  useAsked(target.projectId, (kind) => {
     setFields((was) => ({ ...was, kind }));
-    if (out && !open) {
-      setClosing(false);
-      setOpen(true);
-    }
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {
-    area, text, fields, open, shown: open || closing, fold, write,
+    area, text, fields, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
     move: (to: Target) => key && moveDraft(key, draftKey(to)),
-    toggle: () => {
-      if (open) fold();
-      else {
-        setClosing(false);
-        setOpen(true);
-      }
-      area.current?.querySelector("textarea")?.focus();
-    },
   };
 }
 
-/** The task type stays available beside the model. More options shows the optional title and priority. */
+/** One shape: the description, then every choice under it (where it goes, its priority; what it makes, the model, permissions). */
 export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -177,11 +156,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   const submit = (how: Kind) => async (typed: string) => {
     setBusy(true);
     setError(null);
-    // Sent: it clears and eases shut at once (what was typed put back if it fails).
-    box.fold();
+    // Sent: it clears at once (what was typed put back if it fails).
     box.write("");
-    const { title, priority } = box.fields;
-    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
+    const { priority } = box.fields;
+    const task = { title: "", visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made = (kind: Kind, t: typeof task): NewTask => (kind === "recurring" ? { ...t, kind, schedule } : { ...t, kind });
     try {
       await actions.makeTask({ target, send, files }, target, typed, made(how, task));
@@ -212,9 +190,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}
-          head={box.shown && <input className="composer-title" aria-label="Title" value={box.fields.title} placeholder="Title" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <TaskOptions priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} justMe={justMe.pill} />}
-          beside={!box.shown && justMe.pill}
+          beside={justMe.pill}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
@@ -226,31 +202,19 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onSubmit={submit(making)}
           onSubmitAlt={submit("backlog")}
         >
-          <button type="button" className="pill composer-more" aria-expanded={box.open} onMouseDown={(e) => e.preventDefault()} onClick={box.toggle}>
-            <span className="pill-label">{box.open ? "Fewer options" : "More options"}</span>
-          </button>
           <WorktreePicker target={target} project={project} onPick={move} />
           {/* On every project's board and No project's, the project it goes in, right of its worktree. */}
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={move} onAdd={add} onAsk={(what) => actions.askNewProject(what, here)} />}
+          <PriorityPicker priority={box.fields.priority} onPriority={(priority) => box.change({ priority })} />
         </Composer>
       </div>
     </div>
   );
 }
 
-function TaskOptions({ priority, onPriority, justMe }: { priority: Priority | undefined; onPriority: (value: Priority | undefined) => void; justMe: ReactNode }) {
-  return (
-    <>
-      <Picker
-        label="Priority"
-        icon={<PriorityIcon priority={priority} />}
-        value={priority ?? "none"}
-        options={PRIORITY_OPTIONS}
-        onChange={(value) => onPriority(PRIORITIES.find((p) => p === value))}
-      />
-      {justMe}
-    </>
-  );
+/** Its priority, under the box with its other choices: No priority and its icon till one's picked (Linear's keys, 0 to 4). */
+function PriorityPicker({ priority, onPriority }: { priority: Priority | undefined; onPriority: (value: Priority | undefined) => void }) {
+  return <Picker label="Priority" icon={<PriorityIcon priority={priority} />} value={priority ?? "none"} options={PRIORITY_OPTIONS} onChange={(value) => onPriority(PRIORITIES.find((p) => p === value))} />;
 }
 
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {

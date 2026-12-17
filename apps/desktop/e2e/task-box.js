@@ -1,7 +1,7 @@
 // The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
 // group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it). More options reveals the title and priority. The task picker is always available, including
-// Recurring, which runs a task now and again on its schedule.
+// sees a task, who made it). The box is one shape: no title (a task's named by its first line), its Priority and task picker
+// always under it, including Recurring, which runs a task now and again on its schedule.
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -216,27 +216,24 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     drawnHint,
   );
 
-  // ---- The task picker is available before opening the title and priority fields.
-  const toggle = page.locator(".kanban .composer-more");
-  const props = page.locator(".kanban .composer-props");
-  const title = page.locator(".kanban .composer-title");
+  // ---- One shape: no title, no More options; its Priority and task picker always under the box.
   const makes = page.locator('.kanban .composer-footer [aria-label="Makes"]');
+  const priorityWords = () => page.locator('.kanban .composer-footer .pill[aria-label="Priority"] .pill-label').innerText();
+  const shapeOf = async () => ({
+    titles: await page.locator('.kanban .composer input[aria-label="Title"]').count(),
+    toggles: await page.locator(".kanban .composer-footer button", { hasText: /options/ }).count(),
+    priority: (await priorityWords()).trim(),
+    makes: (await makes.innerText()).trim(),
+  });
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
+  const shape = await shapeOf();
   check(
-    (await page.inputValue(box)) === "Write the release notes\nKeep them short." && !(await props.count()) && !(await title.count()) && (await makes.innerText()).trim() === "Swarm",
-    "Shift+Enter adds a line without opening options and Swarm remains available",
+    (await page.inputValue(box)) === "Write the release notes\nKeep them short." && same(shape, { titles: 0, toggles: 0, priority: "No priority", makes: "Swarm" }),
+    "Shift+Enter adds a line; the box keeps its one shape: no title, no More options, Priority and Swarm under it",
+    shape,
   );
-  await toggle.click();
-  await props.waitFor({ timeout: 3000 });
-  const opened = {
-    placeholder: await title.getAttribute("placeholder"),
-    props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
-    toggle: (await toggle.innerText()).trim(),
-  };
-  check(same(opened, { placeholder: "Title", props: ["No priority"], toggle: "Fewer options" }), "More options shows Title and Priority", opened);
-  await title.fill("Release notes");
   // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
   const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
   const iconBefore = await boxIcons();
@@ -289,28 +286,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await pick("Makes", "Backlog");
   await page.press(box, "Enter");
-  const added = await until(() => titled("Release notes"));
+  const added = await until(() => titled("Write the release notes"));
   check(
     !!added && added.unassigned === true && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
-    "Enter, on Backlog: the task added, not started, its title and priority as picked, its words as typed",
+    "Enter, on Backlog: the task added, not started, named by its first line, its priority as picked, its words as typed",
     added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
   );
-  await props.waitFor({ state: "detached" });
-  check(
-    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Swarm",
-    "Sending clears the description, hides the extra fields and resets the picker to Start",
-  );
-  await toggle.click();
-  await props.waitFor({ timeout: 3000 });
-  await title.press("Backspace");
-  check((await title.inputValue()) === "" && (await toggle.getAttribute("aria-expanded")) === "true", "The title starts empty again and Backspace keeps options open");
-  // Toggle twice while closing. Once both animations settle, the fields should be fully visible again.
-  await toggle.dblclick();
-  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
-  const reopened = { title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) };
-  check(reopened.title >= 20 && reopened.choices >= 28, "Reopening options while they close shows the whole title and priority", reopened);
-  await toggle.click();
-  await props.waitFor({ state: "detached" });
+  const sentBox = { text: await page.inputValue(box), makes: (await makes.innerText()).trim(), priority: (await priorityWords()).trim() };
+  check(same(sentBox, { text: "", makes: "Swarm", priority: "No priority" }), "Sending clears the description and resets the priority and the picker to Swarm", sentBox);
 
   // ---- Recurring: a task as any other (in the board's Recurring group), made now and opened, as a run task is, then asked
   // its words again on its schedule. Its row a task's (its priority, its icon, Recurring's, dragged into order, its menu:
@@ -333,7 +316,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     }));
   const recur = async (title, period, set = async () => {}) => {
     await pick("Makes", "Recurring");
-    check(!(await props.count()) && (await schedulePill.isVisible()), "Recurring exposes the schedule with options still hidden");
+    check(await schedulePill.isVisible(), "Recurring shows its schedule under the box, by what it makes");
     await schedulePill.click();
     await panel.waitFor();
     await panel.locator(".schedule-option", { hasText: period }).click();

@@ -1025,12 +1025,11 @@ function installRecorder() {
     );
     // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
     // there (No folder, its first pill's words), once it's back.
-    // (More options is the box's first pill; the Worktree picker's, the one after it.)
-    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^(More options · )[^·]*· /, "$1")]);
+    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
     const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat board" && frames[0].page.startsWith("More options · main · ") && frames.at(-1).page.startsWith("More options · No folder · "),
+      order.join(" ") === "board chat board" && frames[0].page.startsWith("main · ") && frames.at(-1).page.startsWith("No folder · "),
       "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box; its folder found gone, its Worktree picker says so",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );

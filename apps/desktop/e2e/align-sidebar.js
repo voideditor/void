@@ -401,7 +401,8 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      options: text(document.querySelector(".new-chat .composer-more .pill-label")),
+      // The first choice under the box (its worktree's), its icon where its words would start.
+      options: box(document.querySelector(".new-chat .composer-footer .composer-options .pill svg")),
     }
   );
 }
@@ -716,7 +717,7 @@ function checkNewChat(theme, nc) {
         ...offBy([
           ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
           ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
-          ["logos' left − More options' left", nc.items[0].icon.x, nc.options.left],
+          ["logos' left − the first choice's icon's left", nc.items[0].icon.x, nc.options.x],
         ]),
       ]
     : ["no chats to go on with"];

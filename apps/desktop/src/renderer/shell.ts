@@ -10,6 +10,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
+import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
@@ -432,8 +433,12 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** A project's board (none: every project's), its box's input focused once it's drawn: New task's, a project's New swarm. */
-  const newTaskIn = (projectId: string | null) => {
+  /**
+   * A project's board (none: every project's), its box making `kind` (a Swarm unless asked otherwise: New review bot's,
+   * askBox) and its input focused once it's drawn: New task's, ⌘N's, a project's New swarm.
+   */
+  const newTaskIn = (projectId: string | null, kind: Kind = "run") => {
+    askBox(kind, projectId ?? undefined);
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());

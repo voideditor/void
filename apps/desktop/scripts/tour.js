@@ -464,14 +464,12 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // More options reveals the title and priority for a multiline description.
+  // The box with a description of two lines: one shape, its choices (Priority among them) under it.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
-    await page.locator(".kanban .composer-more").click();
     await page.mouse.move(0, 400);
-    await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
     // Task kinds sit to the left of the model picker.
@@ -487,8 +485,6 @@ async function teamScreens() {
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Swarm" }).click();
-    await page.locator(".kanban .composer-more").click();
-    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.

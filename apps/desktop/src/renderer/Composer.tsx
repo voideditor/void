@@ -49,9 +49,7 @@ interface ComposerProps {
   /** Files dropped on the window while this box is the one they're for (Attachments, useFileTarget); `onError` says why some weren't, or clears. */
   onAttach: (files: FileUIPart[]) => void;
   onError: (message: string | null) => void;
-  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
-  head?: ReactNode;
-  props?: ReactNode;
+  /** The task box's Just me, by Send on the description's line (`beside`). */
   beside?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
@@ -60,7 +58,7 @@ interface ComposerProps {
 
 export function Composer(composer: ComposerProps) {
   const { placeholder, text, onTextChange, onSubmit, onSubmitAlt = onSubmit, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
-  const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
+  const { onRemoveFile, onAttach, onError, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -88,7 +86,7 @@ export function Composer(composer: ComposerProps) {
     >
       <div
         ref={box}
-        className={clsx("composer-box", dropping && "dropping", props && "opened")}
+        className={clsx("composer-box", dropping && "dropping")}
         // Clicking around the text still puts the cursor in it.
         onMouseDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -96,7 +94,6 @@ export function Composer(composer: ComposerProps) {
           input.current?.focus();
         }}
       >
-        {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         <textarea
           ref={input}
@@ -122,7 +119,6 @@ export function Composer(composer: ComposerProps) {
           }}
         />
         <Hint text={placeholder} empty={text === ""} />
-        {props && <div className="composer-props">{props}</div>}
         {beside}
         <SendButton ready={ready} busy={busy} onStop={onStop} />
       </div>

@@ -862,7 +862,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bars line up across the window.
 - **The sidebar**: at its top, the team picked (its letter on a square in `--text`, then its name; its menu: the teams,
   Invite people…) and New task (⌘N, shown on hover at its right: the board of the project shown, else the first, else,
-  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in). Then
+  with no projects yet, every project's (All projects, as the app opens then too), its box ready to type in, making a Swarm). Then
   Projects, a heading that's a row of its own, as tall as a project's (its word in a row's words, their size and weight,
   `--text`, as dark as the rows, where the projects' names start; the whole row a button but its +, no tooltip (it says
   what it does): clicked, every project's tasks on one board, "All projects", each row with its project's name (plain,
@@ -886,9 +886,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name typed in place (as every name is: no box or background, its text where it was, all of it picked out to type
   over, as Claude renames); dragged, it moves among the others (each team's in its own order: the projects here in the order they were
   added, whichever team showed first, a teammate's not here after them). Its menu, right-clicked or from
-  its ⋯: New swarm (N: its board, its box's input focused, as New task's for the project shown), New review bot (B: its board,
-  its box opened out as More options opens it, eased, making a Review bot, its title its name, its description focused, what's typed in it kept; from
-  another page, the board's box out at once), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
+  its ⋯: New swarm (N: its board, its box making a Swarm whatever it was making, its description focused, as New task's for the project shown), New review bot (B: its board,
+  its box making a Review bot, its description focused, what's typed in it kept), then Rename (on GitHub, its name on the team's list, for everyone in it: another team's name for it stays); Project settings
   (the project's own settings, in a modal); Remove… (asked first; on GitHub, off the team's list, for everyone in it: "Removes it for everyone in Acme. Nothing on disk is deleted."; in no team then, out of the app,
   nothing on disk gone). One on the team's list that isn't on this computer is a row as any other: its board has the team's
   tasks in it, and Set up in its box's place (Notice). No project is a project as any other
@@ -965,33 +964,28 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with Makes' icon: Swarm (`Play`), Backlog item (`CircleDashed`), Review bot (Bots' robot),
-  Recurring (`RotateCw`). Picking one keeps the draft and the current More options state and focuses the description.
-  A project's row's New review bot does the same on its board, making a Review bot, and opens More options (its title the
-  bot's name). Project settings and Just me follow New on project boards.
+  Recurring (`RotateCw`). Picking one keeps the draft and focuses the description. A project's row's New review bot does
+  the same on its board, making a Review bot. Project settings and Just me follow New on project boards.
   The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Swarm's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a review bot's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too. Switching boards restores the draft immediately.
-  Shift+Enter inserts a newline even in an empty description. The description grows with its contents. Typing, pasting,
-  clearing text and restoring a multiline draft leave the optional fields alone.
-  **More options** opens the optional title and Priority. **Fewer options** hides them and keeps their values. This button
-  sits at the left under the box and keeps the same space for both labels (104px minimum). Clicking it keeps focus in
-  the description. The box grows up or folds over 200ms (`ease`). The title appears above the description, the Priority
-  pill below it, and Send stays at the bottom right. With options open the description uses the full width of the box
-  and is at least a few lines tall. Priority shows its icon and name, starting at No priority. Its menu uses Linear's keys
-  from 0 for none through 1 for urgent to 4 for low.
-  A title (`--text-lg` 600, placeholder "Title") overrides automatic naming. When left blank, the first line stands in until
-  the default model supplies a title of two to six words. In the board row and task header, the first line and the
-  new title crossfade in the same spot over 250ms. Background, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title immediately. A title the user types or renames takes precedence.
-  Under the box, the Worktree and optional Project pickers follow More options. The task type (Makes) stays just left of
-  the model picker, followed by permissions. These controls move together to the next line if space runs out. Swarm
+  The box is one shape (the user's call, Dec 17: no More options, nothing in it opens or folds): its description, growing
+  with its lines (Shift+Enter adds one, even in an empty box), Send at its right; every choice under it. No title field: a
+  task's first line stands in for its name until the default model names it, two to six words; renamed where it shows
+  (its row, the sidebar's list, its page's title), a name typed takes precedence. In the board row and task header, the
+  first line and the new name crossfade in the same spot over 250ms. Background, bot runs and closed chats use the same
+  transition. Reduced motion and switching tasks show the name immediately.
+  Under the box, from its left: the Worktree picker, the Project picker where there is one, then Priority (a pill, its icon
+  and name, No priority at first; its menu Linear's keys, 0 for none through 1 for urgent to 4 for low). At its right, the
+  task type (Makes), then the model picker, then permissions. These controls move together to the next line if space runs out. Swarm
   (`Play`) is the default. The other choices are Backlog (`CircleDashed`), Review bot (`BotIcon`) and Recurring
   (`RotateCw`). The menu shows ↩ by the selection and ⌘↩ by Backlog. The respective tooltips read "Adds to In progress",
-  "Queues for later", "Reviews new PRs" and "Runs on a schedule". A review bot uses the title or first line as its name
-  and the description as its instructions. Recurring shows its schedule just before the task type, initially every day at
+  "Queues for later", "Reviews new PRs" and "Runs on a schedule". A review bot uses the first line as its name and the
+  description as its instructions. Recurring shows its schedule just before the task type, initially every day at
   the current time. Both run on this computer.
-  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send,
-  on the priority row when options are open. Sending folds the box and resets the title, priority and task type.
+  Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to turn it off) sits by Send.
+  Sending clears the box and resets its priority and task type.
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents

@@ -1457,7 +1457,7 @@ svg {
   flex-direction: column;
 }
 
-/* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --added for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
+/* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --muted for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
 .message-edit,
 .message-copy {
   opacity: 0;
@@ -1490,7 +1490,7 @@ svg {
 }
 
 .message-copy.done {
-  color: var(--added);
+  color: var(--muted);
 }
 
 /*

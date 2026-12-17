@@ -265,7 +265,7 @@
 /*
  * A value to copy, in a field (a team's invite link): read-only, cut short at its end, Copy (a small icon button) inside it
  * at its right, as far in from its end as from its top and bottom (2), what's shown stopping short of it. A click on either
- * copies it: its words picked out, Copy a check in --added for 1.5s.
+ * copies it: its words picked out, Copy a check in --muted (its icon's color) for 1.5s.
  */
 .copy-field {
   position: relative;
@@ -289,7 +289,7 @@
   right: calc((var(--control-md) - var(--control-sm)) / 2);
 }
 
-/* Copied: a check, then "Copied", in --added, over the field's end (what's under it hidden), its background as the field's. */
+/* Copied: a check, then "Copied", in --muted as its icon was, over the field's end (what's under it hidden), its background as the field's. */
 .copy-field > .icon-button.done,
 .copy-field > .icon-button.done:hover {
   display: flex;
@@ -297,7 +297,7 @@
   width: auto;
   padding: 0 6px;
   background: var(--input);
-  color: var(--added);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 

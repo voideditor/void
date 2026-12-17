@@ -175,7 +175,7 @@ besides.
 A value to copy (a team's invite link), as shadcn's input group with a copy button has it: a read-only Field, cut short at
 its end, Copy inside it at its right (a small icon button, 14, "Copy" its tooltip), as far in from its end as from its top
 and bottom (2), what's shown stopping short of it; over the field, the text cursor. A click on the field or on Copy copies it, nothing picked out (no highlight), Copy a check
-then "Copied" (`--text-sm`, 4 apart, 6 in) in `--added` for 1.5s, over the field's end. No Copy button besides.
+then "Copied" (`--text-sm`, 4 apart, 6 in) in `--muted`, its icon's color, for 1.5s, over the field's end. No Copy button besides.
 
 ### Invite people — `InviteDialog`
 
@@ -205,7 +205,7 @@ scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Col
 editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
 colored from their first frame; one with no language, or one CodeMirror doesn't know, is plain. At its top right, on its
 first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
-`--added` for 1.5s once it's copied ("Copied"); before it, 4 apart, Run in terminal (`Play`) on a one-line shell command,
+`--muted` (its icon's color) for 1.5s once it's copied ("Copied"); before it, 4 apart, Run in terminal (`Play`) on a one-line shell command,
 where the chat has a terminal. Its words stop short of them: 40 in on the right, 68 with Run.
 
 ### Logo — `.logo`
@@ -1509,7 +1509,7 @@ never "Loading…"; read again as it opens, a branch made since joining in place
   answer too, in Chat view: in Spec view it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
   under it (`Pencil` 12, a small icon button, `.message-edit`), 4 down, at the very right (in Spec view too, its state at
   its left), Copy 4 before it (`Copy` 12, `.message-copy`: its words as typed, its name their first line; a check in
-  `--added` for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
+  `--muted`, its icon's color, for 1.5s once copied, as a Code block's), their middles on one line: shown while the message is pointed at,
   their space kept while hidden (Hover buttons), no tooltip. Any message the user typed has its Copy, one they can't edit
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In Chat view the
   message and its row are at the column's right, as wide as its words, at least 160, at most 85%; in Spec view, as wide as

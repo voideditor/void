@@ -85,7 +85,7 @@ function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraP
 }
 
 /**
- * Copies its words: a check in --added for 1.5s once it has, "Copied" its tooltip, as CopyField's. A code block's; and, with
+ * Copies its words: a check in --muted (its icon's color) for 1.5s once it has, "Copied" its tooltip, as CopyField's. A code block's; and, with
  * no tooltip (as its pencil has none), a user's message's (UserBubble), `what` naming it if it can't.
  */
 export function CopyButton({ text, className, what = "the code", tip = true }: { text: string; className?: string; what?: string; tip?: boolean }) {

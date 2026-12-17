@@ -140,6 +140,16 @@ const litIn = (page, selector) =>
     return { lit: el.hasAttribute("data-linked") && getComputedStyle(el).animationName === "linked", inView: box.top >= page.top && box.bottom <= page.bottom, text: (el.textContent || el.getAttribute("placeholder") || "").trim() };
   }, selector);
 
+/** --muted as the page has it, rgb(…): an icon's color. */
+const mutedNow = (page) => page.evaluate(() => {
+  const probe = document.createElement("div");
+  probe.style.color = "var(--muted)";
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+});
+
 (async () => {
   const cloud = await fakeCloud(SEED);
   cloud.signIn(DATA, ME);
@@ -183,6 +193,8 @@ const litIn = (page, selector) =>
   await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).catch(() => {});
   const said = await dialog.locator(".copy-field .icon-button").getAttribute("aria-label");
   check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
+  const copiedColor = { check: await dialog.locator(".copy-field .icon-button").evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
+  check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green)", copiedColor);
 
   // ---- its name: Edit, for its owner; Escape while it's typed puts the name back alone, the dialog still open. No Add a
   // member: the dialog's for that.

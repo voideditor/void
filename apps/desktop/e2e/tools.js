@@ -87,6 +87,16 @@ const server = http.createServer((req, res) => {
   res.end(req.url === "/second" ? "<!doctype html><title>Second</title><p>Second page here</p>" : PAGE);
 });
 
+/** --muted as the page has it, rgb(…): an icon's color. */
+const mutedNow = (page) => page.evaluate(() => {
+  const probe = document.createElement("div");
+  probe.style.color = "var(--muted)";
+  document.body.append(probe);
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+});
+
 (async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const site = `http://127.0.0.1:${server.address().port}`;
@@ -334,6 +344,8 @@ const server = http.createServer((req, res) => {
   await reply.locator(".code-block").filter({ hasText: 'const reply = "done";' }).getByRole("button", { name: "Copy" }).click();
   const copied = await page.evaluate(() => window.copied);
   check(copied.join("|") === 'const reply = "done";' && (await reply.locator('.code-block button[aria-label="Copied"]').count()) === 1, "Copy copies the block's words, and says Copied", copied);
+  const copiedColor = { check: await reply.locator('.code-block button[aria-label="Copied"]').evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
+  check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green), pointed at or not", copiedColor);
   // Its column closed and opened again (by its button, then by ▶, running it again), the terminal shows what its shell's screen
   // has: it's fitted once the column's laid out, not first to the sliver the column opens as, which the shell redraws its line for.
   const sideButton = () => page.click('.panel-toggles button[aria-label="Side panel"]');

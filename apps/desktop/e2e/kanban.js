@@ -345,11 +345,26 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
 
   // ---- Enter: a task started and opened, as a task: its project › its title, Swarm Manager, +
-  // Where the board has its name (after its icon), for its page's crumb to have it there too.
-  const boardNameLeft = await page.evaluate(() => {
-    const range = document.createRange();
-    range.selectNodeContents(document.querySelector(".kanban .board-title"));
-    return range.getBoundingClientRect().left;
+  // Where the board has its icon and its name, to the pixel, and the name's font: its page's crumb has the same (its name
+  // never moves, nor changes).
+  const looks = () => {
+    window.__titleLook = (mark, text) => {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const [box, icon] = [range.getBoundingClientRect(), mark.getBoundingClientRect()];
+      const font = getComputedStyle(text.parentElement);
+      const r = (n) => Math.round(n * 100) / 100;
+      return {
+        icon: [r(icon.left), r(icon.top), r(icon.width), r(icon.height)],
+        name: [r(box.left), r(box.top), r(box.height)],
+        font: [font.fontSize, font.fontWeight, font.fontFamily, font.letterSpacing, font.lineHeight],
+      };
+    };
+  };
+  await page.evaluate(looks);
+  const boardLook = await page.evaluate(() => {
+    const title = document.querySelector(".kanban .board-title");
+    return window.__titleLook(document.querySelector(".kanban .title-mark"), title.firstChild);
   });
   await page.fill(box, "Add a footer");
   await page.press(box, "Enter");
@@ -366,21 +381,19 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   // Back's arrow in its first crumb, where its board has its icon, so its name's where the board has it; none under it (opened
   // from its own board: its project's name alone, no All projects).
+  await page.evaluate(looks);
   const back = await page.evaluate(() => {
     const crumb = document.querySelector(".page-title > .crumb");
-    const range = document.createRange();
-    range.selectNodeContents([...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE));
     return {
       backs: document.querySelectorAll(".main-header .bar-back").length,
-      arrow: !!crumb.querySelector(".crumb-arrow"),
-      nameLeft: range.getBoundingClientRect().left,
+      look: window.__titleLook(crumb.querySelector(".crumb-arrow"), [...crumb.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)),
       crumbs: [...document.querySelectorAll(".page-title .crumb")].map((c) => c.textContent),
     };
   });
   check(
-    back.backs === 0 && back.arrow && Math.abs(back.nameLeft - boardNameLeft) < 0.5 && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]),
-    "← demo: Back's arrow in its first crumb, where the board has its icon, the name exactly where the board has it; none under it",
-    { ...back, boardNameLeft },
+    back.backs === 0 && JSON.stringify(back.look) === JSON.stringify(boardLook) && JSON.stringify(back.crumbs) === JSON.stringify(["demo"]),
+    "← demo: Back's arrow in its first crumb, the board's icon's box exactly; the name where the board has it, as big, in its font; none under it",
+    { back, boardLook },
   );
   // Its place was set as it was made: its own box has none to switch it.
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});

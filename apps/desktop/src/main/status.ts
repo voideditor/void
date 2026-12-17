@@ -39,10 +39,13 @@ export async function projectStatus(repo: string, worktrees: Worktree[]): Promis
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
       // Its branch's base: its task's branch, for an agent's; else the default one.
       const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
+      // Its files not tracked, listed once for all three that count them; its lines not committed, once for both that are them.
+      const loose = untracked(w.path);
+      const uncommitted = linesSince(w.path, "HEAD", loose);
       const [lines, changedAt, total, merge, committedAt, pushes] = await Promise.all([
-        uncommittedLines(w.path),
-        uncommittedAt(w.path),
-        baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base) : uncommittedLines(w.path))),
+        uncommitted,
+        uncommittedAt(w.path, loose),
+        baseOf(w.path, baseBranch).then((base) => (base ? linesSince(w.path, base, loose) : uncommitted)),
         mergeState(repo, branch, own[0], [...taskBranches, ...reviewing]),
         git(w.path, "log", "-1", "--format=%ct").then((out) => Number(out.trim()) * 1000 || 0, () => 0),
         pushesOf(w.path, [...mine].filter((b): b is string => !!b), since),
@@ -74,8 +77,8 @@ async function pushesOf(dir: string, branches: string[], since: number): Promise
 const untracked = async (dir: string) => (await git(dir, "ls-files", "--others", "--exclude-standard", "-z").catch(() => "")).split("\0").filter(Boolean).slice(0, 500);
 
 /** Lines added and removed since HEAD, untracked files' counted as added (as far as 8 MB of them). */
-/** Lines added and removed since a commit, committed or not: tracked files against it, then untracked files, as new. */
-async function linesSince(dir: string, since: string): Promise<{ added: number; removed: number }> {
+/** Lines added and removed since a commit, committed or not: tracked files against it, then untracked files (`loose`), as new. */
+async function linesSince(dir: string, since: string, loose: Promise<string[]> = untracked(dir)): Promise<{ added: number; removed: number }> {
   let added = 0;
   let removed = 0;
   // A binary file's counts are "-\t-".
@@ -84,7 +87,7 @@ async function linesSince(dir: string, since: string): Promise<{ added: number; 
     removed += Number(minus);
   }
   let budget = 8 * 1024 * 1024;
-  for (const file of await untracked(dir)) {
+  for (const file of await loose) {
     if (budget <= 0) break;
     const text = (await readStart(path.join(dir, file), Math.min(budget, 1024 * 1024)).catch(() => Buffer.alloc(0))).toString("latin1");
     budget -= text.length;
@@ -95,10 +98,10 @@ async function linesSince(dir: string, since: string): Promise<{ added: number; 
 
 const uncommittedLines = (dir: string) => linesSince(dir, "HEAD");
 
-/** When its lines not committed last changed: its newest such file's (changed, staged or not tracked), the first 500; 0 with none. */
-async function uncommittedAt(dir: string): Promise<number> {
-  const [tracked, loose] = await Promise.all([git(dir, "diff", "--name-only", "-z", "HEAD").then((out) => out.split("\0").filter(Boolean), () => []), untracked(dir)]);
-  const times = await Promise.all([...tracked, ...loose].slice(0, 500).map((file) => stat(path.join(dir, file)).then((s) => s.mtimeMs, () => 0)));
+/** When its lines not committed last changed: its newest such file's (changed, staged or not tracked: `loose`), the first 500; 0 with none. */
+async function uncommittedAt(dir: string, loose: Promise<string[]> = untracked(dir)): Promise<number> {
+  const [tracked, notTracked] = await Promise.all([git(dir, "diff", "--name-only", "-z", "HEAD").then((out) => out.split("\0").filter(Boolean), () => []), loose]);
+  const times = await Promise.all([...tracked, ...notTracked].slice(0, 500).map((file) => stat(path.join(dir, file)).then((s) => s.mtimeMs, () => 0)));
   return Math.round(Math.max(0, ...times));
 }
 

@@ -15,7 +15,8 @@
 // project's; a task's tab; a tab beside its chat; the window back from the background): the pointer
 // moved over rows or tabs from the click on, each move's wait for a frame showing what's under it
 // pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
-// two; a moment of pointing showing nothing, the main thread or the page's held, fails).
+// two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
+// set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
 // Usage: node e2e/speed.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");

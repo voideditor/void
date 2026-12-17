@@ -353,6 +353,7 @@ svg {
 .modal-title,
 .main-tab > .label,
 .side-tab-main > .label,
+.board-tab-main > .label,
 .ship-button-face > .label,
 .pill .pill-label,
 .review-bar .pill-label,
@@ -558,7 +559,7 @@ svg {
  */
 .main,
 .kanban,
-.side-board,
+.board-pane,
 .page-pending,
 .remote-task {
   display: flex;
@@ -568,7 +569,7 @@ svg {
 }
 
 .kanban,
-.side-board,
+.board-pane,
 .page-pending,
 .remote-task {
   background: var(--bg);
@@ -597,93 +598,93 @@ svg {
  * least 28 in from its sides; then the new task's input box, as wide and as far in, kept at the bottom.
  */
 .kanban,
-.side-board {
+.board-pane {
   --kanban-width: 1100px;
   --kanban-inset: 28px;
 }
 
 /*
- * In a task's board panel (Kanban `condensed`, `.side-board`, not `.kanban`: that's the page's): its tasks only, no header
- * (the task's bar says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
+ * The board panel (Kanban `condensed`, `.board-pane`, not `.kanban`: that's the page's): its tasks only, under its Board
+ * tab's bar, no title bar (the task's says where it is), 12 in from its sides, the task it's beside marked. As it narrows its columns go, least
  * needed first, keeping what Linear's list keeps (its state, title, priority, people and when): See history under 560 wide,
  * then its lines under 480, then under 380 who sees it and when it last changed (its title's room). A cell gone, its title's
  * end is past it as past one with nothing in it.
  */
-.side-board {
+.board-pane {
   --kanban-inset: 12px;
   container-type: inline-size;
 }
 
 @container (max-width: 560px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
+  .board-pane .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines] 56px [priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
 
-  .side-board .task-prs {
+  .board-pane .task-prs {
     display: none;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty)) > .task-title {
     grid-column: title / priority;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty)) > .task-title {
     grid-column: title / share;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
     grid-column: title / time;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-lines:empty):has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
     grid-column: title / end;
   }
 }
 
 @container (max-width: 480px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
+  .board-pane .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share] 14px [person] 20px [time] 32px [end];
   }
 
-  .side-board .task-lines {
+  .board-pane .task-lines {
     display: none;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
     grid-column: title / share;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty)) > .task-title {
     grid-column: title / time;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-share:empty):has(> .task-person:empty):has(> .task-time:empty)) > .task-title {
     grid-column: title / end;
   }
 }
 
 @container (max-width: 380px) {
-  .side-board .list-item:is(.task-row, .bot-row) {
+  .board-pane .list-item:is(.task-row, .bot-row) {
     grid-template-columns: [state] calc(var(--title-in, 50px) - var(--inset-row) - 10px) [title] minmax(0, 1fr) [prs lines priority] 24px [share person] 20px [time end];
   }
 
-  .side-board :is(.task-share, .task-time) {
+  .board-pane :is(.task-share, .task-time) {
     display: none;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty)) > .task-title {
     grid-column: title / person;
   }
 
-  .side-board .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
+  .board-pane .list-item:is(.task-row, .bot-row):where(:has(> .task-priority:empty):has(> .task-person:empty)) > .task-title {
     grid-column: title / end;
   }
 }
@@ -695,11 +696,6 @@ svg {
   min-height: 0;
   overflow-y: auto;
   padding: 12px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 16px;
-}
-
-/* Under its filters, closer. */
-.board-tools + .kanban-scroll {
-  padding-top: 4px;
 }
 
 .kanban-scroll > * {
@@ -731,18 +727,15 @@ svg {
 }
 
 /*
- * Every board's header, tasks or none: its filters, then a project's ⋯, under its title bar, at the top right of its column
- * (as far in as its tasks), on its own background; they stay as its tasks scroll. As tall with its ⋯ as without (All
- * projects', No project's), so every board's tasks start as high.
+ * Every board's filters, then its ⋯, at the right of its bar (BoardTabs, under its title bar), its Board tab at its left;
+ * they stay as its tasks scroll.
  */
 .board-tools {
   display: flex;
   flex: none;
-  justify-content: flex-end;
   align-items: center;
   gap: 4px;
-  height: calc(8px + var(--control-md));
-  padding: 8px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 0;
+  margin-left: auto;
 }
 
 /* Who sees them, then who made them. */
@@ -758,7 +751,7 @@ svg {
 
 /*
  * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (4 under the filters, 16 over the box), so its line is in the board's very middle.
+ * the padding above and below them (12 under its bar, 16 over the box), so its line is in the board's very middle.
  */
 .kanban-tasks:has(> .empty-state) {
   position: relative;
@@ -771,7 +764,7 @@ svg {
 /* Over all of it, Bots (its only group then) at its top and clickable through it. */
 .kanban-tasks > .empty-state {
   position: absolute;
-  inset: -4px 0 -16px;
+  inset: -12px 0 -16px;
   pointer-events: none;
 }
 

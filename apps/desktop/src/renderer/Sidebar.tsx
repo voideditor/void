@@ -8,6 +8,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project } from "../shared/types";
 import { api } from "./api";
+import { PanelToggle } from "./BoardColumn";
 import type { Scope } from "./Kanban";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -19,7 +20,7 @@ import { readSettings } from "./SettingsModal";
 import type { ShellActions } from "./shellActions";
 import { Tip } from "./Tip";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll">;
+type SidebarActions = Pick<ShellActions, "openKanban" | "removeProject" | "openSettings" | "openShare" | "newTask" | "askNewProject" | "nameProject" | "openPendingProject" | "openProjectSettings" | "openAll" | "toggleBoard">;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -29,10 +30,12 @@ type NewProject = { menu: ReturnType<typeof useNewProjectMenu>; open: boolean; s
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
- * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too).
+ * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too);
+ * `board`, on a chat's page, whether its board panel's shown (its button at New task's right: docs/design.md, The board
+ * panel), null elsewhere.
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
-  const { state, shown, pending, pendingShown, naming, actions } = props;
+export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Scope | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; board: boolean | null; actions: SidebarActions }) {
+  const { state, shown, pending, pendingShown, naming, board, actions } = props;
   const [open, setOpen] = useState(false);
   const project: NewProject = { menu: useNewProjectMenu(actions.askNewProject), open, setOpen };
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -48,7 +51,17 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; shown: Sc
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
-        <Row icon={<SquarePen size={14} />} label="New task" end={<span className="row-keys">⌘N</span>} onClick={actions.newTask} />
+        <Row
+          icon={<SquarePen size={14} />}
+          label="New task"
+          end={
+            <>
+              <span className="row-keys">⌘N</span>
+              {board !== null && <PanelToggle panel="board" shown={board} onToggle={actions.toggleBoard} />}
+            </>
+          }
+          onClick={actions.newTask}
+        />
       </div>
       <ProjectsHead all={shown?.kind === "all"} onAll={actions.openAll} project={project} />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={VERTICAL} onDragEnd={onDragEnd}>

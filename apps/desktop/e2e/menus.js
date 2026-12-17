@@ -478,9 +478,9 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     await page.locator(`${boxOf} button[aria-label="Collapse"]`).click();
     await page.locator(`${boxOf} .composer-props`).waitFor({ state: "detached" });
   };
-  // A narrow board, in the task's column (shown, its board above a new tab, as a task's first is): its board shown, its box out.
-  await page.locator(".side-board .kanban-scroll").waitFor();
-  const narrow = await emptyOn(".side-board");
+  // A narrow board, the board panel at the task's chat's left (shown, as a task's page opens): its board shown, its box out.
+  await page.locator(".board-pane .kanban-scroll").waitFor();
+  const narrow = await emptyOn(".board-pane");
   await pickNew(narrow, "PR reviewer");
   await page.locator(`${boxOf} .composer-props`).waitFor({ timeout: 5000 });
   const fromNarrow = { board: await page.locator(".kanban .board-title").textContent(), on: narrow.on, ...(await boxNow()), hint: await page.locator(`${boxOf} textarea`).getAttribute("placeholder") };

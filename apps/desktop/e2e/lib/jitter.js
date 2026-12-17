@@ -96,7 +96,7 @@ async function sweep(part, names, only = []) {
   };
   /** The board panel at the chat's left (docs/design.md, The board panel), shown or hidden. */
   const boardPanel = async (open) => {
-    if ((await page.locator(".board-pane").count()) > 0 !== open) await page.click('.panel-toggles button[aria-label="Board panel"]');
+    if ((await page.locator(".board-pane").count()) > 0 !== open) await page.click('button[aria-label="Board panel"]');
     await page.waitForFunction((open) => !!document.querySelector(".board-pane") === open, open);
   };
   /** The checkout's chat, its column open on a tab of `kind` (made from a new tab's `choice` if there's none). */
@@ -159,12 +159,12 @@ async function sweep(part, names, only = []) {
       await side(false);
       await boardPanel(false);
     }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
-    // A task's board panel, at its chat's left: its rows, its button.
+    // A task's board panel, at its chat's left: its Board tab, its rows; and its button, at the right of the sidebar's New task.
     screen("board panel", async () => {
       await task("Add the checkout flow");
       await side(false);
       await boardPanel(true);
-    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane"], { group: "the boards" }),
+    }, [() => !!document.querySelector(".board-pane .task-row[data-current]") && !document.querySelector(".side") && !document.querySelector(".page.settings"), null], [".board-pane", ".sidebar .board-toggle"], { group: "the boards" }),
     // The column beside the chat, each kind of tab.
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),

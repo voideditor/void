@@ -1,5 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import clsx from "clsx";
+import { LayoutList } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { taskStatus } from "../shared/kanban";
@@ -241,7 +242,7 @@ function menuOf(row: Row, context: MenuContext): MenuEntry[] | null {
 
 /**
  * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes;
- * one picked, its box asked for it (askBox). A narrow board's (beside a task's chat: no box) shows its board, whose box is
+ * one picked, its box asked for it (askBox). The board panel's (beside a task's chat: no box) shows its board, whose box is
  * drawn asked. None on a board with no box (a team's project not on this computer: Set up's in its place).
  */
 function BoardMenu({ project, condensed, actions, children }: { project: Project | null; condensed: boolean; actions: BoardActions; children: ReactNode }) {
@@ -263,9 +264,11 @@ const offRows = (e: MouseEvent) => e.target instanceof Element && e.target.close
  * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). `condensed`, in a task's side column: only
- * its tasks, closer in, its columns going as it narrows (ui.css), no header (the task's bar says where it is), no box; the task
- * it's beside (`current`) marked, in view as it comes (its group opened, if it was folded).
+ * (its own menu, or none: a teammate's task) or the box, its own menu (BoardMenu). Under its title bar, its bar: its Board tab,
+ * its filters and ⋯ at its right (BoardTabs). `condensed`, the board panel at a task's chat's left (docs/design.md, The board
+ * panel): its bar's tab alone, then only its tasks, closer in, its columns going as it narrows (styles.css), no title bar (the
+ * task's says where it is), no box; the task it's beside (`current`) marked, in view as it comes (its group opened, if it was
+ * folded).
  */
 export function Kanban({ state, scope, justMeFor, composer, actions, condensed = false, current = null }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions; condensed?: boolean; current?: string | null }) {
   const project = scope.kind === "project" ? scope.project : null;
@@ -293,8 +296,8 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
     <BoardBots key="bots" bots={reviewers} me={state.cloud.me?.name ?? null} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
   );
   return (
-    <div ref={root} className={clsx({ kanban: !condensed, "side-board": condensed, incognito })}>
-      {!condensed && <BoardBar scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />}
+    <div ref={root} className={clsx({ kanban: !condensed, "pane board-pane": condensed, incognito })} {...paneOf(condensed)}>
+      <BoardHead condensed={condensed} scope={scope} justMeFor={justMeFor} incognito={incognito} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} actions={actions} />
       <BoardMenu project={project} condensed={condensed} actions={actions}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()} onContextMenu={offRows}>
           <div className="kanban-tasks">
@@ -349,7 +352,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions, condensed =
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
 /**
- * The row of the task a board's beside (a task's side column's, `current`), if it's on it: its group opened if it was folded,
+ * The row of the task a board's beside (the board panel's, `current`), if it's on it: its group opened if it was folded,
  * and scrolled to as the board comes or the task changes, as little as brings it in view. Its key, to mark it.
  */
 function useShown(current: string | null, rows: Row[], folded: ReadonlySet<GroupId | "bots">, unfold: (id: GroupId) => void): { root: RefObject<HTMLDivElement | null>; shown: string | null } {
@@ -373,44 +376,83 @@ function peopleOf(state: AppState, rows: Row[]): string[] {
   return [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
 }
 
-/**
- * A board's name (a project's renamed in place, double-clicked); and, kept at the top right of its column as its tasks scroll,
- * its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's).
- */
-function BoardBar({ scope, justMeFor, incognito, person, people, onFilter, actions }: { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions }) {
-  const project = scope.kind === "project" ? scope.project : null;
-  const [renaming, setRenaming] = useState(false);
+/** The board panel's own: a pane, named. */
+const paneOf = (condensed: boolean) => (condensed ? { role: "region", "aria-label": "Board panel", "data-pane": "board" } : {});
+
+type ToolsProps = { scope: Scope; justMeFor: string | null; incognito: boolean; person: string | null; people: string[]; onFilter: (person: string | null) => void; actions: BoardActions };
+
+/** Over its tasks: its page's title bar, then its bar, its filter and ⋯ at its right (BoardTools); the board panel's, its bar alone. */
+function BoardHead({ condensed, ...tools }: ToolsProps & { condensed: boolean }) {
+  if (condensed) return <BoardTabs />;
   return (
     <>
-      {/* The page's title bar. */}
-      <header className="bar board-bar page-title">
-        {renaming && project ? (
-          <NameInput
-            className="board-rename"
-            label="Name"
-            value={project.name}
-            onDone={(next) => {
-              setRenaming(false);
-              if (next) renameProject(project.id, next);
-            }}
-          />
-        ) : (
-          <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
-            {project ? project.name : "All projects"}
-          </span>
-        )}
-      </header>
-      <div className="board-tools">
-        <Filters person={person} people={people} onChange={onFilter} />
-        <MoreMenu
-          className="icon-button board-more"
-          entries={[
-            { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
-            ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
-          ]}
-        />
-      </div>
+      <BoardTitle project={tools.scope.kind === "project" ? tools.scope.project : null} />
+      <BoardTabs>
+        <BoardTools {...tools} />
+      </BoardTabs>
     </>
+  );
+}
+
+/** A board's title bar: its name (a project's renamed in place, double-clicked). */
+function BoardTitle({ project }: { project: Project | null }) {
+  const [renaming, setRenaming] = useState(false);
+  return (
+    <header className="bar board-bar page-title">
+      {renaming && project ? (
+        <NameInput
+          className="board-rename"
+          label="Name"
+          value={project.name}
+          onDone={(next) => {
+            setRenaming(false);
+            if (next) renameProject(project.id, next);
+          }}
+        />
+      ) : (
+        <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
+          {project ? project.name : "All projects"}
+        </span>
+      )}
+    </header>
+  );
+}
+
+/**
+ * A board's bar, under its page's title bar or atop the board panel, the same in both and in the same place, so going from
+ * one to the other it stays as it is (docs/design.md, The board): its one tab, Board, drawn as a side column's tab is, in
+ * front; on its page, at its right, its filter and ⋯ (`children`: BoardTools).
+ */
+function BoardTabs({ children }: { children?: ReactNode }) {
+  return (
+    <div className="bar board-tabs">
+      <div className="board-tab-list" role="tablist" aria-label="Board">
+        <div className="board-tab selected">
+          <button type="button" className="board-tab-main" role="tab" aria-selected="true">
+            <LayoutList size={13} />
+            <span className="label">Board</span>
+          </button>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** At its bar's right: its filter (who made them) and ⋯: Settings… (a project's, else the app's), and Just me (every board's). */
+function BoardTools({ scope, justMeFor, incognito, person, people, onFilter, actions }: ToolsProps) {
+  const project = scope.kind === "project" ? scope.project : null;
+  return (
+    <div className="board-tools">
+      <Filters person={person} people={people} onChange={onFilter} />
+      <MoreMenu
+        className="icon-button board-more"
+        entries={[
+          { label: "Settings…", run: () => (project ? actions.openProjectSettings(project.id) : actions.openSettings()) },
+          ...(justMeFor && !project?.remote ? [{ label: "Just me", checked: incognito, run: () => setIncognito(justMeFor, !incognito) }] : []),
+        ]}
+      />
+    </div>
   );
 }
 

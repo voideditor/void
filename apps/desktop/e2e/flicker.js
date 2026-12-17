@@ -276,10 +276,10 @@ function installRecorder() {
       // who made it).
       back: rect(document.querySelector(".bar-back")),
       add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
-      toggle: rect(document.querySelector(".panel-toggles:not(.start)")),
-      boardToggle: rect(document.querySelector(".panel-toggles.start")),
+      toggle: rect(document.querySelector(".panel-toggles")),
+      boardToggle: rect(document.querySelector(".board-toggle")),
       // The board panel at the chat's left (a task's page opens with it): its board, its rows by their titles (boardView).
-      board: boardView(document.querySelector(".board-pane .side-board")),
+      board: boardView(document.querySelector(".board-pane")),
       facts: document.querySelector(".page-title .task-facts")?.textContent ?? null,
       // The input box shown's buttons (Stop, while a reply goes; its pills) and what it asks for.
       buttons: [...(document.querySelector(".chat-place .composer, .kanban .new-chat .composer")?.querySelectorAll("button") ?? [])].map((b) => b.getAttribute("aria-label") || b.textContent.trim()).join(","),
@@ -765,16 +765,15 @@ function installRecorder() {
     }
   };
   /**
-   * The board panel shown or hidden beside each chat the passes show (each tab's its own). Hidden 900 wide: the sidebar, the
-   * board panel, the chat and the column beside it don't all fit there at their least, which squeezes each past it.
+   * The board panel shown or hidden, the window's, beside every chat the passes show (its button's on a chat's page). Hidden
+   * 900 wide: the sidebar, the board panel, the chat and the column beside it don't all fit there at their least, which
+   * squeezes each past it.
    */
   const boards = async (shown) => {
-    const button = page.locator('.panel-toggles button[aria-label="Board panel"]');
-    for (const title of ["Alpha one", "Alpha two", "Beta chat", "Beta short", "Fix agent", "Spec chat", "Heavy one", "Heavy two", "Delta one", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3", "Notes chat", "Notes two", "Loose chat"]) {
-      await open(title);
-      if ((await button.getAttribute("aria-pressed")) !== String(shown)) await button.click();
-      await page.waitForFunction((shown) => !!document.querySelector(".board-pane") === shown, shown);
-    }
+    const button = page.locator('button[aria-label="Board panel"]');
+    await open("Alpha one");
+    if ((await button.getAttribute("aria-pressed")) !== String(shown)) await button.click();
+    await page.waitForFunction((shown) => !!document.querySelector(".board-pane") === shown, shown);
   };
 
   // ---- 1200 wide, light, the column beside the chat open: its pass, the column's tabs (a shell starting), the long chats

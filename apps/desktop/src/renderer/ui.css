@@ -69,6 +69,7 @@
 .pr-comment-delete:hover,
 .main-tab-item.selected,
 .side-tab.selected,
+.board-tab.selected,
 .settings-nav-item[data-state="active"],
 .file-node.selected,
 .file-tab.selected,
@@ -114,6 +115,7 @@
 .row-main > svg,
 .settings-nav-item > svg,
 .side-tab-main > svg,
+.board-tab-main > svg,
 .file-card-open > svg,
 .setting-list li > svg,
 .project-folder-setting > svg,
@@ -510,9 +512,14 @@
   -webkit-app-region: no-drag;
 }
 
-/* The board panel's toggle, at a bar's left: as far in from its left as the side panel's is from its right (6). */
-.panel-toggles.start {
-  margin-left: -2px;
+/*
+ * The board panel's toggle, at the right of the sidebar's New task row: as far in from its end as from the top and bottom
+ * of its background (32 tall, it 28: 2), as a row's last button is, its middle on their column.
+ */
+.board-toggle {
+  display: flex;
+  flex: none;
+  margin-right: calc((var(--row-bg) - var(--control-md)) / 2);
 }
 
 /*
@@ -879,6 +886,7 @@
 .tab,
 .main-tab-item,
 .side-tab,
+.board-tab,
 .file-tab {
   position: relative;
   display: flex;
@@ -891,7 +899,8 @@
 }
 
 .main-tab-item,
-.side-tab {
+.side-tab,
+.board-tab {
   height: var(--control-md);
 }
 

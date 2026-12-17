@@ -712,16 +712,30 @@ async function teamScreens() {
     await pickMode("pr");
   }
 
-  // A task's page as it opens: its project's board at its left (the board panel), condensed, the task marked; its changes
-  // beside the chat.
-  if ((await page.locator('.panel-toggles button[aria-label="Board panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Board panel"]');
+  // A task's page as it opens: its project's board at its left (the board panel: its Board tab, condensed, the task marked,
+  // its button at the right of the sidebar's New task); its changes beside the chat.
+  if ((await page.locator('button[aria-label="Board panel"][aria-pressed="true"]').count()) === 0) await page.click('button[aria-label="Board panel"]');
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".board-pane .task-row[data-current]").waitFor();
   await sleep(1200);
   await shot("board-panel");
-  // The board panel hidden (its button in the chat's header, at its left), for the column's screens: a new tab, +.
-  await page.click('.panel-toggles button[aria-label="Board panel"]');
+  // The board panel hidden by its button (the window's, from then on), the same task: the chat in its place.
+  await page.click('button[aria-label="Board panel"]');
   await page.locator(".board-pane").waitFor({ state: "detached" });
+  await page.mouse.move(700, 400);
+  await sleep(400);
+  await shot("board-panel-hidden");
+  // Its project's board: its Board tab where the panel had it.
+  if (!ONLY.length || ONLY.includes("board-page")) {
+    await page.locator(".page-title .crumb").click();
+    await page.locator(".kanban .task-row").first().waitFor();
+    await page.mouse.move(700, 400);
+    await sleep(600);
+    await shot("board-page");
+    await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+    await page.locator(".thread-composer textarea").waitFor();
+  }
+  // For the column's screens: a new tab, +.
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");

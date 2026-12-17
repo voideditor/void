@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, LoaderCircle, PanelRight } from "lucide-react";
+import { ChevronRight, LoaderCircle, PanelRight } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef } from "react-resizable-panels";
@@ -138,7 +138,7 @@ function Page(props: PageProps & ChatProps) {
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
     case "bot":
-      return <BotPage shell={shell} view={view} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />;
+      return <BotPage shell={shell} view={view} crumb={<Crumb shell={shell} />} />;
     case "making-project":
       return <PendingPage view={view} {...props} />;
     case "thread":
@@ -202,29 +202,22 @@ function shipSuggestion(shell: ShellModel, actions: ShellActions) {
 }
 
 /**
- * Back, at the very left of the bar under its title bar (docs/design.md, Back): to the page a link on it opened this one
- * from, if one did; else to All projects if the page was opened from there, else as the project's name over its title goes.
+ * A page's crumbs, before its title (docs/design.md, Project › title): All projects, if it was opened from there (All
+ * projects the last board shown), to it as it was left; then its project's name, to its board; a chevron after each. No
+ * Back: they, ⌘← and ⌘W go back.
  */
-function Back({ shell: { back, behind, allBoard, goBack } }: { shell: ShellModel }) {
-  // A page with neither (a shared task of a project not here) has none.
-  const board = back && (allBoard ? "All projects" : back.name);
-  const to = behind?.name ?? board;
-  // Its tooltip under it, as every one in this bar is: over it would cover the title bar's words.
-  return (
-    to !== null && (
-      <Tip label={`Back to ${to}`} side="bottom">
-        <button type="button" className="icon-button bar-back" aria-label={`Back to ${to}`} onClick={goBack}>
-          <ArrowLeft size={16} />
-        </button>
-      </Tip>
-    )
-  );
-}
-
-function Crumb({ shell: { back, showBoard } }: { shell: ShellModel }) {
+function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
   return (
     back && (
       <>
+        {allBoard && (
+          <>
+            <button type="button" className="crumb" onClick={() => setView(allBoard)}>
+              All projects
+            </button>
+            <ChevronRight size={14} className="crumb-sep" aria-hidden />
+          </>
+        )}
         <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
           {back.name}
         </button>
@@ -236,7 +229,7 @@ function Crumb({ shell: { back, showBoard } }: { shell: ShellModel }) {
 
 function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
-  if (remote) return <RemoteTaskPage task={remote} crumb={<Crumb shell={shell} />} back={<Back shell={shell} />} />;
+  if (remote) return <RemoteTaskPage task={remote} crumb={<Crumb shell={shell} />} />;
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>
@@ -294,7 +287,6 @@ function ChatPage({ shell, actions, suggestion, sideActions, kept, sideKept, cha
             <Group orientation="vertical" className="chat-split">
               <Panel id="conversation" minSize="160px" className="conversation">
                 <header className="bar main-header">
-                  <Back shell={shell} />
                   <TaskTabs shell={shell} actions={actions} />
                   {!sideShown && toggles}
                 </header>

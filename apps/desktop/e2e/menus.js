@@ -399,16 +399,14 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
+    "what the box makes, by the model": await edgeOf(box.locator('.composer-footer button[aria-label="Makes"]')),
   };
-  await box.locator('button[aria-label="Expand"]').click();
-  await box.locator('.composer-props button[aria-label="Makes"]').waitFor();
-  // Off Collapse, so its tooltip's gone from over the pills.
-  await page.mouse.move(700, 400);
-  await page.locator(".tooltip").waitFor({ state: "detached" });
-  await sleep(400);
-  edges["the box's Priority, opened out"] = await edgeOf(box.locator('.composer-props button[aria-label="Priority"]'));
-  edges["what the box makes, by Send"] = await edgeOf(box.locator('.composer-props button[aria-label="Makes"]'));
-  await box.locator('button[aria-label="Collapse"]').click();
+  await box.getByRole("button", { name: "More options" }).click();
+  const priority = box.locator('.composer-props button[aria-label="Priority"]');
+  await priority.waitFor();
+  await priority.evaluate((el) => Promise.all(el.parentElement.getAnimations().map((a) => a.finished)));
+  edges["the box's Priority, opened out"] = await edgeOf(priority);
+  await box.getByRole("button", { name: "Fewer options" }).click();
   await task("Jot it down").click();
   await taskShown("Jot it down");
   edges["a task's priority, in its title bar"] = await edgeOf(page.locator('.task-facts button[aria-label="Priority"]'));
@@ -423,8 +421,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "a task's priority on its row": "end",
       "a bot's ⋯": "start",
       "the box's worktree": "start",
+      "what the box makes, by the model": "end",
       "the box's Priority, opened out": "start",
-      "what the box makes, by Send": "end",
       "a task's priority, in its title bar": "end",
     }),
     "every menu lines up with its button: its right edge for one at the right of what it's in, its left for one at the left",

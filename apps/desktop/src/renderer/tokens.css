@@ -115,6 +115,7 @@
   --dot: 8px;
 
   /* Space: a pane's content in from its edges; a row's words in from its. */
+  --scrollbar-size: 10px;
   --inset: 16px;
   --inset-row: 8px;
 

@@ -318,6 +318,10 @@
   padding-inline: var(--inset);
 }
 
+.side-body .messages {
+  padding-inline-end: calc(var(--inset) - var(--scrollbar-size));
+}
+
 /* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
 .side-body .thread-suggestion > .composer-suggestion {
   right: var(--inset);

@@ -507,8 +507,7 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
     noProject,
   );
-  // Its box is a project's: opened out, what it makes, a priority, who sees it and you (nothing in no project is shared; a
-  // recurring task's listed in its project's settings, so none here).
+  // The same priority and task kinds are available on No project as on a project board.
   await page.locator(".kanban .composer-more").click();
   await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
   const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
@@ -518,8 +517,8 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["No priority", "You", "Start"], makes: ["Start", "Backlog", "PR reviewer", "Recurring"] }),
-    "No project's box is a project's: opened out, what it makes, a priority and you",
+    same(noProjectBox, { props: ["No priority"], makes: ["Start", "Backlog", "PR reviewer", "Recurring"] }),
+    "No project has the same priority and task kinds as a project board",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });

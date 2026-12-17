@@ -4,8 +4,15 @@
 
 /* Every scrollbar: a thin, rounded thumb on no track, in the app's colors, darker while it's pointed at or dragged. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+/* Keep the same column width as lists and chats start or stop scrolling. */
+.tree,
+.kanban-scroll,
+.messages {
+  scrollbar-gutter: stable;
 }
 
 ::-webkit-scrollbar-track,
@@ -184,13 +191,14 @@ svg {
   padding: 0 8px 5px;
 }
 
-/* The projects, under their heading; more than fit scroll. */
+/* Reserve the right inset for the scrollbar, keeping the project menus aligned with the sidebar's other buttons. */
 .tree {
+  --scrollbar-size: var(--inset-row);
   display: flex;
   flex: 1;
   flex-direction: column;
   overflow-y: auto;
-  padding: 0 8px 16px;
+  padding: 0 0 16px 8px;
 }
 
 /*
@@ -695,7 +703,9 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px)) 16px;
+  /* Count the gutter as part of the inset so the rows line up with the task box. */
+  --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
+  padding: 12px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
 }
 
 /* Under its filters, closer. */
@@ -1112,9 +1122,9 @@ svg {
 }
 
 /*
- * The board's task box (NewChat): one grid, one line or opened out (its arrows, or a second line), so opening it only grows
+ * The board's task box (NewChat): one grid with or without the optional fields, so opening it only grows
  * it, up: its title from nothing atop, its description to a few lines and the box's whole width, its choices from nothing
- * along its bottom, all at once; Send at its bottom right throughout (nothing jumps). Folded, it's one line again at once.
+ * along its bottom, all at once; Send at its bottom right throughout (nothing jumps).
  */
 .new-chat .composer-box {
   display: grid;
@@ -1176,14 +1186,14 @@ svg {
   grid-column: 1 / -1;
 }
 
-/* What's beside it (Just me, while it's on), one line. */
+/* With fewer options, Just me sits beside the description. */
 .new-chat .composer-box > :not(.composer-head, .composer-files, textarea, .composer-hint, .composer-props, .send) {
   grid-row: 3;
   grid-column: 2;
   margin-left: 8px;
 }
 
-/* Send, down its last two rows: at its bottom right, one line or opened out. */
+/* Send, down its last two rows: at its bottom right, with or without options. */
 .new-chat .composer-box > .send {
   grid-row: 3 / 5;
   grid-column: 3;
@@ -1219,10 +1229,7 @@ svg {
   margin-top: 8px;
 }
 
-/* What it makes, at the row's end: right by Send. */
-.composer-makes {
-  display: flex;
-  gap: 2px;
+.composer-props .just-me {
   margin-left: auto;
 }
 
@@ -1242,23 +1249,6 @@ svg {
   user-select: text;
 }
 
-/* The arrows at its bottom left: out, they open the box out; in, back (off while it's more than a line). */
-/* Its icon over the box's text, as the pills' icons are, and in their color (--text), not an icon button's --muted. */
-.icon-button.composer-more {
-  margin-left: 1px;
-  color: var(--text);
-}
-
-/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
-.icon-button.composer-more[aria-expanded="true"]:not(:disabled) {
-  background: none;
-  color: var(--text);
-}
-
-.icon-button.composer-more:hover:not(:disabled) {
-  background: var(--hover);
-}
-
 /* Under the bar; the pills' text lines up with the bar's. */
 .composer-footer {
   display: flex;
@@ -1274,6 +1264,34 @@ svg {
   align-items: center;
   gap: 2px;
   min-width: 0;
+}
+
+/* When space runs out, move the task type, model and permissions together to the next line. */
+.new-chat .composer-footer {
+  flex-wrap: wrap;
+}
+
+.new-chat .composer-options {
+  flex-basis: auto;
+}
+
+/* Both labels fit without moving the worktree picker when the options change. */
+.composer-more {
+  flex: none;
+  min-width: 104px;
+}
+
+.composer-settings {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  margin-left: auto;
+}
+
+/* Truncate the longer schedule and model names first. */
+.composer-settings > .pill[role="combobox"] {
+  flex: none;
 }
 
 /* A chat's mode, its pill, keeps its room in a narrow chat: what's beside it (the model's pill) is cut short first, never over it. */
@@ -1322,7 +1340,7 @@ svg {
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 8px 32px 24px;
+  padding: 8px calc(32px - var(--scrollbar-size)) 24px 32px;
 }
 
 /* Room under the last message for a suggestion floating over the input box (Resume, or the task's green button). Looked for

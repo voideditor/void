@@ -301,17 +301,24 @@
   font-size: var(--text-sm);
 }
 
-/*
- * A name changed where it shows (a task's, named by the model a moment after it's made: NameIn): typed in, its letters left
- * to right, 25ms a letter (0.8s at most). Not where motion's turned down.
- */
+/* NameIn swaps the text only once it's invisible. Keep it that way until the next frame. */
+.name-out {
+  animation: name-out 0.12s ease-in forwards;
+}
+
 .name-in {
-  animation: name-in min(calc(var(--letters) * 25ms), 0.8s) steps(var(--letters), end);
+  animation: name-in 0.18s ease-out;
+}
+
+@keyframes name-out {
+  to {
+    opacity: 0;
+  }
 }
 
 @keyframes name-in {
   from {
-    clip-path: inset(0 100% 0 0);
+    opacity: 0;
   }
 }
 
@@ -805,7 +812,7 @@
   font-size: var(--text-sm);
 }
 
-/* A pill that's only to read (a new task's maker: you; Just me, its × aside): pointed at as any pill is, not text to select. */
+/* A pill that's only to read (Just me, its × aside): pointed at as any pill is, not text to select. */
 .pill.static {
   cursor: default;
 }
@@ -2951,8 +2958,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Let a title swap already underway finish if the preference changes mid-animation. */
+  .name-out,
+  .name-in {
+    animation-duration: 0s;
+  }
+
   .ship-diagram *,
-  .name-in,
   .error-popup,
   .loading,
   .loading-mark,

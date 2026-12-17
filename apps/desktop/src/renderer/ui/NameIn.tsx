@@ -1,26 +1,19 @@
 import clsx from "clsx";
 import { useState } from "react";
+import { useShown } from "../kept";
 
-declare module "react" {
-  interface CSSProperties {
-    "--letters"?: number;
-  }
-}
-
-/**
- * A task's name where it shows (its row, its page's title): changed while it's shown, the same task's (named by the model a
- * moment after it's made), it types itself in (.name-in); shown first, or another task's, it's just there.
- */
+/** Keep the first line in place until it has faded out, then fade in the model's title. */
 export function NameIn({ id, text, className }: { id: string; text: string; className: string }) {
-  const [last, setLast] = useState({ id, text });
-  const [typing, setTyping] = useState<string | null>(null);
-  if (last.id !== id || last.text !== text) {
-    setLast({ id, text });
-    setTyping(last.id === id ? text : null);
+  const visible = useShown();
+  const [name, setName] = useState({ id, text, entering: false });
+  const leaving = name.text !== text;
+  // Switching tasks and updating a hidden board should both show the current title immediately.
+  if (name.id !== id || ((leaving || name.entering) && (!visible || matchMedia("(prefers-reduced-motion: reduce)").matches))) {
+    setName({ id, text, entering: false });
   }
   return (
-    <span key={text} className={clsx(className, typing === text && "name-in")} style={{ "--letters": text.length }} onAnimationEnd={() => setTyping(null)}>
-      {text}
+    <span className={clsx(className, leaving ? "name-out" : name.entering && "name-in")} onAnimationEnd={() => setName({ id, text, entering: leaving })}>
+      {name.text}
     </span>
   );
 }

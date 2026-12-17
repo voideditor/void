@@ -592,10 +592,7 @@ const reviewers = () => {
 
   // ---- one made in the box, its Makes a PR reviewer: nothing beside it to pick where it runs (the cloud's out of the app)
   const desc = page.locator(".kanban .composer textarea");
-  await desc.click();
-  await desc.press("Shift+Enter");
-  await page.locator(".kanban .composer-props").waitFor();
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
+  await page.locator('.kanban .composer-footer .pill[aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "PR reviewer" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await sleep(300);

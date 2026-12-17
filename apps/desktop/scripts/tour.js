@@ -360,20 +360,22 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await page.keyboard.press("Escape");
     await page.mouse.move(0, 400);
   }
-  // The task box opened out (⇧↩): a title, its description, Priority, You, and what it makes by Send.
+  // More options reveals the title and priority for a multiline description.
   if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
+    await page.locator(".kanban .composer-more").click();
+    await page.mouse.move(0, 400);
     await page.locator(".kanban .composer-props").waitFor();
     await sleep(300);
     await shot("kanban-box");
-    // What it makes, by Send, picked from: Run (↩), Backlog (⌘↩), PR reviewer, Recurring.
+    // Task kinds sit to the left of the model picker.
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // A PR reviewer picked; then Run again.
+    // Pick PR reviewer, then return to Start.
     await page.locator("[role=option]", { hasText: "PR reviewer" }).click();
     await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "PR reviewer" }).waitFor();
     await page.mouse.move(0, 400);
@@ -381,7 +383,8 @@ const pluginServer = require("node:http").createServer(async (req, res) => {
     await shot("kanban-reviewer");
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Start" }).click();
-    // Emptied, it's one line again (its arrows don't fold it while it's more than a line).
+    await page.locator(".kanban .composer-more").click();
+    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.

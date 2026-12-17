@@ -9,6 +9,7 @@ import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { queryClient } from "./queries";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { NameIn } from "./ui/NameIn";
 import { RightClickMenus } from "./RightClickMenu";
 import { SpecView } from "./SpecView";
 import { MessageList } from "./ThreadView";
@@ -52,7 +53,7 @@ export function RemoteTaskPage({ task, crumb, back }: { task: RemoteTask; crumb:
     <div className="remote-task" data-title={task.title}>
       <header className="bar page-title">
         {crumb}
-        <span className="bar-title">{task.title}</span>
+        <NameIn id={task.id} className="bar-title" text={task.title} />
       </header>
       <header className="bar main-header">
         {back}

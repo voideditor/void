@@ -54,7 +54,7 @@ interface ComposerProps {
   onError: (message: string | null) => void;
   /** Floats over the box: a next step, such as the task's Create PR. */
   suggestion?: ReactNode;
-  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, its pickers (`props`, there while it's out); Just me by Send one line (`beside`). */
+  /** The task box's, opened out: atop the box, its title (`head`); along its bottom, left of Send, priority and Just me (`props`). With fewer options, Just me sits by Send (`beside`). */
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;

@@ -1,5 +1,5 @@
 ---
-title: "Swarm-driven development"
+title: "Spec-driven development"
 author: "Andrew Pareles"
 publishedAt: "2026-12-12"
 description: "A few ideas regarding coding agent paradigms."
@@ -8,7 +8,7 @@ description: "A few ideas regarding coding agent paradigms."
 
 
 
-This is a short blog about how we arrived at some of the design principles behind Void.
+This is a short blog about how we arrived at the Spec view that you can use in Void.
 
 To start, let's discuss the old coding agent paradigm from 2025, which was to work directly with one chat, or many chats, to build your app. The extreme version of this was to spin up 10+ agents at a time, each on its own worktree with an independent goal, and then merge them all together. There was a large speed advantage working with agents this way, but it came at a cost: context sharding. If two agents overlapped even slightly, or a design changed, syncing the agents had a lot of overhead.
 
@@ -22,20 +22,20 @@ To start, let's discuss the old coding agent paradigm from 2025, which was to wo
 
 
 
-Void was inspired by re-abstracting this paradigm so that context sharding isn't a problem: both in your chats and on your team.
+Void was inspired by modifying this paradigm so that context sharding isn't a problem.
 
 It's important to keep in mind that every new coding paradigm we've seen has built on top of the previous one, so although PRs, CI, and even chats are clunky, we must create abstractions on top of them rather than attempting to replace them.
 
 
 
-## New spec-based paradigm 
+## New interruption-based paradigm 
 
 
 One new paradigm people are starting to work on today is a single "dispatch" agent. You send messages to a top-level agent who coordinates other agents.
 
-We started using this approach to build software, but found ourselves wanting to work in more of a spec-driven development cycle. The ideal workflow would be: specify a task to the agent, review the changes on the fly as they are made, and interrupt with new specifications. This is *almost* a dispatch agent, but with a lot of interruption as the AI works, and a focus on the messages sent to the AI rather than the paragraphs of text it wrote back.
+We started using this approach to build software, but found ourselves wanting to work in more of a spec-driven development cycle with lots of interruptions. The ideal workflow would be: specify a task to the agent, review the changes on the fly as they are made, and interrupt with new specifications. This is *almost* a dispatch agent, but with a lot of interruption as the AI works, and a focus on the messages sent to the AI rather than the paragraphs of text it wrote back.
 
-We can upgrade a typical dispatch agent's chat to become spec-driven by making it look like this:
+We can upgrade a typical dispatch agent's chat to become spec-driven by making it look like this, where each spec item is a new interruption:
 
 <Image
   src="/full-duplex/full-duplex.svg"
@@ -45,19 +45,9 @@ We can upgrade a typical dispatch agent's chat to become spec-driven by making i
 />
  
 
-User messages are spec items, and the top-level "dispatch" LLM works on each message and responds with a result. Implementing an app around this paradigm only requires one new thing: giving each user message an id so that the LLM can respond to each one.
+This turns the program's specification into a simple chat, where user messages are spec items and the LLM's async responses are the followups. Implementing this idea only requires one new thing: giving each user message an id so that the LLM can respond to each one.
 
-We want this:
-
-
-<Image
-  src="/full-duplex/user-request.svg"
-  width="400"
-  height="210"
-  alt="User on the left, AI on the right. User sends a user request and AI returns a result (multiple chats at once). Both user request and result are marked new."
-/>
-
-Notice that Tools are already a standardization for the reverse direction. Tools look like this:
+Notice that this is exactly analogous to Tools, but in the reverse direction. Tools look like this:
 
 
 <Image
@@ -67,9 +57,21 @@ Notice that Tools are already a standardization for the reverse direction. Tools
   alt="User on the left, AI on the right. AI sends a tool call and User returns a result (can have multiple)."
 />
 
+To build the spec idea, we need this:
+
+
+<Image
+  src="/full-duplex/user-request.svg"
+  width="400"
+  height="210"
+  alt="User on the left, AI on the right. User sends a user request and AI returns a result (multiple chats at once). Both user request and result are marked new."
+/>
+
 Before the standardization of Tools existed (which specified `id`s and JSON grammars), developers would implement tools by simply asking the LLM to output in the shape of a given schema, and parsing the result. 
 
-The user-side implementation of Spec mode in Void is done using the same idea.
+The user-side implementation of Spec view in Void is done using the same idea. 
+
+In Void, spec-driven development looks like this:
 
 <Image
   src="/full-duplex/spec-mode.png"

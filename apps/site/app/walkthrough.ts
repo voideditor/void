@@ -2,6 +2,12 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+/**
+ * How much of a walkthrough is in view when it starts: a tenth, so it's already under way by the time it's scrolled to, not
+ * waiting there for its first step.
+ */
+const START = 0.1;
+
 /** A moment of a walkthrough, in milliseconds from its start: what changes then. */
 export interface Step<F> {
   at: number;
@@ -46,7 +52,7 @@ interface Options<F> {
 
 /**
  * A walkthrough of `ref`'s element: its end before it plays, with reduced motion and without scripts; else its start, then
- * each step at its time, once it's a third in view, paused while it's out of view (or its tab hidden). Once it's played to
+ * each step at its time, once a tenth of it's in view, paused while it's out of view (or its tab hidden). Once it's played to
  * its end, `ended`, and `replay` plays it again from its start. `live` once it's drawn at its start, two frames on, so
  * going there from its end isn't animated.
  */
@@ -110,11 +116,11 @@ export function useWalkthrough<F>(ref: RefObject<HTMLElement | null>, options: O
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
-        if (entry.intersectionRatio >= 0.35) started = true;
+        if (entry.intersectionRatio >= START) started = true;
         if (started && entry.isIntersecting) play();
         else pause();
       },
-      { threshold: [0, 0.35] },
+      { threshold: [0, START] },
     );
     observer.observe(el);
     return () => {
@@ -151,7 +157,7 @@ export function rise(win: HTMLElement, from: DOMRect, text: HTMLElement, parts: 
 
 /**
  * Playback of a scene drawn for a moment of it (`draw`, ms from its start): its start (drawn at once), then each frame up to
- * `end`, once it's a third in view, paused while it's out of view; with reduced motion, left as it's rendered (its end). Once
+ * `end`, once a tenth of it's in view, paused while it's out of view; with reduced motion, left as it's rendered (its end). Once
  * it's played to its end, `ended`, and `replay` plays it again. (Self-steering's stars, stars.tsx; Built for swarms' race, worktree-race.tsx.)
  */
 export function usePlayback(ref: RefObject<HTMLElement | null>, end: number, draw: (t: number) => void) {
@@ -195,11 +201,11 @@ export function usePlayback(ref: RefObject<HTMLElement | null>, end: number, dra
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
-        if (entry.intersectionRatio >= 0.35) started = true;
+        if (entry.intersectionRatio >= START) started = true;
         if (started && entry.isIntersecting) play();
         else pause();
       },
-      { threshold: [0, 0.35] },
+      { threshold: [0, START] },
     );
     observer.observe(el);
     return () => {

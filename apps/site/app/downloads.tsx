@@ -86,7 +86,7 @@ export function DownloadButton({ className }: { className: string }) {
 /** The code on GitHub, its circled mark first, then its stars once GitHub's said how many (lib/github.ts). */
 export function GitHubButton({ label, stars, className = "button" }: { label: string; stars: number | null; className?: string }) {
   return (
-    <a className={className} href={REPO} aria-label={stars === null ? undefined : `${label}, ${stars.toLocaleString("en")} stars`} onClick={() => clicked("github_clicked")}>
+    <a className={className} href={REPO} target="_blank" rel="noopener noreferrer" aria-label={stars === null ? undefined : `${label}, ${stars.toLocaleString("en")} stars`} onClick={() => clicked("github_clicked")}>
       <FaGithub aria-hidden="true" />
       {label}
       {stars !== null && (

@@ -1,0 +1,35 @@
+/* Shared memory and Auto-push side by side, the page's column wide; their titles, lines and cards level with each other (a
+   subgrid of the three rows). One under the other on a narrow screen. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  width: min(1040px, 100%);
+}
+
+.column {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  align-items: start;
+}
+
+.column h2 {
+  align-self: end;
+}
+
+.column > p {
+  width: min(26em, 100%);
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 520px;
+  }
+
+  .column + .column {
+    margin-top: 96px;
+  }
+}

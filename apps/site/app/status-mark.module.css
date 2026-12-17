@@ -1,0 +1,126 @@
+/*
+ * A status mark (status-mark.tsx): a 16px ring. Running, a quarter of it drawn and turning; passed, drawn all the way round,
+ * green, the tick drawing in once it's closed (the arc keeps turning, a whole ring turning looks still, so nothing jumps as
+ * it stops); waiting for you, the ring orange with a dot in it.
+ */
+.mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+
+.track,
+.arc,
+.tick {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.track {
+  stroke: #343438;
+}
+
+/* Not begun, none of it (a dash of nothing still draws its round end, a dot). */
+.arc {
+  stroke: #b4b4b9;
+  stroke-dasharray: 0 100;
+  opacity: 0;
+  transform-origin: 8px 8px;
+  transition: stroke-dasharray 500ms cubic-bezier(0.45, 0, 0.2, 1), stroke 350ms ease, opacity 200ms ease;
+}
+
+.mark:not([data-state="pending"]) .arc {
+  opacity: 1;
+}
+
+.mark[data-state="running"] .arc,
+.mark[data-state="passed"] .arc {
+  animation: turn 900ms linear infinite;
+}
+
+.mark[data-state="running"] .arc {
+  stroke-dasharray: 26 100;
+}
+
+.mark[data-state="passed"] .arc {
+  stroke: #3fb950;
+  stroke-dasharray: 100 100;
+}
+
+.mark[data-state="waiting"] .arc {
+  stroke: #f59a3c;
+  stroke-dasharray: 100 100;
+}
+
+.mark[data-still] .arc {
+  animation-play-state: paused;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tick {
+  stroke: #3fb950;
+  stroke-width: 1.6;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 120ms ease;
+}
+
+.mark[data-state="passed"] .tick {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 280ms cubic-bezier(0.3, 0, 0.2, 1) 380ms;
+}
+
+.dot {
+  fill: #f59a3c;
+  opacity: 0;
+  transform-origin: 8px 8px;
+  transform: scale(0.4);
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+
+.mark[data-state="waiting"] .dot {
+  opacity: 1;
+  transform: none;
+}
+
+/* The words: each state's in the one place, the one shown easing up into it, the one going easing up out of it. */
+.words {
+  display: inline-grid;
+  justify-items: end;
+}
+
+.words > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  opacity: 0;
+  translate: 0 5px;
+  transition: opacity 260ms ease, translate 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.words > span[data-on] {
+  opacity: 1;
+  translate: none;
+  transition-delay: 120ms;
+}
+
+.words > span[data-gone] {
+  translate: 0 -5px;
+}
+
+.words > span[data-state="waiting"] {
+  color: #f59a3c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark .arc {
+    animation: none;
+  }
+}

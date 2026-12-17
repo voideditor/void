@@ -124,7 +124,7 @@ Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) i
 up with a bar's title. A chat's messages and input box are 32 in from its pane's sides; a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 
-The project list, boards, chats and input boxes reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
+Project lists, boards, chats, input boxes, settings, dialogs, menus, file views and side panels reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
 Boards and chats include it in their right inset so the rows still line up with the input box as content grows.
 In the project list the gutter fits the sidebar’s 8px inset.
 
@@ -938,10 +938,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   group's heading; not a row, a task's or a bot's, whose menu is its own, nor a teammate's task's, which has none; nor
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
   in Makes' order, each with Makes' icon: Task (`Play`), Backlog item (`CircleDashed`), PR reviewer (Bots' robot),
-  Recurring (`RotateCw`); one picked, the box opens out as ⇧↩ opens it (eased; out already, it stays out), what it makes
-  that one, its description focused, what's typed in it kept. A narrow board's (a task's column's, no box under it) shows
-  its board, its box out at once, so. A board with Set up in its box's place has none. No column names, no
-  tabs; the column
+  Recurring (`RotateCw`). Picking one keeps the draft and the current More options state and focuses the description.
+  On a narrow board it opens the full board first. Project settings and Just me follow New on project boards.
+  The column
   beside it doesn't show. Under the column, kept at the bottom, the task box, as wide as it and as far in (each at least 28 from
   the board's sides, `--kanban-inset`; `--text-md`): one line at first, "↩ to run, ⌘↩ adds to backlog" while Start's picked (its keys drawn, Keys, centered on its words; "Enter", "Ctrl+Enter" off a Mac; Backlog or Recurring picked, "⌘↩ adds to backlog" alone; a PR reviewer's, "Check each PR for…"). What's typed is each board's own (its project and worktree), kept till it's sent, after a
   restart too. Switching boards restores the draft immediately.
@@ -954,8 +953,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and is at least a few lines tall. Priority shows its icon and name, starting at No priority. Its menu uses Linear's keys
   from 0 for none through 1 for urgent to 4 for low.
   A title (`--text-lg` 600, placeholder "Title") overrides automatic naming. When left blank, the first line stands in until
-  the default model supplies a title of two to six words. In the board row and task header the first line and the
-  new title crossfade in the same spot over 180ms. Reduced motion and switching tasks show the title immediately. A title the user types or renames takes precedence.
+  the default model supplies a title of two to six words. In the board row and task header, the first line and the
+  new title crossfade in the same spot over 250ms. Running, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title immediately. A title the user types or renames takes precedence.
   Under the box, the Worktree and optional Project pickers follow More options. The task type (Makes) stays just left of
   the model picker, followed by permissions. These controls move together to the next line if space runs out. Start
   (`Play`) is the default. The other choices are Backlog (`CircleDashed`), PR reviewer (`BotIcon`) and Recurring

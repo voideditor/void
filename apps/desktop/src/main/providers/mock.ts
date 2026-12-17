@@ -102,8 +102,12 @@ function commandAnswer(option: ModelOption, { call, said, asked, compacted }: { 
   }
   if (asked.trim().startsWith("/overflow") && !compacted) throw new Error("prompt is too long: 213000 tokens > 200000 maximum");
   if (asked.startsWith("<conversation-checkpoint>")) return words(`**${option.label}** (mock) went on from the summary.`);
-  // Naming a task: what its line "AI title: …" says, else its first line.
-  if (call.prompt.some((m) => m.role === "system" && m.content === NAMING)) return words(/^AI title: (.+)$/m.exec(said)?.[1] ?? said.replace(/\n[\s\S]*/, ""));
+  // Naming a task: what its line "AI title: …" says, a second on (as a model takes a moment: its first line shows a while,
+  // its page drawn, before the name's swapped in), else its first line.
+  if (call.prompt.some((m) => m.role === "system" && m.content === NAMING)) {
+    const titled = /^AI title: (.+)$/m.exec(said)?.[1];
+    return titled ? words(titled, 1000) : words(said.replace(/\n[\s\S]*/, ""));
+  }
   const command = COMMANDS.get(asked.trim());
   return command ? words(command[1](call), command[0]) : null;
 }

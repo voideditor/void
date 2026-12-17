@@ -5,6 +5,7 @@
  */
 :root {
   color-scheme: light dark;
+  --name-fade: 250ms;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
      page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a

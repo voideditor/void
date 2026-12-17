@@ -305,16 +305,18 @@
 /* Align both titles on the same baseline, with one ellipsis per layer in a narrow row. */
 .name-crossfade {
   display: grid;
+  isolation: isolate;
   grid-template-columns: minmax(0, 1fr);
 }
 
 .name-out,
 .name-in {
   grid-area: 1 / 1;
+  mix-blend-mode: plus-lighter;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: name-in 0.18s ease-in-out both;
+  animation: name-in var(--name-fade) ease-in-out both;
 }
 
 .name-out {

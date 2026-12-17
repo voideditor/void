@@ -16,6 +16,7 @@ import { openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
+import { NameIn } from "./ui/NameIn";
 import { EditingContext, UserBubble, type Editing } from "./UserBubble";
 
 const TABS: { value: BotTab; label: string; icon?: ReactNode }[] = [
@@ -222,7 +223,7 @@ function Transcript({ run, task, onGo, onClose, onOpenFile }: { run: ReviewRun; 
             {task !== null && (
               <div className="bar sub-bar">
                 <button type="button" className="crumb go-to" onClick={onGo}>
-                  <span className="label">Go to {task}</span>
+                  <NameIn id={run.task} className="label" text={`Go to ${task}`} />
                   <ArrowUpRight size={14} />
                 </button>
               </div>
